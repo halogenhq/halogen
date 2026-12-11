@@ -119,7 +119,7 @@ pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
     app_authentication_code,
 };
-pub use self::page::AssertableHalogenPage;
+pub use self::page::{AssertableHalogenPage, PageOf};
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::password_confirmation::ConfirmsPasswords;
 pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};

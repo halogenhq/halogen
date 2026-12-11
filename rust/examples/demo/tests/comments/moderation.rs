@@ -1,6 +1,6 @@
 //! `Approve`, whose modal shows the comment whole, and `MarkAsSpam`, one click per comment, joined in
 //! one button group, and their bulk group: moderators, editors and admins run them, and the others
-//! see why they can't.
+//! see why they can't. "Pending" in the list's header leads them back to the queue with its count.
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
@@ -56,12 +56,20 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
 
     // The modal shows the comment that the list's row cuts short, under the run's authorization.
-    app.get(format!("/admin/forge/comments?action=approve&record={}", kind.id))
+    let version = app
+        .get("/admin/forge")
         .acting_as_staff(&moderator)
         .await
-        .assert_halogen()
-        .reload_only(&["actionModal"])
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    app.halogen()
+        .tenant(&forge)
+        .action_modal::<CommentResource, Approve>(kind.id, &version)
+        .acting_as_staff(&moderator)
         .await
+        .assert_halogen_partial_reload()
         .equals(
             "actionModal.heading",
             format!("Approve {}'s comment?", kind.author_name),
@@ -108,6 +116,59 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_halogen()
         .assert_record_action_visible::<Approve>(rude.id)
         .assert_record_action_hidden::<MarkAsSpam>(rude.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_count(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let pending = [pending_comment(&post).await?, pending_comment(&post).await?];
+    let list = || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<CommentResource>()
+            .acting_as_staff(&moderator)
+    };
+
+    let response = list().await;
+    let page = response.assert_halogen();
+    page.equals("headerActions.0.name", "pending")
+        .equals("headerActions.0.label", "Pending")
+        .equals("headerActions.0.icon", "clock")
+        .equals("headerActions.0.view", "badge")
+        .equals("headerActions.0.color", "warning")
+        .equals(
+            "actionStates.pending.badge",
+            json!({ "label": "2", "color": "warning" }),
+        );
+    let url = page.prop("actionStates.pending.url").and_then(|url| url.as_str());
+    assert_eq!(
+        url,
+        Some("http://localhost/admin/forge/comments?filter%5Btab%5D=pending")
+    );
+
+    // The count is read on each visit, and an empty queue has none.
+    for mut comment in pending {
+        comment.update().status(CommentStatus::Approved).await?;
+    }
+    list()
+        .await
+        .assert_halogen()
+        .has("actionStates.pending.url")
+        .missing("actionStates.pending.badge");
+
+    // A viewer, who moderates nothing, isn't led to the queue.
+    app.halogen()
+        .tenant(&forge)
+        .index::<CommentResource>()
+        .acting_as_staff(&staff(Role::Viewer).await?)
+        .await
+        .assert_halogen()
+        .missing("actionStates.pending");
     Ok(())
 }
 

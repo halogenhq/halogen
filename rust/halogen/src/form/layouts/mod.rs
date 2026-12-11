@@ -63,6 +63,10 @@ fn children_restrictions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -
         .collect()
 }
 
+fn children_steps<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&wizard::Step<dyn FormComponent<M>>> {
+    components.iter().flat_map(|component| component.steps()).collect()
+}
+
 /// Hides each of `components` wherever `layout` hides the layout that holds them.
 fn hide_children<C: LayoutChild + ?Sized>(components: &mut [Box<C>], layout: &Visibility) {
     for component in components {

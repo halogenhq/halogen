@@ -360,8 +360,8 @@ pub enum RecordLessPage {
     Create,
 }
 
-/// The header of the list or the create page as one user sees it, which
-/// [`ResourceSchema::page_header_for`] returns.
+/// A page's header as one user sees it: the list's or the create page's, which
+/// [`ResourceSchema::page_header_for`] returns, or a schema, custom or dashboard page's.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PageHeader {
     /// The actions in the header, with their modals as the user may see them.

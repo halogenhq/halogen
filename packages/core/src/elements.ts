@@ -70,11 +70,11 @@ export type HalogenHookElement<P = unknown> = HTMLElement & RenderHookProps<P>;
 
 /**
  * A custom page's content: its title, as `pageTitle`, its content's width and its `Props`. The panel's layout draws its
- * header, with the header actions that the server gives the page, which the element doesn't receive; the element may
- * dispatch `halogen-layout` to change the title and breadcrumbs.
+ * header, with the header actions that the server gives the page and their states, which the element doesn't receive;
+ * the element may dispatch `halogen-layout` to change the title and breadcrumbs.
  */
 export type HalogenPageElement<P = unknown> = HTMLElement &
-    Omit<CustomPageProps<P>, 'title' | 'headerActions'> & { pageTitle: CustomPageProps<P>['title'] };
+    Omit<CustomPageProps<P>, 'title' | 'headerActions' | 'actionStates'> & { pageTitle: CustomPageProps<P>['title'] };
 
 /** The `detail` of a page element's `halogen-layout` event. */
 export type HalogenLayoutDetail = { title?: string; breadcrumbs?: BreadcrumbItem[] };

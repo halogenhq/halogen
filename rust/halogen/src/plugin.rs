@@ -1439,8 +1439,8 @@ mod tests {
         let report = boot_report(Panel::new(any_user::<User>).plugin::<Reports<WithoutNotice>>());
         assert!(
             report.contains(
-                "the `reports` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which none \
-                 of the plugin's asset modules for the renderer `fixture` or for custom elements lists"
+                "the `reports` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which its asset \
+                 modules for the renderer `fixture` don't list"
             ),
             "{report}"
         );

@@ -23,7 +23,13 @@
         },
         "title": "",
         "props": null,
-        "headerActions": []
+        "headerActions": [],
+        "actionStates": {
+            "publish": {
+                "disabled": true,
+                "tooltip": "Only editors publish."
+            }
+        }
     },
     "cases": [
         {

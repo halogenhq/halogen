@@ -258,7 +258,7 @@ async fn a_page_registers_in_each_panel_at_its_own_slug_and_item(app: Applicatio
         .await
         .assert_ok()
         .assert_halogen();
-    staff.equals("page.title", "Calendar");
+    staff.schema_page::<Calendar>().equals("page.title", "Calendar");
     assert!(
         navigation(&staff).contains(&"Calendar".to_owned()),
         "{:?}",
@@ -271,7 +271,9 @@ async fn a_page_registers_in_each_panel_at_its_own_slug_and_item(app: Applicatio
         .await
         .assert_ok()
         .assert_halogen();
-    contributors.equals("page.title", "Meetups to pitch for");
+    contributors
+        .schema_page_at::<Calendar>("meetups")
+        .equals("page.title", "Meetups to pitch for");
     let items = navigation(&contributors);
     assert!(items.contains(&"Meetups".to_owned()), "{items:?}");
     assert!(!items.contains(&"Calendar".to_owned()), "{items:?}");

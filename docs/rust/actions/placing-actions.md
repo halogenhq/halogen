@@ -12,7 +12,7 @@ prerequisites:
 filament: Action
 ---
 
-Put an operation beside the record, selection or page it acts on. Define its [action type](write-an-action.md) first, then register it in the appropriate list.
+Put an operation beside the record, the selection or the page it acts on. Define its [action type](write-an-action.md) first, then register it in the list of its place.
 
 ## List a resource's actions
 
@@ -25,7 +25,7 @@ Put an operation beside the record, selection or page it acts on. Define its [ac
 | `edit_header_actions` | Edit header | View and Delete |
 | `view_header_actions` | View header | Edit |
 
-Declaring a method replaces that placement's defaults. Return its list in the desired order:
+Declaring a method replaces that place's defaults. Return its list in the order the page shows it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -56,15 +56,15 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-`Actions<R>` accepts record actions with `add`, placement overrides with `add_with`, URLs with `add_url` and recordless work with `add_resource_action`. `BulkActions<R>` adds bulk and collection actions. Resource membership is checked at compilation.
+`Actions<R>` takes record actions with `add`, a placement override with `add_with`, record links with `add_url`, work on no record with `add_resource_action` and links on no record with `add_resource_url`. `BulkActions<R>` adds bulk and collection actions. The compiler checks that each action belongs to the resource.
 
 ## Group actions in a menu
 
-`ActionGroup` puts related record actions in a menu. Groups can contain groups and URL actions, or use `button_group` for adjacent buttons. Configure dropdown placement, width and maximum height on the group. An icon-only trigger keeps its label for assistive technology.
+`ActionGroup` puts related record actions in a menu. A group holds groups and URL actions, or shows its actions side by side with `button_group`. The group sets its dropdown's placement, width and maximum height. An icon-only trigger keeps its label for assistive technology.
 
 ## Run an action on no record
 
-Use `ResourceAction<R>` for a task over the resource without a target record:
+`ResourceAction<R>` runs a task over the resource without a record:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."}
 # use app::*;
@@ -117,11 +117,11 @@ impl ResourceAction<OrderResource> for CancelStaleOrders {
 # fn main() {}
 ```
 
-Register it with `add_resource_action` on a resource header or toolbar. Its authorization receives the user alone. Resolve and authorize any records the handler subsequently changes; header access doesn't authorize an unbounded write.
+Register it with `add_resource_action` in a resource's header or toolbar. Its authorization receives the user alone, so the handler resolves and authorizes each record it changes: access to the header authorizes no unbounded write. A header link that opens a list, with a count read for the user, is a [`ResourceUrlAction`](url-actions.md#open-a-list-from-its-header).
 
 ## On a page or a dashboard
 
-A `PageAction<P>` targets a schema page, custom page or dashboard:
+A `PageAction<P>` acts on a schema page, a custom page or a dashboard:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -179,11 +179,11 @@ fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashbo
 # fn main() {}
 ```
 
-Register it in `header_actions(PageActions<Self>)`. Page groups use `PageActionGroup`. The endpoint checks page admission and the action's own authorization. A custom page uses the shared [header integration](../../shared/custom-pages.md) to display the registered actions.
+Register it in `header_actions(PageActions<Self>)`, with `PageActionGroup` for a menu. The endpoint checks the page's admission and the action's own authorization. The header shows each action as it is for the user, with the badge that `count_badge_with` reads. A denied action is hidden, disabled with the denial's text under `authorization_tooltip`, or shown with a toast of the denial under `authorization_notification`. A custom page's header shows them through the shared [header integration](../../shared/custom-pages.md).
 
 ## In the user menu
 
-Implement `UserMenuAction<User>` for a task on the signed-in account:
+`UserMenuAction<User>` runs a task on the signed-in account:
 
 ```rust,standalone_crate {title="src/admin/actions/change_my_name.rs"}
 # use app::*;
@@ -232,11 +232,11 @@ impl UserMenuAction<User> for ChangeMyName {
 # fn main() {}
 ```
 
-Place it through the panel's user-menu builder. Input belongs to that action; it doesn't receive a resource record or its upload scope.
+Place it through the panel's user menu builder. Its input is its own; it receives no resource record and no upload scope.
 
 ## Show other actions in each panel
 
-Use typed panel identity to specialize a shared resource's list:
+The panel's typed identity tailors a shared resource's list to each panel:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -264,7 +264,7 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-Each panel still performs its own admission and destination checks. Relation managers use their own action lists with parent access checked before related operations. Entries and notification buttons reference typed record actions rather than duplicating their handlers.
+Each panel still runs its own admission and its destinations' checks. Relation managers have action lists of their own, and check access to the parent before a related operation. Entries and notification buttons name typed record actions rather than repeating their handlers.
 
 ## See also
 

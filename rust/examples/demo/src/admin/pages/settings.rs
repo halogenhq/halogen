@@ -122,6 +122,7 @@ impl PageAction<SettingsPage> for PurgeCache {
             .icon(Icon::RefreshCw)
             .requires_confirmation()
             .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
+            .authorization_tooltip()
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {

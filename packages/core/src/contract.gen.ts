@@ -231,7 +231,7 @@ export interface ErrorResponse {
     message: string;
 }
 /**
- * The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`.
+ * The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "PrecognitionHeaders".
@@ -240,6 +240,10 @@ export interface PrecognitionHeaders {
     precognition: 'true';
     'precognition-validate-only'?: string;
     'precognition-success'?: 'true';
+    /**
+     * What the step's `after_validation` changed of the form's state, a `FormStatePatch` (`./schema.schema.json#/$defs/FormStatePatch`) as JSON percent-encoded with every byte but an ASCII letter or digit escaped, since a `204` has no body.
+     */
+    'halogen-form-state'?: string;
 }
 /**
  * The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.
@@ -2871,6 +2875,13 @@ export type AuthSetUpRequiredMultiFactorAuthenticationProps = SharedProps & {
  */
 export type DashboardProps = SharedProps & {
     /**
+     * What each action in the page's header is for the user, by name: the header hides an action
+     * without a state, and shows a disabled one with its tooltip.
+     */
+    actionStates?: {
+        [k: string]: RecordActionState;
+    };
+    /**
      * The dashboard, with the widgets and header actions that the user may see.
      */
     dashboard?: Dashboard | null;
@@ -2931,6 +2942,13 @@ export type HostPageProps = SharedProps & {
      * The actions in the page's header that the user may see.
      */
     headerActions: ActionItem[];
+    /**
+     * What each action in the page's header is for the user, by name: the header hides an action
+     * without a state, and shows a disabled one with its tooltip.
+     */
+    actionStates?: {
+        [k: string]: RecordActionState;
+    };
 };
 /**
  * The Inertia page object of a page of the panel, by its component: a page that every renderer provides, with its props, or a host's custom page. Inertia's own keys beside `component` and `props`, such as `url` and `version`, are Inertia's protocol, which the contract leaves open. A partial reload's props hold the props it asked for, each as the page's props describe it.
@@ -3022,6 +3040,13 @@ export type InertiaPage =
  * via the `definition` "PagesShowProps".
  */
 export type PagesShowProps = SharedProps & {
+    /**
+     * What each action in the page's header is for the user, by name: the header hides an action
+     * without a state, and shows a disabled one with its tooltip.
+     */
+    actionStates?: {
+        [k: string]: RecordActionState;
+    };
     /**
      * The user's AI access, which the form's `AiAccess` component shows, when it places one.
      */
@@ -10279,6 +10304,14 @@ export interface ActionModal {
         [k: string]: unknown;
     };
     /**
+     * What each of the action's `extraFooterActions` is on the record for the user, by name: the
+     * modal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a
+     * denied one's `authorizationNotification` when it is chosen.
+     */
+    footerActions?: {
+        [k: string]: RecordActionState;
+    };
+    /**
      * The heading, in place of the action's `modalHeading`.
      */
     heading?: string;
@@ -11065,21 +11098,23 @@ export interface FiltersFormSection {
     heading: string;
 }
 /**
- * What a live field's `after_state_updated` changed in its form, which the form merges into what
- * the user sees: the values it set, and what it changed in how the page shows each field.
+ * What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its
+ * form, which the form merges into what the user sees: the values it set, and what it changed in
+ * how the page shows each field.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FormStatePatch".
  */
 export interface FormStatePatch {
     /**
-     * What changed in how the page shows each field, by field.
+     * What changed in how the page shows each field, by field, or by the path of an item's field, as
+     * `sections.1.data.title`.
      */
     fields?: {
         [k: string]: FieldPatch;
     };
     /**
-     * The values set, by field, as the fields submit them.
+     * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {
         [k: string]: unknown;

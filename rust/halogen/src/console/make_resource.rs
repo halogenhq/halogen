@@ -4,7 +4,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::model::{self, Crate, Found, Kind, Model};
+use super::model::{self, Crate, Found, Kind, Model, PROSE, Table};
 use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
 use super::stubs::render;
@@ -36,22 +36,31 @@ pub(super) async fn make_resource(
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let base = laravel::config().app.base_path.clone();
-    let options = Options {
+    let mut options = Options {
         generate: flags.generate,
         record_title_attribute: record_title_attribute.as_deref(),
         view,
         simple,
         force: flags.force,
         path: flags.path.as_deref(),
+        tables: None,
     };
     if all {
-        let made = match (&name, &flags.model, &flags.path, &record_title_attribute) {
-            (None, None, None, None) => make_all(&base, &options),
-            _ => Err(
-                "--all creates a resource for every model: name no model, --path or --record-title-attribute."
-                    .to_owned(),
-            ),
-        };
+        if (&name, &flags.model, &flags.path, &record_title_attribute) != (&None, &None, &None, &None) {
+            let refused =
+                "--all creates a resource for every model: name no model, --path or --record-title-attribute.";
+            return Ok(report(console, Err(refused.to_owned())));
+        }
+        let models: Vec<String> = without_resource(&Crate::read(&base))
+            .into_iter()
+            .filter(|model| !is_reserved(model))
+            .collect();
+        let (tables, mut notes) = read_tables(&base, &models, None, flags.generate).await;
+        options.tables = Some(&tables);
+        let made = make_all(&base, &options).map(|made| {
+            notes.extend(made);
+            notes
+        });
         return Ok(report(console, made));
     }
     let model = match flags.model_or(name.as_deref()) {
@@ -66,7 +75,72 @@ pub(super) async fn make_resource(
         }
         Err(error) => return Ok(report(console, Err(error))),
     };
-    Ok(report(console, make(&base, &model, &options)))
+    let (tables, mut notes) = read_tables(&base, std::slice::from_ref(&model), options.path, flags.generate).await;
+    options.tables = Some(&tables);
+    let made = make(&base, &model, &options).map(|made| {
+        notes.extend(made);
+        notes
+    });
+    Ok(report(console, made))
+}
+
+/// What `--generate` reads of the models' tables, by model.
+pub(crate) type Tables = BTreeMap<String, Table>;
+
+/// Reads the table of each of `models` of the project at `base`, the one in `path` when it is
+/// given, when `generate` asks for the fields: a column's length, its unique index and whether it
+/// holds long text, which the model's Rust types don't say. A table that the database hasn't got, or
+/// that it can't read, is a note, and its model's fields go without them.
+pub(crate) async fn read_tables(
+    base: &Path,
+    models: &[String],
+    path: Option<&Path>,
+    generate: bool,
+) -> (Tables, Vec<Note>) {
+    let mut tables = Tables::new();
+    let mut notes = Vec::new();
+    if !generate {
+        return (tables, notes);
+    }
+    let krate = Crate::read(base);
+    for name in models {
+        // `make` reports a model that it can't find.
+        let Ok(found) = model::find(base, &krate, &name.studly(), path) else {
+            continue;
+        };
+        let Model { name, table, .. } = &found.model;
+        let without = "so its fields go without the lengths, unique checks and long text that the table would give";
+        match Table::read(&found.model).await {
+            Ok(Some(read)) => {
+                tables.insert(name.clone(), read);
+            }
+            Ok(None) => notes.push(Note::Warn(format!(
+                "The database has no table `{table}` for {name} yet, {without}: migrate it, then generate again."
+            ))),
+            Err(error) => notes.push(Note::Warn(format!(
+                "Can't read the table `{table}` of {name} ({error}), {without}."
+            ))),
+        }
+    }
+    (tables, notes)
+}
+
+/// Whether the slug of `model`'s resource is one of the panel's own paths.
+fn is_reserved(model: &str) -> bool {
+    RESERVED_SLUGS.contains(&slug(model).as_str())
+}
+
+fn slug(model: &str) -> String {
+    model.studly().plural().snake().replace('_', "-")
+}
+
+/// The models of the crate that have no resource yet.
+fn without_resource(krate: &Crate) -> Vec<String> {
+    krate
+        .models()
+        .into_iter()
+        .filter(|model| krate.resource_of(model).is_none())
+        .collect()
 }
 
 /// How `make:halogen-resource` writes the resource.
@@ -85,27 +159,24 @@ pub(crate) struct Options<'a> {
     pub(crate) force: bool,
     /// The model's file, when the module tree doesn't lead to it.
     pub(crate) path: Option<&'a Path>,
+    /// The models' tables that [`read_tables`] read, which size and check the generated fields.
+    pub(crate) tables: Option<&'a Tables>,
 }
 
 /// Writes a resource for each model of the project at `base` that has none, as [`make`] does, and
 /// says why it skipped a model it couldn't write one for, as one whose slug the panel's own routes
 /// take, such as the notifications of `halogen:install --notifications`.
 pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, String> {
-    let krate = Crate::read(base);
-    let models: Vec<String> = krate
-        .models()
-        .into_iter()
-        .filter(|model| krate.resource_of(model).is_none())
-        .collect();
+    let models = without_resource(&Crate::read(base));
     if models.is_empty() {
         return Ok(vec![Note::Done("Every model has a resource already.".to_owned())]);
     }
     let mut notes = Vec::new();
     for model in models {
-        let slug = model.studly().plural().snake().replace('_', "-");
-        if RESERVED_SLUGS.contains(&slug.as_str()) {
+        if is_reserved(&model) {
             notes.push(Note::Warn(format!(
-                "No resource for {model}: its slug `{slug}` is one of the panel's own paths."
+                "No resource for {model}: its slug `{}` is one of the panel's own paths.",
+                slug(&model)
             )));
             continue;
         }
@@ -129,6 +200,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         simple,
         force,
         path,
+        tables,
     } = *options;
     let name = model.studly();
     let module = name.plural().snake();
@@ -169,6 +241,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         module: &found.module,
         policy_module: &policy_module,
         generate,
+        table: tables.and_then(|tables| tables.get(&parsed.name)),
         relations: &relations,
         record_title_attribute,
         view,
@@ -179,10 +252,8 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
-        for field in skipped(parsed) {
-            notes.push(Note::Warn(format!(
-                "No form field for `{field}`: Halogen can't edit its type yet, so add one by hand if you need it."
-            )));
+        for (field, why) in skipped(parsed) {
+            notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
         }
     }
     project.register(&module, &resource, &mut notes)?;
@@ -405,18 +476,35 @@ impl Project<'_> {
     }
 }
 
-/// The model's columns that a generated form has no field for.
-fn skipped(model: &Model) -> Vec<&str> {
+/// The model's columns that a generated form has no field for, each with why.
+fn skipped(model: &Model) -> Vec<(&str, String)> {
+    let by_hand = "Halogen can't edit its type yet, so add one by hand if you need it";
     model
         .fields
         .iter()
         .filter(|f| !f.hidden && f.relation.is_none() && !MANAGED.contains(&f.name.as_str()))
-        .filter(|f| match f.kind {
-            Kind::Boolean => f.nullable,
-            Kind::Other => f.enumeration.is_none(),
-            _ => false,
+        .filter_map(|f| {
+            let why = match (f.kind, &f.enumeration) {
+                (Kind::Boolean, _) if f.nullable => by_hand.to_owned(),
+                (Kind::Other, None) => by_hand.to_owned(),
+                (Kind::OtherList, None) => format!(
+                    "the generator writes no field for a list of `{}`, so add one by hand, such as a `Repeater` of its \
+                     fields",
+                    f.type_name
+                ),
+                (Kind::OtherList, Some(enumeration)) if !enumeration.has_options => format!(
+                    "derive `HasOptions` on `{}`, whose options checkboxes or a multiple select show, then generate \
+                     again",
+                    enumeration.name
+                ),
+                (Kind::Document, _) if !PROSE.contains(&f.name.as_str()) => "the generator writes a rich editor only \
+                                                                             for prose, such as a `description`, so \
+                                                                             add the field that edits its JSON by hand"
+                    .to_owned(),
+                _ => return None,
+            };
+            Some((f.name.as_str(), why))
         })
-        .map(|f| f.name.as_str())
         .collect()
 }
 
@@ -486,6 +574,7 @@ mod tests {
         simple: false,
         force: false,
         path: None,
+        tables: None,
     };
     const FORCE: Options = Options {
         generate: false,
@@ -494,6 +583,7 @@ mod tests {
         simple: false,
         force: true,
         path: None,
+        tables: None,
     };
 
     const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    \
@@ -673,6 +763,53 @@ mod tests {
                 .read("src/policies/tag.rs")
                 .contains("use crate::domain::Tag;\nuse crate::models::User;")
         );
+    }
+
+    #[test]
+    fn the_table_sizes_and_checks_the_fields_and_the_json_columns_are_named() {
+        let project = Scratch::new("tables");
+        project.write(
+            "src/models/tag.rs",
+            "#[derive(Clone, Copy, Serialize, Deserialize)]\npub enum Shade {\n    Light,\n    Dark,\n}\n\n#[model(table = \
+             \"labels\")]\npub struct Tag {\n    pub id: i64,\n    pub name: String,\n    pub notes: Option<String>,\n    \
+             pub shades: Json<Vec<Shade>>,\n    pub location: Option<Value>,\n    pub body: Option<Value>,\n}\n",
+        );
+        let table = Table {
+            types: BTreeMap::from([
+                ("id".to_owned(), "bigint".to_owned()),
+                ("name".to_owned(), "character varying(60)".to_owned()),
+                ("notes".to_owned(), "text".to_owned()),
+            ]),
+            unique: ["name".to_owned()].into(),
+        };
+        let tables = Tables::from([("Tag".to_owned(), table)]);
+        let options = Options {
+            tables: Some(&tables),
+            ..GENERATE
+        };
+
+        let notes = make(&project.0, "Tag", &options).unwrap();
+        let resource = project.read("src/admin/resources/tags.rs");
+        for line in [
+            "TextInput::new(Tag::name).required().max_length(60).unique(),",
+            "Textarea::new(Tag::notes),",
+            "RichEditor::new(Tag::body),",
+            "TextColumn::new(Tag::name).sortable().searchable(),",
+        ] {
+            assert!(resource.contains(line), "{line} in {resource}");
+        }
+        assert!(!resource.contains("TextColumn::new(Tag::notes)"), "{resource}");
+        for warning in [
+            "No form field for `shades`: derive `HasOptions` on `Shade`, whose options checkboxes or a multiple select \
+             show, then generate again.",
+            "No form field for `location`: the generator writes a rich editor only for prose, such as a `description`, \
+             so add the field that edits its JSON by hand.",
+        ] {
+            assert!(
+                notes.contains(&Note::Warn(warning.to_owned())),
+                "{warning} in {notes:?}"
+            );
+        }
     }
 
     #[test]

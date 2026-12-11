@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
-    ForceDeleteBulkAction, RestoreAction, RestoreBulkAction,
+    ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction,
 };
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
@@ -10,6 +10,7 @@ use halogen::table::{
     DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
     TableDensity, TextColumn, TrashedFilter,
 };
+use halogen::widgets::ListUrl;
 use halogen::{Badge, Color, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
@@ -32,6 +33,11 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, Us
 impl CommentResource {
     /// The comments on the title's posts waiting for a moderator.
     async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        Self::pending_badge(user).await
+    }
+
+    /// The count of comments waiting for a moderator, or none when the queue is empty.
+    async fn pending_badge(user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Self::scoped_query(user)?
             .filter(Comment::status.eq(CommentStatus::Pending))
             .count()
@@ -145,6 +151,20 @@ impl CommentResource {
             .expand(Infolist::new().components((TextEntry::new(Comment::body).label("Comment"),)))
             .expand_single()
             .density(TableDensity::Comfortable)
+    }
+
+    /// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
+    /// count from the header.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_url(
+            ResourceUrlAction::new("Pending")
+                .icon(Icon::Clock)
+                .badge()
+                .color(Color::Warning)
+                .url_with(|_user: &User| ListUrl::<Self>::new().tab("pending").url())
+                .visible_for(CommentPolicy::create)
+                .count_badge_with(|user: User| async move { Self::pending_badge(&user).await }),
+        )
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

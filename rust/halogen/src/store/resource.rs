@@ -648,7 +648,7 @@ impl<R: StoreResource> StoreParts<R> {
         input
             .check_relationships(form, user, related, stored.as_ref(), except.as_deref())
             .await?;
-        input.stop_precognition(|_| {})?;
+        input.stop_precognition(form, operation, user, |_| {}).await?;
         let record = stored.map(Value::Object);
         let key = except.map(Value::String);
         let files = input
@@ -821,6 +821,13 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
             view: self.parts().view_actions.to_schema(),
             ..PageHeaders::default()
         }
+    }
+
+    fn offers_impersonation(&self) -> bool {
+        let parts = self.parts();
+        [&parts.record_actions, &parts.edit_actions, &parts.view_actions]
+            .into_iter()
+            .any(|actions| actions.offers_impersonation())
     }
 
     fn index_schema<'a>(

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -209,6 +211,11 @@ pub struct ActionModal {
     /// The states of the entries of the action's `modalContent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<EntryStates>,
+    /// What each of the action's `extraFooterActions` is on the record for the user, by name: the
+    /// modal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a
+    /// denied one's `authorizationNotification` when it is chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footer_actions: Option<BTreeMap<String, RecordActionState>>,
 }
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -632,6 +639,10 @@ mod tests {
             heading: Some("Approve Ada's comment?".into()),
             description: Some("Readers see it at once.".into()),
             content: Some(EntryStates::default()),
+            footer_actions: Some(BTreeMap::from_iter([(
+                "schedule-post".to_owned(),
+                RecordActionState::default(),
+            )])),
         });
         assert_eq!(
             modal,
@@ -641,6 +652,7 @@ mod tests {
                 "heading": "Approve Ada's comment?",
                 "description": "Readers see it at once.",
                 "content": { "values": {}, "urls": {} },
+                "footerActions": { "schedule-post": {} },
             })
         );
     }

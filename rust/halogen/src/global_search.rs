@@ -311,6 +311,26 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         is_index.then_some(index)
     }
 
+    /// The URL `actions` of the results that `user` may see, by each one's
+    /// [`visible_for`](UrlAction::visible_for) ability.
+    ///
+    /// # Errors
+    ///
+    /// When an ability fails, and a `500` when one checks another user than `user`.
+    pub async fn visible_actions<U: Send + Sync + 'static>(
+        &self,
+        actions: Vec<UrlAction<M>>,
+        user: &U,
+    ) -> laravel::Result<Vec<UrlAction<M>>> {
+        let mut visible = Vec::with_capacity(actions.len());
+        for action in actions {
+            if action.is_visible_for(user).await? {
+                visible.push(action);
+            }
+        }
+        Ok(visible)
+    }
+
     /// The result of `record` titled `title`, at `page`, the URL of the page that the policy lets the
     /// user open, or at `custom`, the resource's own URL for it, with the `details` and the URL
     /// `actions` the resource gives it. None when the custom URL has a scheme that the panel doesn't

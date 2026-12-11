@@ -28,6 +28,7 @@ pub(crate) mod multi_factor_authentication;
 mod pages;
 pub(crate) mod registration;
 pub mod social;
+pub(crate) mod timebox;
 
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
 pub use self::email_authentication::{EmailAuthentication, HasEmailAuthentication};

@@ -35,7 +35,13 @@
         "formActions": {},
         "isProfile": false,
         "headerWidgets": [],
-        "footerWidgets": []
+        "footerWidgets": [],
+        "actionStates": {
+            "publish": {
+                "disabled": true,
+                "tooltip": "Only editors publish."
+            }
+        }
     },
     "cases": [
         {

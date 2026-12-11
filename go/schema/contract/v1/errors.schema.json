@@ -19,7 +19,7 @@
         },
         "PrecognitionHeaders": {
             "title": "PrecognitionHeaders",
-            "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`.",
+            "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.",
             "type": "object",
             "properties": {
                 "precognition": {
@@ -30,6 +30,10 @@
                 },
                 "precognition-success": {
                     "const": "true"
+                },
+                "halogen-form-state": {
+                    "description": "What the step's `after_validation` changed of the form's state, a `FormStatePatch` (`./schema.schema.json#/$defs/FormStatePatch`) as JSON percent-encoded with every byte but an ASCII letter or digit escaped, since a `204` has no body.",
+                    "type": "string"
                 }
             },
             "required": [

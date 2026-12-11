@@ -10,11 +10,11 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies panel requests, assertions and stand-ins; the tables map each helper to its purpose. The clients of the MCP server, the HTTP API and the assistant are listed on their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
+[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies the panel's requests, assertions and stand-ins, and these tables map each helper to its purpose. The clients of the MCP server, the HTTP API and the assistant are listed on their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
 
 ## Requests to a resource
 
-Start with `app.halogen()`. These helpers use the registered path, slug and route key. Authenticate the resulting framework request before awaiting it. See [resource tests](resources.md).
+Start with `app.halogen()`. The helpers use the registered path, slug and route key, and return a framework request to authenticate before awaiting it. See [resource tests](resources.md).
 
 | Helper | Sends |
 |---|---|
@@ -30,7 +30,7 @@ Start with `app.halogen()`. These helpers use the registered path, slug and rout
 
 ## Writes
 
-Build model input with `FormData`. Raw helpers deliberately bypass its type checks for malformed requests. See [form tests](forms.md) and [resource writes](resources.md#create-save-and-delete-a-record).
+Build a model's input with `FormData`. The raw helpers skip its type checks, for malformed requests. See [form tests](forms.md) and [resource writes](resources.md#create-save-and-delete-a-record).
 
 | Helper | Sends |
 |---|---|
@@ -56,11 +56,14 @@ Build model input with `FormData`. Raw helpers deliberately bypass its type chec
 
 ## Actions
 
-Choose the action’s placement and pass its declared input type. Registration is checked at request time. See [action tests](actions.md).
+Choose the helper of the action's placement and pass its declared input type. Whether the place registers the action is checked as the request runs: an action it doesn't register answers `404`. See [action tests](actions.md).
 
 | Helper | Sends |
 |---|---|
 | [`call_action::<OrderResource, MarkAsShipped>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_action) | `POST /admin/orders/{key}/actions/mark-as-shipped`, with the input as JSON and the record's version when `versions` gives it |
+| [`call_footer_action::<ProductResource, Restock, RestockAndActivate>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_footer_action) | `POST /admin/products/{key}/actions/restock.restock-and-activate`, an extra footer action of Restock's modal, with its own input, under its own authorization |
+| [`action_modal::<OrderResource, ChangeCustomer>(key, version)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.action_modal) | `GET /admin/orders?action=change-customer&record={key}`, the list's partial reload of its `actionModal` prop for the asset `version`, as the modal loads it |
+| [`footer_action_modal::<R, A, F>(key, parent, version)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.footer_action_modal) | The same for the footer action `F`'s modal, as `action={action}.{footer}` with the parent modal's input as JSON |
 | [`call_resource_action::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_resource_action) | `POST /admin/{resource}/actions/{action}`, an action on no record |
 | [`call_bulk_action::<OrderResource, MarkSelectedAsShipped>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action) | `POST /admin/orders/bulk-actions/mark-selected-as-shipped`, with `{ "keys": [...], "input": {...} }` |
 | [`call_bulk_action_on_matching::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action_on_matching) | The same, with `{ "all": true, "input": {...} }` over the query string's matches |
@@ -70,7 +73,7 @@ Choose the action’s placement and pass its declared input type. Registration i
 
 ## Requests to a page
 
-Page helpers support schema pages, custom pages, dashboards and record pages. See [page and widget tests](pages-and-widgets.md).
+The page helpers serve schema pages, custom pages, dashboards and record pages. See [page and widget tests](pages-and-widgets.md).
 
 | Helper | Sends |
 |---|---|
@@ -137,12 +140,13 @@ Set query and context before selecting a request helper. Use `scope` for direct 
 
 ## Assertions on a page
 
-`assert_halogen()` reads a full visit. `assert_halogen_partial_reload()` reads a manually requested partial response. With `contract-checks`, both validate the supplied props against the component’s contract.
+`assert_halogen()` reads a full visit, and `assert_halogen_partial_reload()` a partial reload, such as `action_modal`'s. With `contract-checks`, both validate the props against the component's contract.
 
 | Assertion | Passes when |
 |---|---|
 | [`component(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.component) | The page's component is that one |
 | [`resource::<R>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.resource) | The page belongs to the resource, which types the page from then on |
+| [`schema_page::<P>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.schema_page), [`schema_page_at::<P>(path)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.schema_page_at) | The page is the schema page `P`, at its own slug or at the `path` that a panel's `page_with` gives it, which types the page's form errors by `P`'s data from then on |
 | [`assert_can_see_table_records(keys)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_can_see_table_records), [`assert_can_not_see_table_records(keys)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_can_not_see_table_records) | The rows include, or leave out, those route keys |
 | [`assert_count_table_records(n)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_count_table_records) | The paginator has that total, or the page has that many rows for simple and cursor pagination |
 | [`assert_table_column_exists(column)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_table_column_exists) | The table has the column; needs `resource` |
@@ -152,7 +156,7 @@ Set query and context before selecting a request helper. Use `scope` for direct 
 | [`assert_form_field_hidden(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_form_field_hidden), [`assert_form_field_visible(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_form_field_visible) | The field starts hidden, or shown |
 | [`assert_form_field_disabled(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_form_field_disabled), [`assert_form_field_enabled(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_form_field_enabled) | The field starts disabled, or enabled |
 | [`assert_form_field_read_only(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_form_field_read_only) | The field is read-only |
-| [`assert_has_form_errors(columns)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_has_form_errors), [`assert_has_no_form_errors()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_has_no_form_errors) | The page shows errors on those columns' fields, or none; the first needs `resource` |
+| [`assert_has_form_errors(columns)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_has_form_errors), [`assert_has_no_form_errors()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_has_no_form_errors) | The page shows errors on those columns' fields, or none; the first needs `resource`, `schema_page` or `schema_page_at` |
 | [`assert_infolist_entry_exists(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_infolist_entry_exists), [`assert_infolist_entry_hidden(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_infolist_entry_hidden), [`assert_infolist_entry_state(name, value)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_infolist_entry_state) | The page has the entry, hides it, or shows that state in it |
 | [`assert_record_allowed(ability, key)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_record_allowed), [`assert_record_forbidden(ability, key)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_record_forbidden) | The list lets the user view, update or delete the record, or doesn't |
 | [`assert_record_action_visible::<A>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_record_action_visible), [`assert_record_action_hidden::<A>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_record_action_hidden) | The record shows the action, or hides it |
@@ -161,6 +165,7 @@ Set query and context before selecting a request helper. Use `scope` for direct 
 | [`assert_bulk_action_visible::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_bulk_action_visible), [`assert_bulk_action_hidden::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_bulk_action_hidden) | The selection bar offers the bulk action, or doesn't |
 | [`assert_header_action_visible::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_header_action_visible), [`assert_header_action_hidden::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_header_action_hidden) | The resource page's header shows the action, or hides it |
 | [`assert_page_action_visible::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_page_action_visible), [`assert_page_action_hidden::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_page_action_hidden) | The header of a schema page, a custom page or a dashboard shows the action, or hides it |
+| [`assert_page_action_enabled::<A>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_page_action_enabled), [`assert_page_action_disabled::<A>(tooltip)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_page_action_disabled) | That header shows the action enabled for the user, or disabled with that tooltip |
 | [`assert_action_has_label::<A>(label)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_action_has_label), [`assert_action_has_color::<A>(color)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_action_has_color) | The action has that label or color, in the page's locale |
 | [`assert_action_halted()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_action_halted) | The run that led to the page halted with a danger toast |
 | [`assert_outcome(key, outcome)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.assert_outcome), [`bulk_outcome()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.bulk_outcome) | The bulk run did that with the record; the second returns every record's outcome |
@@ -175,7 +180,7 @@ Set query and context before selecting a request helper. Use `scope` for direct 
 
 ## Global search assertions
 
-Read a global search response through `assert_global_search()`, then check the resources' groups by route key and the search providers' groups by title.
+Read a global search answer through `assert_global_search()`, then check the resources' groups by route key and the search providers' groups by title.
 
 | Method | Does |
 |---|---|
@@ -189,7 +194,7 @@ Read a global search response through `assert_global_search()`, then check the r
 
 ## JSON answers
 
-Import `AssertsHalogenJson` through the prelude. These assertions validate endpoint JSON with `contract-checks` and return typed values where applicable.
+`AssertsHalogenJson` comes with the prelude. Its assertions validate an endpoint's JSON under `contract-checks` and return typed values where the answer has them.
 
 | Method of [`AssertsHalogenJson`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html) | Reads |
 |---|---|
@@ -200,7 +205,7 @@ Import `AssertsHalogenJson` through the prelude. These assertions validate endpo
 
 ## Form state responses
 
-Live fields and form actions return `FormStateResponse`. Inspect the patch without expecting a record write; the wrapper also exposes framework HTTP assertions.
+Live fields and form actions answer a `FormStateResponse`: a patch that writes no record, beside the framework's HTTP assertions.
 
 | Method | Does |
 |---|---|
@@ -210,7 +215,7 @@ Live fields and form actions return `FormStateResponse`. Inspect the patch witho
 
 ## Input builders
 
-Typed inputs keep model columns and values paired. Serialization follows record column names; query serialization follows the shared contract.
+Typed inputs keep a model's columns and their values paired. They serialize under the record's column names, and the query string follows the contract.
 
 | Type | Methods |
 |---|---|
@@ -225,7 +230,7 @@ Typed inputs keep model columns and values paired. Serialization follows record 
 
 ## Rows without a request
 
-These helpers run the resource’s access and conversion logic directly. See [export and import tests](exports-and-imports.md).
+These helpers run the resource's access and conversion directly, without a request. See [export and import tests](exports-and-imports.md).
 
 | Helper | Does |
 |---|---|
@@ -236,7 +241,7 @@ These helpers run the resource’s access and conversion logic directly. See [ex
 
 ## Checks of a whole resource or panel
 
-Use boot checks for declarations, smoke tests for basic requests and snapshots for each role’s visible schema. Store and plugin checks validate their extension contracts.
+Boot checks cover declarations, smoke tests the basic requests and snapshots each role's visible schema. The store and plugin checks hold an extension to its contract.
 
 | Function | Checks |
 |---|---|
@@ -256,7 +261,7 @@ Use boot checks for declarations, smoke tests for basic requests and snapshots f
 
 ## Assertions on events and fakes
 
-Start the relevant framework fake before the operation. An event fake suppresses listeners, so avoid it when testing activity or undo setup. See [event tests](events-and-notifications.md).
+Start the framework's fake before the operation. An event fake keeps listeners from running, so a test of the activity log or an undo goes without one. See [event tests](events-and-notifications.md).
 
 | Function or trait | On | Asserts |
 |---|---|---|

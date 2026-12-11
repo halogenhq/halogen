@@ -116,7 +116,7 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     );
     const actions = dashboard?.headerActions?.length ? (
         <Suspense>
-            <PageHeaderActions actions={dashboard.headerActions} />
+            <PageHeaderActions actions={dashboard.headerActions} states={props.actionStates ?? {}} />
         </Suspense>
     ) : undefined;
     return {

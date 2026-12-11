@@ -983,14 +983,15 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
-    let header_actions = actions.to_schema_for(&user).await?;
+    let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     Ok(inertia::render(
         P::COMPONENT,
         props! {
             title => title,
             maxContentWidth => P::MAX_CONTENT_WIDTH,
-            headerActions => header_actions,
+            headerActions => header.actions,
+            actionStates => header.states,
             props => inertia::lazy(async move || P::props(&user, query).await),
         },
     )
@@ -1108,7 +1109,12 @@ mod tests {
 
     #[test]
     fn a_custom_field_is_live_as_a_built_in_is() {
-        let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 }).live_on_blur();
+        async fn keep(_: &mut crate::form::FormState<Post>, _: &()) -> laravel::Result<()> {
+            Ok(())
+        }
+        let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 })
+            .live_on_blur()
+            .after_state_updated(keep);
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
         assert_eq!(schema["live"], json!({ "onBlur": true }));
     }

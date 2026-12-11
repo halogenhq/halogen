@@ -1,6 +1,8 @@
+use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
+    visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
@@ -209,6 +211,10 @@ impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         self.children_restrictions()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        children_steps(&self.components)
     }
 }
 

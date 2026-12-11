@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
-use crate::http::middleware::{appearance, is_dark, panel_access};
+use crate::http::middleware::{appearance, is_dark, is_held, panel_access, request_user};
 use crate::panel::AnyPanel;
 use crate::plugin::Versioned;
 use crate::theme::Preset;
@@ -66,7 +66,10 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
     /// which runs only when the visit asks for its prop: a partial reload, such as the bell's, computes
     /// none of the others.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
-        let user = request.user::<U>().await?;
+        // A request that maintenance holds gets its page without the user, the guests' sidebar or a home
+        // that the host works out, none of which a migration may fail.
+        let held = is_held(request);
+        let user = request_user::<U>(request).await?;
         // The user's data goes only to a user the panel lets in: the verification prompt and a denied
         // user's error page share these props too, and a partial reload of either may ask for any of them.
         let member = match &user {
@@ -151,7 +154,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 .as_ref()
                 .filter(|_| !outside_tenant)
                 .and_then(|_| self.0.global_search_schema()),
-            login_url: user.is_none().then(|| self.0.login_url()),
+            login_url: (user.is_none() && !held).then(|| self.0.login_url()),
             home_url: None,
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
             max_content_width: self.0.max_content_width,
@@ -171,10 +174,10 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
             panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
-        } else if user.is_none() && self.0.guest_access {
+        } else if user.is_none() && self.0.guest_access && !held {
             panel = self.with_guest_navigation(panel, &locale);
         }
-        if self.0.home_url.is_some() {
+        if self.0.home_url.is_some() && !held {
             // The home follows the tenant, which `IdentifyTenant` identifies after this runs.
             let (shell, member) = (self.0.clone(), member.clone());
             panel = panel.with(

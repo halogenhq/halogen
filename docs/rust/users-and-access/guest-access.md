@@ -1,6 +1,6 @@
 ---
 title: "Open pages to guests"
-description: Expose explicitly authorized resource lists and View pages to visitors without a session.
+description: Show the lists and View pages that a resource's policies allow to visitors who haven't logged in.
 type: how-to
 related:
   - users-and-access/policies
@@ -11,11 +11,11 @@ prerequisites:
   - concepts/authorization
 ---
 
-Publish a read-only catalog through the resource's policies while keeping writes behind authentication. Start with [policy methods](policies.md) and a resource with a View infolist.
+Publish a read-only catalog through a resource's policies, and keep every write behind a login. A guest opens the lists and View pages that the policies allow them, and finds a **Log in** link where the user menu sits. Start from the resource's [policy methods](policies.md).
 
 ## Declare guest-readable policies
 
-Enable `guest_access()` on the panel and accept `Option<&User>` in the intended read policies:
+Add `guest_access()` to the panel, and take `Option<&User>` in the policy methods that a guest may pass:
 
 ```rust,standalone_crate {title="src/admin/resources/catalog.rs"}
 # use app::*;
@@ -103,23 +103,27 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A method taking `&User` denies guests without running. A nullable method runs with `None`; decide explicitly which records and fields it allows. Resource query, search, filter and tab hooks follow the same rule. Scope active catalog items in the query as well as allowing the list.
+A method that takes `&User` denies a guest without running. A method that takes `Option<&User>` runs with `None`, so decide there which records and fields a guest reads. The resource's query, search, filter and tab hooks follow the same rule: scope the catalog to its active products in the query as well as allowing the list.
 
 ## Keep public reads limited
 
-Guests can open allowed lists and View pages. They receive no actions, selections, saved views, widgets or relationship-filter record choices. Other pages, including the dashboard, redirect to login. Store-backed resources require a user and show guests nothing.
+A guest opens the lists and View pages that the policies allow, with no action, selection, saved view, widget or relationship filter, whose choices would be records. Any other page, the dashboard included, sends them to log in, and a request that asks for JSON is refused instead. A resource backed by a store reads for a user only, so it shows a guest nothing.
 
-A View page needs an infolist. Field and entry visibility abilities must also admit `None` where public data is intended. Inspect the serialized props: hiding a control visually doesn't protect a value sent to the browser.
+The View page shows a guest the resource's infolist, or else its form, read-only. Each field and entry shows when its `visible_for` admits `None`. A relationship select shows the labels of the records that the related resource's policy lets a guest list, and no label from a resource that a guest may not list. Read the page's props as a guest: a value that the browser receives is public, whatever the page draws.
+
+## A way in for guests
+
+Where the user menu sits for a user, a guest finds a **Log in** link to the panel's login page: at the end of the bar above the page, or at the sidebar's foot in a panel without that bar. The link goes to the panel's own login page, or, for a panel without one, to the panel's path, from which your application's login page, marked `#[laravel::auth::page(login)]`, takes the guest and returns them once they log in.
 
 ## Keep tenant panels authenticated
 
-Guests cannot identify membership. Combining guest access and tenants fails boot:
+A guest belongs to no tenant, so a panel with tenants and guest access fails the boot:
 
 ```text
 it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages answer: drop `guest_access()`
 ```
 
-Serve a public catalog in a separate non-tenant panel if that is the application's intended boundary. Do not choose a tenant on behalf of an unauthenticated visitor through a user policy.
+Serve a public catalog from a panel of its own without tenants when that's the boundary your application wants. Never choose a tenant for a visitor who hasn't logged in.
 
 ## Test public and protected endpoints
 
@@ -138,11 +142,11 @@ async fn guests_never_see_the_orders(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Test the public resource as a guest, then test a protected resource's redirect. Verify out-of-scope records return `404`, denied fields are omitted, and writes still require authentication. A public list is a deliberate read surface, so keep its query and displayed values narrow.
-
+Test the public resource as a guest, then a protected resource's redirect to the login page. Check that a record outside the query's scope is a `404`, that a field a guest may not see is missing from the props, and that every write still needs a login. A public list is a read surface you chose, so keep its query and the values it shows narrow.
 
 ## See also
 
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - How-to: [Scope resource records](../resources/scoping.md)
+- Reference: [View page](../resources/view-page.md)
 - Testing: [Test authorization](../testing/authorization.md)

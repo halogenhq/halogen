@@ -63,7 +63,8 @@
 //! `create_header_actions`, `edit_header_actions` and `view_header_actions`, which take
 //! `Actions<Self>` as the rows do, or in its table's toolbar beside the bulk actions, with
 //! `add_resource_action`. The list's export and import are such actions too, which `add_export` and
-//! `add_import` place.
+//! `add_import` place, and so is a [`ResourceUrlAction`], which opens a page on no record and
+//! `add_resource_url` places.
 //!
 //! Halogen's own actions are types too: [`EditAction`], [`ViewAction`] and [`DeleteAction`] on a
 //! record, and [`DeleteBulkAction`] on the selected ones. A resource without `record_actions` shows
@@ -136,7 +137,7 @@ pub(crate) use self::relationships::unrelated_selects;
 pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub(crate) use self::result::start_download;
 pub use self::result::{ActionResult, ActionStep};
-pub use self::url::UrlAction;
+pub use self::url::{ResourceUrlAction, UrlAction};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
 pub use crate::relation_manager::{

@@ -1,20 +1,22 @@
 //! What the reference app has no place for on a schema page: a heading that follows the user, widgets
 //! above and below the page's content, a table of a `TableSource`'s rows under it, which its own query
-//! pages and the boot holds to what the source can do, and the page's typed URL.
+//! pages and the boot holds to what the source can do, the page's typed URL, and a live field of its
+//! form, which only a user who may submit the page changes.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use halogen::form::Form;
+use halogen::form::{Form, FormState, TextInput};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, Widgets};
-use halogen::{Page, PageTable, Panel, PanelPage, Renderer, Row, any_user, schema};
+use halogen::{ActionResult, Input, Page, PageTable, Panel, PanelPage, Renderer, Row, any_user, schema};
 use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::embed::Embedded;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 #[path = "support/renderer/mod.rs"]
 mod renderer;
@@ -207,8 +209,67 @@ impl Page for Unsorted {
     }
 }
 
+/// What the greetings page's form holds.
+#[derive(Input, Serialize, Deserialize)]
+struct Greeting {
+    name: String,
+    #[serde(default)]
+    message: Option<String>,
+}
+
+/// Fills the greeting's message in from the name it greets.
+async fn greet(state: &mut FormState<Greeting>, _user: &User) -> laravel::Result<()> {
+    if let Some(name) = state.get(Greeting::name) {
+        state.set(Greeting::message, format!("Hello, {name}"));
+    }
+    Ok(())
+}
+
+/// A page whose message fills in from its name, which only `USER` may submit.
+struct Greetings;
+
+impl PanelPage for Greetings {
+    type User = User;
+    const SLUG: &'static str = "greetings";
+}
+
+impl Page for Greetings {
+    type Data = Greeting;
+
+    const HAS_SUBMIT: bool = true;
+
+    fn title() -> halogen::i18n::Label {
+        "Greetings".into()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<Greeting>) -> Form<Greeting> {
+        form.components((
+            TextInput::new(Greeting::name).after_state_updated(greet),
+            TextInput::new(Greeting::message),
+        ))
+    }
+
+    async fn submit(_user: &User, _data: Greeting) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+
+    async fn authorize_submit(user: &User) -> laravel::Result<Access> {
+        Ok(match user.id == USER.id {
+            true => Access::allow(),
+            false => Access::deny("Only the page's owner greets."),
+        })
+    }
+}
+
 fn panel() -> Panel<User> {
-    Panel::new(any_user::<User>).renderer::<Fixture>().page::<Usage>()
+    Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .page::<Usage>()
+        .page::<Greetings>()
 }
 
 fn configure() -> ApplicationBuilder {
@@ -260,6 +321,29 @@ async fn the_pages_table_reads_its_own_query(app: Application) {
     page.component("Halogen/Pages/Show")
         .equals("table.records.current_page", 2)
         .equals("table.records.data.0.url", "/c");
+}
+
+#[laravel::test(app = create)]
+async fn a_live_field_of_the_pages_form_fills_another(app: Application) {
+    let change = |field: &str| json!({ "field": field, "state": { "name": "Ada", "message": null } });
+    app.post("/admin/greetings/form-state")
+        .json(change("name"))
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "state": { "message": "Hello, Ada" } }));
+    // A field without `after_state_updated` changes nothing on the server.
+    app.post("/admin/greetings/form-state")
+        .json(change("message"))
+        .acting_as(&USER)
+        .await
+        .assert_not_found();
+    // A user who may open the page but not submit it sees the form read-only, and changes none of it.
+    app.post("/admin/greetings/form-state")
+        .json(change("name"))
+        .acting_as(&User { id: 8 })
+        .await
+        .assert_forbidden();
 }
 
 #[test]
