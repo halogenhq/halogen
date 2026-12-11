@@ -1,0 +1,49 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor publishes a writer's draft from its edit page, as the page showed it: the post is published, the page goes back to the edit page, and a toast that stays until the editor closes it names the post.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 5, "published": false, "version": 0, "$etc": true },
+                    "actionStates": { "publish": { "version": 0 }, "delete": {}, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/publish",
+                "query": { "version": "0" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "success",
+                            "title": "Published.",
+                            "body": "TypeScript 6 in practice",
+                            "duration": "persistent",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": { "record": { "id": 5, "published": true, "stage": "ready", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
