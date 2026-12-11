@@ -12,6 +12,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
@@ -572,13 +573,22 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
     /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
     /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
-    /// import that the resource doesn't have, as a relation manager has neither.
+    /// import that the resource doesn't have.
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
         match ability {
             ResourceAbility::ViewAny => self.can_view_any(Some(user)),
             ResourceAbility::Create => self.can_create(user),
             ResourceAbility::Export | ResourceAbility::Import => Box::pin(async { Ok(false) }),
         }
+    }
+
+    /// Whether the policy lets `user` export or import the records whether or not the resource
+    /// offers the export or the import, which a relation manager's own export and import ask of its
+    /// related resource. An import needs the policy's `import`, or else its `create`, or with
+    /// `is_update_only`, its `view_any`. As [`can`](Self::can) by default.
+    fn policy_allows<'a>(&'a self, user: &'a U, ability: ResourceAbility, is_update_only: bool) -> BoxFuture<'a, bool> {
+        let _ = is_update_only;
+        self.can(user, ability)
     }
 
     /// The abilities of the resource's policy that the panel checks, which
@@ -801,6 +811,14 @@ pub trait ResourceExports<U>: Send + Sync {
     /// notifies `user` and deletes its ranges.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()>;
 
+    /// Plans `export`, which the job of [`queue_export`](Self::queue_export) runs, once the export's
+    /// ability still lets `user` in: freezes its records' keys in ranges and dispatches its batch.
+    fn queue_export_batch<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()>;
+
+    /// Writes the part of `export`'s job `chunk`, the records of its range, once the export's ability
+    /// still lets `user` in, with the columns they see.
+    fn export_chunk<'a>(&'a self, user: &'a U, export: &'a QueuedExport, chunk: u64) -> BoxFuture<'a, ()>;
+
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;
 
@@ -841,18 +859,24 @@ pub trait ResourceImports<U>: Send + Sync {
     /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them.
     fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>>;
 
-    /// Deletes the record of the rows that the import `import` wrote, once it has finished.
-    fn forget_imported_rows<'a>(&'a self, import: &'a str) -> BoxFuture<'a, ()>;
-
     /// Deletes the record of the rows of every import whose id, which grows with time, is below
     /// `before`: those of the runs that failed and were never retried, once their files are past the
     /// panel's retention.
     fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
 
     /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
-    /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
-    /// another import of `user`'s into the resource is running.
-    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()>;
+    /// workflow, which writes its rows in queue batches and notifies `user`, and returns the run's ID.
+    /// Refuses the file while another import of `user`'s into the resource is running.
+    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, RunId>;
+
+    /// Whether the database of the resource's model, where its imports record their rows, has
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE), which `halogen:doctor` checks.
+    fn has_imported_rows_table(&self) -> BoxFuture<'_, bool>;
+
+    /// The name of the connection that the resource's model reads, the default connection's when it
+    /// names none, which `halogen:doctor` reports a missing [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE)
+    /// once for.
+    fn imported_rows_connection(&self) -> Option<&'static str>;
 }
 
 /// A resource's records in the panel's global search, as `globally_searchable_attributes` opts it in

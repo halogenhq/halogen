@@ -12881,7 +12881,7 @@ export interface UserMenu {
     position?: UserMenuPosition;
 }
 /**
- * A run of a queued action that the user started, as the pages show its progress.
+ * A run of a queued action or an import that the user started, as the pages show its progress.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "QueuedRun".
@@ -12892,11 +12892,11 @@ export interface QueuedRun {
      */
     cancelUrl: string;
     /**
-     * The run's batch.
+     * The run's batch, or the import's ID.
      */
     id: string;
     /**
-     * Whether the user cancelled it.
+     * Whether the user cancelled it, or an import's run failed.
      */
     isCancelled: boolean;
     /**
@@ -12904,7 +12904,7 @@ export interface QueuedRun {
      */
     isFinished: boolean;
     /**
-     * The action's label, such as "Unsubscribe".
+     * The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
      */
     label: string;
     /**
@@ -12912,7 +12912,7 @@ export interface QueuedRun {
      */
     progress: number;
     /**
-     * How many records it runs on.
+     * How many records or rows it runs on.
      */
     records: number;
 }

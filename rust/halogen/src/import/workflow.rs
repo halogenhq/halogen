@@ -8,6 +8,9 @@
 //! 3. `finish` writes the file of the failed rows and notifies the user who asked for the import;
 //! 4. `forget` deletes the import's work files and the record of its rows.
 //!
+//! A relation manager's import runs the same workflow, which its manager generates, and binds the
+//! manager to its owner record again in each job, as the owner's edit page does.
+//!
 //! The run starts unique to its user and resource, and claims each batch's token at its start so
 //! that a batch that finishes before the run waits isn't lost. A run that fails notifies the user
 //! and keeps its input, its files and the record of its rows, which `halogen:prune` deletes past
@@ -20,13 +23,13 @@
 
 use std::ops::Range;
 
+use laravel::db;
 use laravel::validation::InvalidInput;
 use laravel::workflow::{self, RunId, Status, Workflow};
 
 use super::QueuedImport;
 use crate::ModelResource;
 use crate::http::PanelUser;
-use crate::panel::AnyPanel;
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
 /// import of many chunks waits a few times rather than reading an inbox once for each chunk.
@@ -90,10 +93,10 @@ impl QueuedImport {
         (0..self.batches().len()).map(|batch| self.batch_token(batch)).collect()
     }
 
-    /// The key that keeps one import of a user's into a resource running at a time,
-    /// `halogen.import.{user}.{resource}`.
+    /// The key that keeps one import of a user's into a resource, or into a manager's owner record,
+    /// running at a time, `halogen.import.{user}.{resource}`.
     pub fn unique_key(&self) -> String {
-        format!("halogen.import.{}.{}", self.owner, self.resource)
+        format!("halogen.import.{}.{}", self.owner, self.place())
     }
 
     /// Writes, as `user` in the run `run`, the chunks of `batch` whose jobs stopped before they
@@ -110,10 +113,9 @@ impl QueuedImport {
 
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was
     /// cancelled or that another import of the user's stopped from starting leaves them.
-    pub async fn discard<U: PanelUser>(&self) -> laravel::Result<()> {
+    pub async fn discard(&self) -> laravel::Result<()> {
         self.origin.enter();
-        let panel = crate::panel::current::<U>().await?;
-        self.forget(&panel).await
+        self.forget().await
     }
 
     /// The error of an import that another import of the user's into the same resource, still
@@ -126,14 +128,18 @@ impl QueuedImport {
     }
 
     /// Deletes the import's files and the record of its rows.
-    pub(super) async fn forget<U: PanelUser>(&self, panel: &AnyPanel<U>) -> laravel::Result<()> {
+    pub(super) async fn forget(&self) -> laravel::Result<()> {
         self.disk()?.delete_directory(&self.work_directory()).await?;
-        panel
-            .find(&self.resource)?
-            .imports()
-            .ok_or_else(|| laravel::abort(404))?
-            .forget_imported_rows(&self.id)
-            .await
+        let connection = match &self.connection {
+            Some(name) => db::connection(name)?,
+            None => db::default_connection()?,
+        };
+        connection
+            .table(IMPORTED_ROWS_TABLE)
+            .filter(db::col("import_id").eq(self.id.as_str()))
+            .delete()
+            .await?;
+        Ok(())
     }
 }
 
@@ -146,6 +152,7 @@ pub(super) async fn is_cancelled(run: RunId) -> laravel::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::relation_manager::Managed;
 
     fn import(rows: u64) -> QueuedImport {
         QueuedImport {
@@ -158,6 +165,8 @@ mod tests {
             chunk_size: 100,
             disk: None,
             origin: crate::origin::Origin::default(),
+            manager: None,
+            connection: None,
         }
     }
 
@@ -171,5 +180,12 @@ mod tests {
             "ten chunks are one batch"
         );
         assert_eq!(import(250).unique_key(), "halogen.import.31.subscribers");
+        let managed = QueuedImport {
+            resource: "staff".into(),
+            manager: Some(Managed::new("7", "posts")),
+            ..import(250)
+        };
+        assert_eq!(managed.unique_key(), "halogen.import.31.staff/7/relations/posts");
+        assert_eq!(managed.batch_name(), "halogen.import.staff.posts");
     }
 }

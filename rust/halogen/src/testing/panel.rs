@@ -1294,6 +1294,45 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app.get(self.url(&format!("/fields/{field}/options?{search}")))
     }
 
+    /// Starts an export of the owner's related records that the manager's table, as
+    /// [`search`](Self::search) and [`filter`](Self::filter) set it, selects, as its header's Export
+    /// does with the columns that it starts with checked: a redirect to the one-time link of a file to
+    /// download, which `follow_redirects` takes, or a queued export.
+    #[track_caller]
+    pub fn export(&self) -> TestRequest {
+        self.export_with(ExportChoice::new())
+    }
+
+    /// Starts an export as [`export`](Self::export) does, with the columns, the kind of file and the
+    /// selected records that `choice` picks in the export's dialog.
+    #[track_caller]
+    pub fn export_with(&self, choice: ExportChoice) -> TestRequest {
+        let mut body = json!({ "query": self.query });
+        body.as_object_mut()
+            .expect("the body is an object")
+            .extend(choice.into_body());
+        self.app.post(self.url("/exports")).json(body)
+    }
+
+    /// Imports `file` into the owner's related records, as the manager's import dialog sends it, as
+    /// [`TestPanel::import`] does into a resource's.
+    #[track_caller]
+    pub fn import(&self, file: impl AsRef<[u8]>, mapping: ImportMapping<M::Model>) -> TestRequest {
+        let mapping: Vec<(String, String)> = mapping
+            .into_pairs()
+            .map(|(column, header)| (format!("mapping[{column}]"), header))
+            .collect();
+        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
+            true => "import.xlsx",
+            false => "import.csv",
+        };
+        self.app
+            .post(self.url("/imports"))
+            .from(&self.page_url())
+            .form(mapping)
+            .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}/relations/{}{path}", self.record, self.relation)
     }

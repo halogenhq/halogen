@@ -91,7 +91,7 @@ export function DataTableBulkBar({
 }: Props) {
     const t = useTranslator();
     const plural = new Intl.PluralRules(usePage().props.panel.locale);
-    const resourceActions = useResourceActions(resource, runner);
+    const resourceActions = useResourceActions(resource, runner, base);
     const { allMatching, selectAll, except, clear } = selection;
     const selected = table.getSelectedRowIds();
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.

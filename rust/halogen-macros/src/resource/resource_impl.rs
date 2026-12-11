@@ -154,6 +154,7 @@ const CAPABILITIES: [Capability; 13] = [
             "can_create",
             "has_create_page",
             "can",
+            "policy_allows",
             "can_share_views",
             "owner",
             "locked_owner",
@@ -197,6 +198,8 @@ const CAPABILITIES: [Capability; 13] = [
         &[
             "export",
             "queue_export",
+            "queue_export_batch",
+            "export_chunk",
             "export_file_disk",
             "export_content_type",
             "has_queued_export",
@@ -210,9 +213,10 @@ const CAPABILITIES: [Capability; 13] = [
             "importer",
             "import_row",
             "imported_lines",
-            "forget_imported_rows",
             "prune_imported_rows",
             "queue_import",
+            "has_imported_rows_table",
+            "imported_rows_connection",
         ],
     )
     .optional(),

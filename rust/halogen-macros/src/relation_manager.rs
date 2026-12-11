@@ -740,6 +740,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ])
             }
 
+            fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
+                self.import.as_ref().map(::halogen::import::ImportAction::importer)
+            }
+
+            fn has_queued_export(&self) -> bool {
+                self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
+            }
+
             fn bind<'a>(
                 &'a self,
                 owner: ::halogen::relation_manager::Owner,
@@ -792,6 +800,18 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         impl ::core::marker::Copy for Scope<'_> {}
+
+        /// What the related resource's policy says of exporting or importing its records through the
+        /// manager.
+        async fn exchange_access(
+            user: &#user,
+            scope: Scope<'_>,
+            ability: ::halogen::ResourceAbility,
+            is_update_only: bool,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            let allowed = scope.related.authorization().policy_allows(user, ability, is_update_only).await?;
+            ::core::result::Result::Ok(::laravel::auth::Access::from(allowed))
+        }
 
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.
@@ -997,6 +1017,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             ));
                         }
                     }
+                    let can = |ability| ::halogen::ResourceAuthorization::<#user>::can(self, user, ability);
+                    items.extend(::halogen::relation_manager::exchange_actions(
+                        can(::halogen::ResourceAbility::Export).await?,
+                        can(::halogen::ResourceAbility::Import).await?,
+                    ));
                     ::core::result::Result::Ok(items)
                 })
             }

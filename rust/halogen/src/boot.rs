@@ -757,6 +757,19 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 }
                 for manager in resource.schema().relation_managers() {
                     let relation = manager.manager().relationship();
+                    if manager.manager().importer().is_some() {
+                        problems.push(format!(
+                            "the `{slug}` resource's relation manager of `{relation}` imports, which tells its user \
+                             how it went in a database notification: add `database_notifications` to the panel",
+                        ));
+                    }
+                    if manager.manager().has_queued_export() {
+                        problems.push(format!(
+                            "the `{slug}` resource's relation manager of `{relation}` queues its export, or writes \
+                             an XLSX file, whose link a database notification sends: add `database_notifications` \
+                             to the panel",
+                        ));
+                    }
                     for action in manager.manager().queued_actions() {
                         problems.push(format!(
                             "the `{slug}` resource's relation manager of `{relation}` runs `{action}` on the queue, \
