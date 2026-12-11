@@ -410,38 +410,6 @@
       "phase": "P54"
     },
     {
-      "page": "layouts/compose",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/content",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/fused-group",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/grid-and-flex",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/index",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/section-and-fieldset",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/tabs",
-      "phase": "P70"
-    },
-    {
-      "page": "layouts/wizard",
-      "phase": "P70"
-    },
-    {
       "page": "notifications/broadcast",
       "phase": "P70"
     },
@@ -510,10 +478,6 @@
       "phase": "P70"
     },
     {
-      "page": "panels/languages",
-      "phase": "P70"
-    },
-    {
       "page": "panels/layout",
       "phase": "P70"
     },
@@ -527,10 +491,6 @@
     },
     {
       "page": "panels/navigation",
-      "phase": "P70"
-    },
-    {
-      "page": "panels/time-zones",
       "phase": "P70"
     },
     {
