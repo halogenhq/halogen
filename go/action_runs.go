@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -68,7 +69,9 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 	if err != nil {
 		return nil, false, err
 	}
-	records, err := builder.OrderBy(r.keyColumn).Get(ctx)
+	// One record more than most past those that except can hold tells
+	// whether the selection fits.
+	records, err := builder.OrderBy(r.keyColumn).Limit(most + len(except) + 1).Get(ctx)
 	if err != nil {
 		return nil, false, err
 	}
@@ -268,7 +271,8 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 // modal's input as the body: the built-in Delete deletes the record and goes
 // to the list, the built-in Edit and View go to its pages, and any other
 // action runs in a transaction, then shows its toast and goes where it
-// leads, or back. An action that requires the record's version reads the
+// leads, or back. A precognitive run validates the modal's input and runs
+// nothing. An action that requires the record's version reads the
 // version that the page showed from the query string's version, and a
 // record that changed since is a 409, which shows as a danger toast. An
 // action that the record doesn't offer the user is a 403, an unknown action
@@ -288,6 +292,10 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err := pg.offers(r, action, record); err != nil {
 		return web.Fail(err)
 	}
+	if _, ok := precognitionOf(r); ok {
+		_, err := action.Prepare(r)
+		return prepared(r, err)
+	}
 	switch action.Builtin {
 	case bind.BuiltinView, bind.BuiltinEdit:
 		location, err := pg.recordURL(r, action.Builtin, record)
@@ -299,9 +307,6 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return pg.delete(r, record)
 	}
 	input, err := action.Prepare(r)
-	if _, ok := precognitionOf(r); ok {
-		return precognitive(err)
-	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -453,10 +458,12 @@ type bulkRun struct {
 // bulkOutcome. A record that the action doesn't offer the user is
 // rejected, rather than failing the whole selection, and so is a record
 // that changed since the user selected it, for an action that requires
-// the rows' versions. A selection of more records than the table's
-// MaxSelectableRecords runs on none, and goes back with a danger toast, as
-// does all for an action that requires the rows' versions, which only the
-// rows on the page carry.
+// the rows' versions, whose run on each record holds the record's lock in
+// a transaction of its own, whatever the panel's transactions. A
+// precognitive run validates the modal's input alone. A selection of more
+// records than the table's MaxSelectableRecords runs on none, and goes back
+// with a danger toast, as does all for an action that requires the rows'
+// versions, which only the rows on the page carry.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok {
@@ -464,7 +471,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	input, err := action.Prepare(r)
 	if _, ok := precognitionOf(r); ok {
-		return precognitive(err)
+		return prepared(r, err)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -490,7 +497,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	for _, key := range keys {
-		err := pg.transaction(r, func(r *web.Request) error {
+		err := pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
 			return pg.runOn(r, action, key, run.Versions, input)
 		})
 		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
@@ -510,7 +517,14 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, err
 		return nil, err
 	}
 	most := int(declared.Table.MaxSelectableRecords)
-	keys := slices.Compact(slices.Clone(run.Keys))
+	keys := []string{}
+	seen := map[string]bool{}
+	for _, key := range run.Keys {
+		if !seen[key] {
+			seen[key] = true
+			keys = append(keys, key)
+		}
+	}
 	fits := len(keys) <= most
 	if run.All {
 		locks, ok := pg.resource.(recordLocks)
@@ -697,9 +711,9 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 // is on, the record's route key on the edit page, and the form's state, by
 // field, as the browser holds it.
 type formActionRun struct {
-	Action string                    `json:"action"`
-	Key    string                    `json:"key"`
-	State  map[string]jsontext.Value `json:"state"`
+	Action string         `json:"action"`
+	Key    string         `json:"key"`
+	State  map[string]any `json:"state"`
 }
 
 // formAction runs a form's action on the server, POST
@@ -708,7 +722,8 @@ type formActionRun struct {
 // nothing of the form, and is authorized as the page's save is: the
 // policy's Create, or its Update of the record whose route key is key,
 // within the resource's scope; then by the action's own Authorize. An
-// action that the page doesn't show the user is a 404.
+// action that the page doesn't show the user, such as one beside a field
+// hidden from them, is a 404.
 func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	lists, ok := pg.resource.(actionLists)
 	if !ok {
@@ -742,6 +757,13 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	action := lists.boundFormActions()[at]
+	reach, err := pg.reach(r, operation)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if action.Field != "" && !reach.isShown(action.Field) {
+		return web.Abort(http.StatusNotFound)
+	}
 	if action.Authorize != nil {
 		if err := action.Authorize(r, record); err != nil {
 			return web.Fail(err)
@@ -751,7 +773,11 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
-	result, err := pg.runFormAction(r, action, operation, run.State)
+	state, err := stateOf(run.State)
+	if err != nil {
+		return web.Fail(err)
+	}
+	result, err := runFormAction(r, action, reach, state)
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
@@ -762,17 +788,13 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 // runFormAction runs action on state, the values of the fields that the
 // user may see, and keeps of what it changed the values of the fields that
 // they may change and how the page shows those that they may see.
-func (pg *resourcePages[U]) runFormAction(r *web.Request, action bind.FormAction, operation schema.Operation, state map[string]jsontext.Value) (schema.FormActionResult, error) {
-	reach, err := pg.reach(r, operation)
-	if err != nil {
-		return schema.FormActionResult{}, err
-	}
+func runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
 	values := maps.Clone(state)
 	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
 	if values == nil {
 		values = map[string]jsontext.Value{}
 	}
-	patch, result, err := action.Handle(r, operation, values)
+	patch, result, err := action.Handle(r, reach.operation, values)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}
@@ -839,6 +861,21 @@ func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Op
 
 func (r *Resource[M, U]) formInputs() []bind.Input {
 	return r.inputs
+}
+
+// stateOf returns a form's state as the request binds it, each field's
+// value as its JSON.
+func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {
+	state := make(map[string]jsontext.Value, len(bound))
+	for name, value := range bound {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		state[name] = encoded
+	}
+
+	return state, nil
 }
 
 // requiresVersion reports whether a run of action carries the record's

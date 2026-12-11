@@ -602,7 +602,16 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 		return mp.runAction(r, action, key, record)
 	}
 	if _, ok := precognitionOf(r); ok {
-		return precognitive(nil)
+		// A built-in's modal asks nothing, so it is valid once the record
+		// offers it.
+		record, err := mp.resource.Find(r, key)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := mp.offers(r, action, record); err != nil {
+			return web.Fail(err)
+		}
+		return prepared(r, nil)
 	}
 	// A built-in's refusal, as a missing record's, goes back with its toast,
 	// as the resource's own writes do.
@@ -661,7 +670,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
 	input, err := action.Prepare(r)
 	if _, ok := precognitionOf(r); ok {
-		return precognitive(err)
+		return prepared(r, err)
 	}
 	if err != nil {
 		return web.Fail(err)
