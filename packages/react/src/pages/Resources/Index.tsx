@@ -8,10 +8,17 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
-import { awaitingLazyStates, RECORD_PROPS, withLazyStates } from '@halogenhq/core/table';
+import {
+    awaitingLazyStates,
+    LAZY,
+    RECORD_PROPS,
+    withAskedLazyStates,
+    withLazyStates,
+    type LazyStateRows,
+} from '@halogenhq/core/table';
 import { Link, usePage, WhenVisible } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
-import { lazy, useMemo } from 'react';
+import { lazy, useMemo, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -33,7 +40,9 @@ const RecordModal = lazy(() => import('@/components/record-modal').then((module)
  * A resource's list: its table, between its widgets, beside its sub-navigation. A simple resource's list creates and
  * edits its records in a modal, which its URL opens, as `?edit=12`: the server sends what the modal starts from with
  * a visit to that URL, and the list's links ask for it alone, through a partial reload of the modal's prop. The values
- * of the table's lazy columns arrive after the rows, as `lazyStates`, which the page asks for once the table shows.
+ * of the table's lazy columns arrive after the rows, as `lazyStates`, which the page asks for, by the rows' route keys,
+ * as the rows that wait for them show: those of its first visit, those that a list appends as it scrolls, and those
+ * that a reload brings anew.
  */
 export default function Index({
     resource: schema,
@@ -69,9 +78,17 @@ export default function Index({
     );
     const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
     const routeKey = schema.recordRouteKeyName;
-    const rows = useMemo(() => withLazyStates(records, lazyStates, routeKey), [records, lazyStates, routeKey]);
-    // A page that answers `null` has no lazy column to ask about.
-    const awaiting = lazyStates === null ? [] : awaitingLazyStates(schema.table.columns, rows.data, routeKey);
+    const [asked, setAsked] = useState<LazyStateRows>(NO_ROWS);
+    const rows = useMemo(
+        () => withLazyStates(records, lazyStates, routeKey, asked),
+        [records, lazyStates, routeKey, asked],
+    );
+    // A page that answers `null` has no lazy column to ask about. One request asks for a page's worth of rows, which
+    // the server reads at once.
+    const awaiting =
+        lazyStates === null
+            ? []
+            : awaitingLazyStates(schema.table.columns, rows.data, routeKey).slice(0, records.per_page);
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
@@ -80,7 +97,15 @@ export default function Index({
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
                 <div className="relative">
-                    {awaiting.length > 0 && <LazyStatesLoader key={awaiting.join(' ')} />}
+                    {awaiting.length > 0 && (
+                        <LazyStatesLoader
+                            key={awaiting.join(' ')}
+                            keys={awaiting}
+                            onLoaded={() =>
+                                setAsked((current) => withAskedLazyStates(current, records.data, awaiting, routeKey))
+                            }
+                        />
+                    )}
                     <DataTable
                         resource={resource}
                         records={rows}
@@ -128,14 +153,21 @@ export default function Index({
     );
 }
 
+const NO_ROWS: LazyStateRows = new Map();
+
 /**
- * Asks for the values of the lazy columns of the rows that wait for them once any part of the table shows, which the
- * server answers for the page in view. A row that the next page brings, or another search, starts the loader anew.
+ * Asks for the values of the lazy columns of the rows whose route keys `keys` names once any part of the table shows,
+ * with the page's URL kept. A row that the next page brings, a reload or another search starts the loader anew.
  */
-function LazyStatesLoader() {
+function LazyStatesLoader({ keys, onLoaded }: { keys: string[]; onLoaded: () => void }) {
     return (
         <div aria-hidden className="pointer-events-none absolute inset-0 *:h-full">
-            <WhenVisible data="lazyStates" always fallback={null}>
+            <WhenVisible
+                data="lazyStates"
+                params={{ data: { [LAZY]: keys }, preserveUrl: true, onSuccess: onLoaded }}
+                always
+                fallback={null}
+            >
                 {null}
             </WhenVisible>
         </div>

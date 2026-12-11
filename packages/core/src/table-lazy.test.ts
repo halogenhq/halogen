@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Column, Records } from './contract.gen';
-import { awaitingLazyStates, awaitsLazyState, isLazyColumn, withLazyStates } from './table-lazy';
+import { awaitingLazyStates, awaitsLazyState, isLazyColumn, withAskedLazyStates, withLazyStates } from './table-lazy';
 
 const base = { sortable: false, searchable: false, toggleable: false };
 const title = { ...base, component: 'TextColumn', name: 'title', label: 'Title' } as Column;
@@ -35,5 +35,33 @@ describe('lazy column states', () => {
         expect(awaitingLazyStates([title, views], filled.data, 'id')).toEqual(['2']);
         expect(awaitingLazyStates([title], page.data, 'id')).toEqual([]);
         expect(withLazyStates(page, null, 'id')).toBe(page);
+    });
+
+    it('belong to the record that their row held as they were asked for', () => {
+        const asked = withAskedLazyStates(new Map(), page.data, ['1'], 'id');
+        const states = { '1': { views: 1280 }, '2': { views: 40 } };
+        expect(withLazyStates(page, states, 'id', asked).data).toEqual([
+            { id: 1, title: 'Release notes', views: 1280 },
+            { id: 2, title: 'Rust 2026' },
+        ]);
+        // A refresh brings the rows anew, whose values the page asks for again.
+        const refreshed = { ...page, data: page.data.map((record) => ({ ...record })) } as Records;
+        expect(awaitingLazyStates([views], withLazyStates(refreshed, states, 'id', asked).data, 'id')).toEqual([
+            '1',
+            '2',
+        ]);
+        const again = withAskedLazyStates(asked, refreshed.data, ['1', '2'], 'id');
+        expect(withLazyStates(refreshed, states, 'id', again).data.map((record) => record.views)).toEqual([1280, 40]);
+    });
+
+    it('fill the rows that a list appends as their own answer comes', () => {
+        const first = withAskedLazyStates(new Map(), page.data, ['1', '2'], 'id');
+        const appended = { ...page, data: [...page.data, { id: 3, title: 'Async traits' }] } as Records;
+        const states = { '1': { views: 1280 }, '2': { views: 40 } };
+        expect(awaitingLazyStates([views], withLazyStates(appended, states, 'id', first).data, 'id')).toEqual(['3']);
+        const both = withAskedLazyStates(first, appended.data, ['3'], 'id');
+        expect(
+            withLazyStates(appended, { ...states, '3': { views: 7 } }, 'id', both).data.map((record) => record.views),
+        ).toEqual([1280, 40, 7]);
     });
 });

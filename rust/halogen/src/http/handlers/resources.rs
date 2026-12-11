@@ -38,7 +38,9 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// lists no records. The states of the table's expansion on the record that the query string's
 /// `expand` names load as an optional prop, which a row asks for as it expands. A partial reload of
 /// a list that scrolls infinitely reads the row of the record that the query string's [`ROW`] names
-/// alone, which the list matches to the row it holds by its route key (see [`row_query`]).
+/// alone, which the list matches to the row it holds by its route key (see [`row_query`]). The values
+/// of the table's lazy columns load as an optional prop too, for the records that the query string's
+/// [`LAZY`] list names, or else for the page's.
 ///
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
@@ -155,7 +157,7 @@ async fn list<U: PanelUser>(
             },
             groups => row_prop(|page| json(&page.groups)),
             summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
-            lazyStates => lazy_states_prop(Some(&user), &resource, &query),
+            lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
                 async move || page.await.map(|page| with_current_page(query, &page))
@@ -236,7 +238,7 @@ async fn guest_list<U: PanelUser>(
         recordVersions => inertia::null(),
         groups => records_prop(page, |page| json(&page.groups)),
         summaries => records_prop(page, |page| json(&page.summaries)),
-        lazyStates => lazy_states_prop(None, &resource, &query),
+        lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
         query => inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query, None));
             async move || page.await.map(|page| with_current_page(query, &page))
@@ -369,7 +371,7 @@ fn records<U: PanelUser>(
         inputs,
         |(resource, user, query, row)| async move {
             let narrowing = match row {
-                Some(key) => Narrowing::of_rows(vec![key]),
+                Some(key) => Narrowing::of_rows(vec![key], LazyStates::Deferred),
                 None => Narrowing::of_list(LazyStates::Deferred),
             };
             resource
@@ -458,15 +460,46 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
-/// The values of the table's lazy columns on the page's records, by route key, as an optional prop,
-/// which the page asks for once its table shows. Each answer adds the values of its rows to those
-/// that the page holds, as a list that scrolls infinitely appends its rows.
-fn lazy_states_prop<U: PanelUser>(user: Option<&U>, resource: &Arc<dyn Resource<U>>, query: &TableQuery) -> Prop {
-    let (user, resource, query) = (user.cloned(), Arc::clone(resource), query.clone());
+/// The query-string key that names, as a list, the records whose lazy columns' values a page asks
+/// for: the rows it shows that await them, which a list that scrolls infinitely appends past the
+/// page that its URL names.
+const LAZY: &str = "lazy";
+
+/// The route keys that the query string's [`LAZY`] list names, as `lazy[]=a` or `lazy[0]=a`, at most
+/// [`MAX_SELECTABLE_RECORDS`](crate::table::MAX_SELECTABLE_RECORDS) of them, if it names any.
+fn lazy_keys(query: &str) -> Option<Vec<String>> {
+    let keys: Vec<String> = form_urlencoded::parse(query.as_bytes())
+        .filter(|(name, _)| {
+            name.strip_prefix(LAZY)
+                .and_then(|rest| rest.strip_prefix('['))
+                .is_some_and(|rest| rest.ends_with(']'))
+        })
+        .map(|(_, key)| key.into_owned())
+        .filter(|key| !key.is_empty())
+        .take(crate::table::MAX_SELECTABLE_RECORDS as usize)
+        .collect();
+    (!keys.is_empty()).then_some(keys)
+}
+
+/// The values of the table's lazy columns on the page's records, or on the records whose route keys
+/// `keys` names, by route key, as an optional prop, which the page asks for as its rows show. Each
+/// answer adds the values of its rows to those that the page holds, as a list that scrolls infinitely
+/// appends its rows.
+fn lazy_states_prop<U: PanelUser>(
+    user: Option<&U>,
+    resource: &Arc<dyn Resource<U>>,
+    query: &TableQuery,
+    keys: Option<Vec<String>>,
+) -> Prop {
+    let (user, resource) = (user.cloned(), Arc::clone(resource));
+    let (query, narrowing) = match keys {
+        Some(keys) => (row_query(query.clone()), Narrowing::of_rows(keys, LazyStates::Loaded)),
+        None => (query.clone(), Narrowing::of_list(LazyStates::Loaded)),
+    };
     inertia::optional(async move || {
         resource
             .reads()
-            .index(user.as_ref(), query, Narrowing::of_list(LazyStates::Loaded))
+            .index(user.as_ref(), query, narrowing)
             .await
             .map(|page| page.lazy_states)
     })
@@ -1626,5 +1659,25 @@ mod tests {
         let query = row_query(TableQuery::parse("search=rust&tab=pending&cursor=abc&page=2&total=40"));
         assert_eq!((query.cursor, query.page, query.total), (None, None, None));
         assert_eq!(query.search.as_deref(), Some("rust"));
+    }
+
+    #[test]
+    fn a_page_asks_for_the_lazy_values_of_the_rows_that_its_query_lists() {
+        assert_eq!(
+            lazy_keys("cursor=abc&lazy%5B%5D=7&lazy%5B%5D=a%20b&lazy%5B%5D="),
+            Some(vec!["7".to_owned(), "a b".to_owned()])
+        );
+        assert_eq!(
+            lazy_keys("lazy%5B0%5D=7&lazy%5B1%5D=8"),
+            Some(vec!["7".to_owned(), "8".to_owned()])
+        );
+        assert_eq!(lazy_keys("lazy=7&lazyStates%5B%5D=8&search=rust"), None);
+        let many = (0..=crate::table::MAX_SELECTABLE_RECORDS)
+            .map(|key| format!("lazy[]={key}"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            lazy_keys(&many.join("&")).map(|keys| keys.len() as u64),
+            Some(crate::table::MAX_SELECTABLE_RECORDS)
+        );
     }
 }

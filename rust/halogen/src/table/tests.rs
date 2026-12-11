@@ -510,6 +510,23 @@ fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it
 }
 
 #[test]
+fn a_lazy_columns_value_comes_rendered_as_its_rows_would() {
+    let table = Table::<Post>::new().columns((
+        TextColumn::computed("summary", |_: &Post| "**Bold** <script>alert(1)</script>".to_owned())
+            .markdown()
+            .lazy(),
+        TextColumn::computed("note", |_: &Post| {
+            "<p onclick=\"steal()\">Hi</p><script>alert(1)</script>".to_owned()
+        })
+        .html()
+        .lazy(),
+    ));
+    let states = table.lazy_states(&Post);
+    assert_eq!(states["summary"], json!("<strong>Bold</strong> "));
+    assert_eq!(states["note"], json!("<p>Hi</p>"));
+}
+
+#[test]
 fn rows_carry_their_cells_states_and_rendered_values() {
     let table = Table::<Post>::new()
         .columns((

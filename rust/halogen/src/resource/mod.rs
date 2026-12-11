@@ -562,11 +562,11 @@ impl Narrowing {
     }
 
     /// The list's narrowing to the rows of the records whose route keys `keys` names, which a cell's
-    /// write reloads: within the resource's query scope and the trash filter's choice, whatever the
-    /// list's search, other filters and tab.
-    pub(crate) fn of_rows(keys: Vec<String>) -> Self {
+    /// write reloads, or whose lazy columns' values a page asks for: within the resource's query
+    /// scope and the trash filter's choice, whatever the list's search, other filters and tab.
+    pub(crate) fn of_rows(keys: Vec<String>, lazy_states: LazyStates) -> Self {
         Self {
-            lazy_states: LazyStates::Deferred,
+            lazy_states,
             keys: Some(keys),
             ..Self::default()
         }

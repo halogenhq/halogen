@@ -344,11 +344,15 @@ impl<M: 'static> Table<M> {
     }
 
     /// The values that the table's [`lazy`](super::TextColumn::lazy) columns compute from `record`, by
-    /// column name.
+    /// column name, rendered as [`render_values`](Self::render_values) renders a row's.
     pub fn lazy_states(&self, record: &M) -> Map<String, Value> {
         self.shown_columns()
             .filter(|column| column.is_lazy())
-            .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
+            .filter_map(|column| {
+                let mut value = column.state(record)?;
+                column.render_value(&mut value);
+                Some((column.column().name().to_owned(), value))
+            })
             .collect()
     }
 

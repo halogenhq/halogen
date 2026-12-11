@@ -3192,9 +3192,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     heading?: PageHeading;
     /**
-     * The values of the table's lazy columns, by the route key of each record of the page and then by
-     * column name, which the page asks for once the table shows: `null` for a table without lazy
-     * columns.
+     * The values of the table's lazy columns, by the route key of each record and then by column name,
+     * which the page asks for as its rows show: those of the page's records, or those of the records
+     * whose route keys the query string's `lazy[]` names alone, as a list asks for the rows that it
+     * appended or reloaded. `null` for a table without lazy columns.
      */
     lazyStates?: {
         [k: string]: ResourceRecord;
