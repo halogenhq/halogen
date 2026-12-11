@@ -7,6 +7,7 @@ import {
     type ResourceRecord,
     type TableQuery,
 } from '@halogenhq/core';
+import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -1159,5 +1160,27 @@ describe('editable cells', () => {
         renderTable(undefined, { columns: [column('title', 'Title'), featured] }, { records: rows });
         const switches = await screen.findAllByRole('switch', { name: 'Featured' });
         expect(switches.map((control) => control.hasAttribute('data-disabled'))).toEqual([false, true]);
+    });
+
+    it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        renderTable(undefined, { columns: [column('title', 'Title'), featured], infiniteScroll: true }, { records: rows });
+        const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
+        fireEvent.click(first);
+        await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+        const [url, body, options] = patch.mock.calls[0]!;
+        expect(url).toMatch(/\/1\/columns\/featured$/);
+        expect(body).toMatchObject({ value: true });
+        expect(options).toMatchObject({ only: ROW_PROPS, preserveUrl: true });
+    });
+
+    it('reloads the page after a write on a list with pages', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        renderTable(undefined, { columns: [column('title', 'Title'), featured] }, { records: rows });
+        const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
+        fireEvent.click(first);
+        await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+        expect(patch.mock.calls[0]![2]).not.toHaveProperty('only');
+        expect(patch.mock.calls[0]![2]).not.toHaveProperty('preserveUrl');
     });
 });

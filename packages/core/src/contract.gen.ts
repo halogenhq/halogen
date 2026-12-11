@@ -3221,7 +3221,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordVersions?: RecordVersions | null;
     /**
-     * The page of records that the query asks for.
+     * The page of records that the query asks for. On a list that scrolls infinitely, a partial
+     * reload whose query string's `row` names a record's route key holds that record's row alone,
+     * which the browser matches to the row it holds by the route key, as a cell's write asks for it.
      */
     records: Records;
     /**

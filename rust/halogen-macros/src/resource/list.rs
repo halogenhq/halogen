@@ -228,7 +228,10 @@ pub(super) fn sorting(
     quote! {
         /// The page of records that the table's search, filters, sort and page select, within
         /// `narrowing`. A page past the last one, which a bulk delete can leave behind, shows the
-        /// last page, and a narrowing's limit reads the first page alone.
+        /// last page, and a narrowing's limit reads the first page alone. A narrowing to some
+        /// records' keys reads their rows within the resource's scope and the trash filter's choice
+        /// alone, whatever the search, the other filters and the tab, so that a cell's write reloads
+        /// its row even once the write moved its record out of them.
         async fn paginate<'u>(
             resource: &#resource,
             query: ::halogen::macro_support::TableQuery,
@@ -246,7 +249,16 @@ pub(super) fn sorting(
             let row = |model: &ResourceModel, record: Value| {
                 (#index_row_of, loads_lazy_states.then(|| table.lazy_states(model)))
             };
-            let (matching, search_capped) = filtered(table, &query, user, scope).await?;
+            let (matching, search_capped) = match narrowing.keys() {
+                ::core::option::Option::Some(keys) => {
+                    let trashed = table.constraints(&query.filters).into_iter().find_map(|constraint| match constraint {
+                        ::halogen::table::Constraint::Trashed(which) => ::core::option::Option::Some(which),
+                        _ => ::core::option::Option::None,
+                    });
+                    (with_keys(trashed_scope(scoped(user, scope), trashed), keys), false)
+                }
+                ::core::option::Option::None => filtered(table, &query, user, scope).await?,
+            };
             // A group by a related record titles its groups from the related records.
             let mut loaded = shown.clone();
             if let ::core::option::Option::Some(group) = table.group_order(&query).filter(|group| group.relation.is_some()) {
@@ -340,6 +352,19 @@ pub(super) fn sorting(
                     matching.filter(column(route_key_name).is_not_in(keys))
                 }
             }
+        }
+
+        /// `matching` with only the records whose route keys `keys` names.
+        fn with_keys(
+            matching: ::laravel::db::Builder<ResourceModel>,
+            keys: &[::std::string::String],
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            let keys: ::std::vec::Vec<RouteKey> = keys
+                .iter()
+                .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key.as_str())))
+                .collect();
+            let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+            matching.filter(column(route_key_name).is_in(keys))
         }
 
         /// `query` as the server reads it for `table`: without its search when the browser

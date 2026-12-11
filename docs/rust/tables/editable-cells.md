@@ -72,6 +72,8 @@ ProductResource's ToggleColumn `featured` writes through the form's field of its
 
 The cell shows its pending value optimistically. A successful write shows a saved toast and reloads the list's rows with their versions. Validation failure restores the value and shows the error beneath the control. A stale row reports that the record changed and refreshes it; a policy denial returns `403`.
 
+On a list that [scrolls without a pager](pagination.md#scroll-without-a-pager), the write reloads the written row alone and puts it in its place. The pages the user scrolled through stay loaded, and the address bar keeps the list's URL. The server's redirect names the record in the query string's `row`, and the reload reads that record's row whatever the list's search, filters and tab. A record that the write moved out of the open tab keeps its row, with its saved value, until the next visit.
+
 Call `without_optimistic()` to display the chosen value only after acceptance. Cell requests wait for in-flight requests. Their toasts have no Undo; use an undoable action when the workflow needs reversal.
 
 ```rust,standalone_crate

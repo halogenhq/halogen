@@ -530,13 +530,14 @@ pub type Abilities = Vec<&'static str>;
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
-/// The list itself narrows nothing.
+/// The list itself narrows nothing, but to reload the rows of some of its records.
 #[derive(Default)]
 pub struct Narrowing {
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
     limit: Option<u64>,
     of_widget: bool,
     lazy_states: LazyStates,
+    keys: Option<Vec<String>>,
 }
 
 impl Narrowing {
@@ -546,6 +547,7 @@ impl Narrowing {
             limit,
             of_widget: true,
             lazy_states: LazyStates::Inline,
+            keys: None,
         }
     }
 
@@ -554,6 +556,17 @@ impl Narrowing {
     pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
         Self {
             lazy_states,
+            ..Self::default()
+        }
+    }
+
+    /// The list's narrowing to the rows of the records whose route keys `keys` names, which a cell's
+    /// write reloads: within the resource's query scope and the trash filter's choice, whatever the
+    /// list's search, other filters and tab.
+    pub(crate) fn of_rows(keys: Vec<String>) -> Self {
+        Self {
+            lazy_states: LazyStates::Deferred,
+            keys: Some(keys),
             ..Self::default()
         }
     }
@@ -575,10 +588,15 @@ impl Narrowing {
         self.limit
     }
 
-    /// Whether the list reads its columns' summaries: a table widget shows none, and a page that asks
-    /// for the lazy columns' values alone reads nothing else.
+    /// The route keys of the records whose rows the list reads alone, if it reads only those.
+    pub fn keys(&self) -> Option<&[String]> {
+        self.keys.as_deref()
+    }
+
+    /// Whether the list reads its columns' summaries: a table widget shows none, a page that asks for
+    /// the lazy columns' values alone reads nothing else, and neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
-        !self.of_widget && self.lazy_states != LazyStates::Loaded
+        !self.of_widget && self.lazy_states != LazyStates::Loaded && self.keys.is_none()
     }
 
     /// Where the list's rows find the values of the table's lazy columns.
@@ -595,6 +613,7 @@ impl fmt::Debug for Narrowing {
             .field("limit", &self.limit)
             .field("of_widget", &self.of_widget)
             .field("lazy_states", &self.lazy_states)
+            .field("keys", &self.keys)
             .finish()
     }
 }

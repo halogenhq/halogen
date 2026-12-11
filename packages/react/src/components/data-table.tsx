@@ -42,6 +42,7 @@ import {
     LIST_SEARCH,
     MAX_SORT_LEVELS,
     RECORD_PROPS,
+    ROW_PROPS,
     searchPlaceholder,
     shownRecords,
     sortParam,
@@ -670,6 +671,8 @@ function ListTable({
                 keyName: resource.recordRouteKeyName,
                 key: rowKey,
                 version: () => versions.current[rowKey],
+                // A reload of every page that the list joined would lose its scroll, so the write reloads its row.
+                only: infinite ? ROW_PROPS : undefined,
             };
         },
         expandToggle: (record) => {
