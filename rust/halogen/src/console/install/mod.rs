@@ -2,6 +2,7 @@
 //! names, and the files that it writes, each once.
 
 mod source;
+mod star;
 mod steps;
 mod tables;
 #[cfg(test)]
@@ -46,6 +47,7 @@ const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
+const NEXT_STEPS: &str = "Add a resource with `make:halogen-resource User --generate`, create a user with `make:halogen-user`, then open /admin.";
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");
@@ -129,7 +131,15 @@ pub(super) async fn install(
         ai,
         agents,
     };
-    report(console, scaffold(&base, &renderer, options))
+    let installed = scaffold(&base, &renderer, options);
+    let code = report(console, installed);
+    if code == 0 {
+        if console.is_interactive() {
+            star::offer(console).await;
+        }
+        console.success(NEXT_STEPS);
+    }
+    code
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -195,10 +205,5 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     if notes.is_empty() {
         notes.push(Note::Done("Halogen is already installed.".to_owned()));
     }
-    notes.push(Note::Done(
-        "Add a resource with `make:halogen-resource User --generate`, create a user with `make:halogen-user`, then \
-         open /admin."
-            .to_owned(),
-    ));
     Ok(notes)
 }
