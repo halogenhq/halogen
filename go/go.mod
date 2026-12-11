@@ -3,6 +3,7 @@ module halogenhq.dev/halogen
 go 1.27
 
 require (
+	github.com/gertd/go-pluralize v0.2.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.laravel.com v0.3.0
 )
@@ -11,7 +12,6 @@ require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
-	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
