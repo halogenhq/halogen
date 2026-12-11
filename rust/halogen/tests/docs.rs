@@ -598,13 +598,53 @@ fn every_sample_is_fenced_for_rustdoc() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// The upgrade guides of the releases before the newest, `upgrade/0-2` beside the newest `upgrade/0-3`.
+/// A guide's samples are the code of the releases it leads from and to, which the crate stops compiling
+/// once the next release moves the API on, so only the newest guide compiles its samples.
+fn historic_upgrade_guides() -> Vec<PathBuf> {
+    let version = |name: &str| -> Option<Vec<u32>> { name.split('-').map(|part| part.parse().ok()).collect() };
+    let mut guides: Vec<(Vec<u32>, PathBuf)> = pages_in(&rust_dir())
+        .into_iter()
+        .filter_map(|(name, page)| Some((version(name.strip_prefix("upgrade/")?)?, page)))
+        .collect();
+    guides.sort();
+    guides.pop();
+    guides.into_iter().map(|(_, page)| page).collect()
+}
+
+/// A historic upgrade guide shows its samples as they were written, each `rust,ignore`, with no
+/// `roadmap`, since no phase brings them back.
+#[test]
+fn a_historic_upgrade_guide_ignores_its_samples() {
+    let mut problems = Vec::new();
+    for page in historic_upgrade_guides() {
+        let (keys, body) = read_page(&page);
+        if keys.contains_key("roadmap") {
+            problems.push(format!("{}: a historic upgrade guide has no roadmap", relative(&page)));
+        }
+        for fence in split_fences(&body).1 {
+            let rust = fence.info.split([',', ' ']).next() == Some("rust");
+            if rust && !fence.info.split([',', ' ']).any(|attr| attr == "ignore") {
+                problems.push(format!(
+                    "{}:{}: a historic upgrade guide's sample is `rust,ignore`",
+                    relative(&page),
+                    fence.line
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
 /// A sample of an API that isn't built yet is `rust,ignore`, on a page whose `roadmap` names the phases
-/// it waits on. Once they're done, the samples compile and the mark goes.
+/// it waits on. Once they're done, the samples compile and the mark goes. A historic upgrade guide
+/// ignores its samples by its own rule.
 #[test]
 fn only_samples_of_phases_not_done_are_ignored() {
     let phases = phases();
+    let historic = historic_upgrade_guides();
     let mut problems = Vec::new();
-    for page in pages() {
+    for page in pages().into_iter().filter(|page| !historic.contains(page)) {
         let (keys, body) = read_page(&page);
         let ids = keys.get("roadmap").map(|value| roadmap_ids(value)).unwrap_or_default();
         for id in &ids {

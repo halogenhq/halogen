@@ -106,6 +106,7 @@ Every sample is a separate crate and supplies its own imports and declarations.
 | Tests | `rust,no_run,test_harness` | Import `app::` as an application test would. |
 | Deliberate compiler rejection | `rust,compile_fail,standalone_crate` | Obtain any quoted diagnostic from a real compilation. |
 | Unbuilt API | `rust,ignore` | Match its phase spec and name that phase in `roadmap`. |
+| A historic upgrade guide's sample | `rust,ignore` | Every Rust sample of a guide older than the newest, with no `roadmap`. |
 
 Place file titles and preview alt text in braces after the language and Rust attributes:
 
@@ -242,7 +243,7 @@ The structural test checks:
 - **Go mirrors Rust.** Go's pages are Rust pages, in the same sections and sidebar order; every Rust page without a Go page is in `docs/go/known-missing.json`, which lists no other page and names a phase of `roadmap/README.md` that isn't done, unless the outline's Go column marks it `Rust only`, which no Go page and no entry may name; and a Go page's H2 and H3 anchors equal its Rust page's, in order.
 - **Go samples are Go Shop's regions.** A Go page types no `go` or `rust` sample. Each `::include[<file>#<id>]` on it names a file of Go Shop that holds a region opened by `//#region <id>` and closed by `//#endregion <id>`, and the ID is a Rust sample's of the same page: `<page>/<n>`, its `n`th fence a `rust` one. Every region of Go Shop carries a Rust sample's ID, so a renumbered Rust page fails the test until Go Shop's regions follow.
 - **Shared pages hold no Rust or Go fence.**
-- **Every page:** titled navigation; existing pages and folders listed once; required front matter, known types and keys, `related` and `prerequisites` that name pages; nonempty bodies; relative links and anchors that resolve; language-labelled fences with rustdoc attributes and valid title and preview blocks; preview markers only on compiled `rust,standalone_crate` samples (never `compile_fail`) of the Rust edition's eight previewed sections, each with its committed scene; ignored samples only on pages whose `roadmap` names unfinished phases; no rejected word in prose, title, description or alt text; every Rust page attached to Shop; the checked READMEs' links; and the Forge coverage map's rows linking their pages.
+- **Every page:** titled navigation; existing pages and folders listed once; required front matter, known types and keys, `related` and `prerequisites` that name pages; nonempty bodies; relative links and anchors that resolve; language-labelled fences with rustdoc attributes and valid title and preview blocks; preview markers only on compiled `rust,standalone_crate` samples (never `compile_fail`) of the Rust edition's eight previewed sections, each with its committed scene; ignored samples only on pages whose `roadmap` names unfinished phases, and every Rust sample of a historic upgrade guide ignored, with no `roadmap`; no rejected word in prose, title, description or alt text; every Rust page attached to Shop; the checked READMEs' links; and the Forge coverage map's rows linking their pages.
 
 Compilation belongs to Shop's doctests and Go Shop's build: the docs test reads Go Shop's regions without compiling them. Go Shop's scene test, `go/examples/shop/tests/scenes`, which the first previewed Go sample brings, builds each previewed Go sample's scene through builder parity and compares it with the Rust scene of the same ID in `rust/examples/shop/previews`.
 
@@ -302,7 +303,9 @@ Finish with “Testing” (a paragraph and sample linked to its guide), an optio
 
 A lookup opens with one sentence and a table for short entries. Entries needing detail get a heading named for the command or subject, a synopsis, a flags table and an observed example or output. Give searchable compiler and boot errors short-named sections, verbatim code blocks, a one-sentence cause and a code fix; the diagnostics pages split the catalogue by area as the outline does.
 
-An upgrade guide opens with estimated minutes for Shop and what lengthens the work. List linked changes under “High impact”, “Medium impact” and “Low impact”, then detail each change with **Likelihood of impact**, **You're affected if**, **How you'll notice** (verbatim compiler or boot error) and **What to do** (before and after code). Before 1.0 most breaking changes appear at compilation; preserve their searchable diagnostics.
+An upgrade guide opens with estimated minutes for Shop and what lengthens the work. List linked changes under “High impact”, “Medium impact” and “Low impact”, then detail each change with **Likelihood of impact**, **You're affected if**, **How you'll notice** (verbatim compiler or boot error) and **What to do** (before and after code). Before 1.0 most breaking changes appear at compilation; preserve their searchable diagnostics, copied from a real compilation.
+
+Only the newest guide compiles its samples: its code of the release before is `compile_fail`, and its code of the release it leads to compiles in Shop. A guide older than the newest is historic. Its samples are the code of releases that the crate has moved past, so they stay as they were written, each Rust fence `rust,ignore` and the page without a `roadmap`, since no phase brings them back; its opening says that they compile against the releases it leads from and to. The guide that a release adds turns the one before it historic in the same change, and the docs test checks both rules (`a_historic_upgrade_guide_ignores_its_samples`).
 
 ### Callouts
 

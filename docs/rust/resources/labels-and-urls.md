@@ -13,7 +13,7 @@ filament: Resource navigation
 roadmap: [P50]
 ---
 
-Choose record labels, route segments and navigation placement while retaining the resource's typed links.
+Choose how a resource names its records, where its routes live and where its item sits in the navigation, while its typed links keep working.
 
 Start with a [registered resource](create-a-resource.md). [The route naming rule](../reference/routes.md) defines the words from which Halogen derives IDs and labels.
 
@@ -74,9 +74,9 @@ impl TeamPolicy {
 # fn main() {}
 ```
 
-Labels supply headings, buttons, notifications and palette commands. Setting `model_label` also derives its plural and navigation label unless explicitly supplied; setting `plural_model_label` similarly derives navigation text.
+The labels supply headings, buttons, notifications and palette commands. A `model_label` also gives the plural and the navigation label unless you set them, and a `plural_model_label` gives the navigation label.
 
-Each label is words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), such as `model_label = ShopText::TeamMember`, which resolves in the request's locale. Halogen derives nothing from a key's message, so a model label from a catalog needs `plural_model_label` and a plural from one needs `navigation_label`; the macro refuses to compile without them:
+Each label is words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), such as `model_label = ShopText::TeamMember`, which resolves in the request's locale. Halogen derives nothing from a key's message, so a model label from a catalog needs `plural_model_label`, and a plural from one needs `navigation_label`. The macro refuses to compile without them:
 
 ```text
 a model label from a catalog derives no plural: give `plural_model_label` too
@@ -88,19 +88,19 @@ a model label from a catalog derives no plural: give `plural_model_label` too
 | `OrderItem` | `order-items` | order item | Order Items |
 | `Category` | `categories` | category | Categories |
 
-Words split at lowercase-to-uppercase transitions and acronym boundaries; digits join the preceding word. English pluralization affects the final word. `Person` gives `people`; `Media` stays `media`. `HttpLog` and `HTTPLog` both give `http-logs`; declare labels when an acronym should display as **HTTP**. Rust spells OAuth identifiers `Oauth*`, so `OauthClient` derives `oauth-clients`.
+Words split where a lowercase letter meets a capital and at acronym boundaries, and digits join the word before them. English pluralization changes the last word: `Person` gives `people`, and `Media` stays `media`. `HttpLog` and `HTTPLog` both give `http-logs`, so declare the labels when an acronym should read **HTTP**. Rust spells OAuth identifiers `Oauth*`, so `OauthClient` derives `oauth-clients`.
 
 ## Arrange navigation
 
 | Argument | Effect |
 |---|---|
-| `navigation_icon`, `navigation_active_icon` | Typed normal and active icons. |
-| `navigation_group` | Value of the panel's labelled group type. |
-| `navigation_sort` | Lowest positions first, then registration order. |
-| `navigation_parent_item` | Parent resource navigation item. |
+| `navigation_icon`, `navigation_active_icon` | Typed icons for the item and for the item of the open page. |
+| `navigation_group` | A value of the panel's labelled group type. |
+| `navigation_sort` | Lowest positions first, then the order of registration. |
+| `navigation_parent_item` | The resource whose item holds this one. |
 | `navigation = false` | Routes without a navigation item. |
 
-For example, categories can sit beneath products:
+Categories, for example, sit beneath products:
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 #[halogen::resource(
@@ -118,11 +118,11 @@ impl CategoryResource {
 }
 ```
 
-The item's visibility follows `view_any`; hiding navigation doesn't remove its routes or replace authorization.
+The item shows to the users whom `view_any` lets in. Hiding the item removes neither its routes nor their authorization.
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
-Return an optional badge, using a scoped query for a count the user can reach:
+Return an optional badge, counted with the resource's scoped query, so that the count holds only the records the user reaches:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -158,11 +158,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Badge queries may be async and load after the page. Cluster members display badges in cluster sub-navigation.
+The badges load after the page, so a slow count never holds the page back. A cluster's members show their badges in the cluster's sub-navigation.
 
 ## Name individual records
 
-`record_title_attribute` supplies the title column for headings and pickers. Otherwise the route key supplies the title. Compose display text with a record title hook:
+`record_title_attribute` names the column that titles a record in headings and pickers; without it, the route key titles the record. A record title hook composes the text:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 #[halogen::resource(
@@ -179,41 +179,49 @@ impl OrderResource {
 }
 ```
 
-The attribute remains the searchable picker column. Page headings use catalog keys such as `resources.pages.create.title`. Label-derived wire keys are separate: relation groups and URL, client and notification actions split their labels into words and join them with dashes. For example, **View on blog** derives `view-on-blog`. [Panel languages](../panels/languages.md) covers catalog labels and overrides.
+The attribute stays the column that pickers search. Page headings come from catalog keys such as `resources.pages.create.title`. The wire keys that come from labels are separate: relation groups and URL, client and notification actions split their labels into words and join them with dashes, so **View on blog** is `view-on-blog`. [Panel languages](../panels/languages.md) covers catalog labels and their overrides.
 
 ## Choose valid route segments
 
-An explicit `slug` is lowercase ASCII letters and digits joined by single dashes. The macro checks declared and derived resource slugs at compilation. A name outside ASCII must declare a valid slug. Boot also checks slugs, including resources supplied through configuration, and rejects duplicate routes.
+An explicit `slug` is lowercase ASCII letters and digits joined by single dashes. The macro checks declared and derived resource slugs as it compiles, and a name outside ASCII must declare a valid slug. The panel's boot checks the slugs again, those of resources that configuration supplies included, and refuses two routes at one path.
 
-The model route key forms the record segment: products use slugs and orders use numbers. An unparseable key returns `404`. Tenant and cluster context add their respective URL prefixes; use [typed links](linking.md) rather than assembling them.
+The model's route key is the record's segment: products use their slugs and orders their numbers. A key that doesn't parse answers `404`. A tenant or a cluster adds its own prefix to the URL, so use [typed links](linking.md) rather than writing the paths out.
 
 ## Avoid reserved paths [#avoid-the-panels-own-paths]
 
-Panel routes must remain distinct from resource, page and cluster slugs. A collision stops boot:
+The panel's own routes sit at the root of its path, beside the resources, pages and clusters. A fixed segment wins over a slug whatever the method, so a resource at one of them would answer the panel's route, or a `405` for a method that route doesn't take. The panel refuses to boot instead:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 ```
 
-Reserved paths include auth flows, uploads, database notifications, queued runs, global search and broadcasting-related panel routes. Auth-page slugs follow their configured values. Activity and billing reserve their enabled page segments. Home dashboard endpoints reserve `actions` and `fields`.
+These first segments belong to the panel:
 
-Under records, `edit`, `actions`, `columns`, `relations` and `discussion` belong to built-in routes. Record pages and nested resources need different segments.
+| Area | Segments |
+|---|---|
+| Signing in and the account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
+| The panel's own endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
+| Integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients` |
 
-A slug supplied at runtime also fails boot when it breaks the naming rule:
+The login, registration and password reset pages take the slugs that the panel sets for them, `login`, `register`, `forgot-password` and `reset-password` unless configured otherwise. The activity log and billing take the segments of their pages once the panel turns them on, and a home dashboard's endpoints take `actions` and `fields`. A tenant's own slug sits at the same root, so a page that registers tenants checks it with [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md), which also holds `new` and `manifest.webmanifest`.
+
+Under a record, `edit`, `actions`, `columns`, `relations` and `discussion` belong to built-in routes, so record pages and nested resources take other segments.
+
+A slug that configuration supplies at run time fails the boot when it breaks the naming rule:
 
 ```text
 ReportsPage's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is
 ```
 
-Declare a segment such as `http-logs`. The same boot check covers store-derived slugs the macro can't resolve.
+Declare a segment such as `http-logs`. The same check covers the slugs of stores that the macro can't resolve.
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 
-`cluster = SettingsCluster` adds the cluster path, breadcrumb and navigation context. A nested resource already belongs beneath its parent and can't also join a cluster. [Clusters](../panels/clusters.md) owns their declaration and registration.
-
+`cluster = SettingsCluster` adds the cluster's path, breadcrumb and navigation. A nested resource already belongs beneath its parent and can't also join a cluster. [Clusters](../panels/clusters.md) covers declaring and registering them.
 
 ## See also
 
 - Reference: [Resource definition](definition.md)
+- Reference: [Resource, relationship and tenancy boot errors](../reference/boot-resources.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
