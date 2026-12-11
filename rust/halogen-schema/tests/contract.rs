@@ -13,7 +13,7 @@ use halogen_schema::props::{
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
     ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
 };
-use halogen_schema::{Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
+use halogen_schema::{BuiltinColumn, BuiltinComponent, Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -160,7 +160,7 @@ fn json_files(directory: &Path) -> Vec<(String, Value)> {
 fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_write() {
     let registry = registry();
     let mut failures = Vec::new();
-    for (file, corpus) in json_files(&root().join("packages/conformance/corpus/v1")) {
+    for (file, corpus) in json_files(&root().join("conformance/corpus/v1")) {
         for case in corpus["cases"].as_array().unwrap() {
             let name = format!("{file}: {}", case["name"].as_str().unwrap_or_default());
             let mut check =
@@ -268,6 +268,8 @@ fn presence_round_trip(name: &str) -> Read {
         "SharedProps" => round_trip::<SharedProps>,
         "Panel" => round_trip::<Panel>,
         "OptionForm" => round_trip::<OptionForm>,
+        "BuiltinComponent" => round_trip::<BuiltinComponent>,
+        "BuiltinColumn" => round_trip::<BuiltinColumn>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

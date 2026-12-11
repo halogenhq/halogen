@@ -243,6 +243,97 @@ mod tests {
         translator
     }
 
+    /// The string literals of `code`, but those in comments, raw strings and character literals.
+    fn literals(code: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut chars = code.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '/' if chars.peek() == Some(&'/') => {
+                    chars.by_ref().find(|&c| c == '\n');
+                }
+                'r' if {
+                    let mut ahead = chars.clone();
+                    ahead.find(|&c| c != '#') == Some('"')
+                } =>
+                {
+                    let hashes = chars.by_ref().take_while(|&c| c != '"').count();
+                    let end = format!("\"{}", "#".repeat(hashes));
+                    let mut raw = String::new();
+                    while !raw.ends_with(&end) {
+                        let Some(c) = chars.next() else { break };
+                        raw.push(c);
+                    }
+                }
+                '\'' => {
+                    let mut ahead = chars.clone();
+                    if ahead.next() == Some('\\') {
+                        chars.next();
+                        chars.next();
+                        chars.by_ref().find(|&c| c == '\'');
+                    } else if ahead.next() == Some('\'') {
+                        chars.next();
+                        chars.next();
+                    }
+                }
+                '"' => {
+                    let mut literal = String::new();
+                    while let Some(c) = chars.next() {
+                        match c {
+                            '\\' => literal.extend(chars.next()),
+                            '"' => break,
+                            c => literal.push(c),
+                        }
+                    }
+                    found.push(literal);
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// Every key that the crate's own code looks up, a literal in one of the catalog's namespaces such as
+    /// `resources.created`, has a message in `en`: the catalog is the renderer's too, and each backend checks the keys
+    /// it looks up against it.
+    #[test]
+    fn the_catalog_has_every_key_that_halogen_looks_up() {
+        let english = &Translator::default().catalogs[FALLBACK];
+        let namespaces: Vec<&str> = english.keys().filter_map(|key| key.split('.').next()).collect();
+        let is_key = |literal: &str| {
+            literal.contains('.')
+                && !literal.ends_with(".json")
+                && namespaces.contains(&literal.split('.').next().unwrap_or_default())
+                && literal.split('.').all(|part| {
+                    !part.is_empty()
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                })
+        };
+        let mut missing = Vec::new();
+        let mut directories = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        while let Some(directory) = directories.pop() {
+            for entry in std::fs::read_dir(&directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    directories.push(path);
+                } else if path.extension().is_some_and(|extension| extension == "rs")
+                    && path.file_name().is_some_and(|name| name != "tests.rs")
+                {
+                    let code = std::fs::read_to_string(&path).unwrap();
+                    let code = code.split("#[cfg(test)]").next().unwrap_or_default();
+                    for key in literals(code).into_iter().filter(|literal| is_key(literal)) {
+                        if !is_known(english, &key) && !english.contains_key(&format!("{key}.other")) {
+                            missing.push(format!("{}: {key}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "no message in the `en` catalog for {missing:#?}");
+    }
+
     #[test]
     fn looks_messages_up_in_the_locale_then_in_english() {
         let translator = translator();

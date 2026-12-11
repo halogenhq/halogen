@@ -3,7 +3,7 @@ import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/co
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 
 afterEach(() => {

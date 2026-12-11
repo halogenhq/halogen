@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin lists the catalog's categories and creates one in the list's modal; the staff read them and create none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/categories",
+                "persona": "staff",
+                "inertia": true,
+                "from": "/admin/categories",
+                "json": {
+                    "name": "Gift cards",
+                    "slug": "gift-cards"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/categories",
+                "persona": "staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Only an admin changes the catalog."
+                        }
+                    ]
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/categories",
+                "inertia": true,
+                "from": "/admin/categories",
+                "json": {
+                    "name": "Gift cards",
+                    "slug": "gift-cards"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/categories"
+            }
+        }
+    ]
+}

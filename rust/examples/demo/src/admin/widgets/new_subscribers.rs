@@ -4,6 +4,7 @@ use crate::admin::dashboard::DashboardFilters;
 use crate::models::{Subscriber, User};
 
 /// The readers who subscribed each day of the last 30, or of the days that the filters name.
+#[derive(Widget)]
 pub struct NewSubscribers;
 
 impl Widget for NewSubscribers {

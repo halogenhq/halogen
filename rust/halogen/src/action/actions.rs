@@ -399,9 +399,14 @@ impl<R: ModelResource> Actions<R> {
     }
 }
 
-/// Asserts that no action of `names` is named `name`, so that each name finds one action.
+/// Asserts that no action of `names` is named `name`, so that each ID finds one action: an action is
+/// added once, and two action types whose names derive one ID declare another for one of them.
 pub(super) fn assert_new<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
-    assert!(names.all(|other| other != name), "the action `{name}` is added twice");
+    assert!(
+        names.all(|other| other != name),
+        "the action `{name}` is added twice: add each action once, and declare another ID with \
+         `#[action(id = \"..\")]` for one of two actions whose names give `{name}`"
+    );
 }
 
 /// Whether an entry of a place that shows in `panel`, or in every panel without one, shows in the

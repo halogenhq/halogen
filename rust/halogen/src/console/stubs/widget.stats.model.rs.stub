@@ -4,6 +4,7 @@ use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 
 /// The number of {{ plural }} that the user may list, beside which more figures go, such as
 /// `Stat::sum(Order::total)`.
+#[derive(Widget)]
 pub struct {{ widget }};
 
 impl Widget for {{ widget }} {

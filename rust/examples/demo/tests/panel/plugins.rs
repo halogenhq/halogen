@@ -1,7 +1,7 @@
-//! The panel's plugins: the Redirects plugin conforms to the plugin contract, and adds its banner on
-//! the edit pages of posts, its asset module and its Search Console link to the shell of the staff
-//! it shows to. Misuse
-//! that names the plugin fails at boot: the plugin added twice, a slug of the panel's that the
+//! The panel's plugins: the Redirects plugin conforms to the plugin contract, its banner's props are
+//! what the banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its
+//! asset module and its Search Console link to the shell of the staff it shows to. Misuse that names
+//! the plugin fails at boot: the plugin added twice, a slug of the panel's that the
 //! plugin takes, and widgets whose component none of the plugin's asset modules lists, whose fixtures
 //! are a plugin and a resource of this test.
 
@@ -27,6 +27,15 @@ use crate::support::staff;
 #[test]
 fn the_redirects_plugin_conforms() {
     assert_plugin_conforms::<User, Redirects, React>();
+}
+
+#[test]
+fn the_redirects_notice_receives_what_its_schema_describes() {
+    assert_custom_props(
+        &panel(),
+        "RedirectsNotice",
+        include_str!("../../resources/js/halogen/redirects-notice.schema.json"),
+    );
 }
 
 #[test]
@@ -72,6 +81,7 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
 }
 
 /// The next meetup above the categories, which the host's `NextMeetup` component renders.
+#[derive(Widget)]
 struct CategoriesMeetup;
 
 impl Widget for CategoriesMeetup {

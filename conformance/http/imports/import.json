@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An import is a POST to `imports` under its resource, with the collection's plural as Laravel's resource routes name it: an admin imports a sheet of readers into the subscribers, mapping each of the import's columns to a header of the sheet, and goes back to the list, which tells them the import started.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "mapping[email]": "Email", "mapping[first_name]": "First name" },
+                "files": { "file": { "name": "import.csv", "content": "Email,First name\r\nmai@example.com,Mai\r\n" } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "info",
+                            "title": "Import started",
+                            "body": "1 row is being imported. You'll get a notification once it's done."
+                        }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        }
+    ]
+}

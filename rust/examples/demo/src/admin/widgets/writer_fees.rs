@@ -7,6 +7,7 @@ use crate::models::{Post, User};
 
 /// What the title owes its writers for the posts published this month, which only admins see:
 /// the dashboard computes it for no one else.
+#[derive(Widget)]
 pub struct WriterFees;
 
 impl Widget for WriterFees {

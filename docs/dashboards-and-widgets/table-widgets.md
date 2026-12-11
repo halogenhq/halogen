@@ -27,6 +27,7 @@ use crate::admin::resources::OrderResource;
 use crate::models::{Order, User};
 
 /// The paid orders that wait to be packed, oldest first, with the list's row actions.
+#[derive(Widget)]
 pub struct OrdersToPack;
 
 impl Widget for OrdersToPack {

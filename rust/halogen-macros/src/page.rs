@@ -1,3 +1,4 @@
+use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::meta::ParseNestedMeta;
@@ -8,7 +9,7 @@ use syn::{
     PathArguments, Type,
 };
 
-use crate::action::kebab;
+use crate::action::derived_id;
 use crate::resource::self_type;
 
 const USAGE: &str = "expected `#[halogen::page(policy = SettingsPolicy::view)]`";
@@ -123,6 +124,13 @@ impl Args {
         });
         parser.parse2(tokens)?;
         let [slug, title, navigation_label] = strings.map(|(_, value)| value);
+        if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
+            return Err(syn::Error::new_spanned(
+                slug,
+                "a page's slug is one path segment in kebab case, lowercase ASCII letters and digits joined by dashes, \
+                 such as `site-settings`",
+            ));
+        }
         match (&resource, record) {
             (Some(_), true) if discussions => {
                 return Err(syn::Error::new(
@@ -227,14 +235,14 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         .strip_suffix("Page")
         .filter(|base| !base.is_empty())
         .unwrap_or(&name);
-    let slug = args
-        .slug
-        .clone()
-        .unwrap_or_else(|| LitStr::new(&kebab(base), page.span()));
+    let slug = match &args.slug {
+        Some(slug) => slug.clone(),
+        None => derived_id(page, "halogen::page", "slug", base)?,
+    };
     let title = args
         .title
         .clone()
-        .unwrap_or_else(|| LitStr::new(&headline(base), page.span()));
+        .unwrap_or_else(|| LitStr::new(&names::headline(base), page.span()));
     let navigation_label = args
         .navigation_label
         .as_ref()
@@ -572,28 +580,9 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
     }
 }
 
-/// A type's name as words in title case, as Laravel's `Str::headline` writes it: `SiteSettings` is
-/// "Site Settings".
-pub(crate) fn headline(name: &str) -> String {
-    let mut words = String::with_capacity(name.len() + 4);
-    for (index, c) in name.trim_start_matches("r#").chars().enumerate() {
-        if c.is_uppercase() && index > 0 {
-            words.push(' ');
-        }
-        words.push(c);
-    }
-    words
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn names_derive_from_the_type() {
-        assert_eq!(headline("SiteSettings"), "Site Settings");
-        assert_eq!(kebab("SiteSettings"), "site-settings");
-    }
 
     #[test]
     fn the_page_implements_its_functions() {

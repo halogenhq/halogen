@@ -202,7 +202,7 @@ fn expressions_settle_as_the_shared_cases_do() {
         cases: Vec<Case>,
     }
     let fixture: Fixture = serde_json::from_str(include_str!(
-        "../../../../halogen-schema/fixtures/field-state-cases.json"
+        "../../../../../conformance/vectors/field-state-cases.json"
     ))
     .unwrap();
     for case in fixture.cases {

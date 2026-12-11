@@ -214,6 +214,7 @@ mod tests {
     }
 
     impl Row for Image {
+        const NAME: &'static str = "Image";
         const KEY: &'static str = "path";
     }
 

@@ -66,6 +66,7 @@ impl UserProvider for Users {
 const USER: User = User { id: 1 };
 
 /// A widget without figures.
+#[derive(Widget)]
 struct Figures;
 
 impl Widget for Figures {

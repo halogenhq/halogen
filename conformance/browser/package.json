@@ -1,0 +1,21 @@
+{
+    "name": "halogen-browser",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "e2e": "playwright test",
+        "check": "oxlint --deny-warnings",
+        "types:check": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@playwright/test": "^1.65.2",
+        "@types/node": "^24.19.4",
+        "eslint-plugin-playwright": "^2.12.2",
+        "oxlint": "^1.96.0",
+        "typescript": "^5.9.3"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

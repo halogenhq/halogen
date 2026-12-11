@@ -43,6 +43,7 @@ mod tests {
     }
 
     impl Row for Image {
+        const NAME: &'static str = "Image";
         const KEY: &'static str = "path";
     }
 
@@ -54,6 +55,7 @@ mod tests {
     }
 
     impl Row for Entry {
+        const NAME: &'static str = "Entry";
         const KEY: &'static str = "id";
     }
 
@@ -64,6 +66,7 @@ mod tests {
     }
 
     impl Row for Hidden {
+        const NAME: &'static str = "Hidden";
         const KEY: &'static str = "id";
     }
 

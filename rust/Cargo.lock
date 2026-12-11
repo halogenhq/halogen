@@ -1931,6 +1931,7 @@ name = "halogen-macros"
 version = "0.2.0"
 dependencies = [
  "halogen",
+ "halogen-schema",
  "laravel-rust",
  "proc-macro2",
  "quote",
@@ -1953,6 +1954,7 @@ name = "halogen-schema"
 version = "0.2.0"
 dependencies = [
  "jsonschema",
+ "pluralizer",
  "proptest",
  "serde",
  "serde_json",

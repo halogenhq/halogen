@@ -1,0 +1,131 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://halogenhq.dev/conformance/http/case.schema.json",
+    "title": "HTTP conformance case",
+    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to The Forge, or to Shop for the cases of smoke/, each on its app's seed in a database of its own. A step sends the cookies of the step before it, as a browser does. Expected values match exactly, but \"$any\", which matches any value, and an object's \"$etc\": true, which allows keys that it doesn't name.",
+    "type": "object",
+    "required": ["description", "steps"],
+    "additionalProperties": false,
+    "properties": {
+        "$schema": { "type": "string" },
+        "description": { "type": "string", "minLength": 1, "description": "What the case shows." },
+        "persona": {
+            "$ref": "#/$defs/persona",
+            "description": "Who sends the case's requests, logged in with any second factor passed: a role of the app's staff. A guest without it."
+        },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+    },
+    "$defs": {
+        "persona": {
+            "type": "string",
+            "description": "A role of the app's policies, which the runner turns into the seeded staff member who first took it: admin, editor, author, contributor, moderator or viewer in The Forge, admin or staff in Shop.",
+            "pattern": "^[a-z][a-z_]*$"
+        },
+        "step": {
+            "type": "object",
+            "required": ["request", "response"],
+            "additionalProperties": false,
+            "properties": {
+                "request": { "$ref": "#/$defs/request" },
+                "response": { "$ref": "#/$defs/response" }
+            }
+        },
+        "request": {
+            "type": "object",
+            "required": ["method", "path"],
+            "additionalProperties": false,
+            "properties": {
+                "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                "path": { "type": "string", "pattern": "^/", "description": "The path, without a query string." },
+                "persona": {
+                    "$ref": "#/$defs/persona",
+                    "description": "Who sends this request instead of the case's persona, such as a reader who may see what the persona wrote."
+                },
+                "query": {
+                    "type": "object",
+                    "description": "The query string's parameters, in Halogen's grammar: search, sort (-column for descending), filter[name], page and per_page.",
+                    "additionalProperties": { "type": ["string", "number", "boolean"] }
+                },
+                "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+                "from": {
+                    "type": "string",
+                    "pattern": "^/",
+                    "description": "The page the request is sent from, its Referer, where a redirect back leads."
+                },
+                "json": { "description": "A JSON body, sent with Accept: application/json unless the request is an Inertia visit." },
+                "form": {
+                    "type": "object",
+                    "description": "A form body, multipart when the request uploads files.",
+                    "additionalProperties": { "type": ["string", "number", "boolean"] }
+                },
+                "files": {
+                    "type": "object",
+                    "description": "The files that the request uploads, by field.",
+                    "additionalProperties": { "$ref": "#/$defs/file" }
+                },
+                "inertia": {
+                    "type": "boolean",
+                    "description": "Whether the request is an Inertia visit, as the renderer sends it. A GET sends the asset version of the case's last page."
+                },
+                "version": { "type": "string", "description": "The asset version that an Inertia visit sends instead of the last page's." },
+                "partial": {
+                    "type": "object",
+                    "description": "An Inertia partial reload of the component's props.",
+                    "required": ["component"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "component": { "type": "string" },
+                        "only": { "type": "array", "items": { "type": "string" } },
+                        "except": { "type": "array", "items": { "type": "string" } }
+                    }
+                },
+                "followRedirects": { "type": "boolean", "description": "Whether the request follows redirects, as a browser does." }
+            },
+            "not": { "required": ["json", "form"] }
+        },
+        "file": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+                "name": { "type": "string" },
+                "width": { "type": "integer", "minimum": 1 },
+                "height": { "type": "integer", "minimum": 1 },
+                "content": { "type": "string" }
+            },
+            "oneOf": [{ "required": ["width", "height"] }, { "required": ["content"] }]
+        },
+        "response": {
+            "type": "object",
+            "required": ["status"],
+            "additionalProperties": false,
+            "properties": {
+                "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+                "headers": {
+                    "type": "object",
+                    "description": "Headers by name, matched as text; null for a header that the response doesn't have.",
+                    "additionalProperties": { "type": ["string", "null"] }
+                },
+                "redirect": { "type": "string", "description": "Where a redirect leads: a path of the app, or a URL." },
+                "component": { "type": "string", "description": "The Inertia page's component, such as Halogen/Resources/Index." },
+                "props": { "description": "The page's props, but errors, which the contract validates too." },
+                "flash": { "description": "The page's flash data." },
+                "errors": { "description": "The page's validation errors, by field." },
+                "json": { "description": "A JSON body." },
+                "rust": { "$ref": "#/$defs/accepted" },
+                "go": { "$ref": "#/$defs/accepted" }
+            },
+            "dependentRequired": { "props": ["component"], "flash": ["component"], "errors": ["component"] }
+        },
+        "accepted": {
+            "type": "object",
+            "description": "A difference in one language's response, accepted on purpose: the values that replace the shared response's, by JSON pointer, and why.",
+            "required": ["replace", "note"],
+            "additionalProperties": false,
+            "properties": {
+                "replace": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^/" } },
+                "note": { "type": "string", "minLength": 1 }
+            }
+        }
+    }
+}

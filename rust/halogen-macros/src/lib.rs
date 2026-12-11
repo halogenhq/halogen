@@ -24,6 +24,7 @@ mod resource;
 mod row;
 mod saved_view;
 mod store;
+mod widget;
 
 use proc_macro::TokenStream;
 
@@ -93,11 +94,24 @@ pub fn has_options(item: TokenStream) -> TokenStream {
 }
 
 /// Names an action on the wire: `#[derive(halogen::Action)] pub struct PublishSelected;` is the
-/// action `publish-selected`, its type's name in kebab case. Implement `halogen::Action<R>` for the
-/// type to make it an action of the resource `R`.
-#[proc_macro_derive(Action)]
+/// action `publish-selected`, its type's name in the contract's kebab case, in which a run of capitals
+/// is one word (`HTTPPing` and `HttpPing` are both `http-ping`). `#[action(id = "ping")]` declares
+/// another ID, in kebab case. Implement `halogen::Action<R>` for the type to make it an action of the
+/// resource `R`.
+#[proc_macro_derive(Action, attributes(action))]
 pub fn action(item: TokenStream) -> TokenStream {
     action::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Names a widget on the wire: `#[derive(halogen::widgets::Widget)] pub struct PostsOverview;` is the
+/// widget `posts-overview`, which its page's `widget:posts-overview` prop carries: its type's name in
+/// the contract's kebab case, or the `#[widget(name = "overview")]` it declares, in kebab case.
+/// Implement `halogen::widgets::Widget` for the type to say what it shows.
+#[proc_macro_derive(Widget, attributes(widget))]
+pub fn widget(item: TokenStream) -> TokenStream {
+    widget::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

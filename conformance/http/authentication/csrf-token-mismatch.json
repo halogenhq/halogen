@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A write that the CSRF check refuses, as one sent from a page whose session expired: an Inertia visit goes back with a toast and saves nothing, while any other request keeps the framework's 403, whose header tells it from a denial.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "headers": { "sec-fetch-site": "cross-site" },
+                "json": { "name": "Changed", "slug": "news" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "The page expired, so nothing was saved. Try again.", "$etc": true }]
+                },
+                "props": { "records": { "data": [{ "slug": "news", "name": "News", "$etc": true }, "$any", "$any", "$any", "$any", "$any", "$any"], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "from": "/admin/forge/categories",
+                "headers": { "sec-fetch-site": "cross-site" },
+                "json": { "name": "Changed", "slug": "news" }
+            },
+            "response": { "status": 403, "headers": { "x-csrf-error": "token-mismatch" } }
+        }
+    ]
+}

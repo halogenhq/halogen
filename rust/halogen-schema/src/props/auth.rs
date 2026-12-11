@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::SharedProps;
+use crate::components::present;
 use crate::{Form, Icon};
 
 /// The props of the login page, `Halogen/Auth/Login`.
@@ -162,7 +163,7 @@ pub struct AuthMultiFactorChallengeProps {
     pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub passkey_options: Option<serde_json::Value>,
     /// Whether the user may answer with one of their recovery codes instead.
     #[serde(default)]
@@ -209,7 +210,7 @@ pub struct AuthConfirmPasswordProps {
     pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub passkey_options: Option<serde_json::Value>,
     /// The page that the user returns to without confirming: the one the action ran from.
     #[serde(default)]

@@ -206,7 +206,7 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
     let author = staff(Role::Author).await?;
 
     let file = app
-        .get("/admin/forge/subscribers/import/example")
+        .get("/admin/forge/subscribers/imports/example")
         .acting_as_staff(&moderator)
         .await;
     file.assert_ok()
@@ -218,7 +218,7 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
          ann@example.com,Ann,Lee,\"weekly, events\",en\r\n"
     );
     // Readers' addresses are private to the community team, as their import is.
-    app.get("/admin/forge/subscribers/import/example")
+    app.get("/admin/forge/subscribers/imports/example")
         .acting_as_staff(&author)
         .await
         .assert_forbidden();

@@ -166,7 +166,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
 #[test]
 fn the_vietnamese_catalog_words_every_message_of_halogens() {
     let read = |json: &str| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).unwrap();
-    let english = read(include_str!("../../../../halogen/resources/lang/en.json"));
+    let english = read(include_str!("../../../../../packages/core/lang/en.json"));
     let vietnamese = read(include_str!("../../resources/lang/halogen/vi.json"));
     let missing: Vec<&String> = english
         .keys()

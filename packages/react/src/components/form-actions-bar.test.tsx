@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import translations from '../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 
 beforeAll(() => {

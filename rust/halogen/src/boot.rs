@@ -32,7 +32,7 @@ use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
-use crate::schema::{self, ActionItem};
+use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
@@ -68,6 +68,10 @@ pub(crate) struct BootChecks {
     plugin: Option<PluginScope>,
     /// The components and page components that the host renders, as `(owner, name, is_page)`.
     renders: Vec<(String, String, bool)>,
+    /// The props that the panel gives the components of its asset modules, the host's and its
+    /// plugins', as `(owner, component, props)`: those of its custom fields, columns and entries, and
+    /// of its render hooks whose props are set once.
+    props: Vec<(String, String, Value)>,
 }
 
 /// What the plugin that is registering has added so far.
@@ -230,8 +234,13 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
-    /// Notes that `owner`, such as a render hook, renders the asset module's component `component`.
-    pub(crate) fn component(&mut self, owner: String, component: &str) {
+    /// Notes that `owner`, such as a render hook, renders the asset module's component `component`,
+    /// with `props` when they are set once.
+    pub(crate) fn component(&mut self, owner: String, component: &str, props: Option<&Value>) {
+        if let Some(props) = props {
+            self.props
+                .push((self.owner(&owner), component.to_owned(), props.clone()));
+        }
         self.renders(owner, component.to_owned(), false);
     }
 
@@ -360,13 +369,27 @@ impl BootChecks {
         }
     }
 
-    /// Notes the custom fields, columns and entries of `schema`, which `name` adds.
+    /// Notes the custom fields, columns and entries of `schema`, which `name` adds, with their props.
     fn custom_components(&mut self, name: &str, schema: &impl Serialize) {
         let mut found = Vec::new();
         host_components(&serde_json::to_value(schema).unwrap_or_default(), &mut found);
-        for component in found {
-            self.renders(name.to_owned(), component, false);
+        let mut rendered = Vec::new();
+        for (component, props) in found {
+            if !rendered.contains(&component) {
+                rendered.push(component.clone());
+                self.renders(name.to_owned(), component.clone(), false);
+            }
+            self.props.push((self.owner(name), component, props));
         }
+    }
+
+    /// The props that the panel gives the component `component` of an asset module, by their owner.
+    #[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
+    pub(crate) fn props_of<'a>(&'a self, component: &'a str) -> impl Iterator<Item = (&'a str, &'a Value)> {
+        self.props
+            .iter()
+            .filter(move |(_, name, _)| name == component)
+            .map(|(owner, _, props)| (owner.as_str(), props))
     }
 
     /// Notes the components of the custom widgets of `widgets`, which `name` shows.
@@ -392,12 +415,19 @@ impl BootChecks {
     }
 
     /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
-    /// page's, and those that two resources or pages share.
+    /// page's, those that two resources or pages share, and those of a segment that isn't in kebab case,
+    /// as the contract's naming rule makes every wire ID.
     fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
-        for (index, (_, slug)) in self.slugs.iter().enumerate() {
+        for (index, (owner, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
                 continue;
+            }
+            if !slug.is_empty() && !slug.split('/').all(names::is_kebab) {
+                problems.push(format!(
+                    "{owner}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
+                     declare one that is, as `slug = \"..\"`"
+                ));
             }
             let owners: Vec<&str> = self
                 .slugs
@@ -920,15 +950,15 @@ pub(crate) fn short_name<T: ?Sized>() -> &'static str {
     std::any::type_name::<T>().rsplit("::").next().unwrap_or_default()
 }
 
-/// Adds the components of the host's custom fields, columns and entries in `value` to `found`.
-fn host_components(value: &Value, found: &mut Vec<String>) {
+/// Adds the components of the host's custom fields, columns and entries in `value` to `found`, each
+/// with its props.
+fn host_components(value: &Value, found: &mut Vec<(String, Value)>) {
     match value {
         Value::Object(object) => {
             if let (Some(Value::String(component)), Some(Value::String(_))) =
                 (object.get("component"), object.get("custom"))
-                && !found.contains(component)
             {
-                found.push(component.clone());
+                found.push((component.clone(), object.get("props").cloned().unwrap_or_default()));
             }
             for value in object.values() {
                 host_components(value, found);
@@ -1104,6 +1134,25 @@ mod tests {
                 .collect(),
             ..BootChecks::default()
         }
+    }
+
+    #[test]
+    fn a_slug_outside_kebab_case_is_a_problem() {
+        let checks = slugs(&[
+            ("HttpLogResource", "Http_Logs"),
+            ("SettingsCluster", "settings"),
+            ("SeoPage", "settings/seo"),
+            ("CafeResource", "settings/café"),
+        ]);
+        assert_eq!(
+            checks.slug_problems(&["login"]),
+            [
+                "HttpLogResource's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes: declare one that is, as `slug = \"..\"`",
+                "CafeResource's slug `settings/café` isn't in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes: declare one that is, as `slug = \"..\"`",
+            ]
+        );
     }
 
     #[test]

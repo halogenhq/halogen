@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dts from 'unplugin-dts/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
 // The library build of `@halogenhq/core`, into `dist/`: `src/index.ts`, `src/registry.ts` for asset modules as
@@ -29,43 +27,15 @@ import pkg from './package.json' with { type: 'json' };
 // beside the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
-const outDir = fileURLToPath(new URL('./dist', import.meta.url));
-
-// The `en` catalog, whose keys type `MessageKey`, ships in the package, where the declarations import it from.
-const catalog = fileURLToPath(new URL('../../rust/halogen/resources/lang/en.json', import.meta.url));
-const shippedCatalog = 'lang/en.json';
-
-function shipCatalog(): Plugin {
-    return {
-        name: 'halogen:ship-catalog',
-        generateBundle() {
-            this.emitFile({ type: 'asset', fileName: shippedCatalog, source: readFileSync(catalog, 'utf8') });
-        },
-    };
-}
-
 export default defineConfig({
     publicDir: false,
+    // The declarations import the `en` catalog, whose keys type `MessageKey`, from `lang/en.json`, which the package
+    // ships beside `dist/` as the sources import it beside `src/`.
     plugins: [
-        shipCatalog(),
-        dts({
-            tsconfigPath: './tsconfig.json',
-            entryRoot: 'src',
-            include: ['src'],
-            exclude: ['src/**/*.test.*'],
-            beforeWriteFile: (filePath, content) => {
-                const path = relative(dirname(filePath), resolve(outDir, shippedCatalog));
-                return {
-                    content: content.replace(
-                        /(['"])(?:\.\.\/)+rust\/halogen\/resources\/lang\/en\.json\1/g,
-                        `'${path.startsWith('.') ? path : `./${path}`}'`,
-                    ),
-                };
-            },
-        }),
+        dts({ tsconfigPath: './tsconfig.json', entryRoot: 'src', include: ['src'], exclude: ['src/**/*.test.*'] }),
     ],
     build: {
-        outDir,
+        outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         emptyOutDir: true,
         lib: {
             entry: {

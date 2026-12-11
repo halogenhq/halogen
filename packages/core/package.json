@@ -13,6 +13,7 @@
         "dist",
         "src",
         "css",
+        "lang",
         "!src/**/*.test.ts"
     ],
     "type": "module",
@@ -127,6 +128,7 @@
             "types": "./dist/collaboration/index.d.ts",
             "import": "./dist/collaboration.js"
         },
+        "./lang/en.json": "./lang/en.json",
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"
@@ -140,7 +142,7 @@
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
         "contract:types": "json2ts -i '../../contract/v1/*.schema.json' --unreachableDefinitions --no-declareExternallyReferenced --no-additionalProperties --bannerComment '' --style.singleQuote --style.tabWidth 4 --style.printWidth 120 > src/contract.gen.ts",
-        "check": "oxfmt --check && oxlint --deny-warnings && npm run contract:types && git diff --exit-code -- src/contract.gen.ts",
+        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs src --skip src/contract.gen.ts && npm run contract:types && git diff --exit-code -- src/contract.gen.ts",
         "test": "vitest run",
         "prepublishOnly": "npm run build"
     },

@@ -4,6 +4,7 @@ use crate::admin::resources::PostResource;
 use crate::models::User;
 
 /// The records of `PostResource` in its own table, read-only, for the users it lets list them.
+#[derive(Widget)]
 pub struct RecentPosts;
 
 impl Widget for RecentPosts {

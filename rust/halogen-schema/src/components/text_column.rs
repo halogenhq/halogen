@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnBase, ValueColor, ValueLabel, is_false};
+use super::{ColumnBase, ValueColor, ValueLabel, is_false, present};
 use crate::{Color, Icon};
 
 /// A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -45,8 +45,8 @@ pub struct TextColumn {
     /// The text shown, muted, for a missing value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
-    /// The value shown for a missing value, formatted as any other.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The value shown for a missing value, formatted as any other, which may be `null`.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub default: Option<Value>,
     /// The record's attribute shown, smaller, below the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]

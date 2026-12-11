@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin creates a tag from the list's modal: the write goes back to the list with a success toast, and the list holds the tag.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Go", "handle": "go" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "query": { "search": "go" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Tag created", "$etc": true }] },
+                "props": {
+                    "records": { "data": [{ "id": "$any", "name": "Go", "handle": "go", "posts_count": 0 }], "total": 1, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

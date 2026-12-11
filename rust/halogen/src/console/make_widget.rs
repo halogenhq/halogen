@@ -272,10 +272,12 @@ mod tests {
         make(&project.0, "PostsChart", &Options::of(Kind::Chart)).unwrap();
         let notes = make(&project.0, "LatestPosts", &Options::of(Kind::Table("post_resource"))).unwrap();
 
+        let overview = project.read("src/admin/widgets/posts_overview.rs");
         assert!(
-            project
-                .read("src/admin/widgets/posts_overview.rs")
-                .contains("impl Widget for PostsOverview {\n    type User = User;")
+            overview.contains(
+                "#[derive(Widget)]\npub struct PostsOverview;\n\nimpl Widget for PostsOverview {\n    type User = User;"
+            ),
+            "{overview}"
         );
         assert!(
             project

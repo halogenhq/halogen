@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use laravel::auth::Ability;
 use laravel::inertia::{self, LiveListener, Props};
-use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
 use serde_json::Value;
@@ -23,11 +22,25 @@ use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::resource::{BoxAbility, BoxFuture, TableQuery};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
 
+/// The name of a widget on the wire, which `#[derive(halogen::widgets::Widget)]` implements: its type's
+/// name in the contract's kebab case, as `posts-overview` for `PostsOverview`, or the
+/// `#[widget(name = "..")]` it declares. A page carries the widget's data in its `widget:{name}` prop.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no widget name",
+    label = "derive the name of this widget",
+    note = "add `#[derive(halogen::widgets::Widget)]` to `{Self}`"
+)]
+pub trait WidgetName {
+    /// The widget's name, such as `posts-overview`.
+    const NAME: &'static str;
+}
+
 /// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
 /// resource's records, or a component of the host's asset module, which its [`Content`](Self::Content)
 /// names.
 ///
 /// ```ignore
+/// #[derive(Widget)]
 /// pub struct PostsOverview;
 ///
 /// impl Widget for PostsOverview {
@@ -54,7 +67,7 @@ use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
     label = "no `impl halogen::widgets::Widget` for this type",
     note = "implement `Widget` with the `Content` it shows, such as `StatsOverviewWidget` or `ChartWidget`"
 )]
-pub trait Widget: Send + Sync + 'static {
+pub trait Widget: WidgetName + Send + Sync + 'static {
     /// The panel's user model.
     type User: PanelUser;
 
@@ -134,6 +147,9 @@ pub(crate) mod sealed {
 /// impl CustomWidget for SalesMap {
 ///     const COMPONENT: &'static str = "SalesMap";
 /// }
+///
+/// #[derive(Widget)]
+/// pub struct SalesByRegion;
 ///
 /// impl Widget for SalesByRegion {
 ///     type User = User;
@@ -522,11 +538,15 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
     ) -> Self {
         let type_name = type_name::<W>();
-        let name = name::<W>();
-        assert!(
-            self.widgets.iter().all(|widget| widget.type_name != type_name),
-            "the widget `{name}` is added twice",
-        );
+        let name = W::NAME.to_owned();
+        if let Some(other) = self.widgets.iter().find(|widget| widget.name == name) {
+            assert!(other.type_name != type_name, "the widget `{name}` is added twice");
+            panic!(
+                "the widgets `{}` and `{type_name}` share the name `{name}`: declare another for one of them with \
+                 `#[widget(name = \"..\")]`",
+                other.type_name
+            );
+        }
         assert!(
             !W::Content::COMPONENT.trim().is_empty(),
             "the widget `{name}`'s component is empty: give its `CustomWidget` the name that the asset module registers"
@@ -602,11 +622,6 @@ fn heading<W: Widget>(
         location,
         query,
     })
-}
-
-/// The name of the widget `W`, its type's name in kebab case, such as `posts-overview`.
-pub(crate) fn name<W>() -> String {
-    type_name::<W>().rsplit("::").next().unwrap_or_default().kebab()
 }
 
 /// The prop of a page that holds the data of the widget named `name`, such as `widget:posts-overview`.

@@ -1,0 +1,25 @@
+{
+    "description": "The fields of a built-in component that a form may leave out, send as `null` or send with a value: a field's `default`, which may be any value, `null` included.",
+    "ref": "schema.schema.json#/$defs/BuiltinComponent",
+    "document": {
+        "component": "TextInput",
+        "name": "subtitle",
+        "label": "Subtitle",
+        "required": false
+    },
+    "cases": [
+        {
+            "field": "default",
+            "state": "absent"
+        },
+        {
+            "field": "default",
+            "state": "null"
+        },
+        {
+            "field": "default",
+            "state": "value",
+            "value": "Untitled"
+        }
+    ]
+}

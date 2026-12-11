@@ -7,6 +7,7 @@ use crate::models::{Comment, User};
 
 /// The comments waiting for a moderator, newest first, in the moderation queue's own table, with its
 /// row actions, so that a moderator approves one from the dashboard as from the queue.
+#[derive(Widget)]
 pub struct PendingComments;
 
 impl Widget for PendingComments {

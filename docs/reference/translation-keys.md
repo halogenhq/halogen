@@ -13,9 +13,9 @@ Halogen's message catalog supplies the labels, toasts, errors and announcements 
 
 ## The format
 
-Halogen embeds its English catalog from [`rust/halogen/resources/lang/en.json`](https://github.com/halogenhq/halogen/blob/main/rust/halogen/resources/lang/en.json), a flat object of message keys and strings:
+Halogen's English catalog is [`packages/core/lang/en.json`](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), a flat object of message keys and strings. `@halogenhq/core` ships it as `@halogenhq/core/lang/en.json`, and the `halogen` crate embeds a copy of it:
 
-```json {title="rust/halogen/resources/lang/en.json"}
+```json {title="packages/core/lang/en.json"}
 {
     "resources.created": "Created.",
     "resources.saved": "Saved.",

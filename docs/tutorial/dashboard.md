@@ -36,6 +36,7 @@ use crate::models::{Customer, Order, OrderStatus, User};
 
 /// The last 30 days' revenue, orders, new customers and average order, each against the
 /// 30 days before, with its day-by-day trend. Cancelled orders count for none of them.
+#[derive(Widget)]
 pub struct ShopOverview;
 
 impl Widget for ShopOverview {
@@ -157,6 +158,7 @@ use halogen::widgets::{ChartWidget, Context, Curve, Interval, Trend, Widget};
 use crate::models::{Order, OrderStatus, User};
 
 /// The revenue of each of the last 16 weeks.
+#[derive(Widget)]
 pub struct RevenuePerWeek;
 
 impl Widget for RevenuePerWeek {
@@ -234,6 +236,7 @@ use laravel::time::ToSpan;
 use crate::models::{Order, OrderStatus, User};
 
 /// How the orders of the last 30 days stand, one slice per status.
+#[derive(Widget)]
 pub struct OrdersByStatus;
 
 impl Widget for OrdersByStatus {

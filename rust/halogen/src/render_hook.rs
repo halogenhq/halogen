@@ -225,8 +225,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
                 C::COMPONENT
             ));
         }
-        self.checks.component(owner, C::COMPONENT);
         let mut registered = registration.hook;
+        let props = registered.props_with.is_none().then_some(&registered.item.props);
+        self.checks.component(owner, C::COMPONENT, props);
         if registered.props_with.is_some() {
             registered.item.props_key = Some(self.render_hooks.len().to_string());
         }

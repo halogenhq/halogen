@@ -766,7 +766,8 @@ impl<R: ModelResource> BulkActions<R> {
 fn assert_new_bulk<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
     assert!(
         names.all(|other| other != name),
-        "the bulk action `{name}` is added twice",
+        "the bulk action `{name}` is added twice: add each action once, and declare another ID with \
+         `#[action(id = \"..\")]` for one of two actions whose names give `{name}`",
     );
 }
 

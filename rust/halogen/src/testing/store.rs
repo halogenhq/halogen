@@ -487,6 +487,7 @@ mod tests {
     }
 
     impl Row for Note {
+        const NAME: &'static str = "Note";
         const KEY: &'static str = "id";
     }
 

@@ -5,6 +5,7 @@ use laravel::time::ToSpan;
 use crate::models::{Order, OrderStatus, User};
 
 /// How the orders of the last 30 days stand, one slice per status.
+#[derive(Widget)]
 pub struct OrdersByStatus;
 
 impl Widget for OrdersByStatus {

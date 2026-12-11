@@ -20,11 +20,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      # One install of every workspace (packages/*, the demo and its E2E) from the root lock file.
+      # One install of every workspace (packages/*, the demo and the browser suite) from the root lock file.
       - run: npm ci
       - run: npm audit
-      # The build comes before the checks, whose bundle and tree checks read the React renderer's build in
-      # rust/halogen-react/dist: this commit's, not the committed one, which the build workflow updates after a merge.
+      # The build comes before the checks, whose bundle check reads the React renderer's panel bundle in
+      # packages/react/dist/panel, and the size budgets below.
       - run: npm run build
       - run: npm run check
       - run: npm run types:check

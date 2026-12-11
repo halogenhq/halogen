@@ -2,11 +2,13 @@
 //!
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
 //! types by the model's columns, and writes an import's row or reads an export's rows without a
-//! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource;
+//! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource,
+//! and [`AssertsHalogenJson`] reads the JSON that the panel's other endpoints answer;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
-//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own, and
-//! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client.
+//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
+//! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
+//! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host.
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -50,6 +52,8 @@ mod boot;
 mod broadcast;
 mod collaboration;
 mod contract;
+#[cfg(feature = "contract-checks")]
+mod custom_props;
 mod database_notifications;
 mod discussions;
 mod email_change;
@@ -58,7 +62,9 @@ mod form_action;
 mod form_data;
 mod form_state;
 mod global_search;
+mod http_case;
 mod impersonation;
+mod json;
 mod multi_factor_authentication;
 mod page;
 mod panel;
@@ -85,6 +91,8 @@ pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
 pub use self::collaboration::CollaborationAssertions;
+#[cfg(feature = "contract-checks")]
+pub use self::custom_props::assert_custom_props;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::discussions::{
     DiscussionBroadcastAssertions, DiscussionMailAssertions, DiscussionNotificationAssertions, MessageInput,
@@ -95,7 +103,9 @@ pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
+pub use self::json::AssertsHalogenJson;
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
 };
@@ -118,8 +128,11 @@ pub use self::widgets::WidgetData;
 /// the codes of multi-factor authentication, the links of an email change, the impersonations and
 /// the assertions of write and security events.
 pub mod prelude {
+    pub use super::AssertsHalogenJson;
     pub use super::StoreFixtures;
     pub use super::TestAccessToken;
+    #[cfg(feature = "contract-checks")]
+    pub use super::assert_custom_props;
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{

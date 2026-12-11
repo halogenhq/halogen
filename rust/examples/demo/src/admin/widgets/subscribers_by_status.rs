@@ -4,6 +4,7 @@ use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
 use crate::models::{Subscriber, SubscriberStatus, User};
 
 /// The readers in each state of the double opt-in, above the subscribers.
+#[derive(Widget)]
 pub struct SubscribersByStatus;
 
 impl Widget for SubscribersByStatus {

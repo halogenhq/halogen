@@ -7,6 +7,7 @@ use crate::models::{Category, Post, User};
 /// The published posts of each section that has any, or of each subsection of the section that the
 /// filters name, of those that the user may list: all of them, or those published on the days that
 /// the filters name, counted in one grouped query.
+#[derive(Widget)]
 pub struct PostsByCategory;
 
 impl Widget for PostsByCategory {

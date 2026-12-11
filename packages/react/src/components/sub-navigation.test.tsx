@@ -2,7 +2,7 @@
 import type { SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { SubNavigation } from '@/components/sub-navigation';
 
 const layout = vi.hoisted(() => ({ position: undefined as SubNavigationPosition | undefined }));

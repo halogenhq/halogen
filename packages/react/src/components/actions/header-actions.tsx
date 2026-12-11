@@ -291,7 +291,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner): Re
                 <Suspense>
                     <ImportDialog
                         importer={importer}
-                        url={`${base}/import`}
+                        url={`${base}/imports`}
                         slug={resource.slug}
                         label={resource.pluralModelLabel}
                         open={importing}

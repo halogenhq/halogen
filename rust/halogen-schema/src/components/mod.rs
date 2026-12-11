@@ -342,6 +342,12 @@ impl From<BuiltinColumn> for Column {
     }
 }
 
+/// Reads a field of any JSON value, `null` included, as present: `None` is left for the field's absence,
+/// so `#[serde(default, deserialize_with = "present")]` keeps absent, `null` and a value apart.
+pub(crate) fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
+}
+
 pub(crate) fn is_false(value: &bool) -> bool {
     !value
 }

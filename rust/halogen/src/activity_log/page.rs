@@ -57,6 +57,7 @@ impl ActivityRow {
 }
 
 impl Row for ActivityRow {
+    const NAME: &'static str = "ActivityRow";
     const KEY: &'static str = "id";
 }
 
