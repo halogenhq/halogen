@@ -5,8 +5,12 @@ package react
 import (
 	"embed"
 	"io/fs"
+	"net/http"
+	"strings"
 
 	"go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
 )
 
 //go:embed all:dist
@@ -86,9 +90,22 @@ func (*React) SharedModules() []SharedModule {
 }
 
 // Register serves the bundle at /vendor/halogen-react/, which an application may override file by
-// file in public/vendor/halogen-react/.
+// file in public/vendor/halogen-react/. The chunks under assets/, whose names carry their content's
+// hash, are cached for good: the entry imports them by name, with no ?id= that would make the
+// application's asset route cache them so, and a new build names them anew (LG6).
 func (r *React) Register(app *laravel.Registrar) error {
-	app.Assets(Namespace, r.Assets())
+	assets := r.Assets()
+	app.Assets(Namespace, assets)
+	prefix := "/vendor/" + Namespace + "/"
+	chunks := http.StripPrefix(prefix, http.FileServerFS(assets))
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Handle("GET "+prefix+"assets/{chunk...}", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if _, err := fs.Stat(assets, strings.TrimPrefix(req.URL.Path, prefix)); err == nil {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			chunks.ServeHTTP(w, req)
+		}))
+	})
 
 	return nil
 }
