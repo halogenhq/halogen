@@ -676,8 +676,11 @@ func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schem
 	if err != nil {
 		return schema.Form{}, err
 	}
+	if form, err = bind.Defaults(ctx, r.inputs, access.Form(form)); err != nil {
+		return schema.Form{}, err
+	}
 
-	return bind.Defaults(ctx, r.inputs, access.Form(form))
+	return r.grantOptionForms(ctx, access, form)
 }
 
 // lockedForm returns the form of record's edit page for the user on ctx

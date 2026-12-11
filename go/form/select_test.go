@@ -3,6 +3,7 @@ package form_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"go.laravel.com/validation"
@@ -46,6 +47,41 @@ func TestAMultipleSelectRefusesMoreItemsThanItProcesses(t *testing.T) {
 		bound := mustBindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i)) })
 		if got := capped(bound.Inputs[0], test.count); got != test.want {
 			t.Errorf("%s: %d channels are refused %v, not %v", name, test.count, got, test.want)
+		}
+	}
+}
+
+func TestARelationshipSelectOffersItsOptionForms(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").CreateOptionForm().EditOptionForm(),
+			form.NewBelongsToManySelect(&s.Editors, "name").CreateOptionForm(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Inputs[0].OptionForms; !got.Create || !got.Edit {
+		t.Errorf("the author's select offers %+v", got)
+	}
+	if got := bound.Inputs[1].OptionForms; !got.Create || got.Edit {
+		t.Errorf("the editors' select offers %+v", got)
+	}
+	// The panel grants them per user, so the declared schema holds neither.
+	if strings.Contains(string(mustJSON(t, bound.Schema.Components)), "OptionForm") {
+		t.Errorf("the schema grants an option form: %s", mustJSON(t, bound.Schema.Components))
+	}
+
+	for want, build := range map[string]func(s *story) *form.Form{
+		"has an option form, which creates or edits a related record: call Relationship": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).CreateOptionForm())
+		},
+		"whose EditOptionForm can't tell which to edit": func(s *story) *form.Form {
+			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").EditOptionForm())
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %q: %v", want, err)
 		}
 	}
 }

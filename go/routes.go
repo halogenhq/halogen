@@ -59,6 +59,14 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
+			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
+			// The router finds /fields/{field}/option-form as specific as
+			// /{record}/actions/{action}, so these name their fixed segments
+			// as parameters that In keeps to them.
+			optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
+			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
+			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.optionFormEdit).Name("fields.option-form.edit")
+			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")

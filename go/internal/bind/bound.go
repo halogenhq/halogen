@@ -137,6 +137,9 @@ type Input struct {
 	// Upload, when set, makes the field a file field: its value is the
 	// paths of stored files and the tokens of uploads, which a write stores.
 	Upload *files.Upload
+	// OptionForms are the option forms that a relationship select offers,
+	// which the panel grants each user as the related resource allows.
+	OptionForms OptionForms
 }
 
 // Link is a belongs-to-many relationship whose related records a field
@@ -301,6 +304,12 @@ func Withhold(declared schema.Table, withheld []string, filters []Filter) schema
 	})
 
 	return declared
+}
+
+// OptionForms are the option forms of a relationship select: one that
+// creates a record to choose, and one that edits the chosen one.
+type OptionForms struct {
+	Create, Edit bool
 }
 
 // Cell is a column whose State gives each record's cell its state, or nil

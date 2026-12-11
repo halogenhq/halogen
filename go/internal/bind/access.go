@@ -85,6 +85,23 @@ func (a Access) Form(form schema.Form) schema.Form {
 	return form
 }
 
+// GrantOptionForms returns form with the option forms that grants give the
+// relationship selects, by column, marked on their props.
+func GrantOptionForms(form schema.Form, grants map[string]OptionForms) schema.Form {
+	form.Components = eachField(form.Components, func(column string, component *schema.Component) bool {
+		grant := grants[column]
+		if grant.Create {
+			setProp(component, "createOptionForm", jsontext.Value("true"))
+		}
+		if grant.Edit {
+			setProp(component, "editOptionForm", jsontext.Value("true"))
+		}
+		return true
+	})
+
+	return form
+}
+
 // Defaults returns form with the defaults of the inputs that compute theirs
 // for the request on ctx.
 func Defaults(ctx context.Context, inputs []Input, form schema.Form) (schema.Form, error) {
