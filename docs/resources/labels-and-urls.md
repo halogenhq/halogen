@@ -13,13 +13,13 @@ filament: Resource navigation
 roadmap: [P50]
 ---
 
-Choose the words, navigation placement and URLs the team uses to reach a resource.
+Choose the words, the navigation placement and the URLs that the team uses to reach a resource.
 
 Before you start: [Create a resource](create-a-resource.md). Panel groups and their order are configured in [Organize the navigation](../panels/navigation.md).
 
 ## Rename the model
 
-Set labels independently of the Rust model name. This resource presents user records as the shop's team:
+A resource's labels and slug derive from its model's name, and each can be set on its own. This resource presents user records as the shop's team:
 
 ```rust,standalone_crate {title="src/admin/resources/team.rs"}
 # use app::*;
@@ -74,14 +74,18 @@ impl TeamPolicy {
 # fn main() {}
 ```
 
-The labels supply buttons, headings, notifications and palette commands. The defaults for `Customer` are:
+The labels supply buttons, headings, notifications and palette commands. `model_label` sets the plural and the navigation label with it unless they are set too, and `plural_model_label` sets the navigation label.
 
-| Argument | Value |
-|---|---|
-| `slug` | `customers`; compound names become kebab case, such as `order-items` |
-| `model_label` | customer |
-| `plural_model_label` | customers |
-| `navigation_label` | Customers |
+Without the arguments, each name derives from the model's name by [Halogen's naming rule](../reference/routes.md#how-names-become-urls), the same in every language Halogen runs in. The name splits into words before each capital, a run of capitals counting as one word; the slug joins the words with dashes and puts the last in the plural, and the labels join them with spaces:
+
+| Argument | `Customer` | `OrderItem` | `Category` |
+|---|---|---|---|
+| `slug` | `customers` | `order-items` | `categories` |
+| `model_label` | customer | order item | category |
+| `plural_model_label` | customers | order items | categories |
+| `navigation_label` | Customers | Order Items | Categories |
+
+The plural follows English: `Person` is listed at `people`, and an uncountable word such as `Media` or `Staff` keeps its form. A model whose name holds an acronym derives the same names however the acronym is spelt, so `HttpLog` and `HTTPLog` both list at `http-logs` as "http log"; set `model_label = "HTTP log"` and `plural_model_label = "HTTP logs"` to show the acronym.
 
 ## Place the item in the navigation
 
@@ -116,7 +120,7 @@ The item's visibility follows `view_any`.
 
 ## Show a badge on the item
 
-Return an optional `Badge` from `navigation_badge`. Count through the resource scope so the badge reflects accessible records:
+Return an optional `Badge` from `navigation_badge`. Count through the resource scope so that the badge reflects the records the user can reach:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -186,13 +190,15 @@ Edit links the record breadcrumb to View when permitted. Catalog keys under `res
 
 ## Change the URL
 
-`slug = "team"` gives the resource `/admin/team`. The model's route key supplies the record segment. Orders use their number; products use their slug, such as `/admin/products/aria-headphones/edit`. An unparseable key answers `404`.
+`slug = "team"` gives the resource `/admin/team`. A slug is in kebab case: lowercase ASCII letters and digits in words joined by single dashes. A model whose name has letters outside ASCII sets one, since its derived slug wouldn't be.
+
+The model's route key supplies the record segment. Orders use their number; products use their slug, such as `/admin/products/aria-headphones/edit`. An unparseable key answers `404`.
 
 Tenant panels add the tenant segment or serve records on the [tenant's domain](../panels/tenant-domains.md). [Link to a resource's pages](linking.md) builds these URLs with typed keys.
 
 ## Avoid the panel's own paths
 
-Resource, page and cluster slugs must be distinct and must avoid panel-owned routes. A collision prevents boot:
+Resource, page and cluster slugs must be in kebab case, distinct, and clear of the panel's own routes. Each of these problems prevents the boot:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another

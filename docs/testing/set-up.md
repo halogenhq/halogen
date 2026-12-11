@@ -44,7 +44,13 @@ Halogen's helpers ship in `halogen::testing`, so they need no dependency of thei
 
 ## Check every page against the contract
 
-Halogen's contract describes everything that passes between the server and the panel's renderer. With the `contract-checks` feature, every page that a test reads through `assert_halogen()` is validated against it: the page's props, its validation errors and its flash, and the JSON that the global search and form state helpers read. `halogen:install` enables the feature in your dev-dependencies, beside Halogen in your dependencies:
+Halogen's contract describes everything that passes between the server and the panel's renderer. With the `contract-checks` feature, every answer that a test reads through Halogen's assertions is validated against it:
+
+- the page that `assert_halogen()` reads, with its props, its validation errors and its flash;
+- the JSON that the global search and the form state helpers read;
+- the JSON of the panel's other endpoints that [`AssertsHalogenJson`](reference.md#json-answers) reads: a select's options and option form, an upload's token, and the `422` of a request that sends JSON.
+
+`halogen:install` enables the feature in your dev-dependencies, beside Halogen in your dependencies:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -54,7 +60,7 @@ halogen = "0.2"
 halogen = { version = "0.2", features = ["contract-checks"] }
 ```
 
-A page that differs from the contract fails its test with the test's name, the page's component, the JSON pointer of each difference and the contract's rule that it breaks, such as ``at `/panel/brandName`: null is not of type "string"``. The feature adds the `jsonschema` crate to your tests alone, and the application's build stays as it is.
+An answer that differs from the contract fails its test with the test's name, what the answer is, the JSON pointer of each difference and the contract's rule that it breaks, such as ``at `/panel/brandName`: null is not of type "string"``. The feature adds the `jsonschema` crate to your tests alone, and the application's build stays as it is.
 
 `assert_halogen()` reads the response to a full visit, which carries every prop the page has, the shared ones included. A partial reload carries only the props it asks for, so read the response to a request that you send with the `X-Inertia-Partial-Component` and `X-Inertia-Partial-Data` headers with `assert_halogen_partial_reload()`, which checks each prop that the reload carries against the page's definition. A page's own `reload_only(..)` and a widget's `widget_data::<W>()` send their reloads themselves and check them over the page they reload.
 
