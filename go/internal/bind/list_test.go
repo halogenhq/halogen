@@ -65,7 +65,7 @@ func TestTheStatesAgreeWithEveryFieldStateCase(t *testing.T) {
 					},
 				})
 			}
-			states, unsettled, settled := bind.ResolveStates(inputs, c.Values, schema.OperationEdit)
+			states, unsettled, settled := bind.ResolveStates(inputs, c.Values, schema.OperationEdit, bind.Access{})
 			if c.Unsettled != nil {
 				if settled || !slices.Equal(unsettled, c.Unsettled) {
 					t.Errorf("the fields settle %v with %v unsettled, not %v", settled, unsettled, c.Unsettled)

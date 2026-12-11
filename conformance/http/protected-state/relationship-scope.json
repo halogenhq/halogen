@@ -17,7 +17,7 @@
                 "path": "/admin/forge/posts/5",
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "category_id": 8, "subcategory_id": null, "version": 0 }
+                "json": { "title": "TypeScript 6 in practice", "category_id": 8, "subcategory_id": null, "version": 0 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },

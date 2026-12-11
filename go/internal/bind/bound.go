@@ -23,13 +23,24 @@ type Form struct {
 // under the column's name.
 type Input struct {
 	Field Field
-	// Label is the field's label, which the validation messages name it by.
+	// Label is the field's label.
 	Label string
+	// Attribute is what the validation messages name the field by: its
+	// ValidationAttribute, or else its label with a lower-case first letter.
+	Attribute string
+	// Clean, when set, is what the field makes of its submitted value before
+	// it is validated, such as a text without the whitespace at its ends.
+	Clean func(value any) any
 	// Rules are the field's validation rules, which run on the value that the
 	// request sends for it.
 	Rules []validation.Rule
+	// Messages replace the messages of the field's failed rules, by the name
+	// that Laravel gives the rule, such as unique.
+	Messages map[string]string
 	// RequiredOn lists the operations on which the field requires a value.
 	RequiredOn []schema.Operation
+	// HiddenOn lists the operations whose pages don't show the field.
+	HiddenOn []schema.Operation
 	// Unwritten lists the operations on which the field is hidden or
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.
@@ -41,10 +52,21 @@ type Input struct {
 	// Default is the value that the create page starts with, as JSON, which
 	// a create also writes when the request leaves the field out, if any.
 	Default jsontext.Value
+	// DefaultFunc, when set, computes the default for the request on ctx, as
+	// JSON, in place of Default.
+	DefaultFunc func(ctx context.Context) (jsontext.Value, error)
 	// Unique is whether no other record of the model may hold the value,
 	// which the resource checks against its table, leaving out the record
 	// that it updates.
 	Unique bool
+	// UniqueWhere, when set, narrows the rows that the unique rule checks:
+	// a func(*model.Builder[M]) *model.Builder[M] over the resource's model
+	// M, which the resource checks when it boots.
+	UniqueWhere any
+	// VisibleFor and EditableFor, when set, report whether the user on ctx
+	// may see the field and change it, by a policy's ability.
+	VisibleFor  func(ctx context.Context) (bool, error)
+	EditableFor func(ctx context.Context) (bool, error)
 	// FillOnCreate, when set, gives the value that a create writes, whatever
 	// the request sends, for the user on ctx.
 	FillOnCreate func(ctx context.Context) (any, error)
@@ -58,6 +80,13 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// Parents are the columns of the fields whose values a select's options
+	// follow, in order, which a write checks its choice against.
+	Parents []string
+	// StateUpdated, when set, runs the field's AfterStateUpdated over the
+	// form's state on operation's page, the values by column, and returns
+	// what it changed.
+	StateUpdated func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload.
 	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
@@ -69,9 +98,10 @@ func (i Input) Writes(operation schema.Operation) bool {
 }
 
 // RulesOn returns the input's validation rules on operation, starting with
-// the required rule when the field requires a value there.
-func (i Input) RulesOn(operation schema.Operation) []validation.Rule {
-	if slices.Contains(i.RequiredOn, operation) {
+// the required rule when the field requires a value there, or when required,
+// because its RequiredWhen holds.
+func (i Input) RulesOn(operation schema.Operation, required bool) []validation.Rule {
+	if required || slices.Contains(i.RequiredOn, operation) {
 		return append([]validation.Rule{rule.Required}, i.Rules...)
 	}
 

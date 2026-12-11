@@ -726,6 +726,19 @@ type FieldBase struct {
 	WithoutRequiredMark *bool `json:"withoutRequiredMark,omitzero"`
 }
 
+// FieldPatch is what a live field's `after_state_updated` changed in how the page shows one field. A
+// key that it left out keeps what the schema and the field's conditions show.
+type FieldPatch struct {
+	// Disabled is whether the page shows the field disabled.
+	Disabled *bool `json:"disabled,omitzero"`
+	// Hidden is whether the page hides the field.
+	Hidden *bool `json:"hidden,omitzero"`
+	// Options is the options that the select offers.
+	Options []SelectOption `json:"options,omitzero"`
+	// Required is whether the page shows the field required.
+	Required *bool `json:"required,omitzero"`
+}
+
 // FieldSlot is what a field shows in one of its slots: after its label, or under its input.
 //
 // Its branches share one struct, told apart by type.
@@ -898,6 +911,16 @@ type FormAction struct {
 
 	// Transform is what the action does in the browser alone.
 	Transform *FormTransform `json:"transform,omitzero"`
+}
+
+// FormStatePatch is what a live field's `after_state_updated` changed in its form, which the form
+// merges into what the user sees: the values it set, and what it changed in how the page shows each
+// field.
+type FormStatePatch struct {
+	// Fields is what changed in how the page shows each field, by field.
+	Fields map[string]FieldPatch `json:"fields,omitzero"`
+	// State is the values set, by field, as the fields submit them.
+	State map[string]jsontext.Value `json:"state,omitzero"`
 }
 
 // FormTransform is what an action that runs in the browser alone does with the form's state.

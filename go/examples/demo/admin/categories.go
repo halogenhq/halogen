@@ -1,7 +1,7 @@
 package admin
 
 import (
-	"go.laravel.com/validation/rule"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -15,8 +15,10 @@ import (
 // Categories is each title's sections, found by their slugs in URLs, which
 // the list creates and edits in its modal: a list that searches and sorts
 // them by name and counts each section's posts, and the form that names
-// them, whose slug is the section's URL on the website, which no other
-// section holds.
+// them. Sections under different parents may share a name, as News ›
+// Releases and Events › Releases do, so only the top-level ones need their
+// own; the slug is the section's URL on the website, which no other section
+// holds, and the form checks it as the editor leaves the field.
 func Categories() *halogen.Resource[models.Category, models.User] {
 	return halogen.NewResource[models.Category, models.User]().
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
@@ -30,7 +32,13 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 		}).
 		Form(func(c *models.Category) *form.Form {
 			return form.New(
-				form.NewTextInput(&c.Name).Required().MaxLength(255),
+				form.NewTextInput(&c.Name).
+					Required().
+					MaxLength(255).
+					UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
+						return query.WhereNull("parent_id")
+					}).
+					ValidationMessage(form.RuleKindUnique, "A top-level category already has this :attribute."),
 				form.NewTextInput(&c.Slug).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
 					Hint("Follows the name until you edit it").
@@ -41,8 +49,9 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					// and digits of any script.
 					Regex(`^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$`).
 					// The website's own paths.
-					Rules(rule.NotIn("feed", "search", "admin")).
-					Unique(),
+					NotOneOf("feed", "search", "admin").
+					Unique().
+					LiveValidation(),
 			)
 		}).
 		Table(func(c *models.Category) *table.Table {

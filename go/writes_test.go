@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -58,7 +59,7 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resou
 		if err != nil {
 			t.Fatal(err)
 		}
-		inputs = append(inputs, bind.Input{Field: field, Label: field.Label()})
+		inputs = append(inputs, bind.Input{Field: field, Label: field.Label(), Attribute: strings.ToLower(field.Label())})
 	}
 	for i := range inputs {
 		byColumn[inputs[i].Field.Column] = &inputs[i]
@@ -169,5 +170,112 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || !slices.Contains(invalid.Fields.Messages("title"), "The title field's expressions never settle.") {
 		t.Errorf("a title hidden while it is filled answers %v, not that its expressions never settle", err)
+	}
+}
+
+// deny is a field's ability that the user hasn't.
+func deny(context.Context) (bool, error) {
+	return false, nil
+}
+
+func TestASaveNeverWritesAFieldThatTheUserMayNotSeeOrChange(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["published"].EditableFor = deny
+		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+		inputs["note"].VisibleFor = deny
+	})
+	record := &story{ID: 2, Title: "Laravel for Rust"}
+
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true,"published_at":"2026-01-01T09:00:00Z","note":"Paid"}`), OperationEdit, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Equal(got, []string{"title"}) {
+		t.Errorf("the forged save writes %v, not the title alone", got)
+	}
+}
+
+func TestAPrecognitiveRequestValidatesTheFieldsThatItNamesAndWritesNothing(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].RequiredOn = []schema.Operation{OperationCreate}
+		inputs["note"].RequiredOn = []schema.Operation{OperationCreate}
+	})
+	precognitive := func(body string, only ...string) *web.Request {
+		request := submit(http.MethodPost, body)
+		return request.WithContext(context.WithValue(request.Context(), precognitionKey{}, precognition{only: only, named: true}))
+	}
+
+	_, err := resource.validate(precognitive(`{"title":"","note":""}`, "note"), OperationCreate, nil)
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || invalid.Fields.Messages("note") == nil || invalid.Fields.Messages("title") != nil {
+		t.Errorf("a step that names the note answers %v, not the note's error alone", err)
+	}
+	if _, err := resource.validate(precognitive(`{"title":"","note":"Keep it short"}`, "note"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+		t.Errorf("a valid step answers %v, not that it is valid", err)
+	}
+	if !(precognition{}).validates("title") || (precognition{named: true}).validates("title") {
+		t.Error("a request without the header doesn't validate every field, or one that names none validates some")
+	}
+}
+
+func TestAValidationMessageReplacesItsRulesMessageAndNamesTheAttribute(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].RequiredOn = []schema.Operation{OperationCreate}
+		inputs["title"].Attribute = "headline"
+		inputs["title"].Messages = map[string]string{"required": "Give the story a :attribute."}
+	})
+
+	_, err := resource.validate(submit(http.MethodPost, `{"title":""}`), OperationCreate, nil)
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || !slices.Equal(invalid.Fields.Messages("title"), []string{"Give the story a headline."}) {
+		t.Errorf("a blank title answers %v, not its own message", err)
+	}
+}
+
+func TestADependentSelectChoosesAmongTheOptionsOfItsParentsValues(t *testing.T) {
+	notes := map[string][]string{"Rust": {"Short", "Long"}, "Go": {"Short"}}
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].Parents = []string{"title"}
+		inputs["note"].Options = func(_ context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+			var options []schema.SelectOption
+			for _, note := range notes[query.Parents[0]] {
+				options = append(options, schema.SelectOption{Value: note, Label: note})
+			}
+			return options, nil
+		}
+	})
+	record := &story{ID: 5, Title: "Rust", Note: "Long"}
+
+	for body, valid := range map[string]bool{
+		`{"note":"Short"}`:               true,
+		`{"title":"Go","note":"Short"}`:  true,
+		`{"title":"Rust"}`:               true,
+		`{"title":"Go"}`:                 false,
+		`{"note":"Medium"}`:              false,
+		`{"title":"Go","note":"Long"}`:   false,
+		`{"title":"Elixir","note":null}`: true,
+	} {
+		_, err := resource.validate(submit(http.MethodPatch, body), OperationEdit, record)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		switch {
+		case valid && err != nil:
+			t.Errorf("%s answers %v", body, err)
+		case !valid && (!ok || !slices.Equal(invalid.Fields.Messages("note"), []string{"The selected note is invalid."})):
+			t.Errorf("%s answers %v, not that the note is invalid", body, err)
+		}
+	}
+}
+
+func TestACreateWritesTheDefaultThatItsFunctionGivesTheRequest(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].DefaultFunc = func(context.Context) (jsontext.Value, error) { return jsontext.Value(`"Written for you"`), nil }
+	})
+
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), OperationCreate, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := written.scratch.Interface().(*story).Note; got != "Written for you" {
+		t.Errorf("the create writes the note %q, not its computed default", got)
 	}
 }

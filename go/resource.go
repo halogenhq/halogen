@@ -322,6 +322,9 @@ func (r *Resource[M, U]) boot() []error {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
 		}
+		if _, ok := input.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); input.UniqueWhere != nil && !ok {
+			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
+		}
 	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
@@ -424,9 +427,23 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 	return schema.NavigationItem{Label: r.labels.NavigationLabel, URL: url, ActivePattern: url + "*"}
 }
 
-// Declared returns the resource's schema.
-func (r *Resource[M, U]) Declared() schema.Resource {
-	return r.declared
+// Declared returns the resource's schema as the user on ctx sees it:
+// without the fields that their VisibleFor hides, and with those that their
+// EditableFor locks read-only.
+func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	declared := r.declared
+	declared.Form, err = bind.Defaults(ctx, r.inputs, access.Form(declared.Form))
+
+	return declared, err
+}
+
+// fieldAccess returns what the user on ctx may do with the form's fields.
+func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
+	return bind.ResolveAccess(ctx, r.inputs)
 }
 
 // scoped returns the query of the records that the user may reach in ctx's
@@ -689,10 +706,15 @@ func (v routeValue) PathValue(string) string {
 	return v.key
 }
 
-// Attributes returns the record as its edit and View pages receive it: its
-// route key and its form's fields, by their columns, a key past
-// JavaScript's exact integers as its text, and its version.
-func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
+// Attributes returns the record as its edit and View pages receive it for
+// the user on ctx: its route key and the form's fields that they may see,
+// by their columns, a key past JavaScript's exact integers as its text, and
+// its version, which every user's page gives alike.
+func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
 	attributes, err := r.editAttributes(record.(*M))
 	if err != nil {
 		return nil, err
@@ -701,6 +723,7 @@ func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
 	if err != nil {
 		return nil, err

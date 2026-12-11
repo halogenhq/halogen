@@ -1,6 +1,7 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/v2"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 	if !name.Writes(halogen.OperationCreate) || !name.Writes(halogen.OperationEdit) {
 		t.Error("the name isn't written on both pages")
 	}
-	if len(name.RulesOn(halogen.OperationCreate)) != 1 || len(name.RulesOn(halogen.OperationEdit)) != 0 {
+	if len(name.RulesOn(halogen.OperationCreate, false)) != 1 || len(name.RulesOn(halogen.OperationEdit, false)) != 0 {
 		t.Error("the name isn't required on the create page alone")
 	}
 	if description.Writes(halogen.OperationCreate) || !description.Writes(halogen.OperationEdit) {
@@ -66,11 +67,24 @@ func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 	}
 }
 
-func TestAFormRefusesTwoFieldsOfOneColumn(t *testing.T) {
+func TestAFormRefusesTwoFieldsThatWriteOneColumnOnOnePage(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
-	_, err := form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Name).Label("Title")).BindForm(probe)
-	if err == nil || err.Error() != "the form has two fields of product's name column: keep one" {
+	_, err := form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Name).Label("Title").HiddenOn(halogen.OperationCreate)).BindForm(probe)
+	if err == nil || err.Error() != "the form has two fields that write product's name column on one page: keep one, or hide one there" {
 		t.Errorf("the error is %v", err)
+	}
+
+	bound, err := form.New(
+		form.NewHidden(&p.Name).FillOnCreateFunc(func(context.Context) (string, error) { return "Linen Apron", nil }),
+		form.NewTextInput(&p.Name).HiddenOn(halogen.OperationCreate).ReadOnly(),
+		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationEdit),
+		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationCreate),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.Inputs) != 4 || len(bound.Schema.Components) != 3 {
+		t.Errorf("the form binds %d fields and shows %d, not 4 and 3, leaving out the one filled on create", len(bound.Inputs), len(bound.Schema.Components))
 	}
 }
 

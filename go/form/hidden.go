@@ -63,7 +63,7 @@ func (h *Hidden) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		if !h.fillType.AssignableTo(resolved.field.Type) {
 			return schema.Component{}, bind.Input{}, fmt.Errorf("the %s field fills its column, a %s, with a %s", resolved.field.Column, resolved.field.Type, h.fillType)
 		}
-		if h.hasDefault {
+		if h.hasDefault || h.defaultFunc != nil {
 			return schema.Component{}, bind.Input{}, fmt.Errorf("the %s field fills its value on create, which no default changes: drop Default", resolved.field.Column)
 		}
 		input.Unwritten = operations

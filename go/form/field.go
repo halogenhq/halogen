@@ -1,13 +1,17 @@
 package form
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
 	"slices"
+	"unicode"
+	"unicode/utf8"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen"
@@ -35,7 +39,9 @@ type field[F any] struct {
 	readOnly            bool
 	placeholder         string
 	helperText          string
+	helperTextHTML      string
 	hint                string
+	hintHTML            string
 	hintIcon            schema.Icon
 	hintColor           schema.Color
 	hintIconTooltip     string
@@ -54,8 +60,19 @@ type field[F any] struct {
 	deriveFrom          *derivation
 	defaultValue        any
 	hasDefault          bool
+	defaultFunc         func(ctx context.Context) (any, error)
+	defaultType         reflect.Type
 	unique              bool
+	uniqueWhere         any
 	rules               []validation.Rule
+	columnRules         []func(probe *bind.Probe) (validation.Rule, error)
+	attribute           string
+	messages            map[string]string
+	visibleFor          func(ctx context.Context) (bool, error)
+	editableFor         func(ctx context.Context) (bool, error)
+	presentation        presentation
+	live                live
+	afterStateUpdated   func(ctx context.Context, state *State) error
 	problems            []error
 }
 
@@ -89,9 +106,22 @@ func (f *field[F]) RequiredOn(operations ...halogen.Operation) F {
 }
 
 // RequiredWhen requires a value while expression holds over the form's
-// values, in the browser and on the server.
+// values, in the browser and on the server. It replaces the expressions that
+// RequiredIf and the like gave the field before it.
 func (f *field[F]) RequiredWhen(expression *Expression) F {
 	f.requiredWhen = expression
+
+	return f.self
+}
+
+// addRequiredWhen requires a value while expression holds too, besides while
+// the field's RequiredWhen does.
+func (f *field[F]) addRequiredWhen(expression *Expression) F {
+	if f.requiredWhen == nil {
+		f.requiredWhen = expression
+	} else {
+		f.requiredWhen = f.requiredWhen.Or(expression)
+	}
 
 	return f.self
 }
@@ -162,6 +192,27 @@ func (f *field[F]) ReadOnly() F {
 	return f.self
 }
 
+// VisibleFor shows the field only to the users whom ability allows, a
+// policy's function without a record, which the panel asks when it builds a
+// page and again when it validates. For any other user the pages leave the
+// field and its value out, and the panel neither validates nor writes it:
+//
+//	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
+func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
+	f.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+
+	return f.self
+}
+
+// EditableFor lets only the users whom ability allows change the field, as
+// VisibleFor lets them see it. Any other user sees it read-only, and the
+// panel neither validates nor writes it.
+func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
+	f.editableFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+
+	return f.self
+}
+
 // Placeholder sets the text that the empty field shows.
 func (f *field[F]) Placeholder(placeholder string) F {
 	f.placeholder = placeholder
@@ -169,16 +220,19 @@ func (f *field[F]) Placeholder(placeholder string) F {
 	return f.self
 }
 
-// HelperText sets the text below the field that says what it holds.
-func (f *field[F]) HelperText(text string) F {
-	f.helperText = text
+// HelperText sets the text below the field that says what it holds, as
+// words or as form.Markdown:
+//
+//	form.NewTextInput(&p.Title).HelperText(form.Markdown("Read [the style guide](https://theforge.test/style)."))
+func (f *field[F]) HelperText[T TextOrMarkdown](text T) F {
+	f.helperText, f.helperTextHTML = textOf(text)
 
 	return f.self
 }
 
-// Hint sets a short note beside the label.
-func (f *field[F]) Hint(hint string) F {
-	f.hint = hint
+// Hint sets a short note beside the label, as words or as form.Markdown.
+func (f *field[F]) Hint[T TextOrMarkdown](hint T) F {
+	f.hint, f.hintHTML = textOf(hint)
 
 	return f.self
 }
@@ -312,6 +366,21 @@ func (f *field[F]) setDefault(value any) {
 	f.defaultValue, f.hasDefault = value, true
 }
 
+// DefaultFunc sets the value that the create page starts with to what fill
+// returns for the request, such as one worked out for the user on ctx,
+// which a create also writes when the request leaves the field out. Its
+// type must be one that the field's column takes:
+//
+//	form.NewDateTimePicker(&i.SendsAt).DefaultFunc(func(ctx context.Context) (time.Time, error) {
+//		return nextMondayMorning(), nil
+//	})
+func (f *field[F]) DefaultFunc[V any](fill func(ctx context.Context) (V, error)) F {
+	f.defaultFunc = func(ctx context.Context) (any, error) { return fill(ctx) }
+	f.defaultType = reflect.TypeFor[V]()
+
+	return f.self
+}
+
 // resolved is a field once its column is known: what its schema and its
 // input share.
 type resolved struct {
@@ -365,6 +434,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		&base.WithoutRequiredMark:  f.withoutRequiredMark,
 		&base.Autofocus:            f.autofocus,
 		&base.DehydratedWhenHidden: f.dehydratedWhenHide,
+		&base.VisibleTo:            f.visibleFor != nil,
 	} {
 		if set {
 			*value = new(true)
@@ -373,7 +443,9 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	for value, text := range map[**string]string{
 		&base.Placeholder:     f.placeholder,
 		&base.HelperText:      f.helperText,
+		&base.HelperTextHTML:  f.helperTextHTML,
 		&base.Hint:            f.hint,
+		&base.HintHTML:        f.hintHTML,
 		&base.HintIconTooltip: f.hintIconTooltip,
 	} {
 		if text != "" {
@@ -416,8 +488,34 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		}
 		base.Default = value
 	}
+	var defaultFunc func(ctx context.Context) (jsontext.Value, error)
+	if f.defaultFunc != nil {
+		switch {
+		case f.hasDefault:
+			problems = append(problems, fmt.Errorf("the %s field has a Default and a DefaultFunc: keep one", column.Column))
+		case !f.defaultType.AssignableTo(column.Type) && !f.defaultType.AssignableTo(valueType(column.Type)):
+			problems = append(problems, fmt.Errorf("the default of the %s field is a %s, which isn't a value of its column, a %s", column.Column, f.defaultType, column.Type))
+		}
+		defaultFunc = func(ctx context.Context) (jsontext.Value, error) {
+			value, err := f.defaultFunc(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return defaultOf(column, value)
+		}
+	}
 
 	rules := slices.Concat(own, f.rules)
+	for _, late := range f.columnRules {
+		rule, err := late(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s's rules: %w", column.Column, err))
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	f.presentation.apply(&base)
+	base.Live = f.live.wire(f.afterStateUpdated != nil)
 	requiredOn := f.requiredOn
 	if f.required {
 		requiredOn = operations
@@ -426,18 +524,43 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if f.disabled || f.readOnly {
 		unwritten = operations
 	}
+	attribute := f.attribute
+	if attribute == "" {
+		attribute = attributeOf(label)
+	}
 	input := bind.Input{
-		Field:      column,
-		Label:      label,
-		Rules:      rules,
-		RequiredOn: requiredOn,
-		Unwritten:  unwritten,
-		Conditions: conditions,
-		Default:    base.Default,
-		Unique:     f.unique,
+		Field:        column,
+		Label:        label,
+		Attribute:    attribute,
+		Rules:        rules,
+		Messages:     f.messages,
+		RequiredOn:   requiredOn,
+		HiddenOn:     f.hiddenOn,
+		Unwritten:    unwritten,
+		Conditions:   conditions,
+		Default:      base.Default,
+		DefaultFunc:  defaultFunc,
+		Unique:       f.unique,
+		UniqueWhere:  f.uniqueWhere,
+		VisibleFor:   f.visibleFor,
+		EditableFor:  f.editableFor,
+		StateUpdated: stateUpdated(probe, f.afterStateUpdated),
 	}
 
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
+}
+
+// attributeOf returns the name that a field's validation messages give it by
+// its label: the label with a lower-case first letter, as "the title field",
+// but for a label that starts with an initialism, as "SEO title".
+func attributeOf(label string) string {
+	first, size := utf8.DecodeRuneInString(label)
+	second, _ := utf8.DecodeRuneInString(label[size:])
+	if first == utf8.RuneError || unicode.IsUpper(second) {
+		return label
+	}
+
+	return string(unicode.ToLower(first)) + label[size:]
 }
 
 // defaultOf returns value, a field's default, as JSON, which must decode
