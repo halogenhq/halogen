@@ -1,7 +1,7 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, Operation, Radio, RichEditor,
+    Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, FormState, Operation, Radio, RichEditor,
     RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
@@ -25,6 +25,31 @@ fn next_monday_morning() -> Option<Timestamp> {
     let today = laravel::now().timestamp().to_zoned_datetime(zone.clone()).date();
     let monday = today.nth_weekday(1, Weekday::Monday).ok()?;
     Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
+}
+
+/// A story that is one of the magazine's posts starts from the post's title, its excerpt, and the
+/// address where a syndicated post first ran, which the editor then rewrites for the newsletter.
+/// Only a post of the issue's own title fills it.
+async fn fill_story(state: &mut FormState<StoryBlock>, _user: &User) -> laravel::Result<()> {
+    let Some(post) = state.get(StoryBlock::post_id).flatten() else {
+        return Ok(());
+    };
+    let publication = halogen::tenancy::key::<Publication>()?;
+    let post = Post::query()
+        .filter(Post::id.eq(post))
+        .filter(Post::publication_id.eq(publication))
+        .first()
+        .await?;
+    if let Some(post) = post {
+        if let Some(excerpt) = post.excerpt {
+            state.set(StoryBlock::summary, excerpt);
+        }
+        if let Some(url) = post.canonical_url {
+            state.set(StoryBlock::url, url);
+        }
+        state.set(StoryBlock::title, post.title);
+    }
+    Ok(())
 }
 
 /// The newsletter's issues, which the editors compose step by step and plan together in each issue's
@@ -91,7 +116,8 @@ impl IssueResource {
                             story.components((
                                 Select::relationship(StoryBlock::post_id, Post::title)
                                     .label("Post")
-                                    .helper_text("The magazine's post that the story is, if it is one."),
+                                    .helper_text("The magazine's post that the story is, if it is one.")
+                                    .after_state_updated(fill_story),
                                 TextInput::new(StoryBlock::title).required().max_length(150),
                                 Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
                                 TextInput::new(StoryBlock::url).label("URL").required().url(),

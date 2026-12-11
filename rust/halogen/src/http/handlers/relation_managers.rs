@@ -661,7 +661,8 @@ pub(crate) mod links {
 
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
     /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
-    /// record, or one that the action may not link, is a `422`.
+    /// record, or one that the action may not link, is a `422`. A Precognition request finds and
+    /// authorizes each record as the run does, and links nothing (D29).
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -680,7 +681,73 @@ pub(crate) mod links {
             _ => Vec::new(),
         };
         let linked = manager.link(&user, &action, &keys, panel.database_transactions).await;
+        if Precognition::current().is_some() {
+            return precognition::respond(linked);
+        }
         respond(&panel, linked, panel.trans(message, &[]), |_| Redirect::back())
+    }
+}
+
+/// The live fields of a manager's create and edit forms.
+pub(crate) mod form_states {
+    use super::*;
+    use crate::form::update_state;
+    use crate::http::handlers::form_states::{FormStateUpdate, Save};
+
+    /// Runs the `after_state_updated` of a live field of a manager's create or edit modal,
+    /// `POST .../relations/{relation}/form-state`, and answers as a resource's form does (see
+    /// `form_states::store`). It is authorized as the modal's save is, and writes nothing: the
+    /// manager is bound as for the save, and the create modal needs the header's `CreateAction`,
+    /// which the related policy's `create` offers, and the edit modal the rows' `EditAction` and the
+    /// related policy's `update` of the related record whose route key is `key`, within the related
+    /// resource's scope, whose form no `form_locked` locks. The fields' `visible_for` and
+    /// `editable_for` decide the rest.
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+        input: ValidRequest<FormStateUpdate>,
+    ) -> laravel::Result<Json<schema::FormStatePatch>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let (update, _) = input.into_parts();
+        let operation = match (update.action, update.key.as_deref()) {
+            (Save::Create, _) => {
+                if !offers(&manager.header_actions_for(&user).await?, ManagerAction::Create.name()) {
+                    return Err(laravel::abort(403));
+                }
+                Operation::Create
+            }
+            (Save::Update, Some(related_key)) => {
+                if !offers(
+                    &manager.schema().table_actions_for(&user).await?.record_actions,
+                    BuiltinActionName::Edit.as_str(),
+                ) {
+                    return Err(laravel::abort(403));
+                }
+                if manager
+                    .reads()
+                    .edit_record(&user, related_key)
+                    .await?
+                    .locked_form
+                    .is_some()
+                {
+                    return Err(laravel::abort(403));
+                }
+                Operation::Edit
+            }
+            (Save::Update, None) => return Err(laravel::abort(404)),
+        };
+        let (_, access) = manager.schema().form_for(&user).await?;
+        let patch = update_state(
+            &manager.schema().form_fields(),
+            &access,
+            operation,
+            &update.field,
+            update.state,
+            &user,
+        )
+        .await?;
+        Ok(Json(patch))
     }
 }
 

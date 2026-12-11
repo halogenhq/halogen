@@ -5664,12 +5664,12 @@
                     "additionalProperties": {
                         "$ref": "#/$defs/FieldPatch"
                     },
-                    "description": "What changed in how the page shows each field, by field.",
+                    "description": "What changed in how the page shows each field, by field, or by the path of an item's field, as\n`sections.1.data.title`.",
                     "type": "object"
                 },
                 "state": {
                     "additionalProperties": true,
-                    "description": "The values set, by field, as the fields submit them.",
+                    "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",
                     "type": "object"
                 }
             },

@@ -73,6 +73,11 @@ export type ActionModalProps = {
     onClosed: () => void;
     /** A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads. */
     parentInput?: FormStoreValues;
+    /**
+     * A footer action's: shows the errors, by field, that the server found in `parentInput` as the modal loaded, in the
+     * modal that it opened from, as this one closes.
+     */
+    onInvalid?: (errors: Record<string, string>) => void;
 };
 
 type ModalProps = ActionModalProps & { loaded: Loaded };
@@ -85,13 +90,22 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
  *
  * A modal that depends on its record (`hasRecordModal`), with a `fill`, a heading, a description or content of its
  * own, asks the page for them as the partial reload of its `actionModal` prop, which the server authorizes as the
- * run. A refusal shows as a danger toast, and the modal closes. A modal that a deep link opens (`authorize`) asks the
+ * run. A refusal shows as a danger toast, and the modal closes, as a footer action's does when the server finds its
+ * parent's input invalid, whose errors show in the parent's modal. A modal that a deep link opens (`authorize`) asks the
  * same of any action, and shows only once the page has sent it.
  */
 export function ActionModal(props: ActionModalProps) {
-    const { action, url, open, options, parentInput, onOpenChange } = props;
+    const { action, url, open, options, parentInput, onOpenChange, onInvalid } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
-    const loaded = useRecordModal(loads, url, options.modalFrom, open, parentInput, () => onOpenChange(false));
+    const loaded = useRecordModal(
+        loads,
+        url,
+        options.modalFrom,
+        open,
+        parentInput,
+        () => onOpenChange(false),
+        onInvalid,
+    );
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
@@ -342,8 +356,9 @@ type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
 
 /**
  * The modal's content and fields, on a form store of their own that starts from their fill or defaults each time the
- * modal opens, and that submits their values as the action's input. A wizard's steps, and a footer action before its
- * modal opens, validate the input on the server first (Precognition), which runs nothing.
+ * modal opens, and that submits their values as the action's input, and whose live fields send its state under the
+ * action's endpoint. A wizard's steps, and a footer action before its modal opens, validate the input on the server
+ * first (Precognition), which runs nothing.
  *
  * A footer action opens its modal over this one, starting from this modal's validated input, and runs in its place: once
  * it has run, both close.
@@ -370,13 +385,19 @@ function ActionForm(props: ActionFormProps) {
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
-    const store = useFormStore(components, 'create', fill ? filled(components, fill) : undefined, {
-        method: 'post',
-        url,
-        ...((options.selection || options.input) && {
-            wrap: (input) => body(options.selection, { ...input, ...options.input }),
-        }),
-    });
+    const store = useFormStore(
+        components,
+        'create',
+        fill ? filled(components, fill) : undefined,
+        {
+            method: 'post',
+            url,
+            ...((options.selection || options.input) && {
+                wrap: (input) => body(options.selection, { ...input, ...options.input }),
+            }),
+        },
+        { url: `${url}/form-state` },
+    );
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;
@@ -528,6 +549,7 @@ function ActionForm(props: ActionFormProps) {
                         },
                     }}
                     parentInput={stacked.input}
+                    onInvalid={store.setErrors}
                     open={stackedOpen}
                     onOpenChange={setStackedOpen}
                     finalFocus={() => (stacked.trigger.isConnected ? stacked.trigger : null)}

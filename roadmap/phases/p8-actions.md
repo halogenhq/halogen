@@ -83,7 +83,7 @@ Nothing that reaches the server is identified by a string: handlers are types, a
 **T8.7, T8.9 and T8.11 notes**
 
 - **Header key bindings:** the boot checks each resource page's bindings as the page shows them: the list's rows and header together, and the create, edit and View pages' headers each on their own, through `Resource::page_headers`. The create and edit pages also reserve `mod+s`, which their forms' save binds (T42.8), so a header action can't take it there.
-- **Steps:** "Schedule a meetup" (`src/admin/actions/schedule_meetup.rs`) is the Venue View's wizard, in `view_header_actions`: the event, then its time, which opens the new meetup's edit page. The relation managers' action endpoints answer no Precognition yet (T8.13).
+- **Steps:** "Schedule a meetup" (`src/admin/actions/schedule_meetup.rs`) is the Venue View's wizard, in `view_header_actions`: the event, then its time, which opens the new meetup's edit page. The relation managers' action endpoints answer Precognition as the resources' do: Attach and Associate find and authorize each record, and Delete, Detach and Dissociate authorize theirs, and each stops before it writes (`tests/posts/relation_managers.rs`, `tests/staff/relation_managers.rs`).
 - **Atomic runs:** an `atomic()` bulk action takes its transaction and its savepoints whatever the panel's or the resource's `database_transactions` say, so a later failure or a `Skip` after a write rolls back on a resource that runs its other writes without one (`tests/events/actions.rs`).
 - **"Pending" in the Comments header:** waits for T8.13's count on a trigger without a record; `count_badge` is fixed when the action is defined, and `badge_with` reads a record.
 

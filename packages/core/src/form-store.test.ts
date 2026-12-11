@@ -7,6 +7,7 @@ import {
     initialValue,
     initialValues,
     isLocked,
+    itemPatches,
     keepEdits,
     keepLater,
     mergeConflict,
@@ -17,6 +18,7 @@ import {
     shownFields,
     siblingChoices,
     textValue,
+    withStateValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
 import type { FieldBase } from './contract.gen';
@@ -464,5 +466,52 @@ describe('fieldFocus', () => {
 
     it('tells nothing of a field that some users may not see, nor of an unknown one', () => {
         for (const name of ['fee', 'featured', 'note', 'unknown']) expect(fieldFocus(fields, name)).toBeUndefined();
+    });
+});
+
+describe('withStateValue', () => {
+    const speakers = field('Repeater', {
+        name: 'speakers',
+        children: [field('TextInput', { name: 'name' }), field('TextInput', { name: 'role' })],
+    } as Partial<FieldComponent>);
+    const sections = field('Builder', {
+        name: 'sections',
+        blocks: [{ name: 'story', label: 'Story', children: [field('TextInput', { name: 'title' })] }],
+    } as Partial<FieldComponent>);
+    const fields = [field('TextInput', { name: 'title' }), speakers, sections];
+    const values = {
+        title: 'Rust Hanoi',
+        speakers: [{ name: 'Ada' }, { name: 'Grace', role: null }],
+        sections: [{ type: 'story', data: { title: '' } }],
+    };
+
+    it("sets a form's own field by its name", () => {
+        expect(withStateValue(fields, values, 'title', 'Async Rust')?.title).toBe('Async Rust');
+    });
+
+    it("sets an item's field by its path, and leaves the other items as they are", () => {
+        const set = withStateValue(fields, values, 'speakers.1.role', 'Grace speaks');
+        expect(set?.speakers).toEqual([{ name: 'Ada' }, { name: 'Grace', role: 'Grace speaks' }]);
+        expect(values.speakers[1].role).toBeNull();
+    });
+
+    it("sets a block's field under its data", () => {
+        const set = withStateValue(fields, values, 'sections.0.data.title', 'The lead');
+        expect(set?.sections).toEqual([{ type: 'story', data: { title: 'The lead' } }]);
+    });
+
+    it('sets nothing at a path that names no field of the form or of an item', () => {
+        expect(withStateValue(fields, values, 'speakers.5.role', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'speakers.1.bio', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'sections.0.title', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'subtitle', 'x')).toBeUndefined();
+    });
+});
+
+describe('itemPatches', () => {
+    it("narrows the form's patches to one item's, by the fields' names in the item", () => {
+        const patches = { 'speakers.1.bio': { hidden: true }, 'speakers.10.bio': { hidden: false }, title: {} };
+        expect(itemPatches(patches, 'speakers.1')).toEqual({ bio: { hidden: true } });
+        expect(itemPatches(patches, 'sections.0.data')).toEqual({});
     });
 });

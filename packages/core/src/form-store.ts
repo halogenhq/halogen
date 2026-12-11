@@ -46,7 +46,10 @@ export type FormStore = {
      * or read-only field submits nothing either (see `isLocked`).
      */
     states: Map<string, FieldState>;
-    /** What the live fields' `after_state_updated` changed in how the page shows each field, by field. */
+    /**
+     * What the live fields' `after_state_updated` changed in how the page shows each field, by field, or by an item's
+     * field's path, as `sections.2.data.title`.
+     */
     patches: Record<string, FieldPatch>;
     /**
      * Sends the form's state to the server as the live field `name` changed, at once, or once its value has stopped
@@ -63,6 +66,11 @@ export type FormStore = {
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
     errors: Record<string, string>;
+    /**
+     * Shows `errors`, by field, in place of the server's, as a save's would show, such as those that the server found
+     * in the input that a footer action's modal reads.
+     */
+    setErrors: (errors: Record<string, string>) => void;
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
@@ -165,10 +173,11 @@ export type FormEndpoint = {
 };
 
 /**
- * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
- * update of the record whose route key is `key`.
+ * The route that a form's live fields send its state to, with the save that it is authorized as, where the route serves
+ * more than one: the create, or the update of the record whose route key is `key`. A schema page's and an action's
+ * modal's are authorized as their one submit.
  */
-export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: string };
+export type LiveEndpoint = { url: string; action?: 'create' | 'update'; key?: string };
 
 /**
  * The route under which a form's actions run, `{form}/form-actions`, with the save that a run is authorized as, as a
@@ -334,6 +343,55 @@ export function resolveForm(
         });
     }
     return resolved;
+}
+
+/**
+ * `values` with `value`, which a live field's `after_state_updated` set, at `path`: a field's name, or the path of a
+ * field of an item of one of the lists among `fields`, as `speakers.1.role` or a block's `sections.2.data.title`, deeper
+ * for a list in the items. The field takes the value as it would start with it. `undefined` when `path` names no field.
+ */
+export function withStateValue(
+    fields: FormField[],
+    values: FormStoreValues,
+    path: string,
+    value: unknown,
+): FormStoreValues | undefined {
+    const [name, ...rest] = path.split('.');
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field) return undefined;
+    if (rest.length === 0) {
+        const shown = initialValue(field, value);
+        return shown === undefined ? undefined : { ...values, [name]: shown };
+    }
+    const [index, ...within] = rest;
+    const list = values[name];
+    const position = Number(index);
+    const item = Array.isArray(list) && Number.isInteger(position) ? list[position] : undefined;
+    if (!isBuiltin(field) || !isObject(item)) return undefined;
+    let next: FormDataConvertible | undefined;
+    if (field.component === 'Repeater') {
+        next = withStateValue(shownFields(field.children), item, within.join('.'), value);
+    } else if (field.component === 'Builder' && within[0] === 'data') {
+        const block = field.blocks.find(({ name }) => name === item.type);
+        const data = isObject(item.data) ? item.data : {};
+        const set = block && withStateValue(shownFields(block.children), data, within.slice(1).join('.'), value);
+        next = set && { ...item, data: set };
+    }
+    if (next === undefined || !Array.isArray(list)) return undefined;
+    return { ...values, [name]: list.map((current, at) => (at === position ? next : current)) };
+}
+
+/**
+ * The patches among `patches`, keyed by their paths in the form, of the fields of the item whose values are at `path`,
+ * as `speakers.1` or `sections.2.data`, keyed by the fields' names within the item.
+ */
+export function itemPatches(patches: Record<string, FieldPatch>, path: string): Record<string, FieldPatch> {
+    const prefix = `${path}.`;
+    return Object.fromEntries(
+        Object.entries(patches).flatMap(([key, patch]) =>
+            key.startsWith(prefix) ? [[key.slice(prefix.length), patch]] : [],
+        ),
+    );
 }
 
 /** The fields' patches after `next`, the patches of a later answer: each field's keys that it sets replace them. */

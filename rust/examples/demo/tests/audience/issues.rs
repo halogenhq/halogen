@@ -7,7 +7,8 @@
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Role, StoryBlock, Subscriber, SubscriberStatus, User,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, StoryBlock, Subscriber, SubscriberStatus,
+    User,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -25,7 +26,7 @@ use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, forge, staff};
+use crate::support::{anvil, draft, forge, staff};
 
 fn heading(content: &str) -> IssueSection {
     IssueSection::Heading(HeadingBlock {
@@ -481,6 +482,59 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&invalid), ["sections.1.data.post_id"]);
+    Ok(())
+}
+
+/// A live change of the story block's post in an issue's create form, whose sections are `sections`.
+fn pick_post(app: &Application, editor: &User, sections: Value, field: &str) -> TestRequest {
+    app.post("/admin/forge/issues/form-state")
+        .json(json!({ "action": "create", "field": field, "state": { "number": 16, "sections": sections } }))
+        .acting_as_staff(editor)
+}
+
+#[laravel::test]
+async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory() {
+        user: &editor,
+        title: "Async Rust in production",
+        excerpt: Some("What a year of Tokio taught one team.".to_owned()),
+        canonical_url: Some("https://partners.example/async-rust".to_owned()),
+    })
+    .recycle(&forge)
+    .await?;
+    let sections = |post_id: i64| {
+        json!([
+            { "type": "heading", "data": { "content": "This week" } },
+            { "type": "story", "data": { "post_id": post_id, "title": "", "summary": "", "url": "" } },
+        ])
+    };
+
+    pick_post(&app, &editor, sections(post.id), "sections.1.data.post_id")
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "state": {
+            "sections.1.data.title": "Async Rust in production",
+            "sections.1.data.summary": "What a year of Tokio taught one team.",
+            "sections.1.data.url": "https://partners.example/async-rust",
+        } }));
+    assert_eq!(Issue::query().count().await?, 0, "a live change writes nothing");
+
+    // Another title's post fills nothing, and a path that names no live field of the item finds none.
+    let theirs = create!(Post::factory() { user: &editor, title: "The Anvil's lead" })
+        .recycle(&anvil().await?)
+        .await?;
+    pick_post(&app, &editor, sections(theirs.id), "sections.1.data.post_id")
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({}));
+    pick_post(&app, &editor, sections(post.id), "sections.0.data.post_id")
+        .await
+        .assert_not_found();
+    pick_post(&app, &editor, sections(post.id), "sections.1.data.title")
+        .await
+        .assert_not_found();
     Ok(())
 }
 

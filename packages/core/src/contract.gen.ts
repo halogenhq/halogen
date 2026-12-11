@@ -11073,13 +11073,14 @@ export interface FiltersFormSection {
  */
 export interface FormStatePatch {
     /**
-     * What changed in how the page shows each field, by field.
+     * What changed in how the page shows each field, by field, or by the path of an item's field, as
+     * `sections.1.data.title`.
      */
     fields?: {
         [k: string]: FieldPatch;
     };
     /**
-     * The values set, by field, as the fields submit them.
+     * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {
         [k: string]: unknown;

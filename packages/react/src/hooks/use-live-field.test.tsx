@@ -70,6 +70,36 @@ async function answer(request: Pending, patch: FormStatePatch) {
     await act(async () => request.answer(patch));
 }
 
+describe("an item's live field", () => {
+    const agenda = [
+        {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            minItems: 1,
+            children: [
+                { component: 'TextInput', name: 'name', label: 'Name', required: false, live: {} },
+                { component: 'TextInput', name: 'role', label: 'Role', required: false },
+                { component: 'TextInput', name: 'bio', label: 'Bio', required: false },
+            ],
+        },
+    ] as AnyComponent[];
+
+    it("sends its path in the form, and sets the item's own fields by theirs", async () => {
+        const store = renderForm(agenda);
+        fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Grace' } });
+        expect(pending).toHaveLength(1);
+        expect(pending[0].body.field).toBe('speakers.0.name');
+        await answer(pending[0], {
+            state: { 'speakers.0.role': 'Grace speaks' },
+            fields: { 'speakers.0.bio': { hidden: true } },
+        });
+        expect(store.current.values.speakers).toEqual([expect.objectContaining({ name: 'Grace', role: 'Grace speaks' })]);
+        expect(screen.getByLabelText('Bio').closest('[hidden]')).not.toBeNull();
+    });
+});
+
 describe('a live field', () => {
     it("sends the form's state as it changes, and shows what the hook changed", async () => {
         const store = renderForm();

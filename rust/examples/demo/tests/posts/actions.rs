@@ -659,7 +659,8 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
             "Schedule instead",
         );
 
-    // "Schedule instead" starts from Publish's input once it is valid.
+    // "Schedule instead" starts from Publish's input once it is valid. The renderer asks for JSON, which
+    // changes nothing in the page that a valid input gets.
     let opened = modal(
         &app,
         &editor,
@@ -668,11 +669,12 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
         post.id,
         Some(json!({ "published_at": next_year })),
     )
+    .header("accept", "application/json")
     .await;
     opened.assert_ok();
     let inertia = opened.assert_inertia();
     assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
-    // An invalid one goes back with its errors, as an Inertia request's invalid input does.
+    // An invalid one answers with its fields' errors, which Publish's modal shows as the footer's closes.
     modal(
         &app,
         &editor,
@@ -681,8 +683,9 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
         post.id,
         Some(json!({ "published_at": "someday" })),
     )
+    .header("accept", "application/json")
     .await
-    .assert_redirect()
+    .assert_unprocessable()
     .assert_invalid(&["published_at"]);
 
     let url = format!("/admin/forge/posts/{}/actions/publish.schedule-post", post.id);

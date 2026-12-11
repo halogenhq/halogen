@@ -1,6 +1,6 @@
 import { colorClass, forgetUserStorage, localeName, type MenuItem, type PanelUser } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
+import { ChevronsUpDownIcon, LogInIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { AliasedIcon, Icon } from '@/components/icon';
@@ -31,6 +31,9 @@ import { useTranslator } from '@/lib/i18n';
  * it out, then the panel's languages, each named in its own, when it offers more than one, then the logout. Choosing a
  * language visits `{panel}/locale`, which keeps the page and a form's unsaved input, as a visit that writes does. An
  * action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
+ *
+ * A guest of a panel with guest access has no menu: a "Log in" link to the panel's `loginUrl` sits in its place, at the
+ * end of the bar above the page, or at the sidebar's foot in a panel without that bar.
  */
 export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
@@ -40,7 +43,11 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const runner = useActionRunner('user-menu', `${panel.path}/user-menu`);
     const menu = panel.userMenu;
-    if (!auth.user || !menu || (menu.position ?? 'topbar') !== placement) return null;
+    if (!auth.user) {
+        const place = panel.withoutTopbar ? 'sidebar' : 'topbar';
+        return panel.loginUrl && place === placement ? <LoginLink placement={placement} url={panel.loginUrl} /> : null;
+    }
+    if (!menu || (menu.position ?? 'topbar') !== placement) return null;
     const groups = menu.groups ?? [];
 
     const item = (item: MenuItem) => {
@@ -221,6 +228,31 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
             </DropdownMenu>
             {runner.modal}
         </>
+    );
+}
+
+/** The link that takes a guest to the panel's login page, where the user menu would sit. */
+function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: string }) {
+    const t = useTranslator();
+    const content = (
+        <>
+            <LogInIcon aria-hidden="true" />
+            <span>{t('layout.user_menu.login')}</span>
+        </>
+    );
+    if (placement === 'sidebar') {
+        return (
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton render={<Link href={url} />}>{content}</SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        );
+    }
+    return (
+        <Button variant="ghost" size="sm" render={<Link href={url} />}>
+            {content}
+        </Button>
     );
 }
 
