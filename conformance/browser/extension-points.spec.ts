@@ -29,10 +29,12 @@ test("the editors' notice counts the redirects that lead nowhere", async ({ page
     await toast(page, 'Redirect created').waitFor();
 
     await page.goto('/admin/forge');
-    const notice = page
-        .getByRole('complementary', { name: 'Sidebar' })
-        .getByText(/redirects? leads? nowhere/)
-        .first();
+    // The notice ends the sidebar's navigation, below the fold of a laptop's window, and asks for its count once the
+    // sidebar scrolls it into view.
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    const notice = sidebar.getByText(/redirects? leads? nowhere/).first();
+    await sidebar.hover();
+    await page.mouse.wheel(0, 1000);
     await expect(notice, 'the notice loads its count as it shows').toBeVisible();
     const download = page.waitForEvent('download');
     await notice.getByRole('link', { name: 'Download the list' }).click();
