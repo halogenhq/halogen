@@ -1,0 +1,481 @@
+package form
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// operations are the pages a form is on.
+var operations = []halogen.Operation{halogen.OperationCreate, halogen.OperationEdit, halogen.OperationView}
+
+// field is what every field shares: the column it writes, its label, the
+// pages it shows and requires a value on, its place in the grid, its
+// conditions and its rules. A field type embeds it over itself, F, which
+// each setter returns so that the field's own setters chain after it.
+type field[F any] struct {
+	self F
+	ptr  any
+
+	label               string
+	required            bool
+	requiredOn          []halogen.Operation
+	disabled            bool
+	disabledOn          []halogen.Operation
+	hiddenOn            []halogen.Operation
+	readOnly            bool
+	placeholder         string
+	helperText          string
+	hint                string
+	hintIcon            schema.Icon
+	hintColor           schema.Color
+	hintIconTooltip     string
+	hiddenLabel         bool
+	inlineLabel         bool
+	withoutRequiredMark bool
+	autofocus           bool
+	columnSpan          *schema.Responsive[schema.ColumnSpan]
+	columnStart         *schema.Responsive[int]
+	columnOrder         *schema.Responsive[int]
+	visibleWhen         *Expression
+	hiddenWhen          *Expression
+	requiredWhen        *Expression
+	disabledWhen        *Expression
+	dehydratedWhenHide  bool
+	deriveFrom          *derivation
+	defaultValue        any
+	hasDefault          bool
+	unique              bool
+	rules               []validation.Rule
+	problems            []error
+}
+
+func newField[F any](self F, ptr any) field[F] {
+	return field[F]{self: self, ptr: ptr}
+}
+
+// Label sets the field's label in place of the one its column's name gives,
+// "Created at" for created_at.
+func (f *field[F]) Label(label string) F {
+	f.label = label
+
+	return f.self
+}
+
+// Required requires a value on every page the field is on.
+func (f *field[F]) Required() F {
+	f.required = true
+
+	return f.self
+}
+
+// RequiredOn requires a value on the pages of operations alone, such as a
+// password that the edit page may leave as it is:
+//
+//	form.NewTextInput(&u.Password).Password().RequiredOn(halogen.OperationCreate)
+func (f *field[F]) RequiredOn(operations ...halogen.Operation) F {
+	f.requiredOn = appendNew(f.requiredOn, operations...)
+
+	return f.self
+}
+
+// RequiredWhen requires a value while expression holds over the form's
+// values, in the browser and on the server.
+func (f *field[F]) RequiredWhen(expression *Expression) F {
+	f.requiredWhen = expression
+
+	return f.self
+}
+
+// Disabled shows the field without letting the user change it, and the
+// panel never writes it, whatever value a request carries for it.
+func (f *field[F]) Disabled() F {
+	f.disabled = true
+
+	return f.self
+}
+
+// DisabledOn disables the field on the pages of operations alone.
+func (f *field[F]) DisabledOn(operations ...halogen.Operation) F {
+	f.disabledOn = appendNew(f.disabledOn, operations...)
+
+	return f.self
+}
+
+// DisabledWhen disables the field while expression holds over the form's
+// values. A disabled field submits nothing.
+func (f *field[F]) DisabledWhen(expression *Expression) F {
+	f.disabledWhen = expression
+
+	return f.self
+}
+
+// HiddenOn hides the field on the pages of operations, where the panel never
+// writes it.
+func (f *field[F]) HiddenOn(operations ...halogen.Operation) F {
+	f.hiddenOn = appendNew(f.hiddenOn, operations...)
+
+	return f.self
+}
+
+// HiddenWhen hides the field while expression holds over the form's values.
+// A hidden field submits nothing, unless it is DehydratedWhenHidden.
+func (f *field[F]) HiddenWhen(expression *Expression) F {
+	f.hiddenWhen = expression
+
+	return f.self
+}
+
+// VisibleWhen shows the field only while expression holds over the form's
+// values, such as a publish date while the post is published:
+//
+//	form.NewDateTimePicker(&p.PublishedAt).VisibleWhen(form.Field(&p.Published).IsTrue())
+func (f *field[F]) VisibleWhen(expression *Expression) F {
+	f.visibleWhen = expression
+
+	return f.self
+}
+
+// DehydratedWhenHidden keeps the field's value while a condition hides it:
+// the form submits it, and the panel validates and writes it, as it does a
+// shown field's.
+func (f *field[F]) DehydratedWhenHidden() F {
+	f.dehydratedWhenHide = true
+
+	return f.self
+}
+
+// ReadOnly shows the field's value without letting the user change it. Like
+// a disabled field, it submits nothing, and the panel never writes it.
+func (f *field[F]) ReadOnly() F {
+	f.readOnly = true
+
+	return f.self
+}
+
+// Placeholder sets the text that the empty field shows.
+func (f *field[F]) Placeholder(placeholder string) F {
+	f.placeholder = placeholder
+
+	return f.self
+}
+
+// HelperText sets the text below the field that says what it holds.
+func (f *field[F]) HelperText(text string) F {
+	f.helperText = text
+
+	return f.self
+}
+
+// Hint sets a short note beside the label.
+func (f *field[F]) Hint(hint string) F {
+	f.hint = hint
+
+	return f.self
+}
+
+// HintIcon sets the icon beside the hint, such as "info".
+func (f *field[F]) HintIcon(icon schema.Icon) F {
+	f.hintIcon = icon
+
+	return f.self
+}
+
+// HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
+// button that the keyboard reaches.
+func (f *field[F]) HintIconTooltip(tooltip string) F {
+	f.hintIconTooltip = tooltip
+
+	return f.self
+}
+
+// HintColor sets the color of the hint and its icon.
+func (f *field[F]) HintColor(color schema.Color) F {
+	f.hintColor = color
+
+	return f.self
+}
+
+// HiddenLabel reads the label out to screen readers alone.
+func (f *field[F]) HiddenLabel() F {
+	f.hiddenLabel = true
+
+	return f.self
+}
+
+// InlineLabel puts the label beside the input rather than above it, from the
+// sm container size up.
+func (f *field[F]) InlineLabel() F {
+	f.inlineLabel = true
+
+	return f.self
+}
+
+// WithoutRequiredMark leaves out the mark that a required field's label
+// shows.
+func (f *field[F]) WithoutRequiredMark() F {
+	f.withoutRequiredMark = true
+
+	return f.self
+}
+
+// Autofocus focuses the field when the page opens.
+func (f *field[F]) Autofocus() F {
+	f.autofocus = true
+
+	return f.self
+}
+
+// ColumnSpan spans columns of the form's grid, from 1 to 255.
+func (f *field[F]) ColumnSpan(columns int) F {
+	f.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))}
+
+	return f.self
+}
+
+// ColumnSpanFull spans every column of the form's grid.
+func (f *field[F]) ColumnSpanFull() F {
+	f.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
+
+	return f.self
+}
+
+// ColumnStart starts the field at a column of the form's grid, which may
+// follow the container's size:
+//
+//	field.ColumnStart(schema.NewResponsive(1).From(schema.ContainerSizeXL, 2))
+func (f *field[F]) ColumnStart(start schema.Responsive[int]) F {
+	f.columnStart = &start
+
+	return f.self
+}
+
+// ColumnOrder sets where the field sits in the grid's order: before the
+// others below zero, after them above it.
+func (f *field[F]) ColumnOrder(order schema.Responsive[int]) F {
+	f.columnOrder = &order
+
+	return f.self
+}
+
+// DeriveFrom fills the field from other's value as the user types it, until
+// the user edits this one, as derive turns it, such as a slug from a title:
+//
+//	form.NewTextInput(&p.Slug).DeriveFrom(&p.Title, schema.DeriveTransformSlug)
+func (f *field[F]) DeriveFrom(other any, derive schema.DeriveTransform) F {
+	f.deriveFrom = &derivation{fields: []any{other}, transform: derive}
+
+	return f.self
+}
+
+// DeriveFromTemplate fills the field from template, whose {} take the values
+// of fields in order, as the user types them, until the user edits this one.
+// {{ and }} write a brace:
+//
+//	form.NewTextInput(&p.Keywords).DeriveFromTemplate("{} | {}", &p.Title, &p.Category)
+func (f *field[F]) DeriveFromTemplate(template string, fields ...any) F {
+	f.deriveFrom = &derivation{fields: fields, template: template, isTemplate: true}
+
+	return f.self
+}
+
+// Unique requires a value that no other record of the model holds, leaving
+// out the record that the edit page updates.
+func (f *field[F]) Unique() F {
+	f.unique = true
+
+	return f.self
+}
+
+// Rules adds Laravel for Go's validation rules, which run on the value that
+// the request sends for the field after the field's own:
+//
+//	form.NewTextInput(&p.SKU).Rules(rule.AlphaDash)
+func (f *field[F]) Rules(rules ...validation.Rule) F {
+	f.rules = append(f.rules, rules...)
+
+	return f.self
+}
+
+// setDefault sets the value the create page starts with, which must be a
+// value of the field's column.
+func (f *field[F]) setDefault(value any) {
+	f.defaultValue, f.hasDefault = value, true
+}
+
+// resolved is a field once its column is known: what its schema and its
+// input share.
+type resolved struct {
+	field bind.Field
+	base  schema.FieldBase
+	input bind.Input
+}
+
+// resolve resolves the field's column over probe and returns its base
+// schema and its input, with the rules of the field's own type before the
+// shared ones.
+func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved, error) {
+	column, err := probe.Resolve(f.ptr)
+	if err != nil {
+		return resolved{}, err
+	}
+	problems := slices.Clone(f.problems)
+	label := f.label
+	if label == "" {
+		label = column.Label()
+	}
+	required := f.required || (len(f.requiredOn) > 0 && !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+		return !slices.Contains(f.requiredOn, operation)
+	}))
+	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+		return !slices.Contains(f.disabledOn, operation)
+	})
+	base := schema.FieldBase{
+		Name:        column.Column,
+		Label:       label,
+		Required:    required,
+		HiddenOn:    f.hiddenOn,
+		ColumnSpan:  f.columnSpan,
+		ColumnStart: f.columnStart,
+		ColumnOrder: f.columnOrder,
+		HintIcon:    f.hintIcon,
+		HintColor:   f.hintColor,
+	}
+	if !required {
+		base.RequiredOn = f.requiredOn
+	}
+	if disabled {
+		base.Disabled = new(true)
+	} else {
+		base.DisabledOn = f.disabledOn
+	}
+	for value, set := range map[**bool]bool{
+		&base.ReadOnly:             f.readOnly,
+		&base.HiddenLabel:          f.hiddenLabel,
+		&base.InlineLabel:          f.inlineLabel,
+		&base.WithoutRequiredMark:  f.withoutRequiredMark,
+		&base.Autofocus:            f.autofocus,
+		&base.DehydratedWhenHidden: f.dehydratedWhenHide,
+	} {
+		if set {
+			*value = new(true)
+		}
+	}
+	for value, text := range map[**string]string{
+		&base.Placeholder:     f.placeholder,
+		&base.HelperText:      f.helperText,
+		&base.Hint:            f.hint,
+		&base.HintIconTooltip: f.hintIconTooltip,
+	} {
+		if text != "" {
+			*value = new(text)
+		}
+	}
+	var conditions bind.Conditions
+	for _, condition := range []struct {
+		expression *Expression
+		into       **schema.Expr
+		kept       **schema.Expr
+	}{
+		{f.visibleWhen, &base.VisibleWhen, &conditions.VisibleWhen},
+		{f.hiddenWhen, &base.HiddenWhen, &conditions.HiddenWhen},
+		{f.requiredWhen, &base.RequiredWhen, &conditions.RequiredWhen},
+		{f.disabledWhen, &base.DisabledWhen, &conditions.DisabledWhen},
+	} {
+		if condition.expression == nil {
+			continue
+		}
+		expr, err := condition.expression.resolve(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s's condition: %w", column.Column, err))
+			continue
+		}
+		*condition.into, *condition.kept = &expr, &expr
+	}
+	conditions.DehydratedWhenHidden = f.dehydratedWhenHide
+	if f.deriveFrom != nil {
+		derived, err := f.deriveFrom.resolve(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s derives its value: %w", column.Column, err))
+		}
+		base.DeriveFrom = derived
+	}
+	if f.hasDefault {
+		value, err := defaultOf(column, f.defaultValue)
+		if err != nil {
+			problems = append(problems, err)
+		}
+		base.Default = value
+	}
+
+	var rules []validation.Rule
+	if f.required {
+		rules = append(rules, rule.Required)
+	}
+	rules = append(append(rules, own...), f.rules...)
+	unwritten := slices.Concat(f.hiddenOn, f.disabledOn)
+	if f.disabled || f.readOnly {
+		unwritten = operations
+	}
+	input := bind.Input{
+		Field:      column,
+		Label:      label,
+		Rules:      rules,
+		RequiredOn: f.requiredOn,
+		Unwritten:  unwritten,
+		Conditions: conditions,
+		Unique:     f.unique,
+	}
+
+	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
+}
+
+// defaultOf returns value, a field's default, as JSON, which must decode
+// into the column's type.
+func defaultOf(column bind.Field, value any) (jsontext.Value, error) {
+	data, err := json.Marshal(value)
+	if err == nil {
+		err = json.Unmarshal(data, reflect.New(column.Type).Interface())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the default of the %s field, %v, isn't a value of its column, a %s", column.Column, value, column.Type)
+	}
+
+	return data, nil
+}
+
+// isNullable reports whether a field of type t writes null: a pointer, as a
+// nullable column's field is.
+func isNullable(t reflect.Type) bool {
+	return t.Kind() == reflect.Pointer
+}
+
+// valueType returns t, or the type it points to for a nullable column.
+func valueType(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		return t.Elem()
+	}
+
+	return t
+}
+
+// appendNew appends the operations that list doesn't hold yet.
+func appendNew(list []halogen.Operation, operations ...halogen.Operation) []halogen.Operation {
+	for _, operation := range operations {
+		if !slices.Contains(list, operation) {
+			list = append(list, operation)
+		}
+	}
+
+	return list
+}

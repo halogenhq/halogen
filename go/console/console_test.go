@@ -1,0 +1,134 @@
+package console
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+)
+
+const models = `package models
+
+import (
+	"time"
+
+	"go.laravel.com/date"
+)
+
+type Post struct {
+	ID        int64      ` + "`json:\"id\"`" + `
+	Title     string     ` + "`json:\"title\"`" + `
+	Body      string     ` + "`json:\"body\" db:\"content\"`" + `
+	Secret    string     ` + "`json:\"-\" db:\"-\"`" + `
+	DueOn     *date.Date ` + "`json:\"due_on\"`" + `
+	CreatedAt time.Time  ` + "`json:\"created_at\"`" + `
+	AuthorID  int64      ` + "`json:\"author_id\"`" + `
+	Author    *Author    ` + "`json:\"author,omitzero\" model:\"belongs_to\"`" + `
+	Editor    *Author    ` + "`json:\"editor,omitzero\" model:\"belongs_to,foreign_key=editor_ref\"`" + `
+}
+
+type Author struct {
+	ID   int64  ` + "`json:\"id\"`" + `
+	Name string ` + "`json:\"name\"`" + `
+}
+
+func (Author) TableName() string { return "staff" }
+`
+
+func TestTheModelsAreReadAsLaravelForGoMapsThem(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "post.go"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	read, err := readModels(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read["Post"].table != "posts" || read["Author"].table != "staff" {
+		t.Errorf("the tables are %q and %q", read["Post"].table, read["Author"].table)
+	}
+	var columns []string
+	for _, field := range read["Post"].fields {
+		columns = append(columns, field.column)
+	}
+	want := []string{"id", "title", "content", "due_on", "created_at", "author_id", "author", "editor"}
+	if !reflect.DeepEqual(columns, want) {
+		t.Errorf("the columns are %v, not %v", columns, want)
+	}
+	fields := read["Post"].fields
+	author, editor := fields[len(fields)-2], fields[len(fields)-1]
+	if author.relation != "belongs_to" || author.foreignKey != "author_id" || author.goType != "Author" || editor.foreignKey != "editor_ref" {
+		t.Errorf("the relationships are %+v and %+v", author, editor)
+	}
+	if titleColumn(read["Author"]) != "name" {
+		t.Errorf("the author's title is %q", titleColumn(read["Author"]))
+	}
+}
+
+func TestATextColumnIsATextareaOrAnInputBoundedByItsLength(t *testing.T) {
+	tests := []struct {
+		column, kind, input, tableColumn string
+	}{
+		{"title", "character varying(120)", "form.NewTextInput(&p.Title).MaxLength(120)", "table.NewTextColumn(&p.Title).Searchable().Sortable()"},
+		{"title", "varchar(255)", "form.NewTextInput(&p.Title).MaxLength(255)", "table.NewTextColumn(&p.Title).Searchable().Sortable()"},
+		{"title", "text", "form.NewTextarea(&p.Title)", ""},
+		{"email", "varchar(255)", "form.NewTextInput(&p.Title).Email().MaxLength(255)", "table.NewTextColumn(&p.Title).Searchable().Sortable()"},
+		{"password", "varchar(255)", "form.NewTextInput(&p.Title).Password().Revealable()", ""},
+	}
+	for _, test := range tests {
+		input, column := textField("&p.Title", test.column, db.ColumnInfo{Name: test.column, Type: test.kind})
+		if input != test.input || column != test.tableColumn {
+			t.Errorf("a %s %s is %q and %q", test.kind, test.column, input, column)
+		}
+	}
+}
+
+func TestThePanelStubRendersGo(t *testing.T) {
+	source, err := render("panel.go.stub", map[string]string{
+		"Package":      "admin",
+		"Module":       "app",
+		"Renderer":     "example.com/renderer",
+		"RendererName": "renderer",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"package admin", `"app/models"`, `halogen.NewPanel("admin", viewPanel())`, "Renderer(renderer.New())"} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the panel doesn't hold %s:\n%s", want, source)
+		}
+	}
+}
+
+func TestTheResourceStubRendersGo(t *testing.T) {
+	source, err := render("resource.go.stub", map[string]any{
+		"Package":  "admin",
+		"Module":   "app",
+		"Model":    "Post",
+		"Function": "Posts",
+		"Label":    "post",
+		"Fields":   []string{"form.NewTextInput(&p.Title).Required()"},
+		"Columns":  []string{"table.NewTextColumn(&p.Title).Searchable().Sortable()"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"func Posts() *halogen.Resource[models.Post, models.User]", "form.NewTextInput(&p.Title).Required(),"} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
+		}
+	}
+}
+
+func TestTheModulePathComesFromGoMod(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("// The shop.\nmodule example.com/shop\n\ngo 1.27\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := modulePath(dir); err != nil || path != "example.com/shop" {
+		t.Errorf("the module path is %q, %v", path, err)
+	}
+}

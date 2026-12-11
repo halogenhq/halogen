@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"context"
 	"slices"
 
 	"go.laravel.com/validation"
@@ -32,6 +33,23 @@ type Input struct {
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.
 	Unwritten []schema.Operation
+	// Conditions are the expressions over the form's values that hide,
+	// disable or require the field, which the server evaluates on the
+	// submitted values as the browser does.
+	Conditions Conditions
+	// Unique is whether no other record of the model may hold the value,
+	// which the resource checks against its table, leaving out the record
+	// that it updates.
+	Unique bool
+	// FillOnCreate, when set, gives the value that a create writes, whatever
+	// the request sends, for the user on ctx.
+	FillOnCreate func(ctx context.Context) (any, error)
+	// Options, when set, finds the options of a select that loads them from
+	// the field-options endpoint.
+	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// OptionLabels, when set, finds the labels of the options that a
+	// record's value chooses, which the edit and view pages preload.
+	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 }
 
 // Writes reports whether the input writes its column on operation.
@@ -59,4 +77,11 @@ type Table struct {
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
+	// Filters are the filters that ?filter[name]= sets.
+	Filters []Filter
+	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
+	// page number.
+	Cursor bool
+	// Tabs are the tabs that ?tab= chooses, the first being the default.
+	Tabs []Tab
 }

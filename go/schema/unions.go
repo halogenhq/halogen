@@ -31,8 +31,13 @@ type Column struct {
 // BuiltinComponent is a component that Halogen ships, with typed props, which the renderer tells
 // apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
-	Checkbox  *Checkbox
-	TextInput *TextInput
+	Checkbox       *Checkbox
+	DateTimePicker *DateTimePicker
+	Hidden         *Hidden
+	Select         *Select
+	Textarea       *Textarea
+	TextInput      *TextInput
+	Toggle         *Toggle
 }
 
 // ComponentOf converts a built-in into the open component that a form carries.
@@ -50,15 +55,19 @@ func ComponentOf(builtin BuiltinComponent) (Component, error) {
 func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
 	case b.Checkbox != nil:
-		return json.MarshalEncode(enc, struct {
-			Component string `json:"component"`
-			*Checkbox
-		}{"Checkbox", b.Checkbox})
+		return encodeTagged(enc, "Checkbox", b.Checkbox)
+	case b.DateTimePicker != nil:
+		return encodeTagged(enc, "DateTimePicker", b.DateTimePicker)
+	case b.Hidden != nil:
+		return encodeTagged(enc, "Hidden", b.Hidden)
+	case b.Select != nil:
+		return encodeTagged(enc, "Select", b.Select)
+	case b.Textarea != nil:
+		return encodeTagged(enc, "Textarea", b.Textarea)
 	case b.TextInput != nil:
-		return json.MarshalEncode(enc, struct {
-			Component string `json:"component"`
-			*TextInput
-		}{"TextInput", b.TextInput})
+		return encodeTagged(enc, "TextInput", b.TextInput)
+	case b.Toggle != nil:
+		return encodeTagged(enc, "Toggle", b.Toggle)
 	default:
 		return errEmptyUnion
 	}
@@ -72,33 +81,35 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	switch name {
 	case "Checkbox":
-		props := struct {
-			Component string `json:"component"`
-			*Checkbox
-		}{Checkbox: new(Checkbox)}
-		if err := json.Unmarshal(value, &props); err != nil {
-			return err
-		}
-		*b = BuiltinComponent{Checkbox: props.Checkbox}
+		*b = BuiltinComponent{Checkbox: new(Checkbox)}
+		return decodeTagged(value, b.Checkbox)
+	case "DateTimePicker":
+		*b = BuiltinComponent{DateTimePicker: new(DateTimePicker)}
+		return decodeTagged(value, b.DateTimePicker)
+	case "Hidden":
+		*b = BuiltinComponent{Hidden: new(Hidden)}
+		return decodeTagged(value, b.Hidden)
+	case "Select":
+		*b = BuiltinComponent{Select: new(Select)}
+		return decodeTagged(value, b.Select)
+	case "Textarea":
+		*b = BuiltinComponent{Textarea: new(Textarea)}
+		return decodeTagged(value, b.Textarea)
 	case "TextInput":
-		props := struct {
-			Component string `json:"component"`
-			*TextInput
-		}{TextInput: new(TextInput)}
-		if err := json.Unmarshal(value, &props); err != nil {
-			return err
-		}
-		*b = BuiltinComponent{TextInput: props.TextInput}
+		*b = BuiltinComponent{TextInput: new(TextInput)}
+		return decodeTagged(value, b.TextInput)
+	case "Toggle":
+		*b = BuiltinComponent{Toggle: new(Toggle)}
+		return decodeTagged(value, b.Toggle)
 	default:
 		return fmt.Errorf("schema: %q is no built-in component that Go types", name)
 	}
-
-	return nil
 }
 
 // BuiltinColumn is a column that Halogen ships, with typed props, which the renderer tells apart by
 // its "component". It holds one of its fields.
 type BuiltinColumn struct {
+	IconColumn *IconColumn
 	TextColumn *TextColumn
 }
 
@@ -116,11 +127,10 @@ func ColumnOf(builtin BuiltinColumn) (Column, error) {
 // MarshalJSONTo writes the built-in's props with its "component".
 func (b BuiltinColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
+	case b.IconColumn != nil:
+		return encodeTagged(enc, "IconColumn", b.IconColumn)
 	case b.TextColumn != nil:
-		return json.MarshalEncode(enc, struct {
-			Component string `json:"component"`
-			*TextColumn
-		}{"TextColumn", b.TextColumn})
+		return encodeTagged(enc, "TextColumn", b.TextColumn)
 	default:
 		return errEmptyUnion
 	}
@@ -133,20 +143,40 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch name {
+	case "IconColumn":
+		*b = BuiltinColumn{IconColumn: new(IconColumn)}
+		return decodeTagged(value, b.IconColumn)
 	case "TextColumn":
-		props := struct {
-			Component string `json:"component"`
-			*TextColumn
-		}{TextColumn: new(TextColumn)}
-		if err := json.Unmarshal(value, &props); err != nil {
-			return err
-		}
-		*b = BuiltinColumn{TextColumn: props.TextColumn}
+		*b = BuiltinColumn{TextColumn: new(TextColumn)}
+		return decodeTagged(value, b.TextColumn)
 	default:
 		return fmt.Errorf("schema: %q is no built-in column that Go types", name)
 	}
+}
 
-	return nil
+// encodeTagged writes props, a built-in's object, after its "component", name.
+func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
+	data, err := json.Marshal(props)
+	if err != nil {
+		return err
+	}
+	tag, err := json.Marshal(name)
+	if err != nil {
+		return err
+	}
+	object := append([]byte(`{"component":`), tag...)
+	if len(data) > 2 {
+		object = append(append(object, ','), data[1:]...)
+	} else {
+		object = append(object, '}')
+	}
+
+	return enc.WriteValue(object)
+}
+
+// decodeTagged reads value, a built-in with its "component", into props, which has no such field.
+func decodeTagged(value jsontext.Value, props any) error {
+	return json.Unmarshal(value, props)
 }
 
 // ActionItem is an entry of a list of actions: an action, or a group of them, which has a "group".
