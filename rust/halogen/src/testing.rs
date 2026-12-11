@@ -52,6 +52,8 @@ mod boot;
 mod broadcast;
 mod collaboration;
 mod contract;
+#[cfg(feature = "contract-checks")]
+mod custom_props;
 mod database_notifications;
 mod discussions;
 mod email_change;
@@ -89,6 +91,8 @@ pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
 pub use self::collaboration::CollaborationAssertions;
+#[cfg(feature = "contract-checks")]
+pub use self::custom_props::assert_custom_props;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::discussions::{
     DiscussionBroadcastAssertions, DiscussionMailAssertions, DiscussionNotificationAssertions, MessageInput,
@@ -127,6 +131,8 @@ pub mod prelude {
     pub use super::AssertsHalogenJson;
     pub use super::StoreFixtures;
     pub use super::TestAccessToken;
+    #[cfg(feature = "contract-checks")]
+    pub use super::assert_custom_props;
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{

@@ -23,7 +23,8 @@ passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # and makes the model `#[model(searchable)]`.
 search = ["halogen-macros/search"]
 # `halogen::testing` validates every page, flash and JSON response that a feature test receives against Halogen's
-# contract: a host enables it in its dev-dependencies.
+# contract, and `assert_custom_props` the props of the host's custom components against their schemas: a host enables
+# it in its dev-dependencies.
 contract-checks = ["dep:jsonschema"]
 
 [dependencies]
@@ -48,7 +49,6 @@ base64 = "0.23.1"
 # Renders the Markdown of a field's hint, helper text and slots and of a notification's body, which ammonia then
 # sanitizes.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
-# Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
 # Writes a queued export's XLSX file, a row at a time through temporary files in its constant memory mode.
 rust_xlsxwriter = { version = "0.105.0", features = ["constant_memory"], optional = true }
 # The temporary file that a queued export's workbook is saved to before it goes to the files disk.

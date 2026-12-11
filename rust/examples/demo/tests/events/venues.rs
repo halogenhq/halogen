@@ -1,6 +1,6 @@
 //! Venues: the form, whose map picker is a host field with typed props, which "Locate on map" fills
 //! from the address through OpenStreetMap; the list's and the View page's location, host components
-//! too; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
+//! too, whose props are what their `.schema.json` describes; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
 //! meetup", the View page's wizard; and the Meetups manager.
 
 use std::collections::BTreeMap;
@@ -65,6 +65,23 @@ async fn a_host_field_receives_its_typed_props(app: Application) -> laravel::Res
     assert_eq!(picker["label"], "Location");
     assert_eq!(picker["props"], json!({ "center": [21.0285, 105.8542], "zoom": 12 }));
     Ok(())
+}
+
+#[test]
+fn the_venues_host_components_receive_what_their_schemas_describe() {
+    let panel = app::admin::panel();
+    assert_custom_props(
+        &panel,
+        "MapPicker",
+        include_str!("../../resources/js/halogen/map-picker.schema.json"),
+    );
+    for component in ["LocationColumn", "LocationEntry"] {
+        assert_custom_props(
+            &panel,
+            component,
+            include_str!("../../resources/js/halogen/location.schema.json"),
+        );
+    }
 }
 
 /// The address of a venue in Hanoi, as the form holds it.
