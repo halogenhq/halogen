@@ -667,15 +667,20 @@ func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schem
 }
 
 // lockedForm returns the form of record's edit page for the user on ctx
-// while the form's DisabledWhen holds over the record, with every field
-// read-only and no save, or nil when it doesn't lock the record.
+// while FormLockedFunc locks it, under a warning with the reason, or while
+// the form's DisabledWhen holds over the record, with every field read-only
+// and no save, or nil when neither locks the record.
 func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
+	reason, err := r.FormLocked(ctx, record)
+	if err != nil {
+		return nil, err
+	}
 	stored, err := wireRecord(record)
 	if err != nil {
 		return nil, err
 	}
-	locked, err := r.isDisabledFor(stored)
-	if err != nil || !locked {
+	disabled, err := r.isDisabledFor(stored)
+	if err != nil || reason == "" && !disabled {
 		return nil, err
 	}
 	access, err := bind.ResolveAccess(ctx, r.inputs)
@@ -683,9 +688,19 @@ func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Fo
 		return nil, err
 	}
 	form, err := r.formFor(ctx, access.LockAll(r.inputs))
+	if err != nil {
+		return nil, err
+	}
 	form.Locked = new(true)
+	if reason != "" {
+		notice, err := schema.ComponentOf(schema.BuiltinComponent{Callout: &schema.Callout{Heading: reason, Status: schema.StatusWarning}})
+		if err != nil {
+			return nil, err
+		}
+		form.Components = append([]schema.Component{notice}, form.Components...)
+	}
 
-	return &form, err
+	return &form, nil
 }
 
 // isDisabledFor reports whether the form's DisabledWhen holds over stored,

@@ -492,8 +492,8 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 }
 
 // recordSchemaProp returns the edit page's schema prop: the resource's
-// schema, with the form that locks record when its form's DisabledWhen
-// holds over it.
+// schema, with the form that locks record when FormLockedFunc or its form's
+// DisabledWhen locks it.
 func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inertia.Prop, error) {
 	declared, err := pg.resource.Declared(r)
 	if err != nil {

@@ -527,6 +527,35 @@ func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 	}
 }
 
+func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	resource.formLocked = func(_ context.Context, record *story) (string, error) {
+		if record.Published {
+			return "This story is out, so it can't change.", nil
+		}
+		return "", nil
+	}
+	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+
+	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked == nil || locked.Locked == nil || !*locked.Locked || len(locked.Components) != 2 {
+		t.Fatalf("a published story's form is %+v", locked)
+	}
+	notice, title := locked.Components[0], locked.Components[1]
+	if notice.Component != "Callout" || string(notice.Props["heading"]) != `"This story is out, so it can't change."` || string(notice.Props["status"]) != `"warning"` {
+		t.Errorf("the form opens with %+v, not a warning with the reason", notice)
+	}
+	if string(title.Props["readOnly"]) != "true" {
+		t.Errorf("the title of a locked form is %+v", title)
+	}
+	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
+	}
+}
+
 func TestACurrentPasswordIsCheckedOnlyOnceTheInputIsValidAndNeverOnAPrecognitiveRequest(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].CurrentPassword = true
