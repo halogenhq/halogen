@@ -50,7 +50,11 @@ async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) ->
         // Meetups have no View page, so the result opens the meetup to edit.
         .assert_global_search_result_url::<MeetupResource, _>(meetup.id, ResourcePage::Edit(&meetup.id));
     let details = |slug: &str| -> Vec<(String, String)> {
-        let group = search.groups().iter().find(|group| group.resource.as_deref() == Some(slug)).unwrap();
+        let group = search
+            .groups()
+            .iter()
+            .find(|group| group.resource.as_deref() == Some(slug))
+            .unwrap();
         group.results[0]
             .details
             .iter()
@@ -108,7 +112,11 @@ async fn a_vietnamese_editor_reads_the_details_in_vietnamese(app: Application) -
         .acting_as_staff(&minh)
         .await
         .assert_global_search();
-    let group = search.groups().iter().find(|group| group.resource.as_deref() == Some("posts")).unwrap();
+    let group = search
+        .groups()
+        .iter()
+        .find(|group| group.resource.as_deref() == Some("posts"))
+        .unwrap();
     let details: Vec<(&str, &str)> = group.results[0]
         .details
         .iter()
