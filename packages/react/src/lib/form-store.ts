@@ -364,6 +364,10 @@ export function useFormStore(
         submitted,
         // A field whose conditions never settle is left out, as the server rejects it.
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
+        setErrors: (shown) => {
+            form.clearErrors();
+            form.setError(shown);
+        },
         isDirty,
         processing,
         uploading: uploads > 0,

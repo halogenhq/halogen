@@ -66,6 +66,11 @@ export type FormStore = {
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
     errors: Record<string, string>;
+    /**
+     * Shows `errors`, by field, in place of the server's, as a save's would show, such as those that the server found
+     * in the input that a footer action's modal reads.
+     */
+    setErrors: (errors: Record<string, string>) => void;
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
