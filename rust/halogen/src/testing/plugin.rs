@@ -46,7 +46,7 @@ where
 /// #[test]
 /// fn the_board_conforms_in_the_portal() {
 ///     let portal = Panel::new(any_user::<User>).id::<Write>().tenant::<Publication>();
-///     halogen::testing::assert_plugin_conforms_in::<Announcements<PostResource>, React, _, _>(portal);
+///     halogen::testing::assert_plugin_conforms_in::<Announcements<PostResource>, MyRenderer, _, _>(portal);
 /// }
 /// ```
 ///
