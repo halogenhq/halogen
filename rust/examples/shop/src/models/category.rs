@@ -87,6 +87,10 @@ impl CategoryPolicy {
     pub fn delete(user: &User, _category: &Category) -> Access {
         keeps_catalog(user)
     }
+
+    pub fn reorder(user: &User) -> Access {
+        keeps_catalog(user)
+    }
 }
 
 /// Whether the user may change the catalog, which only admins do.
