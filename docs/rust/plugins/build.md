@@ -306,7 +306,7 @@ Generate the browser's type from it:
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
 ```
 
-Keep the Rust struct and the schema in step: `assert_custom_props` checks representative props against the schema in a test.
+The Rust struct and the schema describe the same JSON. With the `contract-checks` feature, the conformance check validates the props that the panel sets once on each of the plugin's components against the component's `resources/js/halogen/<name>.schema.json`, in the crate whose tests run, or in the plugin crate that its `MANIFEST_DIR` names. Stock alerts computes its props with `props_with` on each request, so no boot sees them: a feature test reads them from the page's `renderHookProps`.
 
 ## Draw the notice in the browser
 
@@ -314,7 +314,7 @@ The shared [custom-element guide](../../shared/custom-elements.md) covers the el
 
 Style the element with the panel's own utilities: a stylesheet that imports `@halogenhq/core/plugin.css` and compiles with the Tailwind CLI gives it `bg-inset`, `text-muted-foreground` or `p-section`, which read the panel's tokens, below the panel's and the theme's utilities. [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows the files and the command.
 
-Draw a renderer's own controls with [custom components](../../shared/custom-components.md) instead, and build them as the next section describes.
+Draw a renderer's own controls with [custom components](../../shared/custom-components.md) instead, and build them as the last section describes.
 
 ## Add it to the panel
 
@@ -357,7 +357,7 @@ async fn admins_download_the_products_that_run_low(
 }
 ```
 
-Conformance boots the plugin's default value on a panel of its own and round-trips its schemas. The endpoint test checks that staff are refused and that an admin gets the CSV. The application's startup runs the async `boot`, which the conformance check doesn't.
+Conformance boots the plugin's default value on a panel of its own, round-trips its schemas and, with `contract-checks`, validates the props it sets once against their schemas. The endpoint test checks that staff are refused and that an admin gets the CSV. The application's startup runs the async `boot`, which the conformance check doesn't.
 
 ## Build React components into the plugin
 

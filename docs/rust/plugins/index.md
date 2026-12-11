@@ -45,13 +45,13 @@ pub fn panel() -> Panel<User> {
 
 ## What a plugin installs
 
-A plugin installs itself through the panel that adds it, with no service provider of its own. As the application starts, the panel calls the plugin's `config`, which discovers its config sections, and its `services`, which adds its migrations, listeners, commands and services. Each runs once for the plugin's ID, however many panels add it, so a plugin that two panels share runs its migrations once.
+A plugin installs itself through the panel that adds it, with no service provider of its own. As the application starts, the panel calls the plugin's `config`, which discovers its config sections, and its `services`, which adds its migrations, listeners, commands and services. Each runs once for the plugin's ID, however many panels add it, so a plugin that two panels share runs its migrations once. A plugin crate names no database driver, so its tables run on your application's engine, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is.
 
 Its registrations then go through the same boot check as your own: a duplicate ID or slug, a schema version that its assets weren't built for, an unset config section and a component that none of its asset modules lists each stop the startup with a report that names the plugin. Once the check passes, the plugin's `boot` reads the panel as it was built, such as its path, its renderer and its other plugins, and refuses what it can't run with.
 
 ## Assets and compatibility
 
-A crate embeds its asset module, so a deployment needs no copy in the public directory. A module for one renderer serves panels drawn by that renderer; a module of custom elements serves every renderer. The plugin declares the schema version that its assets were built for, apart from its crate's release number. Its stylesheet compiles Halogen's utilities with the Tailwind CLI, below the panel's and your theme's, so its elements look like the panel's own.
+A crate embeds its asset module, so a deployment needs no copy in the public directory. A module for one renderer serves panels drawn by that renderer; a module of custom elements serves every renderer. The plugin declares the schema version that its assets were built for, apart from its crate's release number, and a JSON Schema of each component's props, against which its conformance test checks the props that it sets once. Its stylesheet compiles Halogen's utilities with the Tailwind CLI, below the panel's and your theme's, so its elements look like the panel's own.
 
 A plugin that ships for both editions keeps the same ID, configuration names and wire contract in each, and builds its frontend once for both packages.
 
