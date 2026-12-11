@@ -13,11 +13,11 @@ filament: RelationManager
 roadmap: [P9]
 ---
 
-Read and edit related records from their owner's page, such as orders beneath a customer.
+Place related records beneath their owner, with table controls and modal forms scoped to that relationship.
 
-Before you start: register a resource for the related model. Its scope and policy guard the manager's records.
+Start with a [resource](index.md) for both owner and related model. The related resource's policy and scope remain the access boundary.
 
-## Generate a manager
+## Generate a related table
 
 ```shell
 laravel make:halogen-relation-manager Customer orders --generate
@@ -28,11 +28,11 @@ Created src/admin/relation_managers/orders.rs.
 Added OrdersRelationManager to CustomerResource in src/admin/resources/customers.rs.
 ```
 
-The command reads `Customer::orders`, creates the manager and adds it to the customer resource. It chooses components from the related model as described in [Create a resource](create-a-resource.md#read-what-it-wrote). Supported relations are has-many, has-one and belongs-to-many.
+The generator reads `Customer::orders`, writes the manager and registers it on the owner. Supported relations are has-many, has-one and belongs-to-many.
 
-## Declare the manager
+## Declare and register the manager
 
-A `#[halogen::relation_manager]` block defines a form and table for the related model. Register it on the owner resource:
+A manager supplies its own form and table over the related model:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/orders.rs"}
 # use app::*;
@@ -92,27 +92,23 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The customer Edit page shows an Orders table with **New order**, **Edit** and **Delete**. Creating through it supplies `customer_id` on the server; the form doesn't need that field.
+The Edit page shows **New order**, **Edit** and **Delete**. Creation supplies the owner foreign key on the server. Registration is typed to the owner model; an absent related resource fails boot.
 
-Registration is typed to the owner's model. The related resource's [scope](scoping.md), tenant boundary and `view_any` govern the rows. Its `update` and `delete` authorize writes. A missing related resource prevents boot.
+Edit requires the owner's `update` ability before manager writes. View displays read-only managers, retaining row **View** without write-oriented header or toolbar actions. The form's width also constrains managers.
 
-## Know what each page allows
+## Choose actions
 
-Managers on Edit can write after the owner passes `update`. On View they are read-only: rows keep **View**, with no header or toolbar actions. They share the record content's column, so a form's [`max_width`](edit-page.md#narrow-a-short-form) also narrows its managers.
-
-## Choose the manager's actions
-
-| Function | Accepted actions | Default |
+| Function | Builder | Default |
 |---|---|---|
-| `header_actions(HeaderActions<Self>)` | Create, attach, associate | **New** plus the model label |
-| `record_actions(Actions<Self>)` | Edit, view, delete, detach, dissociate and [custom actions](../actions/write-an-action.md) | Edit and delete |
-| `toolbar_actions(BulkActions<Self>)` | Delete, detach, dissociate and [custom bulk actions](../actions/bulk-actions.md) | None |
+| `header_actions` | `HeaderActions<Self>` | Create. |
+| `record_actions` | `Actions<Self>` | Edit and delete. |
+| `toolbar_actions` | `BulkActions<Self>` | None. |
 
-Each returns the same builder type it receives.
+Header actions can create, attach or associate. Rows can edit, view, delete, detach, dissociate or run custom actions. Toolbars can run supported bulk operations.
 
-## Attach and detach records
+## Attach existing records
 
-A many-to-many relation links existing records through a join table. This supplier model relates its products through `product_supplier`, and the manager binds to its columns and relation as declared:
+A many-to-many relation stores links in its join table. This supplier relation declares the columns used by the manager:
 
 ```rust,standalone_crate {title="src/models/supplier.rs"}
 # use app::*;
@@ -135,7 +131,7 @@ pub struct Supplier {
 # fn main() {}
 ```
 
-Declare the attach and detach actions on its manager:
+Configure attach and detach:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/products.rs"}
 # use app::*;
@@ -220,18 +216,18 @@ impl SupplierResource {
 # fn main() {}
 ```
 
-**Attach** chooses an accessible product and links it. **Detach** removes the link while keeping the product. Both require a belongs-to-many relation and the related record's `update` ability; bulk detach checks each record.
+Both require a belongs-to-many relationship and the related record's `update` ability. Detach removes the link while retaining the record; bulk detach checks each record.
 
-| Picker option | Effect |
+| Picker method | Behaviour |
 |---|---|
-| `preload()` | Fetch options on opening |
-| `search_columns([Product::sku, Product::name])` | Replace the title-column search |
-| `query_with(\|query, user\| ..)` | Narrow choices within the related resource's scope |
-| `allow_duplicates()` | Permit repeated join pairs for Attach |
-| `pick_from_table()` | Choose through the resource's table |
-| `slide_over()`, `modal_width(Width::Large)` | Set modal presentation |
+| `preload()` | Loads options on opening. |
+| `search_columns` | Uses specified typed columns. |
+| `query_with` | Narrows choices inside related scope. |
+| `allow_duplicates()` | Allows repeated join pairs for Attach. |
+| `pick_from_table()` | Uses resource table controls. |
+| `slide_over()`, `modal_width` | Changes presentation. |
 
-Use the table picker when users need its search, filters and sort:
+Use a table picker when choosing needs filters or sorting:
 
 ```rust,ignore {title="src/admin/relation_managers/products.rs"}
 fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
@@ -239,15 +235,15 @@ fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
 }
 ```
 
-Picker options on Create prevent boot, as does `allow_duplicates` on an action other than Attach.
+Picker options on Create and duplicate-link options on actions other than Attach fail boot.
 
-## Associate and dissociate records
+## Associate through a foreign key
 
-Use `AssociateAction` and `DissociateAction` for a related record's foreign key. Name it with `foreign_key = Order::customer_id`. Dissociation requires an optional column so the relationship can be cleared. The related resource's `update` authorizes both operations.
+`AssociateAction` and `DissociateAction` use the declared `foreign_key`, such as `Order::customer_id`. Dissociation needs an optional column. Both operations require the related resource's update ability.
 
-## Run your own actions in the rows
+## Run application actions
 
-Implement `Action` for the manager type to reuse application behavior in its rows:
+Implement an action for the manager type:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/orders.rs"}
 # use app::*;
@@ -301,17 +297,13 @@ impl Action<OrdersRelationManager> for MarkAsShipped {
 # fn main() {}
 ```
 
-Then add the action through `record_actions`. Its record must belong to the manager, and both its own authorization and the related resource's `update` must allow the run. A bulk action implements `BulkAction` for that manager. Runs refresh the manager table. `ViewAction` displays the manager form read-only in a modal.
+Register it in `record_actions`. The record must belong to the manager, and both action authorization and the related resource's update ability must allow it. Bulk actions use the manager type too. Runs refresh the related table.
 
-## Arrange several managers
+## Arrange and count managers
 
-One manager appears as a section. Several appear as tabs, with the active relation stored in the URL's `relation` query.
+One manager appears as a section; several become tabs selected by the URL's `relation` query. `RelationGroup` collects managers into one tab. `combine_with_form_tabs()` places record content first. Eager registration loads a manager's rows with the page; inactive managers otherwise load when displayed.
 
-Use `RelationGroup` to collect managers into a single tab with separate headings and badges. `combine_with_form_tabs()` puts the record's form or infolist in the first tab. `add_with::<OrdersRelationManager>(RelationManager::eager)` includes a manager's table in the initial response; otherwise inactive tab data loads on first display.
-
-## Count records on the tab
-
-Return a badge from `badge(owner)` and control tab visibility with `is_visible(owner)`:
+Return a badge and control tab visibility:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/orders.rs"}
 # use app::*;
@@ -336,31 +328,17 @@ async fn badge(customer: &Customer) -> laravel::Result<Option<Badge>> {
 # fn main() {}
 ```
 
-Badges may load asynchronously after the page. Visibility is synchronous; a hidden manager's endpoints answer `404`. Badge queries are application queries, so apply scopes explicitly when the count should match scoped rows.
+Badges may load asynchronously. Visibility is synchronous; hidden manager endpoints return `404`. Scope custom badge queries explicitly.
 
-## Know what a manager declares
+## Choose declarations and placement
 
-| Argument | Meaning |
-|---|---|
-| `relationship` | Required owner relation |
-| `label`, `icon` | Tab presentation; the label defaults to the relation name |
-| `model_label`, `plural_model_label` | Related-record labels |
-| `record_title_attribute` | Record title and picker search column |
-| `foreign_key` | Column for associate and dissociate |
-| `user` | Panel user type; defaults to `crate::models::User` |
-| `input`, `version`, `without_version_check`, `without_projection`, `database_transactions` | Corresponding [resource options](definition.md) |
+Arguments cover `relationship`, labels, icon, title attribute, foreign key, user, input, version, projection and transactions. Managers accept rules, mutations, hooks, locks, notifications and replacement writes. Infolists, query scopes, navigation and global search belong to the related resource; page redirect hooks don't belong to a manager.
 
-Manager functions include modal form and table definitions, rules, hooks, mutations, [replacement writes](replacing-writes.md), notifications, custom filters and form locks.
+Use a [relation page](record-pages.md) for a dedicated related list, or a [nested resource](nested-resources.md) when children need full pages. Don't register the same manager as a tab and a relation page.
 
-Queries, infolists, navigation badges and global search belong to the related resource. Page redirects and page header functions don't belong to a manager. The macro rejects those declarations.
-
-## Give a manager a page of its own
-
-Register it through `record_sub_navigation` to serve a relation page such as `/admin/customers/42/orders`. [Add pages under a record](record-pages.md#show-a-manager-on-its-own-page) covers that placement. Use a [nested resource](nested-resources.md) when the child records also need full Create, Edit and View pages.
 
 ## See also
 
 - Reference: [Built-in actions](../actions/built-in-actions.md)
-- How-to: [Relationship selects](../forms/relationship-select.md)
-- How-to: [Replace a write](replacing-writes.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

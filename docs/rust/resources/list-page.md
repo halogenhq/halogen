@@ -7,19 +7,18 @@ related:
   - tables/tabs
   - tables/empty-state
   - resources/widgets
-  - actions/placing-actions
 prerequisites:
   - resources
 filament: ListRecords
 ---
 
-Choose the header actions, widgets and table presentation users need when working through a resource’s records.
+Put the actions, table views and summaries the team needs on the resource's List page.
 
-Before you start: [Create a resource](create-a-resource.md). Set columns, filters and pagination through [Tables](../tables/index.md).
+First [define and register the resource](create-a-resource.md). The [table guide](../tables/index.md) owns column, search, filter and pagination configuration; [Resources](index.md) explains the surrounding page.
 
-## Add an action to the header
+## Offer header actions
 
-Declare resource actions in `index_header_actions`. Shop’s order list offers admins an action that cancels orders awaiting payment:
+Declare resource actions in `index_header_actions`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."}
 # use app::*;
@@ -88,21 +87,13 @@ impl ResourceAction<OrderResource> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-**Cancel unpaid orders** precedes the primary **New order** button and opens a confirmation. Authorization hides the action from staff; a direct attempt returns `403`. Actions that exceed the header’s available space move into **More**.
+**Cancel unpaid orders** opens a confirmation before the primary creation button. Its authorization hides it from staff and refuses a direct run with `403`. Actions that don't fit move into **More**.
 
-Providing `index_header_actions` replaces the default import and export placement. Keep either by including `add_import()` or `add_export()`. The boot check rejects a header action that requires a record. [Place actions on pages](../actions/placing-actions.md) covers the supported kinds.
+The function replaces default import/export placement. Include `add_import()` or `add_export()` to retain either configured operation. A header action requiring a record fails boot. The separate `create` policy decides whether **New order** appears.
 
-The resource policy checks `create` separately to decide whether **New order** appears.
+## Add a summary above the records [#put-widgets-above-the-list]
 
-## Know the page's regions
-
-At `/admin/orders`, the list contains its header, optional [header widgets](#put-widgets-above-the-list), [tabs](#split-the-list-into-tabs), toolbar, records and pagination. Search, actions and **Filters** sit in the toolbar. **View** contains sort, grouping, column and saved-view controls.
-
-Selecting rows replaces the toolbar’s content with a count and [bulk actions](../actions/bulk-actions.md). The table responds to its container’s width. [Lay out a table on every screen](../tables/layout.md) describes its row, card and pagination layouts.
-
-## Put widgets above the list
-
-Register widgets with `header_widgets` or `footer_widgets`. Use `WidgetPage::Index` when a widget belongs only on the list:
+Register header or footer widgets and restrict them to `WidgetPage::Index` when they need list context:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -134,11 +125,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Widgets load their data after the page unless their registration requests eager loading. [Add widgets to a resource’s pages](widgets.md) explains record context and scoped counts.
+Deferred content lets the list display before its figures finish. [Resource widgets](widgets.md) explains scopes and the surrounding query.
 
-## Split the list into tabs
+## Offer task views [#split-the-list-into-tabs]
 
-Declare tabs on the table to offer views of pending and shipped orders. These tabs have no count badges:
+Declare tabs in `table`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."}
 # use app::*;
@@ -175,11 +166,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Choosing a tab updates the URL, for example to `?tab=pending`, so the selection survives a reload. [Add tabs to a list](../tables/tabs.md) covers defaults, conditions and count badges.
+The URL retains the chosen tab, such as `?tab=pending`. Tabs narrow records inside the resource's access scope. Use [tab badges](../tables/tabs.md) when the team needs counts.
 
-## Design the empty state
+## Explain an empty list
 
-Give a table without records an icon, heading and explanation:
+Give the empty table a heading, description and icon:
 
 ```rust,standalone_crate
 # use app::*;
@@ -203,13 +194,11 @@ table
 # fn main() {}
 ```
 
-Offer a list header action with `empty_state_action::<A>()`. [Design the empty state](../tables/empty-state.md) covers custom content. When search or filters find no matches, the table uses a separate message and offers to reset filters.
+`empty_state_action::<A>()` can expose a list header action. Search and filter misses use a separate message with reset controls, so an empty dataset isn't confused with an overly narrow query.
 
-## Set the title and the width
+## Set heading and width
 
-The list heading uses the navigation label. A top-level list omits a breadcrumb that would repeat it. [Set labels, URLs and navigation](labels-and-urls.md) describes resource naming.
-
-Set `max_content_width` to give this resource its own content width:
+The navigation label supplies the heading. A top-level list omits a redundant breadcrumb. Set a resource width when the panel default doesn't suit its table:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -234,11 +223,15 @@ Set `max_content_width` to give this resource its own content width:
 # fn main() {}
 ```
 
-The panel’s width applies when the resource specifies none. [Set the layout](../panels/layout.md) covers that default.
+The page orders header, widgets, tabs, toolbar, rows and pagination. Selecting rows replaces toolbar content with selection count and bulk actions. Responsive row/card presentation follows the table's container. See [table layout](../tables/layout.md).
+
+## Verify the list
+
+Check the list as both authorized and denied users, then exercise tabs and empty states. A row appearing in a list doesn't grant Edit or Delete; each operation still uses its policy.
+
 
 ## See also
 
-- Reference: [`TextColumn`](../tables/text-column.md)
-- How-to: [Search a table](../tables/search.md)
 - How-to: [Save and share views](../tables/saved-views.md)
-- Testing: [Test tables](../testing/tables.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

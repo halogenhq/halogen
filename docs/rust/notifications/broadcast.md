@@ -1,25 +1,25 @@
 ---
-title: Broadcast notifications
-description: Deliver notification toasts to a user’s open panel pages and refresh their unread count through broadcasting.
+title: Broadcast a notification
+description: Deliver a toast to a user’s connected panel pages and refresh their unread notification count.
 type: how-to
 related:
   - notifications/database
-  - notifications/toasts
+  - notifications/reference
   - realtime/set-up
-  - deployment/realtime
   - testing/events-and-notifications
 prerequisites:
+  - notifications
   - realtime
 filament: Broadcast notifications
 ---
 
-Deliver a toast to a user’s connected panel pages without waiting for a visit.
+Broadcast a notification when a user should see an event while their panel is open. Store the message too when it must survive a closed page.
 
-Before you start: [Set up broadcasting](../realtime/set-up.md) explains the Reverb server, broadcast connection and queue worker.
+Before you start, [set up broadcasting](../realtime/set-up.md) and its queue worker. [Notifications and delivery](index.md) explains the delivery choices.
 
-## Turn broadcasting on
+## Enable reception on the panel
 
-Enable `Panel::broadcasting` and `Panel::database_notifications` on each panel that receives notification toasts:
+Register database notifications and broadcasting on each receiving panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -36,13 +36,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The unread-count prop subscribes the user’s pages to the private `halogen-user.{key}` channel. Only that user may join it. Channel authorization runs through the panel’s middleware and broadcasting auth route, such as `POST /admin/broadcasting/auth` for `/admin`.
+The unread-count prop subscribes the page to the private `halogen-user.{key}` channel. Channel authorization admits only that user, through the panel's middleware and broadcast auth route, such as `POST /admin/broadcasting/auth`.
 
-## Broadcast a notification
+## Send durable and live feedback
 
-Use `Notification::broadcast(&user)` to deliver a [notification](toasts.md#fill-in-a-notification) with its body and actions. The event also refreshes the user’s [database notification](database.md) unread count after any write in flight finishes.
-
-Broadcasting does not store messages. To retain one for a user whose page is closed, [store it](database.md#send-a-notification-to-a-user) before broadcasting:
+`Notification::broadcast(&user)` sends the message through the application's default broadcast connection and queue. To retain the message too, store it before broadcasting a clone:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -65,7 +63,7 @@ pub async fn tell_low_stock(admin: &User, product: &Product) -> laravel::Result<
 # fn main() {}
 ```
 
-Build the same content from literal values to see its appearance:
+The connected page displays the content as a toast:
 
 ```rust,standalone_crate {preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."}
 # use app::*;
@@ -85,15 +83,13 @@ fn low_stock_notification() -> Notification {
 # fn main() {}
 ```
 
-The preview shows the broadcast content as a toast. Connected pages display that low-stock warning. Storage keeps it in the bell; storing first lets the refreshed count include it. These are separate deliveries, so a broadcast failure after storage leaves the stored notification intact.
+A live event also refreshes the unread database count after any write in progress finishes. Storing first lets that refresh include the message. The operations are separate: a broadcast failure doesn't undo successful storage.
 
-The user receives the toast in every connected panel configured for delivery, including tabs on different panels. Closed or disconnected pages miss the event.
+The recipient receives the event in each connected panel configured for delivery. Closed or disconnected pages miss it. A notification grants no access to the record its link opens.
 
-`broadcast` checks action URLs before sending. Relative URLs and the `http`, `https`, `mailto` and `tel` schemes are allowed. An unsafe URL, missing connection or queue failure returns an error.
+## Address several recipients
 
-## Send a toast to several users
-
-`broadcast` accepts one user. Clone the notification for each recipient:
+`broadcast` takes one recipient. Query the intended audience and clone the content for each user:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -114,7 +110,7 @@ pub async fn announce_sold_out(product: &Product) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Each admin receives the message on their private channel. The query excludes staff. The message’s danger status looks like this:
+The message appears with danger styling:
 
 ```rust,standalone_crate {preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."}
 # use app::*;
@@ -126,15 +122,17 @@ fn sold_out_notification() -> Notification {
 # fn main() {}
 ```
 
-## Develop without a Reverb server
+Each recipient gets a separate private-channel delivery. The admin predicate excludes staff, so test that audience separately from the notification's wording.
 
-Delivery uses the default broadcast connection and queue. Queued broadcasts need a [queue worker](../deployment/workers.md).
+## Handle delivery failures
 
-With `BROADCAST_CONNECTION=log`, the log connection records the message when its job runs. Panel pages connect only to Reverb, so this connection shows no browser toast. Database notifications still work through page loads and polling.
+Broadcasting checks action URLs before dispatch. Only relative URLs and `http`, `https`, `mailto` and `tel` schemes are allowed. An unsafe URL, missing connection or queue failure returns an error.
 
-## Test the broadcasts you send
+With `BROADCAST_CONNECTION=log`, the connection logs the event when its job runs. Panel pages connect through Reverb; a logged event produces no browser toast. Database messages remain available on subsequent visits or polls. [Run realtime in production](../deployment/realtime.md) covers the server and worker.
 
-Record delivery with `broadcast::fake()`. `BroadcastAssertions` from `halogen::testing::prelude` checks the recipient and title. This test calls `announce_sold_out`:
+## Test the recipient
+
+Use `broadcast::fake()` to record events without a Reverb server. Halogen's testing extension asserts the notification's recipient and title:
 
 ```rust,no_run,test_harness {title="tests/stock.rs"}
 use app::models::{Product, User};
@@ -167,27 +165,15 @@ async fn the_admins_see_a_product_sell_out(_app: Application) -> laravel::Result
 }
 ```
 
-The assertion checks the notification addressed to the admin without requiring a Reverb server.
+The test exercises the helper's dispatch. Follow [Test events, notifications and realtime](../testing/events-and-notifications.md) for the remaining assertions.
 
 ## Troubleshooting
 
-### The toast never appears
+For a missing toast, check both panel registrations, the browser's Reverb connection, the queue worker and whether the recipient's page was connected at delivery. For an error returned by `broadcast`, inspect the reported connection, queue or action URL failure before retrying.
 
-Check the delivery path in order:
-
-1. The panel enables `broadcasting()` and `database_notifications::<DatabaseNotification>()`.
-2. Reverb is the default connection and the browser can reach it.
-3. A queue worker processes broadcast jobs.
-4. The recipient’s page was connected when the event arrived.
-
-[Run realtime in production](../deployment/realtime.md) covers the server and connection. Store messages when they must survive a closed page.
-
-### `broadcast` returns an error
-
-Inspect the error for an unconfigured connection, rejected queue job or unsafe action URL. Correct the reported cause before retrying.
 
 ## See also
 
-- Guide: [Keep lists, records and widgets live](../realtime/live-data.md)
-- Guide: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Keep database notifications](database.md)
+- Reference: [Notification options](reference.md)
 - Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)

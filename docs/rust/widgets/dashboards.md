@@ -1,6 +1,6 @@
 ---
 title: Build a dashboard
-description: Register home and additional dashboards, arrange widgets, and add shared filters and header actions.
+description: Register home and additional dashboards with shared filters, responsive grids and authorized header actions.
 type: how-to
 related:
   - widgets/write-a-widget
@@ -12,13 +12,13 @@ prerequisites:
 filament: Dashboard
 ---
 
-Build a dashboard where your panel's users can read related widgets and filter their data together.
+Give related widgets a page where the team can filter and read their data together.
 
-Before you start: read [Dashboards and widgets](index.md) for the page model and [Write a widget](write-a-widget.md) for widget definitions.
+Before you start, read [Dashboards and widgets](index.md) and define the content with [Write a widget](write-a-widget.md).
 
-## Show widgets on the home page
+## Set the home page
 
-List widgets in `Dashboard::widgets`. This home dashboard uses Shop's overview and two charts:
+Implement `PanelPage` and `Dashboard`, then list the widget types:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -49,15 +49,13 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Register it on the panel with `.dashboard::<ShopDashboard>()`. `halogen:install` supplies an empty `AdminDashboard` in `src/admin/dashboard.rs` and registers it for you; replace that registration when using `ShopDashboard`.
+Register `dashboard::<ShopDashboard>()` on the panel. The empty `SLUG` places it at `/admin`, or the current tenant's panel path. The logo, **Dashboard** item and home links lead there. `TITLE` overrides the translated home heading. Replace the installer dashboard's registration when registering your own.
 
-An empty `SLUG` places the dashboard at the panel's path, `/admin`, or its [tenant path](../tenancy/index.md), such as `/admin/{tenant}`. The navigation's **Dashboard** item, logo and error pages' home link lead there. `TITLE` sets the heading and browser title; without it, the home dashboard uses the translated **Dashboard** label.
+`add` uses default loading; `add_with` configures each registration. A repeated widget registration panics while building the panel.
 
-`add` uses a widget's defaults. `add_with` configures [placement and loading](write-a-widget.md#place-and-load-a-widget), including `eager()` to include data in the initial response. Register each widget once: a duplicate panics while the panel is built.
+## Arrange the grid
 
-## Lay out the grid
-
-The default grid fits two columns when each has at least 14 rem of space. Stats overviews and tables span the full grid; charts and custom widgets occupy one column. Override `Dashboard::columns` for another layout:
+The default fits two columns when each has at least 14 rem available. Stats overviews and tables span the grid; charts and custom widgets occupy one column. Override `columns` for explicit responsive counts:
 
 ```rust,standalone_crate
 # use app::*;
@@ -71,11 +69,11 @@ fn columns() -> Columns {
 # fn main() {}
 ```
 
-`Columns`, `Responsive` and `ContainerSize` come from `halogen::widgets`. A widget's `column_span(2)` or `column_span_full()` sets its span. `visible_from(ContainerSize::Lg)` hides it below that container width.
+Each widget's registration can set `column_span`, `column_span_full` or `visible_from`. Container widths, rather than the browser width alone, determine the layout.
 
-## Add another dashboard
+## Add an authorized reports page
 
-Give a dashboard a nonempty slug and a title. This Reports page appears in the Sales navigation group and admits admins:
+A nonempty slug and title produce an additional dashboard:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -118,15 +116,13 @@ impl Dashboard for ReportsDashboard {
 # fn main() {}
 ```
 
-Register it with `.dashboard::<ReportsDashboard>()` beside the home dashboard. It opens at `/admin/reports` and has its own navigation item. A panel can register several dashboards.
+Register it beside the home dashboard. **Reports** opens at `/admin/reports`. Navigation constants choose its label, icon, group and sort order; `SHOULD_REGISTER_NAVIGATION = false` retains the routes without an item. Dashboards don't belong to clusters.
 
-`NAVIGATION_LABEL` overrides the item's title. `NAVIGATION_ICON`, `NAVIGATION_GROUP` and `NAVIGATION_SORT` control its position as described in [Organize the navigation](../panels/navigation.md). `SHOULD_REGISTER_NAVIGATION = false` hides an additional dashboard's item while keeping its URL. Dashboards do not belong to [clusters](../panels/clusters.md).
-
-`authorize` permits every panel user unless implemented. A denial removes the dashboard from navigation and the command palette; a direct visit returns `403` with the denial message. Halogen checks authorization for header actions as well.
+The default authorization admits panel users. An explicit denial hides navigation and palette entries and returns `403` on a direct visit. Header-action requests repeat dashboard authorization.
 
 ## Filter the widgets
 
-Define shared filters as a struct deriving `halogen::Input`, `Serialize` and `Deserialize`. This struct describes a date range and an optional category:
+Declare shared filter values as a serializable input struct:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -158,7 +154,7 @@ impl ReportFilters {
 # fn main() {}
 ```
 
-Set `Dashboard::Filters` to that struct and build its form in `filters`, using the same fields as a [schema page](../pages/schema-pages.md):
+Set `type Filters = ReportFilters` and return its fields from `filters`:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -227,7 +223,7 @@ impl Dashboard for ReportsDashboard {
 # fn main() {}
 ```
 
-Every widget registered here must use `type Filters = ReportFilters`. Read the values through `context.filters()` in its `content` function:
+Each widget on this dashboard uses that same filters type and reads validated values through `context.filters()`:
 
 ```rust,standalone_crate {title="src/admin/widgets/daily_revenue.rs"}
 # use app::*;
@@ -275,23 +271,15 @@ impl Widget for DailyRevenue {
 # fn main() {}
 ```
 
-The example's `DailyRevenue` uses the dates. A stock widget can use `category_id` to restrict its [stats overview](stats.md) to one category, treating `None` as all categories.
+Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option routes.
 
-Filters travel in the URL as `filters[from]=2026-11-01`. Halogen validates them and applies field defaults before computing widgets. Invalid input produces form errors and gives widgets the defaults. Dashboards using the same filters type can share widgets. Widgets with `Filters = ()` belong to dashboards without filters, resource pages or schema pages.
+Boot rejects unsupported filter behaviour: `unique`, live server callbacks, server form actions, cyclic dependencies and unresolved relationship resources. Use `Filters = ()` for a dashboard without shared filters.
 
-A relationship select uses the related resource's policy and query scope. Its options load through the dashboard's `/admin/reports/fields/{field}/options` route, and the initial response includes the selected record's label.
+Set `SHOULD_PERSIST_FILTERS = true` to remember filters per user and tenant. URL filters take precedence; clearing filters or logging out clears remembered values. `HAS_FILTERS_IN_MODAL = true` moves the form into a modal opened with **Filters** and an active count.
 
-The boot check rejects filters that require a resource table or unsupported server behavior: `unique`, `after_state_updated`, server form actions, cyclic field dependencies, or a relationship whose model cannot be identified or has no resource in the panel.
+## Add header actions
 
-## Remember the filters, or tuck them away
-
-Set `SHOULD_PERSIST_FILTERS = true` to remember applied filters per user and tenant. Visits without URL filters restore them; a URL containing filters takes precedence. Clearing filters or logging out clears the remembered values.
-
-Set `HAS_FILTERS_IN_MODAL = true` to open the form from the header's **Filters** button. The button shows the active filter count. Otherwise the form sits above the widgets.
-
-## Add actions to the header
-
-Implement a [page action](../actions/placing-actions.md) for the dashboard. This action cancels orders that have remained pending for seven days:
+Implement a page action for the dashboard. This action cancels pending orders older than seven days:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -351,7 +339,7 @@ impl PageAction<ReportsDashboard> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-Register it in `Dashboard::header_actions`:
+Register it on the dashboard:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -392,11 +380,11 @@ fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
 # fn main() {}
 ```
 
-Actions run at `POST /admin/reports/actions/{action}` under both the dashboard's authorization and their own. The boot check rejects empty action labels and duplicate [key bindings](../actions/key-bindings.md).
+Requests to `/admin/reports/actions/{action}` require both dashboard access and the action's authorization. Empty labels and conflicting key bindings fail boot.
 
-## Send the panel's home elsewhere
+## Choose another home destination
 
-For a panel that opens on the orders list, omit a home dashboard and supply `home_url_with`:
+To open the orders list, omit the empty-slug dashboard and set a home URL:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -413,42 +401,40 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The closure receives the user, and the typed resource URL follows the request's tenant. `home_url("https://shop.example")` supplies a fixed destination instead. The logo and error pages use that destination, and navigation has no **Dashboard** item. Without either a home dashboard or a home URL, the panel shows links to pages the user may open.
+`home_url_with` receives the acting user. Typed resource URLs follow the request's tenant. Use `home_url` for a fixed destination. Without a home dashboard or URL, the panel offers links to accessible pages.
 
 ## Troubleshooting
 
-### The panel fails to boot: "has no title"
+### Missing title
 
 ```text
 the panel at `/admin` can't boot:
 - ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `TITLE`
 ```
 
-A nonempty slug requires a title. Set `const TITLE: Option<&'static str> = Some("Reports");`.
+Set `TITLE` for every dashboard with a nonempty slug.
 
-### The panel fails to boot: "both claim the panel's own path"
+### Conflicting home destinations
 
 ```text
 - it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard a slug, or drop the `home_url`
 ```
 
-Choose one home destination. Give the dashboard a slug, or remove `home_url` or `home_url_with`.
+Choose the home dashboard or a home URL. Give an additional dashboard a slug.
 
-### The panel fails to boot: "placed on a resource's page with `on`"
+### Resource placement on a dashboard
 
 ```text
 - ReportsDashboard's widget `daily-revenue` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
 ```
 
-Remove `on(WidgetPage::Index)` from the dashboard's widget options. `on` selects resource pages; a dashboard displays every widget it registers.
+Remove `on` from dashboard widget options. It selects resource page kinds; dashboards display every registered widget.
 
-### A widget doesn't compile in the dashboard's `fn widgets`
+A filters type mismatch is a compilation error. Match each widget's `Filters` to the dashboard, including widgets that don't read the filters.
 
-Match the widget's `Filters` associated type to the dashboard's, even when the widget does not read any filters.
 
 ## See also
 
-- Guide: [Write a widget](write-a-widget.md)
-- Reference: [Chart widgets](charts.md)
-- Guide: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

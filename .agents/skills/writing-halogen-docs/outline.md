@@ -531,13 +531,10 @@ These outline pages have no file yet: the landing pages that no old page fed, an
 ```text
 panels/breadcrumbs
 panels/configuration
-resources/create-page
 pages/index
 layouts/index
 tables/client-side
 tables/text-formatting
-notifications/index
-notifications/reference
 users-and-access/password-reset
 users-and-access/email-verification
 tenancy/set-up

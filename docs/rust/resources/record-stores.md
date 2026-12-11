@@ -11,13 +11,13 @@ prerequisites:
   - concepts/writes
 ---
 
-Manage records outside a database model, such as product photos on a storage disk, through a resource.
+Use a record store to give external data a resource workflow with typed rows, form validation and policy checks.
 
-Before you start: a record store extends [`TableSource`](../tables/custom-data.md) with record lookup and writes.
+Start with [custom table data](../tables/custom-data.md). A `RecordStore` extends `TableSource` with explicit lookup and write capabilities. [The life of a write](../concepts/writes.md) explains the resource behaviour retained around those calls.
 
-## Describe the records
+## Define rows and accessible operations
 
-Derive `halogen::Row` for the record struct. Its typed fields bind to columns, form fields and entries. Mark the URL key with `#[row(key)]`:
+This store manages product photos under one storage folder:
 
 ```rust,standalone_crate {title="src/stores/product_photos.rs"}
 # use app::*;
@@ -133,26 +133,26 @@ impl RecordStore<User> for ProductPhotos {
 # fn main() {}
 ```
 
-The store lists pages and declares supported sorting, searching and filtering through `SORTABLE`, `SEARCHABLE` and `FILTERABLE`. Include the key in sorting support and use it to break ties. Boot rejects stores that can't sort by their key.
+Derive `Row` and mark the route key with `#[row(key)]`. Declare sorting, search and filtering support on the source. Include the key in supported sorts and use it to break ties; boot rejects stores unable to sort by their key.
 
-Each method receives the acting user and must enforce the record boundary, including lookups by key. For tenant-owned data, read the request's [tenant](../tenancy/index.md) through `halogen::tenancy::key` in each operation. The example's photos belong to the whole shop.
+Every operation receives the user and must enforce its own record boundary, including direct key lookups. Tenant-aware stores must use the identified tenant in every operation. This example's photos are shared across the shop.
 
-## Say what the store can do
+## Declare capabilities
 
-Declare supported operations in `CAPABILITIES` and implement their methods:
-
-| Method | Capability | Contract |
+| Capability | Method | Contract |
 |---|---|---|
-| `find(key, user)` | `Find` | Accessible record or `None` |
-| `create(data, user)` | `Create` | Create from validated `FormData` and return the record |
-| `update(key, version, data, user)` | `Update` | Return `Stored::Saved`, or `Stored::Stale` without writing |
-| `delete(key, user)` | `Delete` | Delete the accessible record |
+| `Find` | `find(key, user)` | Accessible row or `None`. |
+| `Create` | `create(data, user)` | Created row from validated data. |
+| `Update` | `update(key, version, data, user)` | `Stored::Saved` or `Stored::Stale` without writing. |
+| `Delete` | `delete(key, user)` | Deletes the accessible row. |
 
-`version(record)` supplies a token such as an external revision or content hash. The store must compare it during update to prevent [stale saves](stale-saves.md). Without a store token, Halogen compares a hash of the edit projection before calling update.
+List implemented operations in `CAPABILITIES`. Unsupported methods return errors if called; boot checks exposed pages and actions against the declared set.
 
-## Put the store in the panel
+`version(record)` supplies an external revision. Compare it atomically with the write in `update`; a preflight read alone can't prevent races. Without a token, Halogen checks an edit-projection hash before invoking update.
 
-Use `store` instead of `model` and resolve the store through the application container:
+## Register the resource
+
+Use `store` in place of `model` and make the store available through the container:
 
 ```rust,standalone_crate {title="src/admin/resources/photos.rs"}
 # use app::*;
@@ -336,43 +336,25 @@ impl ProductPhotoPolicy {
 # fn main() {}
 ```
 
-Register with `.resource::<ProductPhotoResource>()`. The store's row type supplies default names: `ProductPhoto` gives **Product photos** at `product-photos`, unless overridden. A singleton registration can retain a client or disk across requests.
+Register `ProductPhotoResource` on the panel. Row names derive default slugs and labels under the same naming rule as models. A singleton can retain a client or disk handle.
 
-## What the resource keeps
+Policies protect pages and writes. Field and resource rules validate data before the store call. Store field errors return to the form. Versions use the normal merge dialog, and record/bulk/header actions retain authorization.
 
-Policies guard reads and writes through `view_any`, `create`, `update`, `delete` and, with `view = true`, `view`. Field and resource rules validate values before the store receives them. Field errors returned by the store display on the form.
+## Match exposed pages to storage
 
-Edits carry versions and use the conflict dialog. Record, bulk and header actions retain their authorization. Writes dispatch record events with form-field changes; the [activity log](activity-log.md) records them unless `without_activity_log` is set.
+The list always exists. `without_create_page`, `without_edit_page` and `without_view_page` remove routes and default links. Default row actions follow the remaining pages and capabilities.
 
-Store calls don't share a database transaction. Bulk operations process records individually, and an all-or-nothing bulk action fails its run.
-
-## Choose the pages
-
-The list is always present. Omit other pages with `without_create_page`, `without_edit_page` and `without_view_page`. Omitted pages answer `404` and disappear from page links and default actions.
-
-Defaults follow capabilities: rows offer Edit when its page exists and Delete when supported; bulk delete is available when the store deletes. Record headers include the available View, Edit and Delete actions.
-
-Keys are text in URL helpers: `ProductPhotoResource::url(ResourcePage::Edit("aria-front.jpg"))`. [Link to a resource's pages](linking.md) covers page variants.
-
-## What a store's resource can't use
-
-The supported macro arguments are listed in [`#[halogen::resource]`](definition.md#a-resource-over-a-store). Declare `form` and `table`; optional functions are `infolist`, `rules`, `record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`.
-
-Model-dependent options and functions fail compilation. They include tenancy declarations, nested or simple resources, soft deletes, explicit model version columns, extra inputs, database transactions, projection opt-outs, discussions, query hooks, lifecycle hooks, replacements, imports, exports, managers, sub-navigation and widgets. A rejected declaration reports its dependency:
+Stores don't share a database transaction. Bulk operations process individual records; all-or-nothing bulk mode fails its run. Store resources reject model-specific operations such as soft deletes, relationship management, replacement writes and resource widget hooks. The macro reports invalid declarations:
 
 ```text
 `soft_deletes` needs a model's deletion time, which a store-backed resource has none of: remove it
 ```
 
-List and Create header functions, navigation badges, custom query methods, save redirects and notifications are also excluded. Store records don't serve as relationship options.
+Boot also checks source capabilities against table controls and enabled operations. Remove the unsupported control or implement and declare the capability.
 
-Boot checks page and action capabilities, links to omitted pages, unsupported sort/search/filter choices, and stable key sorting. Unique fields require a model table and are rejected. A field named `version` conflicts with the enabled version check. Tables can't use model-query features such as tabs, groups or cursor pagination.
+## Check the store contract
 
-## Check a store against the contract
-
-`store_problems::<User, S>(owner, uses, &table)` returns the same configuration problems the resource checks at boot.
-
-Use `assert_store_conforms` to exercise the store's behavior. Supply all keys visible to a user and fixtures for its supported operations:
+Use fixtures containing accessible and inaccessible keys, search expectations and sort columns:
 
 ```rust,no_run,test_harness {title="tests/photos.rs"}
 # use app::*;
@@ -499,22 +481,11 @@ async fn the_photo_store_conforms(app: Application) -> laravel::Result<()> {
 }
 ```
 
-| Fixture | Check |
-|---|---|
-| `new(&user, keys)` | Stable pages of two; no missing or duplicate records; lookup by key |
-| `search(search, keys)` | Exact expected search results |
-| `sort(field)` | Both directions with stable key tie-breaking; fixtures must include a tie |
-| `outside(key)` | Neither list nor find an inaccessible key |
-| `create(data)` | Create, find and list the result |
-| `update(key, data)` | Refuse a stale version, then accept the current version |
+`assert_store_conforms` checks the declared source and store behaviour, including key ordering and unsupported operations. A store with delete support cleans up records written by contract checks. [Resource assertions](../testing/resources.md) then exercise the pages using text keys.
 
-Provide search, create and update fixtures when the store supports those operations. Stores with deletion support then remove the records created or updated by the test. Failures identify the store and contract step.
-
-[Test resource pages and writes](../testing/resources.md) covers the resource itself, using row keys as text.
 
 ## See also
 
-- How-to: [Build a table over other data](../tables/custom-data.md)
-- How-to: [Replace a write](replacing-writes.md)
 - How-to: [Handle concurrent edits](stale-saves.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

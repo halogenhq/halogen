@@ -1,31 +1,31 @@
 ---
-title: Database notifications
-description: Store messages behind a notification bell so users can read, act on and remove them across visits.
+title: Keep database notifications
+description: Store messages behind the notification bell, deliver them immediately or through a queue, and prune read messages.
 type: how-to
 related:
-  - notifications/toasts
+  - notifications/reference
   - notifications/broadcast
   - testing/events-and-notifications
   - deployment/doctor
 prerequisites:
-  - concepts/writes
+  - notifications
 filament: Database notifications
 ---
 
-Keep messages across visits behind a user’s notification bell, including stock warnings and export results.
+Database notifications retain messages across visits so the user can return to an alert or a completed export.
 
-Before you start: [Toasts](toasts.md) describes the content and actions shared by notification delivery methods.
+Read [Notifications and delivery](index.md) before choosing storage. [Notification options](reference.md) describes the shared content and actions.
 
-## Add the bell to the panel
+## Register the store
 
-Generate the notification model and migration, then run the migration:
+Generate the model and migration, then migrate the database:
 
 ```sh
 laravel halogen:install --notifications
 laravel migrate
 ```
 
-The model implements the store through `#[halogen::database_notification]`:
+The model's `#[halogen::database_notification]` attribute implements the store and makes the user a recipient of `halogen::Database`:
 
 ```rust,standalone_crate {title="src/models/database_notification.rs"}
 # mod models {
@@ -65,7 +65,7 @@ pub struct DatabaseNotification {
 # fn main() {}
 ```
 
-Match `user_id` to the user’s key type. Its foreign key deletes notifications when their user is deleted. Register this store on the panel with `Panel::database_notifications`:
+The user key and `user_id` must have the same type. The generated foreign key removes messages when their user is deleted. Register the model on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -80,13 +80,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The topbar displays a bell with the signed-in user’s unread count. Store queries use that user’s key. Attempts to mark or remove another user’s notification return `404` without changing it.
-
-Notifications belong to users across [tenants](../tenancy/index.md). Each tenant shows the same messages; a message’s URL determines the tenant its link opens.
+The bell shows the signed-in user's unread count. Read, delete and mark operations are restricted to that user; another user's notification returns `404`. Messages belong to a user across tenants, so include the correct tenant in resource URLs.
 
 ## Send a notification to a user
 
-Build a [`Notification`](toasts.md#fill-in-a-notification) and call `send_to_database` to store it immediately. This function links an admin to a low-stock product’s edit page:
+Call `Notification::send_to_database` to store the content immediately. This helper links an admin to the product that needs restocking:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -109,7 +107,7 @@ pub async fn tell_low_stock(admin: &User, product: &Product) -> laravel::Result<
 # fn main() {}
 ```
 
-The warning stays in the bell until removed. **Restock** marks it read and opens the product. Its content can also be built independently:
+The stored title, body, icon and action have this appearance when drawn as a toast:
 
 ```rust,standalone_crate {preview="The database notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."}
 # use app::*;
@@ -129,9 +127,11 @@ fn low_stock_notification() -> Notification {
 # fn main() {}
 ```
 
-The preview shows the notification as a toast. The bell uses the same title, body, icon and action in its drawer.
+The drawer uses the same content. **Restock** marks the stored message read before opening the product. Opening that product still checks the resource policy and scope.
 
-For queued delivery to several users, pass a slice to Laravel for Rust’s `notification::to`:
+## Queue delivery to several users
+
+Use the framework's notification dispatcher to queue a message for a slice of recipients:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -151,7 +151,7 @@ pub async fn tell_sold_out(product: &Product) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The sold-out message uses the danger status:
+The message uses the danger status:
 
 ```rust,standalone_crate {preview="The database notification shown as a danger toast titled Pulse Sport Earbuds sold out."}
 # use app::*;
@@ -163,13 +163,9 @@ fn sold_out_notification() -> Notification {
 # fn main() {}
 ```
 
-`Notification` uses the `halogen::Database` channel. Delivery queued inside a database transaction waits for commit; rollback discards it. Run a [queue worker](../deployment/workers.md) unless jobs execute during dispatch.
+Queued delivery waits for the database transaction to commit; rollback discards it. Run a [queue worker](../deployment/workers.md) for queued jobs. The channel validates action URLs before storage, and storage errors propagate rather than producing a success result.
 
-Both immediate and queued delivery reject unsafe action URLs before storage. Relative URLs and the `http`, `https`, `mailto` and `tel` schemes are allowed. Store errors propagate to the caller.
-
-## Add the bell to a notification of your own
-
-Declare a `#[via(halogen::Database)]` method on an application notification type. Return the `halogen::Notification` the bell should display:
+A framework notification can combine database delivery with its other channels. Return `halogen::Notification` from a method marked `#[via(halogen::Database)]`:
 
 ```rust,standalone_crate {title="src/notifications/order_cancelled.rs"}
 # use app::*;
@@ -193,7 +189,7 @@ impl OrderCancelled {
 # fn main() {}
 ```
 
-For order 10263, the returned content looks like this:
+For order #10263, that method produces:
 
 ```rust,standalone_crate {preview="The database notification shown as a danger toast titled Order #10263 was cancelled."}
 # use app::*;
@@ -205,21 +201,13 @@ fn cancelled_notification() -> Notification {
 # fn main() {}
 ```
 
-The model’s `#[halogen::database_notification(user = User)]` attribute makes `User` a recipient of the channel. [Laravel for Rust’s notifications](https://laravel.com/rust/docs/0.x/notifications) describes sending these types and combining channels.
+[Laravel for Rust notifications](https://laravel.com/rust/docs/0.x/notifications) describes dispatch and channel composition.
 
-## Read, act on and clear notifications
+## Read and refresh messages
 
-Opening the bell loads the user’s most recent notifications first, in batches of 20 while scrolling. Items show an icon, title, body, relative time and actions. The drawer fills the screen below `sm`, and long words wrap inside it.
+The bell opens the latest messages first and loads further batches of 20 as the user scrolls. Users can mark one message read or unread, remove it, mark all read or clear the list. Failed optimistic changes roll back and show an error toast.
 
-Users can mark messages read or unread, remove individual messages, mark all read or clear the list. The drawer and count update immediately. Failed requests roll the changes back and show an error toast.
-
-[Notification actions](toasts.md#add-actions-to-a-toast) use the same URLs and record-action endpoints as toasts. In the drawer, `mark_as_read()` and `mark_as_unread()` complete before a same-tab link opens or a record action runs. A link to another tab opens immediately while the read-state request proceeds. A link closes the drawer; a run closes it when configured with `close()`.
-
-Queued exports and imports send completion messages and download links to the bell. [Discussions](../realtime/discussions.md) use it for mentions.
-
-## Refresh the unread count
-
-The count loads on each page and polls every 30 seconds. Set another interval with `database_notifications_polling_interval`:
+The unread count loads on visits and polls every 30 seconds. Change the interval on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -238,13 +226,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Polling pauses during writes. A higher count triggers a screen-reader announcement and reloads the list when the drawer is open.
+Polling waits during writes. A count increase announces the change and reloads the open drawer. An interval below one millisecond fails boot; `without_database_notifications_polling()` disables the timer. [Broadcast delivery](broadcast.md) can refresh the count without that timer.
 
-Intervals below one millisecond fail boot. Disable the timer with `without_database_notifications_polling()`. [Broadcast notifications](broadcast.md) can refresh the count through live events, including with polling disabled.
+## Place the bell
 
-## Move the bell
-
-Use `database_notifications_position` to place the bell above the sidebar’s user menu:
+Move the bell from the header to the sidebar:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -261,27 +247,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A collapsed sidebar retains the icon and an accessible label containing the count. Panels with [top navigation or without navigation](../panels/navigation.md) put the bell in the topbar. A panel without a topbar puts it in the sidebar.
+A collapsed sidebar retains an accessible icon and count. Top navigation and panels without navigation place it in the header. A panel without a topbar places it in the sidebar.
 
-Your own component can open the drawer with `openDatabaseNotifications` from `@halogenhq/core`:
+A custom component can request the drawer through the core package's public `openDatabaseNotifications` function. See the [JavaScript core reference](../../shared/javascript-core.md) for the client API; it has no effect without database notifications.
 
-```tsx {title="resources/js/components/low-stock-card.tsx"}
-import { openDatabaseNotifications } from '@halogenhq/core';
+## Prune read messages
 
-export function LowStockCard({ count }: { count: number }) {
-    return (
-        <button type="button" onClick={() => openDatabaseNotifications()}>
-            {count} products running low
-        </button>
-    );
-}
-```
-
-It opens the bell’s drawer and has no effect when the panel has no database notifications.
-
-## Prune old notifications
-
-Schedule a query to remove messages based on their read date. This task deletes those read more than 90 days ago:
+Choose a retention policy explicitly. This daily task removes messages read more than 90 days ago and retains unread messages:
 
 ```rust,standalone_crate {title="src/console/mod.rs"}
 # use app::*;
@@ -307,11 +279,11 @@ async fn prune_notifications() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The task leaves unread messages in the table. [Laravel for Rust’s scheduling](https://laravel.com/rust/docs/0.x/scheduling) explains task registration and execution.
+Register the task with [Laravel for Rust scheduling](https://laravel.com/rust/docs/0.x/scheduling). Consider the retained unread messages when sizing storage; reading and deleting are different operations.
 
-## Test the notifications you send
+## Test recipients and content
 
-Record delivery without storage with `notification::fake()`. Import `DatabaseNotificationAssertions` from `halogen::testing::prelude` to check recipients and content. This test calls `tell_sold_out`:
+Use `notification::fake()` to intercept delivery without storing messages. The Halogen assertion trait checks the database channel:
 
 ```rust,no_run,test_harness {title="tests/stock.rs"}
 use app::models::{Product, User};
@@ -347,20 +319,15 @@ async fn the_admins_hear_of_a_sold_out_product(_app: Application) -> laravel::Re
 }
 ```
 
-The assertions require a sold-out message for the admin and none for the staff user.
+The test requires delivery to an admin and rejects delivery to staff. [Test events, notifications and realtime](../testing/events-and-notifications.md) covers channel assertions.
 
 ## Troubleshooting
 
-### The bell doesn't show
+A missing bell can mean the unread-count query failed. Inspect the log and run [the doctor](../deployment/doctor.md) for a missing table. A queued message needs a committed transaction and a worker. An unsafe action URL prevents storage for immediate and queued delivery.
 
-Check the panel’s `database_notifications::<DatabaseNotification>()` registration. If the unread-count query fails, Halogen reports the error and omits the bell. Inspect the log, run [`halogen:doctor`](../deployment/doctor.md) for missing tables and run the migrations.
-
-### A notification doesn't arrive
-
-For queued messages, check the transaction committed and a worker is running. Inspect returned errors for unsafe action URLs or storage failures with either delivery method.
 
 ## See also
 
-- Guide: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Broadcast a notification](broadcast.md)
+- Reference: [Notification options](reference.md)
 - Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
-- Reference: [Console commands](../reference/commands.md)
