@@ -1,22 +1,39 @@
-//! The Redirects plugin: renamed posts keep their old links. A post's slug follows its headline, so
-//! each rename moves the post to a new link, and the plugin keeps the old one as a `Redirect` to the
-//! new, which the website answers with. Editors manage the redirects, add their own and check where a
-//! reader's link leads. A writer reads, under the heading of the post they edit, that a rename keeps
-//! the old link working, and an editor reads at the end of the sidebar's navigation how many
-//! redirects lead to a post that no longer exists, with the list of them to download.
+//! The Redirects plugin of Halogen panels: renamed posts keep their old links. A post's slug follows
+//! its title, so each rename moves the post to a new link, and the plugin keeps the old one as a
+//! [`Redirect`] to the new, which the website answers with. Editors manage the redirects, add their
+//! own and check where a reader's link leads. A writer reads, under the heading of the post they
+//! edit, that a rename keeps the old link working, and an editor reads at the end of the sidebar's
+//! navigation how many redirects lead to a post that no longer exists, with the list of them to
+//! download.
 //!
-//! The plugin installs itself as a plugin crate does: the panel that adds it runs its migration,
-//! registers its listeners and reads its section from the environment, with no service provider of
-//! its own and nothing in the application's `database/migrations`.
+//! The plugin knows nothing of the application's models. The application implements
+//! [`RedirectsUser`] for its user, which says who keeps and who reads the links, and [`PostLinks`]
+//! for the resource of its posts, which says which field a post's link follows and which posts the
+//! website serves; then it adds the plugin to its panel:
+//!
+//! ```ignore
+//! Panel::new(AdminPolicy::view_panel)
+//!     .resource::<PostResource>()
+//!     .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
+//! ```
+//!
+//! The panel that adds it installs the rest: the plugin's migration, the listeners that keep a
+//! renamed post's old link, and its config section, read from the environment.
 
 mod broken_links;
+mod model;
 mod page;
 mod resource;
+#[cfg(test)]
+mod tests;
 
-use halogen::events::{RecordCreated, RecordUpdated};
+use std::marker::PhantomData;
+
+use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::schema::PageComponent;
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook,
+    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, Icon, NavigationItem, Panel, PanelId, PanelUser,
+    Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -26,11 +43,32 @@ use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
 
-pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links};
-pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage};
+pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
+pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
+pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
-use crate::admin::resources::PostResource;
-use crate::models::{Redirect, RedirectPolicy, RedirectStatus, User};
+
+/// What the plugin needs from the application's user: who keeps the website's links and who reads
+/// them. The application implements it for its user, as `impl RedirectsUser for User`.
+pub trait RedirectsUser: PanelUser {
+    /// Whether the user adds, changes and removes redirects.
+    fn can_keep_links(&self) -> bool;
+
+    /// Whether the user reads the redirects and checks where a reader's link leads.
+    fn can_read_links(&self) -> bool;
+}
+
+/// The application's resource of the website's posts, which the website serves at the plugin's
+/// post path, each at the slug of one of its fields: the plugin keeps a post's old link when a save
+/// of the resource changes that field, and shows its banner on the resource's edit page. The
+/// application implements it for its resource, as `impl PostLinks for PostResource`.
+pub trait PostLinks: Default + Send + Sync + 'static {
+    /// The field whose slug ends a post's link, such as `title`.
+    const TITLE_FIELD: &'static str;
+
+    /// The slugs of the posts that the website serves, which the redirects that lead nowhere miss.
+    fn slugs() -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
+}
 
 /// The plugin's settings, which the deploy sets.
 #[derive(Clone, Section)]
@@ -44,34 +82,49 @@ pub struct RedirectsConfig {
     pub search_console_property: String,
 }
 
-/// The plugin's bundle, which it ships inside its code as a plugin crate does, so that the host needs
-/// no copy of it in `public`.
-const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
+/// The plugin's bundle, which the crate embeds, so that the application needs no copy of it in
+/// `public`. The panel serves it at `/vendor/redirects/`.
+const BUNDLE: Embedded = laravel::embed!("dist");
 
-laravel::db::migrations!(fn migrations = "src/admin/plugins/redirects/database/migrations");
+laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// Keeps the old links of renamed posts, with the `Redirect` resource, the Check a link page and a
-/// link to Search Console, where editors find the links that readers no longer reach. The host
-/// configures it in code for its panel, as
-/// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`.
-#[derive(Default)]
-pub struct Redirects {
+/// Keeps the old links of the posts of the application's resource `R`, with the `Redirect`
+/// resource, the Check a link page and a link to Search Console, where editors find the links that
+/// readers no longer reach. The application configures it in code for its panel, as
+/// `.plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))`.
+pub struct Redirects<R> {
     navigation_group: Option<&'static (dyn HasLabel + Sync)>,
+    posts: PhantomData<fn() -> R>,
 }
 
-impl Redirects {
-    /// Files the link to Search Console under the host's sidebar `group`, which is otherwise among
-    /// the items that lead the sidebar.
+impl<R> Default for Redirects<R> {
+    fn default() -> Self {
+        Self {
+            navigation_group: None,
+            posts: PhantomData,
+        }
+    }
+}
+
+impl<R> Redirects<R> {
+    /// Files the Check a link page and the link to Search Console under the application's sidebar
+    /// `group`, which are otherwise among the items that lead the sidebar.
     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
         self.navigation_group = Some(group);
         self
     }
 }
 
-impl Plugin<User> for Redirects {
+impl<U, P, R> Plugin<U, P> for Redirects<R>
+where
+    U: RedirectsUser,
+    P: PanelId,
+    R: PostLinks + Resource<U>,
+{
     const ID: &'static str = "redirects";
     // The schema version that the bundle in `dist` was built for, which its module lists too.
     const SCHEMA: u32 = 1;
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     type Config = RedirectsConfig;
 
     fn config(&self, config: &mut Config, env: &Env) {
@@ -83,11 +136,12 @@ impl Plugin<User> for Redirects {
     fn services(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
         app.events()
-            .listen_at_dispatch(keep_old_post_links)
-            .listen_at_dispatch(reserve_old_links);
+            .listen_at_dispatch(keep_old_post_links::<U, R>)
+            .listen_at_dispatch(reserve_old_links::<U, R>)
+            .listen_at_dispatch(forget_deleted_posts::<U, R>);
     }
 
-    fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
+    fn register(&self, panel: Panel<U, P>, config: &RedirectsConfig) -> Panel<U, P> {
         let property = config.search_console_property.clone();
         let search_console = NavigationItem::new("Search Console")
             .url_with(move |_| {
@@ -97,28 +151,32 @@ impl Plugin<User> for Redirects {
             })
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
-            .visible_for(RedirectPolicy::create);
-        let search_console = match self.navigation_group {
+            .visible_for(RedirectPolicy::create::<U>);
+        let group = self.navigation_group;
+        let search_console = match group {
             Some(group) => search_console.group(group),
             None => search_console,
         };
         panel
-            .resource::<RedirectResource>()
-            .page::<CheckLinkPage>()
+            .resource::<RedirectResource<U>>()
+            .page_with::<CheckLinkPage<U>>(|page| match group {
+                Some(group) => page.navigation_group(group),
+                None => page,
+            })
             .navigation_item(search_console)
             .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props(RedirectsNoticeProps {
                     post_path: config.post_path.clone(),
                 })
-                .resource::<PostResource>()
+                .resource::<R>()
                 .pages([PageComponent::ResourcesEdit])
             })
             .render_hook_with::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_with(|_editor| broken_links::notice())
-                    .visible_for(RedirectPolicy::create)
+                hook.props_with(|_editor| broken_links::notice::<U, R>())
+                    .visible_for(RedirectPolicy::create::<U>)
             })
             .authenticated_routes(|route| {
-                route.get("/redirects/broken-links", broken_links::download);
+                route.get("/redirects/broken-links", download::<U, R>);
             })
             .asset_module(
                 AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")
@@ -131,7 +189,7 @@ impl Plugin<User> for Redirects {
     /// Refuses to start with a post path that the website can't serve a post under, which would keep
     /// every rename's old link as a redirect that leads nowhere: one that doesn't end before a slug,
     /// or one under the panel's own path on the website's host, where the panel answers instead.
-    async fn boot(&self, panel: &AnyPanel<User>, config: &RedirectsConfig) -> laravel::Result<()> {
+    async fn boot(&self, panel: &AnyPanel<U>, config: &RedirectsConfig) -> laravel::Result<()> {
         let path = &config.post_path;
         if !path.starts_with('/') || !path.ends_with('/') || path.contains(['?', '#']) {
             return Err(laravel::Error::msg(format!(
@@ -160,7 +218,7 @@ pub struct RedirectsNoticeProps {
 }
 
 /// The banner under the heading of a post's edit page that a renamed post keeps its old link, which
-/// tells a writer that a better headline breaks no link.
+/// tells a writer that a better title breaks no link.
 pub struct RedirectsNotice;
 
 impl HookComponent for RedirectsNotice {
@@ -168,10 +226,22 @@ impl HookComponent for RedirectsNotice {
     type Props = RedirectsNoticeProps;
 }
 
-/// Keeps the old link of a post whose headline, and with it its slug, a save of the panel changed, in
+/// Whether `resource`, a write event's, is the slug of the posts' resource `R`.
+fn is_posts<U, R: Resource<U> + Default>(resource: &str) -> bool {
+    R::default().identity().slug() == resource
+}
+
+/// Keeps the old link of a post whose title, and with it its slug, a save of the panel changed, in
 /// the save's transaction.
-pub async fn keep_old_post_links(event: Event<RecordUpdated>) -> laravel::Result<()> {
-    let Some(title) = event.change("title").filter(|_| event.resource == "posts") else {
+pub async fn keep_old_post_links<U, R>(event: Event<RecordUpdated>) -> laravel::Result<()>
+where
+    U: RedirectsUser,
+    R: PostLinks + Resource<U>,
+{
+    if !is_posts::<U, R>(&event.resource) {
+        return Ok(());
+    }
+    let Some(title) = event.change(R::TITLE_FIELD) else {
         return Ok(());
     };
     let (Some(old), Some(new)) = (title.old.as_str(), title.new.as_str()) else {
@@ -185,11 +255,33 @@ pub async fn keep_old_post_links(event: Event<RecordUpdated>) -> laravel::Result
 }
 
 /// Refuses a new post a link that leads elsewhere, in the save's transaction.
-pub async fn reserve_old_links(event: Event<RecordCreated>) -> laravel::Result<()> {
-    let title = event.change("title").filter(|_| event.resource == "posts");
-    match title.and_then(|title| title.new.as_str()) {
+pub async fn reserve_old_links<U, R>(event: Event<RecordCreated>) -> laravel::Result<()>
+where
+    U: RedirectsUser,
+    R: PostLinks + Resource<U>,
+{
+    if !is_posts::<U, R>(&event.resource) {
+        return Ok(());
+    }
+    match event.change(R::TITLE_FIELD).and_then(|title| title.new.as_str()) {
         Some(title) => claim(event.key.as_i64(), &post_link(title)).await,
         None => Ok(()),
+    }
+}
+
+/// Forgets the old links that the plugin kept for a post that the panel deleted, in the delete's
+/// transaction. An editor's redirect to the post stays, which the editors' notice then counts.
+pub async fn forget_deleted_posts<U, R>(event: Event<RecordDeleted>) -> laravel::Result<()>
+where
+    U: RedirectsUser,
+    R: PostLinks + Resource<U>,
+{
+    match event.key.as_i64() {
+        Some(post_id) if is_posts::<U, R>(&event.resource) => {
+            Redirect::query().filter(Redirect::post_id.eq(post_id)).delete().await?;
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }
 

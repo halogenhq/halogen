@@ -3,7 +3,7 @@
  * renamed post keeps its old link. The renderer sets its render hook's props as the `props` property, which renders it
  * again, into its light DOM, where the plugin's stylesheet styles it.
  *
- * @typedef {import('../../../../../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps} RedirectsNoticeProps
+ * @typedef {import('../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps} RedirectsNoticeProps
  */
 class RedirectsNotice extends HTMLElement {
     /** @type {RedirectsNoticeProps | undefined} */

@@ -20,7 +20,7 @@ test("the plugin's stylesheet styles its banner", async ({ page }) => {
 test("the editors' notice counts the redirects that lead nowhere", async ({ page, run }) => {
     const from = `/posts/gone-${run}`;
     await logIn(page);
-    await page.goto('/admin/forge/website/redirects/create');
+    await page.goto('/admin/forge/redirects/create');
     await page.getByLabel('Old link', { exact: true }).fill(from);
     await page.getByLabel('Leads to', { exact: true }).fill(`/posts/nowhere-${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -40,7 +40,7 @@ test("the editors' notice counts the redirects that lead nowhere", async ({ page
     await notice.getByRole('link', { name: 'Download the list' }).click();
     expect((await download).suggestedFilename()).toBe('broken-links.csv');
 
-    await page.goto(`/admin/forge/website/redirects?search=${encodeURIComponent(from)}`);
+    await page.goto(`/admin/forge/redirects?search=${encodeURIComponent(from)}`);
     // Delete, a danger action, waits in the row's menu.
     const redirects = records(page.getByRole('table', { name: 'Redirects' }));
     await redirects.first().getByRole('button', { name: 'Open actions' }).click();

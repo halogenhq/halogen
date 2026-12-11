@@ -3,9 +3,8 @@ use halogen::table::{Collation, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
 use serde_json::Value;
 
-use super::page::path_of;
-use crate::admin::navigation::WebsiteCluster;
-use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
+use crate::page::path_of;
+use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
 /// and those that the editors add, such as the old feed's.
@@ -14,10 +13,9 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
     policy = RedirectPolicy,
     without_tenant_scope,
     navigation_icon = Icon::ArrowRightLeft,
-    cluster = WebsiteCluster,
     record_title_attribute = Redirect::from_path
 )]
-impl RedirectResource {
+impl<U: RedirectsUser> RedirectResource<U> {
     fn form(form: Form<Redirect>) -> Form<Redirect> {
         form.components((
             // Kept as Check a link reads a link, so that a reader's link finds it with its host, its
@@ -48,7 +46,8 @@ impl RedirectResource {
     }
 
     /// Newest first, which puts the links of the posts renamed last on top. A path tells case and
-    /// accents apart, so the links are searched and sorted as written.
+    /// accents apart, so the links are searched and sorted as written. The plugin's model can't name
+    /// the application's posts, so a kept link shows its post's key.
     fn table(table: Table<Redirect>) -> Table<Redirect> {
         table
             .columns((
@@ -67,7 +66,7 @@ impl RedirectResource {
                     .badge()
                     .labels(RedirectStatus::options())
                     .colors([(RedirectStatus::Found, Color::Warning)]),
-                TextColumn::relationship(Redirect::post, Post::title)
+                TextColumn::new(Redirect::post_id)
                     .label("Post")
                     .placeholder("Added by an editor"),
                 TextColumn::new(Redirect::created_at).label("Kept").since().sortable(),

@@ -1,0 +1,97 @@
+# halogen-redirects
+
+The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
+
+It is The Forge's plugin, the crate of the demo's workspace that shows how a plugin crate is laid out: `make:halogen-plugin --crate` writes the same layout. Halogen's release publishes only the crates that Halogen ships, so this one is `publish = false`, and everything else about it is ready to publish.
+
+## What it adds
+
+- The `Redirect` resource, with its migration, its policy and a column of the post that each kept link belongs to.
+- The Check a link page, which tells where a link leads, pasted whole or as its path.
+- A link to the website's Search Console property, for the editors.
+- A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link.
+- The editors' notice at the end of the sidebar's navigation of the redirects that lead nowhere, with their list as a CSV file at `GET {panel}/redirects/broken-links`.
+- The listeners that keep a renamed post's old link, refuse a new post a link that leads elsewhere and forget a deleted post's links, in the save's transaction.
+
+Its custom elements are plain ES modules in `dist/`, which every renderer hosts, and the crate embeds them, so an application builds nothing.
+
+## Installation
+
+Add the crate:
+
+```shell
+cargo add halogen-redirects
+```
+
+Say who keeps the links, and which resource holds the posts:
+
+```rust
+use halogen_redirects::{PostLinks, RedirectsUser};
+
+impl RedirectsUser for User {
+    fn can_keep_links(&self) -> bool {
+        self.role.can_edit()
+    }
+
+    fn can_read_links(&self) -> bool {
+        self.role.can_edit() || self.role == Role::Viewer
+    }
+}
+
+impl PostLinks for PostResource {
+    const TITLE_FIELD: &'static str = "title";
+
+    async fn slugs() -> laravel::Result<Vec<String>> {
+        Post::query().pluck(Post::slug).await
+    }
+}
+```
+
+Then add the plugin to the panel, and run the migration:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .resource::<PostResource>()
+    .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
+```
+
+```shell
+cargo run -- migrate
+```
+
+## Configuration
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `REDIRECTS_POST_PATH` | `/posts/` | Where the website serves a post, before its slug. The boot refuses a path that doesn't end before a slug, or one under the panel's own path |
+| `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The website's Search Console property, which the editors' link opens |
+
+## Compatibility
+
+| halogen | halogen-redirects |
+|---|---|
+| 0.2 | 0.1 |
+
+## Development
+
+The crate builds beside a database driver, which an application chooses: laravel-rust's `database` feature needs one to compile, so the tests enable SQLite and PostgreSQL in the dev-dependencies, docs.rs builds with `laravel-rust/database-sqlite`, and a lone build names one:
+
+```shell
+cargo clippy -p halogen-redirects --all-targets --features laravel-rust/database-sqlite -- -D warnings
+cargo test -p halogen-redirects
+DATABASE_URL=postgres://127.0.0.1/redirects cargo test -p halogen-redirects
+cargo package -p halogen-redirects --list --allow-dirty
+```
+
+The tests run on SQLite, or on the database that `DATABASE_URL` names. They sit in the library rather than in `tests/`, since they implement the plugin's `RedirectsUser` for Halogen's `FixtureUser`, which only the crate of the trait may do.
+
+The stylesheet compiles with Tailwind, and the custom elements are checked against the element contract with `@halogenhq/conformance`:
+
+```shell
+npm run build --workspace halogen-redirects
+npm test --workspace halogen-redirects
+```
+
+## License
+
+Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
