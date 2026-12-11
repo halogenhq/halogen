@@ -1,0 +1,358 @@
+// The contract's suite in Go (D62): santhosh-tekuri/jsonschema validates every case of the schema
+// corpus and every presence case against the contract that this package embeds, offline, and each
+// one reads into its Go type and writes back as the same JSON, so that the types and the contract
+// describe one wire.
+package schema_test
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+)
+
+// conformance is the repository's conformance directory, which the tests read in place.
+const conformance = "../../conformance"
+
+// roundTrip reads value into a T and writes it back, which must give value again.
+func roundTrip[T any](value jsontext.Value) error {
+	var read T
+	if err := json.Unmarshal(value, &read); err != nil {
+		return fmt.Errorf("doesn't read: %w", err)
+	}
+	written, err := json.Marshal(read)
+	if err != nil {
+		return fmt.Errorf("doesn't write: %w", err)
+	}
+
+	return same(value, written)
+}
+
+// propRoundTrip reads value, the prop key of the page props T, into a T alone and writes it back,
+// which must give value again as the prop.
+func propRoundTrip[T any](key string, value jsontext.Value) error {
+	document, err := json.Marshal(map[string]jsontext.Value{key: value})
+	if err != nil {
+		return err
+	}
+	var read T
+	if err := json.Unmarshal(document, &read); err != nil {
+		return fmt.Errorf("doesn't read: %w", err)
+	}
+	written, err := json.Marshal(read)
+	if err != nil {
+		return fmt.Errorf("doesn't write: %w", err)
+	}
+	var props map[string]jsontext.Value
+	if err := json.Unmarshal(written, &props); err != nil {
+		return err
+	}
+	prop, ok := props[key]
+	if !ok {
+		return fmt.Errorf("is dropped")
+	}
+
+	return same(value, prop)
+}
+
+// same reports where written differs from read, as JSON.
+func same(read, written []byte) error {
+	var want, got any
+	if err := json.Unmarshal(read, &want); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(written, &got); err != nil {
+		return err
+	}
+	var differences []string
+	differ("", want, got, &differences)
+	if len(differences) > 0 {
+		return fmt.Errorf("writes back otherwise: %s", strings.Join(differences, ", "))
+	}
+
+	return nil
+}
+
+func differ(at string, read, written any, differences *[]string) {
+	readObject, isObject := read.(map[string]any)
+	writtenObject, bothObjects := written.(map[string]any)
+	if isObject && bothObjects {
+		keys := slices.Sorted(maps.Keys(readObject))
+		for _, key := range slices.Sorted(maps.Keys(writtenObject)) {
+			if _, ok := readObject[key]; !ok {
+				keys = append(keys, key)
+			}
+		}
+		for _, key := range keys {
+			r, inRead := readObject[key]
+			w, inWritten := writtenObject[key]
+			switch {
+			case inRead && inWritten:
+				differ(at+"/"+key, r, w, differences)
+			case inRead:
+				*differences = append(*differences, at+"/"+key+" is dropped")
+			default:
+				*differences = append(*differences, fmt.Sprintf("%s/%s is added as %v", at, key, w))
+			}
+		}
+		return
+	}
+	readList, isList := read.([]any)
+	writtenList, bothLists := written.([]any)
+	if isList && bothLists && len(readList) == len(writtenList) {
+		for i := range readList {
+			differ(fmt.Sprintf("%s/%d", at, i), readList[i], writtenList[i], differences)
+		}
+		return
+	}
+	if !reflect.DeepEqual(read, written) {
+		*differences = append(*differences, fmt.Sprintf("%s %v becomes %v", at, read, written))
+	}
+}
+
+// partReader returns how a part of the corpus reads into its Go type and writes back.
+func partReader(part halogentest.CorpusPart) (func(jsontext.Value) error, error) {
+	if part.Prop != "" {
+		read, ok := map[string]func(string, jsontext.Value) error{
+			"PagesShowProps":      propRoundTrip[schema.PagesShowProps],
+			"ResourcesViewProps":  propRoundTrip[schema.ResourcesViewProps],
+			"ResourcesEditProps":  propRoundTrip[schema.ResourcesEditProps],
+			"ResourcesIndexProps": propRoundTrip[schema.ResourcesIndexProps],
+		}[part.Page]
+		if !ok {
+			return nil, fmt.Errorf("%s has no Go type", part.Page)
+		}
+		return func(value jsontext.Value) error { return read(part.Prop, value) }, nil
+	}
+	read, ok := map[string]func(jsontext.Value) error{
+		"schema.schema.json#/$defs/Form":            roundTrip[schema.Form],
+		"schema.schema.json#/$defs/Infolist":        roundTrip[schema.Infolist],
+		"schema.schema.json#/$defs/Resource":        roundTrip[schema.Resource],
+		"schema.schema.json#/$defs/Operation":       roundTrip[schema.Operation],
+		"schema.schema.json#/$defs/Widget":          roundTrip[schema.Widget],
+		"records.schema.json#/$defs/ResourceRecord": roundTrip[schema.ResourceRecord],
+		halogentest.DefinitionValidationErrors:      roundTrip[schema.ValidationErrors],
+	}[part.Definition]
+	if !ok {
+		return nil, fmt.Errorf("%s has no Go type", part.Definition)
+	}
+
+	return read, nil
+}
+
+func jsonFiles(t *testing.T, directory string) map[string][]byte {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(directory, "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string][]byte{}
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[filepath.Base(path)] = data
+	}
+
+	return files
+}
+
+func TestEveryCorpusCaseIsWhatTheContractDescribesAndWhatTheTypesReadAndWrite(t *testing.T) {
+	files := jsonFiles(t, filepath.Join(conformance, "corpus", "v1"))
+	var failures []string
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		var corpus struct {
+			Cases []jsontext.Value `json:"cases"`
+		}
+		if err := json.Unmarshal(files[file], &corpus); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		for _, value := range corpus.Cases {
+			var named struct {
+				Name string `json:"name"`
+			}
+			_ = json.Unmarshal(value, &named)
+			name := file + ": " + named.Name
+			parts, err := halogentest.CorpusParts(value)
+			if err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", name, err))
+				continue
+			}
+			for _, part := range parts {
+				if err := halogentest.Validate(part.Definition, part.Value); err != nil {
+					failures = append(failures, fmt.Sprintf("%s: %s %v", name, part.Name, err))
+				}
+				read, err := partReader(part)
+				if err != nil {
+					failures = append(failures, fmt.Sprintf("%s: %s %v", name, part.Name, err))
+					continue
+				}
+				if err := read(part.Value); err != nil {
+					failures = append(failures, fmt.Sprintf("%s: %s %v", name, part.Name, err))
+				}
+			}
+		}
+	}
+	if len(failures) > 0 {
+		t.Fatal(strings.Join(failures, "\n"))
+	}
+}
+
+// presenceReader returns how the presence cases of the definition name read into its Go type and
+// write back.
+func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
+	t.Helper()
+	read, ok := map[string]func(jsontext.Value) error{
+		"AuthConfirmPasswordProps":                        roundTrip[schema.AuthConfirmPasswordProps],
+		"AuthLoginProps":                                  roundTrip[schema.AuthLoginProps],
+		"AuthMultiFactorChallengeProps":                   roundTrip[schema.AuthMultiFactorChallengeProps],
+		"AuthSetUpRequiredMultiFactorAuthenticationProps": roundTrip[schema.AuthSetUpRequiredMultiFactorAuthenticationProps],
+		"DashboardProps":                                  roundTrip[schema.DashboardProps],
+		"PagesShowProps":                                  roundTrip[schema.PagesShowProps],
+		"ResourcesEditProps":                              roundTrip[schema.ResourcesEditProps],
+		"ResourcesIndexProps":                             roundTrip[schema.ResourcesIndexProps],
+		"ResourcesRelatedProps":                           roundTrip[schema.ResourcesRelatedProps],
+		"ResourcesViewProps":                              roundTrip[schema.ResourcesViewProps],
+		"SharedProps":                                     roundTrip[schema.SharedProps],
+		"Panel":                                           roundTrip[schema.Panel],
+		"OptionForm":                                      roundTrip[schema.OptionForm],
+		"BuiltinComponent":                                roundTrip[schema.BuiltinComponent],
+		"BuiltinColumn":                                   roundTrip[schema.BuiltinColumn],
+		"HostPageProps":                                   roundTrip[schema.HostPageProps],
+	}[name]
+	if !ok {
+		t.Fatalf("the presence cases of %s have no Go type", name)
+	}
+
+	return read
+}
+
+func TestEveryPresenceCaseKeepsAbsentNullAndAValueApart(t *testing.T) {
+	files := jsonFiles(t, filepath.Join(conformance, "contract", "v1"))
+	var failures []string
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		var presence struct {
+			Ref      string                    `json:"ref"`
+			Document map[string]jsontext.Value `json:"document"`
+			Cases    []struct {
+				Field string         `json:"field"`
+				State string         `json:"state"`
+				Value jsontext.Value `json:"value"`
+			} `json:"cases"`
+		}
+		if err := json.Unmarshal(files[file], &presence); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		read := presenceReader(t, presence.Ref[strings.LastIndex(presence.Ref, "/")+1:])
+		for _, c := range presence.Cases {
+			document := maps.Clone(presence.Document)
+			switch c.State {
+			case "absent":
+				delete(document, c.Field)
+			case "null":
+				document[c.Field] = jsontext.Value("null")
+			default:
+				document[c.Field] = c.Value
+			}
+			value, err := json.Marshal(document, json.Deterministic(true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			name := fmt.Sprintf("%s: %s %s", file, c.Field, c.State)
+			if err := halogentest.Validate(presence.Ref, value); err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", name, err))
+			}
+			if err := read(value); err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", name, err))
+			}
+		}
+	}
+	if len(failures) > 0 {
+		t.Fatal(strings.Join(failures, "\n"))
+	}
+}
+
+func TestTheContractRefusesWhatItDoesNotDescribe(t *testing.T) {
+	form := func(component string) []byte {
+		return []byte(`{"columns": {"default": 1}, "components": [` + component + `]}`)
+	}
+	const definition = "schema.schema.json#/$defs/Form"
+	textInput := `{"component": "TextInput", "name": "title", "label": "Title", "required": false`
+	if err := halogentest.Validate(definition, form(textInput+`}`)); err != nil {
+		t.Errorf("a text input: %v", err)
+	}
+	if err := halogentest.Validate(definition, form(textInput+`, "placeholderText": "A headline"}`)); err == nil {
+		t.Error("a text input passes with a prop that it doesn't have")
+	}
+	if err := halogentest.Validate(definition, form(textInput+`, "helperText": null}`)); err == nil {
+		t.Error("a text input passes with null for a prop that may only be absent")
+	}
+	if err := halogentest.Validate(definition, form(`{"component": "MapPicker", "zoom": 13}`)); err != nil {
+		t.Errorf("a plugin's component: %v", err)
+	}
+}
+
+func TestNullableKeepsAbsentNullAndAValueApart(t *testing.T) {
+	type panel struct {
+		HomeURL schema.Nullable[string] `json:"homeUrl,omitzero"`
+	}
+	for _, c := range []struct {
+		panel panel
+		json  string
+	}{
+		{panel{}, `{}`},
+		{panel{HomeURL: schema.Null[string]()}, `{"homeUrl":null}`},
+		{panel{HomeURL: schema.NewNullable("/admin/reports")}, `{"homeUrl":"/admin/reports"}`},
+	} {
+		written, err := json.Marshal(c.panel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(written) != c.json {
+			t.Errorf("got %s, want %s", written, c.json)
+		}
+		var read panel
+		if err := json.Unmarshal(written, &read); err != nil {
+			t.Fatal(err)
+		}
+		if read != c.panel {
+			t.Errorf("%s reads as %+v, want %+v", c.json, read, c.panel)
+		}
+	}
+}
+
+func TestARecordKeyPastJSONsExactRangeIsAString(t *testing.T) {
+	for _, c := range []struct {
+		key  schema.RecordKey
+		json string
+	}{
+		{schema.IntKey(42), `42`},
+		{schema.IntKey(1 << 53), `"9007199254740992"`},
+		{schema.StringKey("01J9Z3"), `"01J9Z3"`},
+	} {
+		written, err := json.Marshal(c.key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(written) != c.json {
+			t.Errorf("got %s, want %s", written, c.json)
+		}
+		var read schema.RecordKey
+		if err := json.Unmarshal(written, &read); err != nil {
+			t.Fatal(err)
+		}
+		if read != c.key {
+			t.Errorf("%s reads as %v, want %v", c.json, read, c.key)
+		}
+	}
+}
