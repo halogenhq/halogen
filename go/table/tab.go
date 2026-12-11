@@ -1,10 +1,14 @@
 package table
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"reflect"
 
-	"halogenhq.dev/halogen"
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -12,29 +16,59 @@ import (
 // Tab is a tab above a table, which ?tab= chooses, and which keeps the list
 // to the records that its filters keep.
 type Tab struct {
-	name       string
-	label      string
-	icon       schema.Icon
-	badgeCount bool
-	badgeColor schema.Color
-	filters    []tabFilter
-	problems   []error
+	name        string
+	label       string
+	icon        schema.Icon
+	badgeCount  bool
+	badgeColor  schema.Color
+	constraints []tabConstraint
+	query       *bind.Callback
+	scope       func(ctx context.Context, query any) (any, error)
+	problems    []error
 }
 
-// tabFilter keeps a tab's records to those whose column equals a value.
-type tabFilter struct {
-	ptr   any
-	value any
+// tabConstraint keeps a tab's records to those whose column is as is says.
+type tabConstraint struct {
+	ptr any
+	is  Is
 }
 
-// NewTab returns a tab named name, its key in ?tab=, labelled from the name
-// unless Label sets another:
+// Is is what a tab's Constraint keeps of a column's values, such as
+// table.IsNull().
+type Is struct {
+	op     bind.ConstraintOp
+	values []any
+}
+
+// IsNull keeps the records whose column holds no value.
+func IsNull() Is { return Is{op: bind.ConstraintNull} }
+
+// IsNotNull keeps the records whose column holds a value.
+func IsNotNull() Is { return Is{op: bind.ConstraintNotNull} }
+
+// IsAbove keeps the records whose column holds a value greater than value.
+func IsAbove(value any) Is { return Is{op: bind.ConstraintGt, values: []any{value}} }
+
+// IsAtLeast keeps the records whose column holds value or a greater one.
+func IsAtLeast(value any) Is { return Is{op: bind.ConstraintGe, values: []any{value}} }
+
+// IsBelow keeps the records whose column holds a value less than value.
+func IsBelow(value any) Is { return Is{op: bind.ConstraintLt, values: []any{value}} }
+
+// IsAtMost keeps the records whose column holds value or a less one.
+func IsAtMost(value any) Is { return Is{op: bind.ConstraintLe, values: []any{value}} }
+
+// IsOneOf keeps the records whose column holds one of values.
+func IsOneOf(values ...any) Is { return Is{op: bind.ConstraintIn, values: values} }
+
+// NewTab returns a tab named name, its value in ?tab=, labelled from the
+// name unless Label sets another, "Needs review" for needs_review:
 //
 //	table.NewTab("drafts").Filter(&p.Status, "draft").BadgeCount()
 func NewTab(name string) *Tab {
-	t := &Tab{name: name, label: halogen.Headline(name)}
-	if !halogen.IsKebab(name) {
-		t.problems = append(t.problems, fmt.Errorf("the tab %q isn't named in kebab-case, as ?tab= takes it", name))
+	t := &Tab{name: name, label: bind.Field{Column: name}.Label()}
+	if name == "" {
+		t.problems = append(t.problems, errors.New("a tab has no name, its value in ?tab="))
 	}
 
 	return t
@@ -54,14 +88,15 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 	return t
 }
 
-// BadgeCount shows how many records the tab keeps beside its label.
+// BadgeCount shows how many records the tab keeps beside its label, which
+// the list counts after the page loads, one count per counted tab.
 func (t *Tab) BadgeCount() *Tab {
 	t.badgeCount = true
 
 	return t
 }
 
-// BadgeColor sets the color of the count's badge.
+// BadgeColor sets the color of the count's badge, gray without one.
 func (t *Tab) BadgeColor(color schema.Color) *Tab {
 	t.badgeColor = color
 
@@ -69,23 +104,61 @@ func (t *Tab) BadgeColor(color schema.Color) *Tab {
 }
 
 // Filter keeps the tab's records to those whose column of field, a pointer
-// to a field of the probe, equals value. Each call keeps them to one more.
+// to a field of the probe, equals value, or is null for nil. Each call
+// keeps them to one more.
 func (t *Tab) Filter(field any, value any) *Tab {
-	t.filters = append(t.filters, tabFilter{ptr: field, value: value})
+	is := Is{op: bind.ConstraintEq, values: []any{value}}
+	if value == nil {
+		is = IsNull()
+	}
+	t.constraints = append(t.constraints, tabConstraint{ptr: field, is: is})
+
+	return t
+}
+
+// Constraint keeps the tab's records to those whose column of field, a
+// pointer to a field of the probe, is as is says:
+//
+//	tab.Constraint(&p.ReviewerID, table.IsNull())
+//
+// Each call keeps them to one more.
+func (t *Tab) Constraint(field any, is Is) *Tab {
+	t.constraints = append(t.constraints, tabConstraint{ptr: field, is: is})
+
+	return t
+}
+
+// QueryFunc keeps the tab's records to those of the query that narrow
+// returns from the list's query for the user, for a condition that no column
+// holds, such as one on the time of the request:
+//
+//	tab.QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//		return query.WhereGt("published_at", time.Now())
+//	})
+//
+// The resource checks M and U against its own when the panel registers.
+func (t *Tab) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Tab {
+	t.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
+	t.scope = func(ctx context.Context, query any) (any, error) {
+		return narrow(query.(*model.Builder[M]), auth.User[U](ctx)), nil
+	}
 
 	return t
 }
 
 func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
 	problems := t.problems
-	tab := bind.Tab{Name: t.name}
-	for _, filter := range t.filters {
-		field, err := probe.Resolve(filter.ptr)
+	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, Query: t.query}
+	for _, constraint := range t.constraints {
+		field, err := probe.Resolve(constraint.ptr)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the %s tab's filter: %w", t.name, err))
+			problems = append(problems, fmt.Errorf("the %s tab's constraint: %w", t.name, err))
 			continue
 		}
-		tab.Constraints = append(tab.Constraints, bind.Constraint{Column: field.Column, Op: bind.ConstraintEq, Values: []any{filter.value}})
+		tab.Constraints = append(tab.Constraints, bind.Constraint{Column: field.Column, Op: constraint.is.op, Values: constraint.is.values})
+	}
+	if t.scope != nil {
+		tab.Constraints = append(tab.Constraints, bind.Constraint{Op: bind.ConstraintScope, Scope: t.scope})
 	}
 	tableTab := schema.TableTab{Name: t.name, Label: t.label, Icon: t.icon, BadgeColor: t.badgeColor}
 	if t.badgeCount {

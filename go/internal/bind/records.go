@@ -108,8 +108,8 @@ func NewRecords[R any](titleColumn string, decorate ...func(record *R, option *s
 			if base, ok := query.Base.(*model.Builder[R]); ok {
 				b = base
 			}
-			b = Search(ctx, b, []string{titleColumn}, query.Search)
-			found, err := OrderBy(ctx, b, titleColumn, false).Limit(optionsLimit).Get(ctx)
+			b = Search(ctx, b, []string{titleColumn}, nil, query.Search)
+			found, err := OrderBy(ctx, b, titleColumn, false).Limit(cmp.Or(query.Limit, optionsLimit)).Get(ctx)
 			if err != nil {
 				return nil, err
 			}

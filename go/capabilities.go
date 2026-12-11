@@ -76,6 +76,9 @@ type ResourceReads interface {
 	// Find returns the record whose route key is key, or an error that
 	// answers 404 when the scope holds none.
 	Find(ctx context.Context, key string) (any, error)
+	// TabCounts returns how many records each tab that counts them keeps,
+	// by tab.
+	TabCounts(ctx context.Context) (map[string]int64, error)
 	// Attributes returns the record as its edit and View pages receive it
 	// for the user on ctx: its route key and the form's fields that they may
 	// see, by their columns, and its version.
@@ -84,10 +87,11 @@ type ResourceReads interface {
 
 // Listing is a page of a resource's records: as the list's records prop
 // sends them, each with its route key and its table's columns, and as the
-// resource reads them.
+// resource reads them, with the chips that say what its filters keep.
 type Listing struct {
-	Records schema.Records
-	Rows    []any
+	Records          schema.Records
+	Rows             []any
+	FilterIndicators map[string][]schema.FilterIndicator
 }
 
 // ResourceWrites is how a resource writes its records, from a form's

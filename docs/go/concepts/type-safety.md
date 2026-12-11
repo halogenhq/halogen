@@ -78,9 +78,9 @@ A declaration that boots doesn't prove that a production migration ran. Run your
 | User's policy ability | The denial's status and message; a danger toast and no write on a save |
 | Field value and validation rules | Field errors; no write |
 | Submitted record version | The conflict flash instead of overwriting a newer version |
-| List query | Only the table's sortable and searchable columns and its page sizes participate |
+| List query | Only the table's sortable and searchable columns, its filters, its tabs and its page sizes participate |
 
-A list's page size is one of its table's `PageSizes`, which default to 10, 25, 50 and 100; any other `per_page` reads the first. These are bounded query choices, rather than proof that an arbitrary query is inexpensive.
+A list's page size is one of the sizes that its table's `Paginated` names, 10, 25, 50 and 100 unless it names others; any other `per_page` reads the table's default size, the first one or the one that `DefaultPaginationPageOption` names. A filter that the table doesn't declare is left out of the query, and a `tab` that names none of its tabs opens its default tab. These are bounded query choices, rather than proof that an arbitrary query is inexpensive.
 
 A valid panel can still receive a stale version or meet revoked access. Tests need those cases as well as a boot check.
 

@@ -2,9 +2,12 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"unicode"
 	"unicode/utf8"
 
@@ -63,26 +66,107 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.ResourcesIndexProps{
-		Records:       listing.Records,
-		Query:         query,
-		Can:           can,
-		CanCreate:     canCreate,
-		ActionStates:  map[string]schema.RecordActionState{},
-		HeaderActions: []schema.ActionItem{},
-		HeaderWidgets: []schema.Widget{},
-		FooterWidgets: []schema.Widget{},
+		Records:          listing.Records,
+		Query:            query,
+		Can:              can,
+		CanCreate:        canCreate,
+		ActionStates:     map[string]schema.RecordActionState{},
+		HeaderActions:    []schema.ActionItem{},
+		HeaderWidgets:    []schema.Widget{},
+		FooterWidgets:    []schema.Widget{},
+		FilterIndicators: listing.FilterIndicators,
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	lazy := inertia.Props{"resource": resourceProp}
+	lazy := inertia.Props{"resource": resourceProp, "tabCounts": nil, "filters": nil}
+	declared, err := resource.Declared(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if slices.ContainsFunc(declared.Table.Tabs, func(tab schema.TableTab) bool { return tab.BadgeCount != nil && *tab.BadgeCount }) {
+		lazy["tabCounts"] = inertia.Defer(resource.TabCounts)
+	}
+	if filters, ok := pg.filtersProp(r, declared.Table.Filters); ok {
+		lazy["filters"] = filters
+	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 
 	return render(pageIndex, page, lazy)
+}
+
+// filtersProp returns the list's filters with the first options of each
+// relationship filter that loads them with the page, within the related
+// resource's scope, and false for a table without a relationship filter,
+// whose filters the resource prop holds. A filter whose related records the
+// user may not list offers none; one with more than its page holds searches
+// them as the user types, starting from the first ones.
+func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter) (*inertia.Prop, bool) {
+	options, ok := pg.resource.(ResourceOptions)
+	if !ok || !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
+		return nil, false
+	}
+
+	return inertia.Lazy(func(ctx context.Context) ([]schema.Filter, error) {
+		filled := make([]schema.Filter, len(filters))
+		for i, filter := range filters {
+			filled[i] = filter
+			related, ok := options.FilterRelated(filter.Name)
+			if !ok || !options.FilterPreloads(filter.Name) {
+				continue
+			}
+			query := OptionsQuery{Limit: optionsLimit + 1}
+			resource, err := pg.related(r, related)
+			if isForbidden(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			query.Related = resource
+			found, err := options.FilterOptions(ctx, filter.Name, query)
+			if err != nil {
+				return nil, err
+			}
+			filled[i] = withOptions(filter, found)
+		}
+		return filled, nil
+	}), true
+}
+
+// withOptions returns filter with found, a relationship filter's first
+// options, as its options, labels by value, the first optionsLimit of them,
+// and searchable when more follow.
+func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
+	props := maps.Clone(filter.Props)
+	if len(found) > optionsLimit {
+		found = found[:optionsLimit]
+		props["searchable"] = jsontext.Value("true")
+	}
+	labels := jsontext.Value("{")
+	for i, option := range found {
+		if i > 0 {
+			labels = append(labels, ',')
+		}
+		value, _ := json.Marshal(option.Value)
+		label, _ := json.Marshal(option.Label)
+		labels = append(append(append(labels, value...), ':'), label...)
+	}
+	props["options"] = append(labels, '}')
+	filter.Props = props
+
+	return filter
+}
+
+// isForbidden reports whether err answers 403.
+func isForbidden(err error) bool {
+	var status interface{ StatusCode() int }
+
+	return errors.As(err, &status) && status.StatusCode() == http.StatusForbidden
 }
 
 // recordModal returns the prop of a simple resource's modal: blank for a

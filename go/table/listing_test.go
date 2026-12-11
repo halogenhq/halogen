@@ -1,0 +1,342 @@
+package table_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+)
+
+// newsroom is a fixture of relationship columns: a desk's writer, its
+// stories' count, sum, average and existence.
+type newsroom struct {
+	ID            int64    `json:"id"`
+	Name          string   `json:"name"`
+	WriterID      *int64   `json:"writer_id"`
+	Writer        *writer  `json:"writer,omitzero" model:"belongs_to"`
+	Stories       []story  `json:"stories,omitzero" model:"has_many"`
+	StoriesExists *bool    `json:"stories_exists,omitzero" model:"exists=stories"`
+	StoriesSum    *int64   `json:"stories_sum_words,omitzero" model:"sum=stories.words"`
+	StoriesAvg    *float64 `json:"stories_avg_words,omitzero" model:"avg=stories.words"`
+}
+
+func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
+	probe, n := bind.NewProbe[newsroom]()
+	bound, err := table.New(
+		table.NewTextColumn(&n.Name),
+		table.NewRelationshipTextColumn(&n.Writer, "name").Sortable().Searchable(),
+		table.NewExistsIconColumn(&n.Stories),
+		table.NewSumTextColumn(&n.Stories, "words"),
+		table.NewAvgTextColumn(&n.Stories, "words"),
+		table.NewComputedTextColumn("shout", func(n *newsroom) any { return strings.ToUpper(n.Name) }).SortableBy(&n.Name),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, column := range bound.Schema.Columns {
+		var name string
+		if err := json.Unmarshal(column.Props["name"], &name); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	if want := []string{"name", "writer__name", "stories_exists", "stories_sum_words", "stories_avg_words", "shout"}; !reflect.DeepEqual(names, want) {
+		t.Errorf("the columns are %v, not %v", names, want)
+	}
+	if related := bound.Related["writer__name"]; related.Relation != "writer" || related.Column != "name" || related.ForeignKey != "writer_id" {
+		t.Errorf("the writer's column is %+v", related)
+	}
+	if len(bound.SearchRelated) != 1 || bound.SearchRelated[0].Column != "name" || !containsAll(bound.Sortable, "writer__name", "shout") {
+		t.Errorf("the list searches %v and sorts %v", bound.SearchRelated, bound.Sortable)
+	}
+	if !reflect.DeepEqual(bound.SortBy["shout"], []string{"name"}) {
+		t.Errorf("the computed column sorts by %v", bound.SortBy["shout"])
+	}
+
+	row := bound.Row(&newsroom{Name: "Desk"}, schema.ResourceRecord{"name": []byte(`"Desk"`), "stories_exists": []byte("true")}, []string{"name"})
+	got, err := json.Marshal(row, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"name":"Desk","shout":"DESK","stories_avg_words":null,"stories_exists":true,"stories_sum_words":0,"writer__name":null}`
+	if string(got) != want {
+		t.Errorf("the row is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
+	probe, n := bind.NewProbe[newsroom]()
+	for name, build := range map[string]*table.Table{
+		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, "words").Sortable()),
+		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
+		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Writer, "email")),
+		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(*newsroom) any { return "" }).Sortable()),
+		"a computed of another":   table.New(table.NewComputedTextColumn("shout", func(*story) any { return "" })),
+		"a related under cursors": table.New(table.NewRelationshipTextColumn(&n.Writer, "name").Sortable()).CursorPaginate(),
+	} {
+		if _, err := build.BindTable(probe, ""); err == nil {
+			t.Errorf("%s binds", name)
+		}
+	}
+	if _, err := table.New(table.NewAvgTextColumn(&n.Stories, "title")).BindTable(probe, ""); err == nil ||
+		!strings.Contains(err.Error(), "model:\"avg=stories.title\"") {
+		t.Errorf("an average with no field fails with %v", err)
+	}
+}
+
+func TestADateFilterKeepsItsRangeOfDaysInTheRequestsZone(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewDateFilter(&s.PublishedAt).Time(),
+			table.NewDateFilter(&s.EmbargoOn).Label("Embargo"),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hanoi, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := i18n.WithTimezone(context.Background(), hanoi)
+	published, embargo := bound.Filters[0], bound.Filters[1]
+	day := func(text string) time.Time {
+		at, err := time.ParseInLocation("2006-01-02T15:04:05.999999999", text, hanoi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at.UTC()
+	}
+	tests := []struct {
+		filter bind.Filter
+		value  string
+		want   []bind.Constraint
+	}{
+		{published, "2026-12-01..2026-12-07", []bind.Constraint{{Column: "published_at", Op: bind.ConstraintBetween, Values: []any{day("2026-12-01T00:00:00"), day("2026-12-07T23:59:59.999999")}}}},
+		{published, "2026-12-03T09:00..", []bind.Constraint{{Column: "published_at", Op: bind.ConstraintGe, Values: []any{day("2026-12-03T09:00:00")}}}},
+		{published, "..2026-12-03T09:00", []bind.Constraint{{Column: "published_at", Op: bind.ConstraintLe, Values: []any{day("2026-12-03T09:00:59.999999")}}}},
+		{published, "2026-13-01..", nil},
+		{published, "2026-12-01", nil},
+		{embargo, "2026-12-01T09:00..", nil},
+	}
+	for _, test := range tests {
+		got, err := test.filter.Constrain(ctx, schema.FilterValue{Value: test.value})
+		if err != nil || !reflect.DeepEqual(got, test.want) {
+			t.Errorf("the %s filter keeps %+v for %s, not %+v", test.filter.Name, got, test.value, test.want)
+		}
+	}
+	if !strings.Contains(string(mustJSON(t, bound.Schema.Filters)), `"label":"Embargo"`) {
+		t.Errorf("the filters are %s", mustJSON(t, bound.Schema.Filters))
+	}
+
+	probe, s := bind.NewProbe[story]()
+	if _, err := table.New().Filters(table.NewDateFilter(&s.EmbargoOn).Time()).BindTable(probe, ""); err == nil {
+		t.Error("a date column's filter takes a time")
+	}
+	if _, err := table.New().Filters(table.NewDateFilter(&s.Title)).BindTable(probe, ""); err == nil {
+		t.Error("a date filter keeps a text column")
+	}
+}
+
+// span is the input of a query filter's form.
+type span struct {
+	Min *int `json:"min"`
+	Max *int `json:"max"`
+}
+
+type staff struct{}
+
+func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewQueryFilter("mine").Label("My stories").Toggle().
+				QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }),
+			table.NewQueryFilter("words").
+				Schema(func(i *span) *form.Form {
+					return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1), form.NewTextInput(&i.Max).Integer())
+				}).
+				QueryWithFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }).
+				IndicatorsFunc(func(i *span) []*table.Indicator {
+					var chips []*table.Indicator
+					if i.Min != nil {
+						chips = append(chips, table.NewIndicator("At least").Removing(&i.Min))
+					}
+					if i.Max != nil {
+						chips = append(chips, table.NewIndicator("At most").Removable())
+					}
+					return chips
+				}),
+			table.NewQueryTernaryFilter("long").
+				QueryFunc(func(query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] { return query }),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, words, long := bound.Filters[0], bound.Filters[1], bound.Filters[2]
+	tests := []struct {
+		filter bind.Filter
+		value  schema.FilterValue
+		scoped bool
+	}{
+		{mine, schema.FilterValue{Value: "true"}, true},
+		{mine, schema.FilterValue{Value: "1"}, true},
+		{mine, schema.FilterValue{Value: "false"}, false},
+		{words, schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "5"}}}, true},
+		{words, schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "0"}}}, false},
+		{words, schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "many"}}}, false},
+		{long, schema.FilterValue{Value: "false"}, true},
+		{long, schema.FilterValue{Value: "maybe"}, false},
+	}
+	for _, test := range tests {
+		got, err := test.filter.Constrain(context.Background(), test.value)
+		if err != nil || (len(got) == 1 && got[0].Op == bind.ConstraintScope) != test.scoped {
+			t.Errorf("the %s filter keeps %+v for %+v (%v)", test.filter.Name, got, test.value, err)
+		}
+	}
+	chips, err := words.Indicators(context.Background(), schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "5"}, "max": {Value: "9"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"label":"At least","removable":true,"field":"min"},{"label":"At most","removable":true}]`
+	if got := mustJSON(t, chips); !equalJSON(t, got, want) {
+		t.Errorf("the chips are %s, not %s", got, want)
+	}
+	if mine.Query == nil || mine.Query.User != reflect.TypeFor[staff]() || mine.Query.Model != reflect.TypeFor[story]() {
+		t.Errorf("the mine filter's query is %+v", mine.Query)
+	}
+}
+
+func TestAQueryFilterRefusesWhatItCantApply(t *testing.T) {
+	probe, _ := bind.NewProbe[story]()
+	narrow := func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	build := func(i *span) *form.Form { return form.New(form.NewTextInput(&i.Min).Integer()) }
+	for name, filter := range map[string]*table.QueryFilter{
+		"a form that toggles":         table.NewQueryFilter("words").Schema(build).Toggle(),
+		"a form with a default":       table.NewQueryFilter("words").Schema(build).Default(),
+		"an input with no form":       table.NewQueryFilter("words").QueryWithFunc(func(q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }),
+		"a query that skips the form": table.NewQueryFilter("words").Schema(build).QueryFunc(narrow),
+		"an input of another type":    table.NewQueryFilter("words").Schema(build).QueryWithFunc(func(q *model.Builder[story], _ *staff, _ *story) *model.Builder[story] { return q }),
+		"chips with no form":          table.NewQueryFilter("words").QueryFunc(narrow).IndicatorsFunc(func(*span) []*table.Indicator { return nil }),
+		"the tab's name":              table.NewQueryFilter("tab").QueryFunc(narrow),
+	} {
+		if _, err := table.New().Filters(filter).BindTable(probe, ""); err == nil {
+			t.Errorf("%s binds", name)
+		}
+	}
+}
+
+func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Tabs(
+			table.NewTab("needs_review").Filter(&s.Status, "review").Constraint(&s.WriterID, table.IsNull()),
+			table.NewTab("long").Constraint(&s.Words, table.IsAtLeast(1000)).Constraint(&s.Status, table.IsOneOf("draft", "review")),
+			table.NewTab("recent").QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }).BadgeCount(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Schema.Tabs[0].Label; got != "Needs review" {
+		t.Errorf("the tab's label is %q", got)
+	}
+	tests := []struct {
+		tab  bind.Tab
+		want []bind.Constraint
+	}{
+		{bound.Tabs[0], []bind.Constraint{{Column: "status", Op: bind.ConstraintEq, Values: []any{"review"}}, {Column: "writer_id", Op: bind.ConstraintNull}}},
+		{bound.Tabs[1], []bind.Constraint{{Column: "words", Op: bind.ConstraintGe, Values: []any{1000}}, {Column: "status", Op: bind.ConstraintIn, Values: []any{"draft", "review"}}}},
+	}
+	for _, test := range tests {
+		if !reflect.DeepEqual(test.tab.Constraints, test.want) {
+			t.Errorf("the %s tab keeps %+v, not %+v", test.tab.Name, test.tab.Constraints, test.want)
+		}
+	}
+	if recent := bound.Tabs[2]; len(recent.Constraints) != 1 || recent.Constraints[0].Op != bind.ConstraintScope || recent.Query == nil {
+		t.Errorf("the recent tab keeps %+v", recent)
+	}
+
+	probe, _ := bind.NewProbe[story]()
+	if _, err := table.New().Tabs(table.NewTab("")).BindTable(probe, ""); err == nil {
+		t.Error("a tab with no name binds")
+	}
+}
+
+func TestAListPagesAsItsTableSays(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Paginated(25, 10, 25).
+			DefaultPaginationPageOption(10).
+			AllPaginationPageOption().
+			MaxSelectableRecords(100).
+			ExtremePaginationLinks().
+			SelectCurrentPageOnly()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := mustJSON(t, map[string]any{
+		"options": bound.Schema.PaginationPageOptions,
+		"all":     bound.Schema.AllPaginationPageOption,
+		"extreme": bound.Schema.ExtremePaginationLinks,
+		"current": bound.Schema.SelectCurrentPageOnly,
+	})
+	want := `{"all":true,"current":true,"extreme":true,"options":[25,10,100]}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the table pages as %s, not %s", got, want)
+	}
+	if !reflect.DeepEqual(bound.PageSizes, []int{10, 25, 100}) {
+		t.Errorf("the list's page sizes are %v", bound.PageSizes)
+	}
+
+	probe, s := bind.NewProbe[story]()
+	for name, build := range map[string]*table.Table{
+		"no page size":             table.New(table.NewTextColumn(&s.Title)).Paginated(),
+		"a default it lacks":       table.New(table.NewTextColumn(&s.Title)).Paginated(10, 25).DefaultPaginationPageOption(50),
+		"pages past its selection": table.New(table.NewTextColumn(&s.Title)).Paginated(10, 50).MaxSelectableRecords(20),
+	} {
+		if _, err := build.BindTable(probe, ""); err == nil {
+			t.Errorf("a table with %s binds", name)
+		}
+	}
+	simple, err := table.New(table.NewTextColumn(&s.Title)).SimplePaginate().BindTable(probe, "")
+	if err != nil || !simple.Simple || simple.Cursor {
+		t.Errorf("a simple table pages simply %v, by cursor %v (%v)", simple.Simple, simple.Cursor, err)
+	}
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	encoded, err := json.Marshal(value, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return encoded
+}
+
+func containsAll(values []string, want ...string) bool {
+	for _, value := range want {
+		found := false
+		for _, have := range values {
+			found = found || have == value
+		}
+		if !found {
+			return false
+		}
+	}
+
+	return true
+}

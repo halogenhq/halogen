@@ -57,7 +57,13 @@ type Probe struct {
 func NewProbe[M any]() (*Probe, *M) {
 	model := new(M)
 
-	return &Probe{value: reflect.ValueOf(model), fields: db.Fields(reflect.TypeFor[M]())}, model
+	return ProbeOf(model), model
+}
+
+// ProbeOf returns the probe whose fields are those of value, a record that
+// a function received, such as a filter's input.
+func ProbeOf[M any](value *M) *Probe {
+	return &Probe{value: reflect.ValueOf(value), fields: db.Fields(reflect.TypeFor[M]())}
 }
 
 // Model returns the name of the probe's model type, as a boot error names it.

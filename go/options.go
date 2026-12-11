@@ -31,6 +31,9 @@ type OptionsQuery struct {
 	// Related is the resource in the panel of the model whose records a
 	// relationship's options are, whose scope the options keep to.
 	Related AnyResource
+	// Limit is how many options to find at most in place of the field's or
+	// the filter's own limit, or 0 for that one.
+	Limit int
 }
 
 // ResourceOptions is how a resource finds the options of its form's selects
@@ -51,6 +54,10 @@ type ResourceOptions interface {
 	// FilterOptions returns the options of the filter for query: those
 	// of its values, or else those that its search finds.
 	FilterOptions(ctx context.Context, filter string, query OptionsQuery) ([]schema.SelectOption, error)
+	// FilterPreloads reports whether the list page sends the relationship
+	// filter's first options: one that isn't searchable, or that preloads
+	// them.
+	FilterPreloads(filter string) bool
 	// OptionLabels returns the labels of the records that record's
 	// relationship fields have chosen, by field.
 	OptionLabels(ctx context.Context, record any) (schema.OptionLabels, error)
@@ -133,7 +140,7 @@ func (r *Resource[M, U]) FieldOptions(ctx context.Context, field string, query O
 // FilterRelated returns the model whose records the filter chooses, and
 // false when the table has no filter that loads its options under filter.
 func (r *Resource[M, U]) FilterRelated(filter string) (reflect.Type, bool) {
-	for _, bound := range r.filters {
+	for _, bound := range r.list.Filters {
 		if bound.Name == filter && bound.Options != nil {
 			return bound.Related, true
 		}
@@ -144,7 +151,7 @@ func (r *Resource[M, U]) FilterRelated(filter string) (reflect.Type, bool) {
 
 // FilterOptions returns the options of the filter for query.
 func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query OptionsQuery) ([]schema.SelectOption, error) {
-	for _, bound := range r.filters {
+	for _, bound := range r.list.Filters {
 		if bound.Name != filter || bound.Options == nil {
 			continue
 		}
@@ -155,6 +162,18 @@ func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query
 	}
 
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
+}
+
+// FilterPreloads reports whether the list page sends the relationship
+// filter's first options.
+func (r *Resource[M, U]) FilterPreloads(filter string) bool {
+	for _, bound := range r.list.Filters {
+		if bound.Name == filter {
+			return bound.Options != nil && bound.Preloads
+		}
+	}
+
+	return false
 }
 
 // OptionLabels returns the labels of the records that record's
@@ -212,7 +231,7 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 // boundQuery returns query as the bound options read it, with the related
 // resource's scope as their base.
 func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
-	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record}
+	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record, Limit: query.Limit}
 	if related, ok := query.Related.(scopedResource); ok {
 		bound.Base = related.scopedQuery(ctx)
 	}

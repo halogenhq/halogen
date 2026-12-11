@@ -123,27 +123,12 @@
         },
         {
             "language": "go",
-            "declaration": "tables/text-column",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/column-details",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/image-column",
             "phase": "P70"
         },
         {
             "language": "go",
             "declaration": "tables/column-presentation",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/filters",
             "phase": "P70"
         },
         {
