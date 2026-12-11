@@ -18,6 +18,7 @@ type languages[U any] struct {
 	locale               string
 	localeFunc           func(r *web.Request, user *U) (string, error)
 	translations         []translation
+	applicationCatalogs  []i18n.AnyCatalog
 	timezone             string
 	timezoneFunc         func(user *U) string
 	formattingLocale     string
@@ -86,6 +87,17 @@ func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, erro
 // has no message for, as a misspelt key does.
 func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
 	p.languages.translations = append(p.languages.translations, translation{locale: locale, catalog: catalog})
+
+	return p
+}
+
+// Catalog registers the application's own catalog, whose messages its code
+// looks up with the catalog's Message in the request's locale. The panel
+// fails to boot when a locale of the panel, en or one that Translations
+// adds, has no messages in the catalog or lacks the message of one of its
+// keys, and when the catalog's messages name a key that it doesn't declare.
+func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
+	p.languages.applicationCatalogs = append(p.languages.applicationCatalogs, catalog)
 
 	return p
 }
@@ -168,6 +180,9 @@ func (l *languages[U]) boot() []error {
 		if err := i18n.CheckTag(l.formattingLocale); err != nil {
 			problems = append(problems, fmt.Errorf("the panel's formatting locale: %w", err))
 		}
+	}
+	for _, catalog := range l.applicationCatalogs {
+		problems = append(problems, catalog.Problems(translator.Locales())...)
 	}
 	catalogs := map[string]catalog{}
 	for _, locale := range translator.Locales() {
