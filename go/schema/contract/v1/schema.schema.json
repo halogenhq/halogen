@@ -2228,7 +2228,7 @@
         },
         "CellState": {
             "title": "CellState",
-            "description": "What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries\nit under [`CELL_STATES`], and it wins over the column's own props.",
+            "description": "What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one\nrecord's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own\nprops.",
             "properties": {
                 "color": {
                     "description": "The color of the cell's value.",
@@ -2241,6 +2241,10 @@
                 "description": {
                     "description": "The text shown, smaller, below the value.",
                     "type": "string"
+                },
+                "disabled": {
+                    "description": "Whether an editable column's control is disabled in this record's cell, whose write the\nserver refuses.",
+                    "type": "boolean"
                 },
                 "icon": {
                     "description": "The icon of the cell's value.",

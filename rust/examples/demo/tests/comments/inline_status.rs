@@ -1,9 +1,11 @@
 //! The status column, a select in each row of the queue that writes the comment's status through
-//! its form field, under the policy's `update` and the row's version.
+//! its form field, under the policy's `update` and the row's version, and read-only on a deleted
+//! comment.
 
 use app::admin::actions::MarkAsSpam;
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role};
+use halogen::action::DeleteAction;
 use halogen::events::RecordUpdated;
 use halogen::testing::prelude::*;
 use halogen::{Status, testing::assert_write_event};
@@ -50,7 +52,8 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
                 { "value": "approved", "label": "Approved" },
                 { "value": "spam", "label": "Spam" },
             ]),
-        );
+        )
+        .missing("records.data.0.$cells.status");
 
     let version = row_version(&app, &moderator, &comment).await;
     let events = event::fake();
@@ -135,5 +138,38 @@ async fn a_status_changed_since_the_queue_loaded_is_kept(app: Application) -> la
         .assert_halogen()
         .assert_notified(Status::Danger, "The comment changed since you opened it.");
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Spam);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let comment = pending_comment(&post).await?;
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<CommentResource, DeleteAction>(comment.id, ())
+        .acting_as_staff(&moderator)
+        .from("/admin/forge/comments")
+        .await
+        .assert_redirect();
+
+    app.halogen()
+        .tenant(&forge)
+        .query([("filter[trashed]", "0")])
+        .index::<CommentResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.id", comment.id)
+        .equals("records.data.0.$cells.status", json!({ "disabled": true }));
+    app.halogen()
+        .tenant(&forge)
+        .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_forbidden();
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     Ok(())
 }

@@ -10542,8 +10542,9 @@ export interface Summarizer {
     locale?: string;
 }
 /**
- * What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
- * it under [`CELL_STATES`], and it wins over the column's own props.
+ * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
+ * record's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own
+ * props.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CellState".
@@ -10557,6 +10558,11 @@ export interface CellState {
      * The text shown, smaller, below the value.
      */
     description?: string;
+    /**
+     * Whether an editable column's control is disabled in this record's cell, whose write the
+     * server refuses.
+     */
+    disabled?: boolean;
     /**
      * The icon of the cell's value.
      */

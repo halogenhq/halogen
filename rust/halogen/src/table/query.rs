@@ -334,6 +334,15 @@ impl<M: 'static> Table<M> {
         states
     }
 
+    /// Whether the editable column `name` disables its control in the cell of `record`, as its
+    /// `disabled_with` says, whether or not the user sees the column.
+    pub(crate) fn is_cell_disabled(&self, name: &str, record: &M) -> bool {
+        self.columns
+            .iter()
+            .filter(|column| column.column().is_editable() && column.column().name() == name)
+            .any(|column| column.cell_state(record).is_some_and(|state| state.disabled))
+    }
+
     /// The values that the table's [`lazy`](super::TextColumn::lazy) columns compute from `record`, by
     /// column name.
     pub fn lazy_states(&self, record: &M) -> Map<String, Value> {

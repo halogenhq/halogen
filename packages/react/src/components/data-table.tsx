@@ -1,4 +1,5 @@
 import {
+    cellState,
     colorClass,
     isSafeUrl,
     linkCacheTags,
@@ -661,6 +662,7 @@ function ListTable({
         },
         edit: (record, column) => {
             if (embedded || resource.table.readOnly === true || !allows(record, 'update')) return null;
+            if (cellState(record, column.name)?.disabled === true) return null;
             const rowKey = key(record);
             return {
                 url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,

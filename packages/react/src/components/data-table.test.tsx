@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import {
+    CELL_STATES,
+    type Records,
+    type RecordActionsPosition,
+    type Resource,
+    type ResourceRecord,
+    type TableQuery,
+} from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -1135,5 +1142,22 @@ describe('the footer', () => {
         await act(() => vi.dynamicImportSettled());
         expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
         expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
+    });
+});
+
+describe('editable cells', () => {
+    const featured = { ...column('featured', 'Featured'), component: 'ToggleColumn' };
+    const rows = {
+        ...records,
+        data: [
+            { id: 1, title: 'Rust in production', featured: false },
+            { id: 2, title: 'Draft: async traits', featured: false, [CELL_STATES]: { featured: { disabled: true } } },
+        ],
+    } as unknown as Records;
+
+    it('disables the control of a cell that its row disables', async () => {
+        renderTable(undefined, { columns: [column('title', 'Title'), featured] }, { records: rows });
+        const switches = await screen.findAllByRole('switch', { name: 'Featured' });
+        expect(switches.map((control) => control.hasAttribute('data-disabled'))).toEqual([false, true]);
     });
 });

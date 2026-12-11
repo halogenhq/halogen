@@ -98,8 +98,10 @@ impl CommentResource {
                     .line_clamp(2)
                     .grow()
                     .card_description(),
+                // A deleted comment waits in the trash, where moderating it means nothing.
                 SelectColumn::new(Comment::status)
                     .enum_options()
+                    .disabled_with(|comment: &Comment| comment.deleted_at.is_some())
                     .width("8rem")
                     .card_meta(),
                 TextColumn::new(Comment::created_at)

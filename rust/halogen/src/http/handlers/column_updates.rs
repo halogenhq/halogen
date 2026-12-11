@@ -8,6 +8,7 @@ use crate::form::save_alone;
 use crate::http::PanelUser;
 use crate::resource::Update;
 use crate::schema::{self, BuiltinColumn, Status};
+use crate::table::columns::write_cell;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 
@@ -17,13 +18,14 @@ use crate::{Notification, Panel, Resource};
 ///
 /// The write is the edit page's update of that field alone, through the resource's form field of
 /// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
-/// `editable_for`, the hooks and events of a save, and the row's version, so that a write over a
-/// change made since the list loaded writes nothing. A select column's value must be one of its
-/// options but the disabled ones.
+/// `editable_for`, the column's `disabled_with` on the record, the hooks and events of a save, and
+/// the row's version, so that a write over a change made since the list loaded writes nothing. A
+/// select column's value must be one of its options but the disabled ones.
 ///
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
-/// changed. A policy that denies the write is a `403`, a column that the user's table doesn't edit
-/// is a `404`, and an invalid value is a `422` with the field's error, so that the cell rolls back.
+/// changed. A policy that denies the write, or a cell that `disabled_with` makes read-only for
+/// the record, is a `403`, a column that the user's table doesn't edit is a `404`, and an invalid
+/// value is a `422` with the field's error, so that the cell rolls back.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -53,6 +55,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if let Some(version) = update.remove("version").filter(|version| !version.is_null()) {
         input.insert("version".into(), version);
     }
+    write_cell(&column);
     save_alone(vec![column]);
     let related = panel.related_resources(&**resource);
     let updated = resource

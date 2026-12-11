@@ -62,7 +62,7 @@ impl ProductResource {
 
 ## What guards a cell's write
 
-A cell sends `PATCH /admin/products/{product}/columns/{column}`. The server checks the record’s update policy, matching field’s access and validation, write hooks and events, and the loaded row version. A missing or unwritable form field fails boot. Nested resources reject editable columns. Disabled or invalid choices produce a validation error.
+A cell sends `PATCH /admin/products/{product}/columns/{column}`. The server checks the record's update policy, the matching field's access and validation, the column's [`disabled_with`](#where-cells-stay-read-only) on the record, write hooks and events, and the loaded row version. A missing or unwritable form field fails boot. Nested resources reject editable columns. Disabled or invalid choices produce a validation error.
 
 ```text
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
@@ -70,7 +70,7 @@ ProductResource's ToggleColumn `featured` writes through the form's field of its
 
 ## What the user sees
 
-The cell shows its pending value optimistically. A successful write shows a saved toast and reloads the row. Validation failure restores the value and shows the error beneath the control. A stale row reports that the record changed and refreshes it; a policy denial returns `403`.
+The cell shows its pending value optimistically. A successful write shows a saved toast and reloads the list's rows with their versions. Validation failure restores the value and shows the error beneath the control. A stale row reports that the record changed and refreshes it; a policy denial returns `403`.
 
 Call `without_optimistic()` to display the chosen value only after acceptance. Cell requests wait for in-flight requests. Their toasts have no Undo; use an undoable action when the workflow needs reversal.
 
@@ -86,7 +86,21 @@ SelectColumn::new(Product::status).enum_options().without_optimistic()
 
 ## Where cells stay read-only
 
-The column header supplies the control’s accessible name. Control interactions do not open, select or expand a row. Denied update access, a read-only table, table widgets and relation managers disable these controls.
+The column header supplies the control's accessible name. Control interactions don't open, select or expand a row. Denied update access, a read-only table, table widgets and relation managers disable these controls.
+
+Call `disabled_with` to disable a column's cells for some records alone. The closure takes the record and runs on the server over each row the list reads, which disables that cell's control and shows the record's value in it. It runs again over the record that a write reaches, inside the write's transaction, so a write of that cell answers `403` and writes nothing. Here an order's status stays as it is once the order has shipped:
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Order>) -> Table<Order> { table.columns((
+SelectColumn::new(Order::status)
+    .enum_options()
+    .disabled_with(|order: &Order| order.shipped_at.is_some())
+# ,)) }
+# fn main() {}
+```
 
 ## Test a cell's write
 

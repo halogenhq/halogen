@@ -1,11 +1,13 @@
 use std::marker::PhantomData;
 
+use super::{DisabledFn, editable, editable_cell_state};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema;
 use crate::table::{Column, TableColumn, column};
 
 /// A checkbox in each row that writes the record's boolean column as it is checked, through the
-/// resource's form field of the same name, as a [`ToggleColumn`](crate::table::ToggleColumn) does.
+/// resource's form field of the same name, as a [`ToggleColumn`](crate::table::ToggleColumn) does. A
+/// record that `disabled_with` holds for shows its value in a disabled checkbox.
 ///
 /// ```ignore
 /// CheckboxColumn::new(Post::pinned)
@@ -13,6 +15,7 @@ use crate::table::{Column, TableColumn, column};
 pub struct CheckboxColumn<M, V> {
     column: Column,
     builtin: schema::CheckboxColumn,
+    disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -30,6 +33,7 @@ impl<M, V: Boolean> CheckboxColumn<M, V> {
         Self {
             column: header,
             builtin: schema::CheckboxColumn::default(),
+            disabled: None,
             model: PhantomData,
         }
     }
@@ -41,15 +45,10 @@ impl<M, V> CheckboxColumn<M, V> {
         self.column.set_sortable();
         self
     }
-
-    /// Shows the new value only once the server saved it, rather than at once.
-    pub fn without_optimistic(mut self) -> Self {
-        self.builtin.without_optimistic = true;
-        self
-    }
 }
 
 column!(CheckboxColumn<V>);
+editable!(CheckboxColumn);
 
 impl<M: 'static, V: 'static> TableColumn<M> for CheckboxColumn<M, V> {
     fn to_schema(&self) -> schema::Column {
@@ -66,6 +65,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for CheckboxColumn<M, V> {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        editable_cell_state(self.disabled.as_ref(), record)
     }
 }
 
