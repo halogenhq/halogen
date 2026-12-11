@@ -7,6 +7,7 @@ use serde_json::Value;
 
 /// A part of the wire, by its definition in the contract.
 #[derive(Debug, Clone)]
+#[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
 pub(crate) enum Wire {
     /// The props of the Inertia page whose component this is: a page of Halogen's has the props that
     /// the contract's `InertiaPage` gives its component, and a host's page `HostPageProps`.
