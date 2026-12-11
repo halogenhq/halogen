@@ -326,6 +326,10 @@
       "phase": "P70"
     },
     {
+      "page": "getting-started/development",
+      "phase": "P70"
+    },
+    {
       "page": "getting-started/example-apps",
       "phase": "P70"
     },
@@ -919,6 +923,10 @@
     },
     {
       "page": "tutorial/index",
+      "phase": "P70"
+    },
+    {
+      "page": "tutorial/orders",
       "phase": "P70"
     },
     {

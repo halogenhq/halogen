@@ -1,43 +1,56 @@
 ---
 title: The life of a write
-description: How resource writes coordinate authorization, validation, hooks, transactions, concurrent edits and write events.
+description: Follow authorization, validation, hooks, persistence, events and conflict handling through a resource write.
 type: explanation
 related:
   - resources/lifecycle-hooks
   - resources/stale-saves
   - resources/replacing-writes
   - reference/events
-  - resources/activity-log
 prerequisites:
   - concepts/authorization
 ---
 
-A resource write coordinates access, submitted values and the work that follows a database change. Its hooks and events give those rules a place to run whether the user saves a page or uses another resource operation. Transactions and version tokens determine what happens when a step fails or two users save together.
+A resource write coordinates the submitted fields, the record's current state and the work that follows a change. Its hooks and events provide shared boundaries for forms, relation managers and imports. Transactions determine what rolls back; version tokens detect stale edits.
 
-## The steps of a create or an update
+## From input to stored record
 
-Saving an order follows this sequence:
+A create checks `create`; an update resolves the scoped record and checks `update`. Field authorization and expressions determine which submitted values may participate. The server decodes values as column types and applies validation, including related-record choices.
 
-1. **Find and authorize.** A create asks `create`; an update finds the scoped record and asks `update`. A locked form refuses the update.
-2. **Check concurrency.** An update carrying a version locks and rechecks the record before comparing versions. A stale version stops the save; see [Version tokens](#version-tokens).
-3. **Validate and prepare.** Decode fields as their column types, apply field and resource rules, check related choices and store uploads.
-4. **Mutate the data.** `mutate_before_create` or `mutate_before_save` adjusts the typed `FormData`.
-5. **Run the before hook.** `before_create(user)` or `before_save(record, user)` can refuse the operation.
-6. **Write.** Apply the model setters, or the resource's `create_record` or `save_record` replacement. Enforce tenant ownership on what is written.
-7. **Write relationships.** Sync many-to-many values and save related records handled by the form.
-8. **Dispatch the event.** Emit `RecordCreated`, or `RecordUpdated` when values changed.
-9. **Run the after hook.** Pass the saved record to `after_create` or `after_save`.
-10. **Respond.** Return the selected redirect and user feedback.
+The resource can mutate typed form data, run a before hook and then apply model setters or its write replacement. Related writes follow the record write. Events and after hooks observe the saved record, and the handler returns a redirect with feedback.
 
-A delete authorizes the record, runs `before_delete`, performs the model deletion, soft deletion or `delete_record` replacement, dispatches `RecordDeleted`, and runs `after_delete`. Bulk deletion repeats the operation per record and skips denials.
+| Stage | Extension or result |
+|---|---|
+| Prepare data | `mutate_before_create`, `mutate_before_save` |
+| Check before persistence | `before_create`, `before_save` |
+| Persist | Model setters, `create_record` or `save_record` |
+| Related values | Many-to-many synchronization and has-many writes |
+| Notify application code | `RecordCreated`, changed `RecordUpdated` |
+| Complete | `after_create`, `after_save`, redirect and toasts |
 
-Actions have their own typed input and `authorize` method. They validate that input, execute `handle` and dispatch an action event. Sharing the resource boundary does not make an action handler a form save: the handler determines the action's work.
+A failure stops later stages. Validation errors don't become model writes. A hook returning an error refuses the operation rather than continuing with a partially accepted form.
 
-## Hooks and validation
+## Transaction boundaries
 
-Use field and resource rules for invalid values so errors appear on the relevant inputs. Use a before hook to refuse an operation based on the record or application state. An after hook handles work that needs the saved record.
+Panel write defaults can wrap operations in database transactions, and resources can choose their own setting. Versioned saves, relationship writes that must remain atomic and lock-dependent checks impose transactions where needed.
 
-Hooks return `laravel::Result<()>` and can be asynchronous. An error stops the operation and rolls back database work when the write has a transaction. The browser receives the error as feedback with its input preserved. This hook prevents deletion of orders outside the pending and processing states:
+A version comparison needs a locked row inside its transaction. Without that boundary, two saves could compare the same version and both succeed. A has-many repeater similarly needs the parent and child changes to succeed together.
+
+Transactions protect database changes on their connection. They cannot roll back a remote API call or a delivered email. Put external effects after commit or in queued work with an appropriate retry design.
+
+A bulk operation has per-record outcomes. It isn't one promise that every selected row succeeds or that all rows roll back together.
+
+## Version tokens and stale edits
+
+An Edit response can carry the record version loaded with its values. The next save compares that version with the stored record. A mismatch returns conflict data so the browser can show current values and help the user resolve the edit.
+
+The response uses a redirect and flash data rather than appropriating Inertia's `409` version protocol. A stale save writes nothing through that attempt. Autosave has to respect the same comparison.
+
+Version checks prevent accidental overwrites when the client supplies a version. They don't authorize a user and don't replace database constraints. See [Handle concurrent edits](../resources/stale-saves.md) for token choices and conflict behaviour.
+
+## Hooks and write events
+
+This resource illustrates a typed hook around an order write:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -74,35 +87,8 @@ impl OrderResource {
 # fn main() {}
 ```
 
-[Run code before and after a write](../resources/lifecycle-hooks.md) covers the signatures. [Replace a write](../resources/replacing-writes.md) describes changing the persistence step while retaining its surrounding validation and hooks.
 
-## Transactions
-
-`Panel::database_transactions()` places each panel write and its hooks, relationship writes, tenant checks and at-dispatch listeners in a transaction. A resource overrides the setting with `database_transactions = true` or `false`. A database error or hook error rolls back the work covered by that transaction.
-
-Some guarantees require a transaction even when the panel setting is off: a version-checked update, a write syncing many-to-many values or has-many repeater records, and updates whose forms can lock or contain a tree.
-
-A database rollback does not undo an external side effect such as sending mail. Put work that must wait for a successful commit in a listener that runs after commit.
-
-## Version tokens
-
-The edit page carries a version token, and saving sends it back. The server compares it against the locked record. If the record changed, the save writes nothing and the browser presents the stored values for resolving conflicting fields. [Handle concurrent edits](../resources/stale-saves.md) explains the merge.
-
-The resource chooses its version source in this order:
-
-| Source | Behavior |
-|---|---|
-| An integer column named by `version` | Incremented on saves; detects successive changes within a second |
-| `updated_at` | Uses the model's timestamp; its precision can miss changes within a second |
-| A hash of the projected record | Detects changes to the values the projection contains |
-
-Other form saves, including modals, autosaves and individually saved sections, carry versions too. Actions require them when configured with `requires_version()`. SQLite takes the write lock at the start of the transaction, allowing concurrent saves to resolve as a stale version rather than a lock-upgrade failure.
-
-## Events and activity
-
-`halogen::events` defines `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan`. Events identify the panel, resource, record and actor, with field values before and after. Updates with no changes emit no record-update event. Secret values, including `PasswordHash`, `Encrypted` and non-serialized columns, are redacted.
-
-A listener marked `#[listener(at_dispatch)]` runs during dispatch. When the write is transactional, that listener's database changes commit or roll back with it. This illustration restocks the items of a cancelled order:
+Write events include the actor, resource, key and changed fields. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let listeners observe resource operations. A listener marked `#[listener(at_dispatch)]` participates during dispatch and, when transactional, in the write's transaction.
 
 ```rust,standalone_crate {title="src/listeners.rs"}
 # use app::*;
@@ -135,21 +121,22 @@ pub async fn restock_cancelled_order(event: Event<RecordUpdated>) -> laravel::Re
 # fn main() {}
 ```
 
-Other listeners run after commit when there is a transaction. Jobs dispatched from hooks inherit the hidden `halogen::events::ACTOR` and `PANEL` context values.
 
-A configured [activity log](../resources/activity-log.md) stores write events and presents the record's changes as a timeline. [One panel, three doors](three-doors.md) explains the origin information associated with writes through MCP and the HTTP API.
+Other listeners run after commit when the write has a transaction. Jobs inherit the hidden actor and panel context. A configured activity log consumes write events to show record history; emitting an event alone doesn't create an activity storage table.
+
+The restocking illustration observes a status transition. A production stock workflow must also define its own repeat-operation and inventory rules. Event tests should assert the actual transition and the stored stock change.
 
 ## Why it works this way
 
-Resource operations reuse validation and persistence hooks so modals, relation managers and imports do not need independent implementations of those rules. An import still has its own input mapping and write context; the common resource lifecycle is the boundary it reuses.
+Shared resource persistence avoids separate validation rules for each page shape. Replacing one write preserves the surrounding checks instead of forcing the application to reproduce them.
 
-Per-record writes make per-record policies, events and activity possible. That costs more queries than a bulk SQL update. Transactions let database listeners participate in the same commit rather than recording an operation that later rolls back.
+Per-record events and policies cost more than an unqualified bulk SQL statement, but they preserve the application's operation boundaries. Filament's lifecycle hooks provide a familiar extension point; Halogen couples its hooks to typed form data and model operations.
 
-Version checks make conflicting edits visible to the user. The browser receives the conflict through a redirect and flash data because Inertia reserves `409` for its own version handling.
+An after hook is not automatically a durable job. Choose the queue and after-commit boundary according to whether failure should refuse the database change or retry work separately.
 
 ## See also
 
-- How-to: [Run code before and after a write](../resources/lifecycle-hooks.md)
+- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
 - How-to: [Replace a write](../resources/replacing-writes.md)
 - Reference: [Events](../reference/events.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- Testing: [Test events and notifications](../testing/events-and-notifications.md)

@@ -1,28 +1,27 @@
 ---
 title: Ship orders with an action
-description: Add a policy-checked shipping action with an optimistic status badge, then ship open orders from a selection.
+description: Add typed shipping operations with order-state authorization, an optimistic row update and per-record bulk outcomes.
 type: tutorial
 related:
   - actions/write-an-action
-  - actions/optimistic
   - actions/bulk-actions
-  - actions/placing-actions
-  - tutorial/view-page
+  - actions/optimistic
+  - testing/actions
 prerequisites:
-  - tutorial/customers
+  - tutorial/orders
 ---
 
-Add **Mark as shipped** to open orders. Pressing it changes the row's status badge while the server saves the shipment and returns a toast. A second action handles a selection, shipping pending and processing orders while reporting the records it skips.
+Give the team a **Mark as shipped** operation for an open order and for a selection. The server checks each order's status, writes its shipment time and returns feedback.
 
-![The orders list with Mark as shipped beside open orders and a menu for other actions](../../../art/orders-light.webp)
+![Shop's orders list, where the team opens each order's shipping action.](../../../art/orders-light.webp)
 
 ## Before you start
 
-Finish [Add categories, customers and orders](customers.md), ending with the seeded orders list and its status tabs.
+Finish [Connect customers, products and orders](orders.md). Keep its status enum and registered OrderResource.
 
-## The policy permits shipping open orders
+## A policy decides whether an order can ship
 
-Keep the order model, status enum and factory. Replace `OrderPolicy` with this declaration, using the auth imports shown:
+Replace the order policy implementation, retaining the models, enum and factory in the same file:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -68,11 +67,12 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Run `cargo check`. `ship` permits either team role when the order is pending or processing. Other statuses receive “Only a pending or processing order ships.”
 
-## A row can ship its order
+Both roles can ship pending or processing orders. Delivered, shipped and cancelled orders are denied with a reason. [Action authorization](../actions/write-an-action.md) explains how the operation checks that answer on the server.
 
-Declare `pub mod actions;` in `src/admin/mod.rs`, then write the action:
+## The typed action records the shipment
+
+Create `src/admin/actions/mod.rs`, declare `mod mark_as_shipped;` and export `MarkAsShipped`. Add `pub mod actions;` to the admin module. Write the action:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -125,7 +125,14 @@ async fn ship(order: &mut Order) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Declare `mod mark_as_shipped;` and export `MarkAsShipped` in `src/admin/actions/mod.rs`. Add the following function and imports to the orders resource:
+
+The input type is `()` because this operation needs no additional form values. `authorize` calls the policy, and the handler updates through model setters. Success produces the toast **Order #10263 shipped.** for that order number.
+
+The optimistic patch changes the displayed status while the request runs. It doesn't bypass the server, and the request result reconciles the row if the operation fails. Shipment time remains server-generated.
+
+## Open orders offer the action
+
+Keep the existing form and table. Use the shown complete action hook on OrderResource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -181,13 +188,12 @@ use crate::admin::actions::MarkAsShipped;
 # fn main() {}
 ```
 
-Open **Orders** and select **Pending**. Press **Mark as shipped** on an order. Its badge changes to **Shipped** while the request runs; a successful response confirms the order number in a toast. The refreshed tabs put the order under **Shipped** and reduce the pending count. If the request fails, the optimistic value is rolled back.
 
-Log in as Sam and repeat with another open order. Staff can ship too. Sam's row menu offers **Edit**, while Olivia's also offers **Delete**. [Write an action](../actions/write-an-action.md) covers action input and other results.
+Open an order's row menu and choose **Mark as shipped**. The status changes immediately, then the successful response confirms it. Visit **Shipped** to find the order there. A delivered order cannot perform the operation even when a request is sent directly.
 
-## A selection ships its open orders
+## A selection has per-record results
 
-Replace the action file with the complete version below. Both action types share the `ship` function:
+Replace the action file with the complete single-record and bulk implementations:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -263,7 +269,10 @@ async fn ship(order: &mut Order) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Export `MarkSelectedAsShipped` beside `MarkAsShipped`. In the orders resource, add these imports and `toolbar_actions`. Include bulk delete because declaring toolbar actions supplies the selection's action list:
+
+Export `MarkSelectedAsShipped` from the actions module too. The shared helper keeps the persisted status and shipment timestamp consistent between the two operation types.
+
+Keep the existing form, table and record-action hook; add the bulk-action hook shown in this resource context:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -319,14 +328,17 @@ use crate::admin::actions::MarkSelectedAsShipped;
 # fn main() {}
 ```
 
-On **All**, select one pending order and one delivered order, then choose **Mark as shipped** in the selection bar. The server authorizes each record, ships the pending order and skips the delivered one. Its warning toast reads “Mark as shipped: done for 1, skipped 1.” The body identifies the skipped order and its denial reason. The selection clears when the run completes.
+
+Select an open order and a delivered order. Run **Mark as shipped** on the selection. The open order ships, the denied row is skipped, and feedback reports both outcomes. The completed selection clears.
+
+Bulk authorization runs for each record rather than treating permission on one as permission on all. The [testing chapter](tests.md) checks the exact mixed-selection toast and reads back the stored order.
 
 ## What you built
 
-- A shipping policy that accepts pending and processing orders.
-- A typed row action with an optimistic status update and success toast.
-- A bulk action that reports shipped and skipped records.
-- Row and selection controls for the shipping workflow.
+- An explicit order-state shipping ability.
+- A typed action with server-generated shipment time.
+- Optimistic status feedback reconciled by the response.
+- A bulk action that skips denied records.
 
 ## Next
 
