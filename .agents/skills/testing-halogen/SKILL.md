@@ -7,7 +7,7 @@ description: Verify Halogen with unit and compile-fail tests, the contract and i
 
 Choose tests by the behavior's owner and the magazine record that uses it. `AGENTS.md` defines where coverage belongs and when a test is warranted. Read the implementation and `docs/testing/index.md` for Halogen's typed test kit. For framework APIs, load the installed `testing-laravel-rust-apps` skill: it covers `#[laravel::test]`, acting_as, factories, fakes, app.job/app.callback and freeze_time.
 
-The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its manifest, `Cargo.lock`, the crates (`rust/halogen`, `rust/halogen-schema`, `rust/halogen-macros`, `rust/halogen-react`) and the apps (`rust/examples/demo`, The Forge, and `rust/examples/shop`, Shop). Every `cargo` command below runs in `rust/`. The npm workspace's root is the repository's root, where every `npm` command runs unless a section names another directory. The contract, the JSON Schema files that describe the wire, is `contract/v1`, and its presence cases are `conformance/contract/v1`.
+The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its manifest, `Cargo.lock`, the crates (`rust/halogen`, `rust/halogen-schema`, `rust/halogen-macros`, `rust/halogen-react`) and the apps (`rust/examples/demo`, The Forge, and `rust/examples/shop`, Shop). Every `cargo` command below runs in `rust/`. The npm workspace's root is the repository's root, where every `npm` command runs unless a section names another directory. The contract, the JSON Schema files that describe the wire, is `contract/v1`, and its presence cases are `conformance/contract/v1`. halogen-schema embeds its own copy of the contract, `rust/halogen-schema/contract/v1`, because a published crate carries only its own directory.
 
 ## Select the test layer
 
@@ -18,7 +18,7 @@ The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its
 | Macro output | Each resource-macro emitter under `rust/halogen-macros/src/resource/`, with unit tests of the tokens it emits | `cargo test -p halogen-macros --lib resource::` |
 | Renderer contract | halogen tests/renderer, custom_page_actions, dashboards and support fixture; real bundle in halogen-react | `cargo test -p halogen --test renderer`; `cargo test -p halogen-react --test conforms` |
 | Package fixtures | Panel/tenant rules and features with no honest Forge placement, including guest_access, accounts, schema_pages/TableSource and store_resources | `cargo test -p halogen --test <file>` |
-| The contract | Ajv 8 in strict mode over contract/v1, the corpus with its scene props and the presence cases; the `jsonschema` crate over the same files, with each one read into its Rust type and written back as equal JSON | `npm test --workspace @halogenhq/conformance`; `cargo test -p halogen-schema --test contract` |
+| The contract | Ajv 8 in strict mode over contract/v1, the corpus with its scene props and the presence cases; the `jsonschema` crate over halogen-schema's copy of the same files, with each one read into its Rust type and written back as equal JSON | `npm test --workspace @halogenhq/conformance`; `cargo test -p halogen-schema --test contract` |
 | Generated wire types | json2ts writes core's contract.gen.ts from contract/v1, and core's `check` fails when it differs | `npm run contract:types --workspace @halogenhq/core`; root `npm run check` |
 | Corpus | Real-builder cases in halogen/tests/corpus.rs, frozen checksums/query rules in schema, rendering through every supported version | `cargo test -p halogen --test corpus`; `npm test --workspace @halogenhq/react -- corpus` |
 | Custom elements | Framework-free conformance/elements through runElements | `npm test --workspace @halogenhq/react -- corpus` |
@@ -39,7 +39,10 @@ cargo-machete is the crates' unused-dependency gate, installed once with `cargo 
 
 Corpus cases, role snapshots (`rust/examples/demo/tests/snapshots/<slug>.<role>.json`) and docs scenes have generating tests. When stale, a test writes the result and fails. Review that diff, rerun the test and commit these generated sources with the change that produced them.
 
-Core's `contract.gen.ts` is generated from the contract, never edited: change `contract/v1`, run `contract:types` and commit both.
+Two files follow the contract and are committed in the same commit as any change to `contract/v1`:
+
+- Core's `contract.gen.ts` is generated from the contract, never edited: run `contract:types` and commit it.
+- halogen-schema's copy, `rust/halogen-schema/contract/v1`, is copied from the contract, never edited: run `rm -rf rust/halogen-schema/contract/v1 && cp -R contract/v1 rust/halogen-schema/contract/v1` at the repository's root and commit it. The Rust suite reads this copy, so copy before running `cargo test -p halogen-schema --test contract`. The `rust` job of `.github/workflows/tests.yml` fails when the copy differs from the contract. The copy is a source the change commits, not build output.
 
 Keep released corpus checksums intact. A mismatch can signal a broken released contract. Extend a frozen version with separate case files and appended checksum entries. The v1 additions include chart-widgets, file-upload-handling, filter-forms/layouts, list-items/modes, saved-views and table-pagination/query.
 
@@ -47,9 +50,7 @@ Bless trybuild stderr with `TRYBUILD=overwrite` only on the minimum CI leg's too
 
 ### Build output
 
-CI alone commits the repository's build outputs. `rust/halogen-react/dist` contains the bundle that halogen-react embeds and ships on crates.io. The Forge's `rust/examples/demo/public/build` contains only its theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. `rust/halogen-schema/contract/v1` is the copy of `contract/v1` that halogen-schema embeds, since a published crate carries only its own directory. Agent branches and pull requests contain no build output.
-
-To test a contract change in Rust, copy `contract/v1` into `rust/halogen-schema/contract/v1` locally. The `rust` job of `.github/workflows/tests.yml` fails when the copy differs from the contract.
+The repository's build output is `rust/halogen-react/dist` and The Forge's `rust/examples/demo/public/build`, and CI alone commits it. `rust/halogen-react/dist` contains the bundle that halogen-react embeds and ships on crates.io. `rust/examples/demo/public/build` contains only The Forge's theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. Agent branches and pull requests contain no build output.
 
 Build locally to test core, renderer or demo frontend changes, at the repository's root:
 
@@ -73,7 +74,7 @@ The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/benc
 
 The assets workflow runs `npm run build` before `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare committed output with sources. The bench runs for pull requests touching the crates or the demo under `rust/`, the workspace's `rust/Cargo.toml` or `rust/Cargo.lock`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version` or its own workflow.
 
-After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears the demo's public/build before the demo builds and commits as `github-actions[bot]`. It copies the contract into halogen-schema too. Its source paths are `contract/**`, `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
+After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears the demo's public/build before the demo builds and commits the dist and the demo's build as `github-actions[bot]`. Its source paths are `contract/**`, `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
 
 ### Design tokens
 
@@ -135,8 +136,8 @@ Check alt text against rendered labels, values, icons, colours, disabled states,
 
 `contract/README.md` states the contract's rules. Two suites test it, over the same files, offline:
 
-- `packages/conformance/src/contract.test.ts` compiles every file with Ajv 8 (`ajv/dist/2020`) and `ajv-formats` in strict mode, then validates every corpus case's parts, its scene props and every presence case.
-- `rust/halogen-schema/tests/contract.rs` registers the files that halogen-schema embeds (`halogen_schema::contract`) with the `jsonschema` crate, validates the same documents, and reads each into its Rust type and writes it back. A corpus case's scene props are checked against the prop of the page props that holds them, through that page's Rust props type; a scene prop that no page holds fails the suite. A difference names the JSON pointer that is dropped, added or changed.
+- `packages/conformance/src/contract.test.ts` compiles every file of `contract/v1` with Ajv 8 (`ajv/dist/2020`) and `ajv-formats` in strict mode, then validates every corpus case's parts, its scene props and every presence case.
+- `rust/halogen-schema/tests/contract.rs` registers the files that halogen-schema embeds from its copy (`halogen_schema::contract`) with the `jsonschema` crate, validates the same documents, and reads each into its Rust type and writes it back. A corpus case's scene props are checked against the prop of the page props that holds them, through that page's Rust props type; a scene prop that no page holds fails the suite. A difference names the JSON pointer that is dropped, added or changed.
 
 A presence case file names a definition (`ref`), a valid `document` of it and its `cases`: each field that may be absent or `null`, in the states `absent`, `null` and `value`. The files cover the page props and the shared props, and the nested definitions that hold such a field, such as `Panel` and `OptionForm`. Rust keeps the three apart with `Option<Option<T>>` and serde_with's `double_option`, so a prop that a backend leaves out stays out and a `null` stays `null`. A field that gains a state gains its cases, its file when its definition has none, and its type in the same change; the Rust suite's `presence_round_trip` names each definition's type.
 
@@ -264,6 +265,6 @@ Stop only your own processes. Never modify or serve ~/Workspaces/laravel-rust, u
 
 Match checks to behavior: pure-logic units, compile-fail cases for introduced bounds, Forge behavior/denial/invalid-input tests under the correct title/panel, and crate fixtures for contracts/unplaced rules. Owned resources need isolation/ownership/smoke coverage; shared opt-outs need map explanations. Async features need fake assertions and preserved origin, and page features need typed helpers.
 
-Run the contract's suites when the wire changes, relevant conformance/renderer and semantic browser checks, and inspect appearance changes. Documentation requires structural tests and affected Shop doctests. Previews also require reviewed generation, a clean docs_previews rerun and previews.test.tsx. Commit the contract with its generated types, and corpus/snapshots/scenes and applicable baselines, with their sources. Rewrite affected documentation and maps whole under AGENTS.md. Build dist/theme/asset module for local tests and restore them after E2E, immediately before committing.
+Run the contract's suites when the wire changes, relevant conformance/renderer and semantic browser checks, and inspect appearance changes. Documentation requires structural tests and affected Shop doctests. Previews also require reviewed generation, a clean docs_previews rerun and previews.test.tsx. Commit the contract with its generated types and halogen-schema's copy, and corpus/snapshots/scenes and applicable baselines, with their sources. Rewrite affected documentation and maps whole under AGENTS.md. Build dist/theme/asset module for local tests and restore them after E2E, immediately before committing.
 
 Full lane verification includes, in `rust/`, cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace and cargo machete, and at the root npm run build/check/types:check/test, with applicable budgets/browser checks, followed by output restoration. A targeted prose-only task needs its documentation checks, without unrelated builds or database work.
