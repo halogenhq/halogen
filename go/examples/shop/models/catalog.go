@@ -17,6 +17,10 @@ type Category struct {
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	Parent        *Category `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
+	Products      []Product `json:"products,omitzero" model:"has_many"`
+	ProductsCount *int64    `json:"products_count,omitzero" model:"count"`
 }
 
 // ProductStatus is whether a product is on sale.
