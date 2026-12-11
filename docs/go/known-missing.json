@@ -1,5 +1,5 @@
 {
-  "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
+  "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. An entry has a \"reason\" when its page waits on a builder or a part of Go Shop that the Go edition lacks. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
   "missing": [
     {
       "page": "actions/built-in-actions",
@@ -63,7 +63,8 @@
     },
     {
       "page": "concepts/authorization",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogen.Policy has no Restore or ForceDelete (T70.29), and its samples need actions (T70.9) and Go Shop's orders (T70.12)"
     },
     {
       "page": "concepts/index",
@@ -170,28 +171,24 @@
       "phase": "P70"
     },
     {
-      "page": "forms/checkbox-list",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/code-editor",
-      "phase": "P70"
-    },
-    {
       "page": "forms/color-picker",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the usage sample's table has a ColorColumn (T70.13)"
     },
     {
       "page": "forms/date-range-picker",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "DateRangePicker has no Seconds or AfterDate setters"
     },
     {
       "page": "forms/date-time-picker",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "DateTimePicker has no Seconds, AfterDate, BeforeDate, After or Before setters"
     },
     {
       "page": "forms/dependent-options",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "action inputs (T70.9), and OptionsFunc runs for an empty parent, where Rust skips it"
     },
     {
       "page": "forms/drafts-and-autosave",
@@ -199,7 +196,8 @@
     },
     {
       "page": "forms/expressions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "fields have no VisibleOn and forms no DisabledWhen or locking (T70.9)"
     },
     {
       "page": "forms/extra-inputs",
@@ -207,11 +205,13 @@
     },
     {
       "page": "forms/field-authorization",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "layouts have no VisibleFor and resources no FormLocked (T70.9), and its samples need Go Shop's orders (T70.12)"
     },
     {
       "page": "forms/field-basics",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "fields have no VisibleOn, no hint actions (T70.9) and no panel FormDefaults (T70.7)"
     },
     {
       "page": "forms/file-upload",
@@ -223,7 +223,8 @@
     },
     {
       "page": "forms/form-state",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
     },
     {
       "page": "forms/hidden",
@@ -234,12 +235,9 @@
       "phase": "P70"
     },
     {
-      "page": "forms/key-value",
-      "phase": "P70"
-    },
-    {
       "page": "forms/live-fields",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
     },
     {
       "page": "forms/markdown-editor",
@@ -251,11 +249,13 @@
     },
     {
       "page": "forms/radio",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its samples need Go Shop's orders (T70.12)"
     },
     {
       "page": "forms/relationship-select",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Select has no QueryFunc, SearchableColumns, OptionLabelFunc, OptionsLimit, option forms or IgnoreRecord, and there is no TableSelect (T70.5)"
     },
     {
       "page": "forms/repeater",
@@ -270,16 +270,14 @@
       "phase": "P70"
     },
     {
-      "page": "forms/slider",
-      "phase": "P70"
-    },
-    {
       "page": "forms/tags-input",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TagsInput has no Trim, WithoutTrim or StripCharacters setters"
     },
     {
       "page": "forms/text-input",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TextInput has no CurrentPassword, MultipleOf, GT to LTE setters, or prefix and suffix actions (T70.9)"
     },
     {
       "page": "forms/textarea",
@@ -287,7 +285,8 @@
     },
     {
       "page": "forms/time-picker",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TimePicker has no Seconds setter and panels no time picker default (T70.7)"
     },
     {
       "page": "forms/toggle",
@@ -295,23 +294,28 @@
     },
     {
       "page": "forms/toggle-buttons",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "ToggleButtons has no Multiple setter (T70.5), and its samples need Go Shop's orders (T70.12)"
     },
     {
       "page": "forms/transforming-values",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
     },
     {
       "page": "forms/tree-selects",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TreeSelect has no IgnoreRecord, QueryFunc or check against a record under itself (T70.5)"
     },
     {
       "page": "forms/validation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resources have no rules hook and no exists rule setter, and panels no FormDefaults (T70.7)"
     },
     {
       "page": "forms/validation-rules",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "fields have no MultipleOf, GT, GTE, LT, LTE or CurrentPassword setters, file rules (T70.13) or OneTimeCodeInput (T70.34)"
     },
     {
       "page": "getting-started/alternatives",
