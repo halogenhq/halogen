@@ -1,22 +1,20 @@
 ---
 title: KeyValue
-description: A field that edits pairs of text, a row per key, written to a JSON object column.
+description: KeyValue edits a map through rows of keys and values.
 type: reference
 related:
-  - forms/tags-input
-  - forms/repeater
-  - infolists/key-value-entry
+  - forms/form-state
   - forms/field-basics
+  - forms/validation
+  - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: KeyValue
 ---
 
-`KeyValue` edits a JSON object through rows of text keys and values.
+`KeyValue` edits a map through rows of keys and values.
 
 ## Usage
-
-Use a map for product specifications whose names vary between products:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g."}
 # use app::*;
@@ -53,11 +51,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Create forms begin with no pairs. Each added row contains a key and a value. Blank keys are excluded from the submitted object, and the last row wins when keys repeat. Map storage does not retain row order; choose a [`Repeater`](repeater.md) for ordered items.
+**Binds to:** `Json<BTreeMap<String, String>>` and its nullable variant.
 
-**Binds to:** `Json<BTreeMap<String, String>>` or `Option<Json<BTreeMap<String, String>>>`.
-
-**Compiles only on:** maps of text values.
+**Compiles only on:** `TextMap` columns. Create starts with no pairs. The browser omits blank keys and keeps the last row when a key repeats. Map storage does not preserve row order; use a repeater for ordered items.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -78,68 +74,72 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`key_label`](#key_label), [`value_label`](#value_label) | `impl Into<String>` | Heads the two columns |
-| [`key_placeholder`](#key_placeholder), [`value_placeholder`](#value_placeholder) | `impl Into<String>` | Text in an empty key or value |
-| [`without_adding`](#without_adding) | | Offers no button that adds a row |
-| [`without_deleting`](#without_deleting) | | Offers no button that deletes a row |
-| [`without_editing_keys`](#without_editing_keys) | | Makes stored key inputs read-only |
-| [`without_editing_values`](#without_editing_values) | | Makes value inputs read-only |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Key column label](#key_label) | `key_label` | `impl Into<String>` | Replace the key column’s label. |
+| [Value column label](#value_label) | `value_label` | `impl Into<String>` | Replace the value column’s label. |
+| [Empty key hint](#key_placeholder) | `key_placeholder` | `impl Into<String>` | Show example text in an empty key input without storing that text. |
+| [Empty value hint](#value_placeholder) | `value_placeholder` | `impl Into<String>` | Show example text in an empty value input without storing that text. |
+| [Insertion controls](#without_adding) | `without_adding` | — | Remove controls that add items. |
+| [Removal controls](#without_deleting) | `without_deleting` | — | Remove deletion controls. |
+| [Fixed keys](#without_editing_keys) | `without_editing_keys` | — | Make existing keys read-only while leaving their values editable. |
+| [Fixed values](#without_editing_values) | `without_editing_values` | — | Make values read-only while leaving keys editable. |
 
-Labels, placement and access use the shared [field options](field-basics.md). Add [validation rules](validation.md) to constrain the submitted map.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Labels
 
-### `key_label`
+Labels name the control and helper text explains the expected value.
 
-`KeyValue::key_label` supplies the heading over the key inputs, replacing **Key**.
+### Key column label [#key_label]
+
+Replace the key column’s label. The default is Key.
 
 [`key_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_label)
 
-### `value_label`
+### Value column label [#value_label]
 
-`KeyValue::value_label` supplies the heading over the value inputs, replacing **Value**.
+Replace the value column’s label. The default is Value.
 
 [`value_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_label)
 
-### `key_placeholder`
+### Empty key hint [#key_placeholder]
 
-`KeyValue::key_placeholder` displays a prompt inside an empty key input.
+Show example text in an empty key input without storing that text.
 
 [`key_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_placeholder)
 
-### `value_placeholder`
+### Empty value hint [#value_placeholder]
 
-`KeyValue::value_placeholder` displays a prompt inside an empty value input.
+Show example text in an empty value input without storing that text.
 
 [`value_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_placeholder)
 
 ## What the user may change
 
-Editing controls affect the browser interface. They do not constrain submitted pairs on the server. Use the resource's [rules](validation.md) to require a particular set of keys.
+The following controls limit editing in the browser. Read-only field access is the server boundary when the entire map must stay unchanged.
 
-### `without_adding`
+### Insertion controls [#without_adding]
 
-`KeyValue::without_adding` removes the add-row button so users work with the existing rows.
+Remove controls that add items. Use a maximum-count rule to constrain submitted values independently.
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_adding)
 
-### `without_deleting`
+### Removal controls [#without_deleting]
 
-`KeyValue::without_deleting` removes the delete control from every row.
+Remove deletion controls. This presentation option does not replace server count rules or field authorization.
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_deleting)
 
-### `without_editing_keys`
+### Fixed keys [#without_editing_keys]
 
-`KeyValue::without_editing_keys` locks keys loaded from storage. A row added in the browser still accepts a key.
+Make existing keys read-only while leaving their values editable.
 
 [`without_editing_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_keys)
 
-### `without_editing_values`
+### Fixed values [#without_editing_values]
 
-`KeyValue::without_editing_values` makes the value inputs read-only. To keep a set of editable values under fixed keys, combine the other editing controls in the resource's `form`:
+Make values read-only while leaving keys editable.
 
 ```rust,standalone_crate {preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."}
 # use app::*;
@@ -158,7 +158,7 @@ KeyValue::new(Product::specifications)
 
 ## Testing
 
-Send the map with [`FormData`](../testing/forms.md), reload the product and compare the stored specifications:
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use std::collections::BTreeMap;
@@ -195,8 +195,7 @@ async fn specifications_are_saved(app: Application) -> laravel::Result<()> {
 
 ## See also
 
-- Reference: [`TagsInput`](tags-input.md), for a list of single texts
-- Reference: [`Repeater`](repeater.md), for pairs in an order, or items of more fields
-- Reference: [`KeyValueEntry`](../infolists/key-value-entry.md), which shows the pairs on a View page
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`KeyValue` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html)

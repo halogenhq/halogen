@@ -6,7 +6,7 @@ related:
   - layouts/compose
   - layouts/grid-and-flex
   - layouts/tabs
-  - forms/conditions
+  - forms/expressions
 prerequisites:
   - forms
 filament: Section
@@ -397,7 +397,7 @@ Layout visibility restrictions apply to their children too. A layout with no vis
 
 ### `visible_when`
 
-`visible_when` displays the children when an [expression](../forms/conditions.md) is true.
+`visible_when` displays the children when an [expression](../forms/expressions.md) is true.
 
 [`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_when)
 
@@ -497,5 +497,5 @@ async fn the_status_saves_alone(app: Application) -> laravel::Result<()> {
 - How-to: [Lay out a form](compose.md)
 - Reference: [`Grid`, `Flex` and container sizes](grid-and-flex.md)
 - Reference: [`Tabs`](tabs.md)
-- How-to: [Show, hide and disable fields](../forms/conditions.md)
+- How-to: [Show, hide and disable fields](../forms/expressions.md)
 - [`Section` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html)

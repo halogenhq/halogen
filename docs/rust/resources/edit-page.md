@@ -262,7 +262,7 @@ The edit page and edit modals display read-only fields with the reason. Edit omi
 
 The check runs again on the locked row inside the update transaction. Declaring `form_locked` forces update transactions. The hook may be async and may use the acting user.
 
-This lock governs form saves. Policies still govern page access and deletion; actions authorize themselves. Use [form conditions](../forms/conditions.md) for value-based disabling, or a [before-save hook](lifecycle-hooks.md) for a refusal involving a write.
+This lock governs form saves. Policies still govern page access and deletion; actions authorize themselves. Use [form expressions](../forms/expressions.md) for value-based disabling, or a [before-save hook](lifecycle-hooks.md) for a refusal involving a write.
 
 ## Save one section on its own
 

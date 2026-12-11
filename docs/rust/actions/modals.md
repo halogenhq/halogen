@@ -85,7 +85,7 @@ Field rules validate the submission; decoding failures become field errors. A fa
 
 ## Choose fields the modal supports [#know-what-a-modals-fields-can-do]
 
-Use form [expressions](../forms/conditions.md) and [live fields](../forms/live-fields.md) in modals. Live hooks call the action endpoint under its authorization. The following configurations fail boot:
+Use form [expressions](../forms/expressions.md) and [live fields](../forms/live-fields.md) in modals. Live hooks call the action endpoint under its authorization. The following configurations fail boot:
 
 | Configuration | Reason |
 |---|---|

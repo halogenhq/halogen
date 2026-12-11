@@ -1,19 +1,18 @@
 ---
 title: Radio
-description: Choose one value from visible radio options, with descriptions, disabled choices and column layouts.
+description: Radio presents a single choice as a visible group of labelled options.
 type: reference
 related:
-  - forms/select
-  - forms/toggle-buttons
-  - forms/checkbox-list
+  - forms/form-state
   - forms/field-basics
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Radio
 ---
 
-`Radio` displays all its options together so users can choose one without opening a list.
+`Radio` presents a single choice as a visible group of labelled options.
 
 ## Usage
 
@@ -52,14 +51,12 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The shipping method is stored under its serde name, such as `"express"`. Server validation rejects choices outside the declared options. Choose [`Select`](select.md) when the list would occupy too much form space.
+**Binds to:** scalar text, number, enum and boolean columns, including nullable variants.
 
-**Binds to:** writable scalar columns for text, numbers, booleans and enums, including nullable variants.
-
-**Compiles only on:** boolean columns when using `boolean`, and column types implementing `HasOptions` when using `enum_options`.
+**Compiles only on:** boolean columns for `boolean` and `HasOptions` values for enum choices. A list column is rejected at boot: “the `newsletters` radio chooses one value, but its column holds a list: use a multiple select”.
 
 <details>
-<summary>Boolean options on a non-boolean column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a boolean component can't show a column of type `OrderStatus`
@@ -74,31 +71,30 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 </details>
 
-Binding a list stops boot with "the `newsletters` radio chooses one value, but its column holds a list: use a multiple select".
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`options`](#options-1) | `(value, label)` pairs | Sets the options, in order |
-| [`enum_options`](#enum_options) | | Offers every variant of the column's enum |
-| [`boolean`](#boolean) | | Offers **Yes** and **No** on a `bool` column |
-| [`default`](#default), [`default_with`](#default_with) | a value, or `Fn(&User) -> value` | The option a create form starts with |
-| [`descriptions`](#descriptions) | `(value, text)` pairs | A line of text under an option's label |
-| [`disabled_options_with`](#disabled_options_with) | `Fn(&str) -> bool` | Shows some options without letting anyone choose them |
-| [`inline`](#inline) | | Sets the options in a row |
-| [`columns`](#columns) | a number, or `Responsive` | Lays the options out in columns |
-| [`grid_direction`](#grid_direction) | `GridDirection` | Fills the columns across or down |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Supply ordered `(value, label)` pairs. |
+| [Enum choices](#enum_options) | `enum_options` | — | Use the column enum’s `HasOptions` values and `HasLabel` labels in declaration order. |
+| [Boolean choices](#boolean) | `boolean` | — | Offer Yes and No from the request’s `values.true` and `values.false` catalog keys. |
+| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Place supporting text beneath matching option labels. |
+| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Leave matching choices visible but disabled. |
+| [Choices in a row](#inline) | `inline` |  | Place choices beside one another in a wrapping row instead of stacking them vertically. |
+| [Option columns](#columns) | `columns` | a number, or `Responsive` | Arrange choices in fixed or responsive columns. |
+| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fill across rows with `GridDirection::Row` or down columns with `GridDirection::Column`. |
 
-Use the shared [field options](field-basics.md) for labels, helper text and field access.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Options and values
 
+Choose one option source. Option labels describe choices; the submitted values must decode into the column or list item type.
 
+### Declared choices [#options-1]
 
-### `options`
-
-`Radio::options` accepts `(value, label)` pairs and preserves their order. Values must serialize as strings, numbers or booleans compatible with the column.
+Supply ordered `(value, label)` pairs. Values must fit the column or list item type. Duplicate values, incompatible values and repeated sources stop boot.
 
 ```rust,standalone_crate {preview="A Shipping method radio with two options, ‘Standard, free over $50’ and ‘Express, $12’, and Express chosen."}
 # use app::*;
@@ -115,13 +111,11 @@ Radio::new(Order::shipping_method).options([
 # fn main() {}
 ```
 
-Boot rejects incompatible or duplicate values, boolean values mixed with other kinds, and repeated option declarations. Each error names the field.
-
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.options)
 
-### `enum_options`
+### Enum choices [#enum_options]
 
-`Radio::enum_options` reads variants in declaration order and labels them through `HasLabel`. The enum must derive `halogen::HasLabel` and `halogen::HasOptions`.
+Use the column enum’s `HasOptions` values and `HasLabel` labels in declaration order. Stored values follow serde names.
 
 ```rust,standalone_crate {preview="Standard, Express and Pickup radio options with Express selected."}
 # use app::*;
@@ -137,9 +131,9 @@ Radio::new(Order::shipping_method).enum_options()
 
 [`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.enum_options)
 
-### `boolean`
+### Boolean choices [#boolean]
 
-`Radio::boolean` offers **Yes** and **No** using the request's `values.true` and `values.false` translations. To choose other labels, pass `(true, label)` and `(false, label)` to `options`.
+Offer Yes and No from the request’s `values.true` and `values.false` catalog keys. The column must satisfy the boolean bound.
 
 ```rust,standalone_crate {preview="A Gift wrap radio with Yes and No in one row, and Yes chosen for order 10263."}
 # use app::*;
@@ -155,17 +149,17 @@ Radio::new(Order::gift_wrap).boolean().label("Gift wrap").inline()
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.boolean)
 
-### `default`
+### Initial value [#default]
 
-`Radio::default` checks an option on Create and supplies its value when the create request omits the field. Boot rejects a value the column cannot hold.
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-`Radio::default_with` derives the create default from the user opening the page. Returning a value incompatible with the column produces a server error.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Radio};
 # use crate::models::{Order, ShippingMethod, User};
@@ -187,11 +181,11 @@ Radio::new(Order::shipping_method)
 
 ## Describing and disabling options
 
+Supporting descriptions explain a choice. Disabled choices remain visible and fail server validation if submitted.
 
+### Option descriptions [#descriptions]
 
-### `descriptions`
-
-`Radio::descriptions` places explanatory text below labels. After declaring options, pass matching `(value, text)` pairs or `HasDescription`'s enum `descriptions()`. Boot rejects descriptions for unknown options.
+Place supporting text beneath matching option labels. Declare options first; descriptions for unknown values stop boot.
 
 ```rust,standalone_crate {preview="Shipping method options with delivery descriptions, and Express selected."}
 # use app::*;
@@ -210,9 +204,9 @@ Radio::new(Order::shipping_method)
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.descriptions)
 
-### `disabled_options_with`
+### Unavailable choices [#disabled_options_with]
 
-`Radio::disabled_options_with` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
+Leave matching choices visible but disabled. The `Fn(&str) -> bool` predicate receives serialized option values; the server rejects those choices too.
 
 ```rust,standalone_crate {preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."}
 # use app::*;
@@ -233,11 +227,11 @@ Radio::new(Order::shipping_method)
 
 ## Layout
 
+Choose the arrangement for the space the field occupies. Responsive values follow container width.
 
+### Choices in a row [#inline]
 
-### `inline`
-
-`inline` puts the choices in a wrapping row instead of a vertical list:
+Place choices beside one another in a wrapping row instead of stacking them vertically.
 
 ```rust,standalone_crate {preview="Standard, Express and Pickup radio choices in a row, with Express selected."}
 # use app::*;
@@ -251,9 +245,9 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 [`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.inline)
 
-### `columns`
+### Option columns [#columns]
 
-`columns` lays out the options in a grid. Numeric counts adapt to retain at least 14 rem per column; `Responsive` chooses explicit [container sizes](../layouts/compose.md).
+Arrange choices in fixed or responsive columns. Numeric counts adapt to leave at least 14 rem per column; `Responsive` uses container thresholds.
 
 ```rust,standalone_crate {preview="Five Status radio choices in two columns filled across, with Shipped selected."}
 # use app::*;
@@ -271,9 +265,9 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.columns)
 
-### `grid_direction`
+### Column filling order [#grid_direction]
 
-`grid_direction` chooses how options fill the columns. `GridDirection::Row` fills across by default; `GridDirection::Column` fills down.
+Fill across rows with `GridDirection::Row` or down columns with `GridDirection::Column`.
 
 ```rust,standalone_crate {preview="Five Status radio choices filling down two columns, with Shipped selected."}
 # use app::*;
@@ -294,7 +288,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Testing
 
-Use `update_raw` to submit a value outside the options, then assert the field error. The [form testing guide](../testing/forms.md) explains raw submissions.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -321,8 +315,7 @@ async fn orders_ship_by_the_shops_methods(app: Application) -> laravel::Result<(
 
 ## See also
 
-- Reference: [`ToggleButtons`](toggle-buttons.md), the same choice as buttons with colors and icons
-- Reference: [`Select`](select.md), for a long list
-- Reference: [`CheckboxList`](checkbox-list.md), for several values
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`Radio` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html)

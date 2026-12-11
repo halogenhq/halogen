@@ -1,19 +1,18 @@
 ---
 title: DateTimePicker and DatePicker
-description: Fields that pick an instant, a wall time or a day in the panel's time zone, with bounds, disabled dates and steps the server enforces.
+description: DateTimePicker edits dates and times; DatePicker selects calendar days.
 type: reference
 related:
-  - forms/date-range-picker
-  - forms/time-picker
-  - panels/time-zones
+  - forms/form-state
+  - forms/field-basics
   - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: DateTimePicker
 ---
 
-`DateTimePicker` picks a date and time; `DatePicker` picks a calendar day.
+`DateTimePicker` edits dates and times; `DatePicker` selects calendar days.
 
 ## Usage
 
@@ -48,19 +47,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The order form requires placement before the server clock and shipment at or after placement. A `Timestamp` identifies an instant. The picker shows it in the [panel's time zone](../panels/time-zones.md), displays the offset beside the input and sends UTC. The zone name appears in a tooltip.
+**Binds to:** `Timestamp`, `civil::DateTime`, `civil::Date` and nullable equivalents.
 
-Users can enter a locale-formatted or ISO date and apply it with Enter or by leaving the input. The calendar button opens a date selector. The adjacent time input supports typing and arrow-key stepping for each part; it wraps below the date in narrow containers. Selecting a date without a time uses midnight.
-
-**Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime` and nullable versions of each. Clearing a nullable input writes `null`.
-
-| Column | The picker picks | It sends |
-|---|---|---|
-| `Timestamp` | An instant, shown in a time zone | RFC 3339, in UTC |
-| `civil::DateTime` | A wall time: a date and a time of day that no zone shifts | `YYYY-MM-DDTHH:MM:SS` |
-| `civil::Date` | A day | `YYYY-MM-DD` |
-
-**Compiles only on:** date columns.
+**Compiles only on:** `DateTime + FormValue` columns. Instants display in the request’s time zone and submit UTC RFC 3339. Wall times submit `YYYY-MM-DDTHH:MM:SS`; days submit `YYYY-MM-DD`. The offset beside an instant identifies its display zone. Clearing a nullable field writes `null`.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -80,28 +69,38 @@ error[E0277]: a date component can't show a column of type `String`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | a date, or `Fn(&User) -> date` | The value a create form starts with |
-| [`without_time`](#without_time) | | Picks a day only |
-| [`without_seconds`](#without_seconds), [`seconds`](#seconds) | | Leaves out or shows the seconds |
-| [`timezone`](#timezone) | `&str` | Shows an instant in another zone |
-| [`min_date`](#min_date), [`max_date`](#max_date) | `civil::Date` | Bounds the days offered and saved |
-| [`after_date`](#after_date), [`before_date`](#before_date) | `Date` | Requires a moment after or before the current moment or day |
-| [`after`](#after), [`after_or_equal`](#after_or_equal), [`before`](#before), [`before_or_equal`](#before_or_equal) | a date column | Compares with another date field |
-| [`disabled_dates`](#disabled_dates) | `civil::Date`s | Strikes days out of the calendar |
-| [`hours_step`](#hours_step), [`minutes_step`](#minutes_step), [`seconds_step`](#seconds_step) | `u8` | Allows only times on the step |
-| [`first_day_of_week`](#first_day_of_week) | `Weekday` | The day the calendar's weeks start on |
-| [`default_focused_date`](#default_focused_date) | `civil::Date` | The month an empty calendar opens on |
-| [`without_closing_on_date_selection`](#without_closing_on_date_selection) | | Keeps the calendar open after a pick |
-| [`native`](#native) | | Uses the browser's own input |
-| [`prefix_icon`](#prefix_icon), [`suffix_icon`](#suffix_icon) | `Icon` | An icon before or after the input |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Calendar days](#without_time) | `without_time` | — | Remove time entry. |
+| [Hours and minutes](#without_seconds) | `without_seconds` | — | Omit seconds from entry and write whole minutes. |
+| [Visible seconds](#seconds) | `seconds` | — | Show seconds, overriding a panel default that omits them. |
+| [Display time zone](#timezone) | `timezone` | `&str` | Interpret and display instants in the supplied IANA zone while submitting UTC. |
+| [Earliest day](#min_date) | `min_date` | `civil::Date` | Reject dates before the supplied `civil::Date`. |
+| [Latest day](#max_date) | `max_date` | `civil::Date` | Reject dates after the supplied `civil::Date`. |
+| [After the server clock](#after_date) | `after_date` | `Date` | Require a value later than `Date::Now`, or a later calendar day than `Date::Today`, evaluated at validation time in the picker’s zone. |
+| [Before the server clock](#before_date) | `before_date` | `Date` | Require a value earlier than `Date::Now`, or an earlier calendar day than `Date::Today`, using the server clock at validation time. |
+| [Later than another field](#after) | `after` | a date column | Require a date strictly later than another typed date field included in the form. |
+| [No earlier than another field](#after_or_equal) | `after_or_equal` | a date column | Require a date equal to or later than another typed date field included in the form. |
+| [Earlier than another field](#before) | `before` | a date column | Require a date strictly earlier than another typed date field included in the form. |
+| [No later than another field](#before_or_equal) | `before_or_equal` | a date column | Require a date equal to or earlier than another typed date field included in the form. |
+| [Unavailable days](#disabled_dates) | `disabled_dates` | `civil::Date`s | Strike the supplied days from the calendar and reject them on save. |
+| [Hour increments](#hours_step) | `hours_step` | `u8` | Require an hour divisible by a step from 1 to 23. |
+| [Minute increments](#minutes_step) | `minutes_step` | `u8` | Require a minute divisible by a step from 1 to 59. |
+| [Second increments](#seconds_step) | `seconds_step` | `u8` | Show seconds and require them to be divisible by a step from 1 to 59. |
+| [Starting weekday](#first_day_of_week) | `first_day_of_week` | `Weekday` | Choose the calendar’s starting `Weekday` instead of the request locale’s default. |
+| [Empty calendar position](#default_focused_date) | `default_focused_date` | `civil::Date` | Open an empty calendar on the supplied day instead of today. |
+| [Calendar after selection](#without_closing_on_date_selection) | `without_closing_on_date_selection` | — | Keep the calendar open after choosing a day. |
+| [Browser-native input](#native) | `native` | — | Use the browser’s own date or time input. |
+| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Draw an `Icon` before the input value, after any leading text. |
+| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Draw an `Icon` after the input value, before any trailing text. |
 
-Both constructors accept the shared [field options](field-basics.md).
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
-## DatePicker
+## Date-only selection [#datepicker]
 
-`DatePicker::new(column)` returns `DateTimePicker::new(column).without_time()`, so it accepts the same options. A `civil::Date` column always uses date-only selection:
+`DatePicker::new(column)` constructs `DateTimePicker::new(column).without_time()`. It shares that builder’s options. Civil dates always use day-only entry, while a day selected for an instant stores midnight UTC without display-zone conversion.
 
 ```rust,standalone_crate {preview="A Birthday date picker holding April 12, 1988, with the helper text The shop sends a coupon on the day under it."}
 # use app::*;
@@ -115,17 +114,17 @@ DatePicker::new(Customer::birthday).helper_text("The shop sends a coupon on the 
 # fn main() {}
 ```
 
-For a `Timestamp`, a selected day stores midnight UTC and displays without zone conversion. For `civil::DateTime`, it stores midnight with no offset.
-
 [`DatePicker` on docs.rs](https://docs.rs/halogen/latest/halogen/form/enum.DatePicker.html)
 
 ## Values
 
-### `default`
+Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
 
-`DateTimePicker::default` supplies the Create value, including when a create request omits the field. Use the column's value type, or a `civil::Date` after `without_time`. A value incompatible with the column stops boot:
+### Initial value [#default]
 
-```rust,standalone_crate
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, DateTimePicker};
 # use laravel::time::civil;
@@ -142,11 +141,11 @@ DateTimePicker::new(Product::sale_starts_at)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-`DateTimePicker::default_with` computes the Create value when the page opens. The closure receives the panel user and can read the clock. An incompatible result causes a server error:
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use laravel::time::Timestamp;
@@ -164,27 +163,29 @@ DateTimePicker::new(Order::placed_at).default_with(|_: &User| Timestamp::now())
 
 ## Time
 
-### `without_time`
+Choose whether users enter an instant, a wall time or a calendar day. These have different storage semantics.
 
-`DateTimePicker::without_time` selects calendar days without a time control, matching [`DatePicker`](#datepicker).
+### Calendar days [#without_time]
+
+Remove time entry. A `Timestamp` stores the selected day at midnight UTC; a civil date-time stores midnight without an offset.
 
 [`without_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_time)
 
-### `without_seconds`
+### Hours and minutes [#without_seconds]
 
-`DateTimePicker::without_seconds` leaves hours and minutes in the time control. Seconds display by default unless the panel's [form defaults](field-basics.md) omit them. Shop sets `FormDefaults::new().without_seconds()`.
+Omit seconds from entry and write whole minutes. This overrides the panel’s seconds default for the field.
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_seconds)
 
-### `seconds`
+### Visible seconds [#seconds]
 
-`DateTimePicker::seconds` shows seconds for this field even when the panel default omits them.
+Show seconds, overriding a panel default that omits them. Seconds appear by default unless the panel opts out.
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.seconds)
 
-### `timezone`
+### Display time zone [#timezone]
 
-`DateTimePicker::timezone` sets the IANA zone used to display and interpret an instant. Bounds and time steps use that zone; the submitted instant remains UTC:
+Interpret and display instants in the supplied IANA zone while submitting UTC. Invalid names, repeated declarations and use on civil date or wall-time columns stop boot.
 
 ```rust,standalone_crate {preview="A Shipped at picker showing November 15, 2026 at 10:05 in Chicago time, with the GMT-6 offset beside it."}
 # use app::*;
@@ -201,17 +202,15 @@ DateTimePicker::new(Order::shipped_at).timezone("America/Chicago")
 
 [`timezone` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.timezone)
 
-Invalid names stop boot with an error such as "`America/Chicgo` isn't a time zone: …". A second zone declaration also stops boot. Date and wall-time columns reject the option with "the `birthday` picker shows a date or a wall time, which no time zone shifts, so it takes no `timezone`".
-
 ## Bounds
 
-The calendar restricts selections, and the server enforces date rules when the form saves.
+The server checks these limits when saving. Browser controls guide selection within the same limits.
 
-### `min_date`
+### Earliest day [#min_date]
 
-`DateTimePicker::min_date` sets the earliest permitted day. Instants use their date in the picker's zone; wall times use their own date. Date-only pickers compare the selected day. Repeated calls accumulate bounds, so the latest minimum applies:
+Reject dates before the supplied `civil::Date`. Instants use the picker’s zone; date-only instants use UTC. Repeated bounds retain the latest minimum.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use laravel::time::civil;
@@ -227,19 +226,17 @@ DateTimePicker::new(Order::placed_at).min_date(civil::date(2024, 3, 1))
 
 [`min_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.min_date)
 
-An earlier value fails with "The placed at field must be a date after or equal to 2024-03-01."
+### Latest day [#max_date]
 
-### `max_date`
-
-`DateTimePicker::max_date` sets the latest permitted day. If called more than once, the earliest maximum applies.
+Reject dates after the supplied `civil::Date`. Repeated bounds retain the earliest maximum.
 
 [`max_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.max_date)
 
-### `after_date`
+### After the server clock [#after_date]
 
-`DateTimePicker::after_date` compares against the server clock at validation time. `Date::Now` requires a later moment; `Date::Today` requires a later day in the picker's zone. Laravel for Rust's test clock controls the comparison:
+Require a value later than `Date::Now`, or a later calendar day than `Date::Today`, evaluated at validation time in the picker’s zone.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Date, DateTimePicker, Form};
 # use crate::models::Product;
@@ -253,23 +250,23 @@ DateTimePicker::new(Product::sale_starts_at).after_date(Date::Now)
 
 [`after_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_date)
 
-### `before_date`
+### Before the server clock [#before_date]
 
-`DateTimePicker::before_date` requires a moment earlier than `Date::Now` or a day earlier than `Date::Today`.
+Require a value earlier than `Date::Now`, or an earlier calendar day than `Date::Today`, using the server clock at validation time.
 
 [`before_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before_date)
 
-### `after`
+### Later than another field [#after]
 
-`DateTimePicker::after` requires a value strictly later than another date field. Include that field in the form so its submitted value is available.
+Require a date strictly later than another typed date field included in the form.
 
 [`after` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after)
 
-### `after_or_equal`
+### No earlier than another field [#after_or_equal]
 
-`DateTimePicker::after_or_equal` accepts the same value as another date field or a later value:
+Require a date equal to or later than another typed date field included in the form.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use crate::models::Product;
@@ -284,25 +281,23 @@ DateTimePicker::new(Product::sale_ends_at).after_or_equal(Product::sale_starts_a
 
 [`after_or_equal` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_or_equal)
 
-Choose [`DateRangePicker`](date-range-picker.md) when both ends should share a calendar.
+### Earlier than another field [#before]
 
-### `before`
-
-`DateTimePicker::before` requires a value strictly earlier than another date field.
+Require a date strictly earlier than another typed date field included in the form.
 
 [`before` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before)
 
-### `before_or_equal`
+### No later than another field [#before_or_equal]
 
-`DateTimePicker::before_or_equal` accepts the same value as another date field or an earlier value.
+Require a date equal to or earlier than another typed date field included in the form.
 
 [`before_or_equal` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before_or_equal)
 
-### `disabled_dates`
+### Unavailable days [#disabled_dates]
 
-`DateTimePicker::disabled_dates` strikes specified days out of the calendar and rejects them on save. Calls accumulate days. For instants, the rule reads the day in the picker's zone:
+Strike the supplied days from the calendar and reject them on save. Repeated calls accumulate excluded days.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use laravel::time::civil;
@@ -319,21 +314,21 @@ DateTimePicker::new(Order::shipped_at)
 
 [`disabled_dates` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.disabled_dates)
 
-A rejected day produces "The shipped at field must be a date that can be picked, which 2026-12-25 isn't."
-
 ## Steps
 
-### `hours_step`
+Time steps constrain both the picker and server validation.
 
-`DateTimePicker::hours_step` requires an hour divisible by a step from 1 to 23. The control lists permitted times but retains an existing off-step value until edited. Instants use the picker's zone.
+### Hour increments [#hours_step]
+
+Require an hour divisible by a step from 1 to 23. Invalid steps stop boot. Without a seconds step, hour and minute steps require whole minutes.
 
 [`hours_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.hours_step)
 
-### `minutes_step`
+### Minute increments [#minutes_step]
 
-`DateTimePicker::minutes_step` requires a minute divisible by a step from 1 to 59. This product field offers quarter-hour times:
+Require a minute divisible by a step from 1 to 59. Invalid steps stop boot. The time control lists permitted whole-minute values.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use crate::models::Product;
@@ -348,21 +343,21 @@ DateTimePicker::new(Product::sale_starts_at).minutes_step(15)
 
 [`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.minutes_step)
 
-An off-step minute produces "The sale starts at field's minutes must be a multiple of 15." Hour and minute steps require whole minutes unless `seconds_step` is set. Otherwise nonzero seconds produce "The sale starts at field must be a time in whole minutes."
+### Second increments [#seconds_step]
 
-### `seconds_step`
-
-`DateTimePicker::seconds_step` shows seconds and requires them to be divisible by a step from 1 to 59. A step outside the permitted range for any unit stops boot.
+Show seconds and require them to be divisible by a step from 1 to 59. Invalid steps stop boot.
 
 [`seconds_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.seconds_step)
 
 ## Calendar
 
-### `first_day_of_week`
+Calendar options control navigation and selection. Date bounds still run on save.
 
-`DateTimePicker::first_day_of_week` replaces the locale's starting weekday, for example with Monday:
+### Starting weekday [#first_day_of_week]
 
-```rust,standalone_crate
+Choose the calendar’s starting `Weekday` instead of the request locale’s default.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use laravel::time::Weekday;
@@ -377,39 +372,39 @@ DateTimePicker::new(Order::shipped_at).first_day_of_week(Weekday::Monday)
 
 [`first_day_of_week` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.first_day_of_week)
 
-### `default_focused_date`
+### Empty calendar position [#default_focused_date]
 
-`DateTimePicker::default_focused_date` selects the date an empty calendar opens on. Without it, the calendar opens on today.
+Open an empty calendar on the supplied day instead of today. This does not set a submitted default value.
 
 [`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_focused_date)
 
-### `without_closing_on_date_selection`
+### Calendar after selection [#without_closing_on_date_selection]
 
-Picking a day closes the calendar, since the time has an input of its own beside the date's. `DateTimePicker::without_closing_on_date_selection` keeps the calendar open after a pick, for a form where people often correct the day they chose.
+Keep the calendar open after choosing a day. Without this option, selecting a day closes it.
 
 [`without_closing_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_closing_on_date_selection)
 
-### `native`
+### Browser-native input [#native]
 
-`DateTimePicker::native` uses the browser's own date or date-time input. It receives bounds but does not show the designed calendar options or stepped-time list. Server validation still enforces the rules.
+Use the browser’s own date or time input. It receives bounds but does not draw the designed calendar options or stepped list; the server still checks rules.
 
 [`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.native)
 
-### `prefix_icon`
+### Leading icon [#prefix_icon]
 
-`DateTimePicker::prefix_icon` draws an icon before the date input.
+Draw an `Icon` before the input value, after any leading text.
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.prefix_icon)
 
-### `suffix_icon`
+### Trailing icon [#suffix_icon]
 
-`DateTimePicker::suffix_icon` draws an icon after the input text and before the calendar button.
+Draw an `Icon` after the input value, before any trailing text.
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.suffix_icon)
 
 ## Testing
 
-Send a date through `FormData` and assert the field error. [Test forms](../testing/forms.md) explains the request helpers; [Time zones and formatting](../panels/time-zones.md) explains the request zone.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -442,8 +437,7 @@ async fn an_order_cant_be_placed_tomorrow(app: Application) -> laravel::Result<(
 
 ## See also
 
-- Reference: [`DateRangePicker`](date-range-picker.md), for a start and an end on one calendar
-- Reference: [`TimePicker`](time-picker.md), for a time of day alone
-- How-to: [Time zones and formatting](../panels/time-zones.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`DateTimePicker` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html)

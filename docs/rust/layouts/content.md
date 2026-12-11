@@ -5,7 +5,7 @@ type: reference
 related:
   - forms/form-actions
   - layouts/section-and-fieldset
-  - forms/conditions
+  - forms/expressions
   - infolists
 prerequisites:
   - forms
@@ -56,13 +56,13 @@ The warning appears when **Shipping country** is **United States** and disappear
 
 ## Options
 
-Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [expressions](../forms/conditions.md) to follow the form’s values:
+Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [expressions](../forms/expressions.md) to follow the form’s values:
 
 | Method | Takes | Does |
 |---|---|---|
 | `column_span`, `column_span_full`, `column_start`, `column_order` | `Responsive` | Its place in its grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
 | `hidden_on` | `Operation` | Leaves it off a page |
-| `visible_when`, `hidden_when` | `Expression` | Shows or hides it as the form's values change (see [expressions](../forms/conditions.md)) |
+| `visible_when`, `hidden_when` | `Expression` | Shows or hides it as the form's values change (see [expressions](../forms/expressions.md)) |
 
 ## Callout
 
@@ -246,7 +246,7 @@ fn form(form: Form<CustomerAddressInput>) -> Form<CustomerAddressInput> {
 # fn main() {}
 ```
 
-The panel has a dashed border and centered content. Its [expression](../forms/conditions.md) reads the repeater in the same form, so adding an address hides the prompt.
+The panel has a dashed border and centered content. Its [expression](../forms/expressions.md) reads the repeater in the same form, so adding an address hides the prompt.
 
 [`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html)
 
@@ -335,5 +335,5 @@ async fn an_order_form_opens(app: Application) -> laravel::Result<()> {
 
 - Reference: [Form actions](../forms/form-actions.md), which callouts hold
 - Reference: [`Section`, `Fieldset` and `Group`](section-and-fieldset.md)
-- How-to: [Show, hide and disable fields](../forms/conditions.md)
+- How-to: [Show, hide and disable fields](../forms/expressions.md)
 - Reference: [Entry basics](../infolists/entry-basics.md), for values of the record in a form

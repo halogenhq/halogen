@@ -1,21 +1,19 @@
 ---
 title: Relationship selects
-description: Choose scoped related records through searchable lists, many-to-many selections or trees, and create or edit related records in place.
+description: Relationship selects choose related records through the related resource’s policy and scoped query.
 type: reference
 related:
-  - forms/select
-  - forms/checkbox-list
-  - resources/scoping
-  - forms/tree-selects
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
-  - concepts/authorization
+  - forms/form-state
 filament: Select
 roadmap: [P28]
 ---
 
-Relationship selects let the user choose related records within the related resource's scope, using a list or a tree.
+Relationship selects choose related records through the related resource’s policy and scoped query.
 
 ## Usage
 
@@ -51,14 +49,12 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The form stores the chosen key in `Order::customer_id`; `Customer::name` supplies option labels and search text. Choices come from the customer resource's scoped query and require `view_any`. Submitting a key outside that scope produces an `exists` error and blocks the write.
+**Binds to:** foreign keys compatible with the related model’s key, or a typed many-to-many relation.
 
-**Binds to:** foreign-key columns compatible with the related key, including nullable keys. `Select::belongs_to_many` instead takes a relation.
-
-**Compiles only on:** foreign keys whose types match the related model's key.
+**Compiles only on:** compatible key and title columns. Boot requires a matching model relation and a related resource registered on the panel. Missing listing access denies the source; an out-of-scope submitted key fails validation. Lists load 50 records in title order by default.
 
 <details>
-<summary>A relationship select bound to text instead of a customer key</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0271]: type mismatch resolving `<Customer as HasKey>::Key == String`
@@ -70,36 +66,34 @@ error[E0271]: type mismatch resolving `<Customer as HasKey>::Key == String`
 
 </details>
 
-For model foreign-key fields, boot requires a matching `#[belongs_to]` relation and a related-model resource registered in the panel.
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`Select::relationship`](#selectrelationship) | a foreign key column, a title column | Picks one related record |
-| [`Select::belongs_to_many`](#selectbelongs_to_many) | a relation, a title column | Picks several records of a many-to-many relation |
-| [`Select::tree`](#selecttree) | a foreign key, a title and a parent column | Picks a record in a tree |
-| [`preload`](#preload) | | Loads the first options as the select shows |
-| [`query_with`](#query_with) | `Fn(Query, &User) -> Query` | Narrows the records offered |
-| [`searchable_columns`](#searchable_columns) | columns of the related model | Searches other columns than the title |
-| [`option_label_with`](#option_label_with) | `Fn(&Customer) -> String` | Labels each option from its record |
-| [`option_description_with`](#option_description_with) | `Fn(&Customer) -> Option<String>` | A line under each option's label |
-| [`option_image_with`](#option_image_with) | `Fn(&Category) -> Option<String>` | An image before each option's label |
-| [`options_limit`](#options_limit) | `u64` | How many records one load brings |
-| [`ignore_record`](#ignore_record) | | Leaves out the record being edited |
-| [`expanded`](#expanded) | | Opens every branch of a tree |
-| [`create_option_form`](#create_option_form) | | Creates a related record in a modal |
-| [`create_option_form_with`](#create_option_form_with) | `Fn(Form<Customer>) -> Form<Customer>` | Creates it through a form of your own |
-| [`edit_option_form`](#edit_option_form) | | Edits the chosen record in a modal |
-| [`table_select`](#table_select) | a resource type | Picks the record from the related resource's table |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Single related record](#selectrelationship) | `Select::relationship` | a foreign key column, a title column | Choose a related key through its title column. |
+| [Many-to-many records](#selectbelongs_to_many) | `Select::belongs_to_many` | a relation, a title column | Select related keys through a typed relation and synchronize them in the parent’s save transaction. |
+| [Hierarchical choices](#selecttree) | `Select::tree` | a foreign key, a title and a parent column | Choose a related key from its title and parent columns. |
+| [Initial option load](#preload) | `preload` | — | Load the first relationship choices when the select appears, rather than waiting until it opens. |
+| [Restricted record query](#query_with) | `query_with` | `Fn(Query, &User) -> Query` | Narrow the related resource’s already-scoped query with `Fn(Query, &User) -> Query`. |
+| [Search columns](#searchable_columns) | `searchable_columns` | columns of the related model | Search the declared typed columns of the related model instead of searching its title alone. |
+| [Selected labels](#option_label_with) | `option_label_with` | `Fn(&Customer) -> String` | Resolve a selected value’s label. |
+| [Related-record descriptions](#option_description_with) | `option_description_with` | `Fn(&Customer) -> Option<String>` | Compute optional supporting text from each related record using a typed closure. |
+| [Related-record images](#option_image_with) | `option_image_with` | `Fn(&Category) -> Option<String>` | Compute an optional image URL from each related record using a typed closure. |
+| [Records per load](#options_limit) | `options_limit` | `u64` | Set how many relationship records one request returns. |
+| [Excluded current record](#ignore_record) | `ignore_record` | — | Omit the record being edited from a self-related source. |
+| [Expanded branches](#expanded) | `expanded` | — | Open every tree branch initially. |
+| [Creating related records](#create_option_form) | `create_option_form` |  | Open the related resource’s Create form in a modal, authorize its create operation and save through its write path. |
+| [Custom related-record form](#create_option_form_with) | `create_option_form_with` | `Fn(Form<Customer>) -> Form<Customer>` | Supply a typed form-building closure for the related record’s Create modal. |
+| [Editing the selection](#edit_option_form) | `edit_option_form` |  | Open an Edit modal for the selected record. |
+| [Selection from a table](#table_select) | `table_select` | a resource type | Open the declared resource’s table in a dialog, keeping its search, filters, sort and record scope. |
 
-Server search is automatic for relationship selects. Configure their [search delay](select.md#search_debounce), [messages](select.md#messages), [appearance](select.md#look) and [shared field options](field-basics.md) through `Select`. Multiple relationships also support item-count rules and [processing limits](select.md#max_items_for_processing).
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
-## Select::relationship
+## Single related record [#selectrelationship]
 
-`Select::relationship` chooses a single record. A nullable foreign key also permits an empty selection:
+Choose a related key through its title column. The related resource’s policy and record scope constrain both options and accepted submissions.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order};
@@ -111,15 +105,11 @@ Select::relationship(Order::customer_id, Customer::name).label("Customer")
 # fn main() {}
 ```
 
-Opening the list fetches 50 records in title order. Search runs on the server, and scrolling fetches further pages with announcements. A result count such as "Showing 50 of 1,002, type to search" describes the remaining choices. Read-only displays, including View, show the chosen record's title.
-
-An [action input](../actions/modals.md) can reuse these choices when the resource form declares a select with the same column and title. Boot rejects a missing source declaration.
-
 [`Select::relationship` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.relationship)
 
-## Select::belongs_to_many
+## Many-to-many records [#selectbelongs_to_many]
 
-`Select::belongs_to_many` uses a `#[belongs_to_many]` relation to choose several records. The relation name becomes the field name:
+Select related keys through a typed relation and synchronize them in the parent’s save transaction. Duplicate keys count once.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A form for the Aria Wireless Headphones with a Category tree select on Headphones and a Tags select holding Wireless, Noise cancelling, Bestseller and Travel."}
 # use app::*;
@@ -159,15 +149,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Edit loads the stored related keys. Save synchronizes the selection within the parent's transaction, so any failure rolls back the write. One `in (..)` query checks added keys against the offered scope, and duplicate keys count once. The default processing cap rejects submissions exceeding 500 keys with `422`.
-
-For an always-visible set of checkboxes, use [`CheckboxList::belongs_to_many`](checkbox-list.md#checkboxlistbelongs_to_many).
-
 [`Select::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.belongs_to_many)
 
-## Select::tree
+## Hierarchical choices [#selecttree]
 
-`Select::tree` presents records connected by a parent key. Pass the destination key, related title column and related parent column:
+Choose a related key from its title and parent columns. The tree loads at most 1,000 scoped records and omits descendants whose ancestors are unavailable.
 
 ```rust,standalone_crate {preview="A required Category tree select on Headphones, for the Aria Wireless Headphones."}
 # use app::*;
@@ -183,25 +169,23 @@ Select::tree(Product::category_id, Category::name, Category::parent_id)
 # fn main() {}
 ```
 
-The tree fetches at most 1,000 scoped categories and sorts siblings by title. It expands the selected record's ancestors and permits clearing nullable keys. The compiler rejects an incompatible parent-key type.
-
-Use `query_with` to narrow the tree, `ignore_record` to exclude the edited record, or `expanded` to open branches. A resource's tree list is covered by [Show records as a tree](tree-selects.md).
-
 [`Select::tree` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.tree)
 
 ## Narrowing and labelling the options
 
-### `preload`
+Relationship selects search on the server. Narrow the scoped query before applying labels, descriptions and images. A label callback changes display text, not which keys the save may accept.
 
-`Select::preload` fetches the first options when the field appears, before the user opens its list.
+### Initial option load [#preload]
+
+Load the first relationship choices when the select appears, rather than waiting until it opens.
 
 [`preload` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.preload)
 
-### `query_with`
+### Restricted record query [#query_with]
 
-`Select::query_with` narrows the query already scoped by the related resource. Its closure receives the query and panel user:
+Narrow the related resource’s already-scoped query with `Fn(Query, &User) -> Query`. Saving applies the same restriction.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order, User};
@@ -215,15 +199,13 @@ Select::relationship(Order::customer_id, Customer::name)
 # fn main() {}
 ```
 
-The same restriction governs submitted keys. If the closure adds ordering, title ordering follows it.
-
 [`query_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.query_with)
 
-### `searchable_columns`
+### Search columns [#searchable_columns]
 
-`Select::searchable_columns` searches the supplied columns in place of the title alone. Call it again to add columns with other types.
+Search the declared typed columns of the related model instead of searching its title alone.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order};
@@ -238,11 +220,11 @@ Select::relationship(Order::customer_id, Customer::name)
 
 [`searchable_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable_columns)
 
-### `option_label_with`
+### Selected labels [#option_label_with]
 
-`Select::option_label_with` computes the displayed label from the related record.
+Resolve a selected value’s label. Static remote selects use an async value resolver; relationship selects use a typed related-record closure.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order};
@@ -257,11 +239,11 @@ Select::relationship(Order::customer_id, Customer::name)
 
 [`option_label_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label_with)
 
-### `option_description_with`
+### Related-record descriptions [#option_description_with]
 
-`Select::option_description_with` computes a supporting line beneath the record's label.
+Compute optional supporting text from each related record using a typed closure.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order};
@@ -276,11 +258,11 @@ Select::relationship(Order::customer_id, Customer::name)
 
 [`option_description_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_description_with)
 
-### `option_image_with`
+### Related-record images [#option_image_with]
 
-`Select::option_image_with` displays the URL returned by its closure before the option label.
+Compute an optional image URL from each related record using a typed closure.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Category, Product};
@@ -297,17 +279,17 @@ Select::relationship(Product::category_id, Category::name)
 
 [`option_image_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_image_with)
 
-### `options_limit`
+### Records per load [#options_limit]
 
-`Select::options_limit` changes the default page and search size of 50 records. It has no effect on static options.
+Set how many relationship records one request returns. The default is 50; this does not enlarge the tree’s 1,000-record cap.
 
 [`options_limit` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_limit)
 
-### `ignore_record`
+### Excluded current record [#ignore_record]
 
-`Select::ignore_record` excludes the edited record from self-relations; trees also exclude its descendants. Saving locks and checks the selected parent's ancestor chain. A cycle receives `422`, and tree-resource updates use a transaction.
+Omit the record being edited from a self-related source. A tree also excludes its descendants and checks the proposed ancestry during save.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::Category;
@@ -323,21 +305,21 @@ Select::tree(Category::parent_id, Category::name, Category::parent_id)
 
 [`ignore_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.ignore_record)
 
-### `expanded`
+### Expanded branches [#expanded]
 
-`TreeSelect::expanded` starts with all branches open.
+Open every tree branch initially. Without this option, only branches leading to the selected record open.
 
 [`expanded` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TreeSelect.html#method.expanded)
 
 ## Creating and editing the related record
 
-Option forms keep the parent form open while the user creates or edits a related record. They appear in a bottom sheet below the window's 40 rem `sm` breakpoint.
+The related resource owns authorization and persistence for both modals. A denied operation does not expose an editable form or accept a write.
 
-### `create_option_form`
+### Creating related records [#create_option_form]
 
-`Select::create_option_form` adds a create button. Saving selects the created record, adding it to the selection for multiple relationships:
+Open the related resource’s Create form in a modal, authorize its create operation and save through its write path. The resulting key becomes selected.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Product, Tag};
@@ -349,15 +331,13 @@ Select::belongs_to_many(Product::tags, Tag::name).create_option_form()
 # fn main() {}
 ```
 
-The related resource provides its projected form, authorization, validation, uniqueness checks, hooks and [write events](../concepts/writes.md). The button needs both `view_any` and `create`. Shop staff cannot create tags, and direct requests from them receive `403`.
-
 [`create_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.create_option_form)
 
-### `create_option_form_with`
+### Custom related-record form [#create_option_form_with]
 
-`Select::create_option_form_with` supplies a smaller related-model form while preserving the resource's authorization and write pipeline:
+Supply a typed form-building closure for the related record’s Create modal. Related-resource authorization and persistence still apply.
 
-```rust,ignore
+```rust,ignore {title="src/admin/resources/products.rs"}
 Select::relationship(Order::customer_id, Customer::name).create_option_form_with(
     |form: Form<Customer>| {
         form.components((
@@ -371,11 +351,11 @@ Select::relationship(Order::customer_id, Customer::name).create_option_form_with
 
 [`create_option_form_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.create_option_form_with)
 
-### `edit_option_form`
+### Editing the selection [#edit_option_form]
 
-`Select::edit_option_form` adds a button for editing the selection. Saving refreshes the option label:
+Open an Edit modal for the selected record. The related resource checks update access and supplies its writable fields and write path.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer, Order};
@@ -389,30 +369,26 @@ Select::relationship(Order::customer_id, Customer::name)
 # fn main() {}
 ```
 
-The related policy must allow `view_any` and `update` for loading and saving within its query scope. Hidden fields stay omitted. The related resource and record supply relationship labels, upload targets and file previews.
-
-Creation uses `GET` and `POST {panel}/{resource}/fields/{field}/option-form`. Editing uses `GET` and `PATCH {panel}/{resource}/fields/{field}/option-form/{key}`. Errors have their own validation bag; success flashes the saved `option`.
-
 [`edit_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.edit_option_form)
 
 ## Picking from a table
 
-### `table_select`
+Use a table picker when search alone does not give users enough context to identify a related record.
 
-`Select::table_select` lets the user search, filter and sort the related resource's table before selecting a row. The select's policy and query restrictions still govern selection:
+### Selection from a table [#table_select]
 
-```rust,ignore
+Open the declared resource’s table in a dialog, keeping its search, filters, sort and record scope.
+
+```rust,ignore {title="src/admin/resources/products.rs"}
 Select::relationship(Order::customer_id, Customer::name)
     .table_select::<CustomerResource>()
 ```
-
-Additional table columns let users distinguish records with identical names.
 
 [`table_select` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.table_select)
 
 ## Testing
 
-Use `options` to fetch choices and `create_option` to submit the related form. The [form testing guide](../testing/forms.md) describes these helpers.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -457,8 +433,7 @@ async fn only_admins_add_tags_from_a_product(app: Application) -> laravel::Resul
 
 ## See also
 
-- Reference: [`Select`](select.md), for options of your own
-- Reference: [`CheckboxList`](checkbox-list.md), whose `belongs_to_many` shows every record at once
-- How-to: [Scope the records a user sees](../resources/scoping.md)
-- Concept: [Authorization](../concepts/authorization.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)

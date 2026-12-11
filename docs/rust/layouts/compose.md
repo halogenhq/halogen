@@ -234,7 +234,7 @@ form.table_of_contents().components((
 
 ## Show and hide a layout
 
-A layout can follow page restrictions with `hidden_on(Operation::Create)`, form-value [expressions](../forms/conditions.md#show-or-hide-a-group-of-fields) with `visible_when` or `hidden_when`, and policy access with [`visible_for`](../forms/field-authorization.md#hide-a-group-of-fields-from-some-users). Tabs and wizard steps accept these restrictions too. A layout disappears if it has no visible children.
+A layout can follow page restrictions with `hidden_on(Operation::Create)`, form-value [expressions](../forms/expressions.md#show-or-hide-a-group-of-fields) with `visible_when` or `hidden_when`, and policy access with [`visible_for`](../forms/field-authorization.md#hide-a-group-of-fields-from-some-users). Tabs and wizard steps accept these restrictions too. A layout disappears if it has no visible children.
 
 ## See also
 

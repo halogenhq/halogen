@@ -1,18 +1,18 @@
 ---
 title: TimePicker
-description: Choose a time of day without a date or time zone, with server-enforced bounds and minute steps.
+description: TimePicker edits a time of day without a date or time-zone conversion.
 type: reference
 related:
-  - forms/date-time-picker
-  - forms/date-range-picker
+  - forms/form-state
   - forms/field-basics
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: TimePicker
 ---
 
-`TimePicker` collects a time of day independently of any date or time zone.
+`TimePicker` edits a time of day without a date or time-zone conversion.
 
 ## Usage
 
@@ -53,14 +53,12 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The designed control uses locale-aware hour, minute and second segments. Users can type segments or change them with arrow keys. A minute step displays a list of permitted times instead, such as half-hour choices between 08:00 and 20:00.
+**Binds to:** `civil::Time` and `Option<civil::Time>`.
 
-**Binds to:** `civil::Time` and `Option<civil::Time>`, sent as `HH:MM:SS` or `HH:MM` without seconds. Clearing a nullable value writes `null`. Use [`DateTimePicker`](date-time-picker.md) when the value includes a day.
-
-**Compiles only on:** columns storing a time of day.
+**Compiles only on:** `Time` columns. The field submits an ISO time of day. Nullable fields can clear to `null`; hours and minutes remain civil time rather than an instant. Bounds and minute increments are enforced on save.
 
 <details>
-<summary>A time picker bound to a timestamp column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a time picker can't edit a column of type `jiff::timestamp::Timestamp`
@@ -79,25 +77,28 @@ error[E0277]: a time picker can't edit a column of type `jiff::timestamp::Timest
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | `civil::Time`, or `Fn(&User) -> civil::Time` | The time a create form starts with |
-| [`without_seconds`](#without_seconds), [`seconds`](#seconds) | | Leaves out or shows the seconds |
-| [`min_time`](#min_time), [`max_time`](#max_time) | `civil::Time` | Bounds the time |
-| [`minutes_step`](#minutes_step) | `u8` | Allows only the minutes on the step |
-| [`native`](#native) | | Uses the browser's own input |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Initial value](#default) | `default` | `civil::Time` | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Hours and minutes](#without_seconds) | `without_seconds` | — | Omit seconds from entry and write whole minutes. |
+| [Visible seconds](#seconds) | `seconds` | — | Show seconds, overriding a panel default that omits them. |
+| [Earliest time](#min_time) | `min_time` | `civil::Time` | Reject a `civil::Time` earlier than the bound. |
+| [Latest time](#max_time) | `max_time` | `civil::Time` | Reject a `civil::Time` later than the bound. |
+| [Minute increments](#minutes_step) | `minutes_step` | `u8` | Require a minute divisible by a step from 1 to 59. |
+| [Browser-native input](#native) | `native` | — | Use the browser’s own date or time input. |
 
-Labels, helper text and access restrictions use the shared [field options](field-basics.md).
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Values
 
+Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
 
+### Initial value [#default]
 
-### `default`
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
 
-`TimePicker::default` supplies the Create time, including when the create request omits the field.
-
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, TimePicker};
 # use laravel::time::civil;
@@ -112,15 +113,15 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-`TimePicker::default_with` calculates the Create time from the panel user opening the page. Return a `civil::Time` from the closure.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default_with)
 
-### `without_seconds`
+### Hours and minutes [#without_seconds]
 
-`without_seconds` shows hours and minutes. The panel’s [form defaults](field-basics.md) can also omit seconds. Saving an untouched value preserves its stored seconds.
+Omit seconds from entry and write whole minutes. This overrides the panel’s seconds default for the field.
 
 ```rust,standalone_crate {preview="A Deliver after picker holding 06:30 PM, with hour, minute and AM or PM segments and no seconds."}
 # use app::*;
@@ -134,9 +135,9 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.without_seconds)
 
-### `seconds`
+### Visible seconds [#seconds]
 
-`seconds` shows a seconds segment even when panel defaults omit it:
+Show seconds, overriding a panel default that omits them. Seconds appear by default unless the panel opts out.
 
 ```rust,standalone_crate {preview="A Deliver after picker with hour, minute, second and AM or PM segments holding 06:30:00 PM."}
 # use app::*;
@@ -152,25 +153,25 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Bounds
 
+The server checks these limits when saving. Browser controls guide selection within the same limits.
 
+### Earliest time [#min_time]
 
-### `min_time`
-
-`TimePicker::min_time` enforces the earliest time in both the control and server validation. Multiple lower bounds retain the latest. An earlier value produces "The deliver after field must be a time after or equal to 08:00:00."
+Reject a `civil::Time` earlier than the bound. Repeated calls retain the latest minimum.
 
 [`min_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.min_time)
 
-### `max_time`
+### Latest time [#max_time]
 
-`TimePicker::max_time` enforces the latest time. Multiple upper bounds retain the earliest.
+Reject a `civil::Time` later than the bound. Repeated calls retain the earliest maximum.
 
 [`max_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.max_time)
 
-### `minutes_step`
+### Minute increments [#minutes_step]
 
-`TimePicker::minutes_step` accepts steps from 1 to 59 and requires whole-minute times whose minute is a multiple of the step. The list contains permitted times within the bounds. An off-step value produces "The deliver after field's minutes must be a multiple of 30." An invalid step prevents boot.
+Require a minute divisible by a step from 1 to 59. Invalid steps stop boot. The time control lists permitted whole-minute values.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, TimePicker};
 # use crate::models::Order;
@@ -184,9 +185,9 @@ TimePicker::new(Order::deliver_after).minutes_step(15)
 
 [`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.minutes_step)
 
-### `native`
+### Browser-native input [#native]
 
-`native` uses the browser’s time input with the configured bounds. It omits the designed stepped-time list; the server still validates a minute step. Appearance follows the browser and locale.
+Use the browser’s own date or time input. It receives bounds but does not draw the designed calendar options or stepped list; the server still checks rules.
 
 ```rust,standalone_crate {preview="A native Deliver after time input holding 18:30."}
 # use app::*;
@@ -204,7 +205,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Testing
 
-Send an out-of-bounds time through `FormData` and assert its field error. The [form testing guide](../testing/forms.md) explains the helpers.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -231,8 +232,7 @@ async fn couriers_dont_deliver_at_night(app: Application) -> laravel::Result<()>
 
 ## See also
 
-- Reference: [`DateTimePicker` and `DatePicker`](date-time-picker.md), for a time on a day
-- Reference: [`DateRangePicker`](date-range-picker.md)
+- How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`TimePicker` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html)

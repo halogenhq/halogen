@@ -1,19 +1,18 @@
 ---
 title: TextInput
-description: A field for one line of text, a number, a price, an email address, a URL, a phone number or a password.
+description: TextInput edits one line of text, a number, an address or a password.
 type: reference
 related:
+  - forms/form-state
   - forms/field-basics
   - forms/validation
-  - forms/textarea
-  - forms/transforming-values
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: TextInput
 ---
 
-`TextInput` edits a single line of text, a number or a monetary amount.
+`TextInput` edits one line of text, a number, an address or a password.
 
 ## Usage
 
@@ -46,16 +45,12 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The column supplies the label: `Customer::email` becomes **Email**. Saving validates the input on the server and writes it through the model's setter.
+**Binds to:** text, supported integers, `f32`, `f64`, `Decimal`, IP address types and nullable equivalents; `PasswordHash` uses password entry.
 
-**Binds to:** `String`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `f32`, `f64`, `Decimal`, `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `PasswordHash`, and their `Option` equivalents except `Option<PasswordHash>`.
-
-**Compiles only on:** supported text and number columns. Text-specific methods require text; numeric bounds and comparisons require numbers. `revealable` and `current_password` require `password()` first, after which `copyable` is unavailable.
+**Compiles only on:** the input’s supported column type. Text modifiers require `Text`; numeric bounds require `Numeric`. Call `password()` before `revealable` or `current_password`; copying is unavailable on that typestate. The server decodes input before model setters run.
 
 <details>
-<summary>A numeric bound on a text column</summary>
-
-The compiler identifies the unsupported modifier and column type:
+<summary>Compiler rejection</summary>
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -71,41 +66,55 @@ fn main() {
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`email`](#email) | | Asks for an email address and checks it |
-| [`tel`](#tel) | | Asks for a phone number and checks its shape |
-| [`url`](#url) | | Asks for an `http` or `https` URL and checks it |
-| [`password`](#password) | | Hides what's typed and never shows the stored value |
-| [`revealable`](#revealable) | | Adds a button that shows the password |
-| [`current_password`](#current_password) | | Checks the user's current password |
-| [`money`](#money) | ISO 4217 code | Reads and displays money in the request's formatting locale |
-| [`numeric`](#numeric), [`integer`](#integer) | | Asks for a number that a text column keeps as text |
-| [`min_value`](#min_value), [`max_value`](#max_value) | the column's number | Bounds a number |
-| [`step`](#step) | the column's number | Sets what the input's arrows add |
-| [`multiple_of`](#multiple_of) | the column's number | Requires a multiple, and steps by it |
-| [`gt`](#gt), [`gte`](#gte), [`lt`](#lt), [`lte`](#lte) | another number column | Compares with another field's number |
-| [`prefix`](#prefix), [`suffix`](#suffix) | `impl Into<String>` | Text outside the input, such as `$` |
-| [`prefix_icon`](#prefix_icon), [`suffix_icon`](#suffix_icon) | `Icon` | An icon inside the input's box |
-| [`copyable`](#copyable) | | Adds a button that copies the value |
-| [`prefix_action`](#prefix_action), [`suffix_action`](#suffix_action) | a form action type | A server action inside the input's box |
-| [`prefix_client_action`](#prefix_client_action), [`suffix_client_action`](#suffix_client_action) | `ClientAction` | A browser action inside the input's box |
-| [`mask`](#mask) | `Money` or `Pattern` | Shapes the text while it's typed |
-| [`datalist`](#datalist) | values | Suggests values, any other still allowed |
-| [`autocapitalize`](#autocapitalize) | `Autocapitalize` | Tells a phone's keyboard what to capitalize |
-| [`autocomplete`](#autocomplete) | `Autocomplete` | Tells the browser what it may fill in |
-| [`trim`](#trim), [`without_trim`](#without_trim) | | Turns trimming on or off for this field |
-| [`strip_characters`](#strip_characters) | characters | Removes characters before the rules run |
-| [`derive_from`](#derive_from), [`derive_from_template`](#derive_from_template) | columns and a `Derive` or a template | Fills the field from others as the user types |
-| [`default`](#default), [`default_with`](#default_with) | text or a number, or `Fn(&User) -> V` | The value a create page starts with |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Email addresses](#email) | `email` |  | Request email entry and validate its syntax on the server. |
+| [Telephone numbers](#tel) | `tel` |  | Request a telephone keypad and validate number shape. |
+| [Web addresses](#url) | `url` |  | Request URL entry and require an `http` or `https` address on the server. |
+| [Password entry](#password) | `password` |  | Mask entered text and omit the stored value from Edit. |
+| [Password visibility](#revealable) | `revealable` | — | Add a button to show and hide the entered password. |
+| [Current password verification](#current_password) | `current_password` | — | Check nonempty input against the acting user’s hash. |
+| [Locale-aware currency](#money) | `money` | ISO 4217 code | Display a number as currency in the request’s formatting locale and submit the underlying amount. |
+| [Numeric text](#numeric) | `numeric` |  | Request a numeric keyboard and require numeric text. |
+| [Whole numbers](#integer) | `integer` |  | Require integer input and use a default increment of one. |
+| [Minimum value](#min_value) | `min_value` | the column's number | Set an inclusive lower numeric bound, checked by the server as well as the control. |
+| [Maximum value](#max_value) | `max_value` | the column's number | Set an inclusive upper numeric bound, checked by the server as well as the control. |
+| [Movement increment](#step) | `step` | the column's number | Set the amount added by a control movement. |
+| [Required multiples](#multiple_of) | `multiple_of` | the column's number | Require a multiple of the supplied divisor on the server. |
+| [Greater than another field](#gt) | `gt` | another number column | Require a number strictly greater than the referenced numeric field, using typed columns of the same form. |
+| [At least another field](#gte) | `gte` | another number column | Require a number greater than or equal to the referenced numeric field. |
+| [Less than another field](#lt) | `lt` | another number column | Require a number strictly less than the referenced numeric field. |
+| [At most another field](#lte) | `lte` | another number column | Require a number less than or equal to the referenced numeric field. |
+| [Leading text](#prefix) | `prefix` | `impl Into<String>` | Display text before the control without including that text in the submitted value. |
+| [Trailing text](#suffix) | `suffix` | `impl Into<String>` | Display text after the control without including that text in the submitted value. |
+| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Draw an `Icon` before the input value, after any leading text. |
+| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Draw an `Icon` after the input value, before any trailing text. |
+| [Copy button](#copyable) | `copyable` | — | Add a clipboard button for the value. |
+| [Leading server action](#prefix_action) | `prefix_action` | Action type parameter | Place a typed form action inside the box before the input. |
+| [Trailing server action](#suffix_action) | `suffix_action` | Action type parameter | Place a typed form action inside the box after the input. |
+| [Leading browser action](#prefix_client_action) | `prefix_client_action` | `ClientAction` | Place a `ClientAction` inside the box before the input. |
+| [Trailing browser action](#suffix_client_action) | `suffix_client_action` | `ClientAction` | Place a `ClientAction` inside the box after the input, such as regenerating a slug from a name. |
+| [Input masks](#mask) | `mask` | `Money` or `Pattern` | Use `Money` for fixed numeric separators or `Pattern` for text. |
+| [Suggested text](#datalist) | `datalist` | values | Offer text suggestions while accepting values outside the suggestion list. |
+| [Touch-keyboard capitalization](#autocapitalize) | `autocapitalize` | `Autocapitalize` | Request `Autocapitalize::Words`, `Sentences`, `Characters` or `None`. |
+| [Browser autofill](#autocomplete) | `autocomplete` | `Autocomplete` | Identify the value with typed HTML autocomplete tokens. |
+| [Whitespace removal](#trim) | `trim` |  | Remove surrounding whitespace before validation. |
+| [Preserved whitespace](#without_trim) | `without_trim` | — | Keep leading and trailing whitespace for this field, overriding the panel’s trimming default. |
+| [Character removal](#strip_characters) | `strip_characters` | characters | Remove every occurrence of the supplied characters before trimming and validation. |
+| [Derived text](#derive_from) | `derive_from` | columns and a `Derive` or a template | Fill text from another typed column with `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` or `Trim`. |
+| [Text from a template](#derive_from_template) | `derive_from_template` | columns and a `Derive` or a template | Combine typed source columns in a template. |
+| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
 
-`TextInput` also takes every [field option](field-basics.md#options) and, on text columns, the [text rules](validation.md#text-rules).
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Kinds of input
 
-### `email`
+The column selects numeric or text entry. These modifiers refine keyboard behaviour and add validation for particular values.
 
-Requests an email keyboard and validates email syntax on the server. Available on text columns.
+### Email addresses [#email]
+
+Request email entry and validate its syntax on the server. This modifier requires a text column.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -118,9 +127,9 @@ TextInput::new(Customer::email).email().required().unique()
 
 [`email` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.email)
 
-### `tel`
+### Telephone numbers [#tel]
 
-Requests a phone keypad and validates phone-number shape. The server accepts an optional leading `+`, an initial group of one to four digits with optional parentheses, then digits, whitespace, dots, slashes or dashes. For example, `+1 555 010-0199` passes. Available on text columns.
+Request a telephone keypad and validate number shape. The accepted shape permits a leading plus, digit groups, parentheses, spaces, dots, slashes and dashes.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -133,9 +142,9 @@ TextInput::new(Customer::phone).tel().max_length(32)
 
 [`tel` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.tel)
 
-### `url`
+### Web addresses [#url]
 
-Requests URL entry and requires an `http` or `https` URL on the server. Available on text columns.
+Request URL entry and require an `http` or `https` address on the server.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -153,9 +162,9 @@ TextInput::new(SupplierInput::website).url().max_length(255)
 
 [`url` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.url)
 
-### `password`
+### Password entry [#password]
 
-Masks entered text and opens edit forms blank. Leaving it blank preserves the stored password. Passwords are excluded from [drafts](drafts-and-autosave.md) and are never [trimmed](#trim).
+Mask entered text and omit the stored value from Edit. A blank submission preserves the password. Passwords retain whitespace and stay out of drafts.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -175,13 +184,11 @@ TextInput::new(TeamMember::password)
 # ; }
 ```
 
-A `PasswordHash` column automatically uses password entry; its setter hashes the submitted plaintext. The browser receives `new-password` as its autocomplete token unless [`autocomplete`](#autocomplete) overrides it.
-
 [`password` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.password)
 
-### `revealable`
+### Password visibility [#revealable]
 
-Adds a button to show or hide entered password text. Call `password()` first.
+Add a button to show and hide the entered password. Call `password()` first to obtain the required typestate.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An empty Password input with a show-password button, on a new team member form."}
 # use app::*;
@@ -199,9 +206,9 @@ TextInput::new(TeamMember::password).password().revealable()
 
 [`revealable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.revealable)
 
-### `current_password`
+### Current password verification [#current_password]
 
-Checks nonempty input against the acting user's password. It shares the panel password-change budget of five guesses per minute and requests the browser's saved password. A wrong value produces a field error. Add `required` wherever an empty value must fail. Call `password()` first.
+Check nonempty input against the acting user’s hash. The budget is five guesses per minute; add `required` to refuse an empty value. Call `password()` first.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -221,13 +228,11 @@ TextInput::new(Account::current_password).password().current_password()
 
 ## Numbers
 
-Numeric columns receive numeric input automatically. Integer columns require whole numbers and take bounds in their own type. Decimal columns preserve decimal text without a floating-point conversion; their bound and step arguments use `f64`.
+Numeric columns use numeric entry automatically. Integer bounds take the column’s integer type; decimal bounds take `f64`. Decimal values retain decimal text, and large integers can travel as text. Empty numeric values need a requirement or a default when the column is non-nullable.
 
-An empty numeric input has no value. A non-nullable numeric column therefore needs a requirement or [`default`](#default) wherever the form writes it. Integers beyond JavaScript's exact range travel as text; the server accepts either representation.
+### Numeric text [#numeric]
 
-### `numeric`
-
-Requires numeric text on a text column and requests a numeric keyboard. Numeric columns already have this behavior.
+Request a numeric keyboard and require numeric text. A text column keeps text; numeric columns already use numeric entry.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -245,9 +250,9 @@ TextInput::new(ShippingInput::weight_kg).numeric()
 
 [`numeric` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.numeric)
 
-### `integer`
+### Whole numbers [#integer]
 
-Requires whole numbers and sets the default arrow increment to 1. On text columns, the stored value remains text. Use text for identifiers such as postal codes with leading zeros.
+Require integer input and use a default increment of one. A text column still stores text, preserving identifiers with leading zeros.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -265,9 +270,9 @@ TextInput::new(AddressInput::postal_code).integer().length(5)
 
 [`integer` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.integer)
 
-### `min_value`
+### Minimum value [#min_value]
 
-Sets the inclusive lower bound using the column's number type.
+Set an inclusive lower numeric bound, checked by the server as well as the control.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -280,9 +285,9 @@ TextInput::new(Product::stock).min_value(0).suffix("units")
 
 [`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.min_value)
 
-### `max_value`
+### Maximum value [#max_value]
 
-Sets the inclusive upper bound.
+Set an inclusive upper numeric bound, checked by the server as well as the control.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -295,9 +300,9 @@ TextInput::new(Product::price).prefix("$").min_value(0.0).max_value(10_000.0)
 
 [`max_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.max_value)
 
-### `step`
+### Movement increment [#step]
 
-Sets the browser's arrow increment. It does not impose a server constraint; use `multiple_of` for that.
+Set the amount added by a control movement. This is a browser affordance; use a validation rule to require multiples on the server.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -310,9 +315,9 @@ TextInput::new(Product::price).step(0.01)
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.step)
 
-### `multiple_of`
+### Required multiples [#multiple_of]
 
-Requires a multiple of the supplied value on the server. It also sets the arrow increment unless `step` overrides it.
+Require a multiple of the supplied divisor on the server. The browser also uses that increment unless `step` overrides it.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -325,9 +330,9 @@ TextInput::new(Product::stock).min_value(0).multiple_of(6)
 
 [`multiple_of` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.multiple_of)
 
-### `gt`
+### Greater than another field [#gt]
 
-Requires a number strictly greater than another numeric field, identified by its typed column.
+Require a number strictly greater than the referenced numeric field, using typed columns of the same form.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -347,15 +352,15 @@ TextInput::new(SaleInput::regular_price).gt(SaleInput::sale_price)
 
 [`gt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.gt)
 
-### `gte`
+### At least another field [#gte]
 
-Allows a number equal to or greater than the referenced field.
+Require a number greater than or equal to the referenced numeric field.
 
 [`gte` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.gte)
 
-### `lt`
+### Less than another field [#lt]
 
-Requires a number strictly less than the referenced field, such as a sale price below the regular price.
+Require a number strictly less than the referenced numeric field.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -375,17 +380,19 @@ TextInput::new(SaleInput::sale_price).lt(SaleInput::regular_price)
 
 [`lt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.lt)
 
-### `lte`
+### At most another field [#lte]
 
-Allows a number equal to or less than the referenced field.
+Require a number less than or equal to the referenced numeric field.
 
 [`lte` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.lte)
 
 ## Look
 
-### `prefix`
+These options change the control’s presentation. They do not change the value stored by the model.
 
-Places text outside the value, in an add-on before the input.
+### Leading text [#prefix]
+
+Display text before the control without including that text in the submitted value.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Number input with a # add-on before it, holding order 10263."}
 # use app::*;
@@ -398,9 +405,9 @@ TextInput::new(Order::number).prefix("#")
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix)
 
-### `suffix`
+### Trailing text [#suffix]
 
-Places text outside the value, in an add-on after the input.
+Display text after the control without including that text in the submitted value.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Stock input holding 25 with a units add-on after it, for the Aria Wireless Headphones."}
 # use app::*;
@@ -413,9 +420,9 @@ TextInput::new(Product::stock).suffix("units")
 
 [`suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix)
 
-### `prefix_icon`
+### Leading icon [#prefix_icon]
 
-Places an icon inside the input box, before its text and after any prefix add-on.
+Draw an `Icon` before the input value, after any leading text.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="An Email input with an envelope icon before ethan.carter@example.com inside its box."}
 # use app::*;
@@ -429,9 +436,9 @@ TextInput::new(Customer::email).email().prefix_icon(Icon::Mail)
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix_icon)
 
-### `suffix_icon`
+### Trailing icon [#suffix_icon]
 
-Places an icon inside the box, after its text and before any suffix add-on.
+Draw an `Icon` after the input value, before any trailing text.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Country input holding United States with a globe icon at the end of its box."}
 # use app::*;
@@ -445,9 +452,9 @@ TextInput::new(Customer::country).suffix_icon(Icon::Globe)
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix_icon)
 
-### `copyable`
+### Copy button [#copyable]
 
-Adds a clipboard button and confirms a successful copy with a toast. Password inputs cannot use this method and never display a copy button.
+Add a clipboard button for the value. Password typestates do not expose this method.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -462,17 +469,17 @@ TextInput::new(Customer::phone).tel().copyable()
 
 ## Actions in the box
 
-[Form actions](form-actions.md) can accompany the input inside its box. Other field types place actions beside the hint through [`hint_action`](field-basics.md#hint_action). An input action is visible whenever its field is visible.
+Input actions use the containing form’s unsaved values. [Form actions](form-actions.md) explains server authorization and browser-only alternatives.
 
-### `prefix_action`
+### Leading server action [#prefix_action]
 
-Places a typed server form action before the input.
+Place a typed form action inside the box before the input. It changes unsaved state; the resource save persists changes.
 
 [`prefix_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix_action)
 
-### `suffix_action`
+### Trailing server action [#suffix_action]
 
-Places a typed server form action after the input. This action capitalizes the SKU in form state; saving persists the result.
+Place a typed form action inside the box after the input. Its authorization runs before its handler.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -519,15 +526,15 @@ TextInput::new(Product::sku).suffix_action::<NormalizeSku>()
 
 [`suffix_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix_action)
 
-### `prefix_client_action`
+### Leading browser action [#prefix_client_action]
 
-Places a browser-only action before the input.
+Place a `ClientAction` inside the box before the input. Values it sets still pass validation on save.
 
 [`prefix_client_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix_client_action)
 
-### `suffix_client_action`
+### Trailing browser action [#suffix_client_action]
 
-Places a browser-only action after the input. This example regenerates the slug from the product name:
+Place a `ClientAction` inside the box after the input, such as regenerating a slug from a name.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones with a wand button inside its box that fills it from the name."}
 # use app::*;
@@ -547,9 +554,11 @@ TextInput::new(Product::slug).suffix_client_action(
 
 ## Typing
 
-### `money`
+Input affordances help entry; server validation decides whether the value is accepted.
 
-Formats a numeric column as currency in the request's [formatting locale](../panels/time-zones.md#write-numbers-in-the-readers-locale). Pass an ISO 4217 code such as `USD`. A code other than three ASCII letters stops boot. The locale determines currency-symbol placement.
+### Locale-aware currency [#money]
+
+Display a number as currency in the request’s formatting locale and submit the underlying amount. The currency must be three ASCII letters or boot fails. Unparseable input fails validation rather than becoming zero.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Price input showing $249.00 as US dollars for the Aria Wireless Headphones."}
 # use app::*;
@@ -560,13 +569,11 @@ TextInput::new(Product::price).money("USD").min_value(0.0)
 # ; }
 ```
 
-For example, `2.500,50` in Spanish and `2,500.50` in English submit the same amount. Blur applies grouping. Unparseable text reaches validation unchanged and fails rather than becoming zero. Numeric inputs also read locale separators without `money`; this method adds currency presentation. Exports retain numeric values.
-
 [`money` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.money)
 
-### `mask`
+### Input masks [#mask]
 
-Controls entry using a typed mask. Choose `Money` for explicit numeric separators or `Pattern` for a text shape:
+Use `Money` for fixed numeric separators or `Pattern` for text. Pattern slots use `9` for a digit, `a` for a letter and `*` for either; the server requires a complete pattern.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -581,15 +588,11 @@ TextInput::new(Product::price).prefix("$").min_value(0.0).mask(Money {
 # ; }
 ```
 
-`Money { thousands: ',', decimal: '.', precision: 2 }` displays amounts such as `1,250.00`. Its configuration defines grouping, decimal separation and precision. The form keeps the underlying number for validation.
-
-`Pattern::new("99999-9999")` inserts literal characters and accepts a digit at `9`, a letter at `a`, or either at `*`. The server requires the complete pattern. Supplying a mask for the wrong column type fails compilation.
-
 [`mask` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.mask)
 
-### `datalist`
+### Suggested text [#datalist]
 
-Offers suggestions without restricting the user to them. Available on text columns.
+Offer text suggestions while accepting values outside the suggestion list. Use select options when the choice must be restricted.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -602,9 +605,9 @@ TextInput::new(Customer::country).datalist(["United States", "Canada", "Mexico"]
 
 [`datalist` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.datalist)
 
-### `autocapitalize`
+### Touch-keyboard capitalization [#autocapitalize]
 
-Requests touch-keyboard capitalization using `Autocapitalize::Words`, `Sentences`, `Characters` or `None`. Available on text columns.
+Request `Autocapitalize::Words`, `Sentences`, `Characters` or `None`. This guides entry without changing the server’s stored text.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -617,9 +620,9 @@ TextInput::new(Customer::name).autocapitalize(Autocapitalize::Words)
 
 [`autocapitalize` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.autocapitalize)
 
-### `autocomplete`
+### Browser autofill [#autocomplete]
 
-Identifies the value the browser may autofill through typed HTML tokens such as `Autocomplete::Name`, `Email`, `Country` and `Url`. `Autocomplete::Off` requests no autofill.
+Identify the value with typed HTML autocomplete tokens. Password entry defaults to `new-password`; use `Autocomplete::Off` to request no autofill.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -634,11 +637,11 @@ TextInput::new(Customer::country).autocomplete(Autocomplete::CountryName)
 
 ## Cleaning the value
 
-Character removal and trimming precede `dehydrate_state_with` and validation. [Transform values on the way in and out](transforming-values.md) explains the full sequence.
+Cleaning runs before validation. The [value lifecycle](form-state.md) distinguishes cleaning, decoding and persistence.
 
-### `trim`
+### Whitespace removal [#trim]
 
-Removes surrounding whitespace on the server. Whitespace-only text fails `required` and becomes `None` on a nullable column. Trimming follows the panel's [form defaults](field-basics.md#the-panels-form-defaults); this method enables it for one field. Passwords retain their spaces.
+Remove surrounding whitespace before validation. Whitespace-only nullable text becomes `None`; passwords preserve their spaces.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -651,9 +654,9 @@ TextInput::new(Customer::name).trim()
 
 [`trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.trim)
 
-### `without_trim`
+### Preserved whitespace [#without_trim]
 
-Preserves surrounding whitespace on this field.
+Keep leading and trailing whitespace for this field, overriding the panel’s trimming default.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -671,9 +674,9 @@ TextInput::new(GiftInput::engraving).without_trim()
 
 [`without_trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.without_trim)
 
-### `strip_characters`
+### Character removal [#strip_characters]
 
-Removes every occurrence of the supplied characters before trimming. Repeated calls accumulate characters.
+Remove every occurrence of the supplied characters before trimming and validation. Repeated calls add characters to remove.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -688,9 +691,11 @@ TextInput::new(Customer::phone).tel().strip_characters(["(", ")", "-", " "])
 
 ## Filling from other fields
 
-### `derive_from`
+Derivation follows source values until the user edits the destination. The [transformation guide](transforming-values.md) covers save-time behaviour.
 
-Derives text from a source field until the user edits the destination manually. Choose `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` or `Trim`; the source must be text.
+### Derived text [#derive_from]
+
+Fill text from another typed column with `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` or `Trim`. A manual destination edit stops browser derivation.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -701,13 +706,11 @@ TextInput::new(Product::slug).derive_from(Product::name, Derive::Slug).required(
 # ; }
 ```
 
-[Fill a field from others](transforming-values.md#fill-a-field-from-others) explains how the browser and server apply derivations.
-
 [`derive_from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.derive_from)
 
-### `derive_from_template`
+### Text from a template [#derive_from_template]
 
-Combines source fields in a template. Each `{}` consumes the next column; `{{` and `}}` produce literal braces. A mismatch between placeholders and columns stops boot.
+Combine typed source columns in a template. Each `{}` consumes one source; `{{` and `}}` escape braces. Mismatched placeholders stop boot.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -730,9 +733,11 @@ TextInput::new(ListingInput::title)
 
 ## Defaults
 
-### `default`
+Defaults initialize a Create form and supply omitted writable values. They do not replace an existing Edit value.
 
-Supplies the initial create value as text or the column's number type. [Defaults](field-basics.md#defaults) explains when omitted input uses it.
+### Initial value [#default]
+
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -745,9 +750,9 @@ TextInput::new(Customer::country).default("United States")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-Computes the create value from the panel user when the page opens.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -762,7 +767,7 @@ TextInput::new(Order::notes).default_with(|user: &User| format!("Taken by {}", u
 
 ## Testing
 
-Submit values with `FormData`, reload the record and compare the stored text. This test checks that surrounding name whitespace is removed. [Test forms](../testing/forms.md) covers values and errors.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -791,8 +796,7 @@ async fn a_name_is_saved_without_its_spaces(app: Application) -> laravel::Result
 
 ## See also
 
-- Reference: [`Textarea`](textarea.md), for several lines
-- Reference: [Field basics](field-basics.md)
 - How-to: [Validate input](validation.md)
-- How-to: [Transform values on the way in and out](transforming-values.md)
-- [`TextInput` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)
