@@ -6,19 +6,19 @@ related:
   - resources/relation-managers
   - resources/nested-resources
   - pages/schema-pages
-  - panels/layout
+  - testing/resources
 prerequisites:
   - resources
 filament: Record sub-navigation
 ---
 
-Divide a record's work into separate pages with shared sub-navigation.
+Divide a record's work across pages sharing one sub-navigation and the same scoped owner.
 
-Before you start: declare the resource and any [relation managers](relation-managers.md) you want to give a page.
+Define the [resource](index.md) and any [relation managers](relation-managers.md) first. [Authorization](../concepts/authorization.md) explains owner access and per-operation checks.
 
-## List the record's pages
+## Register the destinations
 
-Return pages in display order from `record_sub_navigation`:
+Return sub-navigation in display order:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -105,41 +105,37 @@ impl StockPage {
 # fn main() {}
 ```
 
-Each page shows the **Pages** navigation with the active item marked. Breadcrumbs start with the resource list and record.
+Unavailable items are omitted. Direct requests still authorize and return `403` on denial.
 
-| Item | Destination | Required access |
-|---|---|---|
-| `view()` | View | Resource View ability |
-| `edit()` | Edit | Resource `update` |
-| `page::<P>()` | [Record page](#add-a-record-page) | Resource View ability and the page's policy |
-| `relation::<M>()` | [Relation page](#show-a-manager-on-its-own-page) | Resource View ability and related `view_any` |
-| `resource::<N>()` | [Nested list](nested-resources.md) | Resource View ability and nested `view_any` |
+| Item | Destination and access |
+|---|---|
+| `view()` | View under its view/update policy. |
+| `edit()` | Edit under update. |
+| `page::<P>()` | Record form under owner View and page authorization. |
+| `relation::<M>()` | Related table under owner View and related `view_any`. |
+| `resource::<N>()` | Nested resource list under owner View and nested `view_any`. |
 
-View uses `view` when the resource declares `view = true`, otherwise `update`. Unavailable items are omitted. A direct request still checks authorization and answers `403` when denied.
+## Add a record form [#add-a-record-page]
 
-## Add a record page
+Declare `#[halogen::page(resource = ProductResource, record)]` over an input struct. It inherits the resource's user and navigation context.
 
-Declare `#[halogen::page(resource = ProductResource, record)]` over an input struct, as for a [schema page](../pages/schema-pages.md). The Stock page in the example lives at `/admin/products/aria-headphones/stock`.
+| Function | Responsibility |
+|---|---|
+| `components(Form<Data>)` | Required fields and layout. |
+| `mount(user, record)` | Required initial data. |
+| `submit(user, record, data)` | Optional typed write returning `ActionResult`. |
+| `authorize_submit(user, record)` | Save ability; defaults to resource update. |
+| `title(user, record, data)` | Dynamic heading. |
 
-| Function | Responsibility | Default |
-|---|---|---|
-| `components(form: Form<Data>) -> Form<Data>` | Fields, entries and layout | Required |
-| `mount(user, record) -> laravel::Result<Data>` | Initial data | Required |
-| `submit(user, record, data) -> laravel::Result<ActionResult>` | Save validated input | Read-only form; submit answers `404` |
-| `authorize_submit(user, record)` | Save permission as `bool` or `Access` | Resource `update` |
-| `title(user, record, data) -> String` | Heading | `title` argument or humanized type name |
+Without submit, the form is read-only and submission returns `404`. The macro accepts a policy, slug, title, navigation label/icon and content width. The record is found inside resource and tenant scopes; inaccessible keys return `404`.
 
-The macro accepts `policy`, `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`. Opening requires the resource's View ability or the named policy method. Records are found inside the resource's [scope](scoping.md) and tenant; other keys answer `404`.
+Saves carry record versions, so they can't silently overwrite Edit. Fields can use uploads, related options, dependent options and unique rules. Live callbacks and server form actions fail boot on record pages.
 
-A submit sends the record's [version](stale-saves.md) and uses a transaction when version checking or the panel requires one. It can't silently overwrite a save from Edit.
+Record pages reject separate user, cluster, navigation group/sort/registration settings and page hooks for tables, widgets, actions, subheadings and badges.
 
-File fields, relationship selects, dependent options and unique rules use the resource's option and upload routes. Live server callbacks and server form actions belong on Edit; a record page containing them fails the boot check.
+## Give related records a page [#show-a-manager-on-its-own-page]
 
-Record pages inherit their resource's user and navigation context. They reject `user`, `navigation_group`, `navigation_sort`, `navigation` and `cluster`. They also reject page functions for header actions, widgets, tables, subheadings and navigation badges.
-
-## Show a manager on its own page
-
-Use `relation::<M>()` to give a manager a dedicated table page. A customer's orders live at `/admin/customers/42/orders`:
+Register a manager with `relation::<M>()`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -185,13 +181,13 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The relation's kebab-case name supplies the segment. The manager supplies its label and header, row and toolbar actions. Register a manager as either a relation page or a tab; listing it in both prevents boot.
+The relation's kebab-case name supplies its segment. The manager supplies the table and actions. Writes require owner View plus the related operation ability. Edit-page tabs instead require owner update.
 
-Writes on a relation page require the owner's View ability. Writes in edit-page tabs require the owner's `update`. Both still check the related resource's policy for each operation, including `update` for attach and detach and `delete` for deletion.
+A manager can't be registered both as a tab and a page. Relation-page managers also omit tab-specific `is_visible`.
 
-## Move the list of pages
+## Position shared navigation
 
-Set the panel's `sub_navigation_position` to place navigation at the start, end or top of the content:
+Set its position on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -206,21 +202,15 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-[Clusters](../panels/clusters.md) use the same placement for their member navigation.
+Start, end and top placements also apply to clusters. Breadcrumbs retain resource and record context.
 
-## Troubleshooting
+## Check routes and access
 
-### The panel won't boot after adding a page
+Avoid built-in record segments: `edit`, `actions`, `columns`, `relations` and `discussion`. Boot reports duplicate registrations and route collisions. Test a user missing either owner access or page authorization; seeing the sub-navigation isn't the server check.
 
-Check for duplicate registrations and reserved slugs: `edit`, `actions`, `columns`, `relations` and `discussion`. A relation-page manager must also omit `is_visible`, which controls tabs. The boot report identifies the offending page.
-
-### A page is missing from someone's list
-
-Check the resource's View ability and the page's own authorization with that user.
 
 ## See also
 
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
-- How-to: [Link to a resource's pages](linking.md)
-- Reference: [Routes and query strings](../reference/routes.md)
-- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
+- How-to: [Link to pages and actions](linking.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

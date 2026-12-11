@@ -12,13 +12,13 @@ prerequisites:
 roadmap: [P53]
 ---
 
-Give the shop's team a history of who changed an order, what they changed and when.
+Keep a record of who changed shop data and expose only the history each reader is authorized to see.
 
-Before you start: add a resource [View page](view-page.md) to display its record timeline.
+Read [The life of a write](../concepts/writes.md) before attaching the log. A resource [View page](view-page.md) provides the record timeline.
 
-## Keep the log
+## Define log storage
 
-Run `laravel halogen:install --activity-log` to generate the model, its export from `crate::models` and the `activity_log` migration:
+`halogen:install --activity-log` generates the model and migration. Its storage attribute checks required columns and the optional user key at compilation:
 
 ```rust,standalone_crate {title="src/models/activity_entry.rs"}
 # use app::*;
@@ -48,25 +48,11 @@ pub struct ActivityEntry {
 # fn main() {}
 ```
 
-`#[halogen::activity_log(user = User)]` implements `halogen::activity_log::ActivityLogStore` using your model's typed queries. Each row stores one event:
+Entries store actor, panel, resource slug, primary key, event, bulk batch, tenant, changes and event time. The migration indexes record timelines, actors and batches. A deleted actor can leave a null user reference.
 
-| Column | Purpose |
-|---|---|
-| `id` | ULID used to order entries |
-| `user_id` | Actor's key; null after the account is deleted |
-| `panel` | Panel path |
-| `resource`, `record_key` | Resource slug and primary key as text, when the event concerns a record |
-| `event` | Write kind, action name or security event name |
-| `batch` | Identifier shared by entries from one bulk run |
-| `tenant` | Tenant key as text, when the write runs under a tenant |
-| `changes` | Field names and values before and after the write |
-| `created_at` | Event time |
+## Register storage and access
 
-The migration indexes record timelines, actor history and bulk batches. The macro reports missing columns and a `user_id` that isn't an `Option` of the user's key type at compile time.
-
-## Turn it on
-
-Register the store with `Panel::activity_log::<ActivityEntry>()`. Add `activity_log_page` to expose a panel-wide history to a policy ability, and `activity_log_retention` to limit storage:
+Enable the store, an optional Activity page and retention:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -97,43 +83,19 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-This example declares an admin-only ability beside the panel. You can place it in your application's `AdminPolicy` instead.
+Page and retention configuration require a store. Call `activity_log` first; the doctor reports a missing table. Distinct panel paths can share storage because reads select the panel path.
 
-Call `activity_log` before the page or retention methods; either method without a store fails the boot check. Panels with distinct paths can share the model because queries select entries by panel path. [`halogen:doctor`](../deployment/doctor.md) reports a missing log table.
+## Understand recorded events
 
-## Know what's recorded
+Creates, changed updates and deletes record their write kind. Actions record their action ID; bulk actions create one entry per reached record with a shared batch. Unchanged updates add no entry. Form-column changes redact secret and nonserialized values.
 
-The log listens to the panel's [write events](../concepts/writes.md):
+Write entries participate in the resource transaction. A rollback removes both data and log work. Without a resource transaction, logging follows the write at event dispatch. Security events with an actor include login, logout, password reset, authorization denial, export download and import start; failed logins without an actor belong to the security log.
 
-- Creates, updates and deletes record `created`, `updated` and `deleted` entries.
-- Record actions use the action's name.
-- Bulk actions create one entry per record reached, sharing a batch. Shipping 20 orders produces 20 entries labelled **Mark as shipped on 20 records**.
+`without_activity_log` excludes the resource's writes, exports, imports and timeline. Application writes outside panel routes don't emit panel events automatically.
 
-Entries contain changes to form columns. Secret values are stored as `[redacted]` for `PasswordHash`, `Encrypted` and non-serialized columns. An update with no changes creates no entry.
+## Authorize record history
 
-Write entries participate in the write's transaction. A rollback removes both the record change and its history. Without a resource transaction, the log entry is written when the event dispatches after the record write.
-
-The log also records [security events](../concepts/security.md) that have an actor:
-
-| Event | Details |
-|---|---|
-| `logged_in`, `password_reset` | Request IP address |
-| `logged_out` | No extra details |
-| `authorization_denied` | Request method and path |
-| `export_downloaded` | Downloaded file |
-| `import_started` | Row count |
-
-These entries have no record key. A failed login has no actor and remains in the security event log rather than the activity log.
-
-Set `without_activity_log` in `#[halogen::resource(..)]` to exclude a resource's writes, exports and imports and remove its timeline.
-
-## Read a record's timeline
-
-The View page's **Activity** section lists entries newest first with the actor's avatar, name and event. Relative times show an exact time in the panel's time zone on hover. Changes use the form's field labels and value formatters; secrets show **changed**, and long or rich text folds behind **Show the change**.
-
-The section fetches its first 20 entries when it scrolls into view and loads further pages as the user scrolls. A user who doesn't reach the section triggers no timeline query.
-
-The resource policy's `view_activity` controls access and defaults to `view`. To restrict the timeline to admins, add this method beside the policy's other abilities:
+A timeline loads its first 20 entries when visible and more on scroll. The resource's optional `view_activity` ability controls access, defaulting to view:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -153,21 +115,13 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Each read narrows changes to the form fields visible to that reader. Fields hidden by [`visible_for`](../forms/field-authorization.md) or operation settings contribute no values, including values recorded before a policy restriction. The timeline links to the Activity page filtered by the record when the reader can open that page.
+Changes are projected through fields visible to the reader, including restrictions applied after an entry was stored. Hidden fields contribute no historical values. Secret changes display **changed**, and long content can fold behind **Show the change**.
 
-## List the whole log
+## Expose the Activity page
 
-`activity_log_page(ActivityPolicy::view_activity)` adds `{panel}/activity` and an **Activity** navigation item for allowed users. The table shows time, actor, event, resource and record, newest first. Rows expand to their authorized field changes and link to a record's View page when available.
+The page's ability controls its navigation item and route. Resource entries also require list access, record view and scope. Filters offer actors, resources, events and dates; record-key search uses the primary key. Default pages contain 25 entries, with 50 and 100 available and no total count.
 
-Filter by several actors, resources or events, or by a date range. **Search by record key** finds entries for a primary key. Pages show 25 entries by default, with 50 and 100 as alternatives. There is no total count; a full page offers the next page.
-
-The page checks `view_any` for resources, then record `view` access and [query scope](scoping.md). It omits entries for existing records the viewer can't reach. Resource and action filter options follow resource access. Entries without a record, such as logins, are available to everyone allowed onto the Activity page, so restrict that ability to users permitted to read those details.
-
-To fill a page, the source reads chunks of 100 entries and checks record access. Deep pages also scan preceding entries; page numbers don't provide a constant-cost database offset. Deleted records have no View link and use the tenant rule below.
-
-## Place the Activity page's item
-
-The Activity item appears first in the sidebar without a group. Use `NavigationItem::activity()` with `Panel::navigation_item` to give it a group and sort position:
+Place the Activity navigation item explicitly when needed:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::{NavigationItem, Panel};
@@ -182,13 +136,11 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-The supplied item replaces the default item. For navigation built with `navigation_with`, include it in a group's items. The page's ability still determines who sees it.
+Reads scan chunks and apply record checks. Deep pages can scan preceding entries, so page number isn't a constant-cost offset. Non-record security entries are visible to anyone allowed onto Activity; restrict that ability accordingly.
 
-## Record writes made outside the panel
+## Record background work
 
-Jobs, console commands and other routes don't dispatch the panel's write events automatically. Use the model's `ActivityLogStore::record` when their work belongs in the history.
-
-A job dispatched by a resource's `after_save` inherits the request's hidden actor and panel context. This job records a product-indexing request:
+Use `ActivityLogStore::record` for work outside panel writes:
 
 ```rust,standalone_crate {title="src/jobs/request_product_index.rs"}
 # use app::*;
@@ -224,19 +176,11 @@ impl RequestProductIndex {
 # fn main() {}
 ```
 
-An event name that matches no resource action becomes a readable label: `index_requested` displays **Index requested**. For a tenant-aware job, also fill `tenant` with the tenant key from its inherited context.
+Dispatched jobs inherit hidden actor/panel context. Supply the tenant key too when the event belongs to a tenant. Existing records are checked through current scope and policy; deleted-record history relies on its stored tenant key for isolation.
 
-## Keep the log under tenants
+## Prune and verify history
 
-In a panel with [tenants](../tenancy/index.md), automatic entries store the current tenant key as text. Jobs dispatched by the request inherit that context.
-
-Existing records are checked through their policy and tenant query scope. Once a record is deleted, its entries can only be associated with a tenant through the stored key. An Activity page under a tenant therefore shows deleted-record entries only for that tenant. A panel without tenancy applies no tenant restriction to those entries.
-
-## Prune old entries
-
-Entries remain indefinitely unless you set `activity_log_retention`. Retention must be positive; any other span panics when the panel is built. Calendar spans count back from the prune time, so `1.year()` uses a calendar year.
-
-Schedule `halogen:prune` in your application:
+Without retention, entries remain indefinitely. A positive retention span limits them; invalid spans panic. Schedule pruning:
 
 ```rust,standalone_crate {title="src/schedule.rs"}
 use laravel::schedule::{self, Schedule};
@@ -248,11 +192,7 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
-The command reports deleted entries alongside its upload cleanup. If activity pruning fails, it reports the error, continues file cleanup and returns a failure.
-
-## Test it
-
-Use `assert_activity_logged::<R>` to find an entry by the record's primary key and inspect its event, actor and changes:
+Pruning failures are reported while file cleanup continues, and the command returns failure. Assert stored event, actor and changes with the test kit:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -282,13 +222,11 @@ async fn a_new_country_is_in_the_orders_history(app: Application) -> laravel::Re
 }
 ```
 
-The closure receives `LoggedActivity`, including `event`, `actor`, `batch`, `tenant`, `changed(field)` and `change(field)`. Action events can be matched with `ActivityEvent::action::<MarkAsShipped>()`. Use `assert_activity_not_logged::<R>(&key)` to assert that no entry exists.
+These assertions inspect stored changes before reader projection. Test timeline and Activity access separately so the log's existence doesn't imply unauthorized visibility.
 
-Assertions inspect stored changes before a reader's field projection. A failure lists the record's entries. [Test events, notifications and realtime](../testing/events-and-notifications.md) covers timelines, the Activity page and retention.
 
 ## See also
 
-- Concept: [The life of a write](../concepts/writes.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
-- Production: [Security](../concepts/security.md)
 - Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

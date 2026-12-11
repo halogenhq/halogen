@@ -4,21 +4,21 @@ description: Display a record with an infolist or read-only form, separate view 
 type: how-to
 related:
   - infolists
-  - infolists/text-entry
   - resources/record-pages
-  - actions/placing-actions
+  - resources/authorization
+  - testing/resources
 prerequisites:
   - resources
 filament: ViewRecord
 ---
 
-Give the team a read-only record page using the resource's form or a dedicated infolist.
+Give readers a record page with an infolist or a read-only rendering of the resource form.
 
-Before you start: [Create a resource](create-a-resource.md).
+Start with a [registered resource](create-a-resource.md). [Authorization](../concepts/authorization.md) explains the distinction between seeing a record and changing it.
 
-## Lay the page out with an infolist
+## Build a read-only summary
 
-Declare `infolist` to organize a record with [entries](../infolists/index.md). This order summary shows the information the team needs while packing:
+Declare an infolist when the read page needs a different structure from Edit:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."}
 # use app::*;
@@ -73,19 +73,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The page receives the attributes its entries require. Entry visibility checks withhold both the entry and its value from excluded users or records. Layout components arrange entries into cards and columns.
+Only attributes needed by the entries reach the page. Visibility checks withhold both inaccessible entries and their values. Layout components arrange the summary into sections and columns.
 
-## Open the View page
+The View route is `/admin/orders/10263`. Without an infolist, the form displays values under labels: choices use labels, empty values use a dash and rich content renders as content. Hints, placeholders and editing toolbars are omitted. Complex fields can retain read-only controls.
 
-A resource's View URL is `/admin/orders/10263`. Its heading includes the record title and its breadcrumbs lead to the list.
+## Separate reading from editing
 
-Without an infolist, the page displays form values under their labels. Choices use option labels, colors use swatches, and empty values use a dash. Markdown and rich content render as content. Hints, placeholders and editing toolbars are omitted.
-
-Uploads, repeaters, builders, sliders, JSON rich editors and fields with affix actions retain read-only controls. The form keeps its width and card layout. A list row opens Edit for a user who can update the record, otherwise View when permitted.
-
-## Let people view what they can't edit
-
-Add a `view` policy method when readers and editors differ:
+Provide a policy view ability:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -123,7 +117,7 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Set `view = true` to use it:
+Then opt into it on the resource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."}
 # use app::*;
@@ -161,13 +155,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Otherwise `update` guards View. With `view = true`, omitting the policy's `view` method fails compilation. `make:halogen-resource --view` adds it to a policy the generator creates.
+Without `view = true`, View follows `update`. With it, a missing policy method fails compilation. The generator's `--view` flag adds the method when generating a policy. A list row opens Edit when permitted, otherwise View when permitted.
 
-In the example, staff can read shipped orders without getting an **Edit** action.
+## Place record operations in the header
 
-## Change the header's actions
-
-View defaults to **Edit**, subject to authorization. Replace the header with `view_header_actions`:
+View defaults to **Edit**, subject to authorization. A custom header replaces that default:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."}
 # use app::*;
@@ -207,11 +199,11 @@ fn packing_slip() -> UrlAction<Order> {
 # fn main() {}
 ```
 
-Record actions use their own authorization. The primary action appears filled at the end of the header; other actions are outlined. [Link out with an action](../actions/url-actions.md) describes URL actions, and [Place actions on pages](../actions/placing-actions.md) covers placement.
+Each action checks its own authorization. Navigation actions can link elsewhere; server actions perform their normal record checks. The [action placement guide](../actions/placing-actions.md) covers header presentation.
 
-## Open a record in a modal instead
+## Read without leaving the list
 
-Use `ViewAction::in_modal()` to read a record without leaving the list:
+Configure `ViewAction::in_modal()`:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -248,17 +240,17 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-The modal uses the same View authorization and infolist or read-only form.
+The modal retains the same policy and infolist or read-only form. It changes presentation rather than access.
 
-## Show more below the record
+## Add related information
 
-The View page's [relation managers](relation-managers.md) are read-only, retaining row **View** actions and omitting header and toolbar actions. [Widgets](widgets.md) can appear above or below the record with `WidgetPage::View`.
+View relation managers are read-only, keeping row **View** actions and omitting write-oriented headers and toolbars. Add widgets with `WidgetPage::View` for summaries. Use [record pages](record-pages.md) for substantial related tasks sharing sub-navigation.
 
-Use [record pages](record-pages.md) to divide longer content into pages sharing the record's sub-navigation.
+Test a reader who can't update the record as well as an editor. Assert that hidden entry values don't appear in page props.
+
 
 ## See also
 
-- Reference: [`TextEntry`](../infolists/text-entry.md)
-- Reference: [`RepeatableEntry`](../infolists/repeatable-entry.md)
-- Concept: [Authorization](../concepts/authorization.md)
+- Reference: [TextEntry](../infolists/text-entry.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

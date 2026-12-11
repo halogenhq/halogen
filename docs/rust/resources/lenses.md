@@ -1,5 +1,5 @@
 ---
-title: Offer other views of a resource
+title: Offer another view of a resource
 description: Declare a separate table and query for a resource, with its own URL inside the resource’s policy and scope.
 type: how-to
 related:
@@ -12,16 +12,17 @@ prerequisites:
 roadmap: [P49]
 ---
 
-Give the team a dedicated low-stock table alongside the products list.
+Offer a dedicated table for a task that needs different columns and query behaviour from the resource's main list.
 
-Before you start: configure the resource's [List page](list-page.md).
+Configure the [List page](list-page.md) first. [Resources](index.md) explains the record workflow shared by both views.
 
-## Add a lens
+## Declare the alternate table
 
-Declare its table with `Lens` and its query with a method marked by the lens name:
+Give the lens its own table and named query:
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 use halogen::Lens;
+use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 use laravel::db::Builder;
 
@@ -35,7 +36,7 @@ use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
 impl ProductResource {
     fn lenses() -> Vec<Lens<Product>> {
         vec![
-            Lens::new("low_stock")
+            Lens::new("low-stock")
                 .table(|table: Table<Product>| {
                     table
                         .columns((
@@ -45,45 +46,53 @@ impl ProductResource {
                         ))
                         .default_sort(Product::stock, SortDirection::Asc)
                 })
-                .query("low_stock"),
+                .query("low-stock"),
         ]
     }
 
     /// The active products below 10 units, the next to restock.
-    #[lens("low_stock")]
+    #[lens("low-stock")]
     fn low_stock(query: Builder<Product>, _user: &User) -> Builder<Product> {
         query
             .filter(Product::status.eq(ProductStatus::Active))
             .filter(Product::stock.lt(10))
     }
 
-    // form, table ...
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((TextInput::new(Product::name).required(),))
+    }
+
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((TextColumn::new(Product::name).searchable(),))
+    }
 }
 ```
 
-The example serves `/admin/products/lenses/low_stock`. Its URL carries sorting, search, filters and pagination, constrained by the lens's table.
+The low-stock view opens at `/admin/products/lenses/low-stock`. Its URL carries its table's search, sort, filters and pagination. IDs use the contract's kebab-case naming rule; use the same identifier in declaration and query marker.
 
-## Choose a lens, a tab or a saved view
+## Choose the right kind of view
 
-| View | Columns | Query | Defined by |
-|---|---|---|---|
-| [Tab](../tables/tabs.md) | Resource table | An additional condition | You, in Rust |
-| [Saved view](../tables/saved-views.md) | Resource table, arranged by the user | Search, filters, sort and groups | The user |
-| Lens | Its own table | A dedicated query within the resource | You, in Rust |
+| View | Table | Query owner |
+|---|---|---|
+| Tab | Main resource table | Application-defined additional condition. |
+| Saved view | Main table, arranged by the user | User-selected search, filters, sort and grouping. |
+| Lens | Dedicated table | Application-defined resource view. |
 
-Use a lens when the task needs different columns, filters or actions. Use a tab for a condition on the existing table.
+Choose a lens for a separate task with different columns, filters or actions. A tab is sufficient when only the condition differs. A saved view lets users keep and share their own arrangements.
 
-## What a lens keeps from its resource
+## Preserve resource access
 
-`view_any` authorizes the lens. The query starts inside the resource's [scope](scoping.md) and the request's tenant; it can't widen either boundary. Rows retain their policy checks and links to the record's pages.
+The lens requires `view_any`. Its query begins inside the resource and tenant scopes and can't widen either boundary. Record links and actions retain their policy checks. Another table layout doesn't create another access rule.
 
-## Read a lens from an agent or a script
+## Read the same view from clients
 
-Choose the lens by name through `read` in [MCP tools](../testing/mcp.md) or [HTTP API](../integrations/http-api.md) list requests. Both return the named view under the same policy.
+MCP and HTTP API list requests can choose the declared lens. They return that view under the same access boundary. [HTTP API integration](../integrations/http-api.md) describes resource exposure, and [MCP tests](../testing/mcp.md) covers client requests.
+
+Test the alternate view with accessible and excluded records. A correct low-stock condition doesn't replace the resource scope; both need to hold.
+
 
 ## See also
 
-- How-to: [Add tabs to a list](../tables/tabs.md)
 - How-to: [Save and share views](../tables/saved-views.md)
-- How-to: [Customize the List page](list-page.md)
-- Reference: [MCP tools](../testing/mcp.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

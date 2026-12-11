@@ -1,10 +1,10 @@
 ---
-title: Create a resource
+title: Define and register a resource
 description: Generate a model’s resource, inspect its components and policy, and run the generated tests.
 type: how-to
 related:
+  - resources/definition
   - resources/authorization
-  - reference/commands
   - testing/smoke-tests
   - extending/generators
 prerequisites:
@@ -13,17 +13,17 @@ filament: make:filament-resource
 roadmap: [P41]
 ---
 
-Generate a resource's form, table and policy from a model, then register it with your panel.
+Generate and register a resource so the team can list, create, read and edit your model's records.
 
-Before you start: complete [Installation](../getting-started/installation.md) and declare the model with `#[model]` in your application crate.
+Before you start, complete [installation](../getting-started/installation.md) and define a Laravel for Rust `#[model]`. [Resources](index.md) explains the workflow the declaration supplies.
 
-## Generate the resource
+## Generate the files
 
 ```shell
 laravel make:halogen-resource Customer --generate
 ```
 
-The generator reports the files it writes:
+The command reports its output paths:
 
 ```text
 Created src/admin/resources/customers.rs.
@@ -32,17 +32,15 @@ Created src/admin/relation_managers/orders.rs.
 Created tests/customers_resource.rs, whose first run writes the schema's snapshot for you to review and commit.
 ```
 
-It follows `mod` declarations and public re-exports from `src/lib.rs` to find `Customer`, creates and exports a policy if one doesn't exist, and writes and registers the resource. The model file stays as it is: the resource binds to the columns that `#[model]` declares.
-
-With `--generate`, it also creates resource tests and managers for has-many and many-to-many relations to application models. Written files are formatted using your rustfmt configuration.
+It traverses modules and public re-exports from `src/lib.rs`, exports the resource and registers it when it can locate the panel chain. An absent policy is generated too. `--generate` also writes resource tests and managers for supported application-model relations. Files follow your rustfmt configuration.
 
 :::warning
-A generated policy allows every panel user to list, create, edit and delete records. Restrict it before deployment using [Authorize a resource](authorization.md).
+Generated policies allow panel users to list, create, update and delete records. Restrict those abilities before deploying.
 :::
 
-## Read what it wrote
+## Review the declaration [#read-what-it-wrote]
 
-`--generate` derives components from Rust types and database metadata. Length limits become `max_length` rules; unique indexes become `unique` rules. A generated customer resource has this shape:
+Inspect generated fields and validation rather than treating database metadata as the business rules:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 use halogen::form::{Form, TextInput};
@@ -91,29 +89,25 @@ impl CustomerResource {
 }
 ```
 
-Fields are required for columns that are neither optional nor defaulted. Managed keys and timestamps appear in the table without editable fields. The generator chooses the record title from text columns named `name`, `title`, `label`, `email` or `slug`, in that order, then falls back to the first text column.
+Nonoptional columns without defaults become required fields. Managed keys and timestamps aren't writable. Database lengths and unique indexes supply rules. The record title prefers `name`, `title`, `label`, `email`, then `slug`, before the first text column.
 
-| Model column | Form field | Table column | Filter |
-|---|---|---|---|
-| `String` | `TextInput`, with `email()` for a column named `email`; a `Textarea` for long text, which the table leaves out | `TextColumn`, sortable and searchable | |
-| `bool` that isn't an `Option` | `Toggle` | `IconColumn::new(..).boolean()` | `TernaryFilter` |
-| `Timestamp` or `civil::Date` | `DateTimePicker` | `TextColumn` with `date_time()` or `date()`, sortable | |
-| `civil::Time` | `TimePicker` | `TextColumn`, sortable | |
-| `i16`, `i32`, `i64` | `TextInput` for a number | `TextColumn` with `numeric(0)`, sortable | |
-| `f32`, `f64` | `TextInput` for a number | `TextColumn` with `numeric(2)`, sortable | |
-| `Json<Vec<String>>`, `Vec<String>` | `TagsInput` | `TextColumn` with `badge()` | |
-| `Json<Vec<E>>` of an enum that derives `HasOptions` | `CheckboxList` of its options, or a multiple `Select` past a handful | | |
-| `Json<Value>` of the rich editor | `RichEditor` | | |
-| `Json<BTreeMap<String, String>>` | `KeyValue` | | |
-| An enum of your crate, such as `OrderStatus` | `Select` of its variants, with `enum_options()` when it derives `HasOptions` | `TextColumn` with `badge()` and the variants' labels, sortable | `SelectFilter` |
-| The key of a `#[belongs_to]` relation, such as `customer_id` | `Select::relationship`, labelled by the related model's text column | | `SelectFilter::relationship` |
-| `PasswordHash` | `TextInput` with `password().revealable()`, required on create | | |
+| Model data | Generated form | Generated list |
+|---|---|---|
+| Text | Text input, email input or textarea for long text | Searchable text; long text omitted. |
+| Boolean | Toggle | Boolean icon and ternary filter. |
+| Date/time | Date-time or time picker | Formatted sortable text. |
+| Integer or float | Numeric text input | Numeric sortable text. |
+| String list | Tags input | Badges. |
+| Enum | Select | Labelled badges and select filter. |
+| Belongs-to key | Relationship select | Relationship filter. |
+| Password hash | Password input, required on Create | Omitted. |
+| Supported JSON | Checkbox list, rich editor or key-value field | Depends on its contents. |
 
-Unsupported types, including `Decimal`, are reported for you to configure. For a price, use `TextInput::new(Product::price)` and `TextColumn::new(Product::price).money("USD")`. Without `--generate`, both builders start empty.
+Unsupported data types are reported. Configure `Decimal` prices with compatible fields and money columns yourself. Without `--generate`, form and table builders start empty.
 
-## Register it with the panel
+## Register and open the resource
 
-The generator adds the resource to the panel chain when it can locate it. Otherwise, add the reported registration yourself:
+If registration wasn't inserted, add it to the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -129,78 +123,75 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Open `/admin/customers` to use the list and record pages. The panel builds resource schemas at registration and reports configuration problems together. [Boot checks and errors](../reference/boot-errors.md) explains failures such as duplicate slugs.
+Open `/admin/customers`. Registration collects schema problems for the boot report, including invalid or colliding slugs. The [definition reference](definition.md) lists arguments and defaults.
 
-## Generate a simple resource
+## Choose generation scope
+
+Generate short modal forms with `--simple`:
 
 ```shell
 laravel make:halogen-resource Category --simple
 ```
 
-A [simple resource](simple-resources.md) creates and edits through list modals. Use it for short forms.
-
-## Generate every resource at once
+Generate resources for all models lacking one:
 
 ```shell
 laravel make:halogen-resource --all --generate
 ```
 
-`--all` processes models without resources and reports skipped models with their reasons. This includes slugs that collide with [the panel's own paths](labels-and-urls.md#avoid-the-panels-own-paths). Generation, View, simple-resource and overwrite options apply to each model. Don't combine `--all` with a model name, `--path` or `--record-title-attribute`.
+`--all` reports skipped models and route collisions. It can't accompany a model argument, `--path` or `--record-title-attribute`.
 
-## Choose the options
-
-| Flag | Does |
+| Flag | Purpose |
 |---|---|
-| `--generate`, `-G` | Fills the form, table, filters and relation managers in from the model and the database, and writes the tests |
-| `--record-title-attribute email` | The column that names each record, in place of the one the command picks |
-| `--view` | Authorizes the View page with the policy's own `view` method rather than `update` ([Add a View page](view-page.md)) |
-| `--simple` | Writes a simple resource |
-| `--all` | Writes a resource for every model that has none |
-| `--model Customer` | Names the model, as the argument does; the two must agree |
-| `--path src/domain/customer.rs` | Reads the model from a file that your crate's modules don't lead to |
-| `--force`, `-F` | Overwrites the resource, its tests and its relation managers, which it otherwise leaves alone |
+| `--generate`, `-G` | Populate components and write tests. |
+| `--record-title-attribute email` | Select the title column. |
+| `--view` | Add a separate view policy ability. |
+| `--simple` | Create and edit in list modals. |
+| `--model Customer` | Name the model; must agree with a positional name. |
+| `--path src/domain/customer.rs` | Resolve an otherwise unreachable model file. |
+| `--force`, `-F` | Replace generated files. |
 
-Without a model argument, `--model` or `--all`, the command prompts for a model. If both model forms are supplied, they must agree.
+Without a model or `--all`, the command prompts for a model.
 
-## Run the generated tests
+## Review generated checks
 
-The generated test file contains a resource smoke test and a user-visible schema snapshot. The smoke test uses model and user factories. The snapshot's first run writes `tests/snapshots/customers.user.json`; review it before committing.
+The smoke test uses factories to exercise allowed and denied users. The schema snapshot's first run writes a file to review:
 
 ```shell
 cargo test --test customers_resource
 ```
 
-A missing factory produces a generator warning. [Smoke-test every resource](../testing/smoke-tests.md) covers factory setup and users whose abilities are denied.
+A missing factory produces a warning. [Smoke-test every resource](../testing/smoke-tests.md) explains fixture setup.
 
 ## Troubleshooting
 
-### The command finds no model
+### Unreachable model
 
 ```text
 There's no `#[model] struct Customer` in the modules of src/lib.rs. Pass its file with --path.
 ```
 
-Pass `--path src/domain/customer.rs` when module traversal can't reach the model, including modules included through `#[path]`.
+Supply `--path` when module traversal can't reach the model.
 
-### The command refuses to write the resource
+### Existing output
 
 ```text
 src/admin/resources/customers.rs already exists. Pass --force to overwrite it.
 ```
 
-An output resource or generated test already exists. Use `--force` if you intend to replace it.
+Use `--force` only when replacing the reported files is intended.
 
-### A column has no field
+### Unsupported column
 
 ```text
 No form field for `price`: Halogen can't edit its type yet, so add one by hand if you need it.
 ```
 
-Configure that column manually using components compatible with its Rust type.
+Choose components that accept the model's column type.
+
 
 ## See also
 
 - Reference: [Console commands](../reference/commands.md)
-- How-to: [Customize the generators](../extending/generators.md)
-- Concept: [What the compiler and the boot check catch](../concepts/type-safety.md)
-- Tutorial: [Manage products](../tutorial/products.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

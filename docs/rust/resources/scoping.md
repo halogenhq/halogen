@@ -4,21 +4,21 @@ description: Restrict resource reads and writes with a query scope, and reuse it
 type: how-to
 related:
   - resources/authorization
+  - resources/widgets
   - tenancy
-  - tables/query-filter
   - testing/authorization
 prerequisites:
   - concepts/authorization
 filament: getEloquentQuery
 ---
 
-Limit every resource operation to the records the user is allowed to reach.
+Restrict the records available to resource operations with a query hook. A scope establishes the boundary inside which policies authorize individual operations.
 
-Before you start: [Authorize a resource](authorization.md) covers operation-level checks. A scope determines which records are available for those checks.
+Read [Authorization](../concepts/authorization.md) and [authorize the resource](authorization.md) before adding per-user record restrictions.
 
-## Narrow the resource's query
+## Narrow the base query
 
-Return a narrowed builder from `query`. Shop's staff can work with active and draft products while archived products remain accessible to admins:
+Return a builder without executing it. This catalog scope hides archived products from staff:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -52,21 +52,17 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The hook constructs a query without executing it, so it is synchronous. An archived product disappears from the staff list and answers `404` at its record URLs.
+The hook is synchronous. An excluded product disappears from List and returns `404` at its record URLs. A tenant panel supplies a query already narrowed to the tenant; the hook adds conditions within that boundary.
 
-## Know where the scope holds
+## Keep all entry points consistent
 
-Resource reads share this boundary: lists, searches, filters, tabs, groups, counts, matching selections, record pages and [nested parents](nested-resources.md). Writes find their records inside it too, including actions, bulk actions, [editable cells](../tables/editable-cells.md), import updates and exports. [Global search](global-search.md) searches the same records.
+The resource uses the scope for lists, searches, filters, tabs, groups, counts, matching selections and record lookups. Writes find records through it too: actions, bulk operations, editable cells, import updates and exports.
 
-Relationships use the related model's resource scope. It limits select and filter options, manager rows and attach pickers, relationship entries, and import lookups. A submitted relationship value outside that scope fails validation. Widgets apply the boundary through `Context::scope`.
+Related resources supply the scope for relationship options, manager rows, attach pickers and related entries. Submitting an inaccessible relationship value fails validation. Widgets apply scopes explicitly through `Context::scope`.
 
-## Scope by tenant first
+## Reuse the scope in application queries [#reuse-the-scope-in-your-own-code]
 
-A panel with [tenants](../tenancy/index.md) supplies a query already restricted to the request's tenant. Your hook adds conditions inside that boundary.
-
-## Reuse the scope in your own code
-
-Model queries don't inherit a resource's scope. `Product::find` and `Product::query()` can reach rows outside it. Use `ProductResource::scoped_query(&user)?` for a query that includes tenant ownership, the resource's hook and exclusion of trashed records:
+`Model::query()` doesn't inherit the resource boundary. Start custom counts from the resource helper:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -83,25 +79,21 @@ pub async fn running_out(user: &User) -> laravel::Result<u64> {
 # fn main() {}
 ```
 
-Calling a public `ProductResource::query(Product::query(), &user)` applies only that hook. It doesn't add tenant ownership or trash handling. In a tenant panel, `scoped_query` fails when no tenant has been identified, such as in a console command without tenant context.
+`scoped_query` includes tenant ownership, the query hook and trash exclusion. Calling the hook directly applies only the hook. In a tenant panel, the helper fails without identified tenant context; jobs and commands must establish the intended tenant.
 
-## Offer a narrower view as a filter
+## Distinguish filters from access
 
-Use a [`QueryFilter`](../tables/query-filter.md), tab or saved view for a condition the user can clear. Those conditions narrow the list inside the scope; they don't change the access boundary.
+Tabs, saved views and query filters are user-selectable restrictions inside the scope. Use them for views a user can clear. Use a scope for records they must never reach.
 
-## Troubleshooting
+A summary matching List also needs its selected filters and search; scope alone represents access, not the current table view. [Resource widgets](widgets.md) exposes table state for that purpose.
 
-### A record vanished for one user only
+## Verify isolation
 
-Check the conditions `query` adds for that user's role. A record outside them also answers `404` on its pages.
+Test an accessible key and a key outside the boundary through reads and writes. A record missing for only one persona often reflects its query hook; a mismatched count often comes from a raw model query.
 
-### A count disagrees with the list
-
-Build the count from `scoped_query(&user)?` and apply any table filters the count should follow.
 
 ## See also
 
-- Concept: [Authorization](../concepts/authorization.md)
-- How-to: [Add widgets to a resource's pages](widgets.md)
-- How-to: [Set labels, URLs and navigation](labels-and-urls.md#show-a-badge-on-the-item)
-- Testing: [Test tenant isolation](../testing/tenancy.md)
+- Testing: [Test authorization](../testing/authorization.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

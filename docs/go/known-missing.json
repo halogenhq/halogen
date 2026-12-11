@@ -450,6 +450,14 @@
       "phase": "P70"
     },
     {
+      "page": "notifications/index",
+      "phase": "P70"
+    },
+    {
+      "page": "notifications/reference",
+      "phase": "P70"
+    },
+    {
       "page": "notifications/toasts",
       "phase": "P70"
     },
@@ -607,6 +615,10 @@
     },
     {
       "page": "resources/create-a-resource",
+      "phase": "P70"
+    },
+    {
+      "page": "resources/create-page",
       "phase": "P70"
     },
     {
