@@ -702,7 +702,7 @@ func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any) (schema.N
 // savingHooks is a resource whose hooks choose the toast of a create or a
 // save and the page it goes to, and whose records have a title.
 type savingHooks interface {
-	savedToast(record any, created bool) (*Notification, bool)
+	savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error)
 	savedPage(record any, created bool) (RedirectPage, bool)
 	recordTitle(record any) (string, error)
 }
@@ -714,11 +714,12 @@ type savingHooks interface {
 func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool) error {
 	hooks, _ := pg.resource.(savingHooks)
 	if hooks != nil {
-		if toast, ok := hooks.savedToast(record, created); ok {
+		toast, ok, err := hooks.savedToast(r, record, created)
+		if ok || err != nil {
 			if toast != nil {
 				toast.Send(r)
 			}
-			return nil
+			return err
 		}
 	}
 	message := "resources.notifications.saved"
@@ -749,8 +750,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		if err != nil {
 			return err
 		}
-		label := pg.panel.trans(r, "actions.view", nil)
-		toast.toast.Actions = append(toast.toast.Actions, schema.Action{Name: Kebab(label), Label: label, URL: &location})
+		toast.Actions(NewNotificationAction(pg.panel.trans(r, "actions.view", nil)).URL(location))
 	}
 	toast.Send(r)
 

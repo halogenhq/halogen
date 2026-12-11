@@ -86,8 +86,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// What a create and a save show and lead to.
 	createRedirect           func(record *M) RedirectPage
 	editRedirect             func(record *M) RedirectPage
-	createdNotification      func(record *M) *Notification
-	savedNotification        func(record *M) *Notification
+	createdNotification      func(ctx context.Context, record *M) (*Notification, error)
+	savedNotification        func(ctx context.Context, record *M) (*Notification, error)
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
 	// relation, on a relation manager's resource bound to an owner, keeps
@@ -421,16 +421,23 @@ func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectP
 // CreatedNotificationFunc replaces the toast of a create with the one that
 // notification gives for the created record, none when it returns nil.
 // Without it, the toast names the model, with the record's title and a link
-// to its View page.
-func (r *Resource[M, U]) CreatedNotificationFunc(notification func(record *M) *Notification) *Resource[M, U] {
+// to its View page. An error fails the request once the record is created.
+func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
 	r.createdNotification = notification
 
 	return r
 }
 
 // SavedNotificationFunc replaces the toast of a save with the one that
-// notification gives for the saved record, none when it returns nil.
-func (r *Resource[M, U]) SavedNotificationFunc(notification func(record *M) *Notification) *Resource[M, U] {
+// notification gives for the saved record, none when it returns nil, such
+// as a link to its View page from ViewURL:
+//
+//	posts.SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
+//		view, err := posts.ViewURL(ctx, post)
+//		return halogen.NewNotification("Post saved").
+//			Actions(halogen.NewNotificationAction("View").URL(view)), err
+//	})
+func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
 	r.savedNotification = notification
 
 	return r
@@ -455,16 +462,17 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 
 // savedToast returns the toast that the resource's hook gives record once it
 // is created, or else saved, and false when it has no hook.
-func (r *Resource[M, U]) savedToast(record any, created bool) (*Notification, bool) {
+func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
 	hook := r.savedNotification
 	if created {
 		hook = r.createdNotification
 	}
 	if hook == nil {
-		return nil, false
+		return nil, false, nil
 	}
+	toast, err := hook(ctx, record.(*M))
 
-	return hook(record.(*M)), true
+	return toast, true, err
 }
 
 // savedPage returns the page that the resource's hook sends record to once
