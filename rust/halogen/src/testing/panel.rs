@@ -14,7 +14,8 @@ use serde_json::{Map, Value, json};
 use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
-    Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
+    Action, ActionName, BulkAction, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
+    version_text,
 };
 use crate::form::relation_name;
 use crate::http::PanelUser;
@@ -707,6 +708,54 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.post(url).json(input_map(A::NAME, input))
     }
 
+    /// Opens the modal of the record action `A` on the record whose route key is `key`, as the list
+    /// asks for it when the modal opens: an Inertia partial reload of the list's `actionModal` prop,
+    /// for the panel's asset `version`, which a page's `page().version` holds. The modal is the run's:
+    /// a user whom `A`'s `authorize` denies gets its `403`.
+    #[track_caller]
+    pub fn action_modal<R, A>(&self, key: impl Display, version: &str) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        self.modal_reload::<R>(A::NAME, key, None, version)
+    }
+
+    /// Opens the modal of `F`, an extra footer action in the modal of the record action `A`, on the
+    /// record whose route key is `key`, from `parent`, the input that `A`'s modal holds as the browser
+    /// sends it, valid or not:
+    /// `footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, input, &version)`.
+    #[track_caller]
+    pub fn footer_action_modal<R, A, F>(&self, key: impl Display, parent: impl Serialize, version: &str) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+        F: FooterAction<A::Input, Resource = R>,
+    {
+        let name = format!("{}.{}", A::NAME, F::NAME);
+        let parent = match serde_json::to_string(&parent) {
+            Ok(parent) => parent,
+            Err(error) => panic!("the input of `{}` doesn't serialize: {error}", A::NAME),
+        };
+        self.modal_reload::<R>(&name, key, Some(&parent), version)
+    }
+
+    /// Runs `F`, an extra footer action in the modal of the record action `A`, on the record whose
+    /// route key is `key`, with the `input` its own modal collects, as its button in `A`'s modal does:
+    /// `call_footer_action::<PostResource, Publish, SchedulePost>(post.id, input)`. The run is under
+    /// `F`'s own authorization.
+    #[track_caller]
+    pub fn call_footer_action<R, A, F>(&self, key: impl Display, input: <F as Action<R>>::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+        F: FooterAction<A::Input, Resource = R> + Action<R>,
+    {
+        let name = format!("{}.{}", A::NAME, F::NAME);
+        let url = self.record_url::<R>(key, &format!("/actions/{name}"));
+        self.app.post(url).json(input_map(&name, input))
+    }
+
     /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
     /// a page's header or the table's toolbar does:
     /// `call_resource_action::<PostResource, SyncPartnerFeed>(())`. An action that isn't one of the
@@ -945,6 +994,36 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             R::default().identity().slug(),
             query.finish()
         )
+    }
+
+    /// The list's partial reload of its `actionModal` prop, which opens the modal of the action
+    /// `name` on the record `key`, from its parent's `input` for a footer action's.
+    fn modal_reload<R: Resource<U> + Default>(
+        &self,
+        name: &str,
+        key: impl Display,
+        input: Option<&str>,
+        version: &str,
+    ) -> TestRequest {
+        let mut query = form_urlencoded::Serializer::new(self.query.clone());
+        query.append_pair("action", name);
+        query.append_pair("record", &key.to_string());
+        if let Some(input) = input {
+            query.append_pair("input", input);
+        }
+        let url = format!(
+            "{}{}/{}?{}",
+            self.path,
+            self.parent,
+            R::default().identity().slug(),
+            query.finish()
+        );
+        self.app
+            .get(url)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", version)
+            .header("x-inertia-partial-component", PageComponent::ResourcesIndex.as_str())
+            .header("x-inertia-partial-data", "actionModal")
     }
 
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
