@@ -206,7 +206,8 @@ func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Res
 
 // AfterCreate sets the hook that runs once the resource created record. An
 // error halts the request, and rolls the create back in a panel with
-// database transactions.
+// database transactions, or when the form links records through a
+// belongs-to-many field.
 func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
 	r.afterCreate = hook
 
@@ -224,7 +225,8 @@ func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) er
 
 // AfterSave sets the hook that runs once the resource saved record. An
 // error halts the request, and rolls the save back in a panel with database
-// transactions.
+// transactions, or when the save sends the record's version or the form
+// links records through a belongs-to-many field.
 func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
 	r.afterSave = hook
 

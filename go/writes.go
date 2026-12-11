@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/model"
@@ -44,8 +45,21 @@ func (e *ConflictError) Error() string {
 // resource's create hooks. A field that the request leaves out takes its
 // default, and a column that the form doesn't write takes its field's zero
 // value, or the database's default when the model tags the field
-// db:",default", as model.Create writes a record.
+// db:",default", as model.Create writes a record. A create that links
+// records through a belongs-to-many field runs in a transaction, with its
+// hooks and its event, so that a link that fails creates nothing.
 func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
+	if _, precognitive := precognitionOf(req); precognitive || !r.links() {
+		return r.store(req)
+	}
+
+	return db.TransactionValue(req, func(ctx context.Context) (any, error) {
+		return r.store(req.WithContext(ctx))
+	})
+}
+
+// store creates a record of the request's input.
+func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	record := new(M)
 	written, err := r.validate(req, OperationCreate, nil)
 	if err != nil {
@@ -68,7 +82,8 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	if err := model.Create(req, record); err != nil {
 		return nil, err
 	}
-	if err := link(req, record, written); err != nil {
+	linkChanges, err := r.link(req, record, written, nil)
+	if err != nil {
 		return nil, err
 	}
 	if r.afterCreate != nil {
@@ -85,14 +100,22 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 		return nil, err
 	}
 
-	return record, event.Dispatch(req, RecordCreated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return record, event.Dispatch(req, RecordCreated{
+		Panel:    panelOf(req),
+		Resource: r.labels.Slug,
+		Key:      key,
+		Actor:    auth.ID(req),
+		Changes:  append(changes, linkChanges...),
+	})
 }
 
 // Update validates the request's input against the form's fields that the
 // edit page writes, and writes them to record, between the resource's save
 // hooks. A save that carries the record's version runs in a transaction that
 // locks the record: when another save changed it since, it writes nothing
-// and fails with a *ConflictError.
+// and fails with a *ConflictError. A save that links records through a
+// belongs-to-many field runs in a transaction too, with its hooks and its
+// event, so that a link that fails saves nothing.
 func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	sent, ok, err := sentVersion(req)
 	if err != nil {
@@ -100,12 +123,17 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	}
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
-	if _, precognitive := precognitionOf(req); !ok || r.withoutVersionCheck || precognitive {
+	_, precognitive := precognitionOf(req)
+	checked := ok && !r.withoutVersionCheck && !precognitive
+	if !checked && (precognitive || !r.links()) {
 		return r.update(req, record.(*M))
 	}
 
 	return db.Transaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
+		if !checked {
+			return r.update(req, record.(*M))
+		}
 		key, err := model.RouteKey(record, r.keyColumn)
 		if err != nil {
 			return err
@@ -156,22 +184,30 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 		}
 	}
 	before := *record
+	linkChanges, err := r.link(req, record, written, &before)
+	if err != nil {
+		return err
+	}
 	// Update writes the values that differ from record's fields, and reads
 	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
 		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
-	if r.versionField != nil {
+	switch {
+	case r.versionField != nil:
 		current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
 		next := reflect.New(current.Type()).Elem()
 		next.SetInt(current.Int() + 1)
 		values[r.versionField.Column] = next.Interface()
+	case r.updatedAt != nil && len(linkChanges) > 0:
+		// Update touches updated_at only when a column changes, and a save
+		// that changes links alone must still move the version that
+		// updated_at gives, or another save from the same version would
+		// overwrite its links.
+		values[r.updatedAt.Column] = date.Now(req).UTC().Truncate(db.From(req).TimePrecision())
 	}
 	if err := model.Update(req, record, values); err != nil {
-		return err
-	}
-	if err := link(req, record, written); err != nil {
 		return err
 	}
 	if r.afterSave != nil {
@@ -180,8 +216,12 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 		}
 	}
 	changes, err := r.changes(&before, record, written)
-	if err != nil || len(changes) == 0 {
+	if err != nil {
 		return err
+	}
+	changes = append(changes, linkChanges...)
+	if len(changes) == 0 {
+		return nil
 	}
 	key, err := model.RouteKey(record, r.keyColumn)
 	if err != nil {
@@ -219,24 +259,67 @@ type written struct {
 // linked is a belongs-to-many relationship's field that a write links, with
 // the keys that the request chose.
 type linked struct {
-	link *bind.Link
-	keys []string
+	field string
+	link  *bind.Link
+	keys  []string
+}
+
+// links reports whether the form links records through a belongs-to-many
+// field.
+func (r *Resource[M, U]) links() bool {
+	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
 }
 
 // link syncs record's belongs-to-many relationships to the keys that their
-// fields chose.
-func link[M any](ctx context.Context, record *M, written written) error {
-	for _, linked := range written.links {
-		keys, err := linked.link.Keys(linked.keys)
-		if err != nil {
-			return err
-		}
-		if _, err := model.Sync(ctx, record, linked.link.Relation, keys); err != nil {
-			return err
+// fields chose, and loads them again. It returns the change of each field
+// whose links it changed, for the write's event: the keys before, which
+// before holds with its links as the save found them, or null on a create,
+// which passes no before, and the keys after, each in the keys' order.
+func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, before *M) ([]FieldChange, error) {
+	if len(written.links) == 0 {
+		return nil, nil
+	}
+	old := schema.ResourceRecord{}
+	if before != nil {
+		var err error
+		if old, err = r.editAttributes(before); err != nil {
+			return nil, err
 		}
 	}
+	changed := map[string]bool{}
+	relations := make([]string, len(written.links))
+	for i, linked := range written.links {
+		keys, err := linked.link.Keys(linked.keys)
+		if err != nil {
+			return nil, err
+		}
+		synced, err := model.Sync(ctx, record, linked.link.Relation, keys)
+		if err != nil {
+			return nil, err
+		}
+		changed[linked.field] = before == nil || len(synced.Attached) > 0 || len(synced.Detached) > 0
+		relations[i] = linked.link.Relation
+	}
+	if err := model.Load(ctx, record, relations...); err != nil {
+		return nil, err
+	}
+	current, err := r.editAttributes(record)
+	if err != nil {
+		return nil, err
+	}
+	var changes []FieldChange
+	for _, linked := range written.links {
+		if !changed[linked.field] {
+			continue
+		}
+		change := FieldChange{Field: linked.field, Old: jsontext.Value("null"), New: current[linked.field]}
+		if before != nil {
+			change.Old = old[linked.field]
+		}
+		changes = append(changes, change)
+	}
 
-	return nil
+	return changes, nil
 }
 
 // validate validates the request's input against the form's fields that
@@ -345,7 +428,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
 		switch {
 		case field.Link != nil:
-			result.links = append(result.links, linked{link: field.Link, keys: value.Interface().([]string)})
+			result.links = append(result.links, linked{field: field.Field.Column, link: field.Link, keys: value.Interface().([]string)})
 			continue
 		case field.Dehydrate != nil:
 			if err := field.Dehydrate(value, column); err != nil {

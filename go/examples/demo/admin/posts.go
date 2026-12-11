@@ -3,12 +3,14 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -33,7 +35,9 @@ import (
 // home page, only an admin sees what the magazine pays for it, and the
 // canonical URL that an import sets stays as it is. Writers reach their own
 // posts alone, and an editor and a writer who co-edit a post never
-// overwrite each other's save, which each counts in lock_version.
+// overwrite each other's save, which each counts in lock_version. Two posts
+// of a title never share an address: a save that would give a post another
+// one's slug writes nothing, its tags included.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	return halogen.NewResource[models.Post, models.User]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
@@ -44,6 +48,10 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			return query
 		}).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
+		// The model's hooks derive the slug from the title as they write, so
+		// only the saved post tells whether it's taken.
+		AfterCreate(uniqueSlug).
+		AfterSave(uniqueSlug).
 		Policy(halogen.Policy[models.Post, models.User]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
@@ -162,6 +170,20 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 			)
 		})
+}
+
+// uniqueSlug refuses a post whose address another post of its title has.
+func uniqueSlug(ctx context.Context, post *models.Post) error {
+	taken, err := model.Query[models.Post]().
+		WhereEq("publication_id", post.PublicationID).
+		WhereEq("slug", post.Slug).
+		Where("id", "!=", post.ID).
+		Exists(ctx)
+	if err != nil || !taken {
+		return err
+	}
+
+	return web.Errorf(http.StatusConflict, "Another post already has the address \"%s\". Choose another title.", post.Slug)
 }
 
 // subcategories returns the children of the post's section, which its

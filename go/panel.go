@@ -118,7 +118,9 @@ func (p *Panel[U]) WithoutHistoryEncryption() *Panel[U] {
 // deletes in a database transaction, with its hooks and write events, so
 // that a hook that fails rolls the write back. A save that sends its
 // record's version runs in one whatever the panel sets, since it locks the
-// record until it has written.
+// record until it has written, and so does a create or a save that links
+// records through a belongs-to-many field, so that a link that fails writes
+// nothing.
 func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
 	p.databaseTransactions = true
 

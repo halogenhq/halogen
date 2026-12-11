@@ -31,10 +31,12 @@ var vi []byte
 // section editor from a writer in the user menu. The newsroom is in Hanoi:
 // the panel speaks the staff member's language, or else the browser's, and
 // shows times on Hanoi's clock, or on that of a staff member who works away
-// from it.
+// from it. Every write commits whole, with its hooks and its events, or not
+// at all.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
+		DatabaseTransactions().
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
 		Timezone("Asia/Ho_Chi_Minh").

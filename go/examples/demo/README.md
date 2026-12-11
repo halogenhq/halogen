@@ -53,7 +53,7 @@ The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a 
 
 The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
 
-The feature tests sit in the area where their feature lives: `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's; `tests/posts` reads the post form's layout, its defaults and rules and its tags, as a contributor and as an editor or an admin; and `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents.
+The feature tests sit in the area where their feature lives: `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's; `tests/posts` reads the post form's layout, its defaults and rules and its tags, as a contributor and as an editor or an admin, and saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags; and `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents. Two of the saves run on a panel that `tests/posts` adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, as a hostile configuration and a race need.
 
 ## Coverage map
 
@@ -78,6 +78,7 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 | `Translations("vi", ..)`, embedded from `admin/lang/halogen/vi.json`, and `LocaleFunc` | The panel; `tests/panel` | The newsroom is in Hanoi: the panel speaks the staff member's `locale`, or else the first language of a guest's `Accept-Language`, through `language.ParseAcceptLanguage`, and a Vietnamese persona reads no English of Halogen's |
 | The request's locale as its formatting locale (`panel.formattingLocale`), which every number, amount and date of the renderer takes | The post form's fee, which a staff member whose locale is `vi` reads as "2.500.000 ₫" and an English one as "₫2,500,000"; `tests/panel` | A fee is typed and read as the staff member's language writes it |
 | `Timezone("Asia/Ho_Chi_Minh")`, `TimezoneFunc` | The panel, and Dung Hoang's `Europe/Berlin`; `tests/panel` | The posts' dates and the publication date's picker read in Hanoi time from any browser, while the board member in Berlin reads them in his own zone |
+| `DatabaseTransactions()` | The panel; `tests/posts` | Every write commits with its hooks, its tags and its events, or not at all |
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
 | Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name, its slug and its accent, so neither needs a page of its own |
@@ -89,6 +90,7 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
 | A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags' and the sections' Posts | An editor sees which topics and sections hold the most posts, and which sit empty |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
+| Hooks after a create and a save (`AfterCreate`, `AfterSave`), whose refusal rolls the write back | the post's `uniqueSlug`; `tests/posts` | The post's model hooks derive its slug from its headline as they write, so only the saved post tells whether another post of the title has the address |
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | the posts, by stage, then the newest published | An editor reads the list in the workflow's stages, the latest first within each |
 | Version tokens and the conflict flash | `admin/posts.go` (`Version` on `lock_version`) | An editor and a writer co-edit a post, and neither overwrites the other's save |
 | A ternary filter and a multiple select filter | the posts' published and stage filters | Editors list the drafts, or what is live |
@@ -104,7 +106,7 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 | `Section.Collapsed` | the post's "Search engines" (`seo_title`, `canonical_url`) | Writers seldom open it |
 | `Grid`, whose default two columns start at `md`, where each keeps 14 rem | the post's stage and tags, and its category and subcategory, side by side once the Content section has 28 rem, and stacked in a narrower one | A writer sets the stage beside the tags and the section beside its subsection |
 | `ToggleButtons`, `EnumOptions`, `Colors`, `Icons`, `Grouped`, `Default` | the post's stage, whose colors and icons come from `models.Stage`; `tests/posts` | A post's stage keeps one color and one icon wherever it shows, and a new post starts as a draft |
-| `NewBelongsToManySelect`, whose options the tags resource searches within its scope | the post's tags; `tests/posts` | The tags sync in the save, and a contributor, who can't list the tags, keeps or removes the ones an editor chose but adds none |
+| `NewBelongsToManySelect`, whose options the tags resource searches within its scope | the post's tags; `tests/posts` | The tags sync in the save's transaction, and its write event names them; a contributor, who can't list the tags, keeps or removes the ones an editor chose but adds none |
 | `Textarea`, `Rows`, `Autosize`, `MaxLength`, `RequiredIf(&p.Stage, models.StageReady)`, `BelowContent(form.NewCharacterCountSlot())`, `ColumnSpanFull` | the post's excerpt; `tests/posts` | A post can't be ready to publish without its teaser, and the writer sees how much of the teaser's room is left as they type |
 | `Radio`, `EnumOptions`, `Descriptions`, `Inline`, `Default` | the post's visibility, described by `models.Visibility`; `tests/posts` | Three choices, each with who reads the post, and a new post is public |
 | `Radio.Boolean` | the post's comments, "Comments", open by default; `tests/posts` | Readers comment unless an editor closes the thread |
@@ -128,6 +130,7 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The Newsroom catalog** (`Catalog` with the dashboard filter's "Ngày" and the global search's details): `admin/panel.go`, with the dashboard (T70.17) and the global search (T70.33) that word them.
 - **The relationship filters** (the posts' author and category), which need the staff resource in the panel to scope their options: `admin/posts.go`, with the staff resource's wave of P70.
 - **The posts' fee column and the Writer fees widget**, which read the fee in the staff member's formatting locale: `admin/posts.go`, T70.10, and the dashboard, T70.17.
+- **The reindex that every save of a post starts** (`ReindexPost`, which writes its entry in the post's history): the post's `AfterSave`, with the activity log, T70.33.
 - **The post's reviewer** (`QueryFunc` over verified staff, `SearchableColumns`, `OptionLabelFunc`, shown while the post is in review or ready): `admin/posts.go`, T70.5.
 - **A new tag from the post's tags select** (`CreateOptionForm`): `admin/posts.go`, T70.5.
 - **The post's content** (the rich editor, its toolbar, attachments, custom blocks, mentions and collaboration): `admin/posts.go`, T70.14 and T70.37.
@@ -137,6 +140,7 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The section's parent** (`NewTreeSelect` without the section itself and those under it, with the server's ancestry check under row locks): `admin/categories.go`, T70.5.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): the meetups resource, T70.42.
 - **A field's default computed for the user** (`DefaultFunc`, an issue's send time on the next Monday morning): the issues resource, T70.42.
+- **A resource that opts out of the panel's transactions** (the subscribers, whose `after_create` sends the double opt-in mail, which mustn't wait on a transaction): the subscribers resource, with T70.45's opt-out.
 - **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.

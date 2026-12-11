@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -27,7 +28,7 @@ type Records struct {
 	// Labels finds the records of the keys values.
 	Labels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 	// KeysOf returns the keys of the records in stored, a JSON list of them
-	// as a loaded relationship writes it, as text.
+	// as a loaded relationship writes it, as text, in the keys' order.
 	KeysOf func(stored jsontext.Value) ([]string, error)
 	// Parse converts keys, as text, to the key's type.
 	Parse func(keys []string) ([]any, error)
@@ -80,6 +81,9 @@ func NewRecords[R any](titleColumn string, decorate ...func(record *R, option *s
 					return nil, err
 				}
 			}
+			slices.SortFunc(found, func(a, b R) int {
+				return compareKeys(reflect.ValueOf(a).FieldByIndex(key.Index), reflect.ValueOf(b).FieldByIndex(key.Index))
+			})
 			keys := make([]string, len(found))
 			for i, option := range of(found) {
 				keys[i] = option.Value
@@ -122,4 +126,17 @@ func NewRecords[R any](titleColumn string, decorate ...func(record *R, option *s
 			return of(found), nil
 		},
 	}, nil
+}
+
+// compareKeys orders two keys of one type as their column does: integers by
+// value, and any other key by its text.
+func compareKeys(a, b reflect.Value) int {
+	switch a.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return cmp.Compare(a.Int(), b.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return cmp.Compare(a.Uint(), b.Uint())
+	default:
+		return cmp.Compare(fmt.Sprint(a.Interface()), fmt.Sprint(b.Interface()))
+	}
 }
