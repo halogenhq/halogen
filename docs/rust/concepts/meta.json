@@ -1,0 +1,14 @@
+{
+  "title": "Concepts",
+  "pages": [
+    "index",
+    "request-lifecycle",
+    "schema-and-renderers",
+    "type-safety",
+    "authorization",
+    "writes",
+    "three-doors",
+    "performance",
+    "security"
+  ]
+}

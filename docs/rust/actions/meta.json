@@ -1,0 +1,22 @@
+{
+  "title": "Actions",
+  "pages": [
+    "index",
+    "---Guides---",
+    "write-an-action",
+    "placing-actions",
+    "modals",
+    "confirmation",
+    "results",
+    "optimistic",
+    "bulk-actions",
+    "queued-actions",
+    "undo",
+    "url-actions",
+    "rate-limits",
+    "key-bindings",
+    "---Reference---",
+    "built-in-actions",
+    "reference"
+  ]
+}

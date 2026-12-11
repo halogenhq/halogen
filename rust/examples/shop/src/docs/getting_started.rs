@@ -1,11 +1,13 @@
-//! The pages of `docs/getting-started/`.
+//! The pages of `docs/rust/getting-started/`.
 
 pages! {
-    Overview = "docs/getting-started/index.md",
-    Installation = "docs/getting-started/installation.md",
-    Quickstart = "docs/getting-started/quickstart.md",
-    ComingFromFilament = "docs/getting-started/coming-from-filament.md",
-    NewToLaravel = "docs/getting-started/new-to-laravel.md",
-    CodingAgents = "docs/getting-started/coding-agents.md",
-    ExampleApps = "docs/getting-started/example-apps.md",
+    Overview = "docs/rust/getting-started/index.md",
+    Alternatives = "docs/rust/getting-started/alternatives.md",
+    Compatibility = "docs/rust/getting-started/compatibility.md",
+    Installation = "docs/rust/getting-started/installation.md",
+    Quickstart = "docs/rust/getting-started/quickstart.md",
+    NewToLaravel = "docs/rust/getting-started/new-to-laravel.md",
+    ComingFromFilament = "docs/rust/getting-started/coming-from-filament.md",
+    CodingAgents = "docs/rust/getting-started/coding-agents.md",
+    ExampleApps = "docs/rust/getting-started/example-apps.md",
 }
