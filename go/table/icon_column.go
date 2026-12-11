@@ -36,6 +36,21 @@ func NewIconColumn[V any](field *V) *IconColumn {
 	return c
 }
 
+// NewExistsIconColumn returns a column that shows whether relation, a
+// pointer to the probe's field of a relationship, relates any record to
+// each record, as a check or a cross. The column is named after the
+// relationship and _exists, author_exists, which the model holds in its
+// field tagged model:"exists=author":
+//
+//	AuthorExists *bool `json:"author_exists,omitzero" model:"exists=author"`
+func NewExistsIconColumn[R any](relation *R) *IconColumn {
+	c := &IconColumn{boolean: true}
+	c.column = newColumn(c, relation)
+	c.kind = kindExists
+
+	return c
+}
+
 // Boolean shows a bool column's value as a check in the success color, or a
 // cross in the danger color.
 func (c *IconColumn) Boolean() *IconColumn {
@@ -96,10 +111,11 @@ func (c *IconColumn) Size(size schema.IconSize) *IconColumn {
 }
 
 func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
-	field, base, _, err := c.resolve(probe)
+	shown, base, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err
 	}
+	field := shown.field
 	var problems []error
 	isBool := field.Type.Kind() == reflect.Bool || field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Bool
 	if c.boolean && !isBool {
@@ -131,5 +147,5 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 		icon.Boolean = new(true)
 	}
 
-	return bound{base: &icon.ColumnBase, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
 }

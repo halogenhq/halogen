@@ -2,6 +2,8 @@ package table
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -9,6 +11,9 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -61,10 +66,14 @@ func (f *filter) schema(component, name, label string) (schema.Filter, error) {
 }
 
 // TernaryFilter keeps the records whose bool column is true or false, or
-// whose nullable column holds a value or none, with a third choice that
-// keeps them all.
+// whose nullable column holds a value or none, or those of a query of its
+// own for each, with a third choice that keeps them all.
 type TernaryFilter struct {
 	filter
+
+	name  string
+	query *bind.Callback
+	scope func(ctx context.Context, query any, value bool) (any, error)
 }
 
 // NewTernaryFilter returns a filter of the column of field, a pointer to a
@@ -74,7 +83,30 @@ type TernaryFilter struct {
 //
 //	table.NewTernaryFilter(&p.Featured)
 func NewTernaryFilter[V any](field *V) *TernaryFilter {
-	return &TernaryFilter{filter{ptr: field}}
+	return &TernaryFilter{filter: filter{ptr: field}}
+}
+
+// NewQueryTernaryFilter returns a filter named name, its key in
+// ?filter[name]=, which keeps the records of the query that QueryFunc
+// returns for yes or for no, such as the posts that readers answered:
+//
+//	table.NewQueryTernaryFilter("has_comments").QueryFunc(hasComments)
+func NewQueryTernaryFilter(name string) *TernaryFilter {
+	return &TernaryFilter{name: name}
+}
+
+// QueryFunc sets the query of a filter that NewQueryTernaryFilter returns:
+// what narrow returns from the list's query for the user and the choice,
+// true for yes and false for no.
+//
+// The resource checks M and U against its own when the panel registers.
+func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, value bool) *model.Builder[M]) *TernaryFilter {
+	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
+	f.scope = func(ctx context.Context, query any, value bool) (any, error) {
+		return narrow(query.(*model.Builder[M]), auth.User[U](ctx), value), nil
+	}
+
+	return f
 }
 
 // Label sets the filter's label in place of the one its column's name gives.
@@ -121,7 +153,26 @@ func ternary(value bool) string {
 	return "0"
 }
 
+// choice returns the choice that a ternary filter's value makes, and false
+// for one that keeps every record.
+func choice(value schema.FilterValue) (keep, ok bool) {
+	switch value.Value {
+	case "1", "true":
+		return true, true
+	case "0", "false":
+		return false, true
+	}
+
+	return false, false
+}
+
 func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
+	if f.ptr == nil {
+		return f.bindQuery()
+	}
+	if f.scope != nil {
+		return schema.Filter{}, bind.Filter{}, errors.New("a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter")
+	}
 	field, err := probe.Resolve(f.ptr)
 	if err != nil {
 		return schema.Filter{}, bind.Filter{}, err
@@ -139,23 +190,45 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	bound := bind.Filter{
 		Name:    field.Column,
 		Default: defaultOf(f.props),
-		Constrain: func(value schema.FilterValue) []bind.Constraint {
-			var keep bool
-			switch value.Value {
-			case "1", "true":
-				keep = true
-			case "0", "false":
-			default:
-				return nil
-			}
+		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+			keep, ok := choice(value)
 			switch {
+			case !ok:
+				return nil, nil
 			case checksNull && keep:
-				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintNotNull}}
+				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintNotNull}}, nil
 			case checksNull:
-				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintNull}}
+				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintNull}}, nil
 			}
-			return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintEq, Values: []any{keep}}}
+			return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintEq, Values: []any{keep}}}, nil
 		},
+	}
+
+	return filter, bound, err
+}
+
+// bindQuery binds a ternary filter of a query of its own.
+func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
+	label := cmp.Or(f.label, bind.Field{Column: f.name}.Label())
+	filter, err := f.schema("TernaryFilter", f.name, label)
+	scope := f.scope
+	bound := bind.Filter{
+		Name:         f.name,
+		Default:      defaultOf(f.props),
+		Query:        f.query,
+		WithoutQuery: scope == nil,
+		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+			keep, ok := choice(value)
+			if !ok {
+				return nil, nil
+			}
+			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query any) (any, error) {
+				return scope(ctx, query, keep)
+			}}}, nil
+		},
+	}
+	if f.name == "" {
+		err = errors.Join(err, errors.New("a ternary filter of a query has no name, its key in ?filter[name]="))
 	}
 
 	return filter, bound, err
@@ -204,7 +277,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if found.Kind != "belongs_to" {
 			return relationshipFilter{}, fmt.Errorf("the %s relationship is a %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
-		records, err := bind.NewRecords[R](titleColumn)
+		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
 		if err != nil {
 			return relationshipFilter{}, err
 		}
@@ -339,11 +412,12 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	problems = append(problems, err)
 	options := f.options
 	bound := bind.Filter{
-		Name:    name,
-		Default: defaultOf(f.props),
-		Constrain: func(value schema.FilterValue) []bind.Constraint {
+		Name:     name,
+		Default:  defaultOf(f.props),
+		Preloads: f.preloads(),
+		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			if f.emptyOption && value.Value == emptyOption {
-				return []bind.Constraint{{Column: column, Op: bind.ConstraintNull}}
+				return []bind.Constraint{{Column: column, Op: bind.ConstraintNull}}, nil
 			}
 			var values []any
 			for _, text := range append([]string{value.Value}, value.Values...) {
@@ -356,11 +430,11 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 			}
 			switch {
 			case len(values) == 0:
-				return nil
+				return nil, nil
 			case value.Values == nil:
-				return []bind.Constraint{{Column: column, Op: bind.ConstraintEq, Values: values}}
+				return []bind.Constraint{{Column: column, Op: bind.ConstraintEq, Values: values}}, nil
 			}
-			return []bind.Constraint{{Column: column, Op: bind.ConstraintIn, Values: values}}
+			return []bind.Constraint{{Column: column, Op: bind.ConstraintIn, Values: values}}, nil
 		},
 	}
 	if f.relationship != nil {
@@ -370,6 +444,21 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	}
 
 	return filter, bound, errors.Join(problems...)
+}
+
+// preloads reports whether the list page sends a relationship filter's
+// first options: one that isn't searchable, or that preloads them.
+func (f *SelectFilter) preloads() bool {
+	if f.relationship == nil {
+		return false
+	}
+	searchable, preload := false, false
+	for _, prop := range f.props {
+		searchable = searchable || prop.name == "searchable"
+		preload = preload || prop.name == "preload"
+	}
+
+	return !searchable || preload
 }
 
 // decode returns text as a value of a column of type t, or text itself for

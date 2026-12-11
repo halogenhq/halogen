@@ -89,6 +89,14 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// NarrowsFor is the user type that a relationship select's function
+	// over the related model's query takes, which the resource checks when
+	// it boots.
+	NarrowsFor reflect.Type
+	// Holds, for a relationship select that narrows its options, reports
+	// whether each of keys is a record of base, the related resource's
+	// scope or nil, that the select's function keeps for the user on ctx.
+	Holds func(ctx context.Context, base any, keys []any) (bool, error)
 	// Parents are the columns of the fields whose values a select's options
 	// follow, in order, which a write checks its choice against.
 	Parents []string
@@ -159,13 +167,17 @@ func (i Input) RulesOn(operation schema.Operation, required bool) []validation.R
 }
 
 // Table is a resource's table once its columns are resolved: the schema it
-// sends and the columns that its query string may sort and search.
+// sends and what its query string may ask of the list.
 type Table struct {
 	Schema schema.Table
+	// Model is the model whose records the table lists.
+	Model reflect.Type
 	// Sortable are the columns that ?sort= may name.
 	Sortable []string
-	// Searchable are the columns that ?search= looks in.
+	// Searchable are the model's columns that ?search= looks in.
 	Searchable []string
+	// SearchRelated are the related records' columns that ?search= looks in.
+	SearchRelated []RelatedColumn
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
@@ -174,10 +186,54 @@ type Table struct {
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
+	// Simple is whether the list pages by number without counting its
+	// records.
+	Simple bool
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
 	Counts map[string]string
+	// Aggregates are the columns that aggregate each record's related
+	// records other than by counting them, which the list loads.
+	Aggregates []Aggregate
+	// Related are the columns of the record that a belongs-to relationship
+	// relates to each record, by their names, which the list loads, and
+	// sorts by when they are sortable.
+	Related map[string]RelatedColumn
+	// Computed are the columns whose values a function computes from each
+	// record.
+	Computed []Computed
+	// SortBy are the model's columns that a computed column sorts by, by
+	// its name.
+	SortBy map[string][]string
 	// Tabs are the tabs that ?tab= chooses, the first being the default.
 	Tabs []Tab
+}
+
+// Aggregate is a column that aggregates the records that a relationship
+// relates to each record: Fn, exists, sum or avg, of the related model's
+// Column, which sum and avg name.
+type Aggregate struct {
+	Fn, Relation, Column string
+}
+
+// Computed is a column whose value State computes from each record, a
+// pointer to the model's struct.
+type Computed struct {
+	Name  string
+	State func(record any) any
+}
+
+// Relations returns the relationships whose related records the list loads
+// for its columns.
+func (t *Table) Relations() []string {
+	var relations []string
+	for _, column := range t.Related {
+		if !slices.Contains(relations, column.Relation) {
+			relations = append(relations, column.Relation)
+		}
+	}
+	slices.Sort(relations)
+
+	return relations
 }

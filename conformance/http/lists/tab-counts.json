@@ -1,0 +1,28 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "`tab` opens a list's tab, which narrows it by its constraints: \"Needs review\" keeps the posts in review that no editor took on, which the seed has none of, as each of its seven has a reviewer. The counts of the tabs that show one come in a deferred prop, each counted under its own tab's constraints alone.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "tab": "needs_review" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "tab": "needs_review" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "needs_review": 0, "scheduled": 0 } }
+            }
+        }
+    ]
+}

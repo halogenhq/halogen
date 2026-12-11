@@ -53,7 +53,7 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if t.ignoreRecord && reflect.TypeFor[R]() != probe.Type() {
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
-		records, err := bind.NewRecords[R](titleColumn)
+		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
 		if err != nil {
 			return selectSource{}, err
 		}

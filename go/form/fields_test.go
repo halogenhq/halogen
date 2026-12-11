@@ -3,11 +3,13 @@ package form_test
 import (
 	"context"
 	"encoding/json/v2"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -78,6 +80,78 @@ func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.
 	}
 	if bound.Inputs[0].Options == nil || bound.Inputs[0].OptionLabels == nil {
 		t.Error("the select finds neither its options nor its chosen option's label")
+	}
+}
+
+type member struct{}
+
+func TestARelationshipSelectNarrowsSearchesAndLabelsItsOptions(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
+				SearchableColumns("name", "id").
+				OptionLabelFunc(func(a *author) string { return strings.ToUpper(a.Name) }).
+				OptionsLimit(5),
+			form.NewBelongsToManySelect(&s.Editors, "name").
+				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range bound.Inputs {
+		if input.NarrowsFor != reflect.TypeFor[member]() || input.Holds == nil {
+			t.Errorf("the %s select narrows for %v", input.Field.Column, input.NarrowsFor)
+		}
+	}
+}
+
+func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
+	tests := map[string]struct {
+		build func(s *story) *form.Form
+		want  string
+	}{
+		"a search of no column": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").SearchableColumns("email"))
+			},
+			"has no email column to search",
+		},
+		"no option at a time": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").OptionsLimit(0))
+			},
+			"loads one at least",
+		},
+		"a query of another model": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+					QueryFunc(func(query *model.Builder[story], _ *member) *model.Builder[story] { return query }))
+			},
+			"narrows a query of form_test.story",
+		},
+		"labels of another model": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+					OptionLabelFunc(func(s *story) string { return s.Title }))
+			},
+			"form_test.story",
+		},
+		"no relationship": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).SearchableColumns("status"))
+			},
+			"has no relationship",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := bindForm(t, test.build)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the error is %v, not one that says %q", err, test.want)
+			}
+		})
 	}
 }
 

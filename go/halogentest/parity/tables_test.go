@@ -5,6 +5,7 @@ import (
 	"maps"
 	"testing"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -13,7 +14,10 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"tables/icon-column": iconColumn,
+		"tables/text-column":    textColumn,
+		"tables/icon-column":    iconColumn,
+		"tables/column-details": columnDetails,
+		"tables/filters":        filters,
 	})
 }
 
@@ -33,7 +37,7 @@ var posts = jsontext.Value(`[
 func listCase(t testing.TB, name string, build func(p *post) *table.Table, records jsontext.Value, expect ...any) map[string]any {
 	t.Helper()
 	probe, p := bind.NewProbe[post]()
-	bound, err := build(p).BindTable(probe, "title")
+	bound, err := build(p).BindTable(probe, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +56,141 @@ func listCase(t testing.TB, name string, build func(p *post) *table.Table, recor
 		},
 		"records": records,
 		"expect":  expect,
+	}
+}
+
+// clicking is listCase with the first trigger that query finds clicked
+// before the expectations, such as a header's tooltip.
+func clicking(listCase map[string]any, query any) map[string]any {
+	listCase["click"] = query
+
+	return listCase
+}
+
+func textColumn(t testing.TB) []any {
+	return []any{
+		listCase(t, "sortable and searchable text, a badge, dates, money and a description",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Title).Sortable().Searchable().Description(&p.Excerpt).Wrap().LineClamp(2),
+					table.NewTextColumn(&p.Status).
+						Badge().
+						Colors(table.ValueColor("draft", schema.ColorGray), table.ValueColor("published", schema.ColorSuccess)).
+						Labels(table.ValueLabel("published", "Live")),
+					table.NewTextColumn(&p.PublishedAt).DateTime().Sortable().Placeholder("Not yet"),
+					table.NewTextColumn(&p.CreatedAt).Since(),
+					table.NewTextColumn(&p.EmbargoOn).Date(),
+					table.NewTextColumn(&p.Fee).Money("USD").Alignment(schema.AlignmentEnd),
+					table.NewTextColumn(&p.ReadingTime).Numeric(0).Suffix(" min"),
+				)
+			},
+			posts,
+			role("columnheader", "Title"), text("Rust in production"), text("Live"), text("Not yet"), text("$1,250.50"), text("7 min"),
+		),
+		listCase(t, "a list, an icon, a tooltip, a copy button, a default and a computed state",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Tags).List().LimitList(1),
+					table.NewTextColumn(&p.Slug).Icon("link").Copyable().Tooltip("The post's URL").Color(schema.ColorPrimary).Limit(20),
+					table.NewTextColumn(&p.Status).Default("draft").Prefix("Status: "),
+					table.NewComputedTextColumn("words", func(*post) any { return 1200 }).Label("Words").Numeric(0),
+				)
+			},
+			posts,
+			role("columnheader", "Tags"), role("columnheader", "Words"), text("rust"),
+		),
+		listCase(t, "a related record's attribute, a count and a sum",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Sortable().Searchable(),
+					table.NewCountTextColumn(&p.Author).Label("Authors"),
+					table.NewSumTextColumn(&p.Author, "id").Label("Author ids"),
+				)
+			},
+			jsontext.Value(`[{"id": 1, "title": "Rust in production", "author__name": "Ada Lovelace", "author_count": 1, "author_sum_id": 3}]`),
+			role("columnheader", "Author"), text("Ada Lovelace"),
+		),
+		clicking(listCase(t, "columns that the user toggles, a width, a breakpoint and a header tooltip",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Title).Toggleable().Width("40%"),
+					table.NewTextColumn(&p.Slug).ToggleableHiddenByDefault(),
+					table.NewTextColumn(&p.Status).VisibleFrom(schema.ContainerSize3XL).HeaderTooltip("Where the post is in its review"),
+				)
+			},
+			posts,
+			role("columnheader", "Title"), roleNamed("button", "table.columns"), text("Rust in production"),
+		), roleNamed("button", "table.view")),
+	}
+}
+
+func columnDetails(t testing.TB) []any {
+	return []any{
+		listCase(t, "an exists icon, a boolean as yes or no, and each row's link named by the record's title",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.ID).Label("ID"),
+					table.NewTextColumn(&p.Title),
+					table.NewTextColumn(&p.Featured),
+					table.NewExistsIconColumn(&p.Author).Label("Credited"),
+				)
+			},
+			jsontext.Value(`[
+				{"id": 1, "title": "Rust in production", "featured": true, "author_exists": true},
+				{"id": 2, "title": "Draft: async traits", "featured": false, "author_exists": false}
+			]`),
+			role("link", "Rust in production"), role("link", "Draft: async traits"), text("No"),
+			roleNamed("img", "values.true"), roleNamed("img", "values.false"),
+		),
+		clicking(listCase(t, "a header tooltip that a press opens",
+			func(p *post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Title),
+					table.NewTextColumn(&p.Status).HeaderTooltip("Where the post is in its review"),
+				)
+			},
+			posts,
+			role("tooltip", "Where the post is in its review"),
+		), role("button", "Where the post is in its review")),
+	}
+}
+
+func filters(t testing.TB) []any {
+	return []any{
+		listCase(t, "ternary, select, date and query filters above the table",
+			func(p *post) *table.Table {
+				return table.New(table.NewTextColumn(&p.Title)).
+					Filters(
+						table.NewTernaryFilter(&p.Published).Placeholder("Any").TrueLabel("Published").FalseLabel("Drafts"),
+						table.NewSelectFilter(&p.Status).
+							Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
+							Multiple().
+							Default("draft"),
+						table.NewDateFilter(&p.PublishedAt),
+						table.NewQueryFilter("long_reads").Label("Long reads").Toggle(),
+					).
+					FiltersLayout(schema.FiltersLayoutAboveContent)
+			},
+			posts,
+			role("combobox", "Published"), role("combobox", "Status"), role("group", "Published at"), role("switch", "Long reads"),
+		),
+		listCase(t, "a relationship filter with an empty option, in a dropdown",
+			func(p *post) *table.Table {
+				return table.New(table.NewTextColumn(&p.Title)).
+					Filters(
+						table.NewRelationshipSelectFilter(&p.Author, "name").
+							Label("Author").
+							Searchable().
+							Preload().
+							EmptyOption().
+							EmptyOptionLabel("Nobody"),
+						table.NewTernaryFilter(&p.Featured).Default(true),
+					).
+					FiltersLayout(schema.FiltersLayoutDropdown)
+			},
+			posts,
+			roleNamed("button", "table.filters.label"),
+		),
 	}
 }
 

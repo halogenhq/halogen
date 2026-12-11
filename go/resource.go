@@ -6,11 +6,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"maps"
-	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -92,13 +89,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	inputs       []bind.Input
 	adjustments  []bind.Adjustment
 	disabledWhen *schema.Expr
-	sortable     []string
-	searchable   []string
-	pageSizes    []int
-	filters      []bind.Filter
-	tabs         []bind.Tab
-	cursor       bool
-	counts       map[string]string
+	list         bind.Table
 	indexColumns []string
 	titleColumn  string
 	columnRules  map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error)
@@ -416,7 +407,7 @@ func (r *Resource[M, U]) Boot() error {
 
 func (r *Resource[M, U]) boot() []error {
 	modelType := reflect.TypeFor[M]()
-	key, err := keyColumn(modelType)
+	key, err := bind.KeyColumn(modelType)
 	if err != nil {
 		return []error{err}
 	}
@@ -491,14 +482,17 @@ func (r *Resource[M, U]) boot() []error {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
 		}
+		if user := reflect.TypeFor[U](); input.NarrowsFor != nil && input.NarrowsFor != user {
+			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", input.Field.Column, input.NarrowsFor.Name(), user.Name(), user.Name()))
+		}
 		if _, ok := input.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); input.UniqueWhere != nil && !ok {
 			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
 		}
 	}
 
-	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
+	problems = append(problems, checkCallbacks[M, U](table)...)
+	r.inputs, r.list = form.Inputs, table
 	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
-	r.filters, r.tabs, r.cursor, r.counts = table.Filters, table.Tabs, table.Cursor, table.Counts
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -506,8 +500,8 @@ func (r *Resource[M, U]) boot() []error {
 		defaultSort = append([]schema.DefaultSort{*table.Schema.DefaultSort}, defaultSort...)
 	}
 	for _, level := range defaultSort {
-		if !slices.Contains(r.sortable, level.Column) {
-			r.sortable = append(r.sortable, level.Column)
+		if !slices.Contains(r.list.Sortable, level.Column) {
+			r.list.Sortable = append(r.list.Sortable, level.Column)
 		}
 	}
 	r.declared = schema.Resource{
@@ -576,19 +570,27 @@ func indexColumns(routeKey, title string, table schema.Table) []string {
 	return columns
 }
 
-// keyColumn returns the column of the model's ID.
-func keyColumn(t reflect.Type) (string, error) {
-	key, err := model.KeyField(t)
-	if err != nil {
-		return "", err
+// checkCallbacks returns the problems of the table's functions over the
+// list's query: a filter of a query that has none, and one over another
+// model or user than the resource's.
+func checkCallbacks[M any, U any](table bind.Table) []error {
+	var problems []error
+	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
+	for _, filter := range table.Filters {
+		if filter.WithoutQuery {
+			problems = append(problems, fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with QueryFunc", filter.Name))
+		}
+		if filter.Query != nil {
+			problems = append(problems, filter.Query.Check("its table's "+filter.Name+" filter", model, user))
+		}
 	}
-	for _, field := range db.Fields(t) {
-		if slices.Equal(field.Index, key.Index) {
-			return field.Column, nil
+	for _, tab := range table.Tabs {
+		if tab.Query != nil {
+			problems = append(problems, tab.Query.Check("its table's "+tab.Name+" tab", model, user))
 		}
 	}
 
-	return "", fmt.Errorf("%s's ID is no column", t.Name())
+	return problems
 }
 
 // Labels returns the resource's slug and labels.
@@ -718,171 +720,32 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 	return builder
 }
 
-// Query returns the list's query that req's query string asks for: search,
-// which the table's searchable columns take; sort, a comma-separated list of
-// its sortable columns, each -column from the highest value down, or else
-// the table's default sort; filter[name], its filters' values, or else their
-// defaults while the query string sets none of them, and filter[tab], one of
-// its tabs, or else its default tab or its first; page, or cursor for a
-// table that pages by cursor; and per_page, one of its page sizes. What the
-// table doesn't allow, it leaves out.
+// Query returns the list's query that req's query string asks for, as
+// contract/v1/query.schema.json reads it: search, sort, filter[name], tab,
+// page or cursor, and per_page, with the table's defaults where it asks for
+// none, and without what the table doesn't allow.
 func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
-	values := req.URL.Query()
-	query := schema.TableQuery{
-		Filters:       map[string]schema.FilterValue{},
-		SearchColumns: map[string]string{},
-		Sort:          []schema.SortLevel{},
-	}
-	if search := strings.TrimSpace(values.Get("search")); search != "" && len(r.searchable) > 0 {
-		query.Search = &search
-	}
-	for name := range strings.SplitSeq(values.Get("sort"), ",") {
-		column, descending := strings.CutPrefix(name, "-")
-		if slices.Contains(r.sortable, column) {
-			query.Sort = append(query.Sort, schema.SortLevel{Name: column, Descending: descending})
-		}
-	}
-	if len(query.Sort) == 0 {
-		table := r.declared.Table
-		if table.DefaultSort != nil {
-			query.Sort = append(query.Sort, schema.SortLevel{Name: table.DefaultSort.Column, Descending: table.DefaultSort.Descending})
-		}
-		for _, level := range table.DefaultSortThen {
-			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
-		}
-	}
-	setsFilters := false
-	for _, filter := range r.filters {
-		if value, ok := filterValue(values, filter.Name); ok {
-			query.Filters[filter.Name] = value
-		}
-	}
-	for key := range values {
-		if strings.HasPrefix(key, "filter[") && !strings.HasPrefix(key, "filter["+tabFilter+"]") {
-			setsFilters = true
-		}
-	}
-	if !setsFilters {
-		for _, filter := range r.filters {
-			if filter.Default != nil {
-				query.Filters[filter.Name] = *filter.Default
-			}
-		}
-	}
-	if tab, ok := r.openTab(values.Get("filter[" + tabFilter + "]")); ok {
-		query.Filters[tabFilter] = schema.FilterValue{Value: tab.Name}
-	}
-	if r.cursor {
-		if cursor := values.Get("cursor"); cursor != "" {
-			query.Cursor = &cursor
-		}
-	} else {
-		page, _ := strconv.ParseInt(values.Get("page"), 10, 64)
-		query.Page = new(max(page, 1))
-	}
-	perPage, _ := strconv.Atoi(values.Get("per_page"))
-	if !slices.Contains(r.pageSizes, perPage) {
-		perPage = r.pageSizes[0]
-	}
-	query.PerPage = new(int64(perPage))
-
-	return query
-}
-
-// tabFilter is the key of the open tab among a list's filters, as
-// filter[tab] names it.
-const tabFilter = "tab"
-
-// openTab returns the tab named name, or else the table's default tab or
-// its first, and false for a table without tabs.
-func (r *Resource[M, U]) openTab(name string) (bind.Tab, bool) {
-	if len(r.tabs) == 0 {
-		return bind.Tab{}, false
-	}
-	if named := slices.IndexFunc(r.tabs, func(tab bind.Tab) bool { return tab.Name == name }); named >= 0 {
-		return r.tabs[named], true
-	}
-	if r.declared.Table.DefaultTab != nil {
-		if named := slices.IndexFunc(r.tabs, func(tab bind.Tab) bool { return tab.Name == *r.declared.Table.DefaultTab }); named >= 0 {
-			return r.tabs[named], true
-		}
-	}
-
-	return r.tabs[0], true
-}
-
-// filterValue returns the value of the filter name in a query string:
-// filter[name]=value for one, and filter[name][]=value for a list.
-func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
-	key := "filter[" + name + "]"
-	if list, ok := values[key+"[]"]; ok {
-		return schema.FilterValue{Values: list}, true
-	}
-	if values.Has(key) {
-		return schema.FilterValue{Value: strings.TrimSpace(values.Get(key))}, true
-	}
-
-	return schema.FilterValue{}, false
+	return bind.ParseQuery(req.URL.RawQuery, &r.list)
 }
 
 // Index returns the page of records that query asks for, within the
 // resource's scope: those whose searchable columns contain each word of the
 // search, that its filters and its open tab keep, in the sort's order and
 // then the ID's, in the direction of the sort's last level, so that a page
-// holds the same records each time, each with its route key, the table's
-// columns and the counts that they show alone.
+// holds the same records each time, each with its route key and what the
+// table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	builder := r.scoped(req)
-	if len(r.counts) > 0 {
-		builder = builder.WithCount(slices.Compact(slices.Sorted(maps.Values(r.counts)))...)
+	builder, err := bind.List(req, r.scoped(req), &r.list, query, r.keyColumn)
+	if err != nil {
+		return Listing{}, err
 	}
-	if query.Search != nil {
-		builder = bind.Search(req, builder, r.searchable, *query.Search)
+	indicators, err := r.filterIndicators(req, query)
+	if err != nil {
+		return Listing{}, err
 	}
-	for _, filter := range r.filters {
-		if value, ok := query.Filters[filter.Name]; ok {
-			builder = bind.Constrain(builder, filter.Constrain(value))
-		}
-	}
-	if value, ok := query.Filters[tabFilter]; ok {
-		if tab, ok := r.openTab(value.Value); ok {
-			builder = bind.Constrain(builder, tab.Constraints)
-		}
-	}
-	var sorted []string
-	descending := false
-	for _, level := range query.Sort {
-		if slices.Contains(sorted, level.Name) {
-			continue
-		}
-		sorted = append(sorted, level.Name)
-		descending = level.Descending
-		relation, counts := r.counts[level.Name]
-		switch {
-		case counts && level.Descending:
-			builder = builder.OrderByCountDesc(relation)
-		case counts:
-			builder = builder.OrderByCount(relation)
-		case !r.cursor:
-			builder = bind.OrderBy(req, builder, level.Name, level.Descending)
-		case level.Descending:
-			// A cursor pages by the columns' own values, which a nulls-last
-			// key isn't.
-			builder = builder.OrderByDesc(level.Name)
-		default:
-			builder = builder.OrderBy(level.Name)
-		}
-	}
-	switch {
-	case slices.Contains(sorted, r.keyColumn):
-	case descending:
-		builder = builder.OrderByDesc(r.keyColumn)
-	default:
-		builder = builder.OrderBy(r.keyColumn)
-	}
-
 	page := req.Page(int(*query.PerPage))
-	if r.cursor {
+	switch {
+	case r.list.Cursor:
 		paginator, err := builder.CursorPaginate(req, page)
 		if err != nil {
 			return Listing{}, err
@@ -890,7 +753,16 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 		records := &schema.CursorPaginator{}
 		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows}, err
+		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators}, err
+	case r.list.Simple:
+		paginator, err := builder.SimplePaginate(req, page)
+		if err != nil {
+			return Listing{}, err
+		}
+		records := &schema.SimplePaginator{}
+		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
 	}
 	paginator, err := builder.Paginate(req, page)
 	if err != nil {
@@ -899,7 +771,51 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	records := &schema.Paginator{}
 	rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-	return Listing{Records: schema.Records{Paginator: records}, Rows: rows}, err
+	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
+}
+
+// filterIndicators returns the chips that say what query's filters keep, by
+// filter, of those that give them.
+func (r *Resource[M, U]) filterIndicators(ctx context.Context, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
+	indicators := map[string][]schema.FilterIndicator{}
+	for _, filter := range r.list.Filters {
+		value, ok := query.Filters[filter.Name]
+		if !ok || filter.Indicators == nil {
+			continue
+		}
+		chips, err := filter.Indicators(ctx, value)
+		if err != nil {
+			return nil, err
+		}
+		if len(chips) > 0 {
+			indicators[filter.Name] = chips
+		}
+	}
+
+	return indicators, nil
+}
+
+// TabCounts returns how many records each tab that counts them keeps within
+// the resource's scope, by tab, each counted with the tab's constraints
+// alone.
+func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error) {
+	counts := map[string]int64{}
+	for _, tab := range r.list.Tabs {
+		if !tab.BadgeCount {
+			continue
+		}
+		builder, err := bind.Constrain(ctx, r.scoped(ctx), tab.Constraints)
+		if err != nil {
+			return nil, err
+		}
+		count, err := builder.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		counts[tab.Name] = int64(count)
+	}
+
+	return counts, nil
 }
 
 // listed writes paginator, a page of items, into records, as the list's
@@ -918,7 +834,7 @@ func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]s
 		if err := toWire(record); err != nil {
 			return nil, err
 		}
-		(*data)[i] = project(record, r.indexColumns)
+		(*data)[i] = r.list.Row(&items[i], record, r.indexColumns)
 	}
 	rows := make([]any, len(items))
 	for i := range items {

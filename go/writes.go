@@ -848,16 +848,15 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 	if field.Related == nil || field.Exists == nil {
 		return nil, nil
 	}
-	panel, ok := ctx.Value(panelKey{}).(requestPanel)
-	if !ok {
-		return field.Exists, nil
+	var related scopedResource
+	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+		related, _ = panel.resourceOf(field.Related)
 	}
-	related, ok := panel.resourceOf(field.Related)
-	if !ok {
+	if related == nil && field.Holds == nil {
 		return field.Exists, nil
 	}
 	if field.Link != nil {
-		rule := chosenKeysRule{related: related, link: field.Link}
+		rule := chosenKeysRule{related: related, holds: field.Holds, link: field.Link}
 		if record != nil {
 			if attributes, err := r.editAttributes(record); err == nil {
 				_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
@@ -865,7 +864,7 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 		}
 		return rule, nil
 	}
-	rule := chosenRule{related: related}
+	rule := chosenRule{related: related, holds: field.Holds}
 	if record != nil {
 		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
 		if field.TreeNode != nil {
@@ -881,12 +880,15 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 }
 
 // chosenRule is a relationship select's rule in a panel with the related
-// model's resource: the value is the one that the record holds, stored, or
-// a record of the resource's scope, for a user whom it lets list them. A
-// tree select that leaves the record out, whose key is record, reads the
-// tree through tree, and refuses the record and any record under it.
+// model's resource, or for a select that narrows its options: the value is
+// the one that the record holds, stored, or a record of the resource's
+// scope, for a user whom it lets list them, that the select's function
+// keeps. A tree select that leaves the record out, whose key is record,
+// reads the tree through tree, and refuses the record and any record under
+// it.
 type chosenRule struct {
 	related scopedResource
+	holds   func(ctx context.Context, base any, keys []any) (bool, error)
 	stored  string
 	tree    func(ctx context.Context, key any) (any, bool, error)
 	record  string
@@ -899,14 +901,9 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 	if !ok || c.stored != "" && fmt.Sprint(key) == c.stored {
 		return nil
 	}
-	allowed, err := isAllowed(c.related.AuthorizeViewAny(ctx))
+	allowed, err := reaches(ctx, c.related, c.holds, []any{key})
 	if err != nil {
 		return err
-	}
-	if allowed {
-		if allowed, err = c.related.holds(ctx, key); err != nil {
-			return err
-		}
 	}
 	if allowed && c.tree != nil {
 		nested, err := nestsUnder(ctx, c.tree, key, c.record)
@@ -952,11 +949,32 @@ func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (an
 	return false, nil
 }
 
+// reaches reports whether the user on ctx may choose each of keys, which
+// are distinct: records of related's scope, for a user whom it lets list
+// them, that holds keeps, when they are set.
+func reaches(ctx context.Context, related scopedResource, holds func(ctx context.Context, base any, keys []any) (bool, error), keys []any) (bool, error) {
+	var base any
+	if related != nil {
+		allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+		if err != nil || !allowed {
+			return false, err
+		}
+		base = related.scopedQuery(ctx)
+	}
+	if holds != nil {
+		return holds(ctx, base, keys)
+	}
+
+	return related.holdsAll(ctx, keys)
+}
+
 // chosenKeysRule is a belongs-to-many field's rule in a panel with the
-// related model's resource: each key that the record doesn't link yet is a
-// record of the resource's scope, for a user whom it lets list them.
+// related model's resource, or for a select that narrows its options: each
+// key that the record doesn't link yet is a record of the resource's scope,
+// for a user whom it lets list them, that the select's function keeps.
 type chosenKeysRule struct {
 	related scopedResource
+	holds   func(ctx context.Context, base any, keys []any) (bool, error)
 	link    *bind.Link
 	linked  []string
 }
@@ -975,18 +993,12 @@ func (c chosenKeysRule) Validate(ctx context.Context, field validation.Field) er
 	if len(added) == 0 {
 		return nil
 	}
-	allowed, err := isAllowed(c.related.AuthorizeViewAny(ctx))
-	if err != nil || !allowed {
-		if err == nil {
-			err = &validation.Failure{Rule: "exists"}
-		}
-		return err
-	}
 	typed, err := c.link.Keys(added)
 	if err != nil {
 		return &validation.Failure{Rule: "exists"}
 	}
-	if allowed, err = c.related.holdsAll(ctx, typed); err != nil {
+	allowed, err := reaches(ctx, c.related, c.holds, typed)
+	if err != nil {
 		return err
 	}
 	if !allowed {
