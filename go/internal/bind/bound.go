@@ -51,6 +51,10 @@ type Input struct {
 	// Related is the model whose records a relationship select chooses, or
 	// nil.
 	Related reflect.Type
+	// Exists is a relationship select's rule that its value is a record of
+	// the related model, which the resource checks when the panel has no
+	// resource of that model, whose scope it checks otherwise.
+	Exists validation.Rule
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)

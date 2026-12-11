@@ -93,8 +93,9 @@ These are what the Rust edition's panel has and the Go edition can't declare yet
 - **The tenant menu and the tenant's name in the shared props**: `admin/panel.go`, T70.38.
 - **Navigation without an item** (the tags, which editors curate from a post): `admin/tags.go`, T70.15.
 - **A unique rule with a condition** (a top-level section's name, which sections under different parents may share): `admin/categories.go`, T70.6.
+- **The post's category and subcategory** (a relationship select within the title's sections, and the subcategory that follows it, each editable for those who may list the sections), with the case `protected-state/relationship-scope`: `admin/posts.go`, T70.6.
 - **The relationship filters** (the posts' author and category), which need the staff resource in the panel to scope their options: `admin/posts.go`, with the staff resource's wave of P70.
-- **The other fields of the post's form** (author, category, reviewer, content, cover, and publishing, whose toggle and date only an editor changes): `admin/posts.go`, G2 and G3, with the field-level abilities of T70.6.
+- **The other fields of the post's form** (author, reviewer, content, cover, and publishing, whose toggle and date only an editor changes): `admin/posts.go`, G2 and G3, with the field-level abilities of T70.6.
 - **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.

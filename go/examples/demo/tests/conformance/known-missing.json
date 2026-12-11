@@ -6,6 +6,7 @@
         { "case": "precognition/validate-only", "phase": "P70" },
         { "case": "protected-state/forged-values", "phase": "P70" },
         { "case": "protected-state/hidden-by-expression", "phase": "P70" },
+        { "case": "protected-state/relationship-scope", "phase": "P70" },
         { "case": "uploads/cover", "phase": "P70" }
     ]
 }

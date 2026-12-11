@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relationship select chooses among the records that its related resource lets the user reach: an editor's save that files The Forge's post under The Anvil's News, a section of the other title with the same name, and clears its subsection, goes back to the edit page with the category's error and writes nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "category_id": 1, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "category_id": 8, "subcategory_id": null, "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": { "category_id": "The selected category is invalid." },
+                "props": {
+                    "record": { "id": 5, "category_id": 1, "subcategory_id": 2, "version": 0, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
