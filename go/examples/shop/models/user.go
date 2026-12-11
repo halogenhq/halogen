@@ -1,5 +1,5 @@
-// Package models holds Shop's models: its team, and the catalog's
-// categories, products and tags.
+// Package models holds Shop's models: its team, its customers, and the
+// catalog's categories, products and tags.
 package models
 
 import (

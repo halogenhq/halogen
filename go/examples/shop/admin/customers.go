@@ -1,0 +1,48 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Customers is the people who buy from the shop: a list that searches them
+// by name and sorts them by name, country and the day they joined, and the
+// form that writes how to reach them, the discount a loyal customer takes
+// and the newsletters they asked for, which the whole team saves.
+func Customers() *halogen.Resource[models.Customer, models.User] {
+	return halogen.NewResource[models.Customer, models.User]().
+		Policy(halogen.Policy[models.Customer, models.User]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		}).
+		Form(func(c *models.Customer) *form.Form {
+			return form.New(
+				form.NewTextInput(&c.Name).Required().MaxLength(255),
+				form.NewTextInput(&c.Email).Email().Required().Unique(),
+				form.NewTextInput(&c.Phone).Tel().MaxLength(32),
+				form.NewTextInput(&c.Country).Required().MaxLength(100),
+				form.NewSlider(&c.Discount).
+					MaxValue(30).
+					Step(5).
+					HelperText("Percent off every order the customer places."),
+				form.NewCheckboxList(&c.Newsletters).
+					EnumOptions(models.Newsletters...).
+					Descriptions(models.NewsletterDescriptions()).
+					Columns(2).
+					BulkToggleable(),
+			)
+		}).
+		Table(func(c *models.Customer) *table.Table {
+			return table.New(
+				table.NewTextColumn(&c.Name).Description(&c.Email).Sortable().Searchable(),
+				table.NewTextColumn(&c.Country).Sortable(),
+				table.NewTextColumn(&c.CreatedAt).Label("Customer since").Date().Sortable(),
+			)
+		})
+}

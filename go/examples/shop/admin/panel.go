@@ -1,4 +1,5 @@
-// Package admin is Shop's admin panel, where its team keeps the catalog.
+// Package admin is Shop's admin panel, where its team keeps the customers
+// and the catalog.
 package admin
 
 import (
@@ -10,10 +11,10 @@ import (
 )
 
 // Panel returns the admin panel at /admin, which the whole team enters, with
-// the catalog's products, categories and tags.
+// the customers and the catalog's products, categories and tags.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		BrandName("Shop").
 		Renderer(react.New()).
-		Resources(Products(), Categories(), Tags())
+		Resources(Customers(), Products(), Categories(), Tags())
 }
