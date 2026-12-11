@@ -12,9 +12,11 @@ prerequisites:
 filament: CheckboxColumn
 ---
 
-`CheckboxColumn` edits a boolean value with a checkbox in each row.
+`CheckboxColumn` edits a non-null boolean through a checkbox in the record’s row.
 
 ## Usage
+
+Expose the featured flag with a checkbox and retain its writable form field.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."}
 # use app::*;
@@ -46,34 +48,28 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Checking or clearing the box saves through the form field for the same column. It displays the change optimistically and restores the value on failure. Users denied update access see a disabled control.
-
-[`ToggleColumn`](toggle-column.md) performs the same write with a switch. [Edit records in the table](editable-cells.md) explains shared authorization, validation and conflict handling.
-
-**Binds to:** `bool`.
-
-**Compiles only on:** non-null booleans, with the [boolean type error](toggle-column.md#usage) on unsupported values.
-
-The form must contain a field with the same name that participates in edit writes. Otherwise boot fails:
-
 ```text
 ProductResource's CheckboxColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
+**Binds to:** `bool`. Other value types fail the boolean bound. A same-named form field must participate in edit writes.
+
+**Compiles only on:** the `Boolean` value bound, satisfied by non-null `bool`.
+
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`without_optimistic`](#without_optimistic) | | Changes the box only once the server saved |
-| [`sortable`](#sortable) | | Lets users sort by the column |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Save before display](#without_optimistic) | `without_optimistic` | — | Changes the box only once the server saved. |
+| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 
-`CheckboxColumn` also accepts the shared [column options](column-basics.md). The column header supplies each checkbox's accessible name.
+Also use the shared [column options](column-basics.md).
 
 ## Writing
 
-### `without_optimistic`
+### Save before display [#without_optimistic]
 
-Waits for a successful server response before displaying the changed value.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -83,19 +79,19 @@ CheckboxColumn::new(Product::featured).without_optimistic();
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.without_optimistic)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.without_optimistic)
 
 ## Sorting
 
-### `sortable`
+### Sorting [#sortable]
 
-Enables sorting by the boolean value, with `false` before `true` ascending. [Sort a table](sort.md) explains additional levels.
+Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.sortable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.sortable)
 
 ## Testing
 
-Send the cell request with `update_column`. A denied update returns `403` without changing the record. [Test tables](../testing/tables.md) covers version arguments.
+Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. [Test tables](../testing/tables.md) covers row versions and cell requests.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -120,8 +116,7 @@ async fn the_staff_cant_feature_a_product(app: Application) -> laravel::Result<(
 
 ## See also
 
-- How-to: [Edit records in the table](editable-cells.md)
-- Reference: [`ToggleColumn`](toggle-column.md)
-- Reference: [`Checkbox`](../forms/checkbox.md), the field the column writes through
+- How-to: [Lay out a table on every screen](layout.md)
+- Reference: [Column basics](column-basics.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`CheckboxColumn` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html)

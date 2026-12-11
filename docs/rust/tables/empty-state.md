@@ -12,17 +12,17 @@ prerequisites:
 filament: emptyState
 ---
 
-Explain an empty catalog and give the team an action that adds its first records.
+Give an empty catalog a useful explanation and an authorized action that can populate it.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## What every empty list shows
 
-An unfiltered empty list displays a heading such as **No products**. Users with create access also get **New product**. Search or filters that return no records display **No products match**, an explanation and **Reset** to clear the searches and filters. An empty tab uses the table's ordinary empty state. Empty results have no pager.
+An unfiltered list with no rows shows **No products**, using the resource’s label, and **New product** when creation is allowed. Searches and filters with no matches show **No products match** and **Reset**. An empty tab uses the ordinary empty state. No empty state displays a pager.
 
 ## Word it for your list
 
-Set the table's empty heading, description and icon:
+Set `empty_state_heading`, `empty_state_description` and `empty_state_icon` in the resource’s table. Application wording can use catalog labels. These settings apply to ordinary emptiness; the no-match state retains its translated recovery wording.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An empty product list under its Name header, with a package icon, No products in the catalog and Products show here once an admin adds them."}
 # use app::*;
@@ -53,11 +53,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Translate application wording through your [catalog](../panels/languages.md). These settings affect the ordinary empty state; the no-match state uses Halogen's translated text.
-
 ## Offer the action that fills the list
 
-Use `empty_state_action::<A>()` to offer an authorized list header action alongside the create button:
+Call `empty_state_action::<A>()` with a list-header action type, and declare that action in `index_header_actions`. Missing registration fails boot. The action’s authorization still runs; a read-only table suppresses its trigger.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -116,13 +114,9 @@ impl ResourceAction<ProductResource> for SyncSupplierCatalog {
 # fn main() {}
 ```
 
-The action runs through its own `authorize` method. It must also appear in `index_header_actions`, or the panel fails its boot check. This example denies catalog imports to staff. A [read-only table](layout.md#make-a-table-read-only-for-some-users) suppresses empty-state actions.
-
-See [Write an action](../actions/write-an-action.md) for the action contract and [Import records](../resources/imports.md) for header imports.
-
 ## Draw it with your own component
 
-Use `empty_state::<C>(props)` to replace the ordinary empty state. First declare a render-hook component with typed props:
+Define a typed render-hook component and pass its props to `empty_state::<C>`. Its matching frontend registration belongs in the asset module. [Insert content with render hooks](../extending/render-hooks.md) explains that contract.
 
 ```rust,standalone_crate {title="src/admin/components/catalog_empty.rs"}
 # use app::*;
@@ -146,8 +140,6 @@ impl HookComponent for CatalogEmpty {
 # fn main() {}
 ```
 
-Pass those props from the resource's `table`:
-
 ```rust,standalone_crate
 # use app::*;
 # use halogen::table::*;
@@ -168,8 +160,6 @@ table.empty_state::<CatalogEmpty>(CatalogEmptyProps {
 # fn main() {}
 ```
 
-Register the matching name in the asset module:
-
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 
@@ -178,11 +168,9 @@ registerHalogenComponent('CatalogEmpty', () =>
 );
 ```
 
-Filtered empty results retain the no-match state and **Reset**. See [Insert content with render hooks](../extending/render-hooks.md) for the component contract and [Asset modules](../extending/asset-modules.md) for loading the registration.
-
 ## See also
 
-- Guide: [Customize the List page](../resources/list-page.md)
-- Guide: [Import records](../resources/imports.md)
-- Guide: [Insert content with render hooks](../extending/render-hooks.md)
-- Concept: [Tables](index.md)
+- How-to: [Customize the List page](../resources/list-page.md)
+- How-to: [Import records](../resources/imports.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test tables](../testing/tables.md)

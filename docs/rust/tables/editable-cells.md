@@ -13,13 +13,15 @@ prerequisites:
 filament: Editable columns
 ---
 
-Let catalog admins change product flags, statuses and stock counts directly in the list.
+Let catalog admins update a flag, status or stock value while staying in the product list.
 
-Before you start: [Create a resource](../resources/create-a-resource.md) whose form edits the columns you want to expose in cells.
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Add editable columns
 
-Use [`ToggleColumn`](toggle-column.md) or [`CheckboxColumn`](checkbox-column.md) for a boolean, [`SelectColumn`](select-column.md) for an option, and [`TextInputColumn`](text-input-column.md) for text, numbers, decimals or IP addresses:
+Keep a writable form field for every editable table column. Use a ToggleColumn or CheckboxColumn for booleans, SelectColumn for choices and TextInputColumn for scalar input.
+
+Switches and checkboxes save on change; selects save on selection. Inputs save changed text on blur or Enter. Escape restores the loaded value. Clearing a nullable input writes null.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a stock input followed by units, a status select on Active, and a Featured switch with an amber star when on."}
 # use app::*;
@@ -58,34 +60,19 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Switches and checkboxes save on change; selects save on selection. Inputs save changed text on blur or Enter, and Escape restores the record's value. Clearing a nullable input writes `NULL`.
-
 ## What guards a cell's write
 
-Each cell sends `PATCH /admin/products/{product}/columns/{column}` through the form field with the same name. The write checks:
-
-- the record policy's `update` ability;
-- the field's rules, `visible_for` and `editable_for`, described in [Control who sees and changes a field](../forms/field-authorization.md);
-- the save's [hooks](../resources/lifecycle-hooks.md) and write events;
-- the row version loaded with the list, described in [Handle concurrent edits](../resources/stale-saves.md).
-
-The field must participate in edit-page writes. A missing or unwritable field fails at boot:
+A cell sends `PATCH /admin/products/{product}/columns/{column}`. The server checks the record’s update policy, matching field’s access and validation, write hooks and events, and the loaded row version. A missing or unwritable form field fails boot. Nested resources reject editable columns. Disabled or invalid choices produce a validation error.
 
 ```text
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
-Editable columns are also rejected on [nested resources](../resources/nested-resources.md). A select accepts only enabled options; an invalid status returns "The selected status is invalid."
-
 ## What the user sees
 
-Cells display optimistic values while the request runs. A successful save shows "Product saved" with the record title and reloads that row. A failure restores the cell and announces the error:
+The cell shows its pending value optimistically. A successful write shows a saved toast and reloads the row. Validation failure restores the value and shows the error beneath the control. A stale row reports that the record changed and refreshes it; a policy denial returns `403`.
 
-- Validation errors appear beneath the control.
-- A stale row shows "The product changed since you opened it." and refreshes the record.
-- A policy denial returns `403`.
-
-Use `without_optimistic()` to wait for the server response before displaying the chosen value:
+Call `without_optimistic()` to display the chosen value only after acceptance. Cell requests wait for in-flight requests. Their toasts have no Undo; use an undoable action when the workflow needs reversal.
 
 ```rust,standalone_crate
 # use app::*;
@@ -97,17 +84,13 @@ SelectColumn::new(Product::status).enum_options().without_optimistic()
 # fn main() {}
 ```
 
-Cell writes wait for requests in flight. Their toasts have no **Undo**. For changes that need an undo operation, use an action as described in [Let users undo](../actions/undo.md).
-
 ## Where cells stay read-only
 
-Controls use the column header as their accessible name. Their clicks do not open, select or expand the row.
-
-Controls are disabled when the record's `update` ability denies the write, when the table is [read-only](layout.md#make-a-table-read-only-for-some-users), or when embedded in a [table widget](../widgets/table-widgets.md) or [relation manager](../resources/relation-managers.md).
+The column header supplies the control’s accessible name. Control interactions do not open, select or expand a row. Denied update access, a read-only table, table widgets and relation managers disable these controls.
 
 ## Test a cell's write
 
-Use `update_column` to send the cell request:
+Send `update_column` with a value accepted by the field. Check the stored record after success and after a denied, invalid or stale write. [Test tables](../testing/tables.md) explains version arguments.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -131,7 +114,7 @@ async fn staff_can_not_feature_a_product(app: Application) -> laravel::Result<()
 
 ## See also
 
-- Reference: [`ToggleColumn`](toggle-column.md), [`SelectColumn`](select-column.md), [`TextInputColumn`](text-input-column.md)
-- Concept: [The life of a write](../concepts/writes.md)
-- Guide: [Handle concurrent edits](../resources/stale-saves.md)
+- Reference: [ToggleColumn](toggle-column.md)
+- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test tables](../testing/tables.md)

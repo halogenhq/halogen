@@ -12,9 +12,11 @@ prerequisites:
 filament: TrashedFilter
 ---
 
-`TrashedFilter` controls whether a soft-deleting resource lists active records, deleted records or both.
+`TrashedFilter` chooses active records, soft-deleted records or both.
 
 ## Usage
+
+Add the control to a soft-deleting product resource so authorized users can find records to restore.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -55,33 +57,27 @@ impl ProductResource {
 # fn main() {}
 ```
 
-An authorized user can locate a deleted product and restore it from the trash. [Delete, trash and restore records](../resources/soft-deletes.md) explains how `deleted_at` retains the record until force deletion.
-
-The control offers these choices; its chip repeats the selected label:
-
-| Choice | In the URL | Lists |
-|---|---|---|
-| "Without deleted records" | No value, or one that is neither of the others | The records outside the trash, as the list does until the user picks another choice |
-| "With deleted records" | `filter[trashed]=1` or `true` | Every record, the trash included |
-| "Only deleted records" | `filter[trashed]=0` or `false` | The trash alone |
-
-**Binds to:** the resource's configured nullable timestamp column, such as `Product::deleted_at`. The filter itself takes no column.
-
-A resource without `soft_deletes` fails the boot check:
-
 ```text
 ProductResource's `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete them with `soft_deletes = Product::deleted_at`
 ```
 
+**Binds to:** The resource’s configured nullable deletion timestamp. The constructor takes no column; boot rejects a resource without soft deletes.
+
+**Compiles only on:** a table of its declared model. The deletion-column configuration is checked at boot.
+
 ## Options
 
-`TrashedFilter::new()` has no specialized options. It accepts shared [filter options](filter-basics.md) except `default`; lists start outside the trash.
+`TrashedFilter::new()` adds no specialized settings. It accepts [shared filter options](filter-basics.md) except defaults. Lists begin outside the trash.
+
+| Choice | URL value | Result |
+|---|---|---|
+| Without deleted records | absent or unrecognized | Active records. |
+| With deleted records | `1` or `true` | Active and deleted records. |
+| Only deleted records | `0` or `false` | Deleted records. |
 
 ## Restoring and deleting for good
 
-Trashed rows can offer **Restore** and **Force delete** when declared as record actions. They do not offer **Delete**. A soft-deleting resource's policy must define `restore` and `force_delete`; Shop permits these to admins.
-
-[Delete, trash and restore records](../resources/soft-deletes.md) covers action placement, bulk operations and restore toasts.
+Declare Restore and Force delete actions for deleted rows. Their policies are `restore` and `force_delete`; ordinary Delete is absent on a trashed row. [Delete, trash and restore records](../resources/soft-deletes.md) covers the transaction and bulk workflows.
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -111,11 +107,9 @@ impl ProductPolicy {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TrashedFilter.html)
-
 ## Testing
 
-Request `filter[trashed]=0` to list only deleted records. [Test resource pages and writes](../testing/resources.md) covers restore and force-delete assertions.
+Request `filter[trashed]=0` to isolate deleted records. Verify Restore and Force delete separately under their policies. [Test resource pages and writes](../testing/resources.md) covers those write helpers.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -148,7 +142,7 @@ async fn the_trash_lists_the_deleted_products_alone(
 
 ## See also
 
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
-- Reference: [Built-in actions](../actions/built-in-actions.md), Restore and Force delete among them
+- How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
-- Testing: [Test resource pages and writes](../testing/resources.md)
+- Explanation: [Tables, queries and filters](index.md)
+- Testing: [Test tables](../testing/tables.md)

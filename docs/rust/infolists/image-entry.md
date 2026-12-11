@@ -14,11 +14,11 @@ filament: ImageEntry
 roadmap: [P33]
 ---
 
-`ImageEntry` displays an image, or a list of images, from stored URLs or disk paths.
+`ImageEntry` displays an image or an image list on a View page.
 
 ## Usage
 
-Show a product's uploaded photos in its resource's `infolist`:
+Resolve product photos from storage and supply an explicit text alternative.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -39,9 +39,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-**Binds to:** `String`, `Json<Vec<String>>`, or an `Option` of either. Use strings for URLs or storage paths, as written by [`FileUpload`](../forms/file-upload.md). List options require a list column.
+**Binds to:** `String`, `Json<Vec<String>>` and nullable equivalents. The entry implements the infolist-component trait only after `alt` or `decorative`. It cannot appear as a form component.
 
-**Compiles only with:** an explicit text alternative. Call `alt` or `decorative` before adding the entry to an infolist.
+**Compiles only on:** supported file-path types after `alt` or `decorative` establishes the `Described` state.
 
 <details>
 <summary>An image entry without <code>alt</code> or <code>decorative</code></summary>
@@ -64,38 +64,39 @@ error[E0277]: `ImageEntry<Product, Option<Json<Vec<String>>>>` isn't a component
 
 </details>
 
-Image entries belong in infolists; forms display images through `FileUpload`. [Infolists](index.md#an-infolist-in-a-resource) shows the surrounding resource declaration.
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`alt`](#alt) | `impl Into<String>` | Describes the images |
-| [`decorative`](#decorative) | — | Hides decorative images from assistive technology |
-| [`disk`](#disk) | disk name | Resolves stored paths to URLs |
-| [`visibility`](#visibility) | `FileVisibility` | Selects public or signed URLs |
-| [`check_file_existence`](#check_file_existence) | — | Omits missing files |
-| [`default_url`](#default_url) | `impl Into<String>` | Supplies a fallback image |
-| [`size`](#size), [`image_width`](#image_width) | `u16` | Sets height and width in CSS pixels |
-| [`circular`](#circular), [`square`](#square) | — | Crops the images |
-| [`stacked`](#stacked) | — | Overlaps list images |
-| [`limit`](#limit) | `u32` | Limits visible list images |
-| [`ring`](#ring), [`overlap`](#overlap) | `u8` | Sets stack spacing in CSS pixels |
-| [`wrap`](#wrap) | — | Wraps a list of images |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Text alternative](#alt) | `alt` | `impl Into<String>` | Describes the images. |
+| [Decorative images](#decorative) | `decorative` | — | Hides decorative images from assistive technology. |
+| [Storage disk](#disk) | `disk` | disk name | Resolves stored paths to URLs. |
+| [File visibility](#visibility) | `visibility` | `FileVisibility` | Selects public or signed URLs. |
+| [Missing file checks](#check_file_existence) | `check_file_existence` | — | Omits missing files. |
+| [Fallback image](#default_url) | `default_url` | `impl Into<String>` | Supplies a fallback image. |
+| [Size](#size) | `size` | `u16` | Sets height and width in CSS pixels. |
+| [Image width](#image_width) | `image_width` | `u16` | Sets height and width in CSS pixels. |
+| [Circular crop](#circular) | `circular` | — | Crops the images. |
+| [Square crop](#square) | `square` | — | Crops the images. |
+| [Image stack](#stacked) | `stacked` | — | Overlaps list images. |
+| [Visible value limit](#limit) | `limit` | `u32` | Limits visible list images. |
+| [Stack ring](#ring) | `ring` | `u8` | Sets stack spacing in CSS pixels. |
+| [Stack overlap](#overlap) | `overlap` | `u8` | Sets stack spacing in CSS pixels. |
+| [Wrapping](#wrap) | `wrap` | — | Wraps a list of images. |
 
-`ImageEntry` accepts the shared [entry options](entry-basics.md).
+Also use the shared [entry options](entry-basics.md).
 
 ## Text alternatives
 
-### `alt`
+### Text alternative [#alt]
 
-Describe the images for assistive technology. A list uses the same alternative text for each image.
+Call `alt` with text describing the image’s role. The text applies to every image in this declaration, including list items. It completes the image’s required accessibility state.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.alt)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.alt)
 
-### `decorative`
+### Decorative images [#decorative]
 
-Mark images that add no information beyond the surrounding page. They receive an empty text alternative and assistive technology skips them.
+Call `decorative()` when adjacent content already supplies the image’s meaning. It emits an empty text alternative and completes the required accessibility state.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -107,15 +108,15 @@ ImageEntry::new(Product::images).decorative().disk("public").limit(1)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.decorative)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.decorative)
 
 ## Files on a disk
 
-Without storage options, the renderer uses the URLs stored in the column.
+Choose between direct stored URLs and file paths resolved by the application. Disk resolution runs on the server so private files can receive authorized signed URLs.
 
-### `disk`
+### Storage disk [#disk]
 
-Resolve stored paths through an application storage disk. The disk named `public` produces public URLs; other disks produce signed URLs valid for 30 minutes. [Store uploads and files](../deployment/files.md) covers disk setup.
+Set `disk` when values contain storage paths. The `public` disk produces public URLs; other disks produce signed URLs lasting 30 minutes unless `visibility` overrides that choice. Without storage options, values are direct URLs.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -127,17 +128,17 @@ ImageEntry::new(Product::images).alt("Photo of the product").disk("public")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.disk)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.disk)
 
-### `visibility`
+### File visibility [#visibility]
 
-Select `FileVisibility::Public` or `FileVisibility::Private` from `halogen::form` to override the URL visibility. With no explicit disk, this option uses the default disk.
+Set `FileVisibility::Public` or `Private` to choose public or signed URLs explicitly. If you omit `disk`, the application’s default disk resolves the paths.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.visibility)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.visibility)
 
-### `check_file_existence`
+### Missing file checks [#check_file_existence]
 
-Check each path with `FileStorage::exists` before sending its URL to the page. Files absent from the disk are omitted.
+Call `check_file_existence()` to check each path through `FileStorage::exists` before resolving it. Missing files are omitted rather than sent as broken image URLs.
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 use halogen::entries::ImageEntry;
@@ -150,11 +151,11 @@ ImageEntry::new(Product::images)
     .check_file_existence()
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.check_file_existence)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.check_file_existence)
 
-### `default_url`
+### Fallback image [#default_url]
 
-Supply a fallback URL for a record with no image. Without a fallback, the entry displays its placeholder, or a dash.
+Set `default_url` to show a fallback image when the record has none. Without a fallback, the control uses its ordinary empty display.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -169,51 +170,51 @@ ImageEntry::new(Product::images)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.default_url)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.default_url)
 
 ## Size and shape
 
-### `size`
+### Size
 
-Set image height in CSS pixels. The default is 128.
+Set the image height in CSS pixels with `size`. It defaults to 128 pixels. Use `image_width` to set the other dimension.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.size)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.size)
 
-### `image_width`
+### Image width [#image_width]
 
-Set image width in CSS pixels. Without a width, images keep their proportions; circular, square and stacked images use a square crop based on their height.
+Set a fixed width in CSS pixels with `image_width`. Without an explicit width, uncropped images retain their proportions at the configured height.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.image_width)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.image_width)
 
-### `circular`
+### Circular crop [#circular]
 
-Crop each image to a circle.
+Call `circular()` to crop each image to a circle. The original stored image remains unchanged.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.circular)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.circular)
 
-### `square`
+### Square crop [#square]
 
-Crop each image to a square.
+Call `square()` to crop each image to a square. This aligns differently proportioned photos in a row or list.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.square)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.square)
 
 ## Lists
 
-### `stacked`
+### Image stack [#stacked]
 
-Overlap list images so that each sits over the preceding image.
+Call `stacked()` on an image list to overlap adjacent images. A background-colored ring keeps their boundaries visible.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.stacked)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.stacked)
 
-### `limit`
+### Visible value limit [#limit]
 
-Show the first specified number of images, followed by a count such as **and 2 more**.
+Show the first `limit` images and a remaining-image count. This requires an image list.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.limit)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.limit)
 
-### `ring`
+### Stack ring [#ring]
 
-Set the background-colored ring around each stacked image, from 0 to 8 CSS pixels. The default is 2. A value above 8 panics while building the entry with `a stacked image's ring is at most 8 pixels wide`.
+Set the ring around stacked images from 0 to 8 CSS pixels. It defaults to 2. Values above 8 panic with `a stacked image's ring is at most 8 pixels wide`.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -231,23 +232,23 @@ ImageEntry::new(Product::images)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.ring)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.ring)
 
-### `overlap`
+### Stack overlap [#overlap]
 
-Set the overlap between stacked images in CSS pixels. The default is 8.
+Set the overlap between stacked images in CSS pixels. The default is 8 pixels.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.overlap)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.overlap)
 
-### `wrap`
+### Wrapping [#wrap]
 
-Allow list images to continue onto another line when space runs out.
+Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.wrap)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.wrap)
 
 ## Testing
 
-Assert resolved URLs rather than stored paths. For a private disk, check that a URL exists with `has("record.images.0")`, because signed URLs vary between requests. [Entry basics](entry-basics.md#testing) explains entry assertions; [Test resource pages and writes](../testing/resources.md) covers the resource helpers.
+Check resolved URLs rather than stored disk paths. For private files, assert that the URL exists because signatures vary per request. [Test resource pages and writes](../testing/resources.md) covers the View helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -277,7 +278,7 @@ async fn a_product_shows_its_images(app: Application) -> laravel::Result<()> {
 
 ## See also
 
+- How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [`ImageColumn`](../tables/image-column.md), the same images on a list
-- Reference: [`FileUpload`](../forms/file-upload.md), which stores them
-- Guide: [Store uploads and files](../deployment/files.md)
+- Explanation: [Infolists](index.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

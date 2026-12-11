@@ -14,11 +14,11 @@ filament: Entry
 roadmap: [P33]
 ---
 
-Entry options give read-only values their labels, hints, grid positions, links and access rules.
+Shared entry options control the labels, placement and access of read-only values.
 
 ## Usage
 
-Arrange a product’s details and restrict its purchasing information in the resource’s infolist:
+Arrange product details and keep purchasing information behind the cost-viewing policy.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Aria Wireless Headphones over a two-column grid: Store page aria-wireless-headphones, inline Price $249.00, inline Cost $118.50 with a helper line, and Stock 25 aligned right."}
 # use app::*;
@@ -67,37 +67,41 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-These options are shared by [`TextEntry`](text-entry.md), [`IconEntry`](icon-entry.md), [`ImageEntry`](image-entry.md), [`ColorEntry`](color-entry.md), [`CodeEntry`](code-entry.md), [`KeyValueEntry`](key-value-entry.md) and [`RepeatableEntry`](repeatable-entry.md).
+**Binds to:** Stored, computed and related entry values. Each concrete entry enforces its own column bounds; these shared presentation options do not make an entry writable.
 
-[Infolists](index.md#an-infolist-in-a-resource) shows where to declare this function. Each entry reference lists the column types it accepts and its compile-time constraints.
+**Compiles only on:** the concrete entry’s model and value bounds. The entries’ references give their supported value types.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`label`](#label) | text or catalog key | Sets the entry label |
-| [`hidden_label`](#hidden_label) | — | Keeps the label for screen readers |
-| [`inline_label`](#inline_label) | — | Places the label beside the value |
-| [`placeholder`](#placeholder) | `impl Into<String>` | Supplies empty-state text |
-| [`helper_text`](#helper_text) | `impl Into<String>` | Adds text beneath the value |
-| [`tooltip`](#tooltip) | `impl Into<String>` | Adds hover and focus text |
-| [`alignment`](#alignment) | `Alignment` | Aligns the value |
-| [`column_span`](#column_span) | number or `Responsive` | Sets grid span |
-| [`column_span_full`](#column_span_full) | — | Spans the full grid |
-| [`column_start`](#column_start), [`column_order`](#column_order) | number or `Responsive` | Sets grid position or order |
-| [`url_with`](#url_with) | `Fn(&M) -> impl Into<Option<String>>` | Links the value |
-| [`open_url_in_new_tab`](#open_url_in_new_tab) | — | Opens the entry link in another tab |
-| [`hidden_on`](#hidden_on), [`visible_on`](#visible_on) | `Operation` | Controls visibility by page operation |
-| [`visible_for`](#visible_for) | policy ability without a record | Controls visibility by user |
-| [`visible_with`](#visible_with) | `Fn(&M) -> bool` | Controls visibility by record |
-| [`suffix_action`](#suffix_action) | action type parameter | Adds a record action |
-| [`suffix_url_action`](#suffix_url_action) | `UrlAction<M>` | Adds a URL action |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Label](#label) | `label` | text or catalog key | Sets the entry label. |
+| [Hidden label](#hidden_label) | `hidden_label` | — | Keeps the label for screen readers. |
+| [Inline label](#inline_label) | `inline_label` | — | Places the label beside the value. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Supplies empty-state text. |
+| [Help text](#helper_text) | `helper_text` | `impl Into<String>` | Adds text beneath the value. |
+| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<String>` | Adds hover and focus text. |
+| [Horizontal alignment](#alignment) | `alignment` | `Alignment` | Aligns the value. |
+| [Grid span](#column_span) | `column_span` | number or `Responsive` | Sets grid span. |
+| [Full grid span](#column_span_full) | `column_span_full` | — | Spans the full grid. |
+| [Grid start](#column_start) | `column_start` | number or `Responsive` | Sets grid position or order. |
+| [Visual order](#column_order) | `column_order` | number or `Responsive` | Sets grid position or order. |
+| [Value links](#url_with) | `url_with` | `Fn(&M) -> impl Into<Option<String>>` | Links the value. |
+| [Separate browser tab](#open_url_in_new_tab) | `open_url_in_new_tab` | — | Opens the entry link in another tab. |
+| [Excluded operations](#hidden_on) | `hidden_on` | `Operation` | Controls visibility by page operation. |
+| [Allowed operations](#visible_on) | `visible_on` | `Operation` | Controls visibility by page operation. |
+| [Policy access](#visible_for) | `visible_for` | policy ability without a record | Controls visibility by user. |
+| [Record visibility](#visible_with) | `visible_with` | `Fn(&M) -> bool` | Controls visibility by record. |
+| [Record action](#suffix_action) | `suffix_action` | action type parameter | Adds a record action. |
+| [URL action](#suffix_url_action) | `suffix_url_action` | `UrlAction<M>` | Adds a URL action. |
+
+These options are shared by the family’s builders.
 
 ## Labels
 
-### `label`
+### Label
 
-Provide label text or an application [catalog](../panels/languages.md) key. Without it, the column name becomes sentence case: `created_at` reads **Created at**. Label relationship entries explicitly rather than exposing generated names such as `category__name`. For a product SKU:
+Give the control a literal label or an application catalog key. Without one, the stored column name becomes sentence case. Use an explicit label for generated relationship names.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An entry labelled SKU showing the headphones’ stock-keeping unit, AUD-1001."}
 # use app::*;
@@ -109,25 +113,25 @@ TextEntry::new(Product::sku).label("SKU")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.label)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.label)
 
-### `hidden_label`
+### Hidden label [#hidden_label]
 
-Keep the label available to screen readers while removing it from view. This suits a value that identifies itself, such as the product name in the [usage sample](#usage).
+Call `hidden_label()` to remove the visible label while retaining its accessible name. Use it when the value already identifies itself visually.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.hidden_label)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.hidden_label)
 
-### `inline_label`
+### Inline label [#inline_label]
 
-Put the label beside its value in a fixed-width label column. Inline entries align their values with one another.
+Call `inline_label()` to align the label beside its value. Other inline entries share the label-column alignment.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.inline_label)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.inline_label)
 
 ## Empty values and hints
 
-### `placeholder`
+### Empty value text [#placeholder]
 
-Provide muted text for an empty value; a dash is the default. A Create form has no record, so its entries display their placeholders. For a shipment timestamp that has not been set:
+Set `placeholder` to explain a missing value. It appears muted; it does not populate the record or make an empty value available to search.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -143,31 +147,31 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.placeholder)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.placeholder)
 
-### `helper_text`
+### Help text [#helper_text]
 
-Display a muted explanation beneath the entry value.
+Set `helper_text` to place a persistent muted explanation below the value. Use it for information readers need without hover.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.helper_text)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.helper_text)
 
-### `tooltip`
+### Hover and focus text [#tooltip]
 
-Display extra text when the value is hovered or focused. A linked value uses its link as the trigger.
+Set `tooltip` for supporting text on hover or focus. A fixed tooltip takes precedence over temporal tooltip options on entries. Use persistent help text when every reader needs the explanation.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.tooltip)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.tooltip)
 
 ## Placement
 
-### `alignment`
+### Horizontal alignment [#alignment]
 
-Align a value with `halogen::entries::Alignment::Start`, `Center` or `End`. The default is `Start`.
+Choose `Alignment::Start`, `Center` or `End` for an entry’s value. Entries default to start alignment.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.alignment)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.alignment)
 
-### `column_span`
+### Grid span [#column_span]
 
-Set the number of grid columns occupied by an entry. Outer infolist entries span the full grid by default; entries inside a grid or repeatable item span one column. In a three-column grid, give the product name two columns and its price one:
+Set the grid span with a number or `Responsive` values. Outer entries fill their grid by default; entries inside grids and repeatable items occupy one column unless configured.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Aria Wireless Headphones spans two columns beside Price $249.00 in a three-column grid."}
 # use app::*;
@@ -182,19 +186,17 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-Pass [`Responsive`](../layouts/grid-and-flex.md) numbers or `ColumnSpan` values to vary the span by container size.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_span)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_span)
+### Full grid span [#column_span_full]
 
-### `column_span_full`
+Call `column_span_full()` to occupy every column of the current grid at each container size.
 
-Give an entry every grid column at every container size. Long descriptions and structured values can use this width.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_span_full)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_span_full)
+### Grid start [#column_start]
 
-### `column_start`
-
-Choose the column where an entry begins. A number or `Responsive` values can leave space before it. This product name starts in the second column:
+Set the starting grid column with a number or responsive values. This can reserve space before an entry.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones starts in column two, with SKU AUD-1001 in column three."}
 # use app::*;
@@ -209,11 +211,11 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_start)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_start)
 
-### `column_order`
+### Visual order [#column_order]
 
-Choose visual order with a number or `Responsive` values. Negative orders precede unordered components; positive orders follow them. The product name appears first even though the SKU is declared first:
+Set visual order with a number or responsive values. Negative values precede unordered components; positive values follow them. Keep reading order coherent for keyboard and assistive technology.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones appears before SKU AUD-1001."}
 # use app::*;
@@ -228,13 +230,13 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_order)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_order)
 
 ## Links
 
-### `url_with`
+### Value links [#url_with]
 
-Return a URL for the record, or `None` to leave the value unlinked. Panel URLs use Inertia visits; other URLs use ordinary links. The server accepts only `http`, `https`, `mailto` and `tel` schemes. Link a customer’s email address:
+Return a URL or `None` from a typed record closure. Panel links use Inertia navigation; other destinations use ordinary links. Allowed schemes are `http`, `https`, `mailto` and `tel`. A rejected or absent URL leaves the value unlinked.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -247,19 +249,19 @@ TextEntry::new(Customer::email)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.url_with)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.url_with)
 
-### `open_url_in_new_tab`
+### Separate browser tab [#open_url_in_new_tab]
 
-Open the entry’s link in another browser tab.
+Call `open_url_in_new_tab()` beside an entry URL to open that link in another browser tab.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.open_url_in_new_tab)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.open_url_in_new_tab)
 
 ## Pages
 
-### `hidden_on`
+### Excluded operations [#hidden_on]
 
-Exclude an entry on `Operation::Create`, `Edit` or `View`. Calls add operations, and excluded operations receive no entry state. This is useful for forms shared by multiple pages; resource infolists appear on View. Leave creation time out of an order’s Create form:
+Call `hidden_on(Operation::Create)`, `Edit` or `View` to exclude entry state on that operation. Repeated calls add exclusions.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -272,21 +274,21 @@ TextEntry::new(Order::created_at).label("Created").since().hidden_on(Operation::
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.hidden_on)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.hidden_on)
 
-### `visible_on`
+### Allowed operations [#visible_on]
 
-Show the entry only on the specified operation. Calls add allowed operations and exclude the others.
+Call `visible_on` with an operation to restrict the entry to that operation. Repeated calls add allowed operations.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_on)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_on)
 
 ## Who sees an entry
 
-Visibility runs on the server before the response is built. A denied entry and its state are absent from View pages and action modal infolists. Route keys and record titles travel independently, so choose nonsensitive columns for both.
+Entry access is evaluated before serialization. A hidden entry contributes no entry state. Route keys and record titles are independent, so avoid sensitive attributes for those resource settings.
 
-### `visible_for`
+### Policy access [#visible_for]
 
-Pass a policy ability that accepts a user without a record. Shop admits admins to the cost entry while letting staff read the product without receiving its cost:
+Pass a record-free policy ability to `visible_for`. The server removes denied entries and their values before returning View or action modal content. Record titles and route keys travel independently, so keep those columns nonsensitive. Form entries reject entry abilities, record predicates and suffix actions at boot.
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -315,17 +317,15 @@ TextEntry::new(Product::cost).money("USD").visible_for(ProductPolicy::view_cost)
 # fn main() {}
 ```
 
-Forms reject entry `visible_for`, `visible_with` and suffix actions at boot. Use those options in an infolist, or control a form entry with layout visibility. The error is:
-
 ```text
 the `cost` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the resource's `infolist()`, or hide it from a form with a layout's `visible_for`
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_for)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_for)
 
-### `visible_with`
+### Record visibility [#visible_with]
 
-Use a typed record predicate to control whether the entry appears. Display shipment time only for orders with that value:
+Pass `visible_with(|order: &Order| ..)` to decide entry visibility from the record. The server omits a denied entry and its value. Form entries reject this option at boot.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -339,13 +339,13 @@ TextEntry::new(Order::shipped_at)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_with)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_with)
 
 ## Actions beside a value
 
-### `suffix_action`
+### Record action [#suffix_action]
 
-Place a typed record action after a value. Its authorization, visibility and disabled state come from the resource’s action definition. It uses the same confirmation, input modal and toast as other triggers. Offer shipping beside an order’s status:
+Attach a typed record action after the value. Register it in `record_actions` or `view_header_actions`; otherwise the View response fails with the diagnostic below. Its ordinary authorization, confirmation and input apply.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -365,35 +365,29 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
 # fn main() {}
 ```
 
-Register the action in `record_actions` or `view_header_actions`. Otherwise View returns `500` with:
-
 ```text
 the `status` entry's suffix action `mark-as-shipped` isn't one of the resource's record actions: add it to `record_actions` or `view_header_actions`
 ```
 
-[Section header actions](#sectionheader_actions) place actions beside a heading instead.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix_action)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix_action)
+### URL action [#suffix_url_action]
 
-### `suffix_url_action`
-
-Place a [URL action](../actions/url-actions.md) after the value. It appears when the record supplies an allowed URL and follows the scheme checks for [`url_with`](#url_with). The [usage sample](#usage) links to a product preview.
-
-An action without a URL panics while building the entry:
+Attach a `UrlAction<M>` after the value. It needs a URL and uses the same scheme checks as an entry link. An action with no URL panics while building the entry.
 
 ```text
 the `slug` entry's suffix action `preview` has no URL: give it one with `url_with`
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix_url_action)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix_url_action)
 
 ## Layouts
 
-Organize entries with `Section`, `Fieldset`, `Group`, `Grid`, `Flex` and `Tabs`. [Section, Fieldset and Group](../layouts/section-and-fieldset.md) and [Grid, Flex and container sizes](../layouts/grid-and-flex.md) describe their shared options. Infolists also configure their outer grid, lazy loading, layout visibility and record actions.
+Organize entries with Section, Fieldset, Group, Grid, Flex and Tabs. An infolist configures read-only state rather than editable input. [Section, Fieldset and Group](../layouts/section-and-fieldset.md) describes its containers.
 
-### `Infolist::columns`
+### Outer grid [#infolistcolumns]
 
-Set the outer grid’s column count; the default is two. Numeric columns need at least 14rem each: three fit from 42rem, two from 28rem, and one below that. Use `Responsive` for explicit container breakpoints:
+Set the outer grid’s column count; its default is two. Numeric counts use a 14rem minimum per column. Use `Responsive` when you need explicit container breakpoints.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones, SKU AUD-1001 and Stock 25 occupy a three-column grid."}
 # use app::*;
@@ -409,11 +403,11 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.Infolist.html#method.columns)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.Infolist.html#method.columns)
 
-### `Section::lazy`
+### Lazy sections [#sectionlazy]
 
-Load entry state when its section scrolls into view. The heading supplies the section key: **Search engines** requests `lazyEntries.search-engines`. Nested lazy sections load independently:
+Call `lazy()` on an infolist section to request its entry state when it enters view. The heading supplies a stable key, such as `lazyEntries.search-engines`. Nested lazy sections load independently. Action modal infolists and repeatable entries reject lazy sections at boot.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -434,19 +428,17 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-Action modal infolists and repeatable entries load all their contents together. A lazy section in either fails at boot.
+[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.lazy)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.lazy)
+### Layout policy access [#sectionvisible_for]
 
-### `Section::visible_for`
+Gate a layout with a record-free policy ability. Denial removes the layout and its descendant entry state from the response.
 
-Admit an infolist layout through a policy ability. Denial removes the layout, its entries and their values from the response.
+[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for)
+### Layout record visibility [#sectionvisible]
 
-### `Section::visible`
-
-Admit an infolist layout through a typed record predicate, such as `visible(|order: &Order| order.status.is_open())`. Use a policy ability when access depends on the user. This purchasing section groups cost and margin under one ability:
+Use the layout’s typed record predicate for record-dependent presentation. For access that depends on the user, gate the layout with a policy ability instead.
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 use halogen::entries::TextEntry;
@@ -465,19 +457,17 @@ Section::new("Purchasing")
     ))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible)
+[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible)
 
-### `Section::header_actions`
+### Section actions [#sectionheader_actions]
 
-Place typed record actions beside the section heading. These actions receive the same per-record state as entry suffix actions.
+Put typed record-action triggers beside the section heading. Their authorization and per-record enabled state follow the same action declaration used elsewhere on View.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions)
+[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions)
 
 ## Entries in forms
 
-Display facts beside editable fields with stored or computed `TextEntry` values, `IconEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry` or [custom entries](../extending/custom-components.md). Entries are neither validated nor saved. Give each a name distinct from editable fields so display state cannot replace input state.
-
-Keep an order’s creation time beside its editable number and omit the entry on Create:
+Place stored or computed TextEntry values, IconEntry, ColorEntry, CodeEntry, KeyValueEntry or custom entries beside editable fields. They are neither validated nor saved. Their names must differ from editable inputs. Relationship entries, RepeatableEntry and ImageEntry require View loading and cannot be form components. Form entries also reject entry-level abilities, record predicates and suffix actions.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -499,11 +489,9 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-Relationship entries, `RepeatableEntry` and `ImageEntry` need View-page loading and cannot be form components. Entry abilities, record predicates and suffix actions also require infolists, as described under [Who sees an entry](#who-sees-an-entry).
-
 ## Testing
 
-Find an entry by its column name, generated relationship name or explicit computed name with `assert_infolist_entry_exists`. Compare its value in `record` with `assert_infolist_entry_state`. `assert_infolist_entry_hidden` checks operation and layout hiding. For access rules that remove state, verify that the record attribute is absent:
+Use `assert_infolist_entry_exists` and `assert_infolist_entry_state` for eager values. Check policy-withheld attributes are absent. Lazy values live under `lazyEntries`, so request their optional prop with `reload_only` and compare that path with `equals`; the state helper rejects lazy entries. [Test resource pages and writes](../testing/resources.md) covers View helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -542,11 +530,8 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
 }
 ```
 
-Lazy entries live outside `record`. Fetch their optional prop with `reload_only(&["lazyEntries.search-engines"])`, then use `equals` on a path such as `lazyEntries.search-engines.values.keywords`. The state helper rejects lazy entries. [Test resource pages and writes](../testing/resources.md) covers the request helpers.
-
 ## See also
 
-- Concept: [Infolists](index.md)
 - How-to: [Add a View page](../resources/view-page.md)
-- Reference: [Section, Fieldset and Group](../layouts/section-and-fieldset.md)
+- Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

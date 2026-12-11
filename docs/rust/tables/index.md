@@ -1,19 +1,18 @@
 ---
-title: Tables
-description: Declare typed table columns and control how a resource lists, searches, sorts and filters its records.
+title: Tables, queries and filters
+description: Choose typed columns and server queries for lists that staff can search, sort, filter and paginate.
 type: explanation
 related:
   - tables/column-basics
   - tables/text-column
   - tables/search
-  - tables
   - resources/list-page
 prerequisites:
   - concepts/authorization
 filament: Table
 ---
 
-A resource's List page displays the columns and controls declared in its `table` method. Typed columns describe the values; search, sorting, filters and pagination determine which records appear. The server applies the resource's authorization and query scope to each read.
+A table presents a resource’s records as typed columns. Search, sort, filters, tabs and pagination choose which records the panel user receives. Start with the query behavior your team needs, then choose how to display each value.
 
 ```mermaid
 flowchart LR
@@ -24,7 +23,7 @@ flowchart LR
 
 ## A table in a resource
 
-Shop's products list shows the product, its category, its price and its status:
+Declare columns in the resource’s `table` method. This product list shows identifying text, a related category, a price and a status filter.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."}
 # use app::*;
@@ -67,59 +66,63 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`columns` accepts a tuple of up to 32 mixed column types, or an array or `Vec` of one type. Repeated calls add columns in declaration order.
+Tuples mix up to 32 column types; arrays and vectors hold one type. Repeated `columns` and `filters` calls append declarations.
 
-## Columns are typed
+## Query and access
 
-Builders take model columns such as `Product::price`. Their methods follow the value's type: `money` takes a number, `date_time` a date or timestamp, and `searchable` text. Invalid combinations fail to compile. [What the compiler and the boot check catch](../concepts/type-safety.md) explains these checks.
+The server applies the resource’s policy and query scope to list reads. That scope also bounds counts and badges. Denied access returns `403`. Column policy abilities withhold schema, values and query operations before serialization.
 
-## The server runs the query
+Each filter accepts at most 1,000 values and at most 16 nested key levels. Only declared filters with usable values apply. Removing every chip suppresses defaults; **Reset** restores them and clears searches.
 
-The URL records the list's query, for example `/admin/orders?tab=pending&search=lena&sort=-placed_at&page=2`. Bookmarks and shared links carry that query. The server accepts the searches, sorts and filters the table declares.
+Search, sort and filter state lives in the URL. Filters narrow the same query and display removable indicators above the results. For example, `?search=headphones&sort=-price&filter[status]=active` describes a shareable list state.
 
-A policy denial returns `403`. The resource's scope also limits search results, counts and tab badges. Columns withheld by `visible_when` leave the schema and records sent to that user, along with operations on those columns. [Authorization](../concepts/authorization.md) explains the policy checks.
-
-The browser remembers a user's list query and column layout. [Saved views](saved-views.md) store named queries and layouts in your database.
+Use a model table for database records, a TableSource for another service’s rows, or browser querying for a bounded collection already loaded.
 
 ## Why it works this way
 
-Typed builders let Rust check column names and formatting before a request reaches the panel. The [renderer](../concepts/schema-and-renderers.md) draws an Inertia page, so changing a page or sort can reload the records while keeping the schema. The URL makes the query available to navigation, bookmarks and shared links.
+Halogen keeps Filament’s column and filter names while using Rust value types to reject incompatible operations at compilation. The contract carries schema and records separately. Inertia partial reloads can refresh records while retaining the surrounding page and schema.
+
+## Guides
+
+- [Search a table](search.md)
+- [Sort a table](sort.md)
+- [Paginate and count](pagination.md)
+- [Add tabs to a list](tabs.md)
+- [Group rows](grouping.md)
+- [Summarize columns](summaries.md)
+- [Edit records in the table](editable-cells.md)
+- [Let users reorder records](reordering.md)
+- [Lay out a table on every screen](layout.md)
+- [Design the empty state](empty-state.md)
+- [Save and share views](saved-views.md)
+- [Build a table over another data source](custom-data.md)
+- [Search and sort loaded records in the browser](client-side.md)
+- [Keep large tables fast](large-tables.md)
+- [Lay out filters](filter-layout.md)
+
+## Reference
+
+- [Column basics](column-basics.md)
+- [TextColumn](text-column.md)
+- [TextColumn formatting](text-formatting.md)
+- [Relationship and aggregate columns](relationship-columns.md)
+- [IconColumn](icon-column.md)
+- [ImageColumn](image-column.md)
+- [ColorColumn](color-column.md)
+- [ToggleColumn](toggle-column.md)
+- [CheckboxColumn](checkbox-column.md)
+- [SelectColumn](select-column.md)
+- [TextInputColumn](text-input-column.md)
+- [Filter basics](filter-basics.md)
+- [TernaryFilter](ternary-filter.md)
+- [SelectFilter](select-filter.md)
+- [DateFilter](date-filter.md)
+- [TrashedFilter](trashed-filter.md)
+- [QueryFilter](query-filter.md)
+- [QueryBuilder](query-builder.md)
 
 ## See also
 
-**Guides:**
-[Search a table](search.md),
-[Sort a table](sort.md),
-[Paginate and count](pagination.md),
-[Add tabs to a list](tabs.md),
-[Group rows](grouping.md),
-[Summarize columns](summaries.md),
-[Edit records in the table](editable-cells.md),
-[Let users reorder records](reordering.md),
-[Lay out a table on every screen](layout.md),
-[Design the empty state](empty-state.md),
-[Save and share views](saved-views.md),
-[Build a table over other data](custom-data.md),
-[Keep large tables fast](large-tables.md),
-[Lay out filters](filter-layout.md),
-[Test tables](../testing/tables.md).
-
-**Reference:**
-[Column basics](column-basics.md),
-[`TextColumn`](text-column.md),
-[Relationship and aggregate columns](relationship-columns.md),
-[`IconColumn`](icon-column.md),
-[`ImageColumn`](image-column.md),
-[`ColorColumn`](color-column.md),
-[`ToggleColumn`](toggle-column.md),
-[`CheckboxColumn`](checkbox-column.md),
-[`SelectColumn`](select-column.md),
-[`TextInputColumn`](text-input-column.md),
-[Filters](index.md),
-[Filter basics](filter-basics.md),
-[`TernaryFilter`](ternary-filter.md),
-[`SelectFilter`](select-filter.md),
-[`DateFilter`](date-filter.md),
-[`TrashedFilter`](trashed-filter.md),
-[`QueryFilter`](query-filter.md),
-[`QueryBuilder`](query-builder.md).
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Customize the List page](../resources/list-page.md)
+- Testing: [Test tables](../testing/tables.md)

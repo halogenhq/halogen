@@ -13,9 +13,11 @@ filament: SelectFilter
 roadmap: [P49]
 ---
 
-`SelectFilter` narrows a list by selected values or related records.
+`SelectFilter` keeps records matching selected options or related record keys.
 
 ## Usage
+
+Offer product statuses and categories as independent restrictions. Multiple statuses match any selected value.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -51,11 +53,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The status control matches any selected status, while category selection matches the chosen related key. Multiple statuses use `filter[status][]=draft&filter[status][]=active`; a category uses `filter[category]=3`. Chips display the selected labels.
+**Binds to:** Selectable scalar columns and nullable equivalents. A relationship title must be a text column of the related model.
 
-**Binds to:** text, numbers, enums and nullable forms supported by a form `Select`. [`SelectFilter::relationship`](#selectfilterrelationship) binds to a model relation and related text title.
-
-**Compiles only on:** supported selectable types, with relationship title columns belonging to the related model.
+**Compiles only on:** the selectable column types. A relationship title column must belong to its related model.
 
 <details>
 <summary>A relationship filter titled by another model's column</summary>
@@ -77,30 +77,28 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`options`](#options-1) | `(value, label)` pairs | Sets the choices |
-| [`enum_options`](#enum_options) | | Sets an enum's values as the choices |
-| [`placeholder`](#placeholder) | `impl Into<String>` | Names the choice that keeps everything, "All" by default |
-| [`multiple`](#multiple) | | Lets the user pick several choices |
-| [`has_empty_option`](#has_empty_option) | | Adds a choice for the records without a value |
-| [`empty_option_label`](#empty_option_label) | `impl Into<String>` | Names that choice, "None" by default |
-| [`searchable`](#searchable) | | Adds a search field to the choices |
-| [`default`](#default) | a value, or a list of values | Opens the list filtered |
-| [`SelectFilter::relationship`](#selectfilterrelationship) | a relation and a title column | Offers the related records |
-| [`preload`](#preload) | | Loads a searchable relationship filter's first records with the page |
-| [`query_with`](#query_with) | `Fn(Builder<R>, &User) -> Builder<R>` | Narrows the related records offered |
-| [`option_label_with`](#option_label_with) | `Fn(&R) -> impl Into<String>` | Labels each related record |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Choices](#options-1) | `options` | `(value, label)` pairs | Sets the choices. |
+| [Enum choices](#enum_options) | `enum_options` | — | Sets an enum's values as the choices. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the choice that keeps everything, "All" by default. |
+| [Multiple choices](#multiple) | `multiple` | — | Lets the user pick several choices. |
+| [Empty choice](#has_empty_option) | `has_empty_option` | — | Adds a choice for the records without a value. |
+| [Empty choice label](#empty_option_label) | `empty_option_label` | `impl Into<String>` | Names that choice, "None" by default. |
+| [Search](#searchable) | `searchable` | — | Adds a search field to the choices. |
+| [Default value](#default) | `default` | a value, or a list of values | Opens the list filtered. |
+| [Relationship choices](#selectfilterrelationship) | `SelectFilter::relationship` | a relation and a title column | Offers the related records. |
+| [Initial related choices](#preload) | `preload` | — | Loads a searchable relationship filter's first records with the page. |
+| [Related choice scope](#query_with) | `query_with` | `Fn(Builder<R>, &User) -> Builder<R>` | Narrows the related records offered. |
+| [Related choice labels](#option_label_with) | `option_label_with` | `Fn(&R) -> impl Into<String>` | Labels each related record. |
 
-`SelectFilter` also accepts the shared [filter options](filter-basics.md).
+Also use the shared [filter options](filter-basics.md).
 
 ## Choices
 
-### `options`
+### Choices [#options-1]
 
-Declares `(value, label)` choices in display order. Typed values follow the column's type. Once choices exist, unlisted URL values are ignored. Without choices, any decodable column value can apply.
-
-Enums implementing `HasOptions` supply pairs through `OrderStatus::options()`.
+Set the `(value, label)` choices in display order. Once choices are declared, unlisted URL values are ignored. Without declared choices, any decodable column value can apply. An enum can supply pairs through `HasOptions::options()`.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -113,35 +111,33 @@ SelectFilter::<Order>::new(Order::status).options([
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.options)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.options)
 
-### `enum_options`
+### Enum choices [#enum_options]
 
-Uses the column enum's `HasOptions` values and labels, in variant order. This requires a column type implementing that trait.
+Call `enum_options()` when the column’s enum implements `HasOptions`. Its variants and labels supply the choices in declaration order.
 
 ```rust,ignore
 SelectFilter::new(Product::status).enum_options().multiple()
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.enum_options)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.enum_options)
 
-### `placeholder`
+### Empty value text [#placeholder]
 
-Labels the unrestricted choice. The default is **All**.
+Name the unrestricted choice with `placeholder`. The translated default is **All**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.placeholder)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.placeholder)
 
-### `multiple`
+### Multiple choices [#multiple]
 
-Allows several choices and matches any selected value. Repeated or indexed URL keys are accepted. The trigger displays one selected label or a count.
+Call `multiple()` to match any selected value, encoded with repeated `filter[name][]` keys. An empty-value choice cannot combine with it. The rejected combinations report ``a select filter with an empty option can't be `multiple` `` or ``a `multiple` select filter can't have an empty option``.
 
-This cannot combine with `has_empty_option`. Depending on call order, boot fails with "a select filter with an empty option can't be `multiple`" or "a `multiple` select filter can't have an empty option".
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.multiple)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.multiple)
+### Empty choice [#has_empty_option]
 
-### `has_empty_option`
-
-Adds a choice for null values or an absent related record. The URL value is `__empty`. This can identify top-level categories whose parent is missing.
+Call `has_empty_option()` to offer records without a value or relation. The URL encodes this choice as `__empty`. A multiple select cannot also offer it.
 
 ```rust,standalone_crate
 # use app::models::Category;
@@ -154,23 +150,23 @@ SelectFilter::relationship(Category::parent, Category::name)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.has_empty_option)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.has_empty_option)
 
-### `empty_option_label`
+### Empty choice label [#empty_option_label]
 
-Names the empty-value choice, which defaults to **None**.
+Set the label of the empty-value choice with `empty_option_label`. It defaults to **None**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.empty_option_label)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.empty_option_label)
 
-### `searchable`
+### Search [#searchable]
 
-Adds search within the choices. Controls with eight or more options enable it automatically. Above 100 choices, the list renders visible rows as users scroll or navigate by keyboard. On phones, searchable choices open in a full-height sheet.
+Call `searchable()` to filter available choices. Relationship choices search on the server and load no initial choices unless preloaded. Controls with eight or more choices also provide search; above 100 choices the list renders visible options as users navigate.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.searchable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.searchable)
 
-### `default`
+### Default value [#default]
 
-Sets the initial choice when the URL supplies no table filters. Multiple filters take a collection of values. Defaults must serialize as scalar text, number or boolean values, or a list of them; unsupported shapes fail at boot.
+Set an initial option, or a list for a multiple filter. It applies when the URL sets no table filters. Values must serialize as text, numbers, booleans or a list of them.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -184,21 +180,17 @@ SelectFilter::<Order>::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.default)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.default)
 
-## SelectFilter::relationship
+## Relationship choices [#selectfilterrelationship]
 
-Offers related records through a declared relation, titled by a text column of the related model. The filter name defaults to the relation name.
+Pass the relation and related text title as paths. Choices require a registered related resource and its `view_any` authorization; denial or an absent resource yields none. The resource scope applies and soft-deleted choices are excluded. The first 50 title-ordered records are loaded for ordinary filters; larger sets use server search and selected labels are resolved together.
 
-Choices follow the related resource's query scope and `view_any` authorization. A missing related resource or denied access yields no choices. Soft-deleted related records are excluded.
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.relationship)
 
-Ordinary relationship filters load the first 50 title-ordered records. Larger sets search the server. Selected labels are resolved together in one query.
+### Initial related choices [#preload]
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.relationship)
-
-### `preload`
-
-Includes the first 50 choices even when `searchable()` would otherwise wait for a server search before loading options.
+Call `preload()` to include the first 50 related choices on the initial page even when a searchable relationship control would otherwise load them on demand.
 
 ```rust,standalone_crate
 # use app::models::{Customer, Order};
@@ -210,11 +202,11 @@ SelectFilter::relationship(Order::customer, Customer::name)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.preload)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.preload)
 
-### `query_with`
+### Related choice scope [#query_with]
 
-Narrows the related resource's already-scoped query with a closure receiving that query and the panel user. Choices retain title ordering. URL keys outside the narrowed set do not filter the list.
+Use a typed closure to narrow the related resource’s scoped query for choices. The user is available to the closure. A key outside that narrowed set cannot filter the list.
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 SelectFilter::relationship(Product::category, Category::name)
@@ -224,11 +216,11 @@ SelectFilter::relationship(Product::category, Category::name)
     })
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.query_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.query_with)
 
-### `option_label_with`
+### Related choice labels [#option_label_with]
 
-Computes each related choice's label, for example a customer name plus email. Search continues to match the title column.
+Use a typed related-record closure to produce a choice label, such as a customer’s name and email. Search still uses the declared title column.
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 SelectFilter::relationship(Order::customer, Customer::name)
@@ -236,11 +228,11 @@ SelectFilter::relationship(Order::customer, Customer::name)
     .option_label_with(|customer: &Customer| format!("{} ({})", customer.name, customer.email))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label_with)
 
 ## Testing
 
-Use `filter` for column options and `filter_relationship` for related record keys. [Test tables](../testing/tables.md) describes assertions on the resulting records.
+Pass typed choices with `filter` or related keys with `filter_relationship`. Test that unavailable choices cannot widen the resource’s scope. [Test tables](../testing/tables.md) covers the response helpers.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -274,8 +266,7 @@ async fn the_catalog_lists_one_shelfs_drafts(app: Application) -> laravel::Resul
 
 ## See also
 
+- How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
-- Reference: [Relationship selects](../forms/relationship-select.md), whose options come from the same place
-- Reference: [`TernaryFilter`](ternary-filter.md), for a yes-or-no question
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`SelectFilter` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html)

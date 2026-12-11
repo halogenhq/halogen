@@ -13,13 +13,15 @@ prerequisites:
 filament: searchable
 ---
 
-Give the team global and per-column search with matching rules and indexes suited to the list’s data.
+Expose search inputs that match the store’s identifiers, names and descriptions with the database strategy each needs.
 
-Before you start: define a resource table as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Make a column searchable
 
-`TextColumn::searchable()` enables the list's search box:
+Call `searchable()` on a visible text column to enable table search. It accepts `String` and `Option<String>`. `Table::searchable((..))` also accepts typed columns absent from the table and non-text values, which use equality when a term parses as their type.
+
+The server splits input into words and quoted phrases. Every term must match at least one searchable column; different terms can match different columns. Input is limited to 1,000 characters. More than 50 terms are treated as one piece. Related foreign-key matches use up to 1,000 keys before falling back to a subquery; other relation kinds use a subquery.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list's search box."}
 # use app::*;
@@ -53,19 +55,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Column `searchable()` accepts `String` and `Option<String>`. A decimal column fails with "a search can't look in a column of type `Decimal`". `Table::searchable((..))` accepts other typed model columns too, including columns absent from the table.
-
-The server splits input into words and quoted phrases. Each term must match a searchable column, and terms may match different columns. For example, `lena germany` can match a customer name and shipping country.
-
-- Text values use substring matching.
-- Relationship columns search related records. Foreign-key relations read up to 1,000 matching keys (`MAX_RELATED_MATCHES`) before filtering by those keys. Broader matches and other relation types use a subquery.
-- Other values use equality when the term parses as their type.
-
-Input is capped at 1,000 characters (`MAX_SEARCH_LENGTH`). Input with more than 50 terms (`MAX_SEARCH_TERMS`) is treated as one piece.
-
 ## Search for the whole input
 
-Use `without_split_search_terms()` to match the input as a whole:
+Call `without_split_search_terms()` in the resource’s `table` when the entire input is one identifier or phrase. It then becomes one match rather than independent word conditions.
 
 ```rust,standalone_crate
 # use app::*;
@@ -81,7 +73,7 @@ table
 
 ## Word the box and pace the search
 
-The default placeholder names searchable columns. `search_placeholder` accepts text or a catalog key; `search_debounce` sets the delay. Declare the columns that the placeholder tells users they can search:
+Set `search_placeholder` to describe searchable data, using literal text or a catalog key. The default names searchable columns. `search_debounce` sets the typing delay, which defaults to 500ms. `search_on_blur()` instead submits on blur or Enter.
 
 ```rust,standalone_crate {preview="Orders 10263, 10264 and 10265 beside their customer names under a Search by order number or customer box."}
 # use app::*;
@@ -103,13 +95,11 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-The delay defaults to 500 ms. `search_on_blur()` waits for blur or Enter instead of a typing delay.
-
 ## Ignore case and accents
 
-Server search folds case and accents according to the database:
+Server search folds text according to the database. PostgreSQL uses `unaccent`; MySQL uses `utf8mb4_0900_ai_ci`; MariaDB uses `utf8mb4_uca1400_ai_ci`. SQLite contains matching folds ASCII case only. SQLite full-text search uses FTS5 for accent folding.
 
-- PostgreSQL uses `unaccent`. Shop's migration creates the extension:
+Create the PostgreSQL extension in a migration. For codes whose exact spelling matters, apply `without_search_folding()` to that column.
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
 use laravel::db::{Driver, Transaction};
@@ -123,11 +113,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-- MySQL uses `utf8mb4_0900_ai_ci`; MariaDB uses `utf8mb4_uca1400_ai_ci`.
-- SQLite `LIKE` folds ASCII case. Use FTS5-backed `FullText` search to fold accents on SQLite.
-
-For identifiers requiring case-sensitive and accent-sensitive matches, declare `without_search_folding()`:
-
 ```rust,standalone_crate
 # use app::*;
 # use halogen::table::{Table, TextColumn};
@@ -140,7 +125,9 @@ TextColumn::new(Product::sku).searchable().without_search_folding()
 
 ## Give a column its own search box
 
-`searchable_individually()` adds an input for the column. Combine it with `without_global_search()` to exclude the column from global search:
+Use `searchable_individually()` for an input tied to one displayed column. Add `without_global_search()` if it should stay out of the shared input. The URL carries `search_columns[email]`, for example. Only visible declarations accepting individual search participate.
+
+Computed values use `searchable_by` to identify stored columns to query. Their displayed value is not itself a database column.
 
 ```rust,standalone_crate {preview="Customers' emails and phones under the list's search box and two boxes of their own, Search Email and Search Phone."}
 # use app::*;
@@ -155,28 +142,13 @@ TextColumn::new(Customer::phone).searchable_individually(),
 # fn main() {}
 ```
 
-The URL stores column input as `search_columns[email]=..`. Only visible columns declared for individual search accept it. Their searches use substring matching, or the trigram expression in `Trigram` mode.
-
-For a computed value, `searchable_by` identifies the model columns to query. See [Relationship and aggregate columns](relationship-columns.md#textcolumncomputed).
-
 ## Choose a search mode
 
-`search_mode` sets text matching and index use. Related and non-text columns keep their own rules.
+Set `search_mode` for text matching. `Contains` uses substring matching and is the default. `Trigram` uses a PostgreSQL substring index. `FullText` uses indexed words and relevance. `Engine` delegates to the model’s search engine. Related and non-text columns retain their own matching rules. A custom search method or browser table rejects non-Contains modes at boot.
 
-| `SearchMode` | Matching | Suitable data |
-|---|---|---|
-| `Contains` | Substrings through `LIKE`, reading every row; the default | Up to some hundred thousand records |
-| `Trigram` | Substrings through a PostgreSQL trigram index | Large lists searched by part of a word, such as an email address |
-| `FullText` | Words through a full-text index, most relevant first | Descriptions and other long text |
-| `Engine` | Records found by the model's search engine | Search-engine-indexed models |
+### Trigram matching [#trigram]
 
-Non-`Contains` modes fail at boot with a [client-side table](custom-data.md#sort-and-search-in-the-browser) or a [custom search method](#search-through-a-method-of-yours).
-
-### `Trigram`
-
-PostgreSQL trigram search uses `immutable_unaccent(column)` and a `gin_trgm_ops` index from `pg_trgm`. Other databases use contains matching. Columns declaring `without_search_folding()` do not use the folded index.
-
-Select the mode in the resource's `table`:
+Select `SearchMode::Trigram` for substring lookups on large PostgreSQL tables. Index `immutable_unaccent(column)` with `gin_trgm_ops` from `pg_trgm`; the expression must match the query. Other databases fall back to contains matching. Columns with search folding disabled do not use the folded index.
 
 ```rust,standalone_crate
 # use app::*;
@@ -191,8 +163,6 @@ table
 # }
 # fn main() {}
 ```
-
-Index the same expression. Qualifying the `unaccent` schema lets index creation resolve the function:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"}
 use laravel::db::{Driver, Transaction};
@@ -216,11 +186,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-### `FullText`
+### Full-text matching [#fulltext]
 
-Full-text search uses indexed words and phrases with database language rules. Results sort by relevance unless the user chooses a sort. Related and non-text matches can satisfy the search too; individual column inputs retain contains matching.
+Select `SearchMode::FullText` for words and phrases. With no explicit user sort, results use relevance. Individual column searches retain contains matching. Cursor and infinite pagination reject relevance ordering at boot.
 
-Declare the searchable columns, mode and language:
+PostgreSQL uses `websearch_to_tsquery`; the default language is `english`. Its index must match the declared columns, order and language. MySQL and MariaDB use boolean `MATCH .. AGAINST` with a matching FULLTEXT index; stop words and short terms follow engine rules. SQLite uses a trigger-maintained `{table}_fts` table with `unicode61` and `remove_diacritics 2`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -234,8 +204,6 @@ table
 # }
 # fn main() {}
 ```
-
-Create the matching index:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_000002_index_products_full_text.rs"}
 use laravel::db::{Driver, Transaction};
@@ -284,13 +252,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-PostgreSQL uses `websearch_to_tsquery` with `search_language`, defaulting to `english`. The index must match the columns, their order and the language configuration. MySQL and MariaDB use boolean `MATCH .. AGAINST` with a matching `FULLTEXT` index; stop words and terms under three characters are not required. SQLite uses a trigger-maintained `{table}_fts` FTS5 table, with `unicode61` and `remove_diacritics 2` for folding.
+### Search-engine matching [#engine]
 
-Full-text relevance cannot combine with cursor or infinite pagination; the boot check rejects those combinations.
+Select `SearchMode::Engine` for a model implementing the framework’s `Searchable` contract. Enable Halogen’s `search` Cargo feature and framework search support. Without the feature, the variant does not compile.
 
-### `Engine`
-
-Use the Laravel for Rust search engine of a `#[model(searchable)]` model implementing `Searchable`. Enable Halogen's `search` feature and the framework's search support:
+The table reads at most 1,000 engine keys, then applies resource scope, filters, tab and sort. More matches produce a capped result and a request to refine the search.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -298,13 +264,9 @@ halogen = { version = "0.2", features = ["search"] }
 laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 
-`SearchMode::Engine` fails to compile without the feature. See [Cargo features](../reference/optional-features.md).
-
-The list reads up to 1,000 engine keys (`MAX_ENGINE_RESULTS`), then applies resource scope, tab, filters and sort. When the engine finds more keys, the list reports a capped total and asks the user to refine the search.
-
 ## Search through a method of yours
 
-Route the complete input to a `#[search]` resource method with `search_by`:
+Pair `search_by` with a resource method marked `#[search]`. It receives the complete input and supplies conditions instead of the declared searchable columns. Unpaired declarations and methods fail boot. The default placeholder names no columns, so choose wording for the method’s actual behavior.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -346,11 +308,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The method supplies conditions in place of declared searchable columns. Its default placeholder names no columns. Unpaired methods or declarations fail at boot, as does combining the method with a non-`Contains` mode.
-
 ## Test a search
 
-Request a search and assert its returned records:
+Send a search through the typed list helper and assert returned record keys as well as nonmatches. Include the user’s policy scope in the fixture. [Test tables](../testing/tables.md) covers individual inputs and search modes.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -378,25 +338,23 @@ async fn staff_find_an_order_by_its_number(app: Application) -> laravel::Result<
 }
 ```
 
-[Test tables](../testing/tables.md) covers individual column input and other modes.
-
 ## Troubleshooting
 
 ### The search box doesn't show
 
-Declare a visible searchable column, add columns with `Table::searchable`, or supply `search_by`. Withheld columns cannot enable search for the requesting user.
+Check whether the requesting user receives a searchable column, a `Table::searchable` declaration or a custom search method. Withheld columns cannot enable a query operation.
 
 ### "pho" doesn't find "Phở" on SQLite
 
-Contains matching folds ASCII case only. Choose `SearchMode::FullText` with an FTS5 index for accent folding.
+Contains matching on SQLite folds ASCII case. Use FTS5-backed FullText search when the list must fold accents.
 
 ### A full-text search on MySQL finds nothing in a test
 
-InnoDB full-text indexes contain committed rows. Rows created inside an uncommitted test transaction are absent from that index.
+InnoDB full-text indexes read committed rows. Records inside an uncommitted test transaction are absent from the full-text index.
 
 ## See also
 
-- Reference: [`TextColumn`](text-column.md)
-- Guide: [Keep large tables fast](large-tables.md)
-- Guide: [Make records findable from global search](../resources/global-search.md)
+- Reference: [TextColumn](text-column.md)
+- How-to: [Keep large tables fast](large-tables.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

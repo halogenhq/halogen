@@ -13,7 +13,7 @@ prerequisites:
 filament: Infolist
 ---
 
-An infolist displays a record through read-only entries. A resource uses it for its View page, an action uses it above modal fields, and a form can place individual entries beside editable fields.
+An infolist shows record facts through typed read-only entries. Use it for a resource’s View page, for details above an action modal’s fields, or for supported display entries beside editable inputs.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 
 ## An infolist in a resource
 
-Declare `infolist` on the resource to choose the entries shown on a product's View page:
+Enable View and declare the entries in the resource’s `infolist` method. The policy’s `view` ability controls access to this product page.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -72,44 +72,38 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`view = true` enables the page under the policy's `view` ability. Shop staff can read products while catalog editing stays restricted. [Add a View page](../resources/view-page.md) covers the page and its policy.
+## Values and layouts
 
-## Entries are typed
+Entries take typed columns. Money formatting requires numbers, date formatting requires temporal values, and rich text requires text. Unsupported combinations fail to compile. Infolists share Section, Fieldset, Group, Grid, Flex and Tabs with forms; their outer grid defaults to two columns.
 
-Entries name model columns such as `Product::price`. Their value types determine the available formatting: money on numbers, date formats on dates and HTML on text. Invalid combinations fail to compile. Entries use the same formatting names as [table columns](../tables/text-column.md).
+The initial record contains route and title values together with the non-lazy entry state. Other model attributes remain on the server. Entry and layout policy abilities remove denied values before serialization. Lazy sections request their values separately when they enter view.
 
-## The page receives what the entries show
+## Delivery choices
 
-The server computes entry state before sending it to the renderer. The initial `record` contains the route key, record-title attribute and non-lazy entry values. Other model attributes stay on the server. [`visible_for`](entry-basics.md#visible_for) removes a denied entry and its state; route keys and record titles travel independently, so choose nonsensitive columns for them.
-
-## Layouts
-
-Infolists share form layouts: `Section`, `Fieldset`, `Group`, `Grid`, `Flex` and `Tabs`. Their grid defaults to two columns. [Section, Fieldset and Group](../layouts/section-and-fieldset.md) explains the containers; [`Section::lazy`](entry-basics.md#sectionlazy) defers values until their section becomes visible.
-
-## Where entries show
-
-- **View pages:** the resource's infolist replaces its read-only form. Without an infolist, fields provide the read-only display.
-- **Action modals:** `content(Infolist::new().components(..))` places record details above the fields. See [Ask for input in a modal](../actions/modals.md).
-- **Forms:** supported entries display facts alongside editable fields without being validated or saved. [Entries in forms](entry-basics.md#entries-in-forms) lists the supported types and restrictions.
+On View, an infolist replaces the read-only form display. An action can declare `content(Infolist::new().components(..))` above its input fields. Supported entries in forms display facts without validation or saving. Relationship entries and image entries need View loading; the entry references explain their restrictions.
 
 ## Why it works this way
 
-Halogen keeps Filament’s entry names while describing the display in a typed Rust schema. The server controls which values reach the browser through Inertia props. The renderer can display the record without receiving the whole model.
+Halogen uses Filament’s entry vocabulary while making the declared value type determine the available options. Separating entry state from editable input keeps facts out of write payloads. Sending only declared state also lets the server withhold data before the renderer receives it.
 
 ## Guides
 
 - [Add a View page](../resources/view-page.md)
 - [Ask for input in a modal](../actions/modals.md)
-- [Write a custom field, column or entry](../extending/custom-components.md)
-- [Test resource pages and writes](../testing/resources.md)
 
 ## Reference
 
-- [Entry basics](entry-basics.md): shared options, layouts and form entries
-- [`TextEntry`](text-entry.md): text, badges, numbers, dates, lists and rich text
-- [`IconEntry`](icon-entry.md): icons and boolean indicators
-- [`ImageEntry`](image-entry.md): images from URLs or disks
-- [`ColorEntry`](color-entry.md): labeled CSS swatches
-- [`CodeEntry`](code-entry.md): read-only code and JSON
-- [`KeyValueEntry`](key-value-entry.md): text maps as tables
-- [`RepeatableEntry`](repeatable-entry.md): entries for related records or JSON items
+- [Entry basics](entry-basics.md): labels, placement, access and form entries.
+- [TextEntry](text-entry.md): text, badges, dates, numbers and lists.
+- [IconEntry](icon-entry.md): mapped and boolean icons.
+- [ImageEntry](image-entry.md): described images and disk URLs.
+- [ColorEntry](color-entry.md): swatches with color text.
+- [CodeEntry](code-entry.md): code and JSON.
+- [KeyValueEntry](key-value-entry.md): maps with labelled columns.
+- [RepeatableEntry](repeatable-entry.md): schemas over related or JSON items.
+
+## See also
+
+- Explanation: [What the compiler and the boot check catch](../concepts/type-safety.md)
+- Reference: [Section, Fieldset and Group](../layouts/section-and-fieldset.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

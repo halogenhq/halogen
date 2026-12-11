@@ -12,9 +12,11 @@ prerequisites:
 filament: BaseFilter
 ---
 
-Shared filter options name controls, identify URL values and choose which filters appear or apply by default.
+Shared filter options identify a query restriction and control how its input appears.
 
 ## Usage
+
+Declare a persistent status filter and a separate shipment filter on the orders table.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."}
 # use app::*;
@@ -53,15 +55,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The orders list opens with pending and processing statuses and keeps that control visible. Other filters appear through **Add filter**. The renamed shipped filter reads `filter[shipped]`.
+**Binds to:** The table’s model, through the concrete filter’s column, relation or query method.
 
-**Binds to:** the table model, through a filter's typed column, relation or query method.
+**Compiles only on:** the filter’s table model; a column from another model fails the filter bound.
 
-### `Table::filters`
+### Filter declarations [#tablefilters]
 
-Accepts a tuple of up to 32 mixed filter types, or an array or `Vec` of one type. Repeated calls append filters. A filter bound to a different model fails to compile.
-
-The name `tab` is reserved for list [tabs](tabs.md). Using it panics with "a table filter can't be named `tab`: the query string names the list's tab with it".
+Pass a tuple of up to 32 mixed filters, or an array or vector of one type, to `Table::filters`. Repeated calls append. A filter for another model fails to compile. The name `tab` is reserved and rejected with the diagnostic below.
 
 ```text
 error[E0277]: `TernaryFilter<Customer>` isn't a filter of a `Table<app::models::Order>`
@@ -75,55 +75,48 @@ error[E0277]: `TernaryFilter<Customer>` isn't a filter of a `Table<app::models::
    = note: a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a `Table<Post>`
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.filters)
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`label`](#label) | words or a catalog key | The filter's label |
-| [`name`](#name) | `&'static str` | The key the filter reads from the URL |
-| [`always_visible`](#always_visible) | | Keeps the filter on screen whatever the user does |
-| [`default`](#default) | the filter's value | Filters the list while the URL sets no filter |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Label](#label) | `label` | words or a catalog key | The filter's label. |
+| [Query name](#name) | `name` | `&'static str` | The key the filter reads from the URL. |
+| [Persistent control](#always_visible) | `always_visible` | — | Keeps the filter on screen whatever the user does. |
+| [Default value](#default) | `default` | the filter's value | Filters the list while the URL sets no filter. |
+
+These options are shared by the family’s builders.
 
 ## Every filter's options
 
-### `label`
+### Label
 
-Sets the control's visible label and accessible name. Literal text or a [catalog](../panels/languages.md) key is accepted. The default is the filter name in sentence case, such as **Shipped at**.
+Give the control a literal label or an application catalog key. Without one, the stored column name becomes sentence case. Use an explicit label for generated relationship names.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.label)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.label)
 
-### `name`
+### Query name [#name]
 
-Sets the URL key under `filter`, such as `filter[shipped]`. Defaults use the column or relation name, `trashed` for [`TrashedFilter`](trashed-filter.md), and `builder` for [`QueryBuilder`](query-builder.md). [`QueryFilter`](query-filter.md) uses its constructor name and has no `name` method.
+Set `name` to select the key inside `filter[name]`. The default comes from the column or relation. `QueryFilter` instead takes its name in the constructor. The name `tab` is reserved.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.name)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.name)
 
-### `always_visible`
+### Persistent control [#always_visible]
 
-Keeps this control visible. Once any filter is always on, other controls appear only while active or after the user adds them through **Add filter**.
+Call `always_visible()` for a filter users need in view. Once any filter declares it, other filters appear only while active or after **Add filter**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.always_visible)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.always_visible)
 
-### `default`
+### Default value [#default]
 
-Applies the default when the URL sets none of the table's filters. Removing every chip explicitly suppresses defaults; **Reset** restores them. The value depends on the filter type.
-
-| Filter | Default |
-|---|---|
-| [`TernaryFilter`](ternary-filter.md#default) | `default(true)` or `default(false)` |
-| [`SelectFilter`](select-filter.md#default) | an option, or a list of options for a `multiple` one |
-| [`QueryFilter`](query-filter.md#default) | `default()`, which turns it on; not with a form |
-| `DateFilter`, `TrashedFilter`, `QueryBuilder` | none: a list always opens without a span, outside the trash, and without rules |
+Defaults apply only while the URL sets none of the table’s filters. Removing every chip explicitly suppresses defaults; **Reset** restores them. Ternary filters take a boolean, selects take choices, and on/off query filters use `default()`. Date, trash and query-builder filters have no default.
 
 ## Hidden columns take their filters
 
-Filters on a withheld model attribute are omitted and ignored in the URL unless another visible column exposes that attribute. Query builders also drop its constraints. [Column basics](column-basics.md) explains server visibility.
+Withholding a model attribute also removes filters that query it, unless another visible column exposes the attribute. Query builders drop its constraints too. URL values cannot restore operations withheld from the user.
 
 ## Testing
 
-Use `filter` for typed columns, `filter_relationship` for a related key, and `filter_named` for renamed filters or a [`QueryFilter`](query-filter.md). Typed helpers reject another model's columns and relations. [Test tables](../testing/tables.md) covers the accompanying query assertions.
+Use `filter` for model columns, `filter_relationship` for related keys and `filter_named` for renamed or query filters. Assert both the matching rows and excluded rows under the user’s scope. [Test tables](../testing/tables.md) covers the helpers.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -163,7 +156,6 @@ async fn the_catalog_filters_by_status_and_category(
 
 ## See also
 
-- Concept: [Filters](index.md)
 - How-to: [Lay out filters](filter-layout.md)
-- Reference: [`SelectFilter`](select-filter.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

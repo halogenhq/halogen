@@ -12,13 +12,15 @@ prerequisites:
 filament: Tab
 ---
 
-Give the team named order queues, with count badges on the statuses that need attention.
+Put named order queues above the list and give the queues that need attention a count badge.
 
-Before you start: define a resource table as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Add the tabs
 
-Declare `Table::tabs` above the list. Each name identifies a URL value, such as `?tab=pending`:
+Declare `Table::tabs` with stable names for `?tab=name`. A label defaults to sentence case; `label` accepts other wording or a catalog key. `filter` takes a model column and a value of its type. On nullable columns, `None` matches null.
+
+The selected tab combines with search and filters. Unknown tab names are ignored.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."}
 # use app::*;
@@ -60,19 +62,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Labels default to sentence case. Use `label` for other wording or a catalog key. `filter` compares a model column to a value of its type, so an `OrderStatus` column takes an enum variant rather than a string. On nullable columns, `None` matches `NULL`.
-
-The active tab combines with search and filters. The server ignores unknown tab names.
-
 ## Count each tab's records
 
-`badge_count()` adds a count badge; `badge_color` sets its color, which defaults to gray. Each counted tab has a deferred count query independent of pagination.
-
-Counts follow the resource's scope and exclude soft-deleted records. See [Delete, trash and restore records](../resources/soft-deletes.md).
+Call `badge_count()` for a deferred count and `badge_color` to replace its default gray. Each counted tab adds a query independent of pagination. Counts follow the resource scope and exclude soft-deleted rows.
 
 ## Keep records by a condition
 
-Use `constraint` for null checks, comparisons and membership. `Is` supplies `Null`, `NotNull`, `Above`, `AtLeast`, `Below`, `AtMost` and `OneOf`. Records must satisfy every filter and constraint on the tab:
+Use `constraint` with `Is::Null`, `NotNull`, `Above`, `AtLeast`, `Below`, `AtMost` or `OneOf`. Every declared filter and constraint must hold for the record.
 
 ```rust,standalone_crate
 # use app::*;
@@ -93,7 +89,7 @@ Tab::new("to_ship")
 
 ## Keep records through a method
 
-For conditions relative to request time, name a resource method with `query`:
+Use `query` to pair a tab with a resource method marked `#[tab]`. The method receives the query and user, so it can express request-dependent restrictions. Unpaired declarations and methods fail boot.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -138,11 +134,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A `#[tab]` method receives the query and user. Missing declarations or matching methods fail the boot check.
-
 ## Open another tab first
 
-The first declared tab opens by default. Use `default_tab` to open a different declared name. This list offers **Pending** first but opens **All**, showing all three orders:
+Set `default_tab` to a declared name. Otherwise the first tab opens initially. An unknown default name fails boot. Saved views preserve the selected tab.
 
 ```rust,standalone_crate {preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."}
 # use app::*;
@@ -164,11 +158,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-An undeclared default name fails at boot. [Saved views](saved-views.md) preserve the active tab too.
-
 ## Test a tab
 
-Request a tab and assert the records it returns:
+Request the tab through the list helper and assert both its included and excluded record keys. Check counts under the same resource scope. [Test tables](../testing/tables.md) covers tab helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -198,7 +190,7 @@ async fn the_pending_tab_holds_pending_orders(app: Application) -> laravel::Resu
 
 ## See also
 
-- Concept: [Filters](index.md)
-- Guide: [Save and share views](saved-views.md)
-- Guide: [Customize the List page](../resources/list-page.md)
+- Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

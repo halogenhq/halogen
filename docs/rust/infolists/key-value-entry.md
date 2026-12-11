@@ -12,11 +12,11 @@ prerequisites:
 filament: KeyValueEntry
 ---
 
-`KeyValueEntry` displays a JSON map of text as a table with one row per key.
+`KeyValueEntry` presents a JSON map of strings as a two-column read-only table.
 
 ## Usage
 
-Show a product's specifications in its resource's `infolist`:
+Show product specifications with headings that describe the keys and values.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's specifications as a table of keys and values for its weight, battery and Bluetooth version."}
 # use app::*;
@@ -33,9 +33,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-**Binds to:** `Json<BTreeMap<String, String>>` or `Option<Json<BTreeMap<String, String>>>`.
+**Binds to:** `Json<BTreeMap<String, String>>` and its nullable equivalent. A scalar text column does not satisfy the map bound.
 
-**Compiles only on:** a map of text values.
+**Compiles only on:** the key-value map bound; scalar text does not satisfy it.
 
 <details>
 <summary><code>KeyValueEntry</code> on a text column</summary>
@@ -58,30 +58,28 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 
 </details>
 
-[Infolists](index.md#an-infolist-in-a-resource) shows the resource around this function. Use the [`KeyValue`](../forms/key-value.md) field to edit the same data.
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`key_label`](#key_label) | `impl Into<String>` | Labels the key column |
-| [`value_label`](#value_label) | `impl Into<String>` | Labels the value column |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Key heading](#key_label) | `key_label` | `impl Into<String>` | Labels the key column. |
+| [Value heading](#value_label) | `value_label` | `impl Into<String>` | Labels the value column. |
 
-`KeyValueEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
+Also use the shared [entry options](entry-basics.md).
 
 ## Headers
 
-An empty map displays the entry placeholder, or a dash. A row with an empty value displays a dash in its value cell.
+An empty map displays its placeholder or a dash. Each nonempty map entry becomes one row. Name the headings for the kind of information the map contains.
 
-### `key_label`
+### Key heading [#key_label]
 
-Set the heading above the keys. The default is **Key**, translated into the user's language.
+Set the heading for the map’s keys with `key_label`. Its translated default is **Key**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.key_label)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.key_label)
 
-### `value_label`
+### Value heading [#value_label]
 
-Set the heading above the values. The default is **Value**, translated into the user's language. Set both headings in the resource's `infolist` to describe the map:
+Set the heading for the map’s values with `value_label`. Its translated default is **Value**. Empty value cells display a dash.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."}
 # use app::*;
@@ -95,11 +93,11 @@ KeyValueEntry::new(Product::specifications)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.value_label)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.value_label)
 
 ## Testing
 
-Compare the map with `assert_infolist_entry_state`; the assertion reads the JSON object sent to the page. [Entry basics](entry-basics.md#testing) explains entry assertions, and [Test resource pages and writes](../testing/resources.md) covers the request helpers.
+Compare the JSON map with `assert_infolist_entry_state`. This checks stored facts before the browser draws key and value rows. [Test resource pages and writes](../testing/resources.md) covers View helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -133,7 +131,7 @@ async fn a_product_shows_its_specifications(app: Application) -> laravel::Result
 
 ## See also
 
+- How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [`KeyValue`](../forms/key-value.md), which edits the map
-- Reference: [`CodeEntry`](code-entry.md), for JSON of any shape
+- Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

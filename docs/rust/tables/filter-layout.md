@@ -12,15 +12,13 @@ prerequisites:
 filament: FiltersLayout
 ---
 
-Place filters beside a list or behind a button, and choose whether edits apply immediately or wait for **Apply**.
+Place filter controls where they support the list and choose whether changes apply immediately or as a draft.
 
-Before you start: read [Filters](index.md) for how filter declarations narrow the query.
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Keep the filters behind the Filters button
 
-**Filters** opens a popover by default. Its badge counts active filters, and **Reset** appears when a filter applies. The toolbar contains search, toolbar actions, **Filters** and **View**. Selecting records replaces it with the selection bar.
-
-Set the default layout explicitly in the resource's `table`:
+The default Dropdown layout keeps controls in a popover behind **Filters**. Its badge counts active filters. Controls sit outside the toolbar’s search and action row; phones use a bottom sheet. Set the layout explicitly in the resource’s `table` if the declaration should show this choice.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -54,25 +52,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Filter controls stay outside the toolbar row. On phones, popup controls use a bottom sheet.
-
 ## Put the filters beside the list
 
-Choose their position with `filters_layout`:
-
-| `FiltersLayout` | Placement |
-|---|---|
-| `Dropdown` | A popover behind **Filters**, the default |
-| `Modal` | A modal behind **Filters**, with a heading and **Reset** |
-| `AboveContent` | Above the table |
-| `AboveContentCollapsible` | Above the table, folded away with **Hide filters** |
-| `BelowContent` | Below the table and pagination |
-| `BeforeContent` | An aside at the table's start |
-| `AfterContent` | An aside at the table's end |
-| `BeforeContentCollapsible` | A collapsible aside at the table's start |
-| `AfterContentCollapsible` | A collapsible aside at the table's end |
-
-An aside keeps frequently used order filters in view:
+Set `filters_layout` to Dropdown or Modal for a popup, AboveContent or BelowContent for inline controls, or BeforeContent or AfterContent for an aside. AboveContent, BeforeContent and AfterContent also have Collapsible variants. Collapsible layouts start open and offer **Hide filters** and **Show filters**. An aside has a Filters landmark.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -111,26 +93,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Collapsible layouts open expanded. The control alternates between **Hide filters** and **Show filters**. Asides have a **Filters** landmark for screen readers.
-
 ## Let the list's width decide
 
-Placement follows the list container's width:
-
-- Above and below layouts appear from `Xl3`, 48 rem.
-- Asides appear from `Xl4`, 56 rem, occupying 20 rem.
-- Narrower containers use a popup, with active chips beneath the toolbar.
-- Below `Md`, 28 rem, **View** includes filters before sort, grouping and columns. Its active-filter count opens in a bottom sheet.
-
-[Lay out a table on every screen](layout.md) covers the other responsive controls.
+Inline above/below layouts appear from a 48rem table container; asides appear from 56rem and occupy 20rem. Narrower containers fall back to popups and chips below the toolbar. Below 28rem, **View** includes filters before its sort, group and column controls. The active-filter count opens a sheet.
 
 ## Choose when the filters apply
 
-Inline controls apply edits as they change. Typed query-builder rules and custom-form values wait until typing stops for 500 ms. Popovers, modals, sheets and narrow **View** controls collect a draft.
+Inline controls normally apply changes immediately. Typed query-builder and custom-form input waits for a 500ms pause. Popovers, modals, sheets and narrow View controls collect a draft; **Apply** announces its change count and submits one visit.
 
-**Apply** displays and announces the number of changed filters. It is disabled when nothing has changed. Submitting applies the draft in one visit and closes the popup.
-
-Use `defer_filters()` to give inline controls an **Apply** button:
+Call `defer_filters()` for an Apply step on inline controls. Its opt-out, `without_deferred_filters()`, also makes popup changes apply immediately.
 
 ```rust,standalone_crate
 # use app::*;
@@ -154,13 +125,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-`without_deferred_filters()` also makes popup filters apply as they change. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.defer_filters).
-
 ## Arrange the filters in columns
 
-Controls place labels above their inputs; switches and checkboxes use adjacent labels. Query builders span the grid. The default grid fits up to four columns of 14 rem each: one in a popover, sheet or aside, two in a modal, and up to four above a wide table.
-
-Pass a maximum count or a responsive declaration to `filters_form_columns`:
+Set `filters_form_columns` to a maximum numeric count or responsive declaration. The automatic grid fits up to four 14rem columns. Popovers, sheets and asides use one; modals use two. Query builders span the grid. Labels sit above inputs except adjacent switch and checkbox labels.
 
 ```rust,standalone_crate
 # use app::*;
@@ -189,11 +156,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-A count of 3 gives three columns at 42 rem, two at 28 rem and one below. [Grid, Flex and container sizes](../layouts/grid-and-flex.md) lists the breakpoints. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.filters_form_columns).
-
 ## Size the popover or the modal
 
-Use `filters_form_width` and `filters_form_max_height` to size popup controls:
+Use `filters_form_width` for popup width and `filters_form_max_height` for its scrollable height. Popovers default to `Width::Small` and modals to `Width::Large`, constrained by the window. Height accepts positive CSS lengths in px, rem, em, vh, dvh or svh. Invalid lengths panic while building the declaration.
 
 ```rust,standalone_crate
 # use app::*;
@@ -218,13 +183,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-Popovers default to `Width::Small`, 24 rem, or enough width for their configured columns. Modals default to `Width::Large`. Both remain within the window.
-
-Maximum height accepts a positive CSS length in `px`, `rem`, `em`, `vh`, `dvh` or `svh`. Invalid values panic with "a filters form's max height is a CSS length such as `32rem`, not `…`".
-
 ## Group the filters into grids and sections
 
-`filters_form_schema` arranges named filters. Pass a tuple of up to eight parts, or an array or `Vec` of one kind. `FiltersGrid` gives its filters a column count. `FiltersSection` adds a heading, optional description and optional columns. `collapsible()` lets users fold the section away:
+Pass named filter placements to `filters_form_schema`. `FiltersGrid` sets a column count; `FiltersSection` adds a heading, description, columns and optional collapsibility. Tuples mix up to eight parts; arrays or vectors hold one kind. Unplaced filters follow the parts; empty parts disappear. Unknown and duplicate placements fail boot.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -281,8 +242,6 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Unplaced filters follow the declared parts. Parts without visible filters are omitted. The boot check rejects unknown names and duplicate placements:
-
 ```text
 ProductResource's filters form lays out a `stock` filter, which isn't among its table's filters
 ProductResource's filters form lays the `status` filter out twice
@@ -290,15 +249,15 @@ ProductResource's filters form lays the `status` filter out twice
 
 ## Keep the everyday filters in view
 
-Use [`always_visible`](filter-basics.md#always_visible) for frequently used controls. Once one filter declares it, others appear only when active or added through **Add filter**.
+Mark frequently used restrictions `always_visible()`. Once any filter declares that option, other controls appear only while active or after **Add filter**.
 
 ## Load only the filters a list uses
 
-Controls load when drawn, with placeholders reserving their space. Popup triggers stay disabled while controls load. Calendars, query builders, custom forms, searchable options and **Add filter** load with the first list that needs them.
+Controls load when drawn, reserving space with placeholders. Popup triggers remain disabled during that load. Calendars, query builders, custom forms, searchable choices and Add filter load with the first list that uses them.
 
 ## See also
 
-- Concept: [Filters](index.md)
-- Reference: [Filter basics](filter-basics.md)
-- How-to: [Lay out a table on every screen](layout.md)
-- Reference: [`QueryFilter`](query-filter.md), used for **Low stock** above
+- Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test tables](../testing/tables.md)

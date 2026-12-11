@@ -13,19 +13,19 @@ prerequisites:
 filament: Large tables
 ---
 
-Reduce work on large resource lists with indexes, bounded counts, cursor pagination and indexed search.
+Bound the work a list performs as the catalog and order history grow.
 
-Before you start: declare a working list as described in [Tables](index.md), and read [Performance](../concepts/performance.md) for the request's query costs.
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Know where the time goes
 
-A list reads its records and, when needed, a count. Relationship values and aggregates add batched queries rather than a query per row. Counted tabs add deferred counts of their own.
-
-Exact counts and contains searches grow with the result set. A B-tree index cannot serve `LIKE '%term%'` as an indexed prefix lookup. Use the repository's benchmark procedure in [Performance](../concepts/performance.md) to measure those costs on your data and database.
+Measure the records query and its count separately. Relationship values and aggregates add batched reads rather than queries per row. Counted tabs add deferred queries of their own. Contains matching with a leading wildcard cannot use a B-tree prefix lookup. [Performance](../concepts/performance.md) gives the measurement procedure.
 
 ## Index what the list sorts and filters by
 
-Index the columns used by default sorts, user sorts and filters. Match composite indexes to the query's column order:
+Create indexes for default sorts, frequent filters and foreign-key lookups. Match composite-index order to the query’s restrictions and sort. An index on `(status, placed_at)` supports a status queue ordered by placement.
+
+Run `halogen:doctor` for unindexed foreign keys and sort columns. It also flags searched columns on tables with at least 100,000 rows.
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000006_create_orders_table.rs"}
 use laravel::db::Transaction;
@@ -53,13 +53,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-An index on `placed_at` supports the orders' default sort. `(status, placed_at)` supports a status restriction followed by that sort. Index foreign keys used by relationship lookups and aggregates too.
-
-Run [Check a release with halogen:doctor](../deployment/doctor.md). It reports unindexed foreign keys and sort columns, and flags searched columns on tables with at least 100,000 rows.
-
 ## Stop the count early
 
-Cap counts when users search for a subset rather than navigate the entire collection:
+Set a positive `count_limit` for users who search for subsets. The query reads at most one match beyond the cap; narrower results retain exact totals. Choose simple pagination if no total is useful. Avoid counted tabs whose figures do not help the team, because each adds a count query.
 
 ```rust,standalone_crate
 # use app::*;
@@ -71,15 +67,9 @@ table.count_limit(10_000)
 # fn main() {}
 ```
 
-A limit of 10,000 reads at most one additional match to detect overflow, then displays "10000+". Narrower results retain exact totals. Page links carry totals for reuse; the server can recount when needed and can read late exact pages backward to reduce their offset.
-
-For a feed without a total, choose `simple_paginate()`. [Paginate and count](pagination.md#choose-how-the-list-counts) compares the modes.
-
-Use `badge_count()` only on tabs whose totals help the team act. Each badge still needs its own deferred count query.
-
 ## Page by keyset
 
-Use `cursor_paginate()` or `infinite_scroll()` to read after sort values instead of skipping preceding rows:
+Choose `cursor_paginate()` or `infinite_scroll()` to read after stored sort values. Index those columns. Sort and group values must be non-null; counts, named sort methods and full-text relevance fail the boot check. Streamed exports also use keyset reads with a record-key tie-breaker.
 
 ```rust,standalone_crate
 # use app::*;
@@ -93,15 +83,9 @@ table
 # fn main() {}
 ```
 
-Cursor tables cannot sort by nulls, counts, custom sort methods or full-text relevance. Their group columns must also be non-null. The boot check rejects incompatible declarations. Index the sort columns to support range reads. Streamed exports also use keyset reads over the list sort and record key.
-
 ## Search through an index
 
-Choose a search mode for the kind of match users need:
-
-- `Trigram` supports substring matches through PostgreSQL's `gin_trgm_ops` index.
-- `FullText` finds words through the database's full-text index, using FTS5 on SQLite.
-- `Engine` uses the model's search engine and limits the list to at most 1,000 returned keys within its scope.
+Choose Trigram for PostgreSQL substring indexes, FullText for indexed words, or Engine for an indexed model. Engine results are limited to 1,000 keys before resource scope and filters apply. Related search can use up to 1,000 foreign keys before falling back to a subquery. [Search a table](search.md) supplies matching index examples.
 
 ```rust,standalone_crate
 # use app::*;
@@ -115,17 +99,13 @@ table
 # fn main() {}
 ```
 
-Relationship search can read up to 1,000 matching related keys and look them up through the foreign key index; broader matches use a subquery. A search term that parses as a key can use equality on that key. [Search a table](search.md#choose-a-search-mode) provides the index migrations.
-
 ## Ask for less on each visit
 
-Partial reloads compute the requested props. Page turns can retain the navigation and schema, cell writes reload their row, and polling refreshes records. Relationship filter options load separately, with server search above 50 matches.
-
-Limit costly row decorations to those the team uses. Each `exists`, `sum` or `avg` column adds an aggregate query per page, and per-record closures execute for every returned row.
+Use the list’s partial reloads so page turns retain schema and navigation. Cell writes reload their row; polling refreshes records. Relationship filter choices load separately. Each record-dependent closure still runs per returned row, so avoid decorations the team does not use.
 
 ## See also
 
-- Guide: [Paginate and count](pagination.md)
-- Guide: [Search a table](search.md)
-- Guide: [Check a release with halogen:doctor](../deployment/doctor.md)
-- Concept: [Performance](../concepts/performance.md)
+- Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test tables](../testing/tables.md)

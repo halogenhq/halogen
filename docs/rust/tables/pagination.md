@@ -12,13 +12,15 @@ prerequisites:
 filament: paginated
 ---
 
-Choose the page sizes, totals and navigation that suit the team's list.
+Choose navigation and count behavior that fits how staff work through the list.
 
-Before you start: define a resource table as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Pick the page sizes
 
-Numbered pages offer 10, 25, 50 and 100 records by default (`PER_PAGE_OPTIONS`). Set the offered sizes with `paginated`:
+Call `paginated` with the allowed sizes. Defaults are 10, 25, 50 and 100. The first size is initial unless `default_pagination_page_option` selects another offered size; unsupported URL sizes fall back to it.
+
+Every page is bounded by `max_selectable_records`, whose default is 1,000. Oversized declarations fail boot. `all_pagination_page_option()` offers **All** within that bound, with further batches reachable. `extreme_pagination_links()` adds end controls; narrow footers retain previous and next navigation.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."}
 # use app::*;
@@ -51,30 +53,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`default_pagination_page_option` chooses the initial size; otherwise the first offered size applies. An unsupported requested size falls back to that default.
-
-The selection limit bounds page sizes. It defaults to 1,000 and can be lowered with [`max_selectable_records`](../actions/bulk-actions.md). Declarations exceeding the limit fail at boot.
-
-Use `all_pagination_page_option()` to offer **All**, still bounded by the selection limit. Further batches remain reachable if more records match.
-
-The pager includes previous, next, nearby pages and the first and last two pages. Gaps have an ellipsis and a **Go to page** field. `extreme_pagination_links()` adds first and last controls. Narrow footers show previous, next and the page count; numbered buttons appear from `5xl`, and the jump field from `6xl`.
-
 ## Choose how the list counts
 
-| The list | Pagination |
-|---|---|
-| Up to some hundred thousand records, or records users read to the end | Numbered pages with an exact count, the default |
-| Millions of records users search and filter | Numbered pages with a [`count_limit`](#count-up-to-a-limit) |
-| Records read from the top, seldom deeply | [`simple_paginate()`](#page-without-a-count) |
-| A feed read deeply in stored-column order | [`cursor_paginate()`](#page-by-cursor) or [`infinite_scroll()`](#scroll-without-a-pager) |
+Numbered pagination uses an exact count by default. The count runs concurrently with the records query. Links can carry `total` for reuse; the server recounts near the end or when returned rows contradict it. Remembered queries omit the carried total. Late exact pages can be read backward to reduce their offset.
 
-An exact count runs concurrently with the records query. Links carry `total=1250` so the server can reuse that count. The server recounts near the end or when the returned page contradicts it. Remembered queries omit the carried total, causing a recount on return.
-
-For column-sorted pages in the second half of exact results, the server can read backward from the end and restore the requested order. This reduces the offset near the final page.
+Choose `count_limit` for bounded totals, `simple_paginate()` for offset pages without counts, or cursor pagination for deep traversal in stored-column order.
 
 ## Count up to a limit
 
-Bound the count query with `count_limit`:
+Set a positive `count_limit` to read at most one match beyond the limit. Above 10,000, for example, the footer reports **10000+** and offers previous and next navigation without exact page links or selection of all matches. Refining below the bound restores exact totals. Zero and combinations with simple, cursor, infinite or unpaginated modes fail boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -90,13 +77,9 @@ fn table(table: Table<Customer>) -> Table<Customer> {
 # fn main() {}
 ```
 
-A limit of 10,000 reads at most 10,001 matches through a limited subquery on each database. Above the limit, the footer says "Showing 1 to 50 of 10000+ results". It offers previous, next and the current page number, without exact page links or selection of all matches. Refining below the limit restores exact navigation.
-
-The boot check rejects zero limits and combinations with `simple_paginate()`, `cursor_paginate()`, `infinite_scroll()` or `without_pagination()`.
-
 ## Page without a count
 
-Use `simple_paginate()` for previous and next navigation without a total:
+Call `simple_paginate()` to avoid a total query. One extra record detects whether another page exists. End links can offer the first page but cannot identify an unknown last page.
 
 ```rust,standalone_crate
 # use app::*;
@@ -111,11 +94,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-The query reads an extra record to detect the next page. With `extreme_pagination_links`, this mode can offer only a first-page link.
-
 ## Page by cursor
 
-Read from stored sort values rather than skipping an offset with `cursor_paginate()`:
+Call `cursor_paginate()` to read after stored sort values. It has no total query and avoids skipping all preceding rows. Sort and group columns must be non-null, including default levels. Counts, named sort methods and full-text relevance are rejected at boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -134,11 +115,11 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-Cursor pages have no count. Every sort and group column, including the default sort, must be non-null. Counts, `Sort::named` methods and full-text relevance are incompatible; the boot error names the offending declaration. `Order::placed_at` is non-null.
-
 ## Scroll without a pager
 
-Use `infinite_scroll()` to load cursor pages as the end of the list enters view:
+Call `infinite_scroll()` to append cursor pages as the end enters view. Changing a search, filter, sort, group or tab restarts the loaded set. Selection covers loaded pages. The URL retains the initial cursor, so a reload begins there.
+
+Polling refreshes only the first loaded page. Relation-manager and widget tables use previous and next controls instead of an infinite feed.
 
 ```rust,standalone_crate
 # use app::*;
@@ -157,13 +138,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-Rows or cards append to the loaded records, and screen readers hear "Loading more". Selection covers loaded pages. Changing search, filters, sort, group or tab restarts the list. The URL retains its initial page, so reloading starts there.
-
-[Polling](../realtime/live-data.md) refreshes a list only while it holds its first page. Relation-manager and widget tables use previous and next navigation instead of infinite scrolling.
-
 ## Show every record on one page
 
-For a small collection, use `without_pagination()`:
+Call `without_pagination()` for a collection small enough to load together. The selection limit still bounds each batch and further batches remain reachable. Cursor and infinite modes cannot combine with this declaration. For local querying, see [Search and sort loaded records in the browser](client-side.md).
 
 ```rust,standalone_crate {preview="The Headphones category on a list with no page-size selector."}
 # use app::*;
@@ -178,23 +155,19 @@ fn table(table: Table<Category>) -> Table<Category> {
 # fn main() {}
 ```
 
-The selection limit still bounds each batch. When more records match, previous and next controls reach them. Combining this mode with cursor or infinite pagination fails at boot.
-
-For browser sorting and searching over the loaded records, use [`client_side()`](custom-data.md#sort-and-search-in-the-browser).
-
 ## Troubleshooting
 
-### The panel refuses to boot after `cursor_paginate()`
+### Cursor declaration rejected [#the-panel-refuses-to-boot-after-cursor_paginate]
 
-Inspect the sort or group named by the error. Remove nullable columns, counts, custom methods or full-text relevance from that declaration, or choose `simple_paginate()`.
+Read the sort or group named in the error. Replace nullable columns, counts, named methods or relevance ordering, or choose simple pagination.
 
 ### The list doesn't offer to select every matching record
 
-Selecting all matches requires an exact total. Uncounted pages and totals above `count_limit` cannot offer it. See [Act on many records](../actions/bulk-actions.md).
+Selecting all matches requires an exact total. Uncounted pagination and results above a count limit cannot offer this operation.
 
 ## See also
 
-- Guide: [Keep large tables fast](large-tables.md)
-- Guide: [Act on many records](../actions/bulk-actions.md)
-- Concept: [Performance](../concepts/performance.md)
+- Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

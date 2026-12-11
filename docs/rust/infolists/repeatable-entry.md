@@ -13,11 +13,11 @@ prerequisites:
 filament: RepeatableEntry
 ---
 
-`RepeatableEntry` repeats a read-only schema for related records or items stored in a JSON list.
+`RepeatableEntry` draws a read-only entry schema for each related record or stored JSON item.
 
 ## Usage
 
-Display the customer’s orders as rows in an infolist table:
+Show a customer’s orders as rows, with child entries bound to the order model.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's name over their orders as the rows of a table: each order's number, status badge, total in dollars and placed date."}
 # use app::*;
@@ -53,43 +53,37 @@ fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
 # fn main() {}
 ```
 
-**Binds to:** relations to many through [`RepeatableEntry::relationship`](#repeatableentryrelationship), or `Json<Vec<T>>` and `Option<Json<Vec<T>>>` through [`RepeatableEntry::new`](#repeatableentrynew).
+**Binds to:** Relations to many, `Json<Vec<T>>` and nullable JSON lists. Child entries bind to the item type. The builder is an infolist component, not an editable repeater.
 
-**Compiles only in:** an infolist. Edit items with a [`Repeater`](../forms/repeater.md). Child entries bind to the item type, so `Order::total` accepts [`TextEntry`](text-entry.md) numeric options. [Infolists](index.md#an-infolist-in-a-resource) shows the surrounding resource.
+**Compiles only on:** an infolist whose model matches the parent column, with child entries matching the item type.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`schema`](#schema) | item entries and layouts | Defines each item’s contents |
-| [`columns`](#columns) | number or `Responsive` | Sets columns within each item |
-| [`grid`](#grid) | number or `Responsive` | Sets columns of items |
-| [`table`](#table) | `TableColumn` iterator | Uses rows instead of cards |
-| [`without_container`](#without_container) | — | Removes card or table borders |
-| [`max_items_for_processing`](#max_items_for_processing) | `usize` | Sets the processing cap |
-| [`without_max_items_for_processing`](#without_max_items_for_processing) | — | Removes the processing cap |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Item schema](#schema) | `schema` | item entries and layouts | Defines each item’s contents. |
+| [Item columns](#columns) | `columns` | number or `Responsive` | Sets columns within each item. |
+| [Item grid](#grid) | `grid` | number or `Responsive` | Sets columns of items. |
+| [Table presentation](#table) | `table` | `TableColumn` iterator | Uses rows instead of cards. |
+| [Container opt-out](#without_container) | `without_container` | — | Removes card or table borders. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Sets the processing cap. |
+| [Processing limit opt-out](#without_max_items_for_processing) | `without_max_items_for_processing` | — | Removes the processing cap. |
 
-`RepeatableEntry` accepts the shared [entry options](entry-basics.md).
+Also use the shared [entry options](entry-basics.md).
 
-## RepeatableEntry::relationship
+## Related items [#repeatableentryrelationship]
 
-Write the relation method as a path inside the resource’s `infolist()`. The macro names the entry after the relation, for example `orders`. Each related record supplies one set of child entry values.
-
-The View page loads the relation in one query. When the related model has a panel resource, that resource’s [query scope](../resources/scoping.md) and `view_any` policy restrict the results. Soft-deleted records are excluded when that resource uses soft deletes. A denied relation shows the placeholder. Without a registered resource, those resource checks do not apply.
-
-Relationship entries require the resource macro to bind their relation. An action modal infolist cannot perform that binding and fails at boot:
+Write the relation as a path inside the resource’s `infolist` so the macro can bind its name. The relation loads in one query. A registered related resource applies its scope, `view_any` policy and soft-delete exclusion. Denial shows the placeholder. Child entries may read or compute item values but cannot load nested item relations.
 
 ```text
 an infolist can't name a repeatable entry: write its relation as a path, as in `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
 ```
 
-Child entries can read item columns or compute values from the item. They cannot load an item’s relations; nesting a relationship entry in the schema fails at boot.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.relationship)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.relationship)
+## Stored JSON items [#repeatableentrynew]
 
-## RepeatableEntry::new
-
-Bind a JSON list column to entries for each item. The item type implements `Serialize` and `Deserialize`; derive `halogen::Input` to expose typed columns:
+Bind a stored JSON list whose item type implements serialization and deserialization. Derive `halogen::Input` on the item to expose typed columns. Only declared child entry values travel to the browser; omitted item attributes are not sent.
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 # use app::*;
@@ -108,8 +102,6 @@ pub struct Address {
 }
 # fn main() {}
 ```
-
-Shop’s `Customer::addresses` stores `Option<Json<Vec<Address>>>`. Arrange its addresses as cards:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."}
 # use app::*;
@@ -139,8 +131,6 @@ fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
 # fn main() {}
 ```
 
-The response contains only the named entries. Because this schema leaves out `postal_code`, the server does not send that value. Binding a text column instead of a JSON list fails to compile:
-
 <details>
 <summary><code>RepeatableEntry::new</code> on a text column</summary>
 
@@ -162,48 +152,37 @@ error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
 
 </details>
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.new)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.new)
 
 ## Layout
 
-### `schema`
+### Schema
 
-Declare the entries and layouts repeated for each item. Use tuples for mixed component types, and arrays or vectors for a single type. Calls append to the schema. A [lazy section](entry-basics.md#sectionlazy) in an item fails at boot because each item’s contents load together.
+Pass child entries and layouts to `schema`. Their typed columns belong to the JSON item or related model. Relationship entries inside an item schema are rejected at boot.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.schema)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.schema)
 
-### `columns`
+### Item columns [#columns]
 
-Choose the grid columns within an item. The default is one. Counts and breakpoints follow [`Infolist::columns`](entry-basics.md#infolistcolumns).
+Set the grid column count inside each repeated item. Pass a number or responsive declaration to fit the item’s entries to its available width.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.columns)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.columns)
 
-### `grid`
+### Item grid [#grid]
 
-Choose how many cards share a row. `grid(2)` stacks cards below 28rem of container width and displays two columns above it. Use [`Responsive`](../layouts/grid-and-flex.md) for explicit breakpoints. Without a grid option, cards stack.
+Set the number of repeated items beside each other with `grid`. This differs from `columns`, which arranges entries within one item.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.grid)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.grid)
 
-### `table`
+### Table presentation [#table]
 
-Display an item per row, with column headers matching the schema components in order. Visible headers replace the child labels, which remain available to screen readers. Set `table` after `schema`.
+Call `table` after `schema` with one `TableColumn` per child entry. Header options include `hidden_header_label`, `wrap_header`, `alignment` and `width`. Layout children and mismatched header counts fail while building the declaration.
 
-A mismatched count panics with ``the `addresses` entry's table has a column for each component of its schema``. Relationship entries receive their names after construction, so their mismatch message contains an empty name.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.table)
 
-`TableColumn::new` accepts header text or a catalog key. These methods configure a column:
+### Container opt-out [#without_container]
 
-| Method | Takes | Does |
-|---|---|---|
-| `hidden_header_label` | — | Keeps the header available only to screen readers |
-| `wrap_header` | — | Wraps long header text |
-| `alignment` | `Alignment` | Aligns the header and cells |
-| `width` | CSS length | Sets column width, such as `"8rem"` |
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.table)
-
-### `without_container`
-
-Leave out item cards or a table’s outer border. The customer’s address labels and streets appear without surrounding cards:
+Call `without_container()` to remove the surface and border around repeated items. Their entries and loading behavior remain the same.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Addresses shows Home at 1480 Valencia Street and Office at 600 Montgomery Street without card borders."}
 # use app::*;
@@ -224,21 +203,19 @@ fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_container)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_container)
 
 ## Item limit
 
-An entry processes at most 1,000 items by default. Exceeding the cap returns `413` before building entry states:
+The processing cap protects the response from large collections. Its default is 1,000 items; exceeding it returns `413` before entry states are assembled. This is a rejection rather than pagination. Use a relation manager when the collection can grow without a bound.
 
 ```text
 The `orders` entry processes at most 1000 items.
 ```
 
-This limit does not paginate a relation. Choose a [relation manager](../resources/relation-managers.md) for an unbounded collection.
+### Processing limit [#max_items_for_processing]
 
-### `max_items_for_processing`
-
-Choose a cap that fits your data. This order infolist permits up to 100 lines:
+Set `max_items_for_processing` to bound conversion into entry state. The default is 1,000 items. Exceeding it returns `413` before states are built; it does not paginate the collection. Use a relation manager for unbounded related records.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -255,17 +232,17 @@ RepeatableEntry::relationship(Order::items)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.max_items_for_processing)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.max_items_for_processing)
 
-### `without_max_items_for_processing`
+### Processing limit opt-out [#without_max_items_for_processing]
 
-Remove the cap for data with a known bound, such as a small address book.
+Call `without_max_items_for_processing()` to process every item. This removes the protection against an unexpectedly large relationship or JSON list.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_max_items_for_processing)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_max_items_for_processing)
 
 ## Testing
 
-Each item reaches the page as an object with its entry states under `values`. Check nested values and verify that fields omitted from the schema stay absent. [Test resource pages and writes](../testing/resources.md) describes the request helpers:
+Each repeated item carries child state under `values`. Compare its nested attributes and assert omitted item fields stay absent. [Test resource pages and writes](../testing/resources.md) covers View requests.
 
 ```rust,no_run,test_harness {title="tests/customer_view.rs"}
 use app::admin::resources::CustomerResource;
@@ -304,7 +281,7 @@ async fn a_customer_shows_their_addresses(app: Application) -> laravel::Result<(
 
 ## See also
 
+- How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [`Repeater`](../forms/repeater.md), which edits a JSON list
-- How-to: [Manage related records](../resources/relation-managers.md), to change a relation's records
+- Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

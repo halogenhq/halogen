@@ -13,13 +13,13 @@ filament: Summarizer
 roadmap: [P26]
 ---
 
-Show revenue, average order value and other aggregates beneath the orders list, for both the visible page and the matching records.
+Show totals and ranges for the current page, all matching orders and each displayed group.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Add a summary to a column
 
-Attach the summaries with `summarize`:
+Attach summarizers with `summarize` on the column. Server aggregate queries use the resource scope together with the list’s search, filters and tab. Footer labels distinguish the page from all matching records.
 
 ```rust,ignore
 use halogen::table::{Average, Sum, Table, TextColumn};
@@ -34,18 +34,9 @@ fn table(table: Table<Order>) -> Table<Order> {
 }
 ```
 
-The footer distinguishes the page from all matching records. Server aggregate queries compute each scope using the list's search, filters, tab and resource query scope.
-
 ## Pick the summaries
 
-| Summary | On | Shows |
-|---|---|---|
-| `Sum::new()` | A number | The total of the column's values |
-| `Average::new()` | A number | Their mean, without the empty values |
-| `Count::new()` | Any column | How many records the scope holds |
-| `Range::new()` | A number, a date or text | The lowest and the highest value |
-
-`Sum` and `Average` require an integer, float or `Decimal`, including nullable numbers. Use a range to show the placement dates covered by a page:
+Use `Sum::new()` for numeric totals, `Average::new()` for a numeric mean excluding empty values, `Count::new()` for record counts and `Range::new()` for low and high values. Sum and average require numeric types, including nullable numbers. A range also accepts dates and text.
 
 ```rust,ignore
 TextColumn::new(Order::placed_at).date().summarize([Range::new()])
@@ -53,15 +44,15 @@ TextColumn::new(Order::placed_at).date().summarize([Range::new()])
 
 ## Summarize each group
 
-A [grouped](grouping.md) table also displays summaries beneath each group's records. Scope labels distinguish group, page and matching-record figures.
+A grouped table adds summaries for each group. Keep scope labels visible so users can distinguish a group’s figure from the page total.
 
 ## Who sees a summary
 
-A summary follows its column's visibility. When [`visible_for`](column-basics.md#visible_for) withholds the column, the server omits its summaries and their queries. The AI client's `list-records` tool and the [HTTP API](../integrations/http-api.md) return the same authorized figures for the same scopes.
+Summary access follows the column. A denied column contributes no summary values or aggregate queries. The HTTP API and AI `list-records` tool use the same authorized scopes.
 
 ## See also
 
-- Guide: [Group rows](grouping.md)
-- Reference: [`TextColumn`](text-column.md)
 - Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)
