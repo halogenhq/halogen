@@ -654,6 +654,12 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         "/{resource}/{key}/relations/{relation}/actions/{action}",
         relation_managers::links::store::<U, I>,
     );
+    route
+        .post(
+            "/{resource}/{key}/relations/{relation}/form-state",
+            relation_managers::form_states::store::<U, I>,
+        )
+        .middleware(precognition::throttle());
     route.get(
         "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
         relation_managers::links::index::<U, I>,

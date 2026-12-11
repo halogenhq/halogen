@@ -377,6 +377,43 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn a_managers_live_change_is_authorized_as_its_save(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let owner = staff(Role::Author).await?;
+    let post = draft(&owner, "Before").await?;
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let url = format!("/admin/forge/staff/{}/relations/posts/form-state", owner.id);
+    let change = |key: Option<i64>| {
+        json!({
+            "action": if key.is_some() { "update" } else { "create" },
+            "key": key.map(|key| key.to_string()),
+            "field": "title",
+            "state": { "title": "After" },
+        })
+    };
+
+    // The manager's forms have no live field, so a change that the save allows finds none.
+    for key in [None, Some(post.id)] {
+        app.post(&url)
+            .json(change(key))
+            .acting_as_staff(&editor)
+            .await
+            .assert_not_found();
+    }
+    // A viewer, who neither creates nor edits the writer's posts, is refused before any field.
+    for key in [None, Some(post.id)] {
+        app.post(&url)
+            .json(change(key))
+            .acting_as_staff(&viewer)
+            .await
+            .assert_forbidden();
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Before");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let reviewer = staff(Role::Editor).await?;

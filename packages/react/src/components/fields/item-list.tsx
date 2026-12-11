@@ -1,6 +1,7 @@
 import {
     derivedValues,
     followers,
+    itemPatches,
     resolveForm,
     runTransform,
     shownFields,
@@ -356,11 +357,12 @@ export function ItemButton({
 
 /**
  * The store of the item at `path`, such as `members.0`, whose `children` fill it: its values, which its entries show
- * as its record, what its fields' conditions make of them, and the errors under its path. Its fields `write` the item
- * back into the list, with the values of the fields that derive theirs from the one written and still follow it, as
- * those whose value is the one they would derive. A disabled list disables them all. A wizard among the children
- * validates its steps' fields under their paths, such as `members.0.name`. The list's extra item actions run on the
- * item: they set its fields, or copy one of its values.
+ * as its record, what its fields' conditions and the live fields' patches under its path make of them, and the errors
+ * under its path. Its fields `write` the item back into the list, with the values of the fields that derive theirs
+ * from the one written and still follow it, as those whose value is the one they would derive. A disabled list
+ * disables them all. A wizard among the children validates its steps' fields under their paths, such as
+ * `members.0.name`, and a live field sends the form's state under its own, which the server answers by that path. The
+ * list's extra item actions run on the item: they set its fields, or copy one of its values.
  */
 export function itemStore(
     store: FormStore,
@@ -372,8 +374,10 @@ export function itemStore(
     write: (item: Item) => void,
 ): FormStore {
     const fields = shownFields(children, store.operation);
-    const { states, unsettled, values } = resolveForm(fields, item, store.operation);
+    const patches = itemPatches(store.patches, path);
+    const { states, unsettled, values } = resolveForm(fields, item, store.operation, patches);
     const prefix = `${path}.`;
+    const { updateState, flushState } = store;
     const errors = Object.fromEntries(
         Object.entries(store.errors).flatMap(([key, message]) =>
             key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
@@ -394,6 +398,9 @@ export function itemStore(
         fields,
         values: item,
         states: disabled ? new Map([...states].map(([name, state]) => [name, { ...state, disabled: true }])) : states,
+        patches,
+        updateState: updateState && ((name, wait) => updateState(prefix + name, wait)),
+        flushState: flushState && ((name) => flushState(prefix + name)),
         submitted: values,
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         setValue,

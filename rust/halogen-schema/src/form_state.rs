@@ -9,10 +9,11 @@ use crate::{Notification, SelectOption};
 /// the user sees: the values it set, and what it changed in how the page shows each field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FormStatePatch {
-    /// The values set, by field, as the fields submit them.
+    /// The values set, by field, or by the path of an item's field, as the fields submit them.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub state: Map<String, Value>,
-    /// What changed in how the page shows each field, by field.
+    /// What changed in how the page shows each field, by field, or by the path of an item's field, as
+    /// `sections.1.data.title`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, FieldPatch>,
 }

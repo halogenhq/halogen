@@ -684,6 +684,69 @@ pub(crate) mod links {
     }
 }
 
+/// The live fields of a manager's create and edit forms.
+pub(crate) mod form_states {
+    use super::*;
+    use crate::form::update_state;
+    use crate::http::handlers::form_states::{FormStateUpdate, Save};
+
+    /// Runs the `after_state_updated` of a live field of a manager's create or edit modal,
+    /// `POST .../relations/{relation}/form-state`, and answers as a resource's form does (see
+    /// `form_states::store`). It is authorized as the modal's save is, and writes nothing: the
+    /// manager is bound as for the save, and the create modal needs the header's `CreateAction`,
+    /// which the related policy's `create` offers, and the edit modal the rows' `EditAction` and the
+    /// related policy's `update` of the related record whose route key is `key`, within the related
+    /// resource's scope, whose form no `form_locked` locks. The fields' `visible_for` and
+    /// `editable_for` decide the rest.
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+        input: ValidRequest<FormStateUpdate>,
+    ) -> laravel::Result<Json<schema::FormStatePatch>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let (update, _) = input.into_parts();
+        let operation = match (update.action, update.key.as_deref()) {
+            (Save::Create, _) => {
+                if !offers(&manager.header_actions_for(&user).await?, ManagerAction::Create.name()) {
+                    return Err(laravel::abort(403));
+                }
+                Operation::Create
+            }
+            (Save::Update, Some(related_key)) => {
+                if !offers(
+                    &manager.schema().table_actions_for(&user).await?.record_actions,
+                    BuiltinActionName::Edit.as_str(),
+                ) {
+                    return Err(laravel::abort(403));
+                }
+                if manager
+                    .reads()
+                    .edit_record(&user, related_key)
+                    .await?
+                    .locked_form
+                    .is_some()
+                {
+                    return Err(laravel::abort(403));
+                }
+                Operation::Edit
+            }
+            (Save::Update, None) => return Err(laravel::abort(404)),
+        };
+        let (_, access) = manager.schema().form_for(&user).await?;
+        let patch = update_state(
+            &manager.schema().form_fields(),
+            &access,
+            operation,
+            &update.field,
+            update.state,
+            &user,
+        )
+        .await?;
+        Ok(Json(patch))
+    }
+}
+
 /// The value of `name` in a request's query string, such as its `search`, when it has one.
 fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())

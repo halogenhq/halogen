@@ -74,10 +74,16 @@ macro_rules! modifiers {
             ///
             /// The field sends the state as its value changes, unless
             /// [`live_on_blur`](Self::live_on_blur) or [`live_debounced`](Self::live_debounced)
-            /// says otherwise. The request is authorized as a save of the page is: the policy's
-            /// `create`, or its `update` of the record, and the fields' `visible_for` and
-            /// `editable_for`. `hook` reads only the fields that the user may see, and sets only
-            /// those that they may change. A user of another type than `hook` takes is a server error.
+            /// says otherwise. The request is authorized as a save of the form is: on a resource's
+            /// form, the policy's `create`, or its `update` of the record; on a schema page's, the
+            /// page's `authorize_submit`; on a relation manager's, its create or edit action; and
+            /// the fields' `visible_for` and `editable_for` on each. `hook` reads only the fields
+            /// that the user may see, and sets only those that they may change. A user of another
+            /// type than `hook` takes is a server error.
+            ///
+            /// In a repeater's or a builder's item, `hook` takes the item's own state, typed by
+            /// the item's struct, and the page sends and merges it under the item's path, as
+            /// `sections.1.data.title`: the hook neither reads nor sets the rest of the form.
             pub fn after_state_updated<U, F>(mut self, hook: F) -> Self
             where
                 M: 'static,

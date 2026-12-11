@@ -342,8 +342,9 @@ type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
 
 /**
  * The modal's content and fields, on a form store of their own that starts from their fill or defaults each time the
- * modal opens, and that submits their values as the action's input. A wizard's steps, and a footer action before its
- * modal opens, validate the input on the server first (Precognition), which runs nothing.
+ * modal opens, and that submits their values as the action's input, and whose live fields send its state under the
+ * action's endpoint. A wizard's steps, and a footer action before its modal opens, validate the input on the server
+ * first (Precognition), which runs nothing.
  *
  * A footer action opens its modal over this one, starting from this modal's validated input, and runs in its place: once
  * it has run, both close.
@@ -370,13 +371,19 @@ function ActionForm(props: ActionFormProps) {
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
-    const store = useFormStore(components, 'create', fill ? filled(components, fill) : undefined, {
-        method: 'post',
-        url,
-        ...((options.selection || options.input) && {
-            wrap: (input) => body(options.selection, { ...input, ...options.input }),
-        }),
-    });
+    const store = useFormStore(
+        components,
+        'create',
+        fill ? filled(components, fill) : undefined,
+        {
+            method: 'post',
+            url,
+            ...((options.selection || options.input) && {
+                wrap: (input) => body(options.selection, { ...input, ...options.input }),
+            }),
+        },
+        { url: `${url}/form-state` },
+    );
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;

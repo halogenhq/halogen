@@ -1102,10 +1102,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         access: quote!(scope.related.authorization().access(user, record, ability).await),
         boot_checks: quote! {
             #dissociate_check
-            problems.extend(::halogen::macro_support::live_fields_problem(
-                &form,
-                &::std::format!("{}'s form", ::core::stringify!(#resource)),
-            ));
             problems.extend(::halogen::macro_support::form_actions_problem(
                 &form,
                 &::std::format!("{}'s form", ::core::stringify!(#resource)),
