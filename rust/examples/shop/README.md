@@ -2,7 +2,7 @@
 
 Shop is an online store's admin panel. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and documentation samples compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
 
 ## The store
 
@@ -24,7 +24,7 @@ The guide lives in the repository's top-level [`docs/`](../../../docs/getting-st
 
 `src/admin/mod.rs` mounts the panel at `/admin`. **Sales** holds Orders and Customers; order items appear under their order. **Catalog** holds Products, Categories and Tags. Categories and tags edit in modals. Orders have status tabs, row and bulk **Mark as shipped** actions, a View page and an items relation manager. Products have a View page.
 
-Customer imports map name, email, phone and country, resolving existing customers by email. The workflow and imported-row migrations support resumable processing. [Import records](../../../docs/resources/imports.md) explains configuration, and [Test exports and imports](../../../docs/testing/exports-and-imports.md) exercises file requests. Policies allow staff to read the catalog and work with orders and customers; admins maintain the catalog and may delete orders and customers.
+Customer imports map name, email, phone and country, resolving existing customers by email. The workflow and imported-row migrations support resumable processing. [Import records](../../../docs/rust/resources/imports.md) explains configuration, and [Test exports and imports](../../../docs/rust/testing/exports-and-imports.md) exercises file requests. Policies allow staff to read the catalog and work with orders and customers; admins maintain the catalog and may delete orders and customers.
 
 The dashboard compares revenue, orders, customers and average order with the preceding 30 days. Its charts show weekly revenue and orders by status. The Stock alerts plugin places a low-stock count at the sidebar's end and offers admins a CSV download.
 
@@ -42,7 +42,7 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8080
 ```
 
-Open `http://localhost:8080/admin`. Run a queue worker for customer imports as described in [Run queue workers, the scheduler and pruning](../../../docs/production/workers.md).
+Open `http://localhost:8080/admin`. Run a queue worker for customer imports as described in [Run queue workers, the scheduler and pruning](../../../docs/rust/deployment/workers.md).
 
 ## Logins
 

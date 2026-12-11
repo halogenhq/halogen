@@ -1,10 +1,11 @@
 //! Besides the migrations' rerun, writes the modules of the docs' previews into `OUT_DIR`, which
-//! `tests/docs_previews.rs` compiles. A sample of `docs/` asks for its live preview with a `preview`
+//! `tests/docs_previews.rs` compiles. A sample of the Rust edition's pages, `docs/rust/`, asks for its live
+//! preview with a `preview`
 //! attribute in its fence, `rust,standalone_crate {title="…" preview="<alt text>"}`. Each such sample
 //! gets a module that includes its code, with rustdoc's hidden lines shown, and a `scene` function that
 //! calls the sample's own builder and draws its component as the page's section shows it. The scene is
 //! named after the page and the sample's place among the page's fenced code blocks, from 1:
-//! `forms/text-input/3` is the third block of `docs/forms/text-input.md`.
+//! `forms/text-input/3` is the third block of `docs/rust/forms/text-input.md`.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -21,9 +22,9 @@ use syn::{
 fn main() {
     println!("cargo::rerun-if-changed=database/migrations");
     println!("cargo::rerun-if-changed=database/schema");
-    println!("cargo::rerun-if-changed=../../../docs");
+    println!("cargo::rerun-if-changed=../../../docs/rust");
 
-    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs");
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/rust");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let samples = out.join("docs_previews");
     let mut pages = Vec::new();
@@ -129,10 +130,10 @@ fn shown(line: &str) -> &str {
     }
 }
 
-/// What a page's preview draws, from its section: a resource's form on its Edit page (`forms/`), its
-/// list page (`tables/`), its infolist on its View page (`infolists/`), an action's modal open over its
-/// page's header (`actions/`), a widget (`dashboards-and-widgets/`), a resource's whole page
-/// (`resources/`) or a notification's toast (`notifications/`).
+/// What a page's preview draws, from its section: a resource's form on its Edit page (`forms/` and
+/// `layouts/`), its list page (`tables/`), its infolist on its View page (`infolists/`), an action's modal
+/// open over its page's header (`actions/`), a widget (`widgets/`), a resource's whole page (`resources/`)
+/// or a notification's toast (`notifications/`).
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Form,
@@ -147,16 +148,16 @@ enum Kind {
 impl Kind {
     fn of(name: &str) -> Kind {
         match name.split('/').next() {
-            Some("forms") => Kind::Form,
+            Some("forms" | "layouts") => Kind::Form,
             Some("tables") => Kind::List,
             Some("infolists") => Kind::Infolist,
             Some("actions") => Kind::Action,
-            Some("dashboards-and-widgets") => Kind::Widget,
+            Some("widgets") => Kind::Widget,
             Some("resources") => Kind::ResourcePage,
             Some("notifications") => Kind::Notification,
             _ => panic!(
-                "docs/{name} has a `preview`, which only the forms, tables, infolists, actions, widgets, \
-                 resources and notifications pages draw"
+                "docs/rust/{name} has a `preview`, which only the forms, layouts, tables, infolists, actions, \
+                 widgets, resources and notifications pages draw"
             ),
         }
     }
@@ -191,7 +192,7 @@ impl Kind {
             Kind::List => "tables",
             Kind::Infolist => "infolists",
             Kind::Action => "actions",
-            Kind::Widget => "dashboards-and-widgets",
+            Kind::Widget => "widgets",
             Kind::ResourcePage => "resources",
             Kind::Notification => "notifications",
         }
@@ -213,7 +214,7 @@ impl Kind {
 /// `halogen::Input` gets the samples' trait with no records, so that its form shows on a Create page.
 fn preview(name: &str, sample: &str) -> (String, String) {
     let mut file =
-        syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{name}'s sample doesn't parse: {error}"));
+        syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/rust/{name}'s sample doesn't parse: {error}"));
     let kind = Kind::of(name);
     let call = match kind {
         Kind::Action => Some(action_call(name, &file)),
@@ -253,7 +254,7 @@ fn preview(name: &str, sample: &str) -> (String, String) {
         return (file.into_token_stream().to_string(), kind.scene("Preview"));
     }
     let component = component_in_main(&file)
-        .unwrap_or_else(|| panic!("docs/{name}'s sample has no `{builder}` or component to preview"));
+        .unwrap_or_else(|| panic!("docs/rust/{name}'s sample has no `{builder}` or component to preview"));
     match kind {
         Kind::Form => {
             let call = format!(
@@ -263,8 +264,8 @@ fn preview(name: &str, sample: &str) -> (String, String) {
             (file.into_token_stream().to_string(), call)
         }
         _ => {
-            let model =
-                model_in(&component).unwrap_or_else(|| panic!("docs/{name}'s component names no column of a model"));
+            let model = model_in(&component)
+                .unwrap_or_else(|| panic!("docs/rust/{name}'s component names no column of a model"));
             let function: ItemFn = match kind {
                 Kind::List => syn::parse_quote! {
                     fn table(table: ::halogen::table::Table<#model>) -> ::halogen::table::Table<#model> {
@@ -311,7 +312,7 @@ fn action_call(name: &str, file: &syn::File) -> String {
             ))
         })
         .unwrap_or_else(|| {
-            panic!("docs/{name}'s sample has no `impl Action<R>` or `impl ResourceAction<R>` to preview")
+            panic!("docs/rust/{name}'s sample has no `impl Action<R>` or `impl ResourceAction<R>` to preview")
         })
 }
 
@@ -335,13 +336,13 @@ fn widget_call(name: &str, file: &syn::File) -> String {
             });
             is_content.then(|| format!("super::widget_scene({}())", function.sig.ident))
         })
-        .unwrap_or_else(|| panic!("docs/{name}'s sample returns no widget content from a free function"))
+        .unwrap_or_else(|| panic!("docs/rust/{name}'s sample returns no widget content from a free function"))
 }
 
 /// The scene of the sample's `#[halogen::resource]` impl, on the page that it shapes: its View page when it
 /// declares an `infolist` or `view_header_actions`, its edit page with `edit_header_actions`, its create
-/// page with `create_header_actions`, and else the page that the docs page is about, the View page's or
-/// the create and edit pages', whose edit page shows, or its list.
+/// page with `create_header_actions`, and else the page that the docs page is about, the View page's,
+/// the Edit page's or the Create page's, or its list.
 fn resource_page_call(name: &str, file: &syn::File) -> String {
     let (resource, functions) = file
         .items
@@ -368,14 +369,15 @@ fn resource_page_call(name: &str, file: &syn::File) -> String {
                 .collect();
             is_resource.then(|| (block.self_ty.to_token_stream().to_string(), functions))
         })
-        .unwrap_or_else(|| panic!("docs/{name}'s sample has no `#[halogen::resource]` to preview"));
+        .unwrap_or_else(|| panic!("docs/rust/{name}'s sample has no `#[halogen::resource]` to preview"));
     let has = |function: &str| functions.iter().any(|name| name == function);
     let page = match () {
         _ if has("infolist") || has("view_header_actions") => "view",
         _ if has("edit_header_actions") => "edit",
         _ if has("create_header_actions") => "create",
         _ if name.starts_with("resources/view-page/") => "view",
-        _ if name.starts_with("resources/create-and-edit-pages/") => "edit",
+        _ if name.starts_with("resources/edit-page/") => "edit",
+        _ if name.starts_with("resources/create-page/") => "create",
         _ => "index",
     };
     format!(
@@ -442,7 +444,7 @@ fn notification_call(name: &str, file: &syn::File) -> String {
     first.visit_file(file);
     let (notification, function) = first
         .found
-        .unwrap_or_else(|| panic!("docs/{name}'s sample builds no `Notification::new(..)` to preview"));
+        .unwrap_or_else(|| panic!("docs/rust/{name}'s sample builds no `Notification::new(..)` to preview"));
     let notification = notification.to_token_stream().to_string();
     let reads = |name: &str| {
         notification
@@ -461,7 +463,7 @@ fn notification_call(name: &str, file: &syn::File) -> String {
                 && reads(&local.ident.to_string())
             {
                 panic!(
-                    "docs/{name}'s notification reads `{}`, which its function computes, and has no preview",
+                    "docs/rust/{name}'s notification reads `{}`, which its function computes, and has no preview",
                     local.ident
                 );
             }
@@ -479,7 +481,7 @@ fn notification_call(name: &str, file: &syn::File) -> String {
             }
             assert!(
                 PLAIN.contains(&ty.as_str()),
-                "docs/{name}'s notification reads `{parameter}`, a `{ty}`, which a preview has no value for"
+                "docs/rust/{name}'s notification reads `{parameter}`, a `{ty}`, which a preview has no value for"
             );
             writeln!(bindings, "let {parameter}: {ty} = ::std::default::Default::default();").unwrap();
         }
@@ -585,17 +587,17 @@ fn component_in_main(file: &syn::File) -> Option<Expr> {
 /// The model of a free builder, `Order` in `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>`.
 fn model_of(name: &str, function: &ItemFn) -> syn::Path {
     let ReturnType::Type(_, output) = &function.sig.output else {
-        panic!("docs/{name}'s `{}` returns nothing", function.sig.ident)
+        panic!("docs/rust/{name}'s `{}` returns nothing", function.sig.ident)
     };
     let Type::Path(path) = &**output else {
-        panic!("docs/{name}'s `{}` doesn't return a builder", function.sig.ident)
+        panic!("docs/rust/{name}'s `{}` doesn't return a builder", function.sig.ident)
     };
     let PathArguments::AngleBracketed(arguments) = &path.path.segments.last().unwrap().arguments else {
-        panic!("docs/{name}'s `{}` doesn't name its model", function.sig.ident)
+        panic!("docs/rust/{name}'s `{}` doesn't name its model", function.sig.ident)
     };
     match arguments.args.first() {
         Some(GenericArgument::Type(Type::Path(model))) => model.path.clone(),
-        _ => panic!("docs/{name}'s `{}` doesn't name its model", function.sig.ident),
+        _ => panic!("docs/rust/{name}'s `{}` doesn't name its model", function.sig.ident),
     }
 }
 

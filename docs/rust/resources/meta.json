@@ -1,0 +1,32 @@
+{
+  "title": "Resources",
+  "pages": [
+    "index",
+    "---Guides---",
+    "create-a-resource",
+    "list-page",
+    "edit-page",
+    "view-page",
+    "authorization",
+    "scoping",
+    "labels-and-urls",
+    "simple-resources",
+    "relation-managers",
+    "record-pages",
+    "nested-resources",
+    "global-search",
+    "widgets",
+    "lifecycle-hooks",
+    "replacing-writes",
+    "stale-saves",
+    "soft-deletes",
+    "exports",
+    "imports",
+    "lenses",
+    "record-stores",
+    "linking",
+    "activity-log",
+    "---Reference---",
+    "definition"
+  ]
+}

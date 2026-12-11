@@ -1,0 +1,15 @@
+{
+  "title": "Extending Halogen",
+  "pages": [
+    "index",
+    "---Guides---",
+    "custom-components",
+    "custom-elements",
+    "render-hooks",
+    "themes",
+    "renderer-integration",
+    "generators",
+    "---Reference---",
+    "asset-modules"
+  ]
+}

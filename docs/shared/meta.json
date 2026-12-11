@@ -1,0 +1,19 @@
+{
+  "title": "Shared",
+  "pages": [
+    "---Wire contract---",
+    "schema",
+    "---Frontend reference---",
+    "element-contract",
+    "javascript-core",
+    "css-hooks",
+    "keyboard-shortcuts",
+    "---Client protocols---",
+    "http-api",
+    "connect-clients",
+    "---Project---",
+    "glossary",
+    "changelog",
+    "security-policy"
+  ]
+}

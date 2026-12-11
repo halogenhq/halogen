@@ -1,20 +1,12 @@
-//! The pages of `docs/extending/`.
+//! The pages of `docs/rust/extending/`.
 
 pages! {
-    Overview = "docs/extending/index.md",
-    CustomComponents = "docs/extending/custom-components.md",
-    CustomElements = "docs/extending/custom-elements.md",
-    ElementContract = "docs/extending/element-contract.md",
-    RenderHooks = "docs/extending/render-hooks.md",
-    RenderHookPlaces = "docs/extending/render-hook-places.md",
-    AssetModules = "docs/extending/asset-modules.md",
-    Themes = "docs/extending/themes.md",
-    CssHooks = "docs/extending/css-hooks.md",
-    BuildAPlugin = "docs/extending/build-a-plugin.md",
-    PublishAPlugin = "docs/extending/publish-a-plugin.md",
-    PluginReference = "docs/extending/plugin-reference.md",
-    Renderers = "docs/extending/renderers.md",
-    WriteARenderer = "docs/extending/write-a-renderer.md",
-    RendererContract = "docs/extending/renderer-contract.md",
-    Generators = "docs/extending/generators.md",
+    Overview = "docs/rust/extending/index.md",
+    CustomComponents = "docs/rust/extending/custom-components.md",
+    CustomElements = "docs/rust/extending/custom-elements.md",
+    RenderHooks = "docs/rust/extending/render-hooks.md",
+    Themes = "docs/rust/extending/themes.md",
+    RendererIntegration = "docs/rust/extending/renderer-integration.md",
+    Generators = "docs/rust/extending/generators.md",
+    AssetModules = "docs/rust/extending/asset-modules.md",
 }

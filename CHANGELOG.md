@@ -6,7 +6,7 @@ One version covers the crates, the npm packages and, from the release that compl
 
 ## [Unreleased]
 
-The [upgrade guide](docs/project/upgrade/0-3.md) walks through its breaking changes.
+The [upgrade guide](docs/rust/upgrade/0-3.md) walks through its breaking changes.
 
 ### Added
 
@@ -61,7 +61,7 @@ The [upgrade guide](docs/project/upgrade/0-3.md) walks through its breaking chan
 
 ## [0.2.0] - 2026-12-10
 
-The second preview, on Laravel for Rust 0.3. The [upgrade guide](docs/project/upgrade/0-2.md) walks through its breaking changes.
+The second preview, on Laravel for Rust 0.3. The [upgrade guide](docs/rust/upgrade/0-2.md) walks through its breaking changes.
 
 ### Added
 
