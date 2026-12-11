@@ -99,13 +99,16 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         // An issue that exists has been through every step, so its edit page opens any of them.
         .equals("resource.form.components.0.skippableOn", json!(["edit"]))
         .equals("resource.form.components.0.children.0.label", "Compose")
+        .equals("resource.form.components.0.children.0.key", "compose")
         .equals("resource.form.components.0.children.0.icon", "pen-line")
         .equals(
             "resource.form.components.0.children.0.description",
             "The subject line and the editor's note.",
         )
         .equals("resource.form.components.0.children.1.label", "Sections")
+        .equals("resource.form.components.0.children.1.key", "sections")
         .equals("resource.form.components.0.children.2.label", "Schedule")
+        .equals("resource.form.components.0.children.2.key", "schedule")
         .equals("resource.form.components.0.children.2.children.0.component", "Callout")
         .equals("resource.form.components.0.children.2.children.0.status", "warning")
         .equals(

@@ -1,5 +1,3 @@
-use laravel::str::Str;
-
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
@@ -8,7 +6,7 @@ use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Actions, Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// A titled group of components, laid out in the form's columns unless it sets its own, that the
 /// user can collapse when it is `collapsible`.
@@ -42,7 +40,7 @@ pub struct Section<C: ?Sized> {
     column_order: Responsive<i16>,
     inline_label: bool,
     grow: Option<bool>,
-    /// The key of a lazy section's prop: its heading's slug.
+    /// The key of a lazy section's prop: its heading in kebab case.
     lazy: Option<String>,
     header_actions: Vec<FormActionEntry>,
     footer_actions: Vec<Footer>,
@@ -283,11 +281,11 @@ impl<M: Send + Sync + 'static> Section<dyn FormComponent<M>> {
 
 impl<M: 'static> Section<dyn InfolistComponent<M>> {
     /// Loads the section's entries once it shows, rather than with the record: the View page
-    /// receives their states as the optional prop `lazyEntries.<key>`, whose key is the heading's
-    /// slug, and asks for it when the section scrolls into view. A lazy section inside it loads its
-    /// own entries.
+    /// receives their states as the optional prop `lazyEntries.<key>`, whose key is the heading in
+    /// kebab case by the contract's naming rule, and asks for it when the section scrolls into view. A
+    /// lazy section inside it loads its own entries.
     pub fn lazy(mut self) -> Self {
-        self.lazy = Some(self.heading.slug());
+        self.lazy = Some(names::kebab(&self.heading));
         self
     }
 }
@@ -419,6 +417,12 @@ mod tests {
     use crate::form::{Form, Operation, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
     use crate::schema::ContainerSize;
+
+    #[test]
+    fn a_lazy_sections_key_is_its_heading_by_the_contracts_naming_rule() {
+        let section = Section::<dyn InfolistComponent<Post>>::new("Stars on GitHub").lazy();
+        assert_eq!(section.lazy.as_deref(), Some("stars-on-git-hub"));
+    }
 
     #[test]
     fn a_section_holds_fields_that_the_form_writes() {
