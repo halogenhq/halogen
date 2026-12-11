@@ -21,6 +21,7 @@ import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { RenderHook } from '@/components/render-hook';
 import { hasWizard } from '@/components/resource-form';
 import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import {
@@ -131,6 +132,7 @@ function ConfirmationModal(props: ModalProps) {
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
             <AlertDialogContent
+                data-halogen-modal=""
                 className={modalWidth(action.modalWidth, 'md')}
                 initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
@@ -302,7 +304,7 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
     const t = useTranslator();
     return (
         <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-            <AlertDialogContent>
+            <AlertDialogContent data-halogen-modal="">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('actions.modal.unsaved.heading')}</AlertDialogTitle>
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
@@ -489,6 +491,7 @@ function ActionForm(props: ActionFormProps) {
                 }}
             >
                 <FieldGroup className={className}>
+                    <RenderHook hook="actionModalContentBefore" />
                     {action.modalContent && content && (
                         <InfolistRenderer
                             infolist={action.modalContent}
@@ -505,6 +508,7 @@ function ActionForm(props: ActionFormProps) {
                             files={target && { target }}
                         />
                     </WizardActions>
+                    <RenderHook hook="actionModalContentAfter" />
                 </FieldGroup>
                 {!wizard && footer(buttons)}
             </form>

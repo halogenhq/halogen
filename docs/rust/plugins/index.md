@@ -1,6 +1,6 @@
 ---
 title: Plugins
-description: Install reusable panel features, configure their registrations, and build packages with typed server declarations and embedded assets.
+description: Install reusable panel features, configure each in code for its panel, and build packages that install themselves through the panel.
 type: explanation
 related:
   - plugins/install
@@ -11,17 +11,22 @@ prerequisites:
   - extending
 ---
 
-A plugin packages related panel registrations under one identity and schema version. It can add resources, pages, navigation, render hooks, routes and assets with configuration supplied by each application.
+A plugin packages related panel registrations under one ID and schema version. It adds resources, pages, navigation items, render hooks, routes and asset modules to each panel that adds it, and it installs what it needs in the application, such as its migrations and listeners, through that panel.
 
-Choose whether you're consuming a plugin or building one. Consumers register its provider when required, then its plugin on each panel. Authors choose application-local declarations or a separate package that embeds its frontend assets.
+Choose whether you're installing a plugin or building one. To install one, add its crate and add it to each panel that needs it, configured in code for that panel. To build one, start in your application with `make:halogen-plugin`, then move it into a crate of its own when another application needs it.
 
-## Registration and scope
+## Two places for settings
 
-Shop's Stock alerts plugin counts active products below a configured stock threshold and offers admins a reorder CSV. It registers through the same panel builder as application features:
+A plugin takes its settings from two places, each for a different decision:
+
+- **The plugin's value** holds what your application decides in code, for one panel: the sidebar group that files its items, the ability that shows its notice, the collections of a media library. The plugin's own setters build it, and the panel takes it with `plugin_with`.
+- **The plugin's config section** holds what the deployment decides in its environment: a threshold, a URL, an API key. It's a struct that derives `laravel::config::Section`, read once for the application.
+
+Shop's Stock alerts plugin counts the products that run low on stock in a notice for the admins. Its value decides where the notice shows, and its section the threshold:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
-use halogen::Panel;
+use halogen::{Panel, RenderHook};
 use halogen_react::React;
 
 use crate::admin::plugins::StockAlerts;
@@ -31,24 +36,30 @@ use crate::policies::AdminPolicy;
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .plugin::<StockAlerts>()
+        .plugin_with(StockAlerts::default().render_hook(RenderHook::SidebarNavStart))
 }
 # fn main() {}
 ```
 
-A plugin targets a user type and panel identity. Each consuming panel constructs its own instance. Application configuration supplies its settings; boot checks include everything it adds.
+`.plugin::<StockAlerts>()` adds the plugin's default value, which shows the notice at the end of the sidebar's navigation. Two panels can add the same plugin with two values, and the plugin's pages and handlers read the value of the panel that serves the request.
+
+## What a plugin installs
+
+A plugin installs itself through the panel that adds it, with no service provider of its own. As the application starts, the panel calls the plugin's `config`, which discovers its config sections, and its `services`, which adds its migrations, listeners, commands and services. Each runs once for the plugin's ID, however many panels add it, so a plugin that two panels share runs its migrations once. A plugin crate names no database driver, so its tables run on your application's engine, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is.
+
+Its registrations then go through the same boot check as your own: a duplicate ID or slug, a schema version that its assets weren't built for, an unset config section and a component that none of its asset modules lists each stop the startup with a report that names the plugin. Once the check passes, the plugin's `boot` reads the panel as it was built, such as its path, its renderer and its other plugins, and refuses what it can't run with.
 
 ## Assets and compatibility
 
-A crate can embed its asset module so deployment needs no separate public copy. A renderer-specific module supports that renderer; custom elements can support every renderer. The plugin declares the schema version implemented by those assets, independently of its package release number.
+A crate embeds its asset module, so a deployment needs no copy in the public directory. A module for one renderer serves panels drawn by that renderer; a module of custom elements serves every renderer. The plugin declares the schema version that its assets were built for, apart from its crate's release number, and a JSON Schema of each component's props, against which its conformance test checks the props that it sets once. Its stylesheet compiles Halogen's utilities with the Tailwind CLI, below the panel's and your theme's, so its elements look like the panel's own.
 
-A plugin available for multiple backend editions uses the same ID, configuration names and wire contract. Its frontend assets can be built once and embedded in each package.
+A plugin that ships for both editions keeps the same ID, configuration names and wire contract in each, and builds its frontend once for both packages.
 
 ## Why it works this way
 
-Like Filament, Halogen uses a plugin as a set of panel additions. Typed registration also checks which user and panel it supports. Manifest and schema checks expose missing components and incompatible assets before serving requests. Plugin code still has the application's authority, so review its queries, routes and dependencies before installing it.
+Filament configures a plugin per panel through its fluent object and installs it with a service provider and a published migration. Halogen keeps the first: the value is the plugin's own typed builder, one per panel. It folds the second into the plugin, since every Halogen plugin is added to a panel anyway, so installing one is `cargo add` and one line on the panel. The typed registration also states which users and panels a plugin supports, and the boot check finds a missing component or an incompatible bundle before the first request. Plugin code runs with your application's authority, so review its queries, routes and dependencies before you install it.
 
-Read [extension boundaries](../extending/index.md) for the underlying component and asset choices.
+Read [extension points](../extending/index.md) for the component and asset choices underneath.
 
 ## Guides
 
@@ -62,6 +73,7 @@ Read [extension boundaries](../extending/index.md) for the underlying component 
 
 ## See also
 
-- How-to: [Register render hooks](../extending/render-hooks.md)
-- Reference: [Asset modules](../extending/asset-modules.md)
+- How-to: [Install and configure a plugin](install.md)
+- Reference: [Register and serve asset modules](../extending/asset-modules.md)
+- How-to: [Insert content with render hooks](../extending/render-hooks.md)
 - Testing: [Test server extensions](../testing/extensions.md)

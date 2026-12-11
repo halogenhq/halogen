@@ -1,0 +1,47 @@
+# {{ crate_name }}
+
+The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+
+## Installation
+
+Add the crate to your application:
+
+```shell
+cargo add {{ crate_name }}
+```
+
+Then add the plugin to the panel, in `src/admin/mod.rs`:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .plugin::<{{ lib }}::{{ plugin }}>()
+```
+
+The panel installs the rest: the plugin's config section, and anything that its `services` registers.
+
+## Configuration
+
+Each field of `{{ plugin }}Config` reads the environment variable that its `#[env(..)]` names, such as `{{ env }}_ENABLED`.
+
+## Compatibility
+
+| halogen | {{ crate_name }} |
+|---|---|
+| {{ halogen_minor }} | 0.1 |
+
+## Development
+
+halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable SQLite's and PostgreSQL's in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
+
+```shell
+cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+cargo test
+DATABASE_URL=postgres://127.0.0.1/{{ snake }} cargo test
+cargo package --list
+```
+
+The tests run on SQLite, or on the database that `DATABASE_URL` names.{{ readme_frontend }}
+
+## License
+
+Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.

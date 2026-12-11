@@ -2,11 +2,11 @@
 //! latest, no writer takes a link that leads elsewhere, the editors keep the website's links, and
 //! the staff check where a reader's link leads.
 
-use app::admin::plugins::redirects::{CheckLink, CheckLinkInput, CheckLinkPage, RedirectResource};
 use app::admin::resources::PostResource;
-use app::models::{Post, Redirect, RedirectStatus, Role};
+use app::models::{Post, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use halogen_redirects::{CheckLink, CheckLinkInput, Redirect, RedirectStatus};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -15,8 +15,11 @@ use crate::edit_of;
 use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, forge, new_post, staff};
 
+type RedirectResource = halogen_redirects::RedirectResource<User>;
+type CheckLinkPage = halogen_redirects::CheckLinkPage<User>;
+
 /// Retitles `post` from the post form, as `editor`.
-async fn retitle(app: &Application, editor: &app::models::User, post: &Post, title: &str) -> laravel::Result<()> {
+async fn retitle(app: &Application, editor: &User, post: &Post, title: &str) -> laravel::Result<()> {
     let forge = forge().await?;
     let post = Post::find_or_fail(post.id).await?;
     app.halogen()
@@ -234,7 +237,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::to_path, "/about"),
         )
         .acting_as_staff(&masthead.viewer)
-        .from("/admin/forge/website/redirects")
+        .from("/admin/forge/redirects")
         .follow_redirects()
         .await
         .assert_halogen()

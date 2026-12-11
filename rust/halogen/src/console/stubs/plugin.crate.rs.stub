@@ -7,30 +7,29 @@
 #[derive(Clone, Section)]
 pub struct {{ plugin }}Config {}
 
-/// Discovers the plugin's config section. The application adds it with
-/// `providers.add({{ crate }}::{{ plugin }}ServiceProvider)`.
-pub struct {{ plugin }}ServiceProvider;
-
-impl ServiceProvider for {{ plugin }}ServiceProvider {
-    fn config(&self, config: &mut Config, env: &Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
-    }
-}
-
 /// The plugin's asset module and the files it imports, which the crate embeds, so that an
 /// application needs no copy of them in `public`. The panel serves them at `/vendor/{{ id }}/`.
 const BUNDLE: Embedded = laravel::embed!("{{ dist }}");
 
 /// What the {{ title }} plugin adds to any panel `P` whose users are `U`: resources, pages, navigation
-/// items, render hooks and asset modules, with the panel's own builder methods.
+/// items, render hooks and asset modules, with the panel's own builder methods. Its fields hold what
+/// the application sets in code for each panel, through setters of the plugin's own.
 #[derive(Default)]
 pub struct {{ plugin }};
 
-impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for {{ plugin }} {
+impl<U: PanelUser, P: PanelId> Plugin<U, P> for {{ plugin }} {
     const ID: &'static str = "{{ id }}";
     // The schema version that the bundle in `dist` was built for, which its asset module lists too.
     const SCHEMA: u32 = {{ schema }};
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
+    // Where `assert_plugin_conforms` reads the components' props schemas, in an application's tests as in the crate's.
+    const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
     type Config = {{ plugin }}Config;
+
+    /// Discovers the plugin's config section, once for the application.
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
 
     fn register(&self, panel: Panel<U, P>, _config: &{{ plugin }}Config) -> Panel<U, P> {
         panel{{ register }}

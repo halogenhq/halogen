@@ -14,6 +14,8 @@ use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::action::{MenuAction, UserMenuAction};
+use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::resource::BoxFuture;
 
@@ -68,6 +70,60 @@ pub trait MultiFactorAuthenticationProvider<U: Authenticatable>: Send + Sync + '
     /// Turns the factor off for the user, with everything that it stored, as the user's own
     /// "Disable" does, or an admin's reset for someone who lost their device.
     fn disable<'a>(&'a self, user: &'a mut U) -> BoxFuture<'a, ()>;
+
+    /// The actions that manage the factor on the user's profile and on the set-up page, as Filament's
+    /// `getManagementSchemaComponents`: setting it up, which verifies a code before it saves the
+    /// factor, and turning it off. None unless the provider adds them; the built-in providers have
+    /// management of their own.
+    ///
+    /// ```ignore
+    /// fn actions(&self, actions: ProviderActions<User>) -> ProviderActions<User> {
+    ///     actions.add::<SetUpSmsAuthentication>().add::<DisableSmsAuthentication>()
+    /// }
+    /// ```
+    fn actions(&self, actions: ProviderActions<U>) -> ProviderActions<U> {
+        actions
+    }
+}
+
+/// The actions that manage a [`MultiFactorAuthenticationProvider`] for the logged-in user, which its
+/// [`actions`](MultiFactorAuthenticationProvider::actions) adds, in the order they show.
+///
+/// Each is a [`UserMenuAction`], which runs for the logged-in user on no record: its `authorize`
+/// decides whether the user sees it, so that a set-up shows while the factor is off and turning it
+/// off while it is on, and its `handle` saves the factor once its modal's code is right. A request
+/// that runs an action that `authorize` denies gets a `403`.
+pub struct ProviderActions<U> {
+    pub(crate) actions: Vec<MenuAction<U>>,
+}
+
+impl<U: PanelUser> std::fmt::Debug for ProviderActions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_list()
+            .entries(self.actions.iter().map(MenuAction::name))
+            .finish()
+    }
+}
+
+impl<U> ProviderActions<U> {
+    pub(crate) fn new() -> Self {
+        Self { actions: Vec::new() }
+    }
+}
+
+impl<U: PanelUser> ProviderActions<U> {
+    /// Adds the action `A`.
+    ///
+    /// # Panics
+    ///
+    /// When `A` takes a built-in action's name, or its modal can't be submitted, as the user menu
+    /// refuses it.
+    #[must_use]
+    pub fn add<A: UserMenuAction<U>>(mut self) -> Self {
+        self.actions.push(MenuAction::new::<A>());
+        self
+    }
 }
 
 /// The user who meets a challenge, with what scopes the challenge's state to their attempt.

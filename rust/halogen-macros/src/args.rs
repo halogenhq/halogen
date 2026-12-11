@@ -10,11 +10,13 @@ pub(crate) struct Args {
     pub model: Path,
     /// The policy, which a relation manager has none of: its related resource's authorizes its records.
     pub policy: Option<Path>,
-    pub user: Path,
+    /// The `user` argument, which a declaration generic over the user takes from its parameter.
+    pub user: Option<Path>,
     pub slug: Option<LitStr>,
-    pub model_label: Option<LitStr>,
-    pub plural_model_label: Option<LitStr>,
-    pub navigation_label: Option<LitStr>,
+    /// A string or a catalog's key, as each label below.
+    pub model_label: Option<Expr>,
+    pub plural_model_label: Option<Expr>,
+    pub navigation_label: Option<Expr>,
     /// An `Icon`, such as `Icon::Users`.
     pub navigation_icon: Option<Expr>,
     /// The label of the sidebar group that the resource's item is in.
@@ -126,8 +128,8 @@ impl Args {
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
         let mut global_columns: Option<Expr> = None;
         let (mut global_results_limit, mut global_sort): (Option<LitInt>, Option<LitInt>) = (None, None);
-        let mut strings: [(&str, Option<LitStr>); 4] = [
-            ("slug", None),
+        let mut slug: Option<LitStr> = None;
+        let mut labels: [(&str, Option<Expr>); 3] = [
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
@@ -294,7 +296,14 @@ impl Args {
                     return Ok(());
                 }
             }
-            for (name, slot) in &mut strings {
+            if meta.path.is_ident("slug") {
+                if slug.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                slug = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+            for (name, slot) in &mut labels {
                 if meta.path.is_ident(name) {
                     if slot.is_some() {
                         return Err(meta.error("duplicate argument"));
@@ -337,7 +346,8 @@ impl Args {
         }
 
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {USAGE}"));
-        let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
+        let [model_label, plural_model_label, navigation_label] = labels.map(|(_, value)| value);
+        check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         let [
             view,
             database_transactions,
@@ -412,7 +422,7 @@ impl Args {
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
-            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            user,
             slug,
             model_label,
             plural_model_label,
@@ -719,9 +729,10 @@ pub(crate) struct StoreArgs {
     pub policy: Path,
     pub user: Path,
     pub slug: Option<LitStr>,
-    pub model_label: Option<LitStr>,
-    pub plural_model_label: Option<LitStr>,
-    pub navigation_label: Option<LitStr>,
+    /// A string or a catalog's key, as each label below.
+    pub model_label: Option<Expr>,
+    pub plural_model_label: Option<Expr>,
+    pub navigation_label: Option<Expr>,
     /// An `Icon`, such as `Icon::Image`.
     pub navigation_icon: Option<Expr>,
     /// A value of the host's type of groups, such as `Desk::Newsroom`.
@@ -808,8 +819,8 @@ impl StoreArgs {
             ("autosave", None),
         ];
         let mut navigation_sort: Option<LitInt> = None;
-        let mut strings: [(&str, Option<LitStr>); 4] = [
-            ("slug", None),
+        let mut slug: Option<LitStr> = None;
+        let mut labels: [(&str, Option<Expr>); 3] = [
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
@@ -866,7 +877,14 @@ impl StoreArgs {
                     return Ok(());
                 }
             }
-            for (name, slot) in &mut strings {
+            if meta.path.is_ident("slug") {
+                if slug.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                slug = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+            for (name, slot) in &mut labels {
                 if meta.path.is_ident(name) {
                     if slot.is_some() {
                         return Err(meta.error("duplicate argument"));
@@ -911,7 +929,8 @@ impl StoreArgs {
         parser.parse2(tokens)?;
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {STORE_USAGE}"));
         let [store, policy, user, cluster] = paths.map(|(_, value)| value);
-        let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
+        let [model_label, plural_model_label, navigation_label] = labels.map(|(_, value)| value);
+        check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         let [view, navigation, requires_tenant_subscription] = bools.map(|(_, value)| value.map(|value| value.value));
         let [
             navigation_icon,
@@ -960,4 +979,35 @@ impl StoreArgs {
             requires_tenant_subscription,
         })
     }
+}
+
+/// Checks that a model label given as a catalog's key comes with its plural, and a plural given as one with the
+/// navigation label, when `navigation` follows from it: Halogen derives neither from a translation.
+pub(crate) fn check_labels(
+    model: &Option<Expr>,
+    plural: &Option<Expr>,
+    navigation: Option<&Option<Expr>>,
+) -> syn::Result<()> {
+    if let (Some(model), None) = (model, plural)
+        && is_catalog_key(model)
+    {
+        return Err(syn::Error::new_spanned(
+            model,
+            "a model label from a catalog derives no plural: give `plural_model_label` too",
+        ));
+    }
+    if let (Some(plural), Some(None)) = (plural, navigation)
+        && is_catalog_key(plural)
+    {
+        return Err(syn::Error::new_spanned(
+            plural,
+            "a plural model label from a catalog derives no navigation label: give `navigation_label` too",
+        ));
+    }
+    Ok(())
+}
+
+/// Whether `label` is a catalog's key, such as `Portal::Draft`, rather than a string.
+fn is_catalog_key(label: &Expr) -> bool {
+    !matches!(label, Expr::Lit(ExprLit { lit: Lit::Str(_), .. }))
 }

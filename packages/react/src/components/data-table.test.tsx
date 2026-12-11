@@ -138,6 +138,19 @@ describe('the table’s chrome', () => {
         }
     });
 
+    it('marks its header, rows and cells with the frozen CSS hooks, a selected row selected', () => {
+        const table = renderTable();
+        expect(table.querySelector('thead')?.hasAttribute('data-halogen-table-header')).toBe(true);
+        const [row] = within(table).getAllByRole('row').slice(1);
+        expect(row.getAttribute('data-halogen-table-row')).toBe('');
+        expect(row.getAttribute('data-halogen-state')).toBe('unselected');
+        const cells = [...row.querySelectorAll('td')];
+        expect(cells.every((cell) => cell.hasAttribute('data-halogen-table-cell'))).toBe(true);
+        expect(cells.some((cell) => cell.getAttribute('data-halogen-table-cell') === 'title')).toBe(true);
+        fireEvent.click(within(row).getByRole('checkbox'));
+        expect(row.getAttribute('data-halogen-state')).toBe('selected');
+    });
+
     it("keeps each row at least the density's row height", () => {
         const table = renderTable();
         expect(table.closest('[data-halogen-density]')).not.toBeNull();

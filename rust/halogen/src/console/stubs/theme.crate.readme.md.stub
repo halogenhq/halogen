@@ -1,0 +1,59 @@
+# {{ crate_name }}
+
+The {{ title }} theme of [Halogen](https://github.com/halogenhq/halogen) panels.
+
+## Installation
+
+Add the crate to your application:
+
+```shell
+cargo add {{ crate_name }}
+```
+
+Then layer the theme over the panel's renderer, in `src/admin/mod.rs`:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .theme_preset::<{{ lib }}::{{ theme }}>()
+```
+
+The panel serves the theme's stylesheet and fonts from the crate, so the application needs no Node. The panel's own `colors` and fonts apply after the theme, and its `density` wins over the theme's.
+
+## In a custom theme
+
+An application that compiles one stylesheet with `make:halogen-theme` can import the npm package `{{ crate_name }}`, published at the crate's version, after the renderer's stylesheet, instead of layering the crate:
+
+```css
+@import '{{ stylesheet }}';
+@import '{{ crate_name }}/theme.css';
+```
+
+The Tailwind CLI leaves the relative URLs of an imported stylesheet as they are, so a theme with fonts of its own is layered with `theme_preset`, which serves them.
+
+## Compatibility
+
+| halogen | {{ crate_name }} |
+|---|---|
+| {{ halogen_minor }} | 0.1 |
+
+## Development
+
+`dist/theme.css` is the theme, with no build. The tests check it against the renderer's stylesheet, in both modes and every density, and boot a panel that layers it:
+
+```shell
+cargo test
+cargo package --list
+npm pack --dry-run
+```
+
+halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver, so the tests enable SQLite's, and a check of the crate alone names it, as its CI and docs.rs do:
+
+```shell
+cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+```
+
+A tag `vX.Y.Z` publishes the crate to crates.io and the npm package to npm at that version, which `Cargo.toml` and `package.json` both carry.
+
+## License
+
+Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.

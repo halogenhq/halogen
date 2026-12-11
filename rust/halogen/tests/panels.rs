@@ -161,7 +161,9 @@ impl PanelPage for Calendar {
 impl Page for Calendar {
     type Data = ();
 
-    const TITLE: &'static str = "Calendar";
+    fn title() -> halogen::i18n::Label {
+        "Calendar".into()
+    }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
         Ok(match user.id {
@@ -174,7 +176,7 @@ impl Page for Calendar {
         form
     }
 
-    fn title(_user: &User, _data: Option<&()>) -> String {
+    fn heading(_user: &User, _data: Option<&()>) -> String {
         match is_panel::<Write>() {
             true => "Meetups to pitch for".to_owned(),
             false => "Calendar".to_owned(),

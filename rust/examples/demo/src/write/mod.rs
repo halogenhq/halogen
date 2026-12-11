@@ -7,6 +7,7 @@ mod portal;
 mod sign_up;
 
 use halogen::custom::CustomPage;
+use halogen::i18n::chosen_locale;
 use halogen::{AssetModule, Panel, PanelId, ResourcePage};
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
@@ -29,7 +30,8 @@ impl PanelId for Write {
 /// Where the portal answers, which the staff panel's user menu links writers to.
 pub const PATH: &str = "/write";
 
-/// The portal, in Vietnamese only, with its own words from the [`Portal`] catalog. It has no login page of its own:
+/// The portal, in Vietnamese, or in English for a writer who chooses it in the user menu, which keeps the choice on
+/// their account, with its own words from the [`Portal`] catalog. It has no login page of its own:
 /// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up,
 /// whose own link to log in leads back there. A writer works under each publication they write for and starts on
 /// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
@@ -47,7 +49,23 @@ pub fn panel() -> Panel<User, Write> {
         // The portal has no dashboard: a writer comes to write.
         .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
         .locale("vi")
+        .locales(["vi", "en"])
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+        // The writer's own choice, apart from the staff panel's language, or else the one this browser keeps.
+        .locale_with(|request, user: Option<&User>| {
+            user.and_then(|user| user.portal_locale.clone())
+                .or_else(|| chosen_locale(request))
+        })
+        .on_locale_changed(|user: &User, locale| {
+            Box::pin(async move {
+                User::query()
+                    .filter(User::id.eq(user.id))
+                    .update()
+                    .portal_locale(locale.to_owned())
+                    .await?;
+                Ok(())
+            })
+        })
         .catalog::<Portal>()
         .timezone("Asia/Ho_Chi_Minh")
         // The portal's few pages fit in a row of the topbar.
@@ -55,11 +73,12 @@ pub fn panel() -> Panel<User, Write> {
         .database_transactions()
         .resource::<DraftResource>()
         // The staff's Calendar, in the portal's top bar rather than under the staff's Events desk, with the meetups
-        // that writers pitch around.
+        // that writers pitch around, in the portal's words.
         .custom_page_with::<CalendarPage>(|page| {
-            page.navigation_label("Gặp mặt")
+            page.title(Portal::MeetupCalendar)
+                .navigation_label(Portal::Meetups)
                 .without_navigation_group()
-                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
+                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge(Portal::MeetupsThisWeek)))
         })
         .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
         .theme("/build/halogen/theme.css")

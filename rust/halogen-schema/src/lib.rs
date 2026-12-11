@@ -132,6 +132,10 @@ pub struct Panel {
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
+    /// The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's
+    /// order, each named in its own language. A panel with one locale offers none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locales: Vec<String>,
     /// The IANA name of the time zone that the page shows dates in and its pickers read them in,
     /// such as `Asia/Ho_Chi_Minh`, whatever the browser's.
     pub timezone: String,
@@ -807,8 +811,13 @@ pub struct Importer {
 pub struct Exporter {
     /// The columns that the file may have, in its order.
     pub columns: Vec<ExportColumn>,
-    /// The kinds of file that the dialog offers, the first chosen until the user picks another.
-    pub formats: Vec<ExportFormat>,
+    /// The IDs of the kinds of file that the dialog offers, the first chosen until the user picks
+    /// another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
+    pub formats: Vec<String>,
+    /// The names of the kinds of file that the renderer doesn't name, by ID, as a plugin's
+    /// `json-lines` is "JSON Lines".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub format_labels: BTreeMap<String, String>,
 }
 
 /// A column that an export may write, which the dialog offers as a checkbox.
@@ -822,17 +831,6 @@ pub struct ExportColumn {
     /// Whether the dialog starts with the column checked.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub is_selected: bool,
-}
-
-/// A kind of file that an export writes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExportFormat {
-    /// A CSV file.
-    #[default]
-    Csv,
-    /// An Excel workbook.
-    Xlsx,
 }
 
 /// A column that an import writes, which the dialog maps to a column of the file.

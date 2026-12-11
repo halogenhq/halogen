@@ -226,6 +226,31 @@ describe('the topbar (U9)', () => {
     });
 });
 
+describe("the shell's frozen CSS hooks", () => {
+    it('mark the sidebar, the topbar, the breadcrumbs and the navigation, with the state of each', () => {
+        renderLayout('/admin/categories/1/edit');
+        const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
+        expect(sidebar.hasAttribute('data-halogen-sidebar')).toBe(true);
+        expect(sidebar.getAttribute('data-halogen-state')).toBe('expanded');
+        expect(screen.getByRole('banner').hasAttribute('data-halogen-topbar')).toBe(true);
+        expect(screen.getByRole('banner').querySelector('[data-halogen-breadcrumbs]')).not.toBeNull();
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        expect(nav.querySelector('[data-halogen-navigation-group]')?.getAttribute('data-halogen-state')).toBe(
+            'expanded',
+        );
+        const item = (name: string) =>
+            within(nav).getByRole('link', { name }).closest('[data-halogen-navigation-item]');
+        expect(item('Categories')?.getAttribute('data-halogen-state')).toBe('active');
+        expect(item('Posts')?.getAttribute('data-halogen-state')).toBe('inactive');
+    });
+
+    it('mark a collapsed sidebar collapsed', () => {
+        renderLayout('/admin/posts', { sidebar: { isCollapsed: true } } as Partial<Panel>);
+        const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
+        expect(sidebar.getAttribute('data-halogen-state')).toBe('collapsed');
+    });
+});
+
 describe("the shell's first paint", () => {
     it("sets the panel's density, and draws the sidebar collapsed as the user left it", () => {
         const { container } = renderLayout('/admin/posts', {

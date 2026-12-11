@@ -20,6 +20,7 @@ use super::{
     Update,
 };
 use crate::NotificationAction;
+use crate::PolicyAbility;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
@@ -173,11 +174,25 @@ pub trait ResourceIdentity<U>: Send + Sync {
         Err(laravel::abort(500))
     }
 
+    /// The key of `record`, a record of the resource's model, as the write events carry it, such as
+    /// `42`. A record of another model is a `500`.
+    fn record_key(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Value> {
+        let _ = record;
+        Err(laravel::abort(500))
+    }
+
     /// Runs `write` in one database transaction on the model's connection, whose own transactions
     /// inside it, such as an [`update`](ResourceWrites::update)'s, become savepoints: an error that
     /// `write` returns rolls it all back, and one that a write inside it returns rolls back that
     /// write alone.
     fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
+
+    /// Whether [`transaction`](Self::transaction) rolls back what `write` did on an error, as a
+    /// database transaction does: a store-backed resource's runs the write as it is, so an
+    /// [`atomic`](crate::ActionDefinition::atomic) bulk run can't promise every record or none.
+    fn has_transactions(&self) -> bool {
+        true
+    }
 
     /// The model of a nested resource's parent records, or none for a resource that isn't nested.
     fn parent_model(&self) -> Option<TypeId> {
@@ -202,7 +217,7 @@ pub trait ResourceIdentity<U>: Send + Sync {
 /// A resource's item in the sidebar and the headings of its pages.
 pub trait ResourceNavigation<U>: Send + Sync {
     /// The label of the resource's sidebar item.
-    fn navigation_label(&self) -> &str;
+    fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.
@@ -540,12 +555,23 @@ pub trait ResourceAuthorization<U>: Send + Sync {
         true
     }
 
-    /// Whether the policy lets `user` export or import the resource's records, which
-    /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
-    /// relation manager has neither.
+    /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
+    /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
+    /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
+    /// import that the resource doesn't have, as a relation manager has neither.
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
-        let _ = (user, ability);
-        Box::pin(async { Ok(false) })
+        match ability {
+            ResourceAbility::ViewAny => self.can_view_any(Some(user)),
+            ResourceAbility::Create => self.can_create(user),
+            ResourceAbility::Export | ResourceAbility::Import => Box::pin(async { Ok(false) }),
+        }
+    }
+
+    /// The abilities of the resource's policy that the panel checks, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
+    /// manager's are its related resource's.
+    fn abilities(&self) -> Vec<PolicyAbility> {
+        Vec::new()
     }
 
     /// Whether the policy lets `user` share their saved views of the list with the team: its
@@ -566,6 +592,22 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
     fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
         self.owner(user, key, RecordPage::View)
+    }
+
+    /// The record whose route key is `key`, within the user's query scope, of which the policy is
+    /// asked nothing, for a caller that asks it the ability that it needs, as an action that
+    /// [`Panel::resources_with`](crate::Panel::resources_with) adds asks the one it names. A key
+    /// outside the scope is a `404`, as is every key by default, as for a relation manager.
+    fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        let _ = (user, key);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The record of [`record`](Self::record), read again inside the transaction of a write and
+    /// locked until it ends. By default it is read as [`record`](Self::record) reads it, for records
+    /// that no transaction holds, as a store's.
+    fn locked_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        self.record(user, key)
     }
 
     /// `query`, a query of the resource's model, narrowed to the query scope of `user` or a guest, as
@@ -746,6 +788,10 @@ pub trait ResourceExports<U>: Send + Sync {
 
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;
+
+    /// The media type of the export's files that end in `extension`, which a queued export's
+    /// download sends, when one of the formats that the export offers writes them.
+    fn export_content_type(&self, extension: &str) -> Option<&'static str>;
 
     /// Whether the export may run over a queue batch whatever the list's size, as a `queued` export
     /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.

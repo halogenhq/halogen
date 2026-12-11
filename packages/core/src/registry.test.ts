@@ -34,6 +34,7 @@ describe('the registry', () => {
 
     it("refuses a built-in's name, Halogen's page namespace and a second registration", () => {
         expect(() => registerHalogenComponent('TextInput', load)).toThrow();
+        expect(() => registerHalogenComponent('SelectFilter', load)).toThrow();
         registerHalogenComponent('PointPicker', load);
         expect(() => registerHalogenComponent('PointPicker', load)).toThrow();
         expect(() => registerHalogenPage('Halogen/Reports', load)).toThrow();

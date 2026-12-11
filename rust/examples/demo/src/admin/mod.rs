@@ -6,8 +6,8 @@ pub mod dashboard;
 pub mod navigation;
 pub mod newsroom;
 pub mod pages;
-pub mod plugins;
 pub mod profile;
+pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
@@ -24,6 +24,7 @@ use halogen::{
     ResourcePage, ThemeColor,
 };
 use halogen_react::React;
+use halogen_redirects::Redirects;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 use laravel::time::ToSpan;
@@ -229,7 +230,9 @@ pub fn panel() -> Panel<User> {
                 .pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
-        .plugin::<plugins::Redirects>()
+        // The plugin keeps the old links of the posts, and its Check a link page and link to Search Console go
+        // where the magazine keeps its website's tools.
+        .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

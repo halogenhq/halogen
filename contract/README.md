@@ -26,7 +26,7 @@ The contract describes everything that passes between a Halogen backend and a re
 - **JSON Schema 2020-12.** Each file declares `https://json-schema.org/draft/2020-12/schema`, has no `$id`, and refers to another file by a file-relative reference such as `./records.schema.json#/$defs/RecordKey`. Validators load the files by their names, offline.
 - **Closed objects.** Every object lists its properties and allows no other: `additionalProperties: false`, or `unevaluatedProperties: false` where an object is composed of parts with `allOf`. A part that others compose, such as `FieldBase` or `SharedProps`, leaves the closing to its composer. The extension points are open by design, and they are the only ones:
   - `OpenComponent` and `OpenColumn`: a component or column whose name is no built-in, which a renderer's or plugin's registry draws.
-  - The `props` of `CustomField`, `CustomColumn` and `CustomEntry`, which the component's own `<name>.schema.json` describes, and a custom page's `props`.
+  - The `props` of `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout`, which the component's own `<name>.schema.json` describes, and a custom page's `props`.
   - `ResourceRecord`: a record's attributes keep their column names.
   - A filter's `props`, a `Stat`'s `value`, an option form's `record`, a rich editor block's preview `config` and the values of `renderHookProps`, which carry the host's own data.
   - The Inertia page object's own keys beside `component`, `props` and `url`.

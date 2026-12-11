@@ -1,6 +1,6 @@
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
@@ -10,7 +10,8 @@ use syn::{
 };
 
 use crate::action::derived_id;
-use crate::resource::self_type;
+use crate::resource::generic_self_type;
+use crate::resource::generics::{declared_user, unit_struct};
 
 const USAGE: &str = "expected `#[halogen::page(policy = SettingsPolicy::view)]`";
 
@@ -19,12 +20,14 @@ struct Args {
     /// The policy method that authorizes the page: a schema page's is required, and a record page's
     /// takes the record.
     policy: Option<Path>,
-    user: Path,
+    /// The `user` argument, which a page generic over the user takes from its parameter.
+    user: Option<Path>,
     /// The resource whose records a record page shows, which `record` marks.
     resource: Option<Path>,
     slug: Option<LitStr>,
-    title: Option<LitStr>,
-    navigation_label: Option<LitStr>,
+    /// Words or a catalog's key, as `navigation_label`.
+    title: Option<Expr>,
+    navigation_label: Option<Expr>,
     /// An `Icon`, such as `Icon::Settings`.
     navigation_icon: Option<Expr>,
     /// A value of the host's type of groups, such as `Desk::Newsroom`.
@@ -49,7 +52,8 @@ impl Args {
         let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
         let mut discussions = false;
         let mut requires_tenant_subscription = None;
-        let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
+        let mut slug: Option<LitStr> = None;
+        let mut labels: [(&str, Option<Expr>); 2] = [("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
                 if slot.is_some() {
@@ -111,7 +115,10 @@ impl Args {
                 return set::<LitBool>(&mut navigation, &meta)
                     .map_err(|_| meta.error("`navigation` takes `true` or `false`"));
             }
-            for (name, slot) in &mut strings {
+            if meta.path.is_ident("slug") {
+                return set(&mut slug, &meta);
+            }
+            for (name, slot) in &mut labels {
                 if meta.path.is_ident(name) {
                     return set(slot, &meta);
                 }
@@ -123,7 +130,7 @@ impl Args {
             ))
         });
         parser.parse2(tokens)?;
-        let [slug, title, navigation_label] = strings.map(|(_, value)| value);
+        let [title, navigation_label] = labels.map(|(_, value)| value);
         if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
             return Err(syn::Error::new_spanned(
                 slug,
@@ -178,7 +185,7 @@ impl Args {
         }
         Ok(Self {
             policy,
-            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            user,
             resource,
             slug,
             title,
@@ -196,11 +203,30 @@ impl Args {
 }
 
 /// Expands `#[halogen::page]`: declares the page's unit struct and implements `halogen::Page` for it
-/// with the block's `components`, and its `mount` and `submit` when it has them.
+/// with the block's `components`, and its `mount` and `submit` when it has them. A page generic over
+/// the host's user, as `impl<U: BoardUser> BoardPage<U>` is, declares its struct with the block's
+/// generics, and each impl declares the parameter.
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let args = Args::parse(args)?;
+    let mut args = Args::parse(args)?;
     let block: ItemImpl = syn::parse2(item)?;
-    let page = self_type(&block, "#[halogen::page]", "SettingsPage")?;
+    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", "SettingsPage")?;
+    let user = declared_user(args.user.as_ref(), user_parameter.as_ref())?;
+    let Some(parameter) = &user_parameter else {
+        let impls = impls(&args, &block, page, &user)?;
+        return Ok(quote!(#block pub struct #page; #impls));
+    };
+    // The page's own arguments name the parameter as the block declares it, as
+    // `resource = BoardResource<U>`, and the impls as the generated code does.
+    for path in [&mut args.policy, &mut args.resource].into_iter().flatten() {
+        *path = syn::parse2(parameter.internal_names(path.to_token_stream()))?;
+    }
+    let impls = parameter.forward(&[page], impls(&args, &block, page, &user)?)?;
+    let declared = unit_struct(page, Some(parameter));
+    Ok(quote!(#block #declared #impls))
+}
+
+/// The impls of `page`, the type that `block` declares, whose user is `user`.
+fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::Result<TokenStream> {
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -239,14 +265,22 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         Some(slug) => slug.clone(),
         None => derived_id(page, "halogen::page", "slug", base)?,
     };
-    let title = args
-        .title
-        .clone()
-        .unwrap_or_else(|| LitStr::new(&names::headline(base), page.span()));
-    let navigation_label = args
-        .navigation_label
-        .as_ref()
-        .map(|label| quote!(const NAVIGATION_LABEL: &'static str = #label;));
+    let title = match &args.title {
+        Some(title) => title.to_token_stream(),
+        None => LitStr::new(&names::headline(base), page.span()).to_token_stream(),
+    };
+    let title = quote! {
+        fn title() -> ::halogen::i18n::Label {
+            ::core::convert::Into::into(#title)
+        }
+    };
+    let navigation_label = args.navigation_label.as_ref().map(|label| {
+        quote! {
+            fn navigation_label() -> ::halogen::i18n::Label {
+                ::core::convert::Into::into(#label)
+            }
+        }
+    });
     let navigation_icon = args.navigation_icon.as_ref().map(|icon| {
         quote_spanned!(icon.span()=>
             const NAVIGATION_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
@@ -323,7 +357,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                 }
             }
         });
-        let title_fn = function("title").map(|function| {
+        let title_fn = function("heading").map(|function| {
             let ident = &function.sig.ident;
             quote! {
                 fn #ident(user: &#user, record: &#model, data: &Self::Data) -> ::std::string::String {
@@ -350,16 +384,12 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             ));
         }
         return Ok(quote! {
-            #block
-
-            pub struct #page;
-
             impl ::halogen::RecordPage for #page {
                 type Resource = #resource;
                 type Data = #data;
 
                 const SLUG: &'static str = #slug;
-                const TITLE: &'static str = #title;
+                #title
                 #navigation_label
                 #navigation_icon
                 #max_content_width
@@ -458,7 +488,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             }
         })
     };
-    let title_fn = heading("title", quote!(::std::string::String));
+    let title_fn = heading("heading", quote!(::std::string::String));
     let subheading = heading("subheading", quote!(::core::option::Option<::std::string::String>));
     let submit_label = heading("submit_label", quote!(::core::option::Option<::std::string::String>));
     let widgets = ["header_widgets", "footer_widgets"].map(|name| {
@@ -503,20 +533,33 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         .policy
         .as_ref()
         .expect("`Args::parse` requires a schema page's policy");
-    let user = &args.user;
-    let authorize = quote_spanned! {policy.span()=>
-        fn authorize(
-            user: &Self::User,
-        ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-            ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())
-        }
+    // A policy method's path, `SettingsPolicy::view`, names the ability that the panel's
+    // `authorize_with` hooks answer for first and that `AnyPanel::abilities` lists.
+    let authorize = match ability_names(policy) {
+        Some((policy_name, method)) => quote_spanned! {policy.span()=>
+            const ABILITY: ::core::option::Option<::halogen::PolicyAbility> =
+                ::core::option::Option::Some(::halogen::PolicyAbility::new(#policy_name, #method));
+
+            fn authorize(
+                user: &Self::User,
+            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+                ::halogen::macro_support::hooked(
+                    ::halogen::PolicyAbility::new(#policy_name, #method),
+                    ::core::option::Option::Some(user),
+                    ::std::boxed::Box::pin(::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())),
+                )
+            }
+        },
+        None => quote_spanned! {policy.span()=>
+            fn authorize(
+                user: &Self::User,
+            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+                ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())
+            }
+        },
     };
 
     Ok(quote! {
-        #block
-
-        pub struct #page;
-
         impl ::halogen::PanelPage for #page {
             type User = #user;
 
@@ -529,7 +572,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         impl ::halogen::Page for #page {
             type Data = #data;
 
-            const TITLE: &'static str = #title;
+            #title
             const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
             #navigation_label
             #navigation_icon
@@ -580,6 +623,15 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
     }
 }
 
+/// The policy's name and the method's of a policy method's path, `("SettingsPolicy", "view")` for
+/// `SettingsPolicy::view`: none for a path of one segment, a function that names no policy.
+fn ability_names(policy: &Path) -> Option<(String, String)> {
+    let mut segments = policy.segments.iter().rev();
+    let method = segments.next()?.ident.to_string();
+    let policy = segments.next()?.ident.to_string();
+    Some((policy, method))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,6 +666,33 @@ mod tests {
     }
 
     #[test]
+    fn the_page_names_its_policys_ability_which_the_panels_hooks_answer_first() {
+        let page = quote!(
+            impl SettingsPage {
+                fn components(form: Form<()>) -> Form<()> {
+                    form
+                }
+            }
+        );
+        let tokens = expand(quote!(policy = policies::SettingsPolicy::view), page.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            tokens.contains(
+                "const ABILITY : :: core :: option :: Option < :: halogen :: PolicyAbility > = :: core :: option :: \
+                 Option :: Some (:: halogen :: PolicyAbility :: new (\"SettingsPolicy\" , \"view\"))"
+            ),
+            "{tokens}"
+        );
+        assert!(tokens.contains(":: halogen :: macro_support :: hooked"), "{tokens}");
+
+        // A function of one segment names no policy, so no hook answers for it.
+        let tokens = expand(quote!(policy = can_view_settings), page).unwrap().to_string();
+        assert!(!tokens.contains("ABILITY"), "{tokens}");
+        assert!(!tokens.contains("hooked"), "{tokens}");
+    }
+
+    #[test]
     fn the_page_forwards_its_capabilities_and_runs_its_writes_in_the_panels_transaction() {
         let tokens = expand(
             quote!(policy = SettingsPolicy::view),
@@ -644,12 +723,81 @@ mod tests {
             "{tokens}"
         );
         assert!(tokens.contains("fn subheading"), "{tokens}");
-        assert!(!tokens.contains("fn title"), "{tokens}");
+        assert!(!tokens.contains("fn heading"), "{tokens}");
         assert!(
             tokens.contains(":: core :: option :: Option :: Some (SettingsPage :: table ())"),
             "{tokens}"
         );
         assert!(tokens.contains(":: laravel :: db :: transaction"), "{tokens}");
+    }
+
+    #[test]
+    fn a_page_generic_over_the_user_forwards_its_parameter() {
+        let tokens = expand(
+            quote!(policy = BoardPolicy::view),
+            quote!(
+                impl<U: BoardUser> BoardPage<U> {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+
+                    async fn mount(user: &U) -> laravel::Result<Settings> {
+                        Ok(Settings::default())
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        for expected in [
+            "pub struct BoardPage < U : BoardUser > (:: core :: marker :: PhantomData < fn () -> U >) ;",
+            "impl < HalogenU : BoardUser > :: halogen :: PanelPage for BoardPage < HalogenU >",
+            "type User = HalogenU ;",
+            "impl < HalogenU : BoardUser > :: halogen :: Page for BoardPage < HalogenU >",
+            "BoardPage :: < HalogenU > :: components (form)",
+            "BoardPage :: < HalogenU > :: mount (user) . await",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
+
+        let record = expand(
+            quote!(resource = BoardResource<U>, record),
+            quote!(
+                impl<U: BoardUser> BoardHeadingPage<U> {
+                    fn components(form: Form<Heading>) -> Form<Heading> {
+                        form
+                    }
+
+                    async fn mount(user: &U, board: &Board) -> laravel::Result<Heading> {
+                        Ok(Heading::default())
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            record.contains("impl < HalogenU : BoardUser > :: halogen :: RecordPage for BoardHeadingPage < HalogenU >"),
+            "{record}"
+        );
+        assert!(
+            record.contains("type Resource = BoardResource < HalogenU >"),
+            "{record}"
+        );
+
+        let user = expand(
+            quote!(policy = BoardPolicy::view, user = User),
+            quote!(
+                impl<U: BoardUser> BoardPage<U> {
+                    fn components(form: Form<()>) -> Form<()> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(user.contains("takes its user from its parameter `U`"), "{user}");
     }
 
     #[test]

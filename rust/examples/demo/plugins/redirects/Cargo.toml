@@ -1,0 +1,41 @@
+[package]
+name = "halogen-redirects"
+version = "0.1.0"
+description = "Keeps the old links of renamed posts as redirects, managed from a Halogen panel."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/halogenhq/halogen"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+include = [
+    "/src",
+    "/dist",
+    "/database",
+    "/resources",
+    "/build.rs",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+]
+# The Forge's own plugin, which shows the layout of a plugin crate; Halogen's release publishes the crates it ships.
+publish = false
+
+[dependencies]
+halogen = { path = "../../../../halogen", version = "0.2.0", default-features = false }
+laravel-rust = { version = "0.3.0", default-features = false, features = ["database"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+halogen = { path = "../../../../halogen", version = "0.2.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../../halogen-react", version = "0.2.0" }
+# The drivers of the tests, which run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL`
+# names: an application gives the plugin its own driver.
+laravel-rust = { version = "0.3.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+# halogen leaves the database driver to the application, and laravel-rust's database needs one to compile.
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]

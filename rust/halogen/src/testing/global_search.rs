@@ -1,10 +1,13 @@
 use std::fmt::Display;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::testing::TestResponse;
 use laravel::url::RouteParam;
 
 use super::contract::{Wire, assert_contract};
-use crate::resource::key_segment;
+use crate::global_search::GlobalSearchProvider;
+use crate::i18n::Label;
+use crate::resource::{BoxFuture, key_segment};
 use crate::schema::{GlobalSearchResult, GlobalSearchResultGroup};
 use crate::{ModelResource, Resource, ResourcePage};
 
@@ -67,7 +70,37 @@ impl AssertableGlobalSearch {
 
     /// The resources' slugs, in the order of their groups.
     pub fn resources(&self) -> Vec<&str> {
-        self.groups.iter().map(|group| group.resource.as_str()).collect()
+        self.groups
+            .iter()
+            .filter_map(|group| group.resource.as_deref())
+            .collect()
+    }
+
+    /// The IDs of the global search providers with a group of results, in the order of their groups.
+    pub fn providers(&self) -> Vec<&str> {
+        self.groups
+            .iter()
+            .filter_map(|group| group.provider.as_deref())
+            .collect()
+    }
+
+    /// Asserts that the global search provider `id` has a group of results whose titles are `titles`,
+    /// in their order.
+    ///
+    /// # Panics
+    ///
+    /// When it has no group, or its titles differ.
+    #[track_caller]
+    pub fn assert_global_search_provider_results(&self, id: &str, titles: &[&str]) -> &Self {
+        let Some(group) = self.groups.iter().find(|group| group.provider.as_deref() == Some(id)) else {
+            panic!(
+                "expected a group of the provider `{id}`, but the providers are {:?}",
+                self.providers()
+            );
+        };
+        let found: Vec<&str> = group.results.iter().map(|result| result.title.as_str()).collect();
+        assert_eq!(found, titles, "the results of the global search provider `{id}`");
+        self
     }
 
     /// Asserts that the resource `R` has a group of results.
@@ -145,7 +178,7 @@ impl AssertableGlobalSearch {
     }
 
     fn group(&self, slug: &str) -> Option<&GlobalSearchResultGroup> {
-        self.groups.iter().find(|group| group.resource == slug)
+        self.groups.iter().find(|group| group.resource.as_deref() == Some(slug))
     }
 
     /// The result of the record whose route key is `key`: the one that links to its View or edit
@@ -209,9 +242,148 @@ fn path(url: &str) -> &str {
     }
 }
 
+/// A global search provider that searches nothing, for a test of a panel whose host or plugin adds
+/// its own: it answers every search with the results that [`result`](Self::result) gave it, and
+/// records each search, which its assertions read. A clone shares what it records, so a test keeps one:
+///
+/// ```ignore
+/// let help = FakeGlobalSearchProvider::new("help-center", "Help center").result("Writing a post", "/help/posts");
+/// let panel = admin_panel().global_search_provider(help.clone());
+///
+/// app.get("/admin/global-search?search=post").acting_as(&editor).await
+///     .assert_global_search()
+///     .assert_global_search_provider_results("help-center", &["Writing a post"]);
+/// help.assert_searched("post");
+/// ```
+pub struct FakeGlobalSearchProvider {
+    id: &'static str,
+    label: &'static str,
+    results: Vec<GlobalSearchResult>,
+    searches: Arc<Mutex<Vec<String>>>,
+}
+
+impl Clone for FakeGlobalSearchProvider {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id,
+            label: self.label,
+            results: self.results.clone(),
+            searches: Arc::clone(&self.searches),
+        }
+    }
+}
+
+impl std::fmt::Debug for FakeGlobalSearchProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FakeGlobalSearchProvider")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FakeGlobalSearchProvider {
+    /// A provider whose ID is `id` and whose group the palette heads with `label`, which finds nothing.
+    pub fn new(id: &'static str, label: &'static str) -> Self {
+        Self {
+            id,
+            label,
+            results: Vec::new(),
+            searches: Arc::default(),
+        }
+    }
+
+    /// Adds a result titled `title`, which opens `url`, to what every search finds.
+    #[must_use]
+    pub fn result(mut self, title: impl Into<String>, url: impl Into<String>) -> Self {
+        self.results.push(GlobalSearchResult {
+            title: title.into(),
+            url: url.into(),
+            details: Vec::new(),
+            actions: Vec::new(),
+        });
+        self
+    }
+
+    /// The searches that the provider ran, in their order.
+    pub fn searches(&self) -> Vec<String> {
+        self.searches.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Asserts that the provider ran the search `search`, as the panel trimmed it.
+    ///
+    /// # Panics
+    ///
+    /// When it didn't.
+    #[track_caller]
+    pub fn assert_searched(&self, search: &str) {
+        let searches = self.searches();
+        assert!(
+            searches.iter().any(|searched| searched == search),
+            "the global search provider `{}` never searched {search:?}, but searched {searches:?}",
+            self.id,
+        );
+    }
+
+    /// Asserts that the provider ran no search.
+    ///
+    /// # Panics
+    ///
+    /// When it ran one.
+    #[track_caller]
+    pub fn assert_nothing_searched(&self) {
+        let searches = self.searches();
+        assert!(
+            searches.is_empty(),
+            "the global search provider `{}` searched {searches:?}",
+            self.id,
+        );
+    }
+}
+
+impl<U: Send + Sync + 'static> GlobalSearchProvider<U> for FakeGlobalSearchProvider {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn label(&self) -> Label {
+        self.label.into()
+    }
+
+    fn results<'a>(&'a self, _user: &'a U, search: &'a str) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
+        self.searches
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(search.to_owned());
+        let results = self.results.clone();
+        Box::pin(async move { Ok(results) })
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::path;
+    use super::*;
+
+    #[laravel::test]
+    async fn the_fake_provider_finds_its_results_and_records_each_search() -> laravel::Result<()> {
+        let help = FakeGlobalSearchProvider::new("help-center", "Help center").result("Writing a post", "/help/posts");
+        let observed = help.clone();
+        observed.assert_nothing_searched();
+        let found = GlobalSearchProvider::<()>::results(&help, &(), "post").await?;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].title, "Writing a post");
+        assert_eq!(found[0].url, "/help/posts");
+        observed.assert_searched("post");
+        assert_eq!(observed.searches(), ["post"]);
+        assert_eq!(GlobalSearchProvider::<()>::id(&help), "help-center");
+        Ok(())
+    }
+
+    #[test]
+    #[should_panic(expected = "never searched \"tag\"")]
+    fn the_fake_provider_fails_the_assertion_of_a_search_it_never_ran() {
+        FakeGlobalSearchProvider::new("help-center", "Help center").assert_searched("tag");
+    }
 
     #[test]
     fn a_url_s_path_leaves_its_scheme_and_host_out() {

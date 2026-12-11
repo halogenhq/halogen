@@ -28,7 +28,11 @@ export function TopNavigation() {
                 {links
                     .flatMap((item) => [item, ...item.children])
                     .map((item) => (
-                        <NavigationMenuItem key={item.url}>
+                        <NavigationMenuItem
+                            key={item.url}
+                            data-halogen-navigation-item=""
+                            data-halogen-state={item.active ? 'active' : 'inactive'}
+                        >
                             <TopLink path={path} item={item} className={navigationMenuTriggerStyle()} />
                         </NavigationMenuItem>
                     ))}
@@ -36,7 +40,11 @@ export function TopNavigation() {
                     const items = group.items.map((item) => link(item, true));
                     const current = items.some((item) => item.active || item.childActive);
                     return (
-                        <NavigationMenuItem key={group.label} value={group.label ?? undefined}>
+                        <NavigationMenuItem
+                            key={group.label}
+                            value={group.label ?? undefined}
+                            data-halogen-navigation-group=""
+                        >
                             <NavigationMenuTrigger data-current={current ? '' : undefined}>
                                 {group.icon && <Icon name={group.icon} />}
                                 {group.label}
@@ -44,12 +52,20 @@ export function TopNavigation() {
                             <NavigationMenuContent>
                                 <ul className="flex w-64 flex-col gap-0.5">
                                     {items.map((item) => (
-                                        <li key={item.url}>
+                                        <li
+                                            key={item.url}
+                                            data-halogen-navigation-item=""
+                                            data-halogen-state={item.active ? 'active' : 'inactive'}
+                                        >
                                             <TopLink path={path} item={item} />
                                             {item.children.length > 0 && (
                                                 <ul className="ms-4 flex flex-col gap-0.5 border-s ps-1">
                                                     {item.children.map((child) => (
-                                                        <li key={child.url}>
+                                                        <li
+                                                            key={child.url}
+                                                            data-halogen-navigation-item=""
+                                                            data-halogen-state={child.active ? 'active' : 'inactive'}
+                                                        >
                                                             <TopLink path={path} item={child} />
                                                         </li>
                                                     ))}

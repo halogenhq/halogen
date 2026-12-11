@@ -307,7 +307,7 @@ function Revoke(props: { open: boolean; onClose: () => void; title: string; desc
     const t = useTranslator();
     return (
         <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={document.body}>
-            <AlertDialogContent>
+            <AlertDialogContent data-halogen-modal="">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.title}</AlertDialogTitle>
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>

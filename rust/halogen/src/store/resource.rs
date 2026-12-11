@@ -462,9 +462,9 @@ impl<R: StoreResource> StoreParts<R> {
         schema::Resource {
             v: Version,
             slug: self.labels.slug.clone(),
-            model_label: self.labels.model_label.clone(),
-            plural_model_label: self.labels.plural_model_label.clone(),
-            navigation_label: self.labels.navigation_label.clone(),
+            model_label: self.labels.model_label.text(),
+            plural_model_label: self.labels.plural_model_label.text(),
+            navigation_label: self.labels.navigation_label.text(),
             record_route_key_name: <R::Model as Row>::KEY.to_owned(),
             record_title_attribute: declaration.record_title_attribute.map(str::to_owned),
             form: self.form().to_schema(),
@@ -745,6 +745,10 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
         write
     }
 
+    fn has_transactions(&self) -> bool {
+        false
+    }
+
     fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
         let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
         match self.parts().title_of(record)? {
@@ -759,8 +763,8 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceNavigation<R::User> for R {
-    fn navigation_label(&self) -> &str {
-        &self.parts().labels.navigation_label
+    fn navigation_label(&self) -> String {
+        self.parts().labels.navigation_label.text()
     }
 
     fn navigation_icon(&self) -> Option<Icon> {
@@ -1258,6 +1262,13 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
         })
     }
 
+    fn record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Owner> {
+        Box::pin(async move {
+            let store = laravel::resolve::<R::Store>().await?;
+            Ok(Owner::new(find::<R>(&store, user, key).await?))
+        })
+    }
+
     /// A store's records have no model query to narrow.
     fn scope(&self, user: Option<&R::User>, query: ModelQuery) -> ModelQuery {
         let _ = user;
@@ -1321,7 +1332,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             if action.requires_version() {
                 let current = parts.version(&store, &record, &parts.schema())?;
                 action
-                    .check_version(version, current.as_ref(), &parts.labels.model_label)
+                    .check_version(version, current.as_ref(), &parts.labels.model_label.text())
                     .await?;
             }
             let relationships = Relationships::new(self, related).for_action(name);

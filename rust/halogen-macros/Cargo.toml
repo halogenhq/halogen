@@ -22,7 +22,7 @@ search = []
 halogen-schema = { path = "../halogen-schema", version = "0.2.0" }
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full", "visit"] }
+syn = { version = "2", features = ["full", "visit", "visit-mut"] }
 
 [dev-dependencies]
 halogen = { path = "../halogen" }

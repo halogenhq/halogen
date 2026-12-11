@@ -162,10 +162,18 @@ enum Text {
 
 impl Label {
     /// The label's text in the request's locale.
-    pub(crate) fn text(&self) -> String {
+    pub fn text(&self) -> String {
         match &self.0 {
             Text::Words(words) => words.clone(),
             Text::Key { key, messages } => messages().message(&super::locale(), key).to_owned(),
+        }
+    }
+
+    /// The words of a label given as they are, or `None` for a catalog's key.
+    pub(crate) fn words(&self) -> Option<&str> {
+        match &self.0 {
+            Text::Words(words) => Some(words),
+            Text::Key { .. } => None,
         }
     }
 }

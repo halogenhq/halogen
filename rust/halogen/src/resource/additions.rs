@@ -1,0 +1,978 @@
+//! What [`Panel::resources_with`](crate::Panel::resources_with) adds to every resource of a panel:
+//! header, record and bulk actions and columns over the [`ResourceIdentity`] of each, which a
+//! plugin adds without knowing the host's resources, and which each resource's policy still
+//! decides. The panel wraps each resource that gains one in [`Added`], which shows them beside the
+//! resource's own and runs them.
+
+use std::any::Any;
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::sync::Arc;
+
+use laravel::auth::Access;
+use serde_json::{Map, Value};
+
+use super::{
+    BoxFuture, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
+    RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
+    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, TableActions, TableQuery,
+};
+use crate::NotificationAction;
+use crate::action::{
+    ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
+    PreparedBulk, QueuedRun, RecordOutcome, Relationships, Skip,
+};
+use crate::form::{Field, FieldAccess, FileRules};
+use crate::i18n::Label;
+use crate::macro_support::FormActionEntry;
+use crate::relation_manager::RelationManager;
+use crate::schema;
+use crate::widgets::WidgetConfiguration;
+
+/// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
+/// closure that takes the resource's slug, the route keys of the page's records and the user, or
+/// none for a guest, and returns a value by route key. A record without one shows an empty cell.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't compute a column's values for a `{U}`",
+    label = "expected an async closure or function that takes `&str`, `&[String]` and `Option<&{U}>`",
+    note = "write it as `async fn pins(slug: &str, keys: &[String], user: Option<&{U}>) -> \
+            laravel::Result<BTreeMap<String, Value>>`; its future must be `Send`"
+)]
+pub trait ColumnValues<'a, U: 'a>: Fn(&'a str, &'a [String], Option<&'a U>) -> Self::Future {
+    /// The values' future.
+    type Future: Future<Output = laravel::Result<BTreeMap<String, Value>>> + Send + 'a;
+}
+
+impl<'a, U: 'a, F, Fut> ColumnValues<'a, U> for F
+where
+    F: Fn(&'a str, &'a [String], Option<&'a U>) -> Fut,
+    Fut: Future<Output = laravel::Result<BTreeMap<String, Value>>> + Send + 'a,
+{
+    type Future = Fut;
+}
+
+type ValuesFn<U> =
+    dyn for<'a> Fn(&'a str, &'a [String], Option<&'a U>) -> BoxFuture<'a, BTreeMap<String, Value>> + Send + Sync;
+
+/// A text column that [`Panel::resources_with`](crate::Panel::resources_with) adds to the lists of
+/// the resources it is given, whose values a plugin computes for each page of records by their
+/// route keys, such as a translation's status:
+///
+/// ```ignore
+/// PanelColumn::new("translated", translated_locales).label("Translated")
+/// ```
+///
+/// It shows after the resource's own columns, and sorts and searches nothing.
+pub struct PanelColumn<U> {
+    name: &'static str,
+    label: Option<Label>,
+    toggleable: bool,
+    toggled_hidden_by_default: bool,
+    values: Arc<ValuesFn<U>>,
+}
+
+impl<U> std::fmt::Debug for PanelColumn<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PanelColumn")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<U> Clone for PanelColumn<U> {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name,
+            label: self.label.clone(),
+            toggleable: self.toggleable,
+            toggled_hidden_by_default: self.toggled_hidden_by_default,
+            values: Arc::clone(&self.values),
+        }
+    }
+}
+
+impl<U: Sync + 'static> PanelColumn<U> {
+    /// The column `name`, a key of each record that the resource's own columns don't use, whose
+    /// values `values` computes.
+    pub fn new<F>(name: &'static str, values: F) -> Self
+    where
+        F: for<'a> ColumnValues<'a, U> + Send + Sync + 'static,
+    {
+        Self {
+            name,
+            label: None,
+            toggleable: false,
+            toggled_hidden_by_default: false,
+            values: Arc::new(move |slug, keys, user| Box::pin(values(slug, keys, user))),
+        }
+    }
+
+    /// The header's text, the name in sentence case otherwise.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Lets the user hide and show the column.
+    pub fn toggleable(mut self) -> Self {
+        self.toggleable = true;
+        self
+    }
+
+    /// Lets the user show the column, which starts hidden.
+    pub fn toggled_hidden_by_default(mut self) -> Self {
+        self.toggleable = true;
+        self.toggled_hidden_by_default = true;
+        self
+    }
+
+    fn to_schema(&self) -> schema::Column {
+        let label = self
+            .label
+            .as_ref()
+            .map_or_else(|| crate::model_column::label_for(self.name), Label::text);
+        schema::BuiltinColumn::TextColumn(schema::TextColumn {
+            column: schema::ColumnBase {
+                name: self.name.to_owned(),
+                label,
+                toggleable: self.toggleable,
+                toggled_hidden_by_default: self.toggled_hidden_by_default,
+                ..schema::ColumnBase::default()
+            },
+            ..schema::TextColumn::default()
+        })
+        .into()
+    }
+}
+
+/// What [`Panel::resources_with`](crate::Panel::resources_with) adds to one resource, which its
+/// closure builds for each resource of the panel, from the resource's [`ResourceIdentity`]:
+///
+/// ```ignore
+/// panel.resources_with(|resource, additions| match resource.slug() {
+///     "settings" => additions,
+///     _ => additions.add_record_action::<Pin>().add_column(PanelColumn::new("pinned", pinned)),
+/// })
+/// ```
+///
+/// The resource's policy decides each action, through the ability that the action names, and the
+/// boot fails on a name that the resource's own actions or columns already use.
+pub struct ResourceAdditions<U> {
+    actions: Vec<Arc<AddedAction<U>>>,
+    columns: Vec<PanelColumn<U>>,
+}
+
+impl<U> std::fmt::Debug for ResourceAdditions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ResourceAdditions")
+            .field("actions", &self.actions)
+            .field("columns", &self.columns)
+            .finish()
+    }
+}
+
+impl<U> Default for ResourceAdditions<U> {
+    fn default() -> Self {
+        Self {
+            actions: Vec::new(),
+            columns: Vec::new(),
+        }
+    }
+}
+
+impl<U: Send + Sync + 'static> ResourceAdditions<U> {
+    /// Adds the action `A` to the list's header.
+    pub fn add_header_action<A: PanelResourceAction<U>>(mut self) -> Self {
+        self.actions.push(Arc::new(AddedAction::header::<A>()));
+        self
+    }
+
+    /// Adds the action `A` to each row of the list.
+    pub fn add_record_action<A: PanelRecordAction<U>>(mut self) -> Self {
+        self.actions.push(Arc::new(AddedAction::record::<A>()));
+        self
+    }
+
+    /// Adds the bulk action `A` to the table's toolbar.
+    pub fn add_bulk_action<A: PanelBulkAction<U>>(mut self) -> Self {
+        self.actions.push(Arc::new(AddedAction::bulk::<A>()));
+        self
+    }
+
+    /// Adds `column` after the table's own.
+    pub fn add_column(mut self, column: PanelColumn<U>) -> Self {
+        self.columns.push(column);
+        self
+    }
+
+    fn is_empty(&self) -> bool {
+        self.actions.is_empty() && self.columns.is_empty()
+    }
+}
+
+/// A closure of [`Panel::resources_with`](crate::Panel::resources_with), its type erased.
+pub(crate) type BoxResourcesWith<U> =
+    Arc<dyn Fn(&dyn ResourceIdentity<U>, ResourceAdditions<U>) -> ResourceAdditions<U> + Send + Sync>;
+
+/// `resources` with what `hooks` add to each, and the problems of the additions, as the boot
+/// reports them: a name that the resource's own actions or columns use, and a record or bulk
+/// action that needs an ability that a list's rows don't tell.
+pub(crate) fn add<U: Send + Sync + 'static>(
+    resources: &mut [Arc<dyn Resource<U>>],
+    hooks: &[BoxResourcesWith<U>],
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for resource in resources.iter_mut() {
+        let additions = hooks.iter().fold(ResourceAdditions::default(), |additions, hook| {
+            hook(resource.identity(), additions)
+        });
+        if additions.is_empty() {
+            continue;
+        }
+        problems.extend(additions_problems(resource.as_ref(), &additions));
+        *resource = Arc::new(Added {
+            route_key: resource.schema().declared().record_route_key_name,
+            inner: Arc::clone(resource),
+            actions: additions.actions,
+            columns: additions.columns,
+        });
+    }
+    problems
+}
+
+fn additions_problems<U: Send + Sync + 'static>(
+    resource: &dyn Resource<U>,
+    additions: &ResourceAdditions<U>,
+) -> Vec<String> {
+    let slug = resource.identity().slug();
+    let declared = resource.schema().declared();
+    let headers = resource.schema().page_headers();
+    let mut actions: Vec<String> = Vec::new();
+    for items in [
+        &declared.table.record_actions,
+        &declared.table.toolbar_actions,
+        &declared.table.header_actions,
+        &headers.index,
+        &headers.create,
+        &headers.edit,
+        &headers.view,
+    ] {
+        collect_names(items, &mut actions);
+    }
+    let mut problems = Vec::new();
+    for added in &additions.actions {
+        let name = added.name();
+        if actions.iter().any(|action| action == name) {
+            problems.push(format!(
+                "`Panel::resources_with` adds the action `{name}` to the resource `{slug}`, which has an action of that name"
+            ));
+        }
+        actions.push(name.to_owned());
+        if let Placement::Record(ability) | Placement::Bulk(ability) = added.placement
+            && row_ability(ability).is_none()
+        {
+            problems.push(format!(
+                "`Panel::resources_with` adds the action `{name}` to the resource `{slug}` under `{ability:?}`, which a \
+                 list's rows don't tell: use `View`, `Update` or `Delete`"
+            ));
+        }
+    }
+    let mut columns: Vec<&str> = declared
+        .table
+        .columns
+        .iter()
+        .map(|column| column.name.as_str())
+        .collect();
+    for column in &additions.columns {
+        if columns.contains(&column.name) {
+            problems.push(format!(
+                "`Panel::resources_with` adds the column `{}` to the resource `{slug}`, which has a column of that name",
+                column.name
+            ));
+        }
+        columns.push(column.name);
+    }
+    problems
+}
+
+fn collect_names(items: &[schema::ActionItem], names: &mut Vec<String>) {
+    for item in items {
+        match item {
+            schema::ActionItem::Action(action) => names.push(action.name.clone()),
+            schema::ActionItem::Group(group) => collect_names(&group.group, names),
+        }
+    }
+}
+
+/// The name of `ability` in a list's rows' `can`, for the abilities that rows tell.
+fn row_ability(ability: RecordAbility) -> Option<&'static str> {
+    match ability {
+        RecordAbility::View => Some("view"),
+        RecordAbility::Update => Some("update"),
+        RecordAbility::Delete => Some("delete"),
+        RecordAbility::Restore | RecordAbility::ForceDelete => None,
+    }
+}
+
+/// A resource with what [`Panel::resources_with`](crate::Panel::resources_with) added to it: its
+/// own capabilities, with the added actions beside its own in the list's header, rows and toolbar,
+/// and the added columns after its own.
+pub(crate) struct Added<U> {
+    inner: Arc<dyn Resource<U>>,
+    /// The attribute of each list record that holds its route key, by which the added columns' values come.
+    route_key: String,
+    actions: Vec<Arc<AddedAction<U>>>,
+    columns: Vec<PanelColumn<U>>,
+}
+
+impl<U: Send + Sync + 'static> Added<U> {
+    fn placed(&self, kind: fn(Placement) -> bool) -> impl Iterator<Item = &AddedAction<U>> {
+        self.actions
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(move |action| kind(action.placement))
+    }
+
+    fn find(&self, name: &str, kind: fn(Placement) -> bool) -> Option<&AddedAction<U>> {
+        self.placed(kind).find(|action| action.name() == name)
+    }
+
+    async fn schemas(&self, user: Option<&U>, kind: fn(Placement) -> bool) -> laravel::Result<Vec<schema::ActionItem>> {
+        let mut schemas = Vec::new();
+        for action in self.placed(kind) {
+            let schema = match user {
+                Some(user) => action.schema_for(user).await?,
+                None => action.localized_schema(),
+            };
+            schemas.push(schema.into());
+        }
+        Ok(schemas)
+    }
+
+    /// What the policy and the header action's own `authorize` say of `user` running `action`.
+    async fn header_access(&self, user: &U, action: &AddedAction<U>) -> laravel::Result<Access> {
+        let Placement::Header(ability) = action.placement else {
+            return Ok(Access::from(false));
+        };
+        if !self.inner.authorization().can(user, ability).await? {
+            return Ok(Access::from(false));
+        }
+        action.allows(user, self.inner.identity()).await
+    }
+
+    /// What the policy says of `user` running a record or bulk action under `ability` on the
+    /// record whose route key is `key`, within the user's reach: a `404` outside it. The policy is
+    /// asked `ability` alone, as the list's rows tell it. Inside a transaction the record is read
+    /// again and locked until it ends, as a run of the resource's own action reads it.
+    async fn record_access(
+        &self,
+        user: &U,
+        key: &str,
+        ability: RecordAbility,
+        locked: bool,
+    ) -> laravel::Result<Access> {
+        let authorization = self.inner.authorization();
+        let record = match locked {
+            true => authorization.locked_record(user, key).await?,
+            false => authorization.record(user, key).await?,
+        };
+        authorization.access(user, record.record(), ability).await
+    }
+
+    /// Runs `run` with what the policy says of `user` running an added record or bulk action under
+    /// `ability` on the record whose route key is `key`: in one transaction, on the record read
+    /// again and locked, when the panel's `database_transactions` is on, which an error of `run`
+    /// rolls back.
+    async fn on_record<T, F, Fut>(
+        &self,
+        user: &U,
+        key: &str,
+        ability: RecordAbility,
+        database_transactions: bool,
+        run: F,
+    ) -> laravel::Result<Option<T>>
+    where
+        T: Send,
+        F: FnOnce(laravel::Result<Access>) -> Fut + Send,
+        Fut: Future<Output = laravel::Result<Option<T>>> + Send,
+    {
+        if !database_transactions {
+            return run(self.record_access(user, key, ability, false).await).await;
+        }
+        let mut result = None;
+        self.inner
+            .identity()
+            .transaction(Box::pin(async {
+                result = run(self.record_access(user, key, ability, true).await).await?;
+                Ok(())
+            }))
+            .await?;
+        Ok(result)
+    }
+
+    /// Runs `prepared`, an added bulk action, on the record whose route key is `key`, as
+    /// [`on_record`](Self::on_record) runs it: `None` for a record that the policy doesn't let `user`
+    /// run it on under `ability`, or that is outside the user's reach, which the run rejects, as a
+    /// resource's own bulk run rejects it.
+    async fn run_bulk_on(
+        &self,
+        user: &U,
+        key: &str,
+        ability: RecordAbility,
+        database_transactions: bool,
+        prepared: &dyn PreparedBulk<U>,
+    ) -> laravel::Result<Option<bool>> {
+        let identity = self.inner.identity();
+        self.on_record(user, key, ability, database_transactions, move |access| async move {
+            if !access.is_ok_and(|access| access.allowed()) {
+                return Ok(None);
+            }
+            Ok(Some(prepared.handle(user, identity, key).await?))
+        })
+        .await
+    }
+
+    fn adds_columns(&self, table: &mut schema::Table) {
+        table.columns.extend(self.columns.iter().map(PanelColumn::to_schema));
+    }
+}
+
+fn is_header(placement: Placement) -> bool {
+    matches!(placement, Placement::Header(_))
+}
+
+fn is_record(placement: Placement) -> bool {
+    matches!(placement, Placement::Record(_))
+}
+
+fn is_bulk(placement: Placement) -> bool {
+    matches!(placement, Placement::Bulk(_))
+}
+
+impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
+    fn identity(&self) -> &dyn ResourceIdentity<U> {
+        self.inner.identity()
+    }
+
+    fn navigation(&self) -> &dyn ResourceNavigation<U> {
+        self.inner.navigation()
+    }
+
+    fn schema(&self) -> &dyn ResourceSchema<U> {
+        self
+    }
+
+    fn reads(&self) -> &dyn ResourceReads<U> {
+        self
+    }
+
+    fn authorization(&self) -> &dyn ResourceAuthorization<U> {
+        self.inner.authorization()
+    }
+
+    fn actions(&self) -> &dyn ResourceActions<U> {
+        self
+    }
+
+    fn writes(&self) -> Option<&dyn ResourceWrites<U>> {
+        self.inner.writes()
+    }
+
+    fn exports(&self) -> Option<&dyn ResourceExports<U>> {
+        self.inner.exports()
+    }
+
+    fn imports(&self) -> Option<&dyn ResourceImports<U>> {
+        self.inner.imports()
+    }
+
+    fn global_search(&self) -> Option<&dyn ResourceGlobalSearch<U>> {
+        self.inner.global_search()
+    }
+
+    fn tenancy(&self) -> Option<&dyn ResourceTenancy> {
+        self.inner.tenancy()
+    }
+
+    fn activity_log(&self) -> Option<&dyn ResourceActivityLog<U>> {
+        self.inner.activity_log()
+    }
+
+    fn discussions(&self) -> Option<&dyn ResourceDiscussions<U>> {
+        self.inner.discussions()
+    }
+
+    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let inner = Arc::clone(&self.inner).nest(parent)?;
+        Ok(Arc::new(Self {
+            inner,
+            route_key: self.route_key.clone(),
+            actions: self.actions.clone(),
+            columns: self.columns.clone(),
+        }))
+    }
+}
+
+impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
+    fn declared(&self) -> schema::Resource {
+        let mut declared = self.inner.schema().declared();
+        self.adds_columns(&mut declared.table);
+        for action in &self.actions {
+            let schema = action.localized_schema().into();
+            match action.placement {
+                Placement::Record(_) => declared.table.record_actions.push(schema),
+                Placement::Bulk(_) => declared.table.toolbar_actions.push(schema),
+                Placement::Header(_) => {}
+            }
+        }
+        declared
+    }
+
+    fn index_schema<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::Resource> {
+        Box::pin(async move {
+            let mut schema = self.inner.schema().index_schema(user, related).await?;
+            self.adds_columns(&mut schema.table);
+            if user.is_some() {
+                schema.table.record_actions.extend(self.schemas(user, is_record).await?);
+                schema.table.toolbar_actions.extend(self.schemas(user, is_bulk).await?);
+            }
+            Ok(schema)
+        })
+    }
+
+    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        self.inner.schema().form_for(user)
+    }
+
+    fn create_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        fill: Map<String, Value>,
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        self.inner.schema().create_form_for(user, fill)
+    }
+
+    fn form_fields(&self) -> Vec<&Field> {
+        self.inner.schema().form_fields()
+    }
+
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        self.inner.schema().form_actions()
+    }
+
+    fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions> {
+        Box::pin(async move {
+            let mut actions = self.inner.schema().table_actions_for(user).await?;
+            actions
+                .record_actions
+                .extend(self.schemas(Some(user), is_record).await?);
+            actions.toolbar_actions.extend(self.schemas(Some(user), is_bulk).await?);
+            Ok(actions)
+        })
+    }
+
+    fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        self.inner.schema().is_table_read_only(user)
+    }
+
+    fn page_header_for<'a>(&'a self, user: &'a U, page: RecordLessPage) -> BoxFuture<'a, PageHeader> {
+        Box::pin(async move {
+            let mut header = self.inner.schema().page_header_for(user, page).await?;
+            if page == RecordLessPage::Index {
+                for action in self.placed(is_header) {
+                    let access = self.header_access(user, action).await?;
+                    if let Some(state) = action.page_state(access) {
+                        header.actions.push(action.schema_for(user).await?.into());
+                        header.states.insert(action.name().to_owned(), state);
+                    }
+                }
+            }
+            Ok(header)
+        })
+    }
+
+    fn page_headers(&self) -> PageHeaders {
+        let mut headers = self.inner.schema().page_headers();
+        headers
+            .index
+            .extend(self.placed(is_header).map(|action| action.localized_schema().into()));
+        headers
+    }
+
+    fn relation_managers(&self) -> &[RelationManager<U>] {
+        self.inner.schema().relation_managers()
+    }
+
+    fn header_widgets(&self) -> &[WidgetConfiguration<U>] {
+        self.inner.schema().header_widgets()
+    }
+
+    fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
+        self.inner.schema().footer_widgets()
+    }
+}
+
+impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
+    fn index<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        query: TableQuery,
+        narrowing: Narrowing,
+    ) -> BoxFuture<'a, IndexRecords> {
+        Box::pin(async move {
+            let mut index = self.inner.reads().index(user, query, narrowing).await?;
+            if user.is_some() {
+                for (key, abilities) in &index.can {
+                    for action in &self.actions {
+                        let (Placement::Record(ability) | Placement::Bulk(ability)) = action.placement else {
+                            continue;
+                        };
+                        let allowed = row_ability(ability).is_some_and(|name| abilities.contains(&name));
+                        if matches!(action.placement, Placement::Bulk(_)) {
+                            if allowed && action.page_state(Access::allow()).is_some() {
+                                index
+                                    .bulk_actions
+                                    .entry(key.clone())
+                                    .or_default()
+                                    .push(action.name().to_owned());
+                            }
+                        } else if let Some(state) = action.page_state(Access::from(allowed)) {
+                            index
+                                .record_actions
+                                .entry(key.clone())
+                                .or_default()
+                                .insert(action.name().to_owned(), state);
+                        }
+                    }
+                }
+            }
+            if self.columns.is_empty() {
+                return Ok(index);
+            }
+            let Some(rows) = index.records.get_mut("data").and_then(Value::as_array_mut) else {
+                return Ok(index);
+            };
+            let keys: Vec<Option<String>> = rows
+                .iter()
+                .map(|row| match row.get(&self.route_key)? {
+                    Value::String(key) => Some(key.clone()),
+                    key => Some(key.to_string()),
+                })
+                .collect();
+            let listed: Vec<String> = keys.iter().flatten().cloned().collect();
+            let slug = self.inner.identity().slug();
+            for column in &self.columns {
+                let values = (column.values)(slug, &listed, user).await?;
+                for (row, key) in rows.iter_mut().zip(&keys) {
+                    if let (Some(row), Some(key)) = (row.as_object_mut(), key) {
+                        row.insert(column.name.to_owned(), values.get(key).cloned().unwrap_or(Value::Null));
+                    }
+                }
+            }
+            Ok(index)
+        })
+    }
+
+    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64> {
+        self.inner.reads().count(user, query)
+    }
+
+    fn matching_keys<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        except: Vec<String>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<String>> {
+        self.inner.reads().matching_keys(user, query, except, limit)
+    }
+
+    fn view_record<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, FormRecord> {
+        self.inner.reads().view_record(user, key, related)
+    }
+
+    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
+        self.inner.reads().edit_record(user, key)
+    }
+
+    fn lazy_entries<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: &'a str,
+        section: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::EntryStates> {
+        self.inner.reads().lazy_entries(user, key, section, related)
+    }
+
+    fn expansion<'a>(&'a self, user: Option<&'a U>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>> {
+        self.inner.reads().expansion(user, key)
+    }
+
+    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.inner.reads().record_version(record)
+    }
+
+    fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
+        self.inner.reads().find_key(user, column, value)
+    }
+
+    fn existing_keys<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+        self.inner.reads().existing_keys(keys)
+    }
+
+    fn relationship_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        related: &'a dyn Resource<U>,
+        search: Option<&'a str>,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        self.inner
+            .reads()
+            .relationship_options(user, field, related, search, record)
+    }
+
+    fn relationship_options_for<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        related: &'a dyn Resource<U>,
+        values: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
+        self.inner
+            .reads()
+            .relationship_options_for(user, field, related, values)
+    }
+
+    fn dependent_options<'a>(
+        &'a self,
+        field: &'a str,
+        parent: Value,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        self.inner.reads().dependent_options(field, parent)
+    }
+
+    fn record_options<'a>(
+        &'a self,
+        user: &'a U,
+        options: &'a RecordOptions,
+    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        self.inner.reads().record_options(user, options)
+    }
+
+    fn record_options_for<'a>(
+        &'a self,
+        user: &'a U,
+        options: &'a RecordOptions,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
+        self.inner.reads().record_options_for(user, options, keys)
+    }
+
+    fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        self.inner.reads().can_choose(user, options, keys)
+    }
+
+    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
+        self.inner.reads().tree_node(parent, key)
+    }
+}
+
+impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
+    fn run_action<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Map<String, Value>,
+        version: Option<&'a str>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, ActionResult> {
+        let Some(added) = self.find(action, is_record) else {
+            return self
+                .inner
+                .actions()
+                .run_action(user, key, action, input, version, related, database_transactions);
+        };
+        Box::pin(async move {
+            let Placement::Record(ability) = added.placement else {
+                return Err(laravel::abort(404));
+            };
+            let relationships = Relationships::new(self, related).for_action(action);
+            let relationships = &relationships;
+            let identity = self.inner.identity();
+            let ran = self
+                .on_record(user, key, ability, database_transactions, move |access| async move {
+                    added.authorize(access?)?;
+                    added.require_confirmation(Some((identity.slug(), key))).await?;
+                    Ok(Some(added.run(user, identity, Some(key), input, relationships).await?))
+                })
+                .await?;
+            ran.ok_or_else(|| laravel::abort(403))
+        })
+    }
+
+    fn run_record_less_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, ActionResult> {
+        let Some(added) = self.find(action, is_header) else {
+            return self
+                .inner
+                .actions()
+                .run_record_less_action(user, action, input, related);
+        };
+        Box::pin(async move {
+            added.authorize(self.header_access(user, added).await?)?;
+            added.require_confirmation(None).await?;
+            let relationships = Relationships::new(self, related).for_action(action);
+            added
+                .run(user, self.inner.identity(), None, input, &relationships)
+                .await
+        })
+    }
+
+    fn action_modal<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Option<Map<String, Value>>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::ActionModal> {
+        self.inner.actions().action_modal(user, key, action, input, related)
+    }
+
+    fn action_upload<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        action: &'a str,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        self.inner.actions().action_upload(user, key, action, path)
+    }
+
+    fn run_bulk_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        keys: &'a [String],
+        versions: BTreeMap<String, String>,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, BulkOutcome> {
+        let Some(added) = self.find(action, is_bulk) else {
+            return self.inner.actions().run_bulk_action(
+                user,
+                action,
+                keys,
+                versions,
+                input,
+                related,
+                database_transactions,
+            );
+        };
+        Box::pin(async move {
+            let Placement::Bulk(ability) = added.placement else {
+                return Err(laravel::abort(404));
+            };
+            added.authorize(Access::allow())?;
+            added.require_confirmation(None).await?;
+            let relationships = Relationships::new(self, related).for_action(action);
+            let prepared = added.prepare_bulk(user, input, &relationships).await?;
+            let prepared = &*prepared;
+            let mut outcome = added.outcome(keys);
+            if !added.is_atomic() {
+                for key in keys {
+                    let ran = self
+                        .run_bulk_on(user, key, ability, database_transactions, prepared)
+                        .await;
+                    counts(&mut outcome, key, ran);
+                }
+                return Ok(outcome);
+            }
+            let identity = self.inner.identity();
+            if !identity.has_transactions() {
+                return Err(laravel::Error::msg(format!(
+                    "the resource `{}` can't run the atomic bulk action `{}`: a store has no transaction to write \
+                     every record or none in",
+                    identity.slug(),
+                    added.name(),
+                )));
+            }
+            if keys.is_empty() {
+                return Ok(outcome);
+            }
+            for key in keys {
+                outcome.set(key, None, RecordOutcome::NotAttempted(None));
+            }
+            // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
+            // `Skip` rolls back its record alone, and any other error the whole run. The run promises
+            // that, so it takes its transaction even where the panel's writes run without one.
+            let mut failed = None;
+            let ran = identity
+                .transaction(Box::pin(async {
+                    for key in keys {
+                        match self.run_bulk_on(user, key, ability, true, prepared).await {
+                            Err(error) if !error.is::<Skip>() => {
+                                failed = Some(key.as_str());
+                                return Err(error);
+                            }
+                            Ok(None) => outcome.set(key, None, RecordOutcome::Rejected(None)),
+                            ran => counts(&mut outcome, key, ran),
+                        }
+                    }
+                    Ok(())
+                }))
+                .await;
+            if let Err(error) = ran {
+                outcome.roll_back(keys, failed, &error);
+            }
+            Ok(outcome)
+        })
+    }
+
+    fn undo_offer<'a>(&'a self, user: &'a U, key: &'a str, undo: &'a str) -> BoxFuture<'a, Option<NotificationAction>> {
+        self.inner.actions().undo_offer(user, key, undo)
+    }
+
+    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
+        self.inner.actions().queue_run(user, run)
+    }
+}
+
+/// Counts what an added bulk action's run did with the record whose route key is `key`: nothing for
+/// a record that it rejected, which stays so.
+fn counts(outcome: &mut BulkOutcome, key: &str, ran: laravel::Result<Option<bool>>) {
+    match ran {
+        Ok(None) => {}
+        Ok(Some(ran)) => outcome.record(key, None, Ok(ran)),
+        Err(error) => outcome.record(key, None, Err(error)),
+    }
+}
+
+impl<U> std::fmt::Debug for Added<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Added").finish_non_exhaustive()
+    }
+}

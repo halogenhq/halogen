@@ -3088,7 +3088,7 @@
         },
         "Component": {
             "title": "Component",
-            "description": "A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field or entry, or a plugin's component, the open branch.",
+            "description": "A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field, entry or layout, or a plugin's component, the open branch.",
             "anyOf": [
                 {
                     "$ref": "#/$defs/BuiltinComponent"
@@ -3108,6 +3108,16 @@
                     "allOf": [
                         {
                             "$ref": "#/$defs/CustomEntry"
+                        }
+                    ],
+                    "type": "object",
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A host's layout, which its asset module registers under `component`.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/CustomLayout"
                         }
                     ],
                     "type": "object",
@@ -3188,7 +3198,7 @@
         },
         "Custom": {
             "title": "Custom",
-            "description": "What a component that the host renders is: a field, an entry or a column. The renderer tells a\nhost's field, which the form store holds a value of, from its entry, which shows the record's.",
+            "description": "What a component that the host renders is: a field, an entry, a column, a filter or a layout. The\nrenderer tells a host's field, which the form store holds a value of, from its entry, which shows\nthe record's, and from its layout, which holds other components.",
             "oneOf": [
                 {
                     "const": "field",
@@ -3201,6 +3211,14 @@
                 {
                     "const": "column",
                     "description": "A table column, which shows a value of each row."
+                },
+                {
+                    "const": "filter",
+                    "description": "A table filter, which writes its value into the list's query string."
+                },
+                {
+                    "const": "layout",
+                    "description": "A layout, which holds other components in its slots."
                 }
             ]
         },
@@ -3284,9 +3302,17 @@
                             "const": "column",
                             "description": "Always [`Custom::Column`]."
                         },
+                        "description": {
+                            "description": "The record's attribute whose value shows below each cell's, smaller and muted.",
+                            "type": "string"
+                        },
                         "props": {
                             "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
                             "tsType": "unknown"
+                        },
+                        "tooltip": {
+                            "description": "The text shown on hover or focus of each cell.",
+                            "type": "string"
                         }
                     },
                     "required": [
@@ -3479,6 +3505,180 @@
                         "component",
                         "custom",
                         "props"
+                    ]
+                }
+            ]
+        },
+        "CustomFilter": {
+            "title": "CustomFilter",
+            "description": "A table filter whose control a component of the host's asset module renders, as [`CustomField`]\nis a field. The component writes the filter's value, an object of the fields of the filter's\ntyped input, which the list's query string carries as `filter[name][key]=value`.",
+            "type": "object",
+            "properties": {
+                "alwaysOn": {
+                    "description": "Whether the filter shows whatever the user chose.",
+                    "type": "boolean"
+                },
+                "component": {
+                    "description": "The name that the host's asset module registers the component under.",
+                    "type": "string",
+                    "not": {
+                        "enum": [
+                            "TernaryFilter",
+                            "TrashedFilter",
+                            "SelectFilter",
+                            "QueryFilter",
+                            "QueryBuilder",
+                            "DateFilter"
+                        ]
+                    }
+                },
+                "custom": {
+                    "const": "filter",
+                    "description": "Always [`Custom::Filter`]."
+                },
+                "label": {
+                    "description": "The filter's label, which names the component's control.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The filter's key in `filter[name]`.",
+                    "type": "string"
+                },
+                "props": {
+                    "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
+                    "tsType": "unknown"
+                }
+            },
+            "required": [
+                "component",
+                "name",
+                "label",
+                "custom",
+                "props"
+            ],
+            "additionalProperties": false
+        },
+        "CustomLayout": {
+            "title": "CustomLayout",
+            "description": "A layout that a component of the host's asset module renders around its children, each of which\nthe panel draws in a slot that the component places, as [`CustomField`] is a field.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Visibility"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "children": {
+                            "description": "The fields, entries and layouts inside it, one slot each.",
+                            "items": {
+                                "$ref": "#/$defs/Component"
+                            },
+                            "type": "array"
+                        },
+                        "columnOrder": {
+                            "description": "Where the layout sits in its parent's grid's order: before the others below zero, after them\nabove it.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/ResponsiveOrder"
+                                }
+                            ]
+                        },
+                        "columnSpan": {
+                            "description": "How many of its parent's grid columns the layout spans. It defaults to all of them.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/ResponsiveColumnSpan"
+                                }
+                            ]
+                        },
+                        "columnStart": {
+                            "description": "The column of its parent's grid that the layout starts at.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/ResponsiveCount"
+                                }
+                            ]
+                        },
+                        "component": {
+                            "type": "string",
+                            "not": {
+                                "enum": [
+                                    "TextInput",
+                                    "Textarea",
+                                    "Select",
+                                    "Toggle",
+                                    "DateTimePicker",
+                                    "Checkbox",
+                                    "Radio",
+                                    "Hidden",
+                                    "TextEntry",
+                                    "Section",
+                                    "Grid",
+                                    "ToggleButtons",
+                                    "TagsInput",
+                                    "KeyValue",
+                                    "ColorPicker",
+                                    "TimePicker",
+                                    "CheckboxList",
+                                    "Fieldset",
+                                    "Group",
+                                    "Callout",
+                                    "Tabs",
+                                    "Tab",
+                                    "Wizard",
+                                    "Step",
+                                    "FileUpload",
+                                    "IconEntry",
+                                    "KeyValueEntry",
+                                    "ImageEntry",
+                                    "RepeatableEntry",
+                                    "RichEditor",
+                                    "MarkdownEditor",
+                                    "Repeater",
+                                    "Builder",
+                                    "Actions",
+                                    "DateRangePicker",
+                                    "Slider",
+                                    "CodeEditor",
+                                    "Flex",
+                                    "FusedGroup",
+                                    "EmptyState",
+                                    "AiAccess",
+                                    "Text",
+                                    "Icon",
+                                    "Image",
+                                    "UnorderedList",
+                                    "TreeSelect",
+                                    "ColorEntry",
+                                    "CodeEntry",
+                                    "OneTimeCodeInput",
+                                    "TextColumn",
+                                    "IconColumn",
+                                    "ImageColumn",
+                                    "ColorColumn",
+                                    "ToggleColumn",
+                                    "CheckboxColumn",
+                                    "SelectColumn",
+                                    "TextInputColumn"
+                                ]
+                            },
+                            "description": "The name that the host's asset module registers the component under."
+                        },
+                        "custom": {
+                            "const": "layout",
+                            "description": "Always [`Custom::Layout`]."
+                        },
+                        "props": {
+                            "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
+                            "tsType": "unknown"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "custom",
+                        "props",
+                        "children"
                     ]
                 }
             ]
@@ -4141,17 +4341,9 @@
         },
         "ExportFormat": {
             "title": "ExportFormat",
-            "description": "A kind of file that an export writes.",
-            "oneOf": [
-                {
-                    "const": "csv",
-                    "description": "A CSV file."
-                },
-                {
-                    "const": "xlsx",
-                    "description": "An Excel workbook."
-                }
-            ]
+            "description": "The ID of a kind of file that an export writes, in kebab case: `csv`, a CSV file, and `xlsx`, an Excel\nworkbook, which the renderer names, or a host's or a plugin's own, which `formatLabels` names.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
         "Exporter": {
             "title": "Exporter",
@@ -4164,8 +4356,15 @@
                     },
                     "type": "array"
                 },
+                "formatLabels": {
+                    "description": "The names of the kinds of file that the renderer doesn't name, by ID, as a plugin's\n`json-lines` is \"JSON Lines\".",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
                 "formats": {
-                    "description": "The kinds of file that the dialog offers, the first chosen until the user picks another.",
+                    "description": "The IDs of the kinds of file that the dialog offers, the first chosen until the user picks\nanother: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.",
                     "items": {
                         "$ref": "#/$defs/ExportFormat"
                     },
@@ -6993,7 +7192,7 @@
         },
         "OpenComponent": {
             "title": "OpenComponent",
-            "description": "A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field or entry has.",
+            "description": "A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field, entry or layout has.",
             "type": "object",
             "properties": {
                 "component": {

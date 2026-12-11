@@ -161,6 +161,11 @@ pub(crate) mod sealed {
 pub trait CustomWidget: Serialize + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
+
+    /// Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+    /// after the page, unless the widget is [`eager`](WidgetOptions::eager): for a map or a chart of the
+    /// host's, whose data costs as much as a built-in chart's.
+    const WHEN_VISIBLE: bool = false;
 }
 
 impl<P: CustomWidget> sealed::Sealed for P {
@@ -169,6 +174,7 @@ impl<P: CustomWidget> sealed::Sealed for P {
 
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
+    const WHEN_VISIBLE: bool = P::WHEN_VISIBLE;
 
     fn into_data(self) -> laravel::Result<Data> {
         Data::json(self)
@@ -500,6 +506,8 @@ impl<U> Clone for WidgetOptions<U> {
 /// header or footer, as its `fn header_widgets(widgets: Widgets<User>) -> Widgets<User>` lists them.
 pub struct Widgets<U, F = ()> {
     widgets: Vec<WidgetConfiguration<U, F>>,
+    /// The names of the panel's widgets that the home dashboard leaves out.
+    without: Vec<&'static str>,
     owner: PhantomData<fn() -> (U, F)>,
 }
 
@@ -514,6 +522,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     pub fn new() -> Self {
         Self {
             widgets: Vec::new(),
+            without: Vec::new(),
             owner: PhantomData,
         }
     }
@@ -577,9 +586,35 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         self
     }
 
+    /// Leaves out the widget `W` that the panel adds after the home dashboard's own with
+    /// [`Panel::widget`](crate::Panel::widget), such as a plugin's that the host doesn't want on its
+    /// dashboard: `widgets.add::<Revenue>().without::<Uptime<User>>()`. Only the home dashboard
+    /// shows the panel's widgets, so the panel fails to boot when another dashboard leaves one out,
+    /// or when the panel adds no `W`.
+    pub fn without<W: Widget<User = U>>(mut self) -> Self {
+        if !self.without.contains(&W::NAME) {
+            self.without.push(W::NAME);
+        }
+        self
+    }
+
     /// The widgets, in order.
+    ///
+    /// # Panics
+    ///
+    /// When [`without`](Self::without) left out a widget, which only a dashboard does.
     pub fn into_vec(self) -> Vec<WidgetConfiguration<U, F>> {
+        assert!(
+            self.without.is_empty(),
+            "`without::<W>()` leaves out a widget of the panel's home dashboard, which only a dashboard's `widgets` \
+             lists"
+        );
         self.widgets
+    }
+
+    /// The widgets, in order, and the names of the panel's widgets that the dashboard leaves out.
+    pub(crate) fn into_parts(self) -> (Vec<WidgetConfiguration<U, F>>, Vec<&'static str>) {
+        (self.widgets, self.without)
     }
 }
 
@@ -633,6 +668,11 @@ impl<U, F> WidgetConfiguration<U, F> {
     /// The widget's name, such as `posts-overview`.
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The path of the widget's type, which tells two widgets of one name apart.
+    pub(crate) fn type_name(&self) -> &'static str {
+        self.type_name
     }
 
     /// The resource's pages that the widget is placed on, all of them when none.
@@ -841,9 +881,12 @@ pub(crate) fn placement_problems<U>(
         .flat_map(|above| footer.iter().map(move |below| (above, below)))
         .filter(|(above, below)| above.type_name == below.type_name)
         .filter_map(|(above, below)| {
-            let page = PAGES.into_iter().find(|page| shows_on(above, *page) && shows_on(below, *page))?;
+            let page = PAGES
+                .into_iter()
+                .find(|page| shows_on(above, *page) && shows_on(below, *page))?;
             Some(format!(
-                "{name} shows the widget `{}` in both its header and its footer on its {}: place each on                  other pages with `on`",
+                "{name} shows the widget `{}` in both its header and its footer on its {}: place each on other pages \
+                 with `on`",
                 above.name,
                 page.name(),
             ))

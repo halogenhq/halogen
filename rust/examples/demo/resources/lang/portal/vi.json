@@ -2,6 +2,9 @@
     "sign_up.heading": "Cộng tác viết bài",
     "sign_up.notice": "Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho.",
     "sign_up.byline": "Tên in dưới các bài viết của bạn.",
+    "drafts.post": "bài viết",
+    "drafts.posts": "bài viết",
+    "drafts.my_posts": "Bài của tôi",
     "drafts.title": "Tiêu đề",
     "drafts.stage": "Giai đoạn",
     "drafts.excerpt": "Tóm tắt",
@@ -9,5 +12,8 @@
     "drafts.updated": "Cập nhật",
     "drafts.submit_for_review": "Gửi biên tập viên duyệt",
     "drafts.too_many": "Bạn có :count bài chưa xuất bản. Hãy hoàn thành hoặc xoá một bài trước khi viết bài mới.",
-    "drafts.slug_taken": "Một bài khác đã dùng địa chỉ \":slug\". Hãy chọn tiêu đề khác."
+    "drafts.slug_taken": "Một bài khác đã dùng địa chỉ \":slug\". Hãy chọn tiêu đề khác.",
+    "calendar.title": "Lịch gặp mặt",
+    "calendar.meetups": "Gặp mặt",
+    "calendar.this_week": "Gặp mặt tuần này"
 }

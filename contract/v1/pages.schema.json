@@ -1281,18 +1281,22 @@
         },
         "GlobalSearchResultGroup": {
             "title": "GlobalSearchResultGroup",
-            "description": "The records of one resource that a global search found, under the resource's plural model label.",
+            "description": "The results of one place that a global search looked in: the records of a resource, under its\nnavigation label, or the results of a global search provider, under its label. A group names the\none or the other.",
             "properties": {
                 "label": {
-                    "description": "The resource's navigation label, as its sidebar item names it, as \"Blog Posts\".",
+                    "description": "The resource's navigation label, as its sidebar item names it, as \"Blog Posts\", or the\nprovider's label.",
+                    "type": "string"
+                },
+                "provider": {
+                    "description": "The provider's ID, for the results of a global search provider of the host or a plugin.",
                     "type": "string"
                 },
                 "resource": {
-                    "description": "The resource's slug.",
+                    "description": "The resource's slug, for the records of a resource.",
                     "type": "string"
                 },
                 "results": {
-                    "description": "The records found, in the order the resource's query returned them.",
+                    "description": "The results, in the order the resource's query or the provider returned them.",
                     "items": {
                         "$ref": "#/$defs/GlobalSearchResult"
                     },
@@ -1300,7 +1304,6 @@
                 }
             },
             "required": [
-                "resource",
                 "label",
                 "results"
             ],
@@ -1698,10 +1701,49 @@
                         "$ref": "#/$defs/RegisteredPasskey"
                     },
                     "type": "array"
+                },
+                "providers": {
+                    "description": "The host's and the plugins' own providers, in the panel's order, each with the actions that\nmanage it for the user.",
+                    "items": {
+                        "$ref": "#/$defs/MultiFactorAuthenticationProviderState"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
                 "isRequired"
+            ],
+            "type": "object"
+        },
+        "MultiFactorAuthenticationProviderState": {
+            "title": "MultiFactorAuthenticationProviderState",
+            "additionalProperties": false,
+            "description": "A provider of the host's or a plugin's own, such as codes by text message, as the user has it.",
+            "properties": {
+                "actions": {
+                    "description": "The actions that the user may run on the provider, such as setting it up or turning it off,\nwhich `POST {panel}/multi-factor-authentication/{id}/actions/{action}` runs.",
+                    "items": {
+                        "$ref": "./schema.schema.json#/$defs/Action"
+                    },
+                    "type": "array"
+                },
+                "id": {
+                    "description": "The provider's ID among the panel's providers, which its actions' URLs name.",
+                    "type": "string"
+                },
+                "isEnabled": {
+                    "description": "Whether the user turned the provider on.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "description": "The provider's name, as the choice between providers shows it.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "isEnabled",
+                "label"
             ],
             "type": "object"
         },

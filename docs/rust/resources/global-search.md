@@ -1,6 +1,6 @@
 ---
 title: Make records findable from global search
-description: Search typed resource columns from the command palette, customize result links and details, and enforce scoped access.
+description: Search typed resource columns and your own sources from the command palette, customize result links and details, and enforce scoped access.
 type: how-to
 related:
   - panels/command-palette
@@ -13,7 +13,7 @@ filament: Global search
 roadmap: [P12]
 ---
 
-Let users find records from any panel page through the command palette.
+Let users find records, and anything else your application can search, from any panel page through the command palette.
 
 Register the resource first and read [the command palette guide](../panels/command-palette.md). [Authorization](../concepts/authorization.md) explains why search uses both query scope and record access.
 
@@ -49,7 +49,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-`Cmd+K`, `Ctrl+K` and the topbar trigger open the palette. Results appear under the resource navigation label and use its record title. The default destination is permitted View when `view = true`, otherwise permitted Edit. Resources without searchable attributes aren't queried.
+`Cmd+K`, `Ctrl+K` and the top bar's trigger open the palette. Results appear under the resource's navigation label, titled with the record's title. A result opens the View page when the resource has one and the user may view the record, and the Edit page otherwise. A resource without searchable attributes isn't queried.
 
 ## Match related values
 
@@ -80,7 +80,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The result remains the owning order. A relation from another model or of an unsupported kind fails compilation:
+The result is still the order. A relation from another model or of an unsupported kind fails compilation:
 
 ```text
 a related column is `(Order::relation, Related::column)`, through a `#[belongs_to]` relation of `Order`
@@ -88,7 +88,7 @@ a related column is `(Order::relation, Related::column)`, through a `#[belongs_t
 
 ## Add useful result details
 
-Return labelled strings and eager-load relations those strings need:
+Return labelled strings, and eager-load the relations they read:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -131,7 +131,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Labels may be text or catalog keys resolved in the request locale. The query modification runs after resource scope and search conditions. Format detail dates and amounts for the request yourself; the palette displays supplied strings.
+A label is text or a catalog key, worded in the request's locale. The query modification runs after the resource's scope and the search conditions. The palette shows the strings you return, so format dates and amounts for the request yourself.
 
 ## Change titles and destinations
 
@@ -167,7 +167,7 @@ fn global_search_result_url(order: &Order) -> Option<String> {
 # fn main() {}
 ```
 
-`None` preserves the default URL. A custom destination doesn't bypass the record view/update check. Unsafe schemes drop the result and report the problem. Relative URLs and `http`, `https`, `mailto` and `tel` are accepted.
+`None` keeps the default URL. A custom destination doesn't skip the record's view or update check. Relative URLs and `http`, `https`, `mailto` and `tel` URLs are accepted; a result whose URL has any other scheme is dropped and the problem reported.
 
 Add navigation actions beside the result:
 
@@ -204,11 +204,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-These are URL actions. Server actions run from the record workflow under their own checks.
+These are URL actions. Server actions run from the record's own pages, under their own checks.
 
 ## Bound result groups [#limit-and-order-the-results]
 
-Configure a positive result cap, group order and term splitting:
+Configure a positive result cap, the group's position and term splitting:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -235,19 +235,115 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The default limit is ten, the sort position is zero and splitting follows the table. Equal positions retain registration order. Search doesn't count or paginate groups. Search options require searchable attributes:
+The default limit is ten, the default position zero, and splitting follows the table. Groups at equal positions keep their registration order. Search doesn't count or paginate a group. The search options need searchable attributes:
 
 ```text
 `global_search_results_limit` tunes the global search, which needs the columns it looks in: `globally_searchable_attributes = [Order::title, (Order::user, User::name)]`
 ```
 
-A denied `view_any` skips the resource without querying it. Search excludes trash, applies tenant and resource scopes, and searches only columns available to the user. Each result needs record view or update access. Only titles, details and links reach the browser.
+A user denied `view_any` skips the resource without a query. Search excludes trashed records, applies tenant and resource scopes, and searches only the columns the user can see. Each result needs the record's view or update access. Only titles, details and links reach the browser.
 
-Terms include quoted phrases; each must match an accessible searchable column. More than 50 terms are treated as one. Full-text/engine indexes apply when their indexed columns match the accessible search columns; other text searches fall back to the table mode, using Contains for unsupported index coverage.
+Terms include quoted phrases, and each must match an accessible searchable column. More than 50 terms count as one. A full-text or engine index applies when its indexed columns match the accessible search columns; other text searches fall back to the table's mode, and to Contains where the index doesn't cover them.
+
+## Search your own sources
+
+A `GlobalSearchProvider` searches something other than a resource's records, such as the team's handbook or a help center's articles, and the palette shows its results as a group of their own after the resources':
+
+```rust,standalone_crate {title="src/admin/search/handbook.rs"}
+# use app::*;
+use halogen::custom::BoxFuture;
+use halogen::global_search::GlobalSearchProvider;
+use halogen::i18n::Label;
+use halogen::schema::GlobalSearchResult;
+
+use crate::models::User;
+
+/// The pages of the team's handbook, which lives on its own site.
+pub struct Handbook;
+
+const PAGES: [(&str, &str); 3] = [
+    ("Packing fragile orders", "https://handbook.example.com/packing"),
+    ("Refunds and returns", "https://handbook.example.com/refunds"),
+    ("Shipping rates", "https://handbook.example.com/shipping"),
+];
+
+impl GlobalSearchProvider<User> for Handbook {
+    fn id(&self) -> &'static str {
+        "handbook"
+    }
+
+    fn label(&self) -> Label {
+        "Handbook".into()
+    }
+
+    fn results<'a>(
+        &'a self,
+        _user: &'a User,
+        search: &'a str,
+    ) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
+        let search = search.to_lowercase();
+        Box::pin(async move {
+            Ok(PAGES
+                .iter()
+                .filter(|(title, _)| title.to_lowercase().contains(&search))
+                .map(|(title, url)| GlobalSearchResult {
+                    title: (*title).to_owned(),
+                    url: (*url).to_owned(),
+                    ..GlobalSearchResult::default()
+                })
+                .collect())
+        })
+    }
+}
+# fn main() {}
+```
+
+Add it to the panel with `Panel::global_search_provider`:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+# mod search {
+#     use halogen::custom::BoxFuture;
+#     use halogen::global_search::GlobalSearchProvider;
+#     use halogen::i18n::Label;
+#     use halogen::schema::GlobalSearchResult;
+#     use app::models::User;
+#     pub struct Handbook;
+#     impl GlobalSearchProvider<User> for Handbook {
+#         fn id(&self) -> &'static str {
+#             "handbook"
+#         }
+#         fn label(&self) -> Label {
+#             "Handbook".into()
+#         }
+#         fn results<'a>(
+#             &'a self,
+#             _user: &'a User,
+#             _search: &'a str,
+#         ) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
+#             Box::pin(async { Ok(Vec::new()) })
+#         }
+#     }
+# }
+use halogen::Panel;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+use crate::search::Handbook;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).global_search_provider(Handbook)
+}
+# fn main() {}
+```
+
+`results` receives the trimmed search, never empty. The provider decides what the user may find, as a policy does for a resource's records. A result carries a title, a URL and optional details and URL actions, under the same scheme rules as a resource's: a result with an unsafe link is dropped and reported. Providers' groups follow the resources' in the order the panel added them, and a provider that finds nothing has no group.
+
+The palette searches with a provider even when no resource is searchable. A provider's ID is kebab case and unique among the panel's providers, and the panel needs its global search: anything else fails boot. A plugin crate adds its provider the same way, from its `register`.
 
 ## Configure request behaviour
 
-Set panel shortcuts and debounce, or disable record search while retaining palette commands:
+Set the panel's shortcuts and debounce, or turn record search off while keeping the palette's commands:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -269,7 +365,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Debounce defaults to 500 milliseconds and can't exceed five seconds. Empty shortcuts fail boot. Requests trim and cap search at 1,000 characters; empty text runs no query. Resources execute four at a time within two seconds; slow groups are omitted and logged. Sixty searches per user per minute are allowed before `429`.
+Debounce defaults to 500 milliseconds and can't exceed five seconds. An empty list of shortcuts fails boot. A request's search is trimmed and capped at 1,000 characters, and an empty one runs no query. Resources run four at a time, then providers, within one budget of two seconds; a slow group is left out and logged, and an error fails the search. A user may search sixty times a minute before getting `429`.
 
 ## Include nested records
 
@@ -288,7 +384,7 @@ impl OrderItemResource {
 }
 ```
 
-Nested search joins the parent scope and requires parent View. Inaccessible or missing parents exclude their children; links retain the matching parent path.
+Nested search joins the parent's scope and needs the parent's View access. An inaccessible or missing parent excludes its children, and links keep the matching parent's path.
 
 ## Test inclusion and exclusion
 
@@ -322,8 +418,7 @@ async fn the_team_finds_an_order_by_its_customer(
 }
 ```
 
-Use missing-result and missing-group assertions for denied users. A listed record may still be absent from search because its record ability or searchable field access is denied. Slow queries also omit groups; inspect logs before widening access.
-
+Use the missing-result and missing-group assertions for denied users. A listed record may still be absent from search when its record ability or a searchable column's visibility is denied, and slow queries also leave groups out, so read the logs before widening access. `assert_global_search_provider_results("handbook", &["Shipping rates"])` checks a provider's group by its titles, and a plugin's tests stand in for a provider with `FakeGlobalSearchProvider`, which answers with fixed results and records each search.
 
 ## See also
 

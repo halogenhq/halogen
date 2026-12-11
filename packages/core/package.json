@@ -131,7 +131,8 @@
         "./lang/en.json": "./lang/en.json",
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
-        "./fonts.css": "./css/fonts.css"
+        "./fonts.css": "./css/fonts.css",
+        "./plugin.css": "./css/plugin.css"
     },
     "publishConfig": {
         "access": "public"

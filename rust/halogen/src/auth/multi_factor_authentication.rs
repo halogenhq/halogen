@@ -17,14 +17,19 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::action::MenuAction;
 use crate::auth::{
     AppAuthentication, ChallengeInput, EmailAuthentication, HasAppAuthentication, HasEmailAuthentication,
-    MultiFactorAuthenticationProvider,
+    MultiFactorAuthenticationProvider, ProviderActions,
 };
 #[cfg(feature = "passkeys")]
 use crate::auth::{Challenge, HasPasskeys, PasskeyAuthentication};
+use crate::http::PanelUser;
 use crate::resource::{BoxAbility, BoxFuture};
-use crate::schema::props::{AppAuthenticationState, EmailAuthenticationState, MultiFactorAuthenticationState};
+use crate::schema::props::{
+    AppAuthenticationState, EmailAuthenticationState, MultiFactorAuthenticationProviderState,
+    MultiFactorAuthenticationState,
+};
 
 /// The session key that holds the ID of the user whose challenge the session passed.
 pub(crate) const PASSED: &str = "halogen.multi_factor_challenge_passed";
@@ -57,6 +62,37 @@ pub struct MultiFactorAuthentication<U> {
     #[cfg(feature = "passkeys")]
     pub(crate) passkeys: Option<Arc<dyn PasskeyManagement<U>>>,
     pub(crate) required: Option<BoxAbility<U>>,
+    /// The providers that [`provider`](Self::provider) added, with their actions.
+    pub(crate) hosted: Vec<HostedProvider<U>>,
+}
+
+/// A provider of the host's or a plugin's own, with the actions that manage it.
+pub(crate) struct HostedProvider<U> {
+    pub(crate) provider: Arc<dyn MultiFactorAuthenticationProvider<U>>,
+    pub(crate) actions: Arc<[MenuAction<U>]>,
+}
+
+impl<U> Clone for HostedProvider<U> {
+    fn clone(&self) -> Self {
+        Self {
+            provider: Arc::clone(&self.provider),
+            actions: Arc::clone(&self.actions),
+        }
+    }
+}
+
+impl<U> Clone for MultiFactorAuthentication<U> {
+    fn clone(&self) -> Self {
+        Self {
+            providers: self.providers.clone(),
+            app: self.app.clone(),
+            email: self.email.clone(),
+            #[cfg(feature = "passkeys")]
+            passkeys: self.passkeys.clone(),
+            required: self.required.clone(),
+            hosted: self.hosted.clone(),
+        }
+    }
 }
 
 impl<U> std::fmt::Debug for MultiFactorAuthentication<U> {
@@ -83,6 +119,7 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
             #[cfg(feature = "passkeys")]
             passkeys: None,
             required: None,
+            hosted: Vec::new(),
         }
     }
 
@@ -122,10 +159,17 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
         self
     }
 
-    /// Offers a provider of the host's own, such as codes by text message, which the challenge asks
-    /// for as it asks for the built-in ones. The user turns it on wherever the host lets them.
+    /// Offers a provider of the host's or a plugin's own, such as codes by text message, which the
+    /// challenge asks for as it asks for the built-in ones. The profile and the set-up page show it
+    /// with whether the user turned it on, and with the actions that its
+    /// [`actions`](MultiFactorAuthenticationProvider::actions) adds, which set it up and turn it off.
     pub fn provider(mut self, provider: impl MultiFactorAuthenticationProvider<U>) -> Self {
-        self.providers.push(Arc::new(provider));
+        let provider: Arc<dyn MultiFactorAuthenticationProvider<U>> = Arc::new(provider);
+        self.hosted.push(HostedProvider {
+            actions: provider.actions(ProviderActions::new()).actions.into(),
+            provider: Arc::clone(&provider),
+        });
+        self.providers.push(provider);
         self
     }
 
@@ -198,6 +242,40 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
         }
         duplicates
     }
+}
+
+impl<U: PanelUser> MultiFactorAuthentication<U> {
+    /// The action `action` of the host's provider `provider`.
+    pub(crate) fn provider_action(&self, provider: &str, action: &str) -> Option<&MenuAction<U>> {
+        self.hosted
+            .iter()
+            .find(|hosted| hosted.provider.id() == provider)?
+            .actions
+            .iter()
+            .find(|menu_action| menu_action.name() == action)
+    }
+
+    /// The user's state of each host's provider, with the actions that they may run on it.
+    async fn hosted_state(&self, user: &U) -> laravel::Result<Vec<MultiFactorAuthenticationProviderState>> {
+        let mut providers = Vec::with_capacity(self.hosted.len());
+        for hosted in &self.hosted {
+            let mut actions = Vec::new();
+            for action in hosted.actions.iter() {
+                actions.extend(action.to_schema_for(user).await?);
+            }
+            let id = hosted.provider.id();
+            providers.push(MultiFactorAuthenticationProviderState {
+                id: id.to_owned(),
+                label: hosted
+                    .provider
+                    .label()
+                    .map_or_else(|| id.to_owned(), |label| label.text()),
+                is_enabled: hosted.provider.is_enabled(user),
+                actions,
+            });
+        }
+        Ok(providers)
+    }
 
     /// The user's state of each provider that the profile's section shows.
     pub(crate) async fn state(&self, user: &U) -> laravel::Result<MultiFactorAuthenticationState> {
@@ -220,6 +298,7 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
             passkeys: self.passkeys.as_ref().map(|passkeys| passkeys.registered(user)),
             #[cfg(not(feature = "passkeys"))]
             passkeys: None,
+            providers: self.hosted_state(user).await?,
             is_required: self.is_required(user).await?,
         })
     }
@@ -315,6 +394,12 @@ impl<U: HasAppAuthentication> AppManagement<U> for AppAuthentication<U> {
 /// which the user type's bounds allow.
 pub(crate) struct EmailManagement<U> {
     pub(crate) enable: for<'a> fn(&'a mut U) -> BoxFuture<'a, ()>,
+}
+
+impl<U> Clone for EmailManagement<U> {
+    fn clone(&self) -> Self {
+        Self { enable: self.enable }
+    }
 }
 
 /// What the profile's management of passkeys needs of a panel's

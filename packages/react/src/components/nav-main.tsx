@@ -212,7 +212,7 @@ function NavGroup({
     );
     if (!group.collapsible) {
         return (
-            <SidebarGroup>
+            <SidebarGroup data-halogen-navigation-group="" data-halogen-state="expanded">
                 <SidebarGroupLabel className="gap-2">{label}</SidebarGroupLabel>
                 {children}
             </SidebarGroup>
@@ -220,7 +220,13 @@ function NavGroup({
     }
 
     return (
-        <Collapsible open={open} onOpenChange={onOpenChange} render={<SidebarGroup />}>
+        <Collapsible
+            open={open}
+            onOpenChange={onOpenChange}
+            render={
+                <SidebarGroup data-halogen-navigation-group="" data-halogen-state={open ? 'expanded' : 'collapsed'} />
+            }
+        >
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
                 className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
@@ -245,7 +251,7 @@ function NavGroup({
 function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: string; links: NavLink[] }) {
     const items = links.flatMap((item) => [item, ...item.children]);
     return (
-        <SidebarGroup>
+        <SidebarGroup data-halogen-navigation-group="" data-halogen-state="collapsed">
             <SidebarMenu>
                 <SidebarMenuItem>
                     <DropdownMenu>
@@ -264,6 +270,8 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                                 {items.map((item) => (
                                     <DropdownMenuItem
                                         key={item.url}
+                                        data-halogen-navigation-item=""
+                                        data-halogen-state={item.active ? 'active' : 'inactive'}
                                         render={linkElement(path, item)}
                                         aria-current={item.active ? 'page' : undefined}
                                     >
@@ -306,7 +314,11 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
             {links.map((item) => {
                 const badge = item.badge && `nav-badge-${item.url}`;
                 return (
-                    <SidebarMenuItem key={item.url}>
+                    <SidebarMenuItem
+                        key={item.url}
+                        data-halogen-navigation-item=""
+                        data-halogen-state={item.active ? 'active' : 'inactive'}
+                    >
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
                             tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
@@ -339,7 +351,11 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
             {links.map((item) => {
                 const badge = item.badge && `nav-badge-${item.url}`;
                 return (
-                    <SidebarMenuSubItem key={item.url}>
+                    <SidebarMenuSubItem
+                        key={item.url}
+                        data-halogen-navigation-item=""
+                        data-halogen-state={item.active ? 'active' : 'inactive'}
+                    >
                         <SidebarMenuSubButton
                             isActive={item.active}
                             className={badge && 'pe-8'}

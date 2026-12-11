@@ -1,0 +1,7 @@
+/* A fixture theme of Halogen's tests that fails the contrast rules: its muted text fades into light surfaces, and it
+ * sets a token that no renderer defines. */
+
+:root {
+    --muted-foreground: #a3a6ad;
+    --glow: 0 0 1rem #6d28d9;
+}

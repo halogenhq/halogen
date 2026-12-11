@@ -271,14 +271,26 @@ describe('shownFields', () => {
                 ],
             } as AnyComponent,
             { component: 'acme::Rating', name: 'rating' } as AnyComponent,
+            {
+                component: 'Postcard',
+                custom: 'layout',
+                props: { stamp: 'Hà Nội' },
+                children: [{ component: 'MapPicker', custom: 'field', name: 'location', label: 'Where', props: {} }],
+            } as AnyComponent,
         ];
         expect(shownFields(components, 'create').map(({ name }) => name)).toEqual([
             'title',
             'password',
             'published',
             'views',
+            'location',
         ]);
-        expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual(['title', 'published', 'views']);
+        expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual([
+            'title',
+            'published',
+            'views',
+            'location',
+        ]);
     });
 });
 

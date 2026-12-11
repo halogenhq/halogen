@@ -32,7 +32,8 @@ const ENTRY =
  * The tenant menu of a panel with tenants, after shadcn's team switcher: the current tenant's avatar, label and name,
  * which open the user's other tenants, each a link to the page the user is on under that tenant, then the host's items
  * and the links to the tenant's profile, its billing and the registration of a new tenant, each when the server sends
- * it. It heads the sidebar, or the top bar of a panel whose navigation isn't in the sidebar, between the
+ * it, with the `tenantMenuItemsBefore` render hook above the tenants and `tenantMenuItemsAfter` above the registration.
+ * It heads the sidebar, or the top bar of a panel whose navigation isn't in the sidebar, between the
  * `tenantMenuBefore` and `tenantMenuAfter` render hooks. A panel without the menu (`without_tenant_menu()`) sends no
  * `panel.tenant.menu`, and a menu without the switcher (`without_tenant_switcher()`) lists no tenants.
  *
@@ -137,6 +138,7 @@ function TenantPopover({
                 )}
                 <PopoverContent className="min-w-56 gap-1 p-1" side="bottom" align="start">
                     <PopoverTitle className="sr-only">{t('tenancy.menu.label')}</PopoverTitle>
+                    <RenderHook hook="tenantMenuItemsBefore" />
                     {!menu.withoutSwitcher && <TenantSwitcher open={open} onVisit={close} />}
                     {items.length > 0 && (
                         <>
@@ -144,6 +146,7 @@ function TenantPopover({
                             <ul>{items}</ul>
                         </>
                     )}
+                    <RenderHook hook="tenantMenuItemsAfter" />
                     {menu.registration && (
                         <>
                             {(!menu.withoutSwitcher || items.length > 0) && <Separator />}

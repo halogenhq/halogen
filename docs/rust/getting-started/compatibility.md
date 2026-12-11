@@ -1,73 +1,75 @@
 ---
 title: Requirements and compatibility
-description: Check Rust, Laravel for Rust, database, browser and deployment requirements before installing the panel.
+description: The Rust, Laravel for Rust, database, browser and deployment requirements, with links to package and schema compatibility rules.
 type: reference
 related:
   - getting-started/installation
   - reference/databases
   - reference/optional-features
   - shared/schema
+  - shared/support-policy
 ---
 
-Halogen's Rust edition follows the language and framework requirements declared by its release, with the application choosing its database driver.
+Halogen's Rust edition needs the language and framework versions declared by its release. Your application chooses the database driver.
 
 | Requirement | Supported configuration |
 |---|---|
-| Rust | 1.99 or later, as declared by `rust-version` |
+| Rust | 1.99 or later, as `rust-version` declares |
 | Laravel for Rust | `^0.3.0` for Halogen 0.2 |
-| Renderer | `halogen-react` from the same Halogen release |
+| Renderer | `halogen-react` of the same Halogen release |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
-| Panel server | Application binary serving the renderer's embedded assets |
-| Browser | Modern browser with JavaScript; HTTPS or localhost for encrypted history |
-| Frontend development | Node.js when building application frontend assets or extensions |
+| Panel server | The application's binary, which serves the renderer's embedded assets |
+| Browser | A current browser with JavaScript; HTTPS or localhost for encrypted history |
+| Frontend development | Node.js, to build the application's own frontend, themes or asset modules |
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-Install `halogen` and `halogen-react` together. The schema and macros are re-exported by `halogen`; ordinary applications don't need separate declarations for those crates. Keep a committed `Cargo.lock` to identify the resolved versions.
+Install `halogen` and `halogen-react` of the same release. `halogen` re-exports the schema's types and the macros, so your application declares neither crate. Commit `Cargo.lock` to record the versions the build resolves.
 
-The repository checks Laravel for Rust at its minimum compatible version, the latest compatible release and its `0.x` branch. A caret requirement accepts compatible framework updates; it doesn't require an exact lock to the minimum.
+The repository tests Laravel for Rust at Halogen's minimum supported version, its latest release and its `0.x` branch. The caret requirement accepts compatible framework releases without pinning the minimum.
 
-Before 1.0, minor releases may change public APIs and the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before changing the dependency line. The [changelog](../../shared/changelog.md) identifies each release's changes.
+Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors and the [changelog](../../shared/changelog.md) for each release's changes.
 
 ### Security support [#security-fixes]
 
-Before 1.0, only the latest minor receives security fixes. From 1.0, coverage includes the latest major and its predecessor, with predecessor security support lasting one year after its successor's release. The framework and database vendors have their own support periods.
+Before 1.0, only the latest minor receives security fixes. From 1.0, the latest major and its predecessor receive them. The predecessor's coverage lasts one year after its successor's release. Framework and database vendors set their own support periods.
 
 ## Database drivers
 
-| Engine | Application's framework feature |
+| Engine | The application's framework feature |
 |---|---|
 | PostgreSQL | `database-postgres` |
 | MySQL and MariaDB | `database-mysql` |
 | SQLite | `database-sqlite` |
 
-The `halogen` crate enables the framework's `database` capability without naming a driver. Your application completes that configuration. Selecting a connection URL doesn't enable a missing compiled feature.
+The `halogen` crate enables the framework's `database` feature and names no driver. Your application's driver feature completes it; a connection URL can't compile in a missing driver.
 
-The [database reference](../reference/databases.md) documents engine-specific search and ordering. PostgreSQL accent-insensitive search needs its extension migration; SQLite search has different folding behaviour. Check those details before promising the same matching rules across engines.
+The [database reference](../reference/databases.md) describes search and ordering on each engine. Accent-insensitive PostgreSQL search needs its extension's migration, while SQLite has its own case-folding rules. Check those differences before promising identical matches across engines.
 
 ## Browsers and operating systems
 
-The panel is a browser application with JavaScript enabled. Its history encryption needs a secure context, provided by HTTPS or localhost. Test your required devices and browser accessibility with the deployed theme and custom controls.
+The panel runs in a browser with JavaScript enabled. Encrypted history requires a secure context, provided by HTTPS or localhost. Test accessibility and layout on your users' devices with your deployed theme and controls.
 
-The repository's browser suite in `conformance/browser` runs Chromium. That evidence doesn't establish a tested version matrix for every browser. Browser-dependent features such as passkeys need their own deployment and device checks.
+The browser suite in `conformance/browser` runs Chromium. It doesn't establish a tested matrix of browsers and versions. Browser-dependent features, such as passkeys, need checks on the devices you deploy to.
 
-Development follows the framework's operating-system setup. See [Laravel for Rust installation](https://laravel.com/rust/docs/0.x/installation) for macOS, Linux and Windows instructions. Build the production binary for its target operating system and architecture; the database driver and TLS configuration remain part of that build.
+[Laravel for Rust's installation guide](https://laravel.com/rust/docs/0.x/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, including its database driver and TLS configuration.
 
 ## Node and optional capabilities
 
-Serving the panel needs no Node process. The renderer crate carries its bundle. Your starter application's own frontend, themes and custom asset modules have separate build requirements. This repository's npm workspace declares Node 24 or later.
+Serving the panel needs no Node process because the renderer's crate embeds its bundle. Your application's frontend, themes and asset modules have their own build requirements. This repository's npm workspace requires Node 24 or later.
 
-Use [optional capabilities](../reference/optional-features.md) for Cargo feature choices. Storage, notifications, imports, broadcasting and machine interfaces also need their corresponding application configuration; enabling a compiled feature doesn't provision those services.
+[Optional capabilities](../reference/optional-features.md) lists the Cargo features. Storage, notifications, imports, broadcasting and machine interfaces also need application configuration. Compiling a feature doesn't provision its service.
 
 ## Product and schema versions [#the-schema]
 
-The crates and npm packages share the product version. The Go module joins the same release numbering at Go parity, using `go/vX.Y.Z` tags because it lives under `go/`. Its edition doesn't change a Rust application's dependency requirement.
+The crates and npm packages share one product version. At Go parity, the Go module joins that numbering with `go/vX.Y.Z` tags because it lives under `go/`. That doesn't change a Rust application's requirements.
 
-The wire carries `v: 1` independently of the product version. A renderer declares its supported schema version, and boot rejects a mismatch. The [shared schema reference](../../shared/schema.md) defines compatible payload changes and the preceding-version renderer requirement.
+The wire has a separate version, `v: 1`. The renderer and each plugin declare the schema version they were built for; boot refuses a mismatch with Halogen's. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) covers stable extension surfaces and why plugins' schema versions must equal Halogen's. The [schema reference](../../shared/schema.md#versioning) defines compatible payload changes and the renderer's support for the preceding schema version.
 
 ## See also
 
 - How-to: [Install Halogen](installation.md)
+- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
+- Reference: [CSS hooks](../../shared/css-hooks.md)
 - Reference: [Databases](../reference/databases.md)
-- Reference: [Optional capabilities](../reference/optional-features.md)
 - How-to: [Review a deployment](../deployment/checklist.md)

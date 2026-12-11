@@ -1,0 +1,25 @@
+{
+    "name": "halogen-redirects",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "tailwindcss -i css/redirects.css -o dist/redirects.css --minify",
+        "types:halogen": "json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions --style.singleQuote --style.tabWidth 4 --style.printWidth 120",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@halogenhq/conformance": "0.2.0",
+        "@halogenhq/core": "0.2.0",
+        "@inertiajs/core": "^3.11.0",
+        "@tailwindcss/cli": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "axe-core": "^4.14.1",
+        "jsdom": "^31.0.1",
+        "json-schema-to-typescript": "^16.0.0",
+        "tailwindcss": "^4.3.5",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

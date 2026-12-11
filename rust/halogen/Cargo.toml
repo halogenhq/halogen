@@ -70,6 +70,8 @@ mime_guess = "2"
 palette = { version = "0.7.7", default-features = false, features = ["std"] }
 # Reads a brand color in any CSS form, named colors included.
 csscolorparser = "0.9.2"
+# Reads a theme preset's stylesheet, as the browser tokenizes it, for its tokens and the files it loads.
+cssparser = { version = "0.38.0", default-features = false }
 # Checks a formatting locale as the Unicode BCP 47 locale identifier that `Intl` reads, before it reaches the renderer.
 icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
 # Reads an uploaded image's width and height from its header, for `image_dimensions` and `image_aspect_ratio`.

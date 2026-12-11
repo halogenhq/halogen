@@ -1,6 +1,6 @@
 ---
 title: Authorize a resource
-description: Authorize resource operations with policies, add validation that depends on the user, and handle denials.
+description: Authorize resource operations with policies, list the abilities the panel checks, answer them ahead of the policies, and handle denials.
 type: how-to
 related:
   - resources/scoping
@@ -12,7 +12,7 @@ prerequisites:
 filament: Resource authorization
 ---
 
-Use the resource policy to decide which operations each panel user may perform. Use a query scope separately to limit the records they can reach.
+A resource's policy decides which operations each panel user may perform, and its query scope limits the records they can reach. The panel lists every ability that its policies decide, and a hook can answer an ability before its policy does.
 
 Read [Authorization](../concepts/authorization.md) before attaching the policy to a [resource declaration](definition.md).
 
@@ -57,26 +57,26 @@ fn keeps_catalog(user: &User) -> Access {
 # fn main() {}
 ```
 
-Name the policy with `policy = ProductPolicy`. Abilities may return `bool`, `Access`, or a `laravel::Result` of either, synchronously or asynchronously. `Access::deny` supplies a user-facing reason. Required missing methods fail compilation.
+Name the policy with `policy = ProductPolicy`. An ability returns `bool`, `Access`, or a `laravel::Result` of either, synchronously or asynchronously. `Access::deny` gives the panel user a reason. A required method that the policy lacks fails compilation.
 
 ## Match abilities to requests
 
 | Policy method | Guards |
 |---|---|
-| `view_any(user)` | Navigation, List and associated list requests. |
-| `create(user)` | Creation form/modal and submission. |
-| `update(user, record)` | Edit and save; View unless configured separately. |
-| `view(user, record)` | View when `view = true`. |
-| `delete(user, record)` | Individual and bulk deletion. |
-| `restore`, `force_delete` | Soft-delete recovery and permanent deletion. |
-| `export(user)` | Export after `view_any`; optional. |
-| `import(user)` | Import; otherwise `create`, or `view_any` for update-only imports. |
+| `view_any(user)` | The navigation item, the List page and the list's requests. |
+| `create(user)` | The create page or modal, and its save. |
+| `update(user, record)` | The edit page and its save, and the View page unless `view = true`. |
+| `view(user, record)` | The View page when `view = true`. |
+| `delete(user, record)` | Deleting one record, and each record of a bulk delete. |
+| `restore`, `force_delete` | Recovering a soft-deleted record and deleting it for good. |
+| `export(user)` | Exports, after `view_any`; optional. |
+| `import(user)` | Imports; without it, `create`, or `view_any` for an import that only updates. |
 
-Denied abilities remove corresponding controls. A direct denied page returns `403`. Refused writes preserve input and display their reason. Records outside the resource or tenant scope return `404`; a policy can't grant access outside those boundaries.
+A denied ability removes its controls. A denied page opened directly answers `403`. A refused write keeps the input and shows its reason. A record outside the resource's or the tenant's scope answers `404`, and no policy grants access past those bounds.
 
 ## Add user-dependent validation
 
-Use `rules` for values whose validity depends on the acting user or stored record:
+Use `rules` for values whose validity depends on the acting user or the stored record:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -110,21 +110,95 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The record is `None` on Create. Typed rules run alongside field rules and report field errors. Boot rejects a rule for a column without a writable field. Use `Hidden::fill_on_create` for server-supplied form values.
+The record is `None` on Create. Typed rules run beside the fields' rules and report field errors. The boot rejects a rule for a column without a writable field. Use `Hidden::fill_on_create` for a value that the server supplies.
 
 ## Cover related operation paths
 
-Custom actions authorize themselves; field access uses `visible_for` and `editable_for`. `Table::read_only_for` removes actions and selection for matching users and refuses their action requests. `form_locked` refuses form updates with a reason without replacing page authorization.
+Custom actions authorize themselves, and fields use `visible_for` and `editable_for`. `Table::read_only_for` removes the actions and the selection for matching users and refuses their action requests. `form_locked` refuses a form's saves with a reason, beside the page's own authorization.
 
-Creating through a relationship select still checks the related resource's policy, rules and write path. Test these entry points with the same denied persona as the resource page.
+Creating a record through a relationship select checks the related resource's policy, rules and write path. Test these entry points with the same denied persona as the resource page.
+
+## List the abilities that the panel checks
+
+`Panel::abilities` lists every ability that the panel's policies decide, for a screen of what each role may do or an audit of a release. For each resource it lists the policy methods that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` with `view = true`, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, and `export` and `import` for one that exports or imports. For each [schema page](../pages/schema-pages.md) it lists the method that the page's `policy` names, such as `AdminPolicy::view_settings`. Your plugins' resources and pages are among them.
+
+This report lists each ability with what it allows a member of the team:
+
+```rust,standalone_crate {title="src/admin/access.rs"}
+# use app::*;
+use halogen::{AbilitySubject, Panel};
+
+use crate::models::User;
+
+/// One line for each ability that the panel checks, with what it allows `member`.
+pub async fn access_report(member: &User) -> laravel::Result<Vec<String>> {
+    let panel = laravel::resolve::<Panel<User>>().await?;
+    let mut lines = Vec::new();
+    for ability in panel.abilities() {
+        let subject = match ability.subject() {
+            AbilitySubject::Resource(slug) | AbilitySubject::Page(slug) => slug,
+        };
+        let answer = match panel.allows(member, &ability).await? {
+            Some(true) => "allowed",
+            Some(false) => "denied",
+            None => "depends on the record",
+        };
+        let method = ability.ability();
+        lines.push(format!("{subject}: {}::{} {answer}", method.policy(), method.name()));
+    }
+    Ok(lines)
+}
+# fn main() {}
+```
+
+Each `PanelAbility` has a subject, `AbilitySubject::Resource` or `AbilitySubject::Page` with the slug that the panel serves it at, and a `PolicyAbility`: the policy's name as the declaration spells it, such as `ProductPolicy`, and the method's, such as `update`. `AnyPanel::allows` checks one for a user as the panel's pages check it, the hooks below included. It answers `None` for a method that takes a record, such as `update`, since only a record tells what it allows.
+
+The policies are told apart by name, so two policies called `ProductPolicy` in two modules share their abilities' names. Give each policy of a panel a name of its own.
+
+## Answer before the policies
+
+`Panel::authorize_with` runs a hook before each check that `abilities` lists, as Laravel's `Gate::before` and a [policy's `before`](https://laravel.com/rust/docs/0.x/authorization#before) do. The hook receives the user and the `PolicyAbility`, and answers `Some(true)` to allow it, `Some(false)` to deny it, or `None` to let the policy decide:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::{Panel, PolicyAbility};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).authorize_with(verified_catalog)
+}
+
+/// Keeps a team member whose email address isn't verified from changing the products.
+async fn verified_catalog(
+    user: &User,
+    ability: PolicyAbility,
+) -> laravel::Result<Option<bool>> {
+    let changes_products = ability.policy() == "ProductPolicy"
+        && matches!(ability.name(), "create" | "update" | "delete");
+    Ok((changes_products && user.email_verified_at.is_none()).then_some(false))
+}
+# fn main() {}
+```
+
+A team member whose address isn't verified loses **New product**, **Edit** and **Delete** on the products, and a request sent anyway answers `403`. Every other check falls through to its policy. The hooks run in the order they were added, yours and your plugins', and the first answer decides. A guest skips them, as a guest skips a policy's `before`.
+
+A hook answers in its policy's place and nowhere else. The query scope and the tenant still bound every record, so a `Some(true)` reaches no record outside them, which stays a `404`. An action's own `authorize`, a [custom page's](../pages/custom-pages.md), a [record page's](record-pages.md) own `policy`, the `visible_for` and `editable_for` abilities of fields, and the abilities of discussions, shared saved views, the activity log and AI access run as their code is written.
+
+### Grants that a roles table keeps
+
+A roles plugin answers from its own tables through this hook, and relates them to your user by its key, never by its type. Spatie's permission schema, which [`spatie-laravel-permission`](https://crates.io/crates/spatie-laravel-permission) ports to Laravel for Rust, keys `model_has_roles` by the user model's morph alias and key, and its `PermissionRegistrar::for_model` reads a user's roles from any model that implements `Authenticatable`. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel::abilities`. It adds **Assign roles** to your users resource through [`Panel::resources_with`](list-page.md#add-actions-and-columns-to-every-resource), picking that resource out by its `ResourceIdentity::model`.
 
 ## Troubleshooting
 
-A staff reader denied View may be reaching the default `update` check; declare separate View authorization when appropriate. A listed record that should be invisible needs a narrower query scope, because per-record abilities don't filter List rows.
+A staff reader denied View may be reaching the default `update` check; declare a separate View ability when that suits the resource. A listed record that should be invisible needs a narrower query scope, because per-record abilities don't filter the List page's rows.
 
+A hook that never denies an ability compares a name that the panel doesn't check. Print `Panel::abilities` and compare: a resource's policy goes by the last segment of its `policy = ..` path, and a check that the list leaves out, such as an action's own `authorize`, never reaches the hook.
 
 ## See also
 
 - Reference: [Policy methods](../users-and-access/policies.md)
-- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
-- Testing: [Test resource pages and writes](../testing/resources.md)
+- How-to: [Add actions and columns to every resource](list-page.md#add-actions-and-columns-to-every-resource)
+- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
+- Testing: [Test authorization](../testing/authorization.md)

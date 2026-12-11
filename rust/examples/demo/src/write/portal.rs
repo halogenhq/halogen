@@ -12,6 +12,12 @@ pub enum Portal {
     SignUpNotice,
     #[key("sign_up.byline")]
     SignUpByline,
+    #[key("drafts.post")]
+    Post,
+    #[key("drafts.posts")]
+    Posts,
+    #[key("drafts.my_posts")]
+    MyPosts,
     #[key("drafts.title")]
     Title,
     #[key("drafts.stage")]
@@ -28,4 +34,10 @@ pub enum Portal {
     TooManyDrafts,
     #[key("drafts.slug_taken")]
     SlugTaken,
+    #[key("calendar.title")]
+    MeetupCalendar,
+    #[key("calendar.meetups")]
+    Meetups,
+    #[key("calendar.this_week")]
+    MeetupsThisWeek,
 }

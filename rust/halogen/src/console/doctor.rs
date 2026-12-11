@@ -1,5 +1,6 @@
 //! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
-//! panel against the defaults that are unsafe outside local development.
+//! panel against the defaults that are unsafe outside local development, and lists each panel's
+//! plugins, as a plugin's issue template asks for them.
 //!
 //! The inspection of a resource's table runs in the code that `#[halogen::resource]` generates into
 //! the host, through laravel-rust's
@@ -14,11 +15,13 @@ use laravel::config::app::Environment;
 use laravel::config::queue::ConnectionConfig;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
+use serde::Serialize;
 
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
+use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
@@ -230,17 +233,56 @@ impl Inspection {
 }
 
 /// What `halogen:doctor` found of a resource.
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 struct ResourceReport {
     slug: String,
-    policy: Vec<(&'static str, String)>,
+    policy: Vec<PolicyMethod>,
     findings: Vec<String>,
 }
 
-/// What `halogen:doctor` found: the panel's problems and each resource's.
-#[derive(Debug, Default)]
+/// The policy method that decides one of a resource's abilities.
+#[derive(Debug, Serialize)]
+struct PolicyMethod {
+    ability: &'static str,
+    method: String,
+}
+
+/// What `halogen:doctor` reads of one of the panel's plugins, which a plugin's issue template asks
+/// for first.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginReport {
+    /// The plugin's ID, such as `redirects`.
+    id: &'static str,
+    /// Its type, such as `Redirects`.
+    name: &'static str,
+    /// Its crate's version, when the plugin says it.
+    version: Option<&'static str>,
+    /// The schema version that its bundle was built for.
+    schema: u32,
+    /// Its asset modules.
+    asset_modules: Vec<ModuleReport>,
+    /// Its config section: `set` when the application's configuration holds it, `none` for a plugin
+    /// without settings, and `default` for a panel that registered it without the configuration.
+    config_section: &'static str,
+}
+
+/// One of a plugin's asset modules, and the renderer whose panels load it.
+#[derive(Debug, Serialize)]
+struct ModuleReport {
+    /// Its URL, or its namespace and path, such as `redirects/redirects.js`.
+    module: String,
+    /// The ID of the renderer that it is written for, such as `react`, or none for custom elements,
+    /// which every renderer hosts.
+    renderer: Option<&'static str>,
+}
+
+/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins.
+#[derive(Debug, Default, Serialize)]
 pub(crate) struct Report {
+    #[serde(rename = "findings")]
     panel: Vec<String>,
+    plugins: Vec<PluginReport>,
     resources: Vec<ResourceReport>,
 }
 
@@ -274,6 +316,7 @@ impl PanelDoctor {
 async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
     let mut report = Report {
         panel: panel_findings(panel).await,
+        plugins: plugins(panel),
         resources: Vec::new(),
     };
     for resource in &panel.resources {
@@ -294,9 +337,43 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
     };
     Ok(ResourceReport {
         slug: schema.slug,
-        policy,
+        policy: policy
+            .into_iter()
+            .map(|(ability, method)| PolicyMethod { ability, method })
+            .collect(),
         findings,
     })
+}
+
+/// The panel's plugins, in the order they registered, each with the asset modules that it added.
+fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
+    panel
+        .installed_plugins
+        .iter()
+        .map(|plugin| PluginReport {
+            id: plugin.id,
+            name: plugin.name,
+            version: plugin.version,
+            schema: plugin.schema,
+            asset_modules: panel
+                .asset_modules
+                .iter()
+                .filter(|module| module.plugin == Some(plugin.id))
+                .map(|module| ModuleReport {
+                    module: module.name(),
+                    renderer: match module.target {
+                        Target::Renderer { id, .. } => Some(id),
+                        Target::CustomElements => None,
+                    },
+                })
+                .collect(),
+            config_section: match plugin.section {
+                PluginSection::Set => "set",
+                PluginSection::NoSettings => "none",
+                PluginSection::Default => "default",
+            },
+        })
+        .collect()
 }
 
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
@@ -415,25 +492,79 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 }
 
 /// Check each panel: each resource against its model's table, with the policy method of each
-/// ability, and the panel's defaults that are unsafe outside local development. It reports and
-/// fails only with `--strict`.
+/// ability, and the panel's defaults that are unsafe outside local development, and list its
+/// plugins. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
     /// Exit with a failure when there is a problem.
     #[arg(long)]
     strict: bool,
+    /// Print the report as JSON on the standard output, rather than for a person.
+    #[arg(long)]
+    json: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let doctors = panels.doctors();
-    let mut count = 0;
-    for (id, doctor) in &doctors {
-        let report = (doctor.0)().await?;
-        match doctors.len() {
+    let mut reports = Vec::new();
+    for (id, doctor) in panels.doctors() {
+        reports.push(PanelReport {
+            id,
+            report: (doctor.0)().await?,
+        });
+    }
+    let count = reports.iter().map(|panel| panel.report.count()).sum::<usize>();
+    match json {
+        true => {
+            let output = JsonReport {
+                panels: &reports,
+                problems: count,
+            };
+            console.line(serde_json::to_string_pretty(&output)?);
+        }
+        false => {
+            print(console, &reports);
+            match count {
+                0 => console.success("No problems found."),
+                _ => console.warn(format!("{count} problems found.")),
+            }
+        }
+    }
+    Ok(u8::from(strict && count > 0))
+}
+
+/// A panel's report, under the panel's ID.
+#[derive(Serialize)]
+struct PanelReport {
+    id: &'static str,
+    #[serde(flatten)]
+    report: Report,
+}
+
+/// What `halogen:doctor --json` prints: each panel's report, and how many problems they have
+/// together.
+#[derive(Serialize)]
+struct JsonReport<'a> {
+    panels: &'a [PanelReport],
+    problems: usize,
+}
+
+/// Prints each panel's report for a person: its problems, its plugins, and each resource's
+/// abilities and problems.
+fn print(console: &mut Console, reports: &[PanelReport]) {
+    for PanelReport { id, report } in reports {
+        match reports.len() {
             1 => console.info("Panel"),
             _ => console.info(format!("Panel `{id}`")),
         }
         report_findings(console, &report.panel);
+        if !report.plugins.is_empty() {
+            console.new_line();
+            console.info("Plugins");
+            console.table(
+                ["Plugin", "Version", "Schema", "Asset modules", "Config section"],
+                report.plugins.iter().map(plugin_row),
+            );
+        }
         for resource in &report.resources {
             console.new_line();
             console.info(format!("Resource `{}`", resource.slug));
@@ -442,19 +573,32 @@ pub(crate) async fn doctor(
                 resource
                     .policy
                     .iter()
-                    .map(|(ability, method)| [*ability, method.as_str()]),
+                    .map(|policy| [policy.ability, policy.method.as_str()]),
             );
             report_findings(console, &resource.findings);
         }
         console.new_line();
-        count += report.count();
     }
-    if count == 0 {
-        console.success("No problems found.");
-        return Ok(0);
-    }
-    console.warn(format!("{count} problems found."));
-    Ok(u8::from(strict))
+}
+
+/// A plugin's row of the doctor's table: its ID and type, its version, its schema version, each
+/// asset module with its renderer, and its config section.
+fn plugin_row(plugin: &PluginReport) -> [String; 5] {
+    let modules: Vec<String> = plugin
+        .asset_modules
+        .iter()
+        .map(|module| format!("{} ({})", module.module, module.renderer.unwrap_or("custom elements")))
+        .collect();
+    [
+        format!("{} ({})", plugin.id, plugin.name),
+        plugin.version.unwrap_or("-").to_owned(),
+        plugin.schema.to_string(),
+        match modules.is_empty() {
+            true => "-".to_owned(),
+            false => modules.join(", "),
+        },
+        plugin.config_section.to_owned(),
+    ]
 }
 
 fn report_findings(console: &mut Console, findings: &[String]) {
@@ -471,7 +615,11 @@ mod tests {
     use super::*;
     use crate::form::{FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
+    use crate::renderer::Renderer;
+    use crate::renderer::fixture::Fixture;
     use crate::table::{Table, TextColumn};
+    use crate::testing::FixtureUser;
+    use crate::{AssetModule, Panel};
 
     fn inspection() -> Inspection {
         let column = |name: &str, nullable| DatabaseColumn {
@@ -665,5 +813,89 @@ mod tests {
         }
         assert!(check::<User, _>(crate::any_user::<User>));
         assert!(!check::<User, _>(|_: &User| true));
+    }
+
+    /// A plugin crate's plugin, with a module for the panel's renderer and one of custom elements.
+    #[derive(Default)]
+    struct Notes;
+
+    impl crate::Plugin<FixtureUser> for Notes {
+        const ID: &'static str = "notes";
+        const SCHEMA: u32 = crate::schema::VERSION;
+        const VERSION: Option<&'static str> = Some("1.2.0");
+        type Config = ();
+
+        fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+            panel
+                .asset_module(AssetModule::new::<Fixture>("/build/notes.js"))
+                .asset_module(AssetModule::new::<crate::CustomElements>("/build/notes-elements.js"))
+        }
+    }
+
+    /// An application's own plugin, which says no version and adds no module.
+    #[derive(Default)]
+    struct Pins;
+
+    impl crate::Plugin<FixtureUser> for Pins {
+        const ID: &'static str = "pins";
+        const SCHEMA: u32 = crate::schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+            panel
+        }
+    }
+
+    #[test]
+    fn the_report_lists_each_plugin_with_its_version_modules_and_section() {
+        let panel = Panel::new(crate::any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .asset_module(AssetModule::new::<Fixture>("/build/host.js"))
+            .plugin::<Notes>()
+            .plugin::<Pins>()
+            .with_plugins(None);
+        let plugins = plugins(&panel);
+
+        assert_eq!(
+            serde_json::to_value(&plugins).expect("the report is JSON"),
+            serde_json::json!([
+                {
+                    "id": "notes",
+                    "name": "Notes",
+                    "version": "1.2.0",
+                    "schema": crate::schema::VERSION,
+                    "assetModules": [
+                        { "module": "/build/notes.js", "renderer": Fixture::ID },
+                        { "module": "/build/notes-elements.js", "renderer": null },
+                    ],
+                    "configSection": "default",
+                },
+                {
+                    "id": "pins",
+                    "name": "Pins",
+                    "version": null,
+                    "schema": crate::schema::VERSION,
+                    "assetModules": [],
+                    "configSection": "default",
+                },
+            ])
+        );
+        assert_eq!(
+            plugin_row(&plugins[0]),
+            [
+                "notes (Notes)".to_owned(),
+                "1.2.0".to_owned(),
+                crate::schema::VERSION.to_string(),
+                format!(
+                    "/build/notes.js ({}), /build/notes-elements.js (custom elements)",
+                    Fixture::ID
+                ),
+                "default".to_owned(),
+            ]
+        );
+        assert_eq!(
+            plugin_row(&plugins[1])[1..4],
+            ["-", &crate::schema::VERSION.to_string(), "-"]
+        );
     }
 }

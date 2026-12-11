@@ -302,6 +302,10 @@
             "corpus": "v1/chart-widgets.json"
         },
         {
+            "declaration": "widgets/dashboards",
+            "corpus": "v1/dashboards.json"
+        },
+        {
             "declaration": "tables/table-counts",
             "corpus": "v1/table-counts.json"
         },

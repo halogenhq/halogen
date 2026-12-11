@@ -8,7 +8,10 @@
 //! resource through every page and write, as an allowed user and as denied ones, and
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
 //! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
-//! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host.
+//! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host. A plugin
+//! crate, which has no application of its own, checks its plugin with [`assert_plugin_conforms_in`]
+//! in a panel of any ID and tenant, and runs its feature tests in [`plugin_app`] as a
+//! [`FixtureUser`], and a theme crate checks its theme with [`assert_theme_conforms`].
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -70,6 +73,9 @@ mod page;
 mod panel;
 mod password_confirmation;
 mod plugin;
+mod plugin_app;
+#[cfg(feature = "contract-checks")]
+mod plugin_props;
 mod queue;
 mod renderer;
 mod rows;
@@ -78,6 +84,7 @@ mod smoke;
 mod snapshot;
 mod store;
 mod tenancy;
+mod theme;
 mod widgets;
 
 use laravel::Application;
@@ -102,26 +109,31 @@ pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
-pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::global_search::{
+    AssertableGlobalSearch, AssertsGlobalSearch, FakeGlobalSearchProvider, SearchedResource,
+};
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::AssertsHalogenJson;
 pub use self::multi_factor_authentication::{
-    EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
+    EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
+    app_authentication_code,
 };
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::password_confirmation::ConfirmsPasswords;
-pub use self::plugin::assert_plugin_conforms;
+pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};
+pub use self::plugin_app::{FixtureUser, plugin_app};
 pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
-pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
+pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
-pub use self::widgets::WidgetData;
+pub use self::theme::assert_theme_conforms;
+pub use self::widgets::{WidgetData, dashboard_schema};
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
 /// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,
@@ -140,8 +152,9 @@ pub mod prelude {
         DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,
         ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
         SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
-        assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
-        assert_security_event, assert_store_conforms, assert_tenant_isolation, assert_tenant_owns, assert_write_event,
+        assert_panel_boots, assert_plugin_conforms, assert_plugin_conforms_in, assert_resource_smoke,
+        assert_schema_snapshot, assert_security_event, assert_store_conforms, assert_tenant_isolation,
+        assert_tenant_owns, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{

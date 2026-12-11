@@ -1,14 +1,21 @@
 use serde::{Deserialize, Serialize};
 
-/// The records of one resource that a global search found, under the resource's plural model label.
+/// The results of one place that a global search looked in: the records of a resource, under its
+/// navigation label, or the results of a global search provider, under its label. A group names the
+/// one or the other.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearchResultGroup {
-    /// The resource's slug.
-    pub resource: String,
-    /// The resource's navigation label, as its sidebar item names it, as "Blog Posts".
+    /// The resource's slug, for the records of a resource.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource: Option<String>,
+    /// The provider's ID, for the results of a global search provider of the host or a plugin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
+    /// provider's label.
     pub label: String,
-    /// The records found, in the order the resource's query returned them.
+    /// The results, in the order the resource's query or the provider returned them.
     pub results: Vec<GlobalSearchResult>,
 }
 
@@ -63,7 +70,8 @@ mod tests {
     #[test]
     fn a_group_carries_its_results_titles_urls_details_and_links() {
         let group = GlobalSearchResultGroup {
-            resource: "posts".into(),
+            resource: Some("posts".into()),
+            provider: None,
             label: "Posts".into(),
             results: vec![GlobalSearchResult {
                 title: "Rust 2.0 release notes".into(),

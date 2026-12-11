@@ -1,6 +1,9 @@
-//! Custom filters: a [`QueryFilter`](super::query_filter::QueryFilter) whose form collects a typed
-//! [`Input`], which the resource's `#[filter(name)]` method receives validated, and the chips that
-//! say what it keeps.
+//! Custom filters, whose value is a typed [`Input`] that the resource's `#[filter(name)]` method
+//! receives: a [`QueryFilter`](super::query_filter::QueryFilter) whose form collects it, validated by
+//! the form's fields, or a [`HostFilter`] whose control is a component of the host's asset module
+//! ([`CustomFilter`](crate::custom::CustomFilter)), and the chips that say what each keeps.
+
+use std::marker::PhantomData;
 
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
@@ -8,11 +11,12 @@ use serde_json::{Map, Value};
 use crate::action::{Input, InputField};
 use crate::form::{FieldAccess, Form, Operation};
 use crate::resource::BoxFuture;
-use crate::schema;
-use crate::table::FilterValue;
+use crate::schema::{self, Custom};
+use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifiers};
 
 /// A chip above the list that says what a custom filter keeps, which the filter's
-/// [`indicators`](crate::table::QueryFilter::indicators_with) give for its input.
+/// `indicators_with` gives for its input, as
+/// [`QueryFilter::indicators_with`](crate::table::QueryFilter::indicators_with) does.
 ///
 /// ```ignore
 /// Indicator::new(format!("Reading time from {min} min")).removing(ReadingTime::min)
@@ -40,7 +44,7 @@ impl Indicator {
         self
     }
 
-    /// Lets the user remove the chip, which clears `field` of the filter's form and keeps its other
+    /// Lets the user remove the chip, which clears `field` of the filter's input and keeps its other
     /// fields.
     pub fn removing<I, T>(mut self, field: InputField<I, T>) -> Self
     where
@@ -60,16 +64,13 @@ impl Indicator {
     }
 }
 
-/// The form of a custom filter, which a [`QueryFilter`](crate::table::QueryFilter)'s
-/// [`schema`](crate::table::QueryFilter::schema) builds over its input.
+/// What reads a custom filter's value: a [`QueryFilter`](crate::table::QueryFilter)'s form, or a
+/// [`HostFilter`]'s typed input.
 pub trait FilterForm: Send + Sync {
-    /// The form's schema.
-    fn to_schema(&self) -> schema::Form;
-
-    /// Whether `value`, the filter's value in the query string, is valid for the form's fields.
+    /// Whether `value`, the filter's value in the query string, is valid for the filter's input.
     fn is_valid<'a>(&'a self, value: &'a FilterValue) -> BoxFuture<'a, bool>;
 
-    /// Whether `value` decodes as the form's input.
+    /// Whether `value` decodes as the filter's input.
     fn decodes(&self, value: &FilterValue) -> bool;
 
     /// The chips that say what `value`, a valid value, keeps.
@@ -78,23 +79,43 @@ pub trait FilterForm: Send + Sync {
 
 type BoxIndicators<I> = Box<dyn Fn(&I) -> Vec<Indicator> + Send + Sync>;
 
-/// The form of a custom filter over the input `I`.
+/// The chips that a custom filter's `indicators_with` gives for its input `I`, if it gives any.
+struct Indicators<I>(Option<BoxIndicators<I>>);
+
+impl<I: Input> Indicators<I> {
+    fn of(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
+        match (&self.0, input::<I>(value)) {
+            (Some(indicators), Some(input)) => indicators(&input).iter().map(Indicator::to_schema).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// The form of a [`QueryFilter`](crate::table::QueryFilter) over the input `I`.
 pub(crate) struct InputForm<I> {
     form: Form<I>,
-    indicators: Option<BoxIndicators<I>>,
+    indicators: Indicators<I>,
 }
 
 impl<I: Input> InputForm<I> {
     pub(crate) fn new(form: Form<I>) -> Self {
-        Self { form, indicators: None }
+        Self {
+            form,
+            indicators: Indicators(None),
+        }
     }
 
     pub(crate) fn set_indicators(&mut self, indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static) {
-        self.indicators = Some(Box::new(indicators));
+        self.indicators = Indicators(Some(Box::new(indicators)));
+    }
+
+    /// The form's schema, which the filter's control draws.
+    pub(crate) fn to_schema(&self) -> schema::Form {
+        self.form.to_schema()
     }
 }
 
-/// The values of a filter's fields as its form reads them, typed as each field's type takes them
+/// The values of a filter's fields as its input reads them, typed as each field's type takes them
 /// from a query string.
 fn values<I: Input>(value: &FilterValue) -> Option<Map<String, Value>> {
     match value.to_json() {
@@ -109,10 +130,6 @@ pub(crate) fn input<I: Input>(value: &FilterValue) -> Option<I> {
 }
 
 impl<I: Input + Sync> FilterForm for InputForm<I> {
-    fn to_schema(&self) -> schema::Form {
-        self.form.to_schema()
-    }
-
     fn is_valid<'a>(&'a self, value: &'a FilterValue) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             let Some(values) = values::<I>(value) else {
@@ -141,9 +158,175 @@ impl<I: Input + Sync> FilterForm for InputForm<I> {
     }
 
     fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
-        match (&self.indicators, input::<I>(value)) {
-            (Some(indicators), Some(input)) => indicators(&input).iter().map(Indicator::to_schema).collect(),
-            _ => Vec::new(),
+        self.indicators.of(value)
+    }
+}
+
+/// The filter that [`CustomFilter::new`](crate::custom::CustomFilter::new) makes, of a `Table<M>`,
+/// whose component writes the input `I`.
+pub struct HostFilter<M, I> {
+    filter: Filter,
+    component: &'static str,
+    props: Value,
+    indicators: Indicators<I>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M, I> std::fmt::Debug for HostFilter<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostFilter")
+            .field("name", &self.filter.name())
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M, I: Input> HostFilter<M, I> {
+    pub(crate) fn new(name: &'static str, component: &'static str, props: Value) -> Self {
+        Self {
+            filter: Filter::query(name),
+            component,
+            props,
+            indicators: Indicators(None),
+            model: PhantomData,
+        }
+    }
+
+    filter_modifiers!();
+
+    /// Gives the chips that say above the list what the filter keeps, for the input that its
+    /// component wrote. Without them, the filter's chip says its label.
+    ///
+    /// ```ignore
+    /// VenueRadius::new("near", VenueRadiusProps { zoom: 11 })
+    ///     .indicators_with(|near: &Near| vec![Indicator::new(format!("Within {} km", near.km)).removable()])
+    /// ```
+    pub fn indicators_with(mut self, indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static) -> Self {
+        self.indicators = Indicators(Some(Box::new(indicators)));
+        self
+    }
+}
+
+impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
+    fn to_schema(&self) -> schema::Filter {
+        schema::CustomFilter {
+            component: self.component.into(),
+            name: self.filter.name().into(),
+            label: self.filter.label(),
+            always_on: self.filter.is_always_visible(),
+            custom: Custom::Filter,
+            props: self.props.clone(),
+        }
+        .into()
+    }
+
+    fn filter(&self) -> &Filter {
+        &self.filter
+    }
+
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        (value.fields().is_some() && self.decodes(value)).then(|| Constraint::Query(self.filter.name(), value.clone()))
+    }
+
+    fn form(&self) -> Option<&dyn FilterForm> {
+        Some(self)
+    }
+}
+
+impl<M: 'static, I: Input + Sync> FilterForm for HostFilter<M, I> {
+    fn is_valid<'a>(&'a self, value: &'a FilterValue) -> BoxFuture<'a, bool> {
+        let decodes = self.decodes(value);
+        Box::pin(async move { Ok(decodes) })
+    }
+
+    fn decodes(&self, value: &FilterValue) -> bool {
+        input::<I>(value).is_some()
+    }
+
+    fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
+        self.indicators.of(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::{Deserialize, Serialize};
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    #[derive(Serialize, Deserialize)]
+    struct Near {
+        venue: i64,
+        km: u32,
+    }
+
+    impl Input for Near {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            Ok(serde_json::from_value(Value::Object(values))?)
+        }
+
+        fn from_query(mut values: Map<String, Value>) -> Map<String, Value> {
+            for value in values.values_mut() {
+                if let Some(number) = value.as_str().and_then(|text| text.parse::<i64>().ok()) {
+                    *value = number.into();
+                }
+            }
+            values
+        }
+    }
+
+    fn near(venue: &str, km: &str) -> FilterValue {
+        FilterValue::Fields([("venue".into(), venue.into()), ("km".into(), km.into())].into())
+    }
+
+    #[test]
+    fn a_host_filter_is_its_component_with_its_props_and_its_kind() {
+        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", json!({ "zoom": 11 }))
+            .label("Near a venue")
+            .always_visible();
+        assert_eq!(
+            serde_json::to_value(filter.to_schema()).unwrap(),
+            json!({
+                "component": "VenueRadius",
+                "name": "near",
+                "label": "Near a venue",
+                "alwaysOn": true,
+                "custom": "filter",
+                "props": { "zoom": 11 },
+            })
+        );
+        assert!(
+            filter.filter().is_query(),
+            "the resource's `#[filter(name)]` method applies it"
+        );
+    }
+
+    #[test]
+    fn a_host_filter_applies_the_input_that_its_component_wrote() {
+        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", Value::Null)
+            .indicators_with(|near: &Near| vec![Indicator::new(format!("Within {} km", near.km)).removable()]);
+        let value = near("3", "5");
+        assert_eq!(
+            filter.constraint(&value),
+            Some(Constraint::Query("near", value.clone()))
+        );
+        // What the resource's `#[filter("near")]` method receives, typed.
+        let argument = crate::macro_support::filter_argument::<Near>(&value).unwrap();
+        assert_eq!((argument.venue, argument.km), (3, 5));
+        assert_eq!(
+            filter.indicators(&value),
+            [schema::FilterIndicator {
+                label: "Within 5 km".into(),
+                removable: true,
+                field: None,
+            }]
+        );
+        for unread in [near("3", "far"), FilterValue::from("1")] {
+            assert_eq!(filter.constraint(&unread), None, "{unread:?}");
+            assert!(filter.indicators(&unread).is_empty());
         }
     }
 }

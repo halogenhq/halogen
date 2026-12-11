@@ -13,10 +13,21 @@ use crate::panel_id::PanelId;
 use crate::schema::{Density, SubNavigationPosition, Width};
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
-    /// Orders the sidebar's groups, and gives them their icons and whether they collapse. A group that
-    /// a resource or item names but this leaves out follows these, with neither.
+    /// Adds the sidebar's `groups` in order, as [`navigation_group`](Self::navigation_group) adds each.
     pub fn navigation_groups(mut self, groups: impl IntoIterator<Item = NavigationGroup>) -> Self {
-        self.navigation_groups = groups.into_iter().collect();
+        for group in groups {
+            crate::navigation::add_group(&mut self.navigation_groups, group);
+        }
+        self
+    }
+
+    /// Adds a group to the sidebar, after those added before, with its icon and whether it collapses,
+    /// as Filament's `navigationGroups`. A group of a label added before keeps its place and its
+    /// settings, and takes from this one those it leaves unset, so a plugin that adds a group of the
+    /// host's keeps the host's icon. A group that a resource or item names but no call adds follows
+    /// these, with neither.
+    pub fn navigation_group(mut self, group: NavigationGroup) -> Self {
+        crate::navigation::add_group(&mut self.navigation_groups, group);
         self
     }
 
@@ -43,6 +54,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// set, [`SubNavigationPosition::End`], or [`SubNavigationPosition::Top`], as tabs above the
     /// page's content.
     pub fn sub_navigation_position(mut self, position: SubNavigationPosition) -> Self {
+        self.checks.sets("sub_navigation_position");
         self.shell.sub_navigation_position = position;
         self
     }
@@ -53,6 +65,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> String + Send + Sync + 'static,
     {
+        self.checks.sets("user_name_with");
         self.user_name = Some(Arc::new(name));
         self
     }
@@ -63,6 +76,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("user_avatar_with");
         self.user_avatar = Some(Arc::new(avatar));
         self
     }
@@ -75,17 +89,19 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Sets how much room the panel's controls, rows and sections take: [`Density::Comfortable`]
-    /// unless set, or [`Density::Compact`] for a team that works through long lists and forms, which
-    /// then show more at once. On a touch screen every control keeps a hit area of at least 44px
-    /// whatever the density.
+    /// unless set or a [`theme_preset`](Self::theme_preset) sets another, or [`Density::Compact`] for a
+    /// team that works through long lists and forms, which then show more at once. On a touch screen
+    /// every control keeps a hit area of at least 44px whatever the density.
     pub fn density(mut self, density: Density) -> Self {
-        self.density = density;
+        self.checks.sets("density");
+        self.density = Some(density);
         self
     }
 
     /// Sets the defaults of the fields of the panel's forms, which a field's own modifiers override,
     /// as in `form_defaults(FormDefaults::new().without_seconds())` for pickers without seconds.
     pub fn form_defaults(mut self, defaults: FormDefaults) -> Self {
+        self.checks.sets("form_defaults");
         self.form_defaults = defaults;
         self
     }
@@ -97,6 +113,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// of `#[halogen::page]`, and a custom page with
     /// [`CustomPage::MAX_CONTENT_WIDTH`](crate::custom::CustomPage::MAX_CONTENT_WIDTH).
     pub fn max_content_width(mut self, width: Width) -> Self {
+        self.checks.sets("max_content_width");
         self.max_content_width = Some(width);
         self
     }
@@ -104,6 +121,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// How wide the login pages' content is at most: the login, the password reset and the email
     /// verification prompt. It defaults to 24rem ([`Width::Small`]).
     pub fn simple_page_max_content_width(mut self, width: Width) -> Self {
+        self.checks.sets("simple_page_max_content_width");
         self.simple_page_max_content_width = Some(width);
         self
     }

@@ -72,6 +72,9 @@ pub(crate) struct BootChecks {
     /// plugins', as `(owner, component, props)`: those of its custom fields, columns and entries, and
     /// of its render hooks whose props are set once.
     props: Vec<(String, String, Value)>,
+    /// The settings of one value that the builder set, each with the plugin that set it first, or
+    /// `None` for the host.
+    settings: Vec<(&'static str, Option<&'static str>)>,
 }
 
 /// What the plugin that is registering has added so far.
@@ -180,9 +183,9 @@ impl BootChecks {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
         self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
-        if is_blank(P::TITLE) {
+        if is_blank(&P::title().text()) {
             self.problems
-                .push(format!("{name} has an empty title: give it a `TITLE`"));
+                .push(format!("{name} has an empty title: give it a `title`"));
         }
         let actions = page.header_actions_schema();
         let mut unlabeled = Vec::new();
@@ -229,8 +232,52 @@ impl BootChecks {
         self.problems.extend(dashboard.problems(name));
     }
 
+    /// Notes the widget that the panel adds to its home dashboard: the component of a custom widget,
+    /// and a placement on a resource's page, which a dashboard has none of.
+    pub(crate) fn panel_widget<U>(&mut self, widget: &WidgetConfiguration<U>) {
+        if let Some(component) = widget.custom_component() {
+            let owner = match self.plugin {
+                Some(_) => format!("widget `{}`", widget.name()),
+                None => format!("the panel's widget `{}`", widget.name()),
+            };
+            self.renders(owner, component.to_owned(), false);
+        }
+        if !widget.pages().is_empty() {
+            self.problems.push(format!(
+                "its widget `{}` is placed on a resource's page with `on`, but the home dashboard shows each of the \
+                 panel's widgets: drop the `on`",
+                widget.name(),
+            ));
+        }
+    }
+
     /// Notes a problem of the panel's own configuration.
     pub(crate) fn problem(&mut self, problem: String) {
+        self.problems.push(problem);
+    }
+
+    /// Notes that the builder sets `setting`, a setting of one value such as `density`, which a plugin
+    /// may set only when neither the host nor another plugin did: plugins register after the host's
+    /// builder, so the plugin's value would replace the host's.
+    pub(crate) fn sets(&mut self, setting: &'static str) {
+        let plugin = self.plugin.as_ref().map(|plugin| plugin.id);
+        let Some((_, first)) = self.settings.iter().find(|(other, _)| *other == setting) else {
+            self.settings.push((setting, plugin));
+            return;
+        };
+        if plugin.is_none() || *first == plugin {
+            return;
+        }
+        let problem = match first {
+            None => format!(
+                "it sets `{setting}`, which the panel sets as well: keep one, by dropping the panel's or by \
+                 configuring the plugin without its own"
+            ),
+            Some(other) => format!(
+                "it sets `{setting}`, which the `{other}` plugin sets as well: keep one, by configuring one plugin \
+                 without its own"
+            ),
+        };
         self.problems.push(problem);
     }
 
@@ -303,8 +350,9 @@ impl BootChecks {
     /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started, in a
     /// panel that `renderer` draws: its problems name it, with those of its asset modules whose
     /// bundles weren't built for the schema version that the plugin says, and of the components it
-    /// renders that none of its asset modules lists for that renderer or as custom elements. Without
-    /// a renderer, which is a problem of its own, every module counts.
+    /// renders that none of the asset modules it loads lists: its modules for that renderer, or else
+    /// its custom-element modules. Without a renderer, which is a problem of its own, every module
+    /// counts.
     pub(crate) fn end_plugin(&mut self, renderer: Option<&PanelRenderer>) {
         let Some(plugin) = self.plugin.take() else {
             return;
@@ -329,10 +377,14 @@ impl BootChecks {
                 )),
             }
         }
+        let has_renderer_module =
+            renderer.is_some_and(|renderer| plugin.modules.iter().any(|module| module.target.is_of(renderer.id())));
         let loaded: Vec<_> = plugin
             .modules
             .iter()
-            .filter(|module| renderer.is_none_or(|renderer| module.target.is_loaded_by(renderer.id())))
+            .filter(|module| {
+                renderer.is_none_or(|renderer| module.target.is_loaded_by(renderer.id(), has_renderer_module))
+            })
             .collect();
         for (owner, component, is_page) in plugin.renders {
             let listed = loaded.iter().any(|module| match is_page {
@@ -344,6 +396,14 @@ impl BootChecks {
             }
             let method = if is_page { "pages" } else { "components" };
             self.problems.push(match renderer {
+                Some(renderer) if has_renderer_module => format!(
+                    "the `{id}` plugin's {owner} renders the component `{component}`, which its asset modules for the \
+                     renderer `{}` don't list: list it there, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])`, \
+                     since a panel loads a plugin's custom-element modules only on a renderer that the plugin has no \
+                     module of",
+                    renderer.id(),
+                    renderer.name(),
+                ),
                 Some(renderer) => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules for the renderer `{}` or for custom elements lists: register it in one, and list \
@@ -568,7 +628,8 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
-        problems.extend(self.multi_factor_authentication_problem());
+        problems.extend(crate::theme::problems(self));
+        problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());
         problems.extend(crate::tenancy::ownership::panel_problems(self));
@@ -596,6 +657,9 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
             problems.push(
                 "it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned(),
             );
+        }
+        if let Some(dashboard) = &self.dashboard {
+            problems.extend(dashboard.panel_widget_problems(&self.widgets));
         }
         if self.dashboard.is_some() && self.home_url.is_some() {
             problems.push(
@@ -678,9 +742,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 }
             }
         }
-        if let Err(problem) = self.translator.panel_locale(&self.locale) {
-            problems.push(problem);
-        }
+        problems.extend(self.translator.locale_problems(&self.locale));
         let locales = self.translator.locales();
         problems.extend(self.catalogs.iter().flat_map(|(_, check)| check(&locales)));
         match problems.is_empty() {
@@ -821,8 +883,9 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
     }
 
     /// The problems of the asset modules' manifests: a host's module that lists another schema
-    /// version, and each component that the host renders and that no module that the panel loads
-    /// lists. Without a renderer, which is a problem of its own, every module counts.
+    /// version, each component that the host renders and that no module that the panel loads lists,
+    /// and each name that two of the modules it loads list, which the page would register twice.
+    /// Without a renderer, which is a problem of its own, every module counts.
     fn manifest_problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         for module in self.asset_modules.iter().filter(|module| module.plugin.is_none()) {
@@ -835,15 +898,13 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
                 ));
             }
         }
-        let loaded: Vec<&AssetModule> = self
-            .asset_modules
-            .iter()
-            .filter(|module| {
-                self.renderer
-                    .as_ref()
-                    .is_none_or(|renderer| module.target.is_loaded_by(renderer.id()))
-            })
-            .collect();
+        let loaded: Vec<&AssetModule> = match self.renderer {
+            Some(_) => self.loaded_modules().collect(),
+            None => self.asset_modules.iter().collect(),
+        };
+        if self.renderer.is_some() {
+            problems.extend(listed_twice(&loaded));
+        }
         for (owner, component, is_page) in &self.checks.renders {
             let listed = loaded.iter().any(|module| match is_page {
                 true => module.pages.contains(&component.as_str()),
@@ -906,6 +967,36 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
     }
 }
 
+/// The names that two of the `loaded` modules list, as components or pages, which share one
+/// registry in the browser, so that the second registration would throw.
+fn listed_twice(loaded: &[&AssetModule]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut listed: Vec<(&str, &AssetModule)> = Vec::new();
+    for module in loaded {
+        for name in module.components.iter().chain(&module.pages) {
+            match listed.iter().find(|(other, _)| other == name) {
+                Some((_, first)) if !std::ptr::eq(*first, *module) => problems.push(format!(
+                    "{} and {} both list `{name}`, which the page loads and would register twice: list it in one \
+                     of them",
+                    module_owner(first),
+                    module_owner(module),
+                )),
+                Some(_) => {}
+                None => listed.push((name, module)),
+            }
+        }
+    }
+    problems
+}
+
+/// The asset module `module`, with the plugin that added it, if any.
+fn module_owner(module: &AssetModule) -> String {
+    match module.plugin {
+        Some(plugin) => format!("the `{plugin}` plugin's asset module `{}`", module.name()),
+        None => format!("the asset module `{}`", module.name()),
+    }
+}
+
 /// Whether `resource`, a resource of the panel's users `U`, offers
 /// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
 /// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
@@ -947,9 +1038,12 @@ fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
     }
 }
 
-/// The name of the type `T` without its path, such as `PostResource`.
+/// The name of the type `T` without its path or its generic arguments, such as `PostResource`, and
+/// `RedirectResource` for a plugin's `RedirectResource<User>`.
 pub(crate) fn short_name<T: ?Sized>() -> &'static str {
-    std::any::type_name::<T>().rsplit("::").next().unwrap_or_default()
+    let name = std::any::type_name::<T>();
+    let path = name.split('<').next().unwrap_or(name);
+    path.rsplit("::").next().unwrap_or_default()
 }
 
 /// Adds the components of the host's custom fields, columns and entries in `value` to `found`, each
@@ -1070,6 +1164,13 @@ mod tests {
             label: label.into(),
             ..Action::default()
         }
+    }
+
+    #[test]
+    fn a_type_is_named_without_its_path_or_its_generic_arguments() {
+        assert_eq!(short_name::<Post>(), "Post");
+        assert_eq!(short_name::<Vec<Post>>(), "Vec");
+        assert_eq!(short_name::<Option<std::sync::Arc<str>>>(), "Option");
     }
 
     #[test]

@@ -36,7 +36,7 @@ pub use filter::{
     MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
 };
 pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
-pub use filters::custom::{FilterForm, Indicator};
+pub use filters::custom::{FilterForm, HostFilter, Indicator};
 pub use filters::date_filter::DateFilter;
 pub use filters::query_builder::{
     BooleanConstraint, BuilderConstraint, DateConstraint, DateOperator, IntoConstraints, MAX_DEPTH, MAX_RULES,

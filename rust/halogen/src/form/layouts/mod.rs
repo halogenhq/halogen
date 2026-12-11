@@ -9,6 +9,7 @@
 
 pub(super) mod ai_access;
 pub(super) mod callout;
+pub(super) mod custom;
 pub(super) mod empty_state;
 pub(super) mod fieldset;
 pub(super) mod flex;

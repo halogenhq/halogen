@@ -29,8 +29,9 @@ mod widget;
 use proc_macro::TokenStream;
 
 /// Labels each variant of a unit-only enum: `#[derive(halogen::HasLabel)]` implements
-/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or else its name in sentence
-/// case, as "In review" for `InReview`.
+/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or the message of its
+/// `#[label(Portal::InReview)]`, a key of a `halogen::i18n::Catalog`, in the request's locale, or else
+/// its name in sentence case, as "In review" for `InReview`.
 #[proc_macro_derive(HasLabel, attributes(label))]
 pub fn has_label(item: TokenStream) -> TokenStream {
     options::expand_label(item.into())
@@ -215,9 +216,13 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// Arguments:
 ///
 /// - `model` and `policy` (required).
-/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `user`: the panel's user model, `crate::models::User` by default. A resource generic over the user
+///   takes it from its parameter instead (see below).
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
-///   model's name (`posts`, "post", "posts", "Posts") unless given.
+///   model's name (`posts`, "post", "posts", "Posts") unless given. A label is a string or a key of a
+///   `halogen::i18n::Catalog`, such as `Portal::Draft`, which resolves in the request's locale; a model
+///   label from a catalog needs its plural, and a plural from one the navigation label, since Halogen
+///   derives neither from a translation.
 /// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`, the model's column
 ///   that names a record, such as `Post::title`.
 /// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
@@ -317,6 +322,45 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// or `fn qeury`, is a compile error that names the function it means, since the macro would never
 /// call it; any other function of the `impl` is the resource's own.
 ///
+/// # Generic over the host's user
+///
+/// A plugin's resource, which doesn't know the user model of the application that installs it, is
+/// generic over it in ordinary Rust: the `impl` takes one type parameter, bound by the plugin's own
+/// user trait, which its type takes, and its functions name the parameter where they would name
+/// `User`:
+///
+/// ```ignore
+/// pub trait AnnouncementsUser: Authenticatable + Serialize {
+///     fn can_publish(&self) -> bool;
+/// }
+///
+/// #[halogen::resource(model = Announcement, policy = AnnouncementPolicy)]
+/// impl<U: AnnouncementsUser> AnnouncementResource<U> {
+///     fn query(query: Builder<Announcement>, user: &U) -> Builder<Announcement> {
+///         query
+///     }
+///
+///     fn form(form: Form<Announcement>) -> Form<Announcement> {
+///         form.components((TextInput::new(Announcement::title).required(),))
+///     }
+///
+///     fn table(table: Table<Announcement>) -> Table<Announcement> {
+///         table
+///     }
+/// }
+/// ```
+///
+/// The macro declares `pub struct AnnouncementResource<U: AnnouncementsUser>` and implements
+/// `halogen::Resource<U>` for it under the `impl`'s bounds, so the plugin registers
+/// `.resource::<AnnouncementResource<U>>()` in its `Plugin<U, P>::register` for any user that
+/// implements its trait, and the host only writes `impl AnnouncementsUser for User`. The policy's
+/// methods are generic too, as `fn create<U: AnnouncementsUser>(user: &U) -> bool`, which
+/// laravel-rust takes as abilities over any user; `#[policy]` takes no generic `impl`, so the
+/// policy is a plain `impl`. A mistake in the `impl`, such as a field of another model's column,
+/// is reported in the plugin's code, as for any resource. `user` is no argument of a generic
+/// resource, and its queued work, `export` and `import`, is a compile error, since a queue restores
+/// a job by its type; its actions run in the request.
+///
 /// # Over a record store
 ///
 /// `store = MediaStore` in place of `model` declares a resource over a `halogen::store::RecordStore`,
@@ -408,13 +452,20 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   implements `halogen::action::PageAction<ProfilePage>`.
 /// - `navigation_badge(user)`, optional and possibly `async`, returns the
 ///   `laravel::Result<Option<Badge>>` of the page's sidebar item, which loads after the page.
+/// - `heading(user, data)`, `subheading(user, data)` and `submit_label(user, data)`, optional, word
+///   the page for the user with the data that `mount` gave, when it gave some: the heading is the
+///   title unless given.
 ///
 /// Arguments:
 ///
 /// - `policy` (required): a policy method without a record, such as `SettingsPolicy::view`.
-/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `user`: the panel's user model, `crate::models::User` by default. A page generic over the user, as
+///   `impl<U: AnnouncementsUser> BoardSettingsPage<U>`, takes it from its parameter instead, and a
+///   plugin registers it for any user.
 /// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
-///   given, and `navigation_label`, the title unless given.
+///   given, and `navigation_label`, the title unless given. The title and the navigation label are
+///   words or a key of a `halogen::i18n::Catalog`, such as `Portal::Settings`, which resolves in the
+///   request's locale.
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
 ///   the sidebar.
@@ -522,9 +573,12 @@ pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
 /// Arguments:
 ///
 /// - `relationship` (required): the owner model's relation method, as `User::posts` (D21).
-/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `user`: the panel's user model, `crate::models::User` by default. A manager generic over the
+///   user, as `impl<U: AnnouncementsUser> CommentsRelationManager<U>`, takes it from its parameter
+///   instead.
 /// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
-/// - `model_label` and `plural_model_label`, derived from the related model's name unless given.
+/// - `model_label` and `plural_model_label`, derived from the related model's name unless given, each a
+///   string or a catalog's key, as a resource's.
 /// - `record_title_attribute`, the related model's column, such as `Post::title`, which `AttachAction`
 ///   and `AssociateAction` search their records by.
 /// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.
@@ -550,9 +604,10 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
     let Ok(mut block) = syn::parse2::<syn::ItemImpl>(item) else {
         return error;
     };
-    let Ok(name) = resource::self_type(&block, "", "").cloned() else {
+    let Ok((name, user)) = resource::generic_self_type(&block, "", "") else {
         return error;
     };
+    let declared = resource::generics::unit_struct(name, user.as_ref());
     // `#[filter]` marks a resource's filter methods for the macro alone.
     for item in &mut block.items {
         if let syn::ImplItem::Fn(function) = item {
@@ -562,7 +617,7 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
     quote::quote! {
         #error
 
-        pub struct #name;
+        #declared
 
         #[allow(dead_code)]
         #block

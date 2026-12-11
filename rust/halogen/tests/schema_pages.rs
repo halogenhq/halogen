@@ -138,7 +138,9 @@ impl PanelPage for Usage {
 impl Page for Usage {
     type Data = ();
 
-    const TITLE: &'static str = "Usage";
+    fn title() -> halogen::i18n::Label {
+        "Usage".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -148,7 +150,7 @@ impl Page for Usage {
         form
     }
 
-    fn title(user: &User, _data: Option<&()>) -> String {
+    fn heading(user: &User, _data: Option<&()>) -> String {
         format!("Usage of user {}", user.id)
     }
 
@@ -185,7 +187,9 @@ impl PanelPage for Unsorted {
 impl Page for Unsorted {
     type Data = ();
 
-    const TITLE: &'static str = "Unsorted";
+    fn title() -> halogen::i18n::Label {
+        "Unsorted".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

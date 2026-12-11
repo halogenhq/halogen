@@ -17,9 +17,10 @@ use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, manifest, multi_factor_challenge, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens,
-    password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
-    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
+    imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
+    oauth_clients, oauth_consents, oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes,
+    relation_managers, relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo,
+    uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -91,6 +92,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             .is_some_and(|mcp| mcp.has_dynamic_client_registration),
     };
     let has_saved_views = panel.saved_views.is_some();
+    let has_locales = !panel.translator.offered().is_empty();
     let has_global_search = panel.global_search_schema().is_some();
     let has_activity_page = panel.activity_log.as_ref().is_some_and(|log| log.page.is_some());
     let host_routes = panel.routes.clone();
@@ -148,6 +150,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         email: mfa.email.is_some(),
         #[cfg(feature = "passkeys")]
         passkeys: mfa.passkeys.is_some(),
+        hosted: mfa.hosted.iter().any(|hosted| !hosted.actions.is_empty()),
     });
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
@@ -187,6 +190,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .group(move |route| {
             // The browser fetches the manifest without the user's cookies.
             route.get("/manifest.webmanifest", manifest::show::<U, I>);
+            // A guest switches the language of the login page too.
+            if has_locales {
+                route.put("/locale", locales::update::<U, I>);
+            }
             // The host's fixed paths beat the resources' `/{resource}`.
             for register in &host_routes {
                 register(route);
@@ -325,6 +332,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 });
                                 // The renderer posts these under the page's path, which is the tenant's.
                                 route.post("/logout", auth::logout::<U, I>);
+                                if has_locales {
+                                    route.put("/locale", locales::update::<U, I>);
+                                }
                                 // The tenant's channels, which a user hears under a tenant that they belong to alone.
                                 if let Some(channels) = &channels {
                                     route.post("/broadcasting/auth", channels.clone());
@@ -501,6 +511,7 @@ struct MultiFactorRoutes {
     email: bool,
     #[cfg(feature = "passkeys")]
     passkeys: bool,
+    hosted: bool,
 }
 
 impl MultiFactorRoutes {
@@ -529,6 +540,14 @@ impl MultiFactorRoutes {
             route.get(&format!("{base}/passkeys/create"), passkeys::create::<U, I>);
             route.post(&format!("{base}/passkeys"), passkeys::store::<U, I>);
             route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U, I>);
+        }
+        if self.hosted {
+            route
+                .post(
+                    &format!("{base}/{{provider}}/actions/{{action}}"),
+                    multi_factor_provider_actions::store::<U, I>,
+                )
+                .middleware(HandlePrecognitiveRequests);
         }
     }
 }

@@ -121,7 +121,7 @@ pub use color_column::ColorColumn;
 pub use color_entry::ColorEntry;
 pub use color_picker::{ColorFormat, ColorPicker};
 pub use column::{CELL_STATES, CardRole, CellState, ColumnBase, ValueColor, ValueLabel};
-pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
+pub use custom::{Custom, CustomColumn, CustomEntry, CustomField, CustomFilter, CustomLayout};
 pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
 pub use empty_state::EmptyState;

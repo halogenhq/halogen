@@ -338,6 +338,11 @@
         },
         {
             "language": "go",
+            "declaration": "widgets/dashboards",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "tables/table-counts",
             "phase": "P70"
         },

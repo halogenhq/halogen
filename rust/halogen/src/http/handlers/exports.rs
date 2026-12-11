@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::export::{ExportFormat, ExportRequest, owner};
+use crate::export::{ExportRequest, owner};
 use crate::http::{PanelUser, throttle};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
@@ -33,7 +33,7 @@ struct PendingStream {
 struct StoreExport {
     query: Option<String>,
     columns: Option<Vec<String>>,
-    format: Option<ExportFormat>,
+    format: Option<String>,
     keys: Option<Vec<String>>,
     #[serde(default)]
     except: Vec<String>,
@@ -146,7 +146,7 @@ pub(crate) mod streams {
     use crate::export::owner;
     use crate::http::PanelUser;
 
-    /// Streams the CSV file of an export that [`store`](super::store) started: `GET
+    /// Streams the file of an export that [`store`](super::store) started: `GET
     /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
     /// for the user who started the export: a second visit, another user's or one through another
     /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
@@ -182,7 +182,8 @@ pub(crate) mod streams {
         })
         .await;
         let name = slug.rsplit('/').next().unwrap_or(&slug);
-        Ok(export.download(format!("{name}.csv")).into_response())
+        let file = format!("{name}.{}", export.format().extension());
+        Ok(export.download(file).into_response())
     }
 }
 
@@ -197,7 +198,7 @@ pub(crate) mod files {
 
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{ExportFormat, file_path, origin_owner, owner};
+    use crate::export::{file_path, origin_owner, owner};
     use crate::form::disk;
     use crate::http::PanelUser;
     use crate::origin::Origin;
@@ -215,10 +216,8 @@ pub(crate) mod files {
         Params(Segments((slug, file))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
-        let format = match file.split_once('.') {
-            Some((id, "csv")) if is_id(id) => ExportFormat::Csv,
-            #[cfg(feature = "xlsx")]
-            Some((id, "xlsx")) if is_id(id) => ExportFormat::Xlsx,
+        let extension = match file.split_once('.') {
+            Some((id, extension)) if is_id(id) && is_extension(extension) => extension.to_owned(),
             _ => return Err(laravel::abort(404)),
         };
         if !resource.authorization().can(&user, ResourceAbility::Export).await? {
@@ -238,7 +237,7 @@ pub(crate) mod files {
                 .and_then(|exports| exports.export_file_disk())
                 .or(panel.files_disk.as_deref()),
             &path,
-            format!("{slug}.{}", format.extension()),
+            format!("{slug}.{extension}"),
         )
         .await?;
         dispatch_security(ExportDownloaded {
@@ -248,7 +247,22 @@ pub(crate) mod files {
             file: Some(file),
         })
         .await;
-        Ok(download.content_type(format.content_type()).into_response())
+        // A file of a format that the export no longer offers takes the media type of its name.
+        let content_type = resource
+            .exports()
+            .and_then(|exports| exports.export_content_type(&extension));
+        Ok(match content_type {
+            Some(content_type) => download.content_type(content_type).into_response(),
+            None => download.into_response(),
+        })
+    }
+
+    /// Whether `extension` is one that a format names its files with, as `csv` or `jsonl`.
+    fn is_extension(extension: &str) -> bool {
+        !extension.is_empty()
+            && extension
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
     }
 
     /// Whether `id` is a ULID, as the panel names the files it writes.

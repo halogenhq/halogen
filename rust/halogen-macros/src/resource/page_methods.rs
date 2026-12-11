@@ -34,6 +34,15 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 ::core::result::Result::Ok(::halogen::macro_support::option_text(&record[title]).unwrap_or_default())
             }
 
+            fn record_key(
+                &self,
+                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            ) -> ::laravel::Result<Value> {
+                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                ::core::result::Result::Ok(to_json(record)?.get(key).cloned().unwrap_or_default())
+            }
+
             fn action_modal<'a>(
                 &'a self,
                 user: &'a #user,

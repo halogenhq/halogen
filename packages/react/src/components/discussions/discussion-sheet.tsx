@@ -188,7 +188,10 @@ export function DiscussionSheet({
               The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal sheet
               leaves usable, so the sheet's content is UI SDK's, without one, as its non-modal dialog is documented.
             */}
-            <DialogContent className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s">
+            <DialogContent
+                data-halogen-sheet=""
+                className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s"
+            >
                 <div className="flex items-start gap-2 border-b p-4">
                     <div className="min-w-0 flex-1">
                         <SheetTitle>{t('discussions.title')}</SheetTitle>

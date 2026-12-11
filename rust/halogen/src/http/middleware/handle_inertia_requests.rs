@@ -12,6 +12,7 @@ use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
 use crate::panel::AnyPanel;
 use crate::plugin::Versioned;
+use crate::theme::Preset;
 use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
@@ -42,8 +43,8 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
     }
 
     /// The content hashes of the renderer's script and fonts, of the page's stylesheet, the
-    /// renderer's or the host's theme that replaces it, of the asset modules and of the stylesheets
-    /// that the host and the plugins add, folded into one: a
+    /// renderer's or the host's theme that replaces it, of the asset modules, of the theme presets'
+    /// stylesheets and of the stylesheets that the host and the plugins add, folded into one: a
     /// deploy that changes any of them reloads the pages that browsers have open. It holds no origin,
     /// so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
@@ -54,8 +55,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         };
         let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
         let modules = self.0.loaded_modules().map(|module| module.versioned().version);
+        let presets = self.0.branding.presets.iter().map(Preset::version);
         let stylesheets = self.0.stylesheets().into_iter().map(|stylesheet| stylesheet.version());
-        Some(version(bundle.into_iter().chain(modules).chain(stylesheets)))
+        Some(version(
+            bundle.into_iter().chain(modules).chain(presets).chain(stylesheets),
+        ))
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
@@ -102,6 +106,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale: locale.clone(),
+            locales: self.0.translator.offered().into_iter().map(Into::into).collect(),
             timezone: i18n::timezone_name(),
             formatting_locale: i18n::formatting_locale(),
             navigation: Vec::new(),
@@ -117,7 +122,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             without_topbar: self.0.shell.without_topbar,
             sub_navigation_position: self.0.shell.sub_navigation_position,
             default_theme_mode: self.0.branding.theme.default_mode,
-            density: self.0.density,
+            density: self.0.applied_density(),
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
@@ -203,13 +208,14 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .zip(attributes.as_ref())
             .map(|(user, attributes)| panel_user(&self.0, user, attributes))
             .transpose()?;
-        // A hook's props for the user, which a page that shows one of those hooks asks for.
+        // A hook's props for the user on the page, which a page that shows one of those hooks asks for,
+        // once the page's handler has named its resource and record.
         let hook_props = member
             .clone()
             .filter(|_| render_hook::has_lazy_props(&self.0.render_hooks))
             .map(|user| {
-                let hooks = self.0.render_hooks.clone();
-                inertia::optional(async move || render_hook::props(&hooks, &user).await)
+                let (hooks, slugs) = (self.0.render_hooks.clone(), self.0.resource_slugs.clone());
+                inertia::optional(async move || render_hook::props(&hooks, &slugs, &user).await)
             });
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
         let live_count = match (&member, &panel_user) {

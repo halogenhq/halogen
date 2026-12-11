@@ -3,7 +3,7 @@ import { screen, waitFor, type ByRoleMatcher } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import type { Mount, Scene, Unmount } from './scene';
+import type { Unmount } from './scene';
 
 /**
  * A name in the panel's own words, such as a built-in action's: the key of its message, which hosts translate by that
@@ -59,9 +59,9 @@ export function find(query: Query): Promise<HTMLElement[]> {
 
 /**
  * Registers the hooks that give each test a container in the document and collect what it logs as errors, and returns
- * what a test shows its scene with and audits the page with.
+ * what a test shows its scene with, through `mount`, and audits the page with.
  */
-export function stage(mount: Mount) {
+export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | Promise<Unmount>) {
     const errors: unknown[][] = [];
     let container: HTMLElement | undefined;
     let unmount: Unmount | undefined;
@@ -81,8 +81,8 @@ export function stage(mount: Mount) {
     });
 
     return {
-        /** Renders `scene` through the renderer's mount. */
-        async show(scene: Scene) {
+        /** Renders `scene` through the mount. */
+        async show(scene: S) {
             unmount = await mount(scene, container!);
         },
         /**

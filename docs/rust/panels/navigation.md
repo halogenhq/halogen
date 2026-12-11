@@ -105,7 +105,7 @@ pub fn panel() -> Panel<User> {
 | `badge` | Asynchronous user callback | Deferred badge |
 | `parent_item::<T>()` | Resource or page type | One-level parent |
 
-Literal URLs stay literal. Use typed URL callbacks for panel destinations so panel paths, clusters and tenants remain part of the generated URL. Guests cannot resolve a callback requiring a user and don't see that item. Missing destinations fail boot. Visibility governs the item; the destination still authorizes its request.
+`NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. Literal URLs stay literal. Use typed URL callbacks for panel destinations so panel paths, clusters and tenants remain part of the generated URL. Guests cannot resolve a callback requiring a user and don't see that item. Missing destinations fail boot. Visibility governs the item; the destination still authorizes its request.
 
 ## Show a count beside an item
 
@@ -152,7 +152,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`navigation_badge` resolves after the page. `Badge::color` defaults to `Primary`; a tooltip explains the number. The icon rail displays a dot. Guests receive no badges. Scope counts through the resource so a tenant or query restriction also narrows the count.
+`navigation_badge` resolves after the page. `Badge::color` defaults to `Primary`; a tooltip explains the number, in words or from a catalog's key. The icon rail displays a dot. Guests receive no badges. Scope counts through the resource so a tenant or query restriction also narrows the count.
 
 ## Nest an item under another
 

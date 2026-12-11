@@ -150,6 +150,8 @@ export function AppSidebar() {
             side={side}
             collapsible={collapsible}
             id={SIDEBAR_ID}
+            data-halogen-sidebar=""
+            data-halogen-state={collapsed ? 'collapsed' : 'expanded'}
             role="complementary"
             aria-label={t('layout.sidebar.heading')}
         >
@@ -185,6 +187,8 @@ function SidebarSheet({
             <SheetContent
                 side={side}
                 showCloseButton={false}
+                data-halogen-sidebar=""
+                data-halogen-state="expanded"
                 data-sidebar="sidebar"
                 data-slot="sidebar"
                 data-mobile="true"

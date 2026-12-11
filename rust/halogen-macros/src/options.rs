@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Fields, Ident, LitStr, Variant};
+use syn::{Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr, Variant};
 
 /// `#[derive(HasLabel)]`: each variant's label is its `#[label("..")]`, or its name in sentence case.
 pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
@@ -12,19 +12,38 @@ pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
         .iter()
         .map(|variant| {
             let ident = &variant.ident;
-            let label = label(variant)?;
+            let label = text(variant)?;
             Ok(quote!(Self::#ident => #label,))
         })
         .collect::<syn::Result<Vec<_>>>()?;
     Ok(quote! {
         impl #impl_generics ::halogen::HasLabel for #name #type_generics #where_clause {
             fn label(&self) -> ::std::string::String {
-                ::std::string::String::from(match self {
+                match self {
                     #(#arms)*
-                })
+                }
             }
         }
     })
+}
+
+/// The text of the variant's label: its `#[label("..")]` or its name in sentence case, or the message of its
+/// `#[label(Portal::Draft)]`, a catalog's key, in the request's locale.
+fn text(variant: &Variant) -> syn::Result<TokenStream> {
+    let label = variant
+        .attrs
+        .iter()
+        .find(|attribute| attribute.path().is_ident("label"));
+    match label.map(|attribute| attribute.parse_args::<Expr>()).transpose()? {
+        Some(Expr::Lit(ExprLit {
+            lit: Lit::Str(words), ..
+        })) => Ok(quote!(::std::string::String::from(#words))),
+        Some(key) => Ok(quote!(::halogen::i18n::Catalog::message(#key))),
+        None => {
+            let words = LitStr::new(&sentence(&variant.ident), variant.ident.span());
+            Ok(quote!(::std::string::String::from(#words)))
+        }
+    }
 }
 
 /// `#[derive(HasOptions)]`: every variant, in their order.
@@ -211,6 +230,33 @@ mod tests {
         assert_eq!(label("Draft"), "Draft");
         assert_eq!(label("InReview"), "In review");
         assert_eq!(label("NotYetPublished"), "Not yet published");
+    }
+
+    #[test]
+    fn a_variant_takes_its_label_from_words_or_a_catalogs_key() {
+        let labels = expand_label(quote!(
+            enum Stage {
+                Pitch,
+                #[label("In review")]
+                InReview,
+                #[label(Portal::Published)]
+                Published,
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(
+            labels.contains("Self :: Pitch => :: std :: string :: String :: from (\"Pitch\")"),
+            "{labels}"
+        );
+        assert!(
+            labels.contains("Self :: InReview => :: std :: string :: String :: from (\"In review\")"),
+            "{labels}"
+        );
+        assert!(
+            labels.contains("Self :: Published => :: halogen :: i18n :: Catalog :: message (Portal :: Published)"),
+            "{labels}"
+        );
     }
 
     #[test]

@@ -1,0 +1,28 @@
+/* A fixture theme of Halogen's tests that loads what a panel can't serve: a stylesheet outside its files, a font from
+ * another origin, one inlined, one of the application's public directory and one that it lacks. */
+
+@import url(../outside.css);
+
+@font-face {
+    font-family: 'Broken Remote';
+    src: url('https://fonts.example.com/broken.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Broken Inline';
+    src: url(data:font/woff2;base64,d09GMgABAAAAAA) format('woff2');
+}
+
+@font-face {
+    font-family: 'Broken Public';
+    src: url(/fonts/broken.woff2) format('woff2');
+}
+
+@font-face {
+    font-family: 'Broken Missing';
+    src: url(fonts/missing.woff2) format('woff2');
+}
+
+[data-halogen-layout] {
+    background-image: url(data:image/svg+xml;base64,PHN2Zy8+);
+}

@@ -16,7 +16,11 @@ export function StatusBadge({
     children: ReactNode;
 }) {
     return (
-        <Badge data-color={color} className={cn('status-badge', colorClass(color, 'subtle'), className)}>
+        <Badge
+            data-halogen-badge=""
+            data-halogen-color={color}
+            className={cn('status-badge', colorClass(color, 'subtle'), className)}
+        >
             {icon}
             <span data-status-badge-label="">{children}</span>
         </Badge>

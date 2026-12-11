@@ -43,7 +43,7 @@ const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
-    let manager = resource::self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
+    let (manager, _) = resource::generic_self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
     let model = table_model(&block, manager)?;
     let (args, manager) = parse(args, model, &block)?;
     resource::generate(args, block, Some(manager))
@@ -85,8 +85,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     let mut input: Option<Path> = None;
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
-    let mut strings: [(&str, Option<LitStr>); 3] =
-        [("label", None), ("model_label", None), ("plural_model_label", None)];
+    let mut labels: [(&str, Option<Expr>); 3] = [("label", None), ("model_label", None), ("plural_model_label", None)];
     let mut record_title_attribute: Option<Expr> = None;
     let parser = syn::meta::parser(|meta: ParseNestedMeta| {
         let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -148,7 +147,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
                 return Ok(());
             }
         }
-        for (name, slot) in &mut strings {
+        for (name, slot) in &mut labels {
             if meta.path.is_ident(name) {
                 if slot.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -220,7 +219,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         Some(visible) => Some(visible.sig.ident.clone()),
         None => None,
     };
-    let [label, model_label, plural_model_label] = strings.map(|(_, value)| value);
+    let [label, model_label, plural_model_label] = labels.map(|(_, value)| value);
+    crate::args::check_labels(&model_label, &plural_model_label, None)?;
     let record_title_attribute = record_title_attribute
         .map(|column| crate::args::title_column(column, &model))
         .transpose()?;
@@ -251,13 +251,14 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     let args = Args {
         model,
         policy: None,
-        user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+        user,
         slug: None,
         model_label,
         plural_model_label,
-        navigation_label: Some(
-            label.unwrap_or_else(|| LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span())),
-        ),
+        navigation_label: Some(label.unwrap_or_else(|| {
+            let headline = LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span());
+            syn::parse_quote!(#headline)
+        })),
         navigation_icon: icon,
         navigation_group: None,
         navigation_sort: None,
@@ -618,6 +619,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         },
         title_option.clone(),
     );
+    // The panel's resource of the related model, typed by the user, which nothing else in its calls
+    // would infer for a manager generic over the user.
+    let related_resource = quote! {
+        ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
+    };
     let items = quote! {
         type OwnerModel = #owner;
 
@@ -649,11 +655,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 record: &ResourceModel,
                 ability: ::halogen::RecordAbility,
             ) -> ::laravel::Result<::laravel::auth::Access> {
-                related_resource().await?.authorization().access(user, record, ability).await
+                #related_resource.authorization().access(user, record, ability).await
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                ::core::result::Result::Ok(::laravel::auth::Access::from(related_resource().await?.authorization().can_create(user).await?))
+                ::core::result::Result::Ok(::laravel::auth::Access::from(#related_resource.authorization().can_create(user).await?))
             }
 
             /// A manager's records open in its modals rather than on pages of their own.
@@ -669,14 +675,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                let related = related_resource().await?;
+                let related = #related_resource;
                 delete_record(related.identity().slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
-        }
-
-        /// The panel's resource of the related model.
-        async fn related_resource() -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
-            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await
         }
 
         impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
@@ -696,8 +697,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 &self.problems
             }
 
-            fn label(&self) -> &str {
-                &self.labels.navigation_label
+            fn label(&self) -> ::std::string::String {
+                self.labels.navigation_label.text()
             }
 
             fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
@@ -750,12 +751,20 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         /// The owner record and the related model's resource, through which a manager reaches its
-        /// records.
-        #[derive(Clone, Copy)]
+        /// records. It is `Copy` by hand rather than by derive, which would bound a manager's user
+        /// parameter by `Copy` too.
         struct Scope<'a> {
             owner: &'a OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
+
+        impl ::core::clone::Clone for Scope<'_> {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+
+        impl ::core::marker::Copy for Scope<'_> {}
 
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.
@@ -883,7 +892,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(&self.labels.plural_model_label, #title_option),
+                                entry.to_schema(&self.labels.plural_model_label.text(), #title_option),
                             ));
                         }
                     }
@@ -1063,7 +1072,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                 if action.requires_version() {
                     let current = current_version(self, &record)?;
-                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
                 trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
             })
@@ -1072,6 +1081,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         relation_managers: quote!(&[]),
         owner: quote! {
             let _ = (scope, user, key, page);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
+        record: quote! {
+            let _ = (scope, user, key);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
+        locked_record: quote! {
+            let _ = (scope, user, key);
             ::core::result::Result::Err(::laravel::abort(404))
         },
         scope: quote! {

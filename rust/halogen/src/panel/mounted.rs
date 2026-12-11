@@ -11,6 +11,7 @@ use crate::boot::short_name;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::discussions::notifications::PanelDiscussions;
 use crate::panel_id::PanelKey;
+use crate::plugin::InstalledPlugin;
 
 /// The key of the request's or the job's panel in the context, its [name](AnyPanel::name), which
 /// [`SetLocale`](crate::http::middleware::SetLocale) adds.
@@ -39,10 +40,13 @@ pub(crate) struct Panels(RwLock<Vec<Mounted>>);
 /// A panel of the application, its type erased.
 struct Mounted {
     user: TypeId,
+    /// The panel's [name](AnyPanel::name) in the context.
+    name: String,
     key: PanelKey,
     domain: Option<String>,
     path: String,
     panel: Arc<dyn Any + Send + Sync>,
+    plugins: Vec<InstalledPlugin>,
     files: PanelFiles,
     doctor: PanelDoctor,
     discussions: Option<PanelDiscussions>,
@@ -77,12 +81,14 @@ impl Panels {
         }
         panels.push(Mounted {
             user: TypeId::of::<U>(),
+            name: panel.name(),
             key,
             domain,
             path,
             files: PanelFiles::of(&panel),
             doctor: PanelDoctor::of(&panel),
             discussions: PanelDiscussions::of(&panel),
+            plugins: panel.installed_plugins.clone(),
             panel,
         });
         Ok(())
@@ -111,6 +117,17 @@ impl Panels {
             .filter_map(|panel| panel.discussions.as_ref())
             .find(|discussions| discussions.is(name))
             .cloned()
+    }
+
+    /// The plugin `P` of the panel whose [name](AnyPanel::name) is `name`, or without one, of the
+    /// first that booted with it.
+    pub(crate) fn plugin<P: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<P>> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .filter(|panel| name.is_none_or(|name| panel.name == name))
+            .flat_map(|panel| &panel.plugins)
+            .find_map(InstalledPlugin::value::<P>)
     }
 
     /// The panels of the users `U`, in the order they booted.

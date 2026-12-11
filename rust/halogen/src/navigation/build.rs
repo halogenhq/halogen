@@ -117,7 +117,7 @@ async fn resource_entry<U: PanelUser>(
         target: id,
         parent: None,
         item: schema::NavigationItem {
-            label: resource.navigation().navigation_label().into(),
+            label: resource.navigation().navigation_label(),
             active_pattern: format!("{url}*"),
             url,
             icon: resource.navigation().navigation_icon(),
@@ -159,7 +159,7 @@ async fn page_entry<U: PanelUser>(
         target: Some(page.page_type()),
         parent: None,
         item: schema::NavigationItem {
-            label: navigation.label.into(),
+            label: navigation.label.text(),
             active_pattern: match page.as_cluster() {
                 Some(_) => format!("{url}/*"),
                 None => url.clone(),
@@ -203,7 +203,7 @@ async fn item_entry<U: PanelUser>(
                 target: None,
                 parent: None,
                 item: schema::NavigationItem {
-                    label: item.label.to_string(),
+                    label: item.label.text(),
                     // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
                     active_pattern: url.clone(),
                     url,
@@ -384,7 +384,7 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         };
         let name = item
             .registered()
-            .map_or_else(|| item.label.to_string(), |registered| registered.name.to_owned());
+            .map_or_else(|| item.label.text(), |registered| registered.name.to_owned());
         if item.registered().is_some_and(|registered| registered.id == parent.id) {
             problems.push(format!("the navigation item `{name}` is its own parent"));
             continue;

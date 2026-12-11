@@ -15,8 +15,8 @@ import { toast } from '@/lib/toast';
 /** The query string parameters of the list that an export leaves out, as it holds every matching record. */
 const PAGING = ['page', 'per_page', 'cursor', 'total'];
 
-/** The names of the kinds of file, as the dialog offers them. */
-const FORMATS: Record<ExportFormat, string> = {
+/** The names of the built-in kinds of file, as the dialog offers them; the server names any other. */
+const FORMATS: Record<string, string> = {
     csv: 'CSV',
     xlsx: 'Excel (XLSX)',
 };
@@ -148,7 +148,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                                     <Field key={option} orientation="horizontal" className="w-auto">
                                         <RadioGroupItem id={`${id}-format-${option}`} value={option} />
                                         <FieldLabel htmlFor={`${id}-format-${option}`} className="font-normal">
-                                            {FORMATS[option]}
+                                            {exporter.formatLabels?.[option] ?? FORMATS[option] ?? option}
                                         </FieldLabel>
                                     </Field>
                                 ))}

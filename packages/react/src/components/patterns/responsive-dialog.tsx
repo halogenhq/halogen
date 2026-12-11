@@ -20,7 +20,12 @@ export function ResponsiveDialogContent({
 }: ComponentProps<typeof DialogContent>) {
     const t = useTranslator();
     return (
-        <DialogContent className={cn('responsive-dialog', className)} showCloseButton={false} {...props}>
+        <DialogContent
+            data-halogen-modal=""
+            className={cn('responsive-dialog', className)}
+            showCloseButton={false}
+            {...props}
+        >
             {children}
             {showCloseButton && (
                 <DialogClose

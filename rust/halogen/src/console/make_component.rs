@@ -22,6 +22,7 @@ const BUILT: &str = "/build/halogen-extensions.js";
 /// The host's custom-element module, which registers its components and pages written as custom
 /// elements, a plain ES module that needs no build, and which the panel loads on every renderer.
 pub(super) const ELEMENTS: &str = "public/halogen/elements.js";
+const ELEMENTS_URL: &str = "/halogen/elements.js";
 
 const PANEL: &str = "src/admin/mod.rs";
 const PACKAGE: &str = "package.json";
@@ -115,28 +116,26 @@ impl Module<'_> {
         }
     }
 
-    /// Registers the component or page `name`, written at `file`, with the registry's `function`, or as
-    /// a custom element `tag`, with the import the module needs, and loads the module in the panel whose
-    /// file is `panel`. A missing module is created, with what builds it (`create`).
-    #[expect(clippy::too_many_arguments, reason = "each says where the registration goes")]
+    /// Registers `registration`'s component or page, with the import the module needs, and loads the
+    /// module in the panel whose file is `panel`, with the component or page in its manifest. A missing
+    /// module is created, with what builds it (`create`).
     pub(super) fn register(
         &self,
         project: &Project,
         panel: &str,
-        function: &str,
-        name: &str,
-        tag: &str,
-        file: &str,
+        registration: &Registration,
         notes: &mut Vec<Note>,
     ) -> Result<(), String> {
+        let Registration { name, tag, file, .. } = registration;
         let (entry, directory) = match self {
             Self::Extensions(_) => (EXTENSIONS, "resources/js/"),
             Self::Elements => (ELEMENTS, "public/halogen/"),
         };
         let import = file.strip_prefix(directory).unwrap_or(file);
-        let (function, registration) = match self {
+        let (function, call) = match self {
             // Vite resolves the component's extension, as the renderer's own imports leave it out.
             Self::Extensions(_) => {
+                let function = registration.listed.function();
                 let import = import.rsplit_once('.').map_or(import, |(path, _)| path);
                 (function, format!("{function}('{name}', () => import('./{import}'));"))
             }
@@ -149,8 +148,8 @@ impl Module<'_> {
             Ok(source) => source,
             Err(_) => self.create(project, notes)?,
         };
-        self.load_in(project, panel, notes)?;
-        register_in(project, entry, &source, function, &registration, notes)
+        self.load_in(project, panel, registration, notes)?;
+        register_in(project, entry, &source, function, &call, notes)
     }
 
     /// The header of a new module. For the renderer's module, it writes the Vite configuration that
@@ -159,15 +158,17 @@ impl Module<'_> {
     fn create(&self, project: &Project, notes: &mut Vec<Note>) -> Result<String, String> {
         match self {
             Self::Extensions(renderer) => {
-                // The specifiers that the panel's import map resolves, so the build can't drift from it.
-                let external = renderer
-                    .shared_modules()
-                    .map(|(specifier, _)| format!("'{specifier}'"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let config = render(
-                    &project.renderer_stub(renderer, "extensions.vite.config"),
-                    &[("external", &external)],
+                let config = vite_config(
+                    project,
+                    renderer,
+                    &ModuleBuild {
+                        entry: EXTENSIONS,
+                        out_dir: "public/build",
+                        file_name: "halogen-extensions.js",
+                        chunks: "halogen/[name].js",
+                        build_script: "build:halogen",
+                        watch_script: "watch:halogen",
+                    },
                 );
                 if !project.exists(VITE_CONFIG) {
                     project.write(VITE_CONFIG, &config)?;
@@ -197,26 +198,149 @@ impl Module<'_> {
         }
     }
 
-    /// Loads the module in the panel whose file is `panel`, unless the panel loads it already.
-    fn load_in(&self, project: &Project, panel: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-        match self {
-            Self::Extensions(renderer) => load_in_panel(
-                project,
-                panel,
-                &format!(
-                    r#".asset_module(halogen::AssetModule::new::<{}>("{BUILT}"))"#,
-                    renderer.path
+    /// Loads the module in the panel whose file is `panel`, with `registration`'s component or page in
+    /// its manifest, or lists it in the manifest of the module that the panel loads already.
+    fn load_in(
+        &self,
+        project: &Project,
+        panel: &str,
+        registration: &Registration,
+        notes: &mut Vec<Note>,
+    ) -> Result<(), String> {
+        let (target, url) = match self {
+            Self::Extensions(renderer) => (renderer.path, BUILT),
+            Self::Elements => ("halogen::CustomElements", ELEMENTS_URL),
+        };
+        let name = registration.name;
+        let listing = registration.listing();
+        let load = format!(r#".asset_module(halogen::AssetModule::new::<{target}>("{url}"){listing})"#);
+        let (trait_module, trait_name) = registration.trait_path.rsplit_once("::").unwrap_or(("", ""));
+        let source = project.read(panel).unwrap_or_default();
+        let (edited, done, snippet) = match source.contains(&format!("\"{url}\"")) {
+            true => (
+                list_in_manifest(&source, url, registration),
+                format!("Listed {name} in the manifest of the module that the panel in {panel} loads."),
+                (
+                    format!("List {name} in the manifest of the module at {url} in {panel}"),
+                    listing,
                 ),
-                BUILT,
-                notes,
             ),
-            Self::Elements => load_in_panel(
-                project,
-                panel,
-                r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#,
-                "/halogen/elements.js",
-                notes,
+            false => (
+                edit::add_to_panel(&source, &load),
+                format!("Loaded the module in the panel in {panel}, with {name} in its manifest."),
+                (format!("Load the module in the panel in {panel}"), load.clone()),
             ),
+        };
+        match edited {
+            Some(edited) if edited == source => {}
+            Some(edited) => {
+                project.write(panel, &edit::add_uses(&edited, trait_module, &[trait_name]))?;
+                notes.push(Note::Done(done));
+            }
+            None => {
+                let (title, code) = snippet;
+                notes.push(Note::Snippet(format!("{title}, with `{trait_name}` in scope"), code));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What a generated component or page is to its asset module: the name it registers under, its
+/// custom element's tag, its file, and what lists it in the module's manifest.
+pub(crate) struct Registration<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) tag: &'a str,
+    pub(crate) file: &'a str,
+    pub(crate) listed: Listed,
+    /// The path of its Rust type from the panel's module, such as `components::MapPicker`.
+    pub(crate) rust_type: String,
+    /// The trait whose `COMPONENT` names it, such as `halogen::custom::CustomField`.
+    pub(crate) trait_path: &'static str,
+}
+
+impl Registration<'_> {
+    /// The manifest's call that lists it, such as `.components([components::MapPicker::COMPONENT])`.
+    fn listing(&self) -> String {
+        format!("{}([{}::COMPONENT])", self.listed.method(), self.rust_type)
+    }
+}
+
+/// Whether a module registers a component or a page, which its manifest lists apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Listed {
+    Component,
+    Page,
+}
+
+impl Listed {
+    /// The registry's function that registers it in a renderer's module.
+    fn function(self) -> &'static str {
+        match self {
+            Self::Component => "registerHalogenComponent",
+            Self::Page => "registerHalogenPage",
+        }
+    }
+
+    /// The method of `AssetModule` that lists it.
+    fn method(self) -> &'static str {
+        match self {
+            Self::Component => ".components",
+            Self::Page => ".pages",
+        }
+    }
+}
+
+/// `source` with `registration`'s component or page in the manifest of the `.asset_module(..)` call
+/// that loads `url`: added to its list of that kind, or in a list of its own at the end of the call.
+/// The source as it is when the manifest lists it already, and none when there is no such call, or
+/// when its manifest isn't a list that the file spells out.
+fn list_in_manifest(source: &str, url: &str, registration: &Registration) -> Option<String> {
+    let at = source.find(&format!("\"{url}\""))?;
+    let start = source[..at].rfind(".asset_module(")?;
+    let open = start + ".asset_module".len();
+    let close = edit::closing_delimiter(source, open)?;
+    if close < at {
+        return None;
+    }
+    let call = &source[open + 1..close];
+    let named = |word: &str| {
+        call.match_indices(word).any(|(i, _)| {
+            let before = call[..i].chars().next_back();
+            let after = call[i + word.len()..].chars().next();
+            before.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+                && after.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+        })
+    };
+    let name = registration.rust_type.rsplit("::").next().unwrap_or_default();
+    if named(&format!("{name}::COMPONENT")) || call.contains(&format!("\"{}\"", registration.name)) {
+        return Some(source.to_owned());
+    }
+    let entry = format!("{}::COMPONENT", registration.rust_type);
+    let method = format!("{}(", registration.listed.method());
+    match call.find(&method) {
+        Some(found) => {
+            let list = open + 1 + found + method.len();
+            if source.as_bytes().get(list) != Some(&b'[') {
+                return None;
+            }
+            let end = edit::closing_delimiter(source, list)?;
+            let items = source[list + 1..end].trim_end().trim_end_matches(',');
+            let separator = if items.trim().is_empty() { "" } else { ", " };
+            Some(format!(
+                "{}{items}{separator}{entry}{}",
+                &source[..=list],
+                &source[end..]
+            ))
+        }
+        None => {
+            let argument = call.trim_end().trim_end_matches(',');
+            Some(format!(
+                "{}{argument}{}{}",
+                &source[..=open],
+                registration.listing(),
+                &source[close..]
+            ))
         }
     }
 }
@@ -273,7 +397,7 @@ fn add_scripts(project: &Project, notes: &mut Vec<Note>) -> Result<(), String> {
 
 /// The npm packages that the module `source` imports, such as `vite` and `@scope/plugin` from
 /// `import plugin from '@scope/plugin/sub'`, in their order, without Node's own modules.
-fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
+pub(super) fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
     source
         .lines()
         .filter(|line| line.starts_with("import "))
@@ -290,27 +414,38 @@ fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
         })
 }
 
-/// Adds `call`, which loads the module at `url`, to the panel whose file is `panel`, unless the panel
-/// loads that URL already; a note gives the call when there's no panel to add it to.
-fn load_in_panel(project: &Project, panel: &str, call: &str, url: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-    let source = project.read(panel).ok();
-    if source
-        .as_deref()
-        .is_some_and(|source| source.contains(&format!("\"{url}\"")))
-    {
-        return Ok(());
-    }
-    match source.as_deref().and_then(|source| edit::add_to_panel(source, call)) {
-        Some(edited) => {
-            project.write(panel, &edited)?;
-            notes.push(Note::Done(format!("Loaded the module in the panel in {panel}.")));
-        }
-        None => notes.push(Note::Snippet(
-            format!("Load the module in the panel in {panel}"),
-            call.to_owned(),
-        )),
-    }
-    Ok(())
+/// Where a Vite build of an asset module reads and writes, and the scripts that run it, which the
+/// renderer's `extensions.vite.config` template fills in.
+pub(super) struct ModuleBuild<'a> {
+    pub(super) entry: &'a str,
+    pub(super) out_dir: &'a str,
+    pub(super) file_name: &'a str,
+    /// The names of the chunks, from `out_dir`, such as `halogen/[name].js`.
+    pub(super) chunks: &'a str,
+    pub(super) build_script: &'a str,
+    pub(super) watch_script: &'a str,
+}
+
+/// The renderer's Vite configuration of `build`, with the specifiers that the panel's import map
+/// resolves left external, so that the build can't drift from it.
+pub(super) fn vite_config(project: &Project, renderer: &PanelRenderer, build: &ModuleBuild) -> String {
+    let external = renderer
+        .shared_modules()
+        .map(|(specifier, _)| format!("'{specifier}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    render(
+        &project.renderer_stub(renderer, "extensions.vite.config"),
+        &[
+            ("external", &external),
+            ("entry", build.entry),
+            ("out_dir", build.out_dir),
+            ("file_name", build.file_name),
+            ("chunks", build.chunks),
+            ("build_script", build.build_script),
+            ("watch_script", build.watch_script),
+        ],
+    )
 }
 
 /// The tag of the host's custom element `kebab`: Angular's `app-` prefix for an application's own
@@ -380,15 +515,15 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     };
     project.write(&component, &render(&template, &values))?;
     notes.push(Note::Done(format!("Created {component}.")));
-    module.register(
-        &project,
-        PANEL,
-        "registerHalogenComponent",
-        &studly,
-        &tag,
-        &component,
-        &mut notes,
-    )?;
+    let registration = Registration {
+        name: &studly,
+        tag: &tag,
+        file: &component,
+        listed: Listed::Component,
+        rust_type: format!("components::{studly}"),
+        trait_path,
+    };
+    module.register(&project, PANEL, &registration, &mut notes)?;
     let (entry, built) = match module {
         Module::Extensions(_) => (EXTENSIONS, ", run `npm run build:halogen`"),
         Module::Elements => (ELEMENTS, ""),
@@ -463,6 +598,14 @@ fn register_in(
 /// The module of the register functions, which the panel's import map resolves to its own.
 const REGISTRY: &str = "@halogenhq/core/registry";
 
+/// `source` without its layout: no whitespace, and no trailing comma before a closing parenthesis
+/// or bracket, so that a test reads a call the same however rustfmt breaks it.
+#[cfg(test)]
+pub(super) fn without_layout(source: &str) -> String {
+    let compact: String = source.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.replace(",)", ")").replace(",]", "]")
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -534,9 +677,13 @@ mod tests {
              `Panel::asset_module`.\nimport { registerHalogenComponent } from '@halogenhq/core/registry';\n\n\
              registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'));\n"
         );
-        // With no panel to add the call to, a note gives it.
-        assert!(notes.iter().any(|note| matches!(note, Note::Snippet(_, code)
-            if code.contains("AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")"))));
+        // With no panel to add the call to, a note gives it, with the component in the module's manifest.
+        assert!(notes.contains(&Note::Snippet(
+            format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
+            ".asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")\
+             .components([components::MapPicker::COMPONENT]))"
+                .into()
+        )));
         // The build, from the renderer's template, leaves external every specifier of the import map, Halogen's
         // and the renderer's, and its scripts run it.
         let config = project.read(VITE_CONFIG);
@@ -593,13 +740,20 @@ mod tests {
         )
         .unwrap();
 
-        // As rustfmt formats the call.
-        assert!(project.read(PANEL).contains(
-            "        .resource::<resources::PostResource>()\n        \
-             .asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\n            \
-             \"/build/halogen-extensions.js\",\n        ))\n}"
-        ));
-        assert!(notes.contains(&Note::Done(format!("Loaded the module in the panel in {PANEL}."))));
+        // The module, whose manifest lists the component, so that the boot finds it registered, with the trait
+        // whose `COMPONENT` names it in scope.
+        let panel = project.read(PANEL);
+        assert!(
+            without_layout(&panel).contains(
+                ".resource::<resources::PostResource>().asset_module(halogen::AssetModule::new::<support::renderer::\
+                 Fixture>(\"/build/halogen-extensions.js\").components([components::MapPicker::COMPONENT]))}"
+            ),
+            "{panel}"
+        );
+        assert!(panel.contains("use halogen::custom::CustomField;"), "{panel}");
+        assert!(notes.contains(&Note::Done(format!(
+            "Loaded the module in the panel in {PANEL}, with MapPicker in its manifest."
+        ))));
         // The project's own configuration and scripts stay, in their order and indentation.
         assert_eq!(project.read(VITE_CONFIG), "// ours\n");
         assert_eq!(
@@ -612,11 +766,85 @@ mod tests {
             "Added build:halogen to the scripts of package.json.".into()
         )));
 
-        // A panel that loads the module already keeps its call.
+        // A panel that loads the module already keeps its one call, whose manifest gains the next component.
         fs::remove_file(project.0.join(EXTENSIONS)).unwrap();
+        let notes = make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, false).unwrap();
         let panel = project.read(PANEL);
-        make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, false).unwrap();
+        assert_eq!(panel.matches(".asset_module(").count(), 1, "{panel}");
+        assert!(
+            without_layout(&panel)
+                .contains(".components([components::MapPicker::COMPONENT,components::Rating::COMPONENT]))"),
+            "{panel}"
+        );
+        assert!(panel.contains("CustomEntry"), "{panel}");
+        assert!(notes.contains(&Note::Done(format!(
+            "Listed Rating in the manifest of the module that the panel in {PANEL} loads."
+        ))));
+
+        // Making a component again leaves the manifest as it is.
+        make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, true).unwrap();
         assert_eq!(project.read(PANEL), panel);
+    }
+
+    #[test]
+    fn a_hand_written_manifest_gains_each_generated_component_once() {
+        let project = Scratch::new("manifest");
+        // The Forge's module, as its panel lists it.
+        project.write(
+            PANEL,
+            "pub mod components;\n\nuse halogen::custom::{CustomField, CustomPage};\nuse halogen::{AssetModule, Panel};\n\n\
+             use self::components::MapPicker;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
+             .custom_page::<pages::CalendarPage>()\n        .asset_module(\n            \
+             AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")\n                \
+             .components([\n                    MapPicker::COMPONENT,\n                    \"LocationColumn\",\n                \
+             ])\n                .pages([CalendarPage::COMPONENT]),\n        )\n}\n",
+        );
+        project.write(
+            EXTENSIONS,
+            "registerHalogenComponent('MapPicker', () => import('./map-picker'));\n",
+        );
+        let renderer = PanelRenderer::of::<Fixture>();
+        let module = Module::Extensions(&renderer);
+
+        make(&project.0, &module, "NextMeetup", Kind::Field, false).unwrap();
+        let panel = project.read(PANEL);
+        assert!(
+            without_layout(&panel).contains(
+                ".components([MapPicker::COMPONENT,\"LocationColumn\",components::NextMeetup::COMPONENT]).pages(\
+                 [CalendarPage::COMPONENT]))"
+            ),
+            "{panel}"
+        );
+
+        // A component that the manifest names already, by its type or by its name, stays listed once.
+        for (name, listed) in [
+            ("MapPicker", "MapPicker::COMPONENT"),
+            ("LocationColumn", "\"LocationColumn\""),
+        ] {
+            make(&project.0, &module, name, Kind::Column, true).unwrap();
+            let after = project.read(PANEL);
+            assert_eq!(after.matches(listed).count(), 1, "{after}");
+            assert!(!after.contains(&format!("components::{name}::COMPONENT")), "{after}");
+        }
+    }
+
+    #[test]
+    fn a_manifest_that_isnt_spelt_out_gets_a_note() {
+        let project = Scratch::new("manifest-constant");
+        let source = "pub mod components;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
+             .asset_module(AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").components(ELEMENTS))\n}\n";
+        project.write(PANEL, source);
+
+        let notes = make(&project.0, &Module::Elements, "Banner", Kind::Hook, false).unwrap();
+
+        assert_eq!(project.read(PANEL), source);
+        assert!(notes.contains(&Note::Snippet(
+            format!(
+                "List Banner in the manifest of the module at /halogen/elements.js in {PANEL}, with `HookComponent` in \
+                 scope"
+            ),
+            ".components([components::Banner::COMPONENT])".into()
+        )));
     }
 
     #[test]
@@ -717,8 +945,8 @@ mod tests {
         );
         assert!(!project.0.join(EXTENSIONS).exists());
         assert!(notes.contains(&Note::Snippet(
-            format!("Load the module in the panel in {PANEL}"),
-            r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#.into()
+            format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
+            r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js").components([components::MapPicker::COMPONENT]))"#.into()
         )));
 
         // Each kind has its element; a one-word name takes the application's prefix for its tag's hyphen.

@@ -69,7 +69,7 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     fn problems(&self) -> &[String];
 
     /// The tab's label, which defaults to the relation's name in title case, such as "Posts".
-    fn label(&self) -> &str;
+    fn label(&self) -> String;
 
     /// The tab's icon.
     fn icon(&self) -> Option<Icon>;
@@ -307,7 +307,7 @@ impl<U: 'static> RelationManager<U> {
         let manager = self.manager();
         let tab = RelationManagerTab {
             name: manager.relationship().to_owned(),
-            label: manager.label().to_owned(),
+            label: manager.label(),
             icon: manager.icon(),
             managers: Vec::new(),
         };
@@ -1013,8 +1013,8 @@ mod tests {
             &[]
         }
 
-        fn label(&self) -> &str {
-            ["Posts", "Reviews", "Tags"][N]
+        fn label(&self) -> String {
+            ["Posts", "Reviews", "Tags"][N].to_owned()
         }
 
         fn icon(&self) -> Option<Icon> {
