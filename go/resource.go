@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -81,6 +83,13 @@ type Resource[M any, U auth.Authenticatable] struct {
 	afterDelete         func(ctx context.Context, record *M) error
 	managers            []registeredManager
 	combineManagers     bool
+	// What a create and a save show and lead to.
+	createRedirect           func(record *M) RedirectPage
+	editRedirect             func(record *M) RedirectPage
+	createdNotification      func(record *M) *Notification
+	savedNotification        func(record *M) *Notification
+	maxContentWidth          schema.Width
+	withoutStickyFormActions bool
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
 	relation *relationBinding[M]
@@ -374,6 +383,310 @@ func (r *Resource[M, U]) AfterDelete(hook func(ctx context.Context, record *M) e
 	return r
 }
 
+// RedirectPage is where a resource's create or edit page goes once it saves
+// a record. A record page that the user may not open falls back to the edit
+// page, then the View page, then the list.
+type RedirectPage int
+
+// The pages that a save goes to.
+const (
+	// RedirectPageEdit is the saved record's edit page, where a save goes
+	// unless the panel or the resource sets otherwise.
+	RedirectPageEdit RedirectPage = iota
+	// RedirectPageIndex is the resource's list.
+	RedirectPageIndex
+	// RedirectPageView is the saved record's View page.
+	RedirectPageView
+)
+
+// CreatePageRedirectFunc sends the create page, once it creates a record, to
+// the page that redirect gives for the record, in place of the panel's
+// ResourceCreatePageRedirect. "Create & create another" still returns to the
+// create page.
+func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
+	r.createRedirect = redirect
+
+	return r
+}
+
+// EditPageRedirectFunc sends the edit page, once it saves a record, to the
+// page that redirect gives for the record, in place of the panel's
+// ResourceEditPageRedirect. A section's save stays on the edit page.
+func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
+	r.editRedirect = redirect
+
+	return r
+}
+
+// CreatedNotificationFunc replaces the toast of a create with the one that
+// notification gives for the created record, none when it returns nil.
+// Without it, the toast names the model, with the record's title and a link
+// to its View page.
+func (r *Resource[M, U]) CreatedNotificationFunc(notification func(record *M) *Notification) *Resource[M, U] {
+	r.createdNotification = notification
+
+	return r
+}
+
+// SavedNotificationFunc replaces the toast of a save with the one that
+// notification gives for the saved record, none when it returns nil.
+func (r *Resource[M, U]) SavedNotificationFunc(notification func(record *M) *Notification) *Resource[M, U] {
+	r.savedNotification = notification
+
+	return r
+}
+
+// MaxContentWidth sets how wide the content of the resource's pages is at
+// most, in place of the panel's.
+func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
+	r.maxContentWidth = width
+
+	return r
+}
+
+// WithoutStickyFormActions leaves the form's buttons at the end of the
+// create and edit pages, rather than in a bar at the bottom of the window
+// that says whether the form has unsaved changes.
+func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
+	r.withoutStickyFormActions = true
+
+	return r
+}
+
+// savedToast returns the toast that the resource's hook gives record once it
+// is created, or else saved, and false when it has no hook.
+func (r *Resource[M, U]) savedToast(record any, created bool) (*Notification, bool) {
+	hook := r.savedNotification
+	if created {
+		hook = r.createdNotification
+	}
+	if hook == nil {
+		return nil, false
+	}
+
+	return hook(record.(*M)), true
+}
+
+// savedPage returns the page that the resource's hook sends record to once
+// it is created, or else saved, and false when it has no hook.
+func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool) {
+	hook := r.editRedirect
+	if created {
+		hook = r.createRedirect
+	}
+	if hook == nil {
+		return RedirectPageEdit, false
+	}
+
+	return hook(record.(*M)), true
+}
+
+// recordTitle returns record's title, its record title attribute's value as
+// text, and "" for a resource without one.
+func (r *Resource[M, U]) recordTitle(record any) (string, error) {
+	if r.titleColumn == "" {
+		return "", nil
+	}
+	stored, err := wireRecord(record)
+	if err != nil {
+		return "", err
+	}
+	value := stored[r.titleColumn]
+	var title string
+	if json.Unmarshal(value, &title) == nil {
+		return title, nil
+	}
+	if string(value) == "null" {
+		return "", nil
+	}
+
+	return string(value), nil
+}
+
+// fillForm returns form, the create page's for the request on ctx, starting
+// with the values of fill, by column, that its URL's fill[...] sets: each
+// value that reads as its field's, for a field that a create writes from
+// the request and that the user may see and change. Any other value is left
+// out.
+func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill map[string]any) (schema.Form, error) {
+	if len(fill) == 0 {
+		return form, nil
+	}
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return schema.Form{}, err
+	}
+	values := map[string]jsontext.Value{}
+	for _, input := range r.inputs {
+		column := input.Field.Column
+		value, ok := fill[column]
+		if !ok || !input.Writes(OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+			continue
+		}
+		if decoded, ok := fillValue(input.WireType(), value); ok {
+			values[column] = decoded
+		}
+	}
+
+	return bind.Fill(form, values), nil
+}
+
+// fillValue returns value, a text or a list of texts of the query string,
+// as the JSON of t, and false when it doesn't read as one.
+func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
+	var raw jsontext.Value
+	switch value := value.(type) {
+	case string:
+		raw = queryJSON(t, value)
+	case []string:
+		list := t
+		for list.Kind() == reflect.Pointer {
+			list = list.Elem()
+		}
+		if list.Kind() != reflect.Slice {
+			return nil, false
+		}
+		items := make([]jsontext.Value, len(value))
+		for i, item := range value {
+			items[i] = queryJSON(list.Elem(), item)
+		}
+		var err error
+		if raw, err = json.Marshal(items); err != nil {
+			return nil, false
+		}
+	}
+	decoded := reflect.New(t)
+	if json.Unmarshal(raw, decoded.Interface()) != nil {
+		return nil, false
+	}
+	encoded, err := json.Marshal(decoded.Elem().Interface())
+
+	return encoded, err == nil
+}
+
+// queryJSON returns text as the JSON of t: as it is when it reads as a t,
+// as a number or a boolean does, or else as a JSON string.
+func queryJSON(t reflect.Type, text string) jsontext.Value {
+	if json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
+		return jsontext.Value(text)
+	}
+	quoted, _ := json.Marshal(text)
+
+	return quoted
+}
+
+// IndexURL returns the URL of the resource's list in the panel of the
+// request on ctx, under its tenant.
+func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
+	return r.url(ctx, "index")
+}
+
+// CreateURL returns the URL of the resource's create page in the panel of
+// the request on ctx, under its tenant, whose form starts with the values
+// that fill sets, such as the post that a comment answers:
+//
+//	comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
+//		data.Set(&data.Record().PostID, post.ID)
+//	})
+//
+// A value of a field that a create doesn't write from the request, or that
+// the user may not change, is left out.
+func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormData[M])) (string, error) {
+	location, err := r.url(ctx, "create")
+	if err != nil {
+		return "", err
+	}
+	query, err := r.fillQuery(fill)
+	if err != nil || len(query) == 0 {
+		return location, err
+	}
+
+	return location + "?" + query.Encode(), nil
+}
+
+// EditURL returns the URL of record's edit page in the panel of the request
+// on ctx, under its tenant.
+func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
+	key, err := r.RouteKey(record)
+	if err != nil {
+		return "", err
+	}
+
+	return r.url(ctx, "edit", "record", key)
+}
+
+// ViewURL returns the URL of record's View page in the panel of the request
+// on ctx, under its tenant.
+func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error) {
+	key, err := r.RouteKey(record)
+	if err != nil {
+		return "", err
+	}
+
+	return r.url(ctx, "show", "record", key)
+}
+
+// url returns the URL of the resource's route verb with params in the panel
+// of the request on ctx.
+func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
+	panel, ok := ctx.Value(panelKey{}).(interface {
+		routeName(slug, verb string) string
+	})
+	if !ok {
+		return "", errors.New("halogen: a resource's URL is in the panel of the request it serves, and the context carries none")
+	}
+
+	return urls.Route(ctx, panel.routeName(r.labels.Slug, verb), routeParams(ctx, params...)...)
+}
+
+// fillQuery returns the query string of the create page's form that fill
+// starts: fill[column] for a value, as text, and fill[column][] for each
+// item of a list.
+func (r *Resource[M, U]) fillQuery(fill []func(data *FormData[M])) (url.Values, error) {
+	data := newFormData(new(M), nil, func(column string) (bind.Input, bool) {
+		input, ok := r.input(column, OperationCreate)
+		return input, ok && input.Writes(OperationCreate) && input.FillOnCreate == nil
+	})
+	for _, set := range fill {
+		set(data)
+	}
+	if data.err != nil {
+		return nil, data.err
+	}
+	query := url.Values{}
+	for _, input := range data.written {
+		marshaled, err := json.Marshal(input.Field.In(reflect.ValueOf(data.record)))
+		encoded := jsontext.Value(marshaled)
+		if err != nil {
+			return nil, err
+		}
+		var items []jsontext.Value
+		if encoded.Kind() == '[' && json.Unmarshal(encoded, &items) == nil {
+			for _, item := range items {
+				query.Add("fill["+input.Field.Column+"][]", queryText(item))
+			}
+			continue
+		}
+		query.Set("fill["+input.Field.Column+"]", queryText(encoded))
+	}
+
+	return query, nil
+}
+
+// queryText returns value, as JSON, as a query string's text: a string's
+// text, nothing for null, and any other value's JSON.
+func queryText(value jsontext.Value) string {
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+	if string(value) == "null" {
+		return ""
+	}
+
+	return string(value)
+}
+
 // Form sets the resource's create and edit form, which build returns over p,
 // a probe of the model whose fields its fields point to:
 //
@@ -518,6 +831,10 @@ func (r *Resource[M, U]) boot() []error {
 		RecordRouteKeyName: r.routeKey,
 		Form:               form.Schema,
 		Table:              table.Schema,
+		MaxContentWidth:    r.maxContentWidth,
+	}
+	if !r.withoutStickyFormActions {
+		r.declared.FormActionsAreSticky = new(true)
 	}
 	if r.titleColumn != "" {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)

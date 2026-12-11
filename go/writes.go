@@ -461,6 +461,13 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		if locked {
 			access = access.LockAll(r.inputs)
 		}
+		// A section's save writes the fields it sends alone.
+		if savesSection(req) {
+			access = access.LockAll(slices.DeleteFunc(slices.Clone(r.inputs), func(field bind.Input) bool {
+				_, sent := input[field.Field.Column]
+				return sent
+			}))
+		}
 	}
 	var defaults map[int]jsontext.Value
 	if operation == OperationCreate {

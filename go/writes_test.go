@@ -591,3 +591,93 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
 	}
 }
+
+func TestASectionsSaveValidatesAndWritesTheFieldsItSendsAlone(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].RequiredOn = []schema.Operation{OperationEdit}
+	})
+	record := &story{ID: 5, Title: "TypeScript 6"}
+	if _, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`), OperationEdit, record); web.StatusOf(err) != http.StatusUnprocessableEntity {
+		t.Fatalf("a whole save without its note answers %v, not a 422", err)
+	}
+	request := submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`)
+	request = request.WithContext(context.WithValue(request.Context(), sectionKey{}, true))
+	written, err := resource.validate(request, OperationEdit, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Equal(got, []string{"title"}) {
+		t.Errorf("the section's save writes %v, not its title alone", got)
+	}
+}
+
+func TestASavedRecordGoesToThePageItsPanelNamesThatTheUserMayOpen(t *testing.T) {
+	for _, test := range []struct {
+		page             RedirectPage
+		canView, canEdit bool
+		route            string
+	}{
+		{RedirectPageEdit, true, true, "edit"},
+		{RedirectPageView, true, true, "show"},
+		{RedirectPageIndex, true, true, "index"},
+		{RedirectPageEdit, true, false, "show"},
+		{RedirectPageView, false, true, "edit"},
+		{RedirectPageEdit, false, false, "index"},
+		{RedirectPageView, false, false, "index"},
+	} {
+		if got := savedRoute(test.page, test.canView, test.canEdit); got != test.route {
+			t.Errorf("page %d for a user who may view (%v) and update (%v) goes to %s, not %s", test.page, test.canView, test.canEdit, got, test.route)
+		}
+	}
+}
+
+func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].Unwritten = []schema.Operation{OperationCreate}
+	})
+	field := func(name string) schema.Component {
+		return schema.Component{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"` + name + `"`)}}
+	}
+	form := schema.Form{Components: []schema.Component{field("title"), field("published"), field("published_at"), field("note")}}
+
+	filled, err := resource.fillForm(t.Context(), form, fillOf(map[string][]string{
+		"fill[title]":        {"12"},
+		"fill[published]":    {"maybe"},
+		"fill[published_at]": {"2026-12-01T09:00:00Z"},
+		"fill[note]":         {"Keep it short"},
+		"fill[id]":           {"3"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := map[string]string{}
+	for _, component := range filled.Components {
+		if value, ok := component.Props["default"]; ok {
+			defaults[nameOf(component)] = string(value)
+		}
+	}
+	want := map[string]string{"title": `"12"`, "published_at": `"2026-12-01T09:00:00Z"`}
+	if !reflect.DeepEqual(defaults, want) {
+		t.Errorf("the create page starts with %v, not %v", defaults, want)
+	}
+
+	query, err := resource.fillQuery([]func(data *FormData[story]){func(data *FormData[story]) {
+		data.Set(&data.Record().Title, "Go 1.27")
+		data.Set(&data.Record().Published, true)
+		data.Set(&data.Record().Note, "Not on a create")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := query.Encode(); got != "fill%5Bpublished%5D=true&fill%5Btitle%5D=Go+1.27" {
+		t.Errorf("the create page's URL fills %s", got)
+	}
+}
+
+// nameOf returns the column that a field's component writes.
+func nameOf(component schema.Component) string {
+	var name string
+	_ = json.Unmarshal(component.Props["name"], &name)
+
+	return name
+}
