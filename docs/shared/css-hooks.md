@@ -1,33 +1,29 @@
 ---
-title: CSS hooks
-description: The data-halogen attributes that mark the panel's layout, navigation, headers, tables, forms, charts and density, stable across releases and renderers.
+title: "CSS hooks"
+description: Stable data attributes identifying panel regions, density scopes and chart labels for themes and browser checks.
 type: reference
 related:
-  - extending/themes
-  - extending/renderer-integration
-  - testing/browser-tests
-prerequisites:
-  - extending/themes
+  - shared/themes
+  - shared/design-tokens
+  - shared/renderer-contract
 ---
 
-CSS hooks identify panel regions with `data-halogen-*` attributes shared by every renderer.
+CSS hooks identify panel regions independently of a renderer's component tree. Match them in a theme when a token override alone can't express the change.
 
-## Hooks
+## Region hooks
 
-| Attribute | Marks | Value |
+| Attribute | Region | Value |
 |---|---|---|
-| `data-halogen-layout` | The root of the layout, around the sidebar and the page | Empty |
-| `data-halogen-density` | The layout's root, and a table whose rows have a density of their own | `comfortable` or `compact` |
-| `data-halogen-navigation` | The navigation, in the sidebar or the top bar | Empty |
-| `data-halogen-sub-navigation` | The sub-navigation of a record's or a cluster's pages | `start`, `end` or `top`, its position |
-| `data-halogen-page-header` | A page's header: its heading, with the header actions | Empty |
-| `data-halogen-table` | A table with its tabs, search, filters and pagination: a resource's list, a relation manager's, a table widget's or a schema page's | Empty |
-| `data-halogen-form` | A form's grid of fields | Empty |
-| `data-halogen-chart-labels` | Each label along a [chart](../rust/widgets/charts.md)'s category axis: a trend's buckets, a partition's groups, the points around a radar | Empty |
+| `data-halogen-layout` | Layout root | Empty |
+| `data-halogen-navigation` | Sidebar or top navigation | Empty |
+| `data-halogen-sub-navigation` | Record or cluster sub-navigation | `start`, `end` or `top` |
+| `data-halogen-page-header` | Page heading and actions | Empty |
+| `data-halogen-table` | Whole table region, including controls and pagination | Empty |
+| `data-halogen-form` | Form grid | Empty |
+| `data-halogen-chart-labels` | Category-axis label | Empty |
+| `data-halogen-density` | Layout or table density scope | `comfortable` or `compact` |
 
-Match an empty attribute by presence, such as `[data-halogen-table]`. Match a valued attribute with a selector such as `[data-halogen-density='compact']`.
-
-Use a hook in a theme to select a structural region:
+An empty hook is selected by presence, such as `[data-halogen-table]`. A valued hook can be selected by equality.
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-page-header] h1 {
@@ -35,23 +31,22 @@ Use a hook in a theme to select a structural region:
 }
 ```
 
-## `data-halogen-density`
+The hook identifies a region, not every descendant's permanent markup. Keep selectors short and verify the result against each renderer you support.
 
-The layout root carries `Panel::density`. A table can carry the user's own density choice from its column manager. Tokens such as `--control-h`, `--row-h` and `--nav-item-h` inherit from the closest density scope.
+## Density scopes
 
-Size components with those tokens to respect nested table settings:
+A table may choose a different density from its surrounding panel. Use inherited `--control-h`, `--row-h` and spacing tokens to follow the closest scope. An ancestor selector can still match a compact panel around a comfortable table, whereas inherited variables reflect the table's own setting.
 
 ```css {title="resources/css/halogen/theme.css"}
-.stock-alerts-notice {
+.stock-notice {
     min-block-size: var(--control-h);
+    padding: var(--section-padding);
 }
 ```
 
-An ancestor selector for compact density can still match the layout when a nested table is comfortable. Inherited tokens reflect the nearer scope.
+## Chart labels
 
-## `data-halogen-chart-labels`
-
-Chart labels can contain dates relative to the test run. Hide the marked labels in screenshot tests to retain comparison of the chart itself:
+A chart's category labels may depend on the request date. Screenshot checks can hide the marked text while preserving comparison of the chart marks:
 
 ```css {title="e2e/screenshots.css"}
 [data-halogen-chart-labels] {
@@ -59,18 +54,16 @@ Chart labels can contain dates relative to the test run. Hide the marked labels 
 }
 ```
 
-[Test in a browser](../rust/testing/browser-tests.md) explains how to load test styles.
+Apply such a rule only to the screenshot environment. Production charts need their labels and their accessible data representation.
 
-## What isn't a hook
+## Selector boundaries
 
-Classes, `data-slot` attributes and primitive markup belong to the renderer. Depending on them ties CSS to that implementation. Use a documented hook for panel regions or a [render hook](../rust/extending/render-hooks.md) to insert markup you control.
+Renderer classes, `data-slot` values and internal primitive structure aren't shared CSS hooks. Use [render-hook places](render-hook-places.md) when you need markup you own. Use tokens for color, spacing, density and motion so nested regions keep their behavior.
 
-## The renderer's side
-
-Set every hook on its corresponding region, including density scopes and chart labels. These attributes form part of [the renderer contract](../rust/extending/renderer-integration.md) and the reference app's browser checks.
+Every renderer sets the same hooks on corresponding regions, including embedded tables and density overrides. Verify a theme in light and dark appearance, both densities and narrow containers.
 
 ## See also
 
-- How-to: [Write a custom theme](../rust/extending/themes.md)
-- Reference: [The renderer contract](../rust/extending/renderer-integration.md)
-- How-to: [Test in a browser](../rust/testing/browser-tests.md)
+- How-to: [Build a theme](themes.md)
+- Reference: [Design tokens](design-tokens.md)
+- Testing: [Frontend conformance](frontend-conformance.md)

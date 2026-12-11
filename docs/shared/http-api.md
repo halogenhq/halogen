@@ -1,110 +1,94 @@
 ---
-title: HTTP API reference
-description: Look up HTTP API endpoints, list parameters, response representations, version preconditions, errors and the OpenAPI document.
+title: "HTTP API requests and responses"
+description: Bearer HTTP endpoints, record projections, conditional writes, problem details and the OpenAPI description.
 type: reference
 related:
+  - shared/query
+  - shared/mcp-tools
   - integrations/http-api
   - integrations/access
-  - reference/routes
-  - testing/mcp
 prerequisites:
-  - integrations/http-api
+  - concepts/three-doors
+roadmap: [P59]
 ---
 
-The HTTP API exposes the resource operations selected by `ApiAccess`, with bearer authentication, HTTP version preconditions and problem-detail errors.
+The HTTP API exposes selected resource operations with bearer credentials. Resource scope, user policy, validation and write hooks apply to every request.
 
-| Method | Path | Operation | Exposure |
-|---|---|---|---|
-| `GET` | `{panel}/api/{resource}` | List records | `ApiAccess::read()` |
-| `GET` | `{panel}/api/{resource}/{key}` | Read a record | `ApiAccess::read()` |
-| `POST` | `{panel}/api/{resource}` | Create a record | `create()` |
-| `PATCH` | `{panel}/api/{resource}/{key}` | Update a record | `update()` |
-| `DELETE` | `{panel}/api/{resource}/{key}` | Delete a record | `delete()` |
-| `POST` | `{panel}/api/{resource}/actions/{action}` | Run a resource action | `action::<A>()`, `bulk_action::<A>()` |
-| `POST`, `DELETE` | `{panel}/api/{resource}/{key}/relationships/{relation}` | Attach, associate, detach or dissociate | `relation_manager::<M>()` |
-| `GET` | `{panel}/api/runs/{id}` | Read a queued run | A queued action |
-| `GET` | `{panel}/api/search?search=` | Search resources | `Api::search()` |
-| `POST` | `{panel}/api/actions/{action}` | Run an action without a resource | `Api::action::<A>()` |
-| `GET` | `{panel}/api/openapi.json` | Read the OpenAPI document | `Panel::api` |
+## Endpoints
 
-## Paths and resource keys
+| Method | Path below `{panel}/api` | Operation |
+|---|---|---|
+| GET | `/{resource}` | List |
+| GET | `/{resource}/{key}` | Read |
+| POST | `/{resource}` | Create |
+| PATCH | `/{resource}/{key}` | Update |
+| DELETE | `/{resource}/{key}` | Delete |
+| POST | `/{resource}/actions/{action}` | Resource or bulk action |
+| POST, DELETE | `/{resource}/{key}/relationships/{relation}` | Attach, associate, detach or dissociate |
+| GET | `/runs/{id}` | Queued-run status |
+| GET | `/search?search=…` | Search exposed resources |
+| POST | `/actions/{action}` | Panel action |
+| GET | `/openapi.json` | OpenAPI description |
 
-`{panel}` is the panel prefix, such as `/admin`. Tenant panels include the tenant, such as `/admin/acme`. Resource and action segments are kebab-case. `{key}` is the resource's route key, for example an order number, `10263`.
-
-[Nested resources](../rust/resources/nested-resources.md) use `{panel}/api/{parent}/{parent_key}/{resource}`. The parent must pass its `view` check; a record belonging to another parent receives `404`.
+`{panel}` includes tenant context where required. A nested resource uses `{panel}/api/{parent}/{parent_key}/{resource}`. Parent visibility is checked; another parent's record returns `404`. Paths and action IDs use the shared naming rules.
 
 ## Authentication
 
-Each request sends a [personal access token](../rust/integrations/access.md) or OAuth access token as a bearer credential:
+Send a personal access token or OAuth access token in `Authorization: Bearer …`. An absent, expired or revoked credential receives `401` and a challenge. Insufficient scope receives `403`; policies can also deny an otherwise valid grant. An unexposed resource or out-of-scope record isn't available to that caller.
 
-```text
-Authorization: Bearer shop_01JF8Z7W2M3K4Q5R6S7T8V9W0X...
+```shell
+curl 'https://shop.example.com/admin/api/orders?per_page=25'   --header "Authorization: Bearer $SHOP_API_TOKEN"   --header 'Accept: application/json'
 ```
 
-An absent, expired or revoked credential receives `401` with a `WWW-Authenticate` challenge. A missing scope receives `403` with `insufficient_scope`; policy refusal can also produce `403`. A record outside the user's query scope or under another tenant is not found.
+Enable resource exposure using the [edition API guide](../rust/integrations/http-api.md). UI availability alone doesn't expose a resource to bearer clients.
 
-## Query strings
+## Query and representations
 
-List parameters use the table's declared search, filters, sorts, groupings and pagination options:
+Lists accept table search, whitelisted sort and filters, grouping and the configured pagination mode. Parameters include `search`, `sort`, `filter[name]`, `page`, `cursor`, `per_page`, `group`, `summaries` and `read`. `read` names a tab or lens. [Query strings](query.md) defines bracket encoding and nesting limits.
 
-| Parameter | Example | Meaning |
-|---|---|---|
-| `search` | `search=aria` | Table search |
-| `sort` | `sort=-placed_at` | Sortable column; leading `-` means descending |
-| `filter[x]` | `filter[status]=pending` | Named filter value |
-| `page`, `cursor` | `page=2` | Page number or cursor, according to pagination mode |
-| `per_page` | `per_page=50` | Page size from the table's choices |
-| `group` | `group=status` | Declared grouping |
-| `summaries` | `summaries=1` | Include summaries |
-| `read` | `read=pending` | Named list tab or lens |
+Lists return paginator JSON with records in `data`; groups and summaries accompany requested results. List rows use the table projection, and individual reads use the View projection. Exposure can narrow fields further or supply a declared representation.
 
-## Responses
-
-Lists return the framework's paginator JSON, with records in `data` and metadata determined by pagination mode. Requested groups and summaries accompany the paginator. List records use the table's projection; individual records use the View page's projection. Both respect `visible_for` and `without_fields`, unless `representation::<R>()` supplies a custom representation.
-
-Action requests carry `selection` and `input`. Selections take `{ keys }` or `{ all, filters, search, except }`. Responses contain per-record outcomes and the action's data.
-
-A [queued action](../rust/actions/queued-actions.md) returns `202 Accepted` with `Location: {panel}/api/runs/{id}`. The starter can read that URL for status and completion results. Another user receives `404`.
+Action requests carry `selection` and `input`. Selection uses explicit keys or all matches with exclusions. Results include per-record outcomes and action data.
 
 ## Versions and preconditions
 
-Record responses send the version token as an `ETag`. A matching `If-None-Match` on a read receives `304 Not Modified`.
+Record responses send an `ETag`. A matching `If-None-Match` read returns `304`. Send the current ETag as `If-Match` for PATCH, DELETE and version-requiring actions.
 
-Send the current `ETag` in `If-Match` for `PATCH`, `DELETE` and any action requiring a version:
-
-| Precondition | Result |
+| Precondition | Response |
 |---|---|
-| Missing | `428 Precondition Required` |
-| Stale | `412 Precondition Failed`, with the current representation |
-| Current | The write proceeds through the resource's checks |
+| Missing required token | `428 Precondition Required` |
+| Stale token | `412 Precondition Failed`, with current representation |
+| Matching token | Write proceeds through authorization and validation |
 
-Failed preconditions leave the record untouched.
+Failed preconditions write nothing. Keep ETags opaque, including their quoting; don't convert them into browser form-version numbers.
+
+## Queued runs
+
+A queued action returns `202 Accepted` and `Location: {panel}/api/runs/{id}`. The initiating user can read progress and completion data there. Another user gets `404`.
 
 ## Errors
 
-Errors use `application/problem+json`, following RFC 9457. A validation response has an `errors` list with a message and JSON Pointer for each failed input, such as `/shipping_country`. Errors unrelated to a specific input have a general entry.
+Errors use `application/problem+json`. A validation error includes an `errors` list whose entries identify messages and JSON Pointers, such as `/shipping_country`. General errors don't need to identify an input field.
 
 | Status | Meaning |
 |---|---|
-| `401` | No valid bearer credential |
-| `403` | Insufficient scope or policy denial |
-| `404` | Record, run, resource or action unavailable to this caller |
-| `412` | Stale `If-Match`, following RFC 9110 |
-| `422` | Input validation failed |
-| `428` | Required `If-Match` missing, following RFC 6585 |
-| `429` | Rate limit exceeded; `Retry-After` gives retry timing |
+| 401 | Credential invalid |
+| 403 | Scope or policy refusal |
+| 404 | Resource, record, action or run unavailable |
+| 412 | Version changed |
+| 422 | Invalid input |
+| 428 | Required version missing |
+| 429 | Rate limited; respect `Retry-After` |
 
-## OpenAPI document
+This differs from browser redirects and the [browser JSON validation envelope](flash-and-errors.md#validation-errors). Client adapters must select the representation for the endpoint they call.
 
-`GET {panel}/api/openapi.json` returns the OpenAPI 3.1 description of exposed operations. It is built at boot from the typed builders' JSON Schemas 2020-12, shared with [MCP tools](../rust/testing/mcp.md). Export it for CI or client generators with:
+## OpenAPI
 
-```shell
-laravel halogen:openapi
-```
+GET `{panel}/api/openapi.json` describes exposed operations using OpenAPI 3.1 and the builders' JSON Schemas. Use it as the input to client generation and CI contract review. The [edition API guide](../rust/integrations/http-api.md) covers server configuration and export commands.
 
 ## See also
 
-- Guide: [Serve an HTTP API](../rust/integrations/http-api.md)
-- Guide: [Give AI clients access](../rust/integrations/access.md)
-- Reference: [Routes and query strings](../rust/reference/routes.md)
-- Testing: [Test the MCP server, the API and the assistant](../rust/testing/mcp.md)
+- Reference: [MCP tools](mcp-tools.md)
+- How-to: [Manage client access](../rust/integrations/access.md)
+- Reference: [Routes](routes.md)
+- Testing: [Test HTTP API](../rust/testing/mcp.md)

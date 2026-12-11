@@ -1,89 +1,96 @@
 ---
-title: Glossary
-description: Definitions of Halogen terms and their closest Filament equivalents.
+title: "Glossary"
+description: Shared meanings of panel, resource, schema, renderer and extension terms, with their Filament counterparts.
 type: reference
 related:
-  - reference/filament-map
   - concepts
-  - getting-started/coming-from-filament
+  - shared/schema
+  - reference/filament-map
 ---
 
-This glossary defines the terms used in Halogen's documentation and their closest Filament 6 equivalents. Each term has one meaning, in the docs, the Rust API and the schema alike.
+Halogen uses one word for each concept across editions, the wire and the browser. The table gives the meaning and closest Filament concept; implementation mechanisms differ by edition.
 
-| Term | Meaning | Filament |
+| Term | Meaning | Filament counterpart |
 |---|---|---|
-| ability | A policy method deciding one operation, such as `OrderPolicy::ship` | policy method |
-| action | A typed operation with authorization, input and a result; `Action<R>` runs on one record | `Action` |
-| action group | An `ActionGroup` menu containing several actions behind one trigger | `ActionGroup` |
-| activity log | Stored entries recording the actor, record, operation and time, displayed in timelines and an Activity page | none; a plugin |
-| asset module | A built JavaScript entry loaded through `AssetModule` to register application components | registered `Js` asset |
-| assistant | The panel's AI conversation interface, using your provider and the signed-in user's access | none |
-| boot check | The checks that reject inconsistent panel declarations when the application starts | none |
-| bulk action | An operation on selected records, handled individually by `BulkAction` or together by `BulkCollectionAction` | `BulkAction` |
-| callback | A closure that the server alone runs, which a setter ending in `_with` takes, such as `label_with` | closure argument |
-| catalog | Messages identified by keys, supplied by Halogen's English JSON or an application enum deriving `Catalog` | translation files |
-| cluster | A group of resources and pages sharing a navigation item, route prefix and sub-navigation | cluster |
-| column | A displayed table value, declared by a builder such as `TextColumn` | column |
-| column kind | A trait, such as `Boolean`, constraining builders to compatible value types | none |
-| command palette | The searchable dialog for pages, actions, recent records and global search | none |
-| conformance suite | The `@halogenhq/conformance` tests of a renderer's built-in components and custom-element support | none |
-| contract | The JSON Schema files that describe the schema and everything else a renderer receives | none |
-| custom element | A standard web component hosted through the same property and event contract by every renderer | none |
-| custom page | A page rendered by an application component receiving typed Rust props | custom page with a view |
-| dashboard | A widget page at the panel root or a separate slug | dashboard |
-| database notification | A stored notification displayed through the panel bell | database notification |
-| discussion | A record or page's message threads, including replies and mentions | none |
-| doctor | The `halogen:doctor` command for inspecting database structure and deployment configuration | none |
-| editable column | A cell control that saves through the matching resource form field and its rules | editable column |
-| entry | A read-only value component used in an infolist or form | entry |
-| expression | An `Expression` over a form's values that the browser and the server both evaluate, which a setter ending in `_when` takes, such as `visible_when` | closure given to `visible()` |
-| field | An input bound to a typed model column or input-struct member | field |
-| filter | A table control that restricts the matching records | filter |
-| form action | A server operation on unsaved form state, triggered by a field or layout component | action on a schema component |
-| global search | An authorized search across panel resources, displayed in the command palette | global search |
-| infolist | The read-only entries and layout declared for a resource View page | infolist |
-| layout component | A component such as `Section`, `Grid` or `Tabs` that arranges fields or entries | schema component (layout) |
-| live field | A resource form field whose changes invoke an `after_state_updated` server hook | `live()` field |
-| MCP server | The Model Context Protocol endpoint exposing authorized resource operations to AI clients | none |
-| model | An application data type declared with Laravel for Rust's `#[model]` | Eloquent model |
-| nested resource | A resource routed and scoped beneath a parent record | nested resource |
-| operation | What a form does with its record, `Operation::Create`, `Edit` or `View`, which a setter ending in `_on` takes | operation |
-| page component | An Inertia component name identifying the page a renderer draws | Livewire page component |
-| panel | An application area with its own path, access rule, renderer, resources and pages | panel |
-| panel ID | A `PanelId` type distinguishing panels, such as `Admin` or `Wholesale` | panel ID string |
-| panel user | A user of the panel, regardless of their role | user |
-| personal access token | A user-issued credential restricted by scopes, resources and lifetime | none |
-| plugin | A `Plugin` implementation registering panel features and their configuration or assets | plugin |
-| policy | An authorization type whose ability methods decide access to operations and records | policy |
-| projection | The selection of record attributes sent for the components a page displays | none |
-| query scope | The resource's `query` restriction applied to record reads and writes | `getEloquentQuery()` |
-| record | One stored row or resource item, such as order 10263 | record |
-| record page | An additional page for one record, listed in its sub-navigation | custom record page |
-| record store | A `RecordStore` implementation supplying resource records outside the model-table write path | none |
-| relation manager | A table and operations for records related to the current record | relation manager |
-| relation page | A relation manager displayed alone in the record's sub-navigation | `ManageRelatedRecords` page |
-| render hook | A named layout position where an application component can render | render hook |
-| renderer | A frontend implementation that draws the schema, selected with `.renderer::<R>()` | none; Livewire draws the panel |
-| resource | The declaration of list, form and record pages over a model or record store | resource |
-| resource action | An operation on the resource without an individual record | header action |
-| saved view | A named combination of list-query state and column layout | none; a plugin |
-| schema | The versioned JSON contract produced by builders and consumed by renderers | none; Livewire state |
-| schema page | A page whose fields, entries, tables or widgets are composed through Rust builders | custom page with a schema |
-| scope | An AI credential's operation category: `read`, `write`, `delete` or `actions` | none |
-| simple resource | A resource using create and edit modals on its list | simple resource |
-| smoke test | An `assert_resource_smoke` check of resource pages and writes for allowed and denied users | none |
-| soft delete | A reversible deletion that moves a record to the trash | soft delete |
-| stale save | A submission based on a record version changed by another write | none |
-| state | What a field holds in the browser and submits as JSON: its value, encoded | state |
-| sub-navigation | Navigation among the pages of a record or cluster | sub-navigation |
-| table source | A `TableSource` implementation providing rows and query behavior independently of a resource | custom table records |
-| tenant | The store, team or account within which a user accesses the panel | tenant |
-| tenant ownership | The direct key or parent relationship assigning records to a tenant | tenant ownership relationship |
-| theme | An application stylesheet compiled with Tailwind from the renderer's stylesheet | theme |
-| toast | A transient notification displayed at the window edge | notification |
-| undo | An action that reverses a completed operation through its toast | none |
-| value | The typed Rust value of a column or an input member, which a field's state decodes to | state |
-| widget | A stats, chart, table or custom block displayed on a dashboard or resource page | widget |
-| write event | A panel event reporting a record create, update, delete or successful action run | none; model events |
+| Ability | A policy decision for one operation | Policy method |
+| Action | An authorized operation with input and a result | Action |
+| Action group | Several action triggers behind one menu | ActionGroup |
+| Activity log | Stored actor, record, operation and change history | Plugin |
+| Asset module | JavaScript entry registering application components | Registered JavaScript asset |
+| Assistant | The panel's conversational client of authorized tools | No core equivalent |
+| Boot check | Declaration checks run before serving requests | No direct equivalent |
+| Bulk action | An operation on selected records with per-record authorization | BulkAction |
+| Callback | Server code evaluated for a declaration or lifecycle moment | Closure |
+| Catalog | Flat message keys and localized strings | Translation files |
+| Cluster | Resources and pages sharing navigation and a URL prefix | Cluster |
+| Column | A table value and its presentation | Column |
+| Command palette | Searchable navigation, actions, recent records and global search | No direct equivalent |
+| Conformance suite | Shared data and checks for backend or renderer behavior | No direct equivalent |
+| Contract | JSON Schema definitions of everything crossing the wire | No direct equivalent |
+| Custom component | Application drawing for a field, column, entry, widget or hook | Custom view |
+| Custom element | Standard web component hosted through properties and events | No direct equivalent |
+| Custom page | Page whose content is drawn by an application component | Custom page with a view |
+| Dashboard | Page of widgets and optional filters | Dashboard |
+| Database notification | Stored message reachable through the notification bell | Database notification |
+| Discussion | Record or page message threads with replies and mentions | No direct equivalent |
+| Editable column | Table control saving through resource checks | Editable column |
+| Entry | Read-only value in an infolist or form | Entry |
+| Expression | JSON condition evaluated in browser and server | Conditional closure |
+| Field | Input bound to a model column or input member | Field |
+| Filter | Table control restricting matching records | Filter |
+| Form action | Operation on unsaved form state | Schema action |
+| Global search | Authorized search across panel resources | Global search |
+| Infolist | Read-only entries and layout for a View page | Infolist |
+| Layout component | Section, Grid, Tabs or another arrangement of content | Layout schema component |
+| Live field | Field whose change or blur requests server state | Live field |
+| MCP server | Scoped resource-tools endpoint for external clients | No core equivalent |
+| Model | Application data type behind stored records | Eloquent model |
+| Nested resource | Resource routed and scoped beneath a parent record | Nested resource |
+| Operation | Create, Edit or View context for a form | Operation |
+| Page component | Inertia name selecting a renderer page | Page component |
+| Panel | Application area with path, access rule, resources and pages | Panel |
+| Panel user | Person using a panel, regardless of role | User |
+| Plugin | Package contributing configured features and assets | Plugin |
+| Policy | Rules deciding access to records and operations | Policy |
+| Projection | Record attributes selected for a page and viewer | No direct equivalent |
+| Query scope | Resource restriction applied to reads and writes | Resource query scope |
+| Record | One stored row or item managed by a resource | Record |
+| Record page | Additional page for one record | Custom record page |
+| Record store | Resource data source outside model-table writes | No direct equivalent |
+| Relation manager | Table and operations over a record's related records | Relation manager |
+| Relation page | Relation manager displayed on its own record page | ManageRelatedRecords |
+| Render hook | Named layout place for application content | Render hook |
+| Renderer | Frontend drawing the schema and hosting extensions | No separate equivalent |
+| Resource | List, form and record workflows over a model or store | Resource |
+| Resource action | Operation on no individual record | Header action |
+| Saved view | Named list query and column layout | Plugin |
+| Schema | Versioned component JSON emitted by declarations | No direct equivalent |
+| Schema page | Page composed through server builders | Page with a schema |
+| Scope | Credential operation category or narrowed resource grant | No direct equivalent |
+| Simple resource | Resource creating and editing in list modals | Simple resource |
+| Soft delete | Reversible removal into trash | Soft delete |
+| Stale save | Write based on a version overtaken by another write | No direct equivalent |
+| State | Encoded value held and submitted by a field | State |
+| Sub-navigation | Pages of a record or cluster | Sub-navigation |
+| Table source | Query and row provider independent of a resource | Custom table records |
+| Tenant | Store, team or account enclosing panel access | Tenant |
+| Theme | Application stylesheet built from the renderer's stylesheet | Theme |
+| Toast | Transient notification at a window edge | Notification |
+| Undo | Authorized reversal of a completed operation | No direct equivalent |
+| Value | Decoded application value of a field's state | State |
+| Widget | Stats, chart, table or custom dashboard block | Widget |
+| Write event | Successful record write or action event | Model or application event |
 
-A builder's setter is named by what it takes: a fixed value, an `operation` (`_on`), an `expression` (`_when`), a `callback` (`_with`), a policy `ability` (`_for`) or a container size (`_from`), and `without_` turns off what is on by default. [Core concepts](../rust/concepts/index.md) explains how these parts fit together. [Filament to Halogen](../rust/reference/filament-map.md) maps API names, and [Halogen for Filament developers](../rust/getting-started/coming-from-filament.md) introduces the design differences.
+## Declarations and conditions
+
+A fixed setting carries a value. An operation setting applies to Create, Edit or View. An expression runs on both sides; a callback runs only on the server; an ability is a policy check. Their setter spellings follow each edition's grammar. Calling all of them callbacks obscures where they run and what they can read.
+
+## Shared boundaries
+
+A renderer is distinct from a theme. A theme styles the renderer; an asset module registers code it can load. A custom element is one kind of component implementation, while a custom page identifies the whole page content. Record attributes retain their column names even though schema properties use camelCase.
+
+## See also
+
+- Explanation: [How Halogen fits together](../rust/concepts/index.md)
+- Reference: [Schema identifiers](schema.md)
+- Reference: [Filament name map](../rust/reference/filament-map.md)

@@ -1,105 +1,81 @@
 ---
-title: Keyboard shortcuts
-description: Navigation, form, table and action shortcuts, including binding restrictions and user preferences.
+title: "Keyboard shortcuts"
+description: Panel, form, table and reordering keys, shortcut contexts and the preference controlling character shortcuts.
 type: reference
 related:
   - panels/command-palette
   - actions/key-bindings
-  - forms/field-basics
-  - tables/layout
+  - shared/accessibility
 ---
 
-The panel provides keyboard shortcuts for navigation, forms, tables and actions, displayed in the user's platform notation.
+Keyboard shortcuts invoke the same authorized controls as pointer interactions. Hints use the user's platform notation: `mod` means `Cmd` on Apple devices and `Ctrl` elsewhere.
 
-`mod` means `Cmd` on Apple devices and `Ctrl` elsewhere. Visual hints show symbols such as `⌘K` on a Mac; screen readers receive the full key names.
+## Panel keys
 
-## On every page
-
-| Keys | Does |
+| Keys | Result |
 |---|---|
-| `⌘K`, `Ctrl+K` | Opens the [command palette](../rust/panels/command-palette.md): its pages, the page's actions that have key bindings, **Create** where the user may create, the records the user opened last, and the global search. `Panel::global_search_key_bindings` sets other keys. |
-| `?` | Opens the keyboard shortcut sheet, which lists the shortcuts that can run at that moment |
-| `⌘B`, `Ctrl+B` | Collapses or expands the sidebar |
-| `Tab` on a page's first stop | Reaches the **Skip to content** link, which moves the focus past the navigation |
+| `Cmd+K` / `Ctrl+K` | Opens the command palette |
+| `?` | Opens the available-shortcuts sheet |
+| `Cmd+B` / `Ctrl+B` | Toggles the sidebar |
+| First `Tab` | Reaches **Skip to content** |
 
-## On a form
+The palette lists permitted pages and actions, recent records and global search. A panel can configure its palette bindings. The shortcut sheet lists controls available in the present context rather than promising actions the user can't run.
 
-| Keys | Does |
-|---|---|
-| `⌘S`, `Ctrl+S` | Saves the form on a resource's create and edit pages, as **Save** does |
-| `Enter` in a date input | Reads the date typed in the user's language, or as an ISO date |
-| `↑`, `↓` in a time input | Steps the part of the time that has the focus |
-| `←`, `→`, `↑`, `↓` on a slider | Moves the thumb a step |
-| `Page Up`, `Page Down` on a slider | Moves the thumb ten steps |
-| `Home`, `End` on a slider | Moves the thumb to the lowest or highest value |
+## Forms and controls
 
-## On an item's handle
-
-Use an item's handle to reorder a [repeater](../rust/forms/repeater.md), [builder](../rust/forms/builder.md), list `FileUpload` or reorderable `TagsInput`:
-
-| Keys | Does |
-|---|---|
-| `Space`, `Enter` | Picks the item up, or drops it |
-| `↑`, `↓`, `←`, `→` | Moves the picked item |
-| `Home`, `End` | Takes it to the start or the end |
-| `Escape` | Puts it back where it was |
-
-The control announces position changes, including pickup, movement, drop and cancellation.
-
-## In a table's rows
-
-Rows share a tab stop at the last focused row. Links and buttons inside each row retain their own stops.
-
-| Keys | Does |
-|---|---|
-| `↑`, `↓` | Moves to the previous or the next row |
-| `Home`, `End` | Moves to the first or the last row |
-| `Enter` | Opens the row's record, as a click does |
-| `Space` | Selects the row, or clears its selection |
-| `x` | Selects the row, or clears it, from anywhere inside it, its buttons included. Fields and open popups keep their own keys. |
-
-Arrow keys also move between rows while a button inside one has focus. Inputs and open popups retain their keys. An action binding such as `alt+shift+s` runs `MarkAsShipped` on the focused order when that row offers the action.
-
-## The shortcut sheet
-
-Press `?` to list shortcuts available in the current context:
-
-| Section | Lists |
-|---|---|
-| Panel | The command palette's keys and the sheet's own |
-| This page | The page's header actions that have key bindings, and `⌘S` on a create or edit page. With a row focused, that row's actions too, marked as the row's. |
-| Rows of the table | The row keys above, on a page with a table |
-
-The **Single-key shortcuts** switch disables character shortcuts such as `?` and `a`. The palette's **Help** item opens the sheet while these are disabled. Bindings with modifiers remain available, including an action's combination binding when its single-key binding is disabled. Row-navigation keys remain active within focused rows. The browser retains this preference across logins.
-
-## Keys for your actions
-
-Bind [actions](../rust/actions/key-bindings.md) with `KeyBinding`:
-
-| Builder | Means | Written |
+| Context | Keys | Result |
 |---|---|---|
-| `KeyBinding::new(Key::A)` | The key alone, a single-key shortcut | `a` |
-| `KeyBinding::primary(Key::P)` | With `⌘` or `Ctrl` | `mod+p` |
-| `.alt()` | With `Alt`, `⌥` on a Mac | `alt+…` |
-| `.shift()` | With `Shift` | `shift+…`; `shift+/` is written `?` |
+| Resource Create or Edit | `Cmd+S` / `Ctrl+S` | Saves when saving is available |
+| Date input | `Enter` | Parses entered localized or ISO date text |
+| Time input | Up / Down | Steps the focused time part |
+| Slider | Arrow keys | Moves one step |
+| Slider | Page Up / Page Down | Moves ten steps |
+| Slider | Home / End | Moves to a bound |
 
-`Key` supports letters `A`–`Z`, digits `Digit0`–`Digit9`, `Enter`, `Backspace`, `Delete`, `Comma`, `Period` and `Slash`. `Display` writes modifiers in `mod`, `alt`, `shift` order, followed by the key; `FromStr` reads the same form. For example, `mod+shift+p` combines the primary modifier, Shift and P.
+A locked form offers neither Save nor its shortcut. Inputs, editors and open popups retain the keys they handle. Page shortcuts pause while a dialog is active.
 
-Letters and digits match physical keys, including on other alphabets' keyboards. `?` matches the character produced by the user's layout. Comma, period and slash also match characters, which restricts modifier combinations.
+## Reordering
 
-Single-key shortcuts wait while a field has focus. Combinations with `Cmd`, `Ctrl` or `Alt` can run in fields. Dialogs suspend page shortcuts, and a control that handles a key retains it.
+Focus the handle of a repeater item, builder block, list upload or reorderable tag.
 
-## What the boot refuses
-
-[Boot checks and errors](../rust/reference/boot-errors.md) quotes the [binding diagnostics](../rust/reference/boot-errors.md#actions-and-key-bindings). The check rejects:
-
-| Binding | Reason |
+| Keys | Result |
 |---|---|
-| Two actions sharing a page binding | One key must identify one action. A list combines header and row actions; other resource pages check their header actions. |
-| `mod+k` or `?` | Reserved for the palette and shortcut sheet |
-| `mod+s` on create or edit | Reserved for saving the form |
-| `Enter` without `mod` or `alt` | Also activates the focused button |
-| Comma, period or slash with Alt; comma or period with Shift | The modified character cannot be matched reliably |
-| Any bulk-action binding | Bulk actions require a selection |
+| Space / Enter | Picks up or drops the item |
+| Arrow keys | Moves the picked item |
+| Home / End | Moves to the start or end |
+| Escape | Cancels and restores its position |
 
-[Bind keys to actions](../rust/actions/key-bindings.md) covers declarations. [Command palette and keyboard shortcuts](../rust/panels/command-palette.md), [Accessibility](../rust/forms/field-basics.md) and [Table layout](../rust/tables/layout.md) cover the controls these keys operate.
+The control announces pickup, movement, drop and cancellation. Dragging has this keyboard alternative and must not be the only way to reorder.
+
+## Table rows
+
+Rows share a tab stop at the last focused row. Links and buttons retain their own tab stops.
+
+| Keys | Result |
+|---|---|
+| Up / Down | Previous or next row |
+| Home / End | First or last row |
+| Enter | Opens the record |
+| Space | Toggles selection |
+| `x` | Toggles the row selection, including when a row button has focus |
+
+Fields and open popups keep their own keys. Row action bindings operate on the focused row when that row offers the action. Selection remains subject to per-record bulk-action permissions.
+
+## User preferences
+
+**Single-key shortcuts** disables character bindings such as `?` and `a`. The palette's **Help** entry still opens the sheet. Modifier combinations and focused row-navigation keys remain available. The browser retains the preference across logins.
+
+Character shortcuts pause while typing in a field. Bindings using primary or Alt modifiers can run in fields when another control hasn't handled the key.
+
+## Declared action bindings
+
+Wire bindings use `mod`, `alt`, `shift`, then the key, for example `mod+shift+p`. Letters and digits match physical keys; punctuation and `?` match characters.
+
+Boot checks reject duplicate page bindings, reserved palette and help bindings, a Create/Edit save binding, unmodified Enter, unreliable punctuation combinations and bulk-action bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and diagnostics. A browser implementation must not turn a refused or hidden action into an active shortcut.
+
+## See also
+
+- How-to: [Configure the palette](../rust/panels/command-palette.md)
+- How-to: [Bind action keys](../rust/actions/key-bindings.md)
+- Explanation: [Accessibility responsibilities](accessibility.md)
+- Testing: [Frontend conformance](frontend-conformance.md)
