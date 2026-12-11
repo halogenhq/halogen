@@ -318,6 +318,20 @@ type HostPageProps struct {
 	HeaderActions []ActionItem `json:"headerActions"`
 }
 
+// MultiFactorAuthenticationProviderState is a provider of the host's or a plugin's own, such as
+// codes by text message, as the user has it.
+type MultiFactorAuthenticationProviderState struct {
+	// Actions is the actions that the user may run on the provider, such as setting it up or turning
+	// it off, which `POST {panel}/multi-factor-authentication/{id}/actions/{action}` runs.
+	Actions []Action `json:"actions,omitzero"`
+	// ID is the provider's ID among the panel's providers, which its actions' URLs name.
+	ID string `json:"id"`
+	// IsEnabled is whether the user turned the provider on.
+	IsEnabled bool `json:"isEnabled"`
+	// Label is the provider's name, as the choice between providers shows it.
+	Label string `json:"label"`
+}
+
 // MultiFactorAuthenticationState is the user's multi-factor authentication, by provider, which the
 // profile's section and the set-up page show and change. A provider that the panel doesn't offer is
 // left out.
@@ -330,6 +344,9 @@ type MultiFactorAuthenticationState struct {
 	IsRequired bool `json:"isRequired"`
 	// Passkeys is the user's passkeys.
 	Passkeys []RegisteredPasskey `json:"passkeys,omitzero"`
+	// Providers is the host's and the plugins' own providers, in the panel's order, each with the
+	// actions that manage it for the user.
+	Providers []MultiFactorAuthenticationProviderState `json:"providers,omitzero"`
 }
 
 // MultiFactorChallengeInput is what the user answers a provider's challenge with.
