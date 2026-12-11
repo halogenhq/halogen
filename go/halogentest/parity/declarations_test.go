@@ -39,6 +39,7 @@ type post struct {
 	Title       string            `json:"title"`
 	Slug        string            `json:"slug"`
 	Excerpt     *string           `json:"excerpt"`
+	Content     *string           `json:"content"`
 	Status      string            `json:"status"`
 	Published   bool              `json:"published"`
 	Featured    bool              `json:"featured"`
