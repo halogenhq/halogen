@@ -144,7 +144,7 @@ type Props = {
     empty: ReactNode;
     /** The summaries of the columns that summarize their values, which the table's footer shows. */
     summaries?: TableSummaries | null;
-    // `{panel}/{resource}`, where the rows send their order while they move.
+    /** While the user reorders the rows: `{panel}/{resource}`, where the rows send their order as they move. */
     reordering?: { base: string };
 };
 
@@ -384,14 +384,16 @@ export function DataTableGrid({
                     ))}
                 </TableHeader>
                 {reordering ? (
-                    <DataTableReorder
-                        resource={resource}
-                        base={reordering.base}
-                        rows={table.getRowModel().rows}
-                        cells={(row) => rowCells(row, rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0))}
-                        instructions={instructions}
-                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                    />
+                    <RowsContext value={rowsContext}>
+                        <DataTableReorder
+                            resource={resource}
+                            base={reordering.base}
+                            rows={table.getRowModel().rows}
+                            cells={(row) => rowCells(row, rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0))}
+                            instructions={instructions}
+                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        />
+                    </RowsContext>
                 ) : (
                     // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
                     <RecordRows

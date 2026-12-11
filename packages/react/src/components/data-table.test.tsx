@@ -1184,3 +1184,47 @@ describe('editable cells', () => {
         expect(patch.mock.calls[0]![2]).not.toHaveProperty('preserveUrl');
     });
 });
+
+describe('a reorderable table', () => {
+    const reorderable = { reorderable: true, withoutPagination: true } as Partial<Resource['table']>;
+
+    it('moves its rows by their handles while the user reorders them, with what a row does on a click set aside', () => {
+        const table = renderTable(undefined, reorderable);
+        expect(within(table).queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
+
+        expect(screen.getByRole('button', { name: t('table.reorder.disable') })).toBeTruthy();
+        expect(within(table).getByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+        expect(within(table).queryAllByRole('checkbox')).toEqual([]);
+        expect(within(table).queryByRole('link')).toBeNull();
+        expect(within(table).queryByRole('button', { name: 'Edit' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: t('table.reorder.disable') }));
+        expect(within(table).queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+        expect(within(table).getAllByRole('checkbox').length).toBeGreaterThan(0);
+    });
+
+    it('stops reordering once a search leaves records out, and offers it again once the list shows them all', () => {
+        const props: Omit<ComponentProps<typeof DataTable>, 'query'> = {
+            resource: resource(undefined, reorderable),
+            records,
+            can: { '1': ['view', 'update'], '2': ['view', 'update'] },
+        };
+        const { rerender } = render(<DataTable {...props} query={query} />);
+        fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
+        expect(screen.getByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+
+        rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
+        expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe('true');
+
+        rerender(<DataTable {...props} query={query} />);
+        expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('offers no reordering to a user whom the policy denies it', () => {
+        renderTable(undefined, { withoutPagination: true });
+        expect(screen.queryByRole('button', { name: t('table.reorder.enable') })).toBeNull();
+    });
+});
