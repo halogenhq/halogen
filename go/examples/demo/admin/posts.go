@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -25,22 +26,25 @@ import (
 )
 
 // Posts is each title's articles, from pitch to publication: a list that
-// searches them by headline, sorts them, by stage and then the newest
-// published until the editor sorts it otherwise, and filters them by stage
-// and by whether they are published, and the form that writes them, its
-// content in a wide column beside an aside of when and to whom readers see
-// it and what search engines read, with its sections a click away. A new
+// searches them by headline and author, sorts them, by stage and then the
+// newest published until the editor sorts it otherwise, filters them by
+// stage, author, section, reading time, comments and whether they are
+// published or the user's own, and opens on the editors' review queue or the
+// scheduled posts, each tab with its count; and the form that writes them,
+// its content in a wide column beside an aside of when and to whom readers
+// see it and what search engines read, with its sections a click away. A new
 // post's author is the staff member who creates it, which the edit page
-// shows; an editor files a post under a section and its subsection, which
-// a contributor sees but can't change, and tags it among the tags that a
-// contributor can't list; a post needs its teaser before it's ready; only
-// an editor publishes a contributor's post, only an editor pins one to the
-// home page, only an admin sees what the magazine pays for it, and the
-// canonical URL that an import sets stays as it is. Writers reach their own
-// posts alone, and an editor and a writer who co-edit a post never
-// overwrite each other's save, which each counts in lock_version. Two posts
-// of a title never share an address: a save that would give a post another
-// one's slug writes nothing, its tags included.
+// shows; an editor files a post under a section and its subsection, which a
+// contributor sees but can't change, and tags it among the tags that a
+// contributor can't list; a post needs its teaser before it's ready; only an
+// editor publishes a contributor's post, only an editor pins one to the home
+// page, only an admin sees what the magazine pays for it, and the canonical
+// URL that an import sets stays as it is. Writers reach their own posts
+// alone, and an editor and a writer who co-edit a post never overwrite each
+// other's save, which each counts in lock_version. A post published without
+// a date goes out at once. Two posts of a title never share an address: a
+// save that would give a post another one's slug writes nothing, its tags
+// included.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	return halogen.NewResource[models.Post, models.User]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
@@ -51,6 +55,15 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			return query
 		}).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
+		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {
+			publishNow(data)
+			return nil
+		}).
+		MutateBeforeSave(func(_ context.Context, data *halogen.FormData[models.Post], _ *models.Post) error {
+			publishNow(data)
+			return nil
+		}).
 		// The model's hooks derive the slug from the title as they write, so
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
@@ -164,11 +177,38 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.Title).Sortable().Searchable(),
 				table.NewTextColumn(&p.Slug),
 				table.NewTextColumn(&p.Stage),
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable(),
+				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
 				table.NewTextColumn(&p.PublishedAt).Sortable(),
+				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
 				table.NewSelectFilter(&p.Stage).Options(stages()...).Multiple().Placeholder("Any stage"),
+				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author"),
+				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
+					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
+				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
+				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
+				table.NewQueryFilter("reading_time").Label("Reading time").
+					Schema(func(i *ReadingTime) *form.Form {
+						return form.New(
+							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min"),
+							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min"),
+						).Columns(2)
+					}).
+					QueryWithFunc(readingTime).
+					IndicatorsFunc(readingTimeChips),
+			).Tabs(
+				table.NewTab("all"),
+				// The editors' queue: posts in review that no editor took on
+				// yet.
+				table.NewTab("needs_review").Label("Needs review").Icon("scan-eye").
+					Filter(&p.Stage, models.StageInReview).
+					Constraint(&p.ReviewerID, table.IsNull()).
+					BadgeCount().
+					BadgeColor(schema.ColorWarning),
+				table.NewTab("scheduled").Icon("clock").QueryFunc(scheduled).BadgeCount(),
 			).DefaultSortBy(
 				table.NewSort(&p.Stage, table.SortDirectionAsc),
 				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
@@ -185,6 +225,74 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
 		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction())
+}
+
+// publishNow dates a post that a write publishes without a date to now, so
+// that it goes out at once.
+func publishNow(data *halogen.FormData[models.Post]) {
+	post := data.Record()
+	published, _ := data.Get(&post.Published)
+	at, dated := data.Get(&post.PublishedAt)
+	if published && dated && at == nil {
+		data.Set(&post.PublishedAt, new(time.Now()))
+	}
+}
+
+// mine keeps the posts that user writes, the "My posts" toggle.
+func mine(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+	return query.WhereEq("user_id", user.ID)
+}
+
+// hasComments keeps the posts that readers answered, or with false the ones
+// still waiting for a first comment, without the comments in the trash.
+func hasComments(query *model.Builder[models.Post], _ *models.User, answered bool) *model.Builder[models.Post] {
+	kept := func(comments *model.Builder[models.Comment]) *model.Builder[models.Comment] {
+		return comments.WhereNull("deleted_at")
+	}
+	if answered {
+		return query.WhereHas("comments", kept)
+	}
+
+	return query.WhereDoesntHave("comments", kept)
+}
+
+// ReadingTime is the reading time filter's input: the posts that read in
+// at least Min and at most Max minutes.
+type ReadingTime struct {
+	Min *int32 `json:"min"`
+	Max *int32 `json:"max"`
+}
+
+// readingTime keeps the posts that read within input's minutes.
+func readingTime(query *model.Builder[models.Post], _ *models.User, input *ReadingTime) *model.Builder[models.Post] {
+	if input.Min != nil {
+		query = query.WhereGe("reading_time", *input.Min)
+	}
+	if input.Max != nil {
+		query = query.WhereLe("reading_time", *input.Max)
+	}
+
+	return query
+}
+
+// readingTimeChips says what the reading time filter keeps, a chip for each
+// bound that clears it alone.
+func readingTimeChips(input *ReadingTime) []*table.Indicator {
+	var chips []*table.Indicator
+	if input.Min != nil {
+		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min))
+	}
+	if input.Max != nil {
+		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or less", *input.Max)).Removing(&input.Max))
+	}
+
+	return chips
+}
+
+// scheduled keeps the posts whose publication waits for a time still to
+// come, the "Scheduled" tab.
+func scheduled(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+	return query.WhereGt("published_at", time.Now())
 }
 
 // PublishInput is when readers see a post that Publish publishes.
@@ -223,12 +331,14 @@ func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Po
 }
 
 // Handle publishes post, with a toast that stays until the user closes it.
+// The publish counts as a save, so an edit form opened before it is stale.
 func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, input PublishInput) (*action.Result, error) {
 	publishedAt := date.Now(ctx).UTC()
 	if input.PublishedAt != nil {
 		publishedAt = *input.PublishedAt
 	}
-	if err := model.Update(ctx, post, db.Values{"stage": models.StageReady, "published": true, "published_at": publishedAt}); err != nil {
+	values := db.Values{"stage": models.StageReady, "published": true, "published_at": publishedAt, "lock_version": nextVersion}
+	if err := model.Update(ctx, post, values); err != nil {
 		return nil, err
 	}
 
@@ -258,14 +368,18 @@ func (PublishSelected) Authorize(ctx context.Context, user *models.User, post *m
 	return policies.PublishPost(post)(ctx, user)
 }
 
-// Handle publishes post, once its review made it ready.
+// Handle publishes post, once its review made it ready, as a save.
 func (PublishSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
 	if post.Stage != models.StageReady {
 		return action.Skip("not ready")
 	}
 
-	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC()})
+	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC(), "lock_version": nextVersion})
 }
+
+// nextVersion counts a write of a post that no form saves in its
+// lock_version, in the write's own statement.
+var nextVersion = db.Raw("lock_version + 1")
 
 // PublishNow turns a post's Published switch on and dates it now, from the
 // header of its Publishing section, so that a writer done with a post

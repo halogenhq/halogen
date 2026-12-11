@@ -3,8 +3,6 @@
     "missing": [
         { "case": "imports/example", "phase": "P70" },
         { "case": "imports/import", "phase": "P70" },
-        { "case": "lists/query-filters", "phase": "P70" },
-        { "case": "lists/tab-counts", "phase": "P70" },
         { "case": "uploads/cover", "phase": "P70" }
     ]
 }

@@ -170,6 +170,10 @@ type Post struct {
 	Subcategory *Category    `json:"subcategory,omitzero" model:"belongs_to,foreign_key=subcategory_id"`
 	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
 	Tags        []Tag        `json:"tags,omitzero" model:"belongs_to_many"`
+
+	// CommentsCount is how many comments the post has, which the posts list
+	// loads.
+	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
 }
 
 // Creating keeps the new post's slug to its title, and lets only an editor
