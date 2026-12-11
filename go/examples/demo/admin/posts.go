@@ -42,12 +42,17 @@ import (
 // URL that an import sets stays as it is. Writers reach their own posts
 // alone, and an editor and a writer who co-edit a post never overwrite each
 // other's save, which each counts in lock_version. A post published without
-// a date goes out at once. Two posts of a title never share an address: a
-// save that would give a post another one's slug writes nothing, its tags
+// a date goes out at once, and a save of a live post tells whoever saved it
+// that readers see it at once. Two posts of a title never share an address:
+// a save that would give a post another one's slug writes nothing, its tags
 // included.
 func Posts() *halogen.Resource[models.Post, models.User] {
-	return halogen.NewResource[models.Post, models.User]().
+	posts := halogen.NewResource[models.Post, models.User]()
+
+	return posts.
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		// The list's many columns and the form's two use the whole window.
+		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 			if user.Role.IsWriter() {
 				return query.Where("user_id", "=", user.ID)
@@ -68,6 +73,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
+		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
+			return savedPost(ctx, posts, post), nil
+		}).
 		Policy(halogen.Policy[models.Post, models.User]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
@@ -225,6 +233,21 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
 		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction())
+}
+
+// savedPost returns the toast of a post's save, which tells whoever saved a
+// live post that readers see it at once, with a link to its View page.
+func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], post *models.Post) *halogen.Notification {
+	body := post.Title
+	if post.Published {
+		body = post.Title + " is live: readers see this version now."
+	}
+	toast := halogen.NewNotification("Post saved").Body(body)
+	if view, err := posts.ViewURL(ctx, post); err == nil {
+		toast.Actions(halogen.NewNotificationAction("View").URL(view))
+	}
+
+	return toast
 }
 
 // publishNow dates a post that a write publishes without a date to now, so
