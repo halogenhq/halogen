@@ -89,6 +89,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	ownerField   *bind.Field
 	versionField *bind.Field
 	updatedAt    *bind.Field
+	actions      resourceActions
 }
 
 // NewResource returns the resource of the model M for the users of type U.
@@ -352,6 +353,7 @@ func (r *Resource[M, U]) boot() []error {
 		Table:              table.Schema,
 	}
 	r.indexColumns = indexColumns(r.routeKey, table.Schema)
+	problems = append(problems, r.bootActions(probe, form)...)
 
 	return problems
 }
@@ -438,6 +440,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
+	r.declareActions(ctx, &declared)
 	declared.Form, err = bind.Defaults(ctx, r.inputs, access.Form(declared.Form))
 
 	return declared, err
@@ -576,22 +579,9 @@ func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
 // holds the same records each time, each with its route key, the table's
 // columns and the counts that they show alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	builder := r.scoped(req)
+	builder := r.matching(req, query)
 	if len(r.counts) > 0 {
 		builder = builder.WithCount(slices.Compact(slices.Sorted(maps.Values(r.counts)))...)
-	}
-	if query.Search != nil {
-		builder = bind.Search(req, builder, r.searchable, *query.Search)
-	}
-	for _, filter := range r.filters {
-		if value, ok := query.Filters[filter.Name]; ok {
-			builder = bind.Constrain(builder, filter.Constrain(value))
-		}
-	}
-	if value, ok := query.Filters[tabFilter]; ok {
-		if tab, ok := r.openTab(value.Value); ok {
-			builder = bind.Constrain(builder, tab.Constraints)
-		}
 	}
 	var sorted []string
 	descending := false
@@ -644,6 +634,27 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows}, err
+}
+
+// matching returns the resource's records that query's search, filters and
+// tab match, within its scope.
+func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) *model.Builder[M] {
+	builder := r.scoped(ctx)
+	if query.Search != nil {
+		builder = bind.Search(ctx, builder, r.searchable, *query.Search)
+	}
+	for _, filter := range r.filters {
+		if value, ok := query.Filters[filter.Name]; ok {
+			builder = bind.Constrain(builder, filter.Constrain(value))
+		}
+	}
+	if value, ok := query.Filters[tabFilter]; ok {
+		if tab, ok := r.openTab(value.Value); ok {
+			builder = bind.Constrain(builder, tab.Constraints)
+		}
+	}
+
+	return builder
 }
 
 // listed writes paginator, a page of items, into records, as the list's
