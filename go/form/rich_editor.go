@@ -1,0 +1,498 @@
+package form
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/richcontent"
+	"halogenhq.dev/halogen/schema"
+)
+
+// defaultRichToolbar is the toolbar of a rich editor that sets none, as
+// Filament's without its table.
+var defaultRichToolbar = [][]schema.RichEditorTool{
+	{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolUnderline, schema.RichEditorToolStrike, schema.RichEditorToolSubscript, schema.RichEditorToolSuperscript, schema.RichEditorToolLink},
+	{schema.RichEditorToolH2, schema.RichEditorToolH3},
+	{schema.RichEditorToolAlignStart, schema.RichEditorToolAlignCenter, schema.RichEditorToolAlignEnd},
+	{schema.RichEditorToolBlockquote, schema.RichEditorToolCodeBlock, schema.RichEditorToolBulletList, schema.RichEditorToolOrderedList},
+	{schema.RichEditorToolAttachFiles},
+	{schema.RichEditorToolUndo, schema.RichEditorToolRedo},
+}
+
+// attachedImageTypes are the images an editor attaches unless it says
+// otherwise, as Filament's.
+var attachedImageTypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
+
+// attachedImageMaxSize is the largest image an editor attaches unless it
+// says otherwise, in kilobytes.
+const attachedImageMaxSize = 12_288
+
+// RichEditorNode is a node that a floating toolbar shows beside, by TipTap's
+// name of the node the cursor is in.
+type RichEditorNode string
+
+// The values of RichEditorNode.
+const (
+	RichEditorNodeParagraph   RichEditorNode = "paragraph"
+	RichEditorNodeHeading     RichEditorNode = "heading"
+	RichEditorNodeLead        RichEditorNode = "lead"
+	RichEditorNodeBlockquote  RichEditorNode = "blockquote"
+	RichEditorNodeCodeBlock   RichEditorNode = "codeBlock"
+	RichEditorNodeBulletList  RichEditorNode = "bulletList"
+	RichEditorNodeOrderedList RichEditorNode = "orderedList"
+	RichEditorNodeImage       RichEditorNode = "image"
+	RichEditorNodeDetails     RichEditorNode = "details"
+	RichEditorNodeTable       RichEditorNode = "table"
+	RichEditorNodeGrid        RichEditorNode = "grid"
+)
+
+// ToolbarItem is a button of a rich editor's toolbar, a
+// [schema.RichEditorTool], or a dropdown of buttons, a [ToolbarButtonGroup].
+type ToolbarItem interface {
+	toolbarItem() schema.RichEditorToolbarItem
+}
+
+// ToolbarButtonGroup is a dropdown of a rich editor's toolbar, as
+// Filament's: its trigger shows the icon of its tool that is on where the
+// cursor is, or else its first tool's, unless Icon fixes one.
+type ToolbarButtonGroup struct {
+	group schema.ToolbarButtonGroup
+}
+
+// NewToolbarButtonGroup returns a dropdown named label, which holds tools:
+//
+//	form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3).TextualButtons()
+func NewToolbarButtonGroup(label string, tools ...schema.RichEditorTool) *ToolbarButtonGroup {
+	return &ToolbarButtonGroup{group: schema.ToolbarButtonGroup{Label: label, Tools: tools}}
+}
+
+// Icon fixes the trigger's icon, whatever tool is on.
+func (g *ToolbarButtonGroup) Icon(icon schema.Icon) *ToolbarButtonGroup {
+	g.group.Icon = icon
+
+	return g
+}
+
+// TextualButtons lists the dropdown's tools by their labels beside their
+// icons.
+func (g *ToolbarButtonGroup) TextualButtons() *ToolbarButtonGroup {
+	g.group.TextualButtons = new(true)
+
+	return g
+}
+
+func (g *ToolbarButtonGroup) toolbarItem() schema.RichEditorToolbarItem {
+	group := g.group
+
+	return schema.RichEditorToolbarItem{Group: &group}
+}
+
+// Tool is a button of a rich editor's toolbar among its dropdowns.
+type Tool schema.RichEditorTool
+
+func (t Tool) toolbarItem() schema.RichEditorToolbarItem {
+	return schema.RichEditorToolbarItem{Tool: schema.RichEditorTool(t)}
+}
+
+// RichEditor is a rich text editor, built on TipTap, for a text column,
+// which it writes HTML into, or a db.JSON[map[string]any] column, which it
+// writes TipTap's JSON document into.
+//
+// The server sanitizes the content of every save against an allow-list of
+// the elements, attributes and URL schemes that the editor writes, so the
+// stored content is safe whatever the browser sends: a script, an onerror
+// attribute or a javascript: link is dropped, and so are the custom blocks,
+// mentions and merge tags that the editor doesn't declare. An empty editor
+// writes null, or an empty text to a column that doesn't take null.
+type RichEditor struct {
+	field[*RichEditor]
+
+	toolbar         [][]schema.RichEditorToolbarItem
+	floating        map[string][]schema.RichEditorTool
+	textColors      []*richcontent.TextColor
+	ownColors       bool
+	withoutSticky   bool
+	minHeight       string
+	maxHeight       string
+	resizableImages bool
+	linkProtocols   []string
+	blocks          []richcontent.Block
+	mentions        *bind.Mentions
+	mergeTags       []schema.MergeTag
+	acceptedTypes   []string
+	maxSize         int
+	disk            string
+	directory       string
+	problems        []error
+}
+
+// NewRichEditor returns an editor of the column of field, a pointer to a
+// field of the probe that the resource's form function receives: a text
+// column for HTML, or a db.JSON[map[string]any] for TipTap's JSON document.
+// Its attachments are images of up to 12 MB:
+//
+//	form.NewRichEditor(&p.Content).ColumnSpanFull()
+func NewRichEditor[V any](field *V) *RichEditor {
+	e := &RichEditor{acceptedTypes: attachedImageTypes, maxSize: attachedImageMaxSize}
+	e.field = newField(e, field)
+	for _, group := range defaultRichToolbar {
+		var items []schema.RichEditorToolbarItem
+		for _, tool := range group {
+			items = append(items, schema.RichEditorToolbarItem{Tool: tool})
+		}
+		e.toolbar = append(e.toolbar, items)
+	}
+
+	return e
+}
+
+// ToolbarButtons sets the toolbar's buttons, in groups:
+//
+//	form.NewRichEditor(&p.Content).ToolbarButtons(
+//		[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic},
+//		[]schema.RichEditorTool{schema.RichEditorToolLink},
+//	)
+func (e *RichEditor) ToolbarButtons(groups ...[]schema.RichEditorTool) *RichEditor {
+	e.toolbar = nil
+	for _, group := range groups {
+		items := make([]schema.RichEditorToolbarItem, len(group))
+		for i, tool := range group {
+			items[i] = schema.RichEditorToolbarItem{Tool: tool}
+		}
+		e.toolbar = append(e.toolbar, items)
+	}
+
+	return e
+}
+
+// ToolbarItems sets the toolbar's buttons and dropdowns, in groups, a
+// button as a [Tool] and a dropdown as a [ToolbarButtonGroup]:
+//
+//	form.NewRichEditor(&p.Content).ToolbarItems(
+//		[]form.ToolbarItem{form.Tool(schema.RichEditorToolBold), form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3)},
+//	)
+func (e *RichEditor) ToolbarItems(groups ...[]ToolbarItem) *RichEditor {
+	e.toolbar = nil
+	for _, group := range groups {
+		items := make([]schema.RichEditorToolbarItem, len(group))
+		for i, item := range group {
+			items[i] = item.toolbarItem()
+		}
+		e.toolbar = append(e.toolbar, items)
+	}
+
+	return e
+}
+
+// WithoutToolbarButtons takes tools off the toolbar and out of its
+// dropdowns.
+func (e *RichEditor) WithoutToolbarButtons(tools ...schema.RichEditorTool) *RichEditor {
+	var toolbar [][]schema.RichEditorToolbarItem
+	for _, group := range e.toolbar {
+		var kept []schema.RichEditorToolbarItem
+		for _, item := range group {
+			if item.Group != nil {
+				dropdown := *item.Group
+				dropdown.Tools = slices.DeleteFunc(slices.Clone(dropdown.Tools), func(tool schema.RichEditorTool) bool { return slices.Contains(tools, tool) })
+				if len(dropdown.Tools) > 0 {
+					kept = append(kept, schema.RichEditorToolbarItem{Group: &dropdown})
+				}
+				continue
+			}
+			if !slices.Contains(tools, item.Tool) {
+				kept = append(kept, item)
+			}
+		}
+		if len(kept) > 0 {
+			toolbar = append(toolbar, kept)
+		}
+	}
+	e.toolbar = toolbar
+
+	return e
+}
+
+// FloatingToolbar shows tools beside the cursor while it is in a node of
+// kind node. Where nodes nest, as a table in a grid, the cursor's innermost
+// node's toolbar shows.
+func (e *RichEditor) FloatingToolbar(node RichEditorNode, tools ...schema.RichEditorTool) *RichEditor {
+	if e.floating == nil {
+		e.floating = map[string][]schema.RichEditorTool{}
+	}
+	e.floating[string(node)] = tools
+
+	return e
+}
+
+// TextColors sets the colors that the text color tool offers, in order, in
+// place of the defaults. The content keeps only these colors' names.
+func (e *RichEditor) TextColors(colors ...*richcontent.TextColor) *RichEditor {
+	e.textColors, e.ownColors = colors, true
+
+	return e
+}
+
+// WithoutStickyToolbar lets the toolbar scroll away with the content,
+// rather than stay at the top of the view while the editor is in it.
+func (e *RichEditor) WithoutStickyToolbar() *RichEditor {
+	e.withoutSticky = true
+
+	return e
+}
+
+// MinHeight sets the editor's least height, a CSS length such as "16rem",
+// which is 10rem unless set.
+func (e *RichEditor) MinHeight(height string) *RichEditor {
+	e.minHeight = height
+	e.problems = append(e.problems, checkLength(height))
+
+	return e
+}
+
+// MaxHeight sets the editor's greatest height, a CSS length such as
+// "40rem", past which its content scrolls.
+func (e *RichEditor) MaxHeight(height string) *RichEditor {
+	e.maxHeight = height
+	e.problems = append(e.problems, checkLength(height))
+
+	return e
+}
+
+// ResizableImages lets the user resize an image by its handles, which
+// stores its width and height.
+func (e *RichEditor) ResizableImages() *RichEditor {
+	e.resizableImages = true
+
+	return e
+}
+
+// LinkProtocols lets links take the URL schemes protocols beside http,
+// https, mailto and tel, as in LinkProtocols("ftp"). A scheme that runs
+// script or embeds content, such as javascript or data, fails the boot.
+func (e *RichEditor) LinkProtocols(protocols ...string) *RichEditor {
+	e.linkProtocols = protocols
+	for _, protocol := range protocols {
+		e.problems = append(e.problems, richcontent.CheckLinkProtocol(protocol))
+	}
+
+	return e
+}
+
+// CustomBlock lets the user insert block, such as a [CustomBlock], from the
+// custom blocks tool, which the toolbar needs:
+// schema.RichEditorToolCustomBlocks. The content keeps a block of a type
+// that the editor declares, with a config that decodes into it, and drops
+// any other.
+func (e *RichEditor) CustomBlock(block richcontent.Block) *RichEditor {
+	e.blocks = append(e.blocks, block)
+
+	return e
+}
+
+// Mentions lets the user mention a record of R by typing @, from the first
+// 50 records of R's resource in the panel whose title column, which labels
+// each, or one of searchable, holds what the user types. The content stores
+// a mention as the record's key and its label at the time:
+//
+//	form.NewRichEditor(&p.Content).Mentions[models.User]("name", "name", "email")
+func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEditor {
+	e.mentions = &bind.Mentions{Model: reflect.TypeFor[R](), Title: title, Searchable: searchable}
+
+	return e
+}
+
+// MergeTags lets the user insert tags by typing {{ or from the merge tags
+// tool, schema.RichEditorToolMergeTags, each a name with its label. The
+// content stores a tag by its name and keeps only these; a renderer
+// replaces each with its value.
+func (e *RichEditor) MergeTags(tags ...schema.MergeTag) *RichEditor {
+	e.mergeTags = tags
+
+	return e
+}
+
+// FileAttachmentsAcceptedFileTypes takes only images of these MIME types,
+// which the upload checks by the file's content.
+func (e *RichEditor) FileAttachmentsAcceptedFileTypes(types ...string) *RichEditor {
+	e.acceptedTypes = types
+
+	return e
+}
+
+// FileAttachmentsMaxSize takes images of at most kilobytes kilobytes of
+// 1,024 bytes.
+func (e *RichEditor) FileAttachmentsMaxSize(kilobytes int) *RichEditor {
+	e.maxSize = kilobytes
+
+	return e
+}
+
+// FileAttachmentsDisk stores the attached images on the disk named disk.
+func (e *RichEditor) FileAttachmentsDisk(disk string) *RichEditor {
+	e.disk = disk
+
+	return e
+}
+
+// FileAttachmentsDirectory stores the attached images in directory of the
+// disk, such as "attachments".
+func (e *RichEditor) FileAttachmentsDirectory(directory string) *RichEditor {
+	e.directory = strings.Trim(directory, "/")
+
+	return e
+}
+
+// hasTool reports whether a toolbar of the editor holds tool.
+func (e *RichEditor) hasTool(tool schema.RichEditorTool) bool {
+	for _, group := range e.toolbar {
+		for _, item := range group {
+			if item.Tool == tool || item.Group != nil && slices.Contains(item.Group.Tools, tool) {
+				return true
+			}
+		}
+	}
+	for _, tools := range e.floating {
+		if slices.Contains(tools, tool) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// colors returns the colors that the text color tool offers: none without
+// the tool.
+func (e *RichEditor) colors() []*richcontent.TextColor {
+	switch {
+	case !e.hasTool(schema.RichEditorToolTextColor):
+		return nil
+	case e.ownColors:
+		return e.textColors
+	}
+
+	return richcontent.DefaultTextColors()
+}
+
+func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
+	resolved, err := e.resolve(probe)
+	if err != nil {
+		return schema.Component{}, nil, err
+	}
+	problems := slices.Clone(e.problems)
+	column := resolved.field
+	editor := &schema.RichEditor{
+		FieldBase:                        resolved.base,
+		FileAttachmentsAcceptedFileTypes: e.acceptedTypes,
+		ToolbarButtons:                   e.toolbar,
+		FloatingToolbars:                 maps.Clone(e.floating),
+		LinkProtocols:                    e.linkProtocols,
+		Mentions:                         flagOn(e.mentions != nil),
+		MergeTags:                        e.mergeTags,
+		MinHeight:                        textOrNil(e.minHeight),
+		MaxHeight:                        textOrNil(e.maxHeight),
+		ResizableImages:                  flagOn(e.resizableImages),
+		WithoutStickyToolbar:             flagOn(e.withoutSticky),
+		Nullable:                         flagOn(isNullable(column.Type)),
+	}
+	if e.maxSize > 0 {
+		editor.FileAttachmentsMaxSize = new(e.maxSize)
+	}
+	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Mentions: e.mentions != nil}
+	for _, color := range e.colors() {
+		problems = append(problems, color.Problems()...)
+		editor.TextColors = append(editor.TextColors, color.Schema())
+		rules.Colors = append(rules.Colors, color.Name())
+	}
+	for _, tag := range e.mergeTags {
+		rules.MergeTags = append(rules.MergeTags, tag.Name)
+	}
+	for _, block := range e.blocks {
+		if slices.ContainsFunc(editor.CustomBlocks, func(b schema.RichEditorBlock) bool { return b.ID == block.BlockID() }) {
+			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice", column.Column, block.BlockID()))
+		}
+		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: block.BlockLabel(), Icon: block.BlockIcon()})
+	}
+	input := resolved.input
+	input.Content = &bind.Content{Rules: rules, Mentions: e.mentions, Disk: e.disk, Directory: e.directory}
+	switch inner, isJSON := jsonInner(valueType(column.Type)); {
+	case valueType(column.Type).Kind() == reflect.String:
+		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))
+	case isJSON && inner == reflect.TypeFor[map[string]any]():
+		editor.JSON = new(true)
+		wire, dehydrate := unwrapped(column.Type)
+		input.Wire, input.Dehydrate = wire, sanitizedDocument(rules, dehydrate)
+	default:
+		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, a %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
+	}
+	if err := errors.Join(problems...); err != nil {
+		return schema.Component{}, nil, err
+	}
+	component, err := schema.ComponentOf(schema.BuiltinComponent{RichEditor: editor})
+
+	return component, []bind.Input{input}, err
+}
+
+// sanitizedHTML writes the HTML that rules keep of a text value: null for
+// an empty editor, or an empty text for a column that doesn't take null.
+func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column reflect.Value) error {
+	return func(wire, column reflect.Value) error {
+		text := wire
+		if nullable {
+			if wire.IsNil() {
+				column.SetZero()
+				return nil
+			}
+			text = wire.Elem()
+		}
+		content := richcontent.SanitizeHTML(text.String(), rules)
+		switch {
+		case richcontent.IsBlankHTML(content) && nullable:
+			column.SetZero()
+		case richcontent.IsBlankHTML(content):
+			column.SetString("")
+		case nullable:
+			column.Set(reflect.ValueOf(&content).Convert(column.Type()))
+		default:
+			column.SetString(content)
+		}
+		return nil
+	}
+}
+
+// sanitizedDocument writes the document that rules keep of a JSON value
+// through dehydrate: null for an empty editor, or an empty document for a
+// column that doesn't take null.
+func sanitizedDocument(rules *richcontent.Rules, dehydrate func(wire, column reflect.Value) error) func(wire, column reflect.Value) error {
+	return func(wire, column reflect.Value) error {
+		document := wire
+		if wire.Kind() == reflect.Pointer {
+			if wire.IsNil() {
+				return dehydrate(wire, column)
+			}
+			document = wire.Elem()
+		}
+		clean := richcontent.SanitizeDocument(document.Interface().(map[string]any), rules)
+		if richcontent.IsBlankDocument(clean) && wire.Kind() == reflect.Pointer {
+			return dehydrate(reflect.Zero(wire.Type()), column)
+		}
+		value := reflect.ValueOf(clean)
+		if wire.Kind() == reflect.Pointer {
+			value = reflect.ValueOf(&clean)
+		}
+		return dehydrate(value, column)
+	}
+}
+
+// checkLength returns the problem of a height that isn't a CSS length.
+func checkLength(length string) error {
+	if strings.TrimSpace(length) == "" || strings.ContainsAny(length, ";{}<>") {
+		return fmt.Errorf("%q isn't a CSS length: give one such as 18rem or 280px", length)
+	}
+
+	return nil
+}

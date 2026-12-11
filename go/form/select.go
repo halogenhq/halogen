@@ -73,6 +73,7 @@ type Select struct {
 	suffixIcon         schema.Icon
 	searchDebounce     time.Duration
 	messages           map[string]string
+	siblingsDisable    bool
 }
 
 // decorator gives a relationship's option more of its record, such as its
@@ -633,13 +634,14 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 	}
 	setFlags(map[**bool]bool{
-		&sel.Boolean:                      s.boolean,
-		&sel.Multiple:                     s.multiple,
-		&sel.Searchable:                   s.searchable,
-		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
-		&sel.Reorderable:                  s.reorderable,
-		&sel.WithoutOptionLabelWrapping:   s.withoutWrapping,
-		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
+		&sel.Boolean:     s.boolean,
+		&sel.Multiple:    s.multiple,
+		&sel.Searchable:  s.searchable,
+		&sel.Nullable:    isNullable(column.Type) && s.link == nil,
+		&sel.Reorderable: s.reorderable,
+		&sel.DisableOptionsWhenSelectedInSiblingRepeaterItems: s.siblingsDisable,
+		&sel.WithoutOptionLabelWrapping:                       s.withoutWrapping,
+		&sel.WithoutSelectablePlaceholder:                     s.withoutPlaceholder,
 	})
 	for value, text := range map[**string]string{
 		&sel.SearchPrompt:           s.messages["searchPrompt"],
@@ -741,4 +743,15 @@ func decoratorsOf[R any](decorators []decorator) ([]func(record *R, option *sche
 	}
 
 	return typed, nil
+}
+
+// DisableOptionsWhenSelectedInSiblingRepeaterItems shows, in a list's
+// items, the options that another item of the list chose, but keeps them
+// from being chosen, such as a speaker who already holds a slot. The field
+// is Distinct too, so a write that chooses one option in two items fails on
+// the later item.
+func (s *Select) DisableOptionsWhenSelectedInSiblingRepeaterItems() *Select {
+	s.siblingsDisable = true
+
+	return s.Distinct()
 }

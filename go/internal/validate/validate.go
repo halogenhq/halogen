@@ -41,6 +41,9 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 	if member != "" {
 		submitted, _ = body[member].(map[string]any)
 	}
+	if err := ItemsForProcessing(inputs, submitted); err != nil {
+		return input, err
+	}
 	access, err := bind.ResolveAccess(r, inputs)
 	if err != nil {
 		return input, err
@@ -65,7 +68,7 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 
 	wire := Wire(inputs, schema.OperationCreate)
 	var rules []validation.FieldRules
-	var written, defaulted []int
+	var written, defaulted, validated []int
 	for i, field := range inputs {
 		column := field.Field.Column
 		if states.IsExcluded(column) {
@@ -75,6 +78,7 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 			defaulted = append(defaulted, i)
 			continue
 		}
+		validated = append(validated, i)
 		own := field.RulesOn(schema.OperationCreate, states.IsRequired(column))
 		if field.Exists != nil {
 			own = append(own[:len(own):len(own)], field.Exists)
@@ -84,7 +88,7 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 			written = append(written, i)
 		}
 	}
-	if err := check(r, member, wire, submitted, rules); err != nil {
+	if err := Items(r, inputs, validated, wire, schema.OperationCreate, check(r, member, wire, submitted, rules)); err != nil {
 		return input, err
 	}
 	// Binding sets every field of the wire, so the defaults go in after.
