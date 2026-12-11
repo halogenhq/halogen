@@ -35,12 +35,14 @@
 //! so does a link to the page that opens the manager's tab.
 
 use std::any::{Any, TypeId, type_name};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
@@ -80,6 +82,11 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 
     /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
     fn has_visibility(&self) -> bool;
+
+    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
+    /// toolbar, whose runs tell their user how they went in a database notification, which the
+    /// panel's boot asks for.
+    fn queued_actions(&self) -> Vec<String>;
 
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
@@ -127,6 +134,42 @@ pub trait BoundRelation<U>: Resource<U> {
         action: &'a str,
         search: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<SelectOption>>;
+
+    /// Adds the columns of each record's join row that the table's
+    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `records`, a page of the
+    /// manager's records as [`index`](crate::ResourceReads::index) gives them, with one query.
+    fn add_join_rows<'a>(&'a self, records: &'a mut Value) -> BoxFuture<'a, ()>;
+}
+
+/// The route keys of the records of `page`, a page of a list's records as
+/// [`index`](crate::ResourceReads::index) gives them, whose route key is the attribute
+/// `route_key`.
+pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
+    page["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| crate::macro_support::option_text(&record[route_key]))
+        .collect()
+}
+
+/// Adds the `columns` of each record's join row in `join_rows`, which holds them by route key, to
+/// the records of `page`, whose route key is the attribute `route_key`. A record without a join row
+/// shows none.
+pub fn add_join_rows(page: &mut Value, route_key: &str, columns: &[&str], join_rows: &BTreeMap<String, Value>) {
+    let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for record in records {
+        let join_row = crate::macro_support::option_text(&record[route_key]).and_then(|key| join_rows.get(&key));
+        let Value::Object(record) = record else {
+            continue;
+        };
+        for column in columns {
+            let value = join_row.map_or(Value::Null, |join_row| join_row[*column].clone());
+            record.insert((*column).to_owned(), value);
+        }
+    }
 }
 
 /// Marks a relation manager of the model `M`'s relation, which `#[halogen::relation_manager]`
@@ -511,17 +554,17 @@ impl ManagerAction {
         }
     }
 
-    /// The action's schema. The renderer labels a built-in action in the panel's own words; the label
-    /// here is its English one.
-    pub fn to_schema(self) -> schema::Action {
+    /// The action's schema, whose create is "New {model_label}". The renderer labels a built-in
+    /// action in the panel's own words; the label here is its English one.
+    pub fn to_schema(self, model_label: &str) -> schema::Action {
         let (label, icon) = match self {
-            Self::Create => ("New", Icon::Plus),
-            Self::Attach => ("Attach", Icon::Link),
-            Self::Associate => ("Associate", Icon::Link),
+            Self::Create => (format!("New {model_label}"), Icon::Plus),
+            Self::Attach => ("Attach".to_owned(), Icon::Link),
+            Self::Associate => ("Associate".to_owned(), Icon::Link),
         };
         schema::Action {
             name: self.name().to_owned(),
-            label: label.to_owned(),
+            label,
             icon: Some(icon),
             ..schema::Action::default()
         }
@@ -568,7 +611,7 @@ impl fmt::Debug for Modal {
             .field("preload", &self.preload)
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
-            .field("options_scope", &self.scope.is_some())
+            .field("query_with", &self.scope.is_some())
             .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
@@ -609,7 +652,7 @@ impl<N> ManagerModal<N> {
 
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
-    /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
+    /// panel's user, as in `query_with(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
     pub fn query_with<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
@@ -680,11 +723,12 @@ impl HeaderAction {
         options
     }
 
-    /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
-    /// of the records to link, labelled `records` and searched by their `title` attribute, whose
-    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
-    pub fn to_schema(&self, records: &str, title: Option<&str>) -> schema::Action {
-        let mut action = self.action.to_schema();
+    /// The action's schema, with its modal: the create is "New {model_label}", and `AttachAction`'s
+    /// and `AssociateAction`'s modal holds a select of the records to link, labelled `records` and
+    /// searched by their `title` attribute, whose options the action's own endpoint gives
+    /// (`.../actions/attach/fields/records/options`).
+    pub fn to_schema(&self, model_label: &str, records: &str, title: Option<&str>) -> schema::Action {
+        let mut action = self.action.to_schema(model_label);
         action.slide_over = self.modal.slide_over;
         action.modal_width = self.modal.width;
         if let (ManagerAction::Attach | ManagerAction::Associate, Some(title)) = (self.action, title) {
@@ -842,7 +886,7 @@ impl<M: ModelResource> HeaderActions<M> {
         assert!(
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
-             `options_scope` or `allow_duplicates`"
+             `query_with` or `allow_duplicates`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
@@ -1029,6 +1073,10 @@ mod tests {
             false
         }
 
+        fn queued_actions(&self) -> Vec<String> {
+            Vec::new()
+        }
+
         fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))
         }
@@ -1093,11 +1141,13 @@ mod tests {
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
         let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
         assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
-        let create = header.iter().next().unwrap().to_schema("tags", Some("name"));
+        let create = header.iter().next().unwrap().to_schema("tag", "tags", Some("name"));
+        assert_eq!(create.label, "New tag");
         assert!(create.slide_over);
         assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
         let attach = header.iter().nth(1).unwrap();
-        let schema = attach.to_schema("tags", Some("name"));
+        let schema = attach.to_schema("tag", "tags", Some("name"));
+        assert_eq!(schema.label, "Attach");
         let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
         assert_eq!(picker["relationship"]["preload"], true);
         let options = attach.record_options("name", Some("rust"));
@@ -1137,5 +1187,26 @@ mod tests {
         use crate::action::AssociateAction;
 
         HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
+    }
+
+    #[test]
+    fn each_record_of_a_page_takes_the_shown_columns_of_its_join_row() {
+        let mut page = serde_json::json!({
+            "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
+            "total": 2,
+        });
+        assert_eq!(page_keys(&page, "slug"), ["news", "tutorials"]);
+        let join_rows = BTreeMap::from([(
+            "news".to_owned(),
+            serde_json::json!({ "lead_editor": true, "since": "2024-03-01", "notes": "x" }),
+        )]);
+        add_join_rows(&mut page, "slug", &["lead_editor", "since"], &join_rows);
+        assert_eq!(
+            page["data"],
+            serde_json::json!([
+                { "slug": "news", "name": "News", "lead_editor": true, "since": "2024-03-01" },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "since": null },
+            ])
+        );
     }
 }

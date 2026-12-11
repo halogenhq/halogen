@@ -3944,7 +3944,10 @@ fn relation_manager_actions() -> Vec<Value> {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.header_actions = header.iter().map(|action| action.action().to_schema().into()).collect();
+        table.header_actions = header
+            .iter()
+            .map(|action| action.action().to_schema("post").into())
+            .collect();
         table.record_actions = rows.to_schema();
         table
     };
@@ -3957,7 +3960,7 @@ fn relation_manager_actions() -> Vec<Value> {
             ),
             json!([posts()[0].clone()]),
             vec![
-                role_named("button", "actions.create"),
+                role_named_with("button", "resources.actions.new", json!({ "label": "post" })),
                 role_named("button", "actions.attach"),
                 role_named("button", "actions.edit"),
                 role_named("button", "table.actions.open"),

@@ -100,6 +100,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let infolist = &infolist.build;
     let write_checks = &saving.write_checks;
     let soft_deletes = args.soft_deletes.is_some();
+    let is_manager = declaration.manager.is_some();
     fn names(methods: &[FilterMethod]) -> Vec<&LitStr> {
         methods.iter().map(|method| &method.name).collect()
     }
@@ -306,6 +307,16 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                 }
                 problems.extend(table.list_problems(::core::stringify!(#resource)));
+                if !#is_manager {
+                    for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: only a relation manager's table reads the join row \
+                             that links its records to its owner",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                        ));
+                    }
+                }
                 #boot_checks
                 let infolist = #infolist;
                 let export = #export_action;

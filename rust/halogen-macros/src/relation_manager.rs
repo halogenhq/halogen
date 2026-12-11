@@ -419,7 +419,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         quote! {
             /// The records of the related resource's scope for `user` that the header's `action`, its
             /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-            /// yet, unless the action allows duplicates, as its `options_scope` narrows them.
+            /// yet, unless the action allows duplicates, as its `query_with` narrows them.
             fn linkable(
                 user: &#user,
                 scope: Scope<'_>,
@@ -733,6 +733,13 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #has_visibility
             }
 
+            fn queued_actions(&self) -> ::std::vec::Vec<::std::string::String> {
+                ::halogen::macro_support::queued_actions(&[
+                    self.record_actions.to_schema(),
+                    self.toolbar_actions.to_schema(),
+                ])
+            }
+
             fn bind<'a>(
                 &'a self,
                 owner: ::halogen::relation_manager::Owner,
@@ -814,6 +821,76 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         fn related_query(owner: &OwnerModel) -> ::laravel::db::Builder<ResourceModel> {
             (&Managed(OwnerModel::#relation(owner))).related_query()
         }
+
+        // A `#[belongs_to_many]` relation's join row, which its manager's join-row columns show, told
+        // apart from a relation without one as `Managed` tells the relation's query apart.
+        trait HasJoinRow {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId>;
+        }
+
+        impl<J: ::laravel::model::JoinRow> HasJoinRow
+            for Managed<::core::marker::PhantomData<::laravel::model::ManyToMany<OwnerModel, ResourceModel, J>>>
+        {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId> {
+                ::core::option::Option::Some(::core::any::TypeId::of::<J>())
+            }
+        }
+
+        trait HasNoJoinRow {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId> {
+                ::core::option::Option::None
+            }
+        }
+
+        impl<Q> HasNoJoinRow for &Managed<Q> {}
+
+        /// The `TypeId` of the relation's join row, for a `#[belongs_to_many]` relation with one.
+        fn join_row() -> ::core::option::Option<::core::any::TypeId> {
+            fn managed<R>(_: fn(&OwnerModel) -> R) -> Managed<::core::marker::PhantomData<R>> {
+                Managed(::core::marker::PhantomData)
+            }
+            (&managed(OwnerModel::#relation)).join_row()
+        }
+
+        trait ReadsJoinRows {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>>;
+        }
+
+        impl<J: ::laravel::model::JoinRow + ::halogen::json::Serialize> ReadsJoinRows
+            for Managed<::laravel::model::ManyToMany<OwnerModel, ResourceModel, J>>
+        {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>> {
+                let joined = ::core::clone::Clone::clone(&self.0).joined();
+                ::std::boxed::Box::pin(async move {
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let rows = joined.query(|query| query.filter(column(route_key_name).is_in(keys))).get().await?;
+                    let mut join_rows = ::std::collections::BTreeMap::new();
+                    for row in &rows {
+                        let join_row = ::halogen::macro_support::to_wire(::halogen::json::to_value(&row.join)?);
+                        join_rows.insert(route_key(&to_json(&row.model)?)?, join_row);
+                    }
+                    ::core::result::Result::Ok(join_rows)
+                })
+            }
+        }
+
+        trait ReadsNoJoinRows {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>> {
+                let _ = keys;
+                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::std::collections::BTreeMap::new()) })
+            }
+        }
+
+        impl<Q> ReadsNoJoinRows for &Managed<Q> {}
 
         /// The owner's related records that the related resource gives the user.
         fn scoped<'u>(
@@ -912,7 +989,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(&self.labels.plural_model_label.text(), #title_option),
+                                entry.to_schema(
+                                    &self.labels.model_label.text(),
+                                    &self.labels.plural_model_label.text(),
+                                    #title_option,
+                                ),
                             ));
                         }
                     }
@@ -937,6 +1018,28 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 search: ::core::option::Option<&'a str>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                 #linkable
+            }
+
+            fn add_join_rows<'a>(&'a self, records: &'a mut Value) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let columns: ::std::vec::Vec<&'static str> = self
+                        .table
+                        .iter_columns()
+                        .filter(|column| column.join_row_type().is_some())
+                        .map(::halogen::table::Column::name)
+                        .collect();
+                    if columns.is_empty() {
+                        return ::core::result::Result::Ok(());
+                    }
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let keys: ::std::vec::Vec<RouteKey> = ::halogen::relation_manager::page_keys(records, route_key_name)
+                        .iter()
+                        .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
+                        .collect();
+                    let join_rows = (&Managed(OwnerModel::#relation(&self.owner))).join_rows(keys).await?;
+                    ::halogen::relation_manager::add_join_rows(records, route_key_name, &columns, &join_rows);
+                    ::core::result::Result::Ok(())
+                })
             }
         }
     };
@@ -1122,6 +1225,33 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         access: quote!(scope.related.authorization().access(user, record, ability).await),
         boot_checks: quote! {
             #dissociate_check
+            let join_row = join_row();
+            for column in table.iter_columns() {
+                let ::core::option::Option::Some(shown) = column.join_row_type() else {
+                    continue;
+                };
+                if join_row != ::core::option::Option::Some(shown) {
+                    problems.push(::std::format!(
+                        "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
+                         the join row in the relation, as in `BelongsToMany<Category, Beat>`",
+                        ::core::stringify!(#resource),
+                        column.name(),
+                        #relation_name,
+                    ));
+                }
+                let shares_name = <ResourceModel as ::laravel::model::Model>::META
+                    .columns
+                    .iter()
+                    .any(|field| field.name == column.name());
+                if shares_name {
+                    problems.push(::std::format!(
+                        "{} can't show `{}` of a join row: its related model has a column of that name, which the \
+                         record already carries",
+                        ::core::stringify!(#resource),
+                        column.name(),
+                    ));
+                }
+            }
             problems.extend(::halogen::macro_support::form_actions_problem(
                 &form,
                 &::std::format!("{}'s form", ::core::stringify!(#resource)),
@@ -1131,4 +1261,38 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         resource_methods: TokenStream::new(),
         nested: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manager_queues_a_run_of_its_queued_actions_as_its_own_jobs() {
+        let manager = quote!(
+            impl PostsRelationManager {
+                fn form(form: Form<Post>) -> Form<Post> {
+                    form
+                }
+
+                fn table(table: Table<Post>) -> Table<Post> {
+                    table
+                }
+            }
+        );
+        let expanded = expand(quote!(relationship = User::posts), manager).unwrap().to_string();
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRun"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRunFinished"),
+            "{expanded}"
+        );
+        assert!(expanded.contains("fn queue_run"), "{expanded}");
+        assert!(
+            expanded.contains("fn queued_actions (& self)"),
+            "the boot asks the manager for its queued actions: {expanded}"
+        );
+    }
 }

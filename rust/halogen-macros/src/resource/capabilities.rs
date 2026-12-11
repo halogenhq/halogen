@@ -1,7 +1,7 @@
 //! The capabilities that a resource adds to its records' pages, each the `Resource` methods and the
 //! items of a feature of its own: the export and the import, saved views, AI access, the activity
 //! log, discussions, queued actions and the global search. A relation manager's tab has none of
-//! them but the global search's check.
+//! them but its queued actions and the global search's check.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -31,9 +31,9 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         ..
     } = *declaration;
     let is_resource = manager.is_none();
-    // A queue restores a job by its type, so a resource generic over the user queues no run: its
-    // queued actions answer as a relation manager's do.
-    let queues = is_resource && user_parameter.is_none();
+    // A queue restores a job by its type, so a resource or a manager generic over the user queues no
+    // run: its queued actions answer `404`.
+    let queues = user_parameter.is_none();
     let notify = queues.then(notify);
     let (queued_items, queue_method) = match queues.then(|| queued(resource, user)) {
         Some(Queued { items, methods }) => (Some(items), Some(methods)),

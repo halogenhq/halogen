@@ -684,6 +684,21 @@ describe('ActionTrigger', () => {
         expect(trigger.className).toContain('bg-gray');
         expect(trigger.textContent).toBe('Unfeature1');
     });
+
+    it("names a relation manager's create by the model it makes", () => {
+        const create: Action = { name: 'create', label: 'New post', requiresConfirmation: false, icon: 'plus' };
+        render(
+            <ActionTrigger
+                action={create}
+                state={{}}
+                view="button"
+                running={false}
+                modelLabel="review"
+                onRun={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'New review' })).toBeDefined();
+    });
 });
 
 describe('ActionGroupMenu', () => {

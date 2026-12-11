@@ -43,5 +43,5 @@ pub use saved_view::SavedView;
 pub use setting::{Setting, SettingFactory};
 pub use subscriber::{EDITIONS, Subscriber, SubscriberFactory, SubscriberPolicy, SubscriberStatus, SubscriberTag};
 pub use tag::{Tag, TagFactory, TagPolicy};
-pub use user::{Role, User, UserFactory, UserPolicy};
+pub use user::{Beat, Role, User, UserFactory, UserPolicy};
 pub use venue::{Amenity, Venue, VenueFactory, VenuePolicy};

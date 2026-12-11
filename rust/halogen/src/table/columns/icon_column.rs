@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::CellStates;
 use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon};
-use crate::table::{Aggregated, Column, Stored, TableColumn, column};
+use crate::table::{Aggregated, Column, Joined, Stored, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
@@ -14,14 +14,17 @@ use crate::table::{Aggregated, Column, Stored, TableColumn, column};
 ///
 /// `S` is where the value comes from: [`Stored`], a model column, as in [`new`](IconColumn::new);
 /// [`Listed`], the items of a model column's list, as in [`list`](IconColumn::list), whose type `V`
-/// then is; or [`Aggregated`], whether a relation relates any record, as in
-/// [`exists`](IconColumn::exists). The table can sort by a stored column alone.
+/// then is; [`Aggregated`], whether a relation relates any record, as in
+/// [`exists`](IconColumn::exists); or [`Joined`], a column of the join row that links each record
+/// to a relation manager's owner, as in [`join_row`](IconColumn::join_row). The table can sort by a
+/// stored column alone.
 ///
 /// ```ignore
 /// IconColumn::new(Post::published).boolean()
 /// IconColumn::new(Post::status).icons([(Status::Draft, Icon::Pencil), (Status::Published, Icon::Check)])
 /// IconColumn::list(Meetup::audiences).icons([(Audience::Students, Icon::GraduationCap)]).size(IconSize::Small)
 /// IconColumn::exists(Meetup::agenda_items).label("Agenda")
+/// IconColumn::join_row(Beat::lead_editor).boolean()
 /// ```
 pub struct IconColumn<M, V, S = Stored> {
     column: Column,
@@ -109,6 +112,15 @@ impl<M> IconColumn<M, bool, Aggregated> {
         M: HasRelation<R>,
     {
         Self::of(Column::relation(RelationSource::of::<R>(RelationValue::Exists))).boolean()
+    }
+}
+
+impl<M, V> IconColumn<M, V, Joined> {
+    /// Shows `column` of the join row that links each record to the owner of the relation manager
+    /// whose table holds the column, as in `IconColumn::join_row(Beat::lead_editor).boolean()`, as
+    /// [`TextColumn::join_row`](crate::table::TextColumn::join_row) does.
+    pub fn join_row<J: 'static>(column: laravel::model::Column<J, V>) -> Self {
+        Self::of(Column::join_row::<J>(column.name()))
     }
 }
 

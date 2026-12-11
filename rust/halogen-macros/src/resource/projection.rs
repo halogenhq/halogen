@@ -144,11 +144,12 @@ impl Projection {
                 resource.index_attributes = ::halogen::macro_support::index_attributes(&schema);
                 let index_keys: &[&str] = &[#(#index_keys),*];
                 for name in &resource.index_attributes {
-                    let is_computed = resource
+                    // A computed column's value, and a relation manager's join row's, isn't an attribute.
+                    let is_attribute = !resource
                         .table
                         .iter_columns()
-                        .any(|column| column.is_computed() && column.name() == name);
-                    if name != route_key && !index_keys.contains(&name.as_str()) && !is_computed {
+                        .any(|column| (column.is_computed() || column.join_row_type().is_some()) && column.name() == name);
+                    if name != route_key && !index_keys.contains(&name.as_str()) && is_attribute {
                         resource.problems.push(::std::format!(
                             "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
                             ::core::stringify!(#resource),

@@ -16,9 +16,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::sent_version;
-use super::bulk_action_runs::{BulkActionRun, bulk_response, refuses_all, selected_keys};
+use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to};
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::PanelId;
+use crate::action::{MAX_QUEUED_RECORDS, QueuedRun};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
@@ -34,8 +35,8 @@ use crate::{Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
-/// owner's or the related resource's policy denies gets a `403`.
-async fn bind<'a, U: PanelUser>(
+/// owner's or the related resource's policy denies gets a `403`. A queued run's job binds it so too.
+pub(crate) async fn bind<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
@@ -246,7 +247,8 @@ pub(super) fn modal_prop<U: PanelUser>(
 
 /// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
 /// user may run, the labels of the records that its create modal's relationship selects start with,
-/// and a page of its records, with what the user may do to each.
+/// and a page of its records, with their join rows' columns that the table shows and what the user
+/// may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ManagerPage {
@@ -299,7 +301,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     };
     let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
     let IndexRecords {
-        records,
+        mut records,
         can,
         record_actions,
         bulk_actions,
@@ -311,6 +313,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         .reads()
         .index(Some(user), query.clone(), Narrowing::default())
         .await?;
+    manager.add_join_rows(&mut records).await?;
     if read_only {
         schema.table.record_actions = schema
             .table
@@ -507,7 +510,9 @@ pub(crate) mod actions {
     /// and the host's actions under their own `authorize` and the related policy's `update`. An
     /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
     /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
-    /// `handle` shows its message as a danger toast, as a resource's action's does.
+    /// `handle` shows its message as a danger toast, as a resource's action's does. A
+    /// [queued](crate::ActionDefinition::queued) action runs nothing here once the run is
+    /// authorized and its input valid: the manager's job runs it, and the answer goes back at once.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -533,6 +538,16 @@ pub(crate) mod actions {
         if Precognition::current().is_some() {
             return precognition::respond(ran);
         }
+        let ran = match ran {
+            Ok(mut result) if result.is_pending_queue() => {
+                let (input, label) = result.take_pending_queue().unwrap_or_default();
+                let queued = QueuedRun::record(&user, (&slug, &action, &label), related_key, version, input)
+                    .managed(key, relation);
+                manager.actions().queue_run(&user, queued).await?;
+                return queued_response(&panel, &label, request.header("referer"));
+            }
+            ran => ran,
+        };
         let message = match action.as_str() {
             name if name == BuiltinActionName::Delete.as_str() => Some("resources.deleted"),
             name if name == BuiltinActionName::Detach.as_str() => Some("relation_managers.detached"),
@@ -577,7 +592,9 @@ pub(crate) mod bulk_actions {
     /// the toast that sums the run up and its outcome in the flash, as a resource's bulk action does.
     /// Each record is one of the owner's related records in the related resource's scope, and the
     /// action's own `authorize` and, for one that changes it, the related policy's `update` must
-    /// allow it; the others are rejected.
+    /// allow it; the others are rejected. A [queued](crate::ActionDefinition::queued) action
+    /// validates the input and counts the run here, then queues its run on the selected keys, under
+    /// [`MAX_QUEUED_RECORDS`], and goes back at once.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -615,10 +632,33 @@ pub(crate) mod bulk_actions {
             return Ok(Redirect::back().into_response());
         }
         let query = request.uri().query().unwrap_or_default();
-        let Some(keys) = selected_keys(&panel, &user, &*manager, &run, query).await? else {
+        let max = match definition.queued {
+            true => MAX_QUEUED_RECORDS,
+            false => manager.schema().declared().table.max_selectable_records,
+        };
+        let Some(keys) = selected_up_to(&panel, &user, &*manager, (&run, max), query).await? else {
             return Ok(Redirect::back().into_response());
         };
         let versions = run.versions();
+        if definition.queued {
+            // As a resource's: a run on no record validates the input and counts the run.
+            manager
+                .actions()
+                .run_bulk_action(
+                    &user,
+                    &action,
+                    &[],
+                    BTreeMap::new(),
+                    run.input.clone(),
+                    &related,
+                    panel.database_transactions,
+                )
+                .await?;
+            let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
+                .managed(key, relation);
+            manager.actions().queue_run(&user, queued).await?;
+            return queued_response(&panel, &definition.label, request.header("referer"));
+        }
         let outcome = manager
             .actions()
             .run_bulk_action(

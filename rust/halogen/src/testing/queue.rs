@@ -48,9 +48,10 @@ pub trait QueueAssertions {
     /// Panics when none was.
     fn assert_bulk_batch(&self, jobs: usize) -> &Self;
 
-    /// The jobs and the callback of the run of one of `R`'s actions that was queued last, which
+    /// The jobs and the callback of the run of one of `R`'s own actions that was queued last, which
     /// laravel-rust's `app.job(..)` and `app.callback(..)` run, as workers would, with the records
-    /// or the user's access changing between them.
+    /// or the user's access changing between them. A run of a relation manager's action on one of
+    /// `R`'s records is the manager's, whose jobs are of its own type.
     ///
     /// # Panics
     ///
@@ -87,7 +88,9 @@ impl QueueAssertions for QueueFake {
         let batch = self
             .batches()
             .into_iter()
-            .rfind(|batch| batch.name().is_some_and(|name| name.starts_with(&prefix)))
+            .rfind(|batch| {
+                batch.name().is_some_and(|name| name.starts_with(&prefix)) && batch.jobs().get::<R::Job>(0).is_some()
+            })
             .unwrap_or_else(|| {
                 panic!(
                     "expected a queued run of an action of `{}`",

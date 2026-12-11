@@ -59,9 +59,11 @@ impl BulkAction<ProductResource> for ArchiveSelected {
 
 The request checks input and access before dispatching a batch. A record action creates one job. Bulk actions freeze route keys in chunks of 100, up to 100,000 records. A collection action creates one job and retains the resource's collection-selection limit.
 
+The same action queues from a [relation manager](../resources/relation-managers.md)'s rows or toolbar: the manager has jobs of its own. A worker restores a job by its type, so a resource or a manager generic over the panel's user can't queue, and its queued actions answer `404`.
+
 ## Recheck access when jobs run [#how-a-queued-run-goes]
 
-Jobs reload the user and records, check panel admission and repeat action authorization. A record that becomes unavailable or forbidden while waiting is skipped. Relation-manager jobs also check owner access and the related resource policy.
+Jobs reload the user and records, check panel admission and repeat action authorization. A record that becomes unavailable or forbidden while waiting is skipped. A relation manager's job binds the manager to its owner again, as the owner's edit page does: the owner's `update` ability and the related resource's `view_any` must still allow it, and each record must still be one of the owner's, under the related resource's `update` ability.
 
 The batch retains its originating panel and tenant. `is_panel::<P>()` therefore identifies that panel during execution. Password confirmation occurs in the request and carries into its jobs. Queued work doesn't use the in-request bulk action's 20-second budget.
 
@@ -79,13 +81,17 @@ Downloads, optimistic patches and automatic Undo cannot be combined with queued 
 the action `archive-selected` runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo
 ```
 
-A queued action without a database notification store fails boot. Configure that store on every panel registering the action.
+A panel without database notifications fails boot when one of its resources or relation managers has a queued action, naming each:
+
+```text
+the `products` resource's `archive-selected` runs on the queue and tells its user how it went in a database notification: add `database_notifications` to the panel
+```
 
 ## Run the workers
 
 Run `queue:work` against the application's configured connection. Apply the deployment guidance for [workers and pruning](../deployment/workers.md), including worker restarts after releases.
 
-Use the queue fake and `assert_action_queued::<A>()` to test dispatch without executing background work. `queued_run::<R, A>()` exposes the generated jobs and callback for tests that change access between dispatch and execution. [Test actions](../testing/actions.md) covers those assertions.
+Use the queue fake and `assert_action_queued::<A>()` to test dispatch without executing background work, from a resource or a relation manager. `queued_run::<R, _>()` exposes a resource's generated jobs and callback for tests that change access between dispatch and execution. [Test actions](../testing/actions.md) covers those assertions.
 
 ## See also
 

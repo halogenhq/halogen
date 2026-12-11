@@ -1,19 +1,21 @@
 //! The managers under a staff record (P9): a writer's Posts, created as theirs, published from their
-//! rows and paged without a count, and their Reviews, assigned, read in a modal and released, paged
-//! by cursor. Each keeps to the post resource's scope and policy, and authorizes the staff record as
-//! its page does.
+//! rows and paged without a count, their Reviews, assigned, read in a modal and released, paged by
+//! cursor, and their Beats, whose rows show each beat's join row. Each keeps to its related resource's
+//! scope and policy, and authorizes the staff record as its page does.
 
 use app::admin::actions::{Publish, PublishInput};
-use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
+use app::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
-use app::models::{Category, Post, Role, Stage, Tag, User};
+use app::models::{Beat, Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
-use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
+use halogen::action::{AssociateAction, AttachAction, DeleteAction, DissociateAction};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
+use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::civil;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
@@ -68,6 +70,7 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
             json!([
                 { "name": "posts", "label": "Posts", "icon": "newspaper" },
                 { "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" },
+                { "name": "categories", "label": "Beats", "icon": "folder" },
             ]),
         )
         .missing(&posts.prop())
@@ -95,6 +98,10 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .map(|action| &action["name"])
         .collect();
     assert_eq!(header, ["create"]);
+    reload.equals(
+        &format!("{}.resource.table.headerActions.0.label", posts.prop()),
+        "New post",
+    );
 
     // A link to the open tab sends its table with the page, with its own query string.
     let deep = posts
@@ -737,7 +744,10 @@ async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Resu
         .assert_halogen()
         .equals(
             "relationManagers",
-            json!([{ "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" }]),
+            json!([
+                { "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" },
+                { "name": "categories", "label": "Beats", "icon": "folder" },
+            ]),
         )
         .missing("relationManager:posts");
     let posts = app
@@ -813,5 +823,68 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     events
         .assert_not_dispatched::<RecordCreated>()
         .assert_not_dispatched::<RecordUpdated>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" })
+        .recycle(&forge)
+        .await?;
+    let releases = create!(Category::factory() { name: "Releases", slug: "releases" })
+        .recycle(&forge)
+        .await?;
+    editor
+        .categories()
+        .attach((
+            &news,
+            joined!(Beat {
+                lead_editor: true,
+                since: Some(civil::date(2024, 3, 1))
+            }),
+        ))
+        .await?;
+    let beats = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, BeatsRelationManager>(editor.id);
+
+    let version = version(&app, &admin).await;
+    let reload = beats.reload(&version).acting_as_staff(&admin).await;
+    reload.assert_ok();
+    let reload = reload.assert_halogen_partial_reload();
+    let prop = beats.prop();
+    reload
+        .has_count(&format!("{prop}.records.data"), 1)
+        .equals(&format!("{prop}.records.data.0.name"), "News")
+        .equals(&format!("{prop}.records.data.0.lead_editor"), true)
+        .equals(&format!("{prop}.records.data.0.since"), "2024-03-01")
+        .equals(&format!("{prop}.resource.table.columns.1.name"), "lead_editor")
+        .equals(&format!("{prop}.resource.table.columns.2.name"), "since")
+        .equals(&format!("{prop}.resource.table.headerActions.0.name"), "attach");
+
+    // An attached beat starts with the join row's defaults: no lead, and no date recorded.
+    beats
+        .link::<AttachAction>([releases.id])
+        .acting_as_staff(&admin)
+        .await
+        .assert_redirect();
+    let rows = editor
+        .categories()
+        .joined()
+        .query(|query| query.order_by(Category::name))
+        .get()
+        .await?;
+    let rows: Vec<(&str, bool, Option<civil::Date>)> = rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.join.lead_editor, row.join.since))
+        .collect();
+    assert_eq!(
+        rows,
+        [("News", true, Some(civil::date(2024, 3, 1))), ("Releases", false, None)]
+    );
     Ok(())
 }
