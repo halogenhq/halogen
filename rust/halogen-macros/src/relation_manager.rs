@@ -419,7 +419,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         quote! {
             /// The records of the related resource's scope for `user` that the header's `action`, its
             /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-            /// yet, unless the action allows duplicates, as its `options_scope` narrows them.
+            /// yet, unless the action allows duplicates, as its `query_with` narrows them.
             fn linkable(
                 user: &#user,
                 scope: Scope<'_>,

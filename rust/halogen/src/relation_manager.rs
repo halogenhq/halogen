@@ -606,7 +606,7 @@ impl fmt::Debug for Modal {
             .field("preload", &self.preload)
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
-            .field("options_scope", &self.scope.is_some())
+            .field("query_with", &self.scope.is_some())
             .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
@@ -647,7 +647,7 @@ impl<N> ManagerModal<N> {
 
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
-    /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
+    /// panel's user, as in `query_with(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
     pub fn query_with<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
@@ -881,7 +881,7 @@ impl<M: ModelResource> HeaderActions<M> {
         assert!(
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
-             `options_scope` or `allow_duplicates`"
+             `query_with` or `allow_duplicates`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
