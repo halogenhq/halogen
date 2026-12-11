@@ -24,8 +24,10 @@ import (
 
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
+	daterangepicker "shop/docs/forms/date-range-picker/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
+	tagsinput "shop/docs/forms/tags-input/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	"shop/models"
 	"shop/policies"
@@ -36,20 +38,35 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 
 // scenes builds the resource of each previewed Go sample, by its ID.
 var scenes = map[string]func() resource{
-	"forms/checkbox-list/1":  func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":  customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":  customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":  customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":  customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":  customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":  customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10": product(checkboxlist.TagsForm),
-	"forms/code-editor/1":    func() resource { return codeeditor.Products() },
-	"forms/key-value/1":      func() resource { return keyvalue.Products() },
-	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":         func() resource { return slider.Customers() },
-	"forms/slider/4":         product(slider.StockLevelsForm),
-	"tables/query-filter/4":  order(queryfilter.OrdersTable),
+	"forms/checkbox-list/1":      func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":      customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":      customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":      customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":      customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":      customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":      customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":     product(checkboxlist.TagsForm),
+	"forms/code-editor/1":        func() resource { return codeeditor.Products() },
+	"forms/date-range-picker/1":  func() resource { return daterangepicker.Products() },
+	"forms/date-range-picker/3":  product(daterangepicker.SaleWindowForm),
+	"forms/date-range-picker/4":  product(daterangepicker.SaleForm),
+	"forms/date-range-picker/5":  product(daterangepicker.RequiredSaleForm),
+	"forms/date-range-picker/6":  product(daterangepicker.SaleDaysForm),
+	"forms/date-range-picker/7":  product(daterangepicker.SaleMinutesForm),
+	"forms/date-range-picker/9":  product(daterangepicker.NewYorkSaleForm),
+	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
+	"forms/key-value/1":          func() resource { return keyvalue.Products() },
+	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
+	"forms/slider/1":             func() resource { return slider.Customers() },
+	"forms/slider/4":             product(slider.StockLevelsForm),
+	"forms/tags-input/1":         func() resource { return tagsinput.Customers() },
+	"forms/tags-input/3":         product(tagsinput.KeywordsForm),
+	"forms/tags-input/5":         customer(tagsinput.HashTagsForm),
+	"forms/tags-input/6":         customer(tagsinput.CustomerTagsForm),
+	"forms/tags-input/7":         customer(tagsinput.ColoredTagsForm),
+	"forms/tags-input/9":         customer(tagsinput.OrderedTagsForm),
+	"forms/tags-input/10":        customer(tagsinput.MovableTagsForm),
+	"tables/query-filter/4":      order(queryfilter.OrdersTable),
 }
 
 // resource is what a scene reads of a sample's resource.
