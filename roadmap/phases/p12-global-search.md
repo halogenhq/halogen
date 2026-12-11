@@ -1,6 +1,6 @@
 # P12: Global search
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 5 d (estimate)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P12); `F6/docs/03-resources/10-global-search.md`; `F6/packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php`; `F6/packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`
 

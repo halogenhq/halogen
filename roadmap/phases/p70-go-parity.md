@@ -331,6 +331,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.41 notes**
 - **The Rust edition's later work:** every Rust task that landed after the Go wave that ported its phase (the follow-ups of waves W to Y, P65's later tasks, P18 T18.6's re-freeze, P43 T43.10's coverage) is ported, each with its parity cases, HTTP cases and pages; at its end no entry of `conformance/parity/known-missing.json`, `docs/go/known-missing.json`, Go Shop's smoke list or the Go Forge's list names P70.
 - A Rust task still open when this wave ends carries its Go half itself, under the binding rule on Rust changes.
+- **Wave X's Rust changes that Go's tree doesn't follow yet:** Go's `ResourcesIndexProps` (`go/schema/pages.go`) reads neither the list's `summaries` nor its `lazyStates`, whose presence cases in `conformance/contract/v1/resources-index-props.json` `go test ./schema` round-trips, and Go's Forge catalog (`go/examples/demo/admin/lang/halogen/vi.json`) keeps the `actions.create` key that P9 T9.4 took out of the Rust Forge's. The binding rule on Rust changes puts both in the next change to `go/`.
 
 **T70.42 notes**
 - **The Forge whole:** every resource, page, widget, action, plugin and panel of `rust/examples/demo` in `go/examples/demo`, each feature in the place that the Rust coverage map gives it; `go/examples/demo/README.md` maps each place as the Rust map does; the runner's known-missing list is deleted, so every case of `conformance/http` passes against The Forge in Go on all four engines.

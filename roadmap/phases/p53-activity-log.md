@@ -1,6 +1,6 @@
 # P53: Activity log
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 8 d (estimate)
 - **Source:** `roadmap/research/v1-audit-2026-12-04.md` (ACT-27, and section 8, decision 3); D25, D34
 
