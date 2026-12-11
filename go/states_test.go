@@ -1,0 +1,80 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"testing"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// fillNote is a live title's hook that reads what it was given and sets and
+// changes every field.
+func fillNote(read *map[string]jsontext.Value) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+	return func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+		*read = values
+		return schema.FormStatePatch{
+			State: map[string]jsontext.Value{"note": jsontext.Value(`"Filled"`), "published": jsontext.Value(`true`)},
+			Fields: map[string]schema.FieldPatch{
+				"note":         {Required: new(true)},
+				"published_at": {Hidden: new(true)},
+			},
+		}, nil
+	}
+}
+
+func TestALiveFieldsHookReadsAndChangesOnlyWhatTheUserMaySeeAndChange(t *testing.T) {
+	var read map[string]jsontext.Value
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].StateUpdated = fillNote(&read)
+		inputs["published"].EditableFor = deny
+		inputs["published_at"].VisibleFor = deny
+	})
+	state := map[string]jsontext.Value{"title": jsontext.Value(`"Rust"`), "published_at": jsontext.Value(`"2026-01-01"`), "unknown": jsontext.Value(`1`)}
+
+	patch, err := resource.UpdateState(t.Context(), OperationCreate, "title", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := read["published_at"]; ok || len(read) != 1 {
+		t.Errorf("the hook reads %v, not the title alone", read)
+	}
+	got, err := json.Marshal(patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"fields":{"note":{"required":true}},"state":{"note":"Filled"}}`; string(got) != want {
+		t.Errorf("the patch is %s, not %s", got, want)
+	}
+}
+
+func TestALiveFieldThatThePageDoesntShowOrThatTheUserMayNotChangeIsRefused(t *testing.T) {
+	var read map[string]jsontext.Value
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].StateUpdated = fillNote(&read)
+		inputs["title"].HiddenOn = []schema.Operation{OperationEdit}
+		inputs["note"].StateUpdated = fillNote(&read)
+		inputs["note"].EditableFor = deny
+	})
+	for _, refused := range []struct {
+		field     string
+		operation schema.Operation
+		status    int
+	}{
+		{"title", OperationEdit, http.StatusNotFound},
+		{"published", OperationCreate, http.StatusNotFound},
+		{"missing", OperationCreate, http.StatusNotFound},
+		{"note", OperationCreate, http.StatusForbidden},
+	} {
+		_, err := resource.UpdateState(t.Context(), refused.operation, refused.field, nil)
+		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != refused.status {
+			t.Errorf("the %s field on %s answers %v, not %d", refused.field, refused.operation, err, refused.status)
+		}
+	}
+}

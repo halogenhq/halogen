@@ -17,6 +17,7 @@ type Text interface {
 // Textarea is a field that edits a column as several lines of text.
 type Textarea struct {
 	field[*Textarea]
+	textCleaning[*Textarea]
 
 	rows             int
 	cols             int
@@ -34,6 +35,7 @@ type Textarea struct {
 func NewTextarea[V Text](field *V) *Textarea {
 	t := &Textarea{}
 	t.field = newField(t, field)
+	t.textCleaning = textCleaning[*Textarea]{self: t}
 
 	return t
 }
@@ -127,6 +129,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 		textarea.Nullable = new(true)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Textarea: textarea})
+	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), false)
 
 	return component, resolved.input, err
 }

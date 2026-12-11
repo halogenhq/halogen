@@ -191,3 +191,27 @@ func TestATemplateTakesABraceForEachOfItsFields(t *testing.T) {
 		}
 	}
 }
+
+func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTextInput(&s.Words).DefaultFunc(func(context.Context) (int, error) { return 250, nil }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := bound.Inputs[0].DefaultFunc(t.Context()); err != nil || string(value) != "250" {
+		t.Errorf("the default is %s, %v", value, err)
+	}
+	for _, build := range []func(s *story) *form.Form{
+		func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Words).DefaultFunc(func(context.Context) (string, error) { return "many", nil }))
+		},
+		func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Words).Default(1).DefaultFunc(func(context.Context) (int, error) { return 2, nil }))
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil {
+			t.Error("a default that isn't the column's, or a second one, binds")
+		}
+	}
+}

@@ -73,7 +73,11 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		HeaderWidgets: []schema.Widget{},
 		FooterWidgets: []schema.Widget{},
 	}
-	lazy := inertia.Props{"resource": pg.schemaProp()}
+	resourceProp, err := pg.schemaProp(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lazy := inertia.Props{"resource": resourceProp}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
@@ -99,7 +103,7 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 		if err := pg.resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 			return blank, err
 		}
-		attributes, err := pg.resource.Attributes(record)
+		attributes, err := pg.resource.Attributes(r, record)
 		if err != nil {
 			return blank, err
 		}
@@ -124,9 +128,13 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 	if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
+	resourceProp, err := pg.schemaProp(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render(pageCreate, inertia.Props{
-		"resource":      pg.schemaProp(),
+		"resource":      resourceProp,
 		"actionStates":  map[string]schema.RecordActionState{},
 		"formActions":   map[string]schema.RecordActionState{},
 		"headerActions": []schema.ActionItem{},
@@ -140,6 +148,12 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	writes, err := pg.writes(r, nil, "")
 	if err != nil {
 		return pg.failed(r, err)
+	}
+	if _, ok := precognitionOf(r); ok {
+		return validateOnly(r, writes, func(r *web.Request) error {
+			_, err := writes.Store(r)
+			return err
+		})
 	}
 	var record any
 	err = pg.panel.transaction(r, func(r *web.Request) error {
@@ -166,7 +180,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.Attributes(record)
+	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -175,6 +189,10 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	optionLabels, err := pg.optionLabels(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -189,7 +207,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
 		RelationManagers: []schema.RelationManagerTab{},
-	}, inertia.Props{"resource": pg.schemaProp()})
+	}, inertia.Props{"resource": resourceProp})
 }
 
 // edit answers a record's edit page, which a simple resource has none of.
@@ -204,7 +222,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.Attributes(record)
+	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -217,6 +235,10 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	optionLabels, err := pg.optionLabels(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -233,7 +255,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		FileURLs:         schema.FileURLs{},
 		OptionLabels:     optionLabels,
 		RelationManagers: []schema.RelationManagerTab{},
-	}, inertia.Props{"resource": pg.schemaProp()})
+	}, inertia.Props{"resource": resourceProp})
 }
 
 // optionLabels returns the labels of the records that record's
@@ -261,6 +283,9 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
 	if err != nil {
 		return pg.failed(r, err)
+	}
+	if _, ok := precognitionOf(r); ok {
+		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
 	err = pg.panel.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
@@ -300,15 +325,28 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
 }
 
+// validateOnly answers a precognitive write, which write validates and
+// stops, of a resource whose writes stop once the input is valid, and a
+// 404 for any other resource's, which would write.
+func validateOnly(r *web.Request, writes ResourceWrites, write func(r *web.Request) error) *web.Response {
+	if _, ok := writes.(interface{ precognitive() }); !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return precognitive(write(r))
+}
+
 // failed answers a write that failed: invalid input as the framework answers
 // it, and any other failure, such as a denial, a record that no longer
 // exists or a server's error, by going back with a toast that says nothing
-// was saved, rather than leaving the page for an error page.
+// was saved, rather than leaving the page for an error page. A precognitive
+// request, which no page follows, gets the failure as it is.
 func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 	status := web.StatusOf(err)
 	message := web.PublicMessage(r, err)
+	_, precognitive := precognitionOf(r)
 	switch {
-	case status == http.StatusUnprocessableEntity:
+	case status == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
 	case status == http.StatusNotFound:
 		message = pg.panel.trans("resources.missing", nil)
@@ -331,19 +369,22 @@ func (p *Panel[U]) transaction(r *web.Request, write func(r *web.Request) error)
 	return db.Transaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
-// schemaProp returns the resource's schema as a once prop, which the
-// browser keeps from page to page under a key that changes with the schema:
-// the list, the create and the record pages send the same schema, so a
-// visit between them sends it once.
-func (pg *resourcePages[U]) schemaProp() *inertia.Prop {
-	declared := pg.resource.Declared()
+// schemaProp returns the resource's schema as the user sees it as a once
+// prop, which the browser keeps from page to page under a key that changes
+// with the schema: the list, the create and the record pages send the same
+// schema, so a visit between them sends it once, and a user whose access
+// changes gets the new one.
+func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
+	declared, err := pg.resource.Declared(r)
+	if err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(declared, json.Deterministic(true))
 	if err != nil {
-		// The schema's types always write.
-		panic(err)
+		return nil, err
 	}
 
-	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + contentHash(encoded))
+	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + contentHash(encoded)), nil
 }
 
 // writes returns the resource's writes when the user may do ability with

@@ -146,12 +146,20 @@ func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query
 }
 
 // OptionLabels returns the labels of the records that record's
-// relationship selects hold, by field.
+// relationship selects hold, by field, but of the fields hidden from the
+// user on ctx.
 func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
 	labels := schema.OptionLabels{}
 	fields := reflect.ValueOf(record.(*M)).Elem()
 	for _, input := range r.inputs {
-		if input.OptionLabels == nil || input.Related == nil {
+		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(input.Field.Column) {
+			continue
+		}
+		if _, ok := labels[input.Field.Column]; ok {
 			continue
 		}
 		value := fields.FieldByIndex(input.Field.Index)
@@ -190,7 +198,9 @@ func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
 // scope of the related model's resource in the panel, which must let the
 // user list them; a select whose options depend on other fields' gets them
 // for ?parent=, and the user must be allowed to list or create the
-// resource's records. Any other field is a 404.
+// resource's records. A field hidden from the user, or a relationship
+// select that they may not change, is a 403, which shows its choice from
+// the page's option labels and never searches. Any other field is a 404.
 func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	options, ok := pg.resource.(ResourceOptions)
 	if !ok {
@@ -200,6 +210,17 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	related, ok := options.FieldRelated(field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
+	}
+	if fields, ok := pg.resource.(interface {
+		fieldAccess(ctx context.Context) (bind.Access, error)
+	}); ok {
+		access, err := fields.fieldAccess(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if access.IsHidden(field) || related != nil && access.IsLocked(field) {
+			return web.Abort(http.StatusForbidden)
+		}
 	}
 	query := optionsQuery(r)
 	if related != nil {

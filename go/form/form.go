@@ -8,11 +8,15 @@ package form
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
+
+// saves are the pages that write a form.
+var saves = []schema.Operation{schema.OperationCreate, schema.OperationEdit}
 
 // Form is a resource's form: its components, laid out in a grid of columns.
 type Form struct {
@@ -53,22 +57,30 @@ func (f *Form) ResponsiveColumns(columns schema.Responsive[int]) *Form {
 
 // BindForm resolves the form's fields over probe, the value that the
 // resource's form function received. The panel calls it when it registers,
-// and fails with every field that isn't a column.
+// and fails with every field that isn't a column. Two fields may share a
+// column when no page writes it through both, such as a post's author that
+// a hidden field fills on create and a read-only select shows on edit.
 func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	bound := bind.Form{Schema: schema.Form{Columns: f.columns}}
 	var problems []error
-	names := map[string]bool{}
 	for i, component := range f.components {
 		component, input, err := component.bind(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the form's component %d: %w", i+1, err))
 			continue
 		}
-		if names[input.Field.Column] {
-			problems = append(problems, fmt.Errorf("the form has two fields of %s's %s column: keep one", probe.Model(), input.Field.Column))
+		for _, other := range bound.Inputs {
+			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
+				return input.Writes(operation) && other.Writes(operation)
+			}) {
+				problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
+				break
+			}
 		}
-		names[input.Field.Column] = true
-		bound.Schema.Components = append(bound.Schema.Components, component)
+		// A field that fills its value on create shows on no page.
+		if input.FillOnCreate == nil {
+			bound.Schema.Components = append(bound.Schema.Components, component)
+		}
 		bound.Inputs = append(bound.Inputs, input)
 	}
 

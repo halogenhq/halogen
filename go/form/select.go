@@ -206,7 +206,9 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 
 // OptionsFunc finds the options from the values of fields, other fields of
 // the form, which the browser sends to the field-options endpoint as the
-// user changes them, in order:
+// user changes them, in order. A write chooses one of the options of the
+// values that it submits, or on an edit, of the record's for a parent that
+// it leaves out:
 //
 //	form.NewSelect(&p.City).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
 //		return citiesOf(ctx, parents[0])
@@ -311,10 +313,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		}
 		own = append(own, rule.In(allowed...))
 	}
-	if s.optionsFunc != nil {
-		own = append(own, optionsRule{options: s.optionsFunc, parents: optionsFrom.Fields})
-	}
-
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)
@@ -359,6 +357,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
+	if optionsFrom != nil {
+		input.Parents = optionsFrom.Fields
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
 
 	return component, input, err
@@ -379,35 +380,6 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	}
 
 	return parents, nil
-}
-
-// optionsRule requires one of the options that a select's function finds
-// from the submitted values of the fields that they depend on.
-type optionsRule struct {
-	options func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
-	parents []string
-}
-
-func (r optionsRule) Validate(ctx context.Context, field validation.Field) error {
-	if field.Empty() {
-		return nil
-	}
-	parents := make([]string, len(r.parents))
-	for i, parent := range r.parents {
-		if value := field.Other(parent).Value; value != nil {
-			parents[i] = fmt.Sprint(value)
-		}
-	}
-	options, err := r.options(ctx, parents)
-	if err != nil {
-		return err
-	}
-	allowed := make([]string, len(options))
-	for i, option := range options {
-		allowed[i] = option.Value
-	}
-
-	return rule.In(allowed...).Validate(ctx, field)
 }
 
 // isJSONList reports whether t is Laravel for Go's db.JSON over a list,

@@ -36,6 +36,7 @@ const (
 // number on a number column.
 type TextInput struct {
 	field[*TextInput]
+	textCleaning[*TextInput]
 
 	inputType      schema.TextInputType
 	inputMode      schema.InputMode
@@ -73,6 +74,7 @@ type TextInput struct {
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
+	t.textCleaning = textCleaning[*TextInput]{self: t}
 	switch valueType(reflect.TypeFor[V]()).Kind() {
 	case reflect.Int, reflect.Int32, reflect.Int64:
 		t.inputType = schema.TextInputTypeNumber
@@ -378,6 +380,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, bind.Input, error
 		input.Nullable = new(true)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
+	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
 
 	return component, resolved.input, err
 }

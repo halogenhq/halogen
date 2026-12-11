@@ -67,6 +67,17 @@ func tenantOf(ctx context.Context) (currentTenant, bool) {
 	return tenant, ok
 }
 
+// TenantKey returns the key of the tenant that ctx's request is under, such
+// as a publication's ID for a query of the host's own beside the panel's,
+// and false outside a request under a tenant or for a tenant whose key isn't
+// a K.
+func TenantKey[K any](ctx context.Context) (K, bool) {
+	tenant, ok := tenantOf(ctx)
+	key, isK := tenant.key.(K)
+
+	return key, ok && isK
+}
+
 // tenancy is a panel's tenants, of a model that the panel's setter names.
 type tenancy[U any] interface {
 	// boot returns what keeps the tenancy from working, such as a user type
