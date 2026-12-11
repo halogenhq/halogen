@@ -397,6 +397,9 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 		seen[name] = true
 		switch action.Builtin {
 		case bind.BuiltinCreate:
+			if write, ok := action.Create.(func(context.Context, *R) (*R, error)); ok {
+				m.declared.createRecord = write
+			}
 		case bind.BuiltinAttach, bind.BuiltinAssociate:
 			if problem := m.linkProblem(action.Builtin); problem != nil {
 				problems = append(problems, problem)

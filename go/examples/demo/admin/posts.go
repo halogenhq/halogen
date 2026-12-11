@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -237,7 +239,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction())
+		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction()).
+		RelationManagers(PostTags())
 }
 
 // savedPost returns the toast of a post's save, which tells whoever saved a
@@ -436,6 +439,57 @@ func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post,
 	state.Set(&p.PublishedAt, new(date.Now(ctx).UTC()))
 
 	return action.None(), nil
+}
+
+// PostTags is a post's tags, which its edit page attaches, picked by handle
+// or name, creates and detaches, one by one or several at once when a post
+// is retagged, keeping the tags themselves. A tag typed here that the title
+// has already is that tag, which the post takes, where the Tags list
+// refuses it as taken.
+func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
+	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Tag { return &p.Tags }).
+		Icon("tags").
+		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
+		Form(func(t *models.Tag) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Name).Required().MaxLength(255),
+				form.NewTextInput(&t.Handle).Required().MaxLength(255).Rules(rule.AlphaNum),
+			)
+		}).
+		Table(func(t *models.Tag) *table.Table {
+			return table.New(
+				table.NewTextColumn(&t.Name).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Prefix("#"),
+			)
+		}).
+		HeaderActions(
+			action.NewCreateAction().CreateFunc(reuseTag),
+			// Editors know a tag by its handle as often as by its name.
+			action.NewAttachAction().Preload().SearchColumns("handle", "name"),
+		).
+		RecordActions(action.NewEditAction(), action.NewDetachAction()).
+		ToolbarActions(action.NewDetachBulkAction())
+}
+
+// reuseTag creates the tag that an editor types on a post, unless the
+// post's title has one by its handle, or else by its name, which the post
+// takes rather than a second one.
+func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
+	tag.Handle = strings.ToLower(tag.Handle)
+	for _, match := range [][2]string{{"handle", tag.Handle}, {"name", tag.Name}} {
+		found, err := model.Query[models.Tag]().
+			WhereEq("publication_id", tag.PublicationID).
+			WhereEq(match[0], match[1]).
+			First(ctx)
+		if err == nil {
+			return &found, nil
+		}
+		if !db.IsNotFound(err) {
+			return nil, err
+		}
+	}
+
+	return tag, model.Create(ctx, tag)
 }
 
 // openOriginal opens the page where a syndicated post first ran, in a new

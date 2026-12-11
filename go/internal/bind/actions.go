@@ -152,6 +152,10 @@ type Action struct {
 	RateLimit *rate.Limit
 	// Denied is what the action shows of a denial.
 	Denied Denied
+	// Create is a relation manager's Create's write in place of the insert,
+	// a func(ctx context.Context, record *M) (*M, error) over the related
+	// model M, nil for the insert.
+	Create any
 	// Picker is what a relation manager's Attach or Associate picks its
 	// records from.
 	Picker *Picker

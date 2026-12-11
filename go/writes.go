@@ -96,16 +96,36 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
 		}
 	}
-	if err := model.Create(req, record); err != nil {
-		return nil, err
+	if r.createRecord == nil {
+		if err := model.Create(req, record); err != nil {
+			return nil, err
+		}
+	} else {
+		created, err := r.createRecord(req, record)
+		if err != nil {
+			return nil, err
+		}
+		if created == nil {
+			return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
+		}
+		record = created
 	}
 	if r.relation != nil && r.relation.created != nil {
 		key, err := model.RouteKey(record, r.keyColumn)
 		if err != nil {
 			return nil, err
 		}
-		if err := r.relation.created(req, key); err != nil {
-			return nil, err
+		// A replaced create may return a record that the owner has already.
+		related := false
+		if r.createRecord != nil {
+			if related, err = r.relation.related().Where(r.keyColumn, "=", key).Exists(req); err != nil {
+				return nil, err
+			}
+		}
+		if !related {
+			if err := r.relation.created(req, key); err != nil {
+				return nil, err
+			}
 		}
 	}
 	linkChanges, err := r.link(req, record, written, nil)
