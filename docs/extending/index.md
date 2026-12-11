@@ -35,12 +35,7 @@ A Rust type supplies a component name and a serializable props type. For example
 use halogen::HookComponent;
 use serde::Serialize;
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/login-help.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginHelpProps {
     pub contact: String,

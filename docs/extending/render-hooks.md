@@ -25,12 +25,7 @@ use halogen::HookComponent;
 use serde::Serialize;
 
 /// What the note under the login form receives.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/login-help.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginHelpProps {
     /// Where a member of the team asks for an account.
@@ -55,8 +50,7 @@ Register the hook and the module that implements it on the panel:
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct LoginHelpProps {
 #         pub contact: String,
 #     }
@@ -97,7 +91,7 @@ pub fn panel() -> Panel<User> {
 A custom element reads the hook's data from its `props` property:
 
 ```js {title="public/halogen/components/login-help.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../resources/js/halogen/login-help.gen').LoginHelpProps>} Hook */
+/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../resources/js/halogen/login-help.schema').LoginHelpProps>} Hook */
 class LoginHelp extends HTMLElement {
     /** @type {Hook['props'] | undefined} */
     #props;
@@ -135,7 +129,7 @@ A React implementation receives the same data through `RenderHookProps<LoginHelp
 
 ```tsx {title="resources/js/halogen/components/login-help.tsx"}
 import type { RenderHookProps } from '@halogenhq/core';
-import type { LoginHelpProps } from '../login-help.gen';
+import type { LoginHelpProps } from '../login-help.schema';
 
 export default function LoginHelp({ props }: RenderHookProps<LoginHelpProps>) {
     return <p className="text-center text-sm text-muted-foreground">No account yet? Ask {props.contact}.</p>;
@@ -151,8 +145,7 @@ Use `render_hook_using` to narrow a price note to the product create and edit pa
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct PriceNoteProps {
 #         pub text: String,
 #     }
@@ -201,10 +194,8 @@ Count orders awaiting shipment when an authorized user views the top-bar hook:
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct OrdersToShipProps {
-#         #[ts(type = "number")]
 #         pub count: u64,
 #     }
 #     pub struct OrdersToShip;

@@ -34,12 +34,7 @@ Set the step size through a serializable Rust struct:
 use halogen::custom::CustomField;
 use serde::Serialize;
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-stepper.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockStepperProps {
     pub step: i32,
@@ -64,7 +59,7 @@ Define setters for the properties the control reads. Send edits as bubbling `hal
 /**
  * The stock of a product, in units, with buttons that add or take away a carton.
  *
- * @typedef {import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/stock-stepper.gen').StockStepperProps>} Field
+ * @typedef {import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/stock-stepper.schema').StockStepperProps>} Field
  */
 class StockStepper extends HTMLElement {
     #input = document.createElement('input');

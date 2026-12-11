@@ -42,6 +42,20 @@ Halogen's helpers ship in `halogen::testing`; they need no separate dependency. 
 
 `app.halogen()` returns a `TestPanel` for the default `Admin` panel at its registered path. Resource helpers return a framework `TestRequest`: add authentication with `acting_as`, then await it. `assert_halogen()` checks the page props and exposes Halogen's assertions. The [prelude reference](reference.md#the-prelude) lists the imports; the renderer contract check is imported separately.
 
+## Check every page against the contract
+
+Halogen's contract describes everything that passes between the server and the panel's renderer. With the `contract-checks` feature, every page that a test reads through `assert_halogen()` is validated against it: the page's props, its validation errors and its flash, and the JSON of the global search and the form state helpers. `halogen:install` enables the feature in your dev-dependencies, beside Halogen in your dependencies:
+
+```toml {title="Cargo.toml"}
+[dependencies]
+halogen = "0.2"
+
+[dev-dependencies]
+halogen = { version = "0.2", features = ["contract-checks"] }
+```
+
+A page that differs from the contract fails its test with the test's name, the page's component, the JSON pointer of each difference and the contract's rule that it breaks, such as ``at `/panel/brandName`: null is not of type "string"``. The feature adds the `jsonschema` crate to your tests alone; the application's build is unchanged.
+
 ## Give each test its own database
 
 Configure `app::testing::create()` in `src/testing.rs`, which `#[laravel::test]` uses to build each test's application:
