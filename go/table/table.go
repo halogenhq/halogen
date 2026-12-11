@@ -197,6 +197,15 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.base.Sortable {
 			table.Sortable = append(table.Sortable, column.base.Name)
 		}
+		if column.count != "" {
+			if column.base.Sortable && t.cursor {
+				problems = append(problems, fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", column.base.Name))
+			}
+			if table.Counts == nil {
+				table.Counts = map[string]string{}
+			}
+			table.Counts[column.base.Name] = column.count
+		}
 		if column.base.Searchable {
 			table.Searchable = append(table.Searchable, column.base.Name)
 		}

@@ -90,6 +90,10 @@ type Table struct {
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
+	// Counts are the columns that count each record's related records, by
+	// their names, each with the relationship that it counts, which the list
+	// loads and sorts by.
+	Counts map[string]string
 	// Tabs are the tabs that ?tab= chooses, the first being the default.
 	Tabs []Tab
 }

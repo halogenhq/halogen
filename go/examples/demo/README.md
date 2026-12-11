@@ -79,6 +79,7 @@ The conformance runner in `tests/conformance` sends every case of `conformance/h
 | Unique fields, unique within the title | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the title's website, and another title may use the same words |
 | A field derived from another, with its own rule | the tag's handle, from its name in lowercase, `alpha_num`; the section's slug, from its name, with its pattern and the website's reserved paths | Editors paste the handle as a hashtag, and the slug is the section's URL |
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
+| A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags' and the sections' Posts | An editor sees which topics and sections hold the most posts, and which sit empty |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | the posts, by stage, then the newest published | An editor reads the list in the workflow's stages, the latest first within each |
 | Version tokens and the conflict flash | `admin/posts.go` (`Version` on `lock_version`) | An editor and a writer co-edit a post, and neither overwrites the other's save |
@@ -93,7 +94,6 @@ These are what the Rust edition's panel has and the Go edition can't declare yet
 - **Navigation without an item** (the tags, which editors curate from a post): `admin/tags.go`, T70.15.
 - **A unique rule with a condition** (a top-level section's name, which sections under different parents may share): `admin/categories.go`, T70.6.
 - **The relationship filters** (the posts' author and category), which need the staff resource in the panel to scope their options: `admin/posts.go`, with the staff resource's wave of P70.
-- **Relationship counts** (the tags' and the sections' posts): `admin/tags.go`, `admin/categories.go`, T70.10.
 - **The other fields of the post's form** (author, category, reviewer, content, cover, and publishing, whose toggle and date only an editor changes): `admin/posts.go`, G2 and G3, with the field-level abilities of T70.6.
 - **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
