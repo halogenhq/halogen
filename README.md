@@ -70,30 +70,36 @@ For what Halogen doesn't draw, such as a map or a calendar, you write a componen
 
 ## Go
 
-The Go module is `halogenhq.dev/halogen`. A panel is a Laravel for Go package, which your application lists in `laravel.Options.Packages`, and its builders take pointers to your model's fields, so a field that doesn't exist fails to compile. The panel resolves each pointer to its column when it registers, and `Register` returns every mistake it finds, joined, so the application refuses to start rather than serve a broken page.
+The Go module is `halogenhq.dev/halogen`. A panel is a Laravel for Go package, which your application lists in `laravel.Options.Packages` beside its renderer, and its builders take pointers to your model's fields, so a field that doesn't exist fails to compile. The panel resolves each pointer to its column when it registers, and `Register` returns every mistake it finds, joined, so the application refuses to start rather than serve a broken page.
 
 ```go
-func Products() *halogen.Resource[models.User, models.Product] {
-	return halogen.NewResource[models.User, models.Product]().
+func Products() *halogen.Resource[models.Product, models.User] {
+	return halogen.NewResource[models.Product, models.User]().
+		Policy(halogen.Policy[models.Product, models.User]{
+			ViewAny: policies.ViewAnyProducts,
+			Create:  policies.CreateProduct,
+			Update:  policies.UpdateProduct,
+		}).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
 		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Sortable().Searchable())
+			return table.New(table.NewTextColumn(&p.Name).Searchable().Sortable())
 		})
 }
 
 // In bootstrap/app.go:
 laravel.Options{
 	Packages: []laravel.Package{
-		halogen.NewPanel("admin", policies.ViewPanel).
+		react.New(),
+		halogen.NewPanel("admin", policies.ViewPanel()).
 			Renderer(react.New()).
-			Resources(admin.Products()),
+			Resources(Products()),
 	},
 }
 ```
 
-The Go edition draws with the same React bundle, which `halogenhq.dev/halogen/react` embeds, so a Go binary serves the panel with no Node either. It holds the products resource of Shop, the guide's store, with a text column, search, sorting and a create and edit form, and passes Shop's smoke cases on SQLite and PostgreSQL. Its module is untagged until it reaches the Rust edition's features, when it joins the product's version with tags such as `go/v1.3.0` beside `v1.3.0`.
+The Go edition draws with the same React bundle, which `halogenhq.dev/halogen/react` embeds and serves as a package of its own, so a Go binary serves the panel with no Node either. It holds the products resource of Shop, the guide's store, with a text column, search, sorting and a create and edit form, held to Shop's smoke case for products on SQLite and PostgreSQL. Its module is untagged until it reaches the Rust edition's features, when it joins the product's version with tags such as `go/v1.3.0` beside `v1.3.0`.
 
 ## Documentation
 
@@ -110,7 +116,7 @@ The reference app is [The Forge](rust/examples/demo/README.md), in `rust/example
 
 ## Repository
 
-The repository holds one root per toolchain. The Rust crates and apps live in the Cargo workspace under [`rust/`](rust/Cargo.toml): `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react`, with The Forge and Shop in `rust/examples`. The Go module lives in [`go/`](go/README.md), with its packages `halogen`, `form`, `table`, `schema`, `react` and `halogentest`, and Go Shop in `go/examples/shop`. The npm packages (`@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance`) live in [`packages/`](packages). Between them sit the [contract](contract/README.md), the JSON Schema files that say what a backend sends and a renderer reads, and [`conformance/`](conformance), the test data that every language runs: the frozen schema corpus, the builder parity cases and the HTTP cases. The documentation is in [`docs/`](docs) and the roadmap in [`roadmap/`](roadmap/README.md). Cargo runs in `rust/`, Go in `go/` and npm at the repository's root, as the [contributing guide](docs/rust/reference/contributing.md) describes.
+The repository holds one root per toolchain. The Rust crates and apps live in the Cargo workspace under [`rust/`](rust/Cargo.toml): `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react`, with The Forge and Shop in `rust/examples`. The Go module lives in [`go/`](go/README.md), with its packages `halogen`, `form`, `table`, `schema`, `react`, `lang` and `halogentest`, and Go Shop in `go/examples/shop`. The npm packages (`@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance`) live in [`packages/`](packages). Between them sit the [contract](contract/README.md), the JSON Schema files that say what a backend sends and a renderer reads, and [`conformance/`](conformance), the test data that every language runs: the frozen schema corpus, the builder parity cases and the HTTP cases. The documentation is in [`docs/`](docs) and the roadmap in [`roadmap/`](roadmap/README.md). Cargo runs in `rust/`, Go in `go/` and npm at the repository's root, as the [contributing guide](docs/rust/reference/contributing.md) describes.
 
 ## Requirements
 
