@@ -1,0 +1,17 @@
+error: a wire ID is in kebab case, lowercase ASCII letters and digits joined by dashes, such as `publish-selected`
+ --> tests/ui/wire_id_outside_kebab_case.rs:4:15
+  |
+4 | #[action(id = "Publish_Now")]
+  |               ^^^^^^^^^^^^^
+
+error: `Café` gives the ID `café`, which isn't in kebab case: declare one with `#[action(id = "..")]`
+ --> tests/ui/wire_id_outside_kebab_case.rs:8:12
+  |
+8 | pub struct Café;
+  |            ^^^^
+
+error: a wire ID is in kebab case, lowercase ASCII letters and digits joined by dashes, such as `publish-selected`
+  --> tests/ui/wire_id_outside_kebab_case.rs:11:17
+   |
+11 | #[widget(name = "Posts Overview")]
+   |                 ^^^^^^^^^^^^^^^^

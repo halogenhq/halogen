@@ -3,6 +3,7 @@ use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
 {{ imports }}
 
 /// The {{ plural }} that the user may list, created each day of the last 30.
+#[derive(Widget)]
 pub struct {{ widget }};
 
 impl Widget for {{ widget }} {

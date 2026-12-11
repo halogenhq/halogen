@@ -5,6 +5,7 @@ use crate::models::{Subscriber, User};
 
 /// The readers who subscribed each month of the last year, or each year of the last ten,
 /// as the chart's filter picks, above the subscribers.
+#[derive(Widget)]
 pub struct AudienceGrowth;
 
 /// How far back the audience's growth goes.

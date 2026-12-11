@@ -55,6 +55,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             #vis const #field: ::halogen::table::RowField<Self, #ty> = ::halogen::table::RowField::new(#name);
         }
     });
+    let declared = ident.unraw().to_string();
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         impl #ident {
@@ -62,6 +63,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
 
         impl ::halogen::table::Row for #ident {
+            const NAME: &'static str = #declared;
             const KEY: &'static str = #key;
         }
     })

@@ -68,6 +68,7 @@ impl UserProvider for Users {
 const USER: User = User { id: 7 };
 
 /// A widget without figures.
+#[derive(Widget)]
 struct Figures;
 
 impl Widget for Figures {
@@ -81,6 +82,7 @@ impl Widget for Figures {
 }
 
 /// Another widget without figures.
+#[derive(Widget)]
 struct Totals;
 
 impl Widget for Totals {

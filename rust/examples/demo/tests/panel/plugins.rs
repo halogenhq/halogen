@@ -72,6 +72,7 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
 }
 
 /// The next meetup above the categories, which the host's `NextMeetup` component renders.
+#[derive(Widget)]
 struct CategoriesMeetup;
 
 impl Widget for CategoriesMeetup {

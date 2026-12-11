@@ -4,6 +4,7 @@ use crate::models::User;
 
 /// Figures side by side, which `Stat::count::<Post>()` and `Stat::sum(Order::total)` compute from a
 /// model's records.
+#[derive(Widget)]
 pub struct SalesOverview;
 
 impl Widget for SalesOverview {

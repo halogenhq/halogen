@@ -3,6 +3,7 @@ use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
 use crate::models::User;
 
 /// A chart of datasets with a value per label, such as a `Trend` of a model's records per day.
+#[derive(Widget)]
 pub struct SalesChart;
 
 impl Widget for SalesChart {

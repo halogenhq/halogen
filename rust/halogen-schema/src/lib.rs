@@ -45,6 +45,7 @@ mod flash;
 mod form_state;
 mod global_search;
 mod icon;
+pub mod names;
 mod navigation;
 mod notification;
 mod page;

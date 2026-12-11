@@ -31,6 +31,7 @@ impl CustomWidget for NextMeetupData {
 }
 
 /// The next meetup, with its venue's place on the map.
+#[derive(Widget)]
 pub struct NextMeetup;
 
 impl Widget for NextMeetup {

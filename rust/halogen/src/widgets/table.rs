@@ -25,6 +25,9 @@ use crate::table::{FilterValue, SortDirection, TAB};
 /// The widget's content sets what a query that sets nothing reads, and narrows the table:
 ///
 /// ```ignore
+/// #[derive(Widget)]
+/// pub struct LatestOrders;
+///
 /// impl Widget for LatestOrders {
 ///     type User = User;
 ///     type Filters = DashboardFilters;

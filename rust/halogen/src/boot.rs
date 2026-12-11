@@ -32,7 +32,7 @@ use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
-use crate::schema::{self, ActionItem};
+use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
@@ -392,12 +392,19 @@ impl BootChecks {
     }
 
     /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
-    /// page's, and those that two resources or pages share.
+    /// page's, those that two resources or pages share, and those of a segment that isn't in kebab case,
+    /// as the contract's naming rule makes every wire ID.
     fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
-        for (index, (_, slug)) in self.slugs.iter().enumerate() {
+        for (index, (owner, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
                 continue;
+            }
+            if !slug.is_empty() && !slug.split('/').all(names::is_kebab) {
+                problems.push(format!(
+                    "{owner}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
+                     declare one that is, as `slug = \"..\"`"
+                ));
             }
             let owners: Vec<&str> = self
                 .slugs
@@ -1104,6 +1111,25 @@ mod tests {
                 .collect(),
             ..BootChecks::default()
         }
+    }
+
+    #[test]
+    fn a_slug_outside_kebab_case_is_a_problem() {
+        let checks = slugs(&[
+            ("HttpLogResource", "Http_Logs"),
+            ("SettingsCluster", "settings"),
+            ("SeoPage", "settings/seo"),
+            ("CafeResource", "settings/café"),
+        ]);
+        assert_eq!(
+            checks.slug_problems(&["login"]),
+            [
+                "HttpLogResource's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes: declare one that is, as `slug = \"..\"`",
+                "CafeResource's slug `settings/café` isn't in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes: declare one that is, as `slug = \"..\"`",
+            ]
+        );
     }
 
     #[test]

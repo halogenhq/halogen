@@ -4,6 +4,7 @@ use halogen::widgets::{ChartWidget, Context, Curve, Interval, Trend, Widget};
 use crate::models::{Order, OrderStatus, User};
 
 /// The revenue of each of the last 16 weeks.
+#[derive(Widget)]
 pub struct RevenuePerWeek;
 
 impl Widget for RevenuePerWeek {

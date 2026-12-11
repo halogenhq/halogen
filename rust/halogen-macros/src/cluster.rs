@@ -1,3 +1,4 @@
+use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::meta::ParseNestedMeta;
@@ -5,8 +6,7 @@ use syn::parse::Parser;
 use syn::spanned::Spanned;
 use syn::{Expr, ExprLit, Fields, ItemStruct, Lit, LitInt, LitStr};
 
-use crate::action::kebab;
-use crate::page::headline;
+use crate::action::derived_id;
 
 /// The arguments of `#[halogen::cluster(..)]`.
 #[derive(Default)]
@@ -76,18 +76,12 @@ impl Args {
             ))
         });
         parser.parse2(tokens)?;
-        if let Some(slug) = &args.slug {
-            let value = slug.value();
-            let plain = !value.is_empty()
-                && value
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-            if !plain {
-                return Err(syn::Error::new_spanned(
-                    slug,
-                    "a cluster's slug is one path segment of lowercase letters, digits and dashes, such as `website`",
-                ));
-            }
+        if let Some(slug) = args.slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
+            return Err(syn::Error::new_spanned(
+                slug,
+                "a cluster's slug is one path segment in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes, such as `website`",
+            ));
         }
         Ok(args)
     }
@@ -115,14 +109,14 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         .strip_suffix("Cluster")
         .filter(|base| !base.is_empty())
         .unwrap_or(&name);
-    let slug = args
-        .slug
-        .clone()
-        .unwrap_or_else(|| LitStr::new(&kebab(base), cluster.span()));
+    let slug = match &args.slug {
+        Some(slug) => slug.clone(),
+        None => derived_id(cluster, "halogen::cluster", "slug", base)?,
+    };
     let title = args
         .title
         .clone()
-        .unwrap_or_else(|| LitStr::new(&headline(base), cluster.span()));
+        .unwrap_or_else(|| LitStr::new(&names::headline(base), cluster.span()));
     let label = args
         .navigation_label
         .as_ref()
@@ -239,7 +233,10 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.starts_with("a cluster's slug is one path segment"), "{error}");
+        assert!(
+            error.starts_with("a cluster's slug is one path segment in kebab case"),
+            "{error}"
+        );
         let error = expand(
             quote!(navigation_icon = "globe"),
             quote!(

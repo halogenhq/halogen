@@ -26,6 +26,7 @@ use halogen::{Color, Icon};
 use crate::models::{Order, OrderStatus, User};
 
 /// The last 30 days' revenue and orders, against the 30 days before.
+#[derive(Widget)]
 pub struct ShopOverview;
 
 impl Widget for ShopOverview {
@@ -127,6 +128,7 @@ use crate::admin::resources::OrderResource;
 use crate::models::{Order, User};
 
 /// What the customer whose page shows it has spent.
+#[derive(Widget)]
 pub struct CustomerSpend;
 
 impl Widget for CustomerSpend {
@@ -186,6 +188,7 @@ Count the model’s records. Without a label, the card uses the model’s plural
 # use app::*;
 # use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 # use crate::models::{Customer, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -212,6 +215,7 @@ Aggregate a numeric column. Its name supplies the default label. An empty sum yi
 # use app::*;
 # use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 # use crate::models::{Order, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -238,6 +242,7 @@ Choose the records included in an aggregate. Apply [`context.scope`](write-a-wid
 # use app::*;
 # use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 # use crate::models::{Product, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -273,6 +278,7 @@ The card displays a percentage change below the value. A rise uses success color
 # use app::*;
 # use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 # use crate::models::{Customer, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -361,6 +367,7 @@ Provide sparkline points in sequence. At least two values produce a line. A [tre
 # use app::*;
 # use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};
 # use crate::models::{Order, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
