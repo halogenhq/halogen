@@ -610,7 +610,7 @@ fn follows_import(code: &str) -> bool {
 
 /// The path that the relative `specifier` names from the file at `path`, or none when it leaves the
 /// directory that holds the module.
-fn resolve(path: &str, specifier: &str) -> Option<String> {
+pub(crate) fn resolve(path: &str, specifier: &str) -> Option<String> {
     let specifier = specifier.split(['?', '#']).next().unwrap_or_default();
     let mut segments: Vec<&str> = path.split('/').collect();
     segments.pop();

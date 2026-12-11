@@ -1869,6 +1869,7 @@ dependencies = [
  "calamine",
  "crc32fast",
  "csscolorparser",
+ "cssparser",
  "encoding_rs",
  "form_urlencoded",
  "getrandom 0.4.4",

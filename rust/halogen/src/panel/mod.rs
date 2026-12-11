@@ -195,8 +195,9 @@ pub struct AnyPanel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
-    /// How much room the controls, rows and sections take, which [`density`](Panel::density) sets.
-    pub(crate) density: Density,
+    /// How much room the controls, rows and sections take, which [`density`](Panel::density) sets, or
+    /// else a theme preset ([`AnyPanel::applied_density`]).
+    pub(crate) density: Option<Density>,
     /// The defaults of the fields of the panel's forms, which [`form_defaults`](Panel::form_defaults) sets.
     pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
@@ -401,7 +402,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
-            density: Density::Comfortable,
+            density: None,
             form_defaults: FormDefaults::new(),
             shell: Shell::default(),
             max_content_width: None,

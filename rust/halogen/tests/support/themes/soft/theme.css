@@ -1,0 +1,38 @@
+/* A fixture theme of Halogen's tests: softer corners and a violet primary in both modes, a tighter compact density from
+ * the stylesheet it imports, and a font of its own files. */
+
+@import url('density.css');
+
+@font-face {
+    font-family: 'Soft Sans';
+    font-weight: 100 900;
+    font-display: swap;
+    src: url(fonts/soft.woff2) format('woff2');
+}
+
+:root {
+    --radius: 0.75rem;
+    --font-sans: 'Soft Sans', ui-sans-serif, system-ui, sans-serif;
+
+    --primary: #6d28d9;
+    --primary-foreground: #ffffff;
+    --primary-hover: #5b21b6;
+    --primary-subtle: #f3effe;
+    --primary-text: #6d28d9;
+    --ring: #2e1065;
+    --chart-1: #7c3aed;
+}
+
+.dark {
+    --primary: #7c3aed;
+    --primary-foreground: #ffffff;
+    --primary-hover: #6d28d9;
+    --primary-subtle: #1a1230;
+    --primary-text: #c4b5fd;
+    --ring: #ddd6fe;
+    --chart-1: #a78bfa;
+}
+
+[data-halogen-layout] {
+    letter-spacing: 0.005em;
+}

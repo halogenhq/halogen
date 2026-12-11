@@ -8,14 +8,16 @@ use laravel::config::app::App;
 use laravel::view::Html;
 use serde_json::{Value, json};
 
-use self::palette::{Palette, Shades};
+use self::palette::{Palette, Rgb, Shades};
 use crate::Panel;
 use crate::PanelId;
 use crate::http::PanelUser;
 use crate::renderer::PanelRenderer;
 use crate::schema::ThemeMode;
+use crate::theme::Preset;
 
-/// How a panel looks besides its name: its logos, icons, theme, colors, fonts and the host's theme.
+/// How a panel looks besides its name: its logos, icons, theme, colors, fonts, the host's theme and the theme
+/// presets.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
     pub(crate) logo: Option<Cow<'static, str>>,
@@ -29,6 +31,8 @@ pub(crate) struct Branding {
     pub(crate) colors: Colors,
     pub(crate) fonts: Fonts,
     pub(crate) host_theme: Option<HostTheme>,
+    /// The themes of crates that [`Panel::theme_preset`] layers over the stylesheet, in order.
+    pub(crate) presets: Vec<Preset>,
 }
 
 /// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
@@ -206,16 +210,24 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 }
 
 impl Branding {
-    /// The page's stylesheet: the host's theme, which compiles the `renderer`'s stylesheet with the
-    /// host's utilities and so replaces it, or the renderer's own `app.css`. Loading both would put
-    /// two compiles' utilities in two `utilities` layers, where the theme's `border` would beat the
-    /// renderer's `data-checked:border-4` by coming later.
+    /// The page's stylesheets: the host's theme, which compiles the `renderer`'s stylesheet with the
+    /// host's utilities and so replaces it, or the renderer's own `app.css`, and then each theme preset's,
+    /// followed by the rules of its colors. Loading both the host's theme and the renderer's stylesheet
+    /// would put two compiles' utilities in two `utilities` layers, where the theme's `border` would beat
+    /// the renderer's `data-checked:border-4` by coming later.
     pub(crate) fn stylesheet(&self, renderer: &PanelRenderer) -> Html {
         let url = match &self.host_theme {
             Some(theme) => theme.versioned_url(),
             None => renderer.url("app.css"),
         };
-        Html::raw(format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&url)))
+        let mut html = format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&url));
+        for preset in &self.presets {
+            let _ = write!(html, r#"<link rel="stylesheet" href="{}">"#, attribute(&preset.href()));
+            if let Some(css) = preset.colors.rules(Vec::new()) {
+                html.push_str(&style(&css));
+            }
+        }
+        Html::raw(html)
     }
 
     /// The tags that the first page's `<head>` adds after the page's stylesheet, so that the fonts and
@@ -250,10 +262,7 @@ impl Branding {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(url));
         }
         if let Some(css) = self.css() {
-            let nonce = laravel::view::csp_nonce()
-                .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
-                .unwrap_or_default();
-            let _ = write!(head, "<style{nonce}>{css}</style>");
+            head.push_str(&style(&css));
         }
         Html::raw(head)
     }
@@ -261,18 +270,17 @@ impl Branding {
     /// The rules that set the fonts' and the colors' tokens under `:root` and `.dark`, or `None`
     /// without either.
     fn css(&self) -> Option<String> {
-        let mut root = self.fonts.declarations();
-        root.extend(self.colors.declarations(|palette| &palette.light));
-        let dark = self.colors.declarations(|palette| &palette.dark);
-        let rule = |selector: &str, declarations: Vec<String>| {
-            if declarations.is_empty() {
-                String::new()
-            } else {
-                format!("{selector}{{{}}}", declarations.join(";"))
-            }
-        };
-        (!root.is_empty()).then(|| format!("{}{}", rule(":root", root), rule(".dark", dark)))
+        self.colors.rules(self.fonts.declarations())
     }
+}
+
+/// `css` in a `<style>` element with the request's nonce, which the panel's Content Security Policy
+/// asks of it.
+fn style(css: &str) -> String {
+    let nonce = laravel::view::csp_nonce()
+        .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
+        .unwrap_or_default();
+    format!("<style{nonce}>{css}</style>")
 }
 
 /// The colors that replace the default theme's (D45), each derived from one brand color:
@@ -378,26 +386,46 @@ impl Colors {
         self
     }
 
-    /// The declarations of each color's tokens in one theme.
-    fn declarations(&self, theme: fn(&Palette) -> &Shades) -> Vec<String> {
-        let mut declarations = Vec::new();
+    /// Each color's tokens and their values, in light mode, or in dark mode when `dark`.
+    pub(crate) fn tokens(&self, dark: bool) -> Vec<(String, String)> {
+        let mut tokens = Vec::new();
         for (name, palette) in &self.palettes {
-            let shades = theme(palette);
-            declarations.extend([
-                format!("--{name}:#{:x}", shades.solid),
-                format!("--{name}-foreground:#{:x}", shades.foreground),
-                format!("--{name}-hover:#{:x}", shades.hover),
-                format!("--{name}-subtle:#{:x}", shades.subtle),
-                format!("--{name}-text:#{:x}", shades.text),
-            ]);
+            let shades: &Shades = if dark { &palette.dark } else { &palette.light };
+            let mut token =
+                |suffix: &str, color: Rgb| tokens.push((format!("--{name}{suffix}"), format!("#{color:x}")));
+            token("", shades.solid);
+            token("-foreground", shades.foreground);
+            token("-hover", shades.hover);
+            token("-subtle", shades.subtle);
+            token("-text", shades.text);
             if *name == "primary" {
-                declarations.extend([
-                    format!("--ring:#{:x}", shades.ring),
-                    format!("--chart-1:#{:x}", shades.chart),
+                tokens.extend([
+                    ("--ring".to_owned(), format!("#{:x}", shades.ring)),
+                    ("--chart-1".to_owned(), format!("#{:x}", shades.chart)),
                 ]);
             }
         }
-        declarations
+        tokens
+    }
+
+    /// The rules that set the colors' tokens under `:root` and `.dark`, after `root`'s declarations,
+    /// or `None` without either.
+    fn rules(&self, mut root: Vec<String>) -> Option<String> {
+        let declarations = |dark| {
+            self.tokens(dark)
+                .into_iter()
+                .map(|(name, value)| format!("{name}:{value}"))
+        };
+        root.extend(declarations(false));
+        let dark: Vec<String> = declarations(true).collect();
+        let rule = |selector: &str, declarations: Vec<String>| {
+            if declarations.is_empty() {
+                String::new()
+            } else {
+                format!("{selector}{{{}}}", declarations.join(";"))
+            }
+        };
+        (!root.is_empty()).then(|| format!("{}{}", rule(":root", root), rule(".dark", dark)))
     }
 }
 
@@ -599,7 +627,7 @@ mod tests {
     #[test]
     fn a_color_set_twice_keeps_the_last() {
         let colors = Colors::new().danger("#dc2626").danger("#b91c1c");
-        assert_eq!(colors.declarations(|palette| &palette.light).len(), 5);
+        assert_eq!(colors.tokens(false).len(), 5);
     }
 
     #[test]
@@ -613,7 +641,7 @@ mod tests {
             .primary("royalblue")
             .success("rgb(22 163 74)")
             .info("hsl(192 91% 36%)");
-        assert_eq!(colors.declarations(|palette| &palette.light).len(), 17);
+        assert_eq!(colors.tokens(false).len(), 17);
     }
 
     #[test]
