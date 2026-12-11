@@ -70,22 +70,22 @@ func TestTheFormStateOfAFormActionIsTheBrowsersJSON(t *testing.T) {
 	client := tests.New(t)
 	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
 
-	editor.PostJSON("/admin/forge/posts/form-actions/publish-now", map[string]any{
-		"action": "update",
-		"key":    "5",
-		"state":  map[string]any{"title": "TypeScript 6", "published": false, "reading_time": 7},
-	}).AssertOK().AssertJSONPath("state.published", true)
+	halogentest.ResourceAt("/admin/forge/posts").
+		FormAction("publish-now", map[string]any{"title": "TypeScript 6", "published": false, "reading_time": 7}).
+		Record(5).
+		Send(t, editor).
+		AssertSet("published", true)
 }
 
 func TestAFieldsActionRunsForThoseWhoSeeTheField(t *testing.T) {
 	client := onWire(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	run := map[string]any{"action": "update", "key": "5", "state": map[string]any{"title": "TypeScript 6", "fee": 500}}
+	run := halogentest.ResourceAt("/wire/forge/posts").
+		FormAction("waive-fee", map[string]any{"title": "TypeScript 6", "fee": 500}).
+		Record(5)
 
-	actAs(client.Client.NewBrowser(), "editor").PostJSON("/wire/forge/posts/form-actions/waive-fee", run).AssertNotFound()
-	actAs(client.Client.NewBrowser(), "admin").PostJSON("/wire/forge/posts/form-actions/waive-fee", run).
-		AssertOK().
-		AssertJSONPath("state.fee", float64(0))
+	run.Send(t, actAs(client.Client.NewBrowser(), "editor")).Response.AssertNotFound()
+	run.Send(t, actAs(client.Client.NewBrowser(), "admin")).AssertSet("fee", 0)
 }
 
 func TestARunThatComparesVersionsHoldsEachRecordInATransactionOfItsOwn(t *testing.T) {
