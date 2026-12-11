@@ -1,6 +1,6 @@
 ---
 title: Plugin registration and lifecycle
-description: The Plugin trait, its value per panel, its config section and installation, registration, boot and the panel it reads, routes, stylesheets and checks.
+description: The Plugin trait, its versions, its value per panel, its config section and installation, registration, boot and the panel it reads, routes, stylesheets and checks.
 type: reference
 related:
   - plugins/build
@@ -21,6 +21,7 @@ filament: Plugin
 |---|---|
 | `ID` | `&'static str`, unique among a panel's plugins |
 | `SCHEMA` | `u32`, the schema version that the plugin's assets were built for |
+| `VERSION` | `Option<&'static str>`, the plugin crate's version; `None` by default |
 | `Config` | The config section, `Default + Send + Sync + 'static` |
 | `config` | `fn(&self, &mut Config, &Env)`, which discovers the plugin's sections; nothing by default |
 | `services` | `fn(&self, &mut Registrar)`, which adds its migrations, listeners and commands; nothing by default |
@@ -89,11 +90,15 @@ pub fn panel() -> Panel<User> {
 
 ## Identity [#id]
 
-A panel refuses two plugins with one ID, and the same plugin added twice. Keep the ID stable across a plugin's releases and in both editions; it also namespaces the plugin's embedded files and custom elements.
+A panel refuses two plugins with one ID, and the same plugin added twice. Keep the ID stable across a plugin's releases and in both editions; it also namespaces the plugin's embedded files and custom elements. A plugin crate's ID is its crate's name without `halogen-`, as [Package and publish a plugin](publish.md#name-the-crate) sets out.
 
 ## Schema version [#schema]
 
 `SCHEMA` states the contract that the plugin's assets implement, and each of its asset modules states the same literal with `schema(n)`. The boot refuses a module without a version, a module whose version differs from the plugin's, and a plugin whose version differs from this Halogen's. A plugin without browser modules still states its version.
+
+## Crate version [#version]
+
+`VERSION` names the release of the crate that the plugin ships in, which `halogen:doctor` reports beside its ID and schema version, and which a plugin's bug report asks for first. A plugin crate sets it from its manifest, `Some(env!("CARGO_PKG_VERSION"))`, as `make:halogen-plugin --crate` writes it. A plugin of your application leaves it at `None`, since it releases with the application. Nothing checks it: the schema version alone decides whether the plugin's assets match this Halogen.
 
 ## The plugin's value [#value]
 
@@ -163,7 +168,7 @@ pub struct StockAlertsConfig {
 
 A plugin installs what it brings to the application through the panel that adds it, with no service provider of its own. As the application starts, the panel's provider calls the plugin's `config`, before the application's config files, and its `services`, once the configuration is final. Each runs once for the plugin's ID, whichever panels add it, with the value of the first panel that does:
 
-```rust,standalone_crate {title="packages/maintenance-banner/src/lib.rs"}
+```rust,standalone_crate {title="packages/halogen-maintenance-banner/src/lib.rs"}
 use halogen::{Panel, PanelId, PanelUser, Plugin};
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -344,7 +349,7 @@ A plugin's route identifies no tenant by itself, and a plugin that can't serve a
 
 ## Write events
 
-A plugin listens to the resources' write events, registered from `services`. An `at_dispatch` listener runs inside the write's transaction, so its own writes commit or roll back with the record. The request's tenant is `halogen::tenancy::key`.
+A plugin listens to the resources' write events, registered from `services`. An `at_dispatch` listener runs inside the write's transaction, so its own writes commit or roll back with the record. The request's tenant is `halogen::tenancy::key`. An event names its resource by slug, so a plugin that follows one of the application's resources compares the event's `resource` with that resource's slug.
 
 ## What the boot checks
 
@@ -369,11 +374,12 @@ The panel reports every problem at once, and the plugins' boots run only once th
 
 ## Testing
 
-`assert_plugin_conforms::<User, P, R>()` boots the plugin's default value on an admin panel of its own, without tenants, and round-trips its resources' and hooks' schemas. It runs neither `boot` nor `services`, and reads no public file. Test a configured value, its branches and its startup on your panel; [Test server extensions](../testing/extensions.md) describes those tests.
+`assert_plugin_conforms::<User, P, R>()` boots the plugin's default value on an admin panel of its own, without tenants, and round-trips its resources' and hooks' schemas; `assert_plugin_conforms_in` runs the same checks in a panel that the test builds, of another ID or with a tenant. Neither runs `boot` or `services`, nor reads a public file. Test a configured value, its branches and its startup on your panel, and a plugin crate's feature tests on `plugin_app`; [Test server extensions](../testing/extensions.md) describes those tests.
 
 ## See also
 
 - How-to: [Build a plugin](build.md)
+- How-to: [Package and publish a plugin](publish.md)
 - How-to: [Install and configure a plugin](install.md)
 - Reference: [Register and serve asset modules](../extending/asset-modules.md)
 - Testing: [Test server extensions](../testing/extensions.md)

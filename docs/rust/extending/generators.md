@@ -6,12 +6,13 @@ related:
   - reference/commands
   - resources/create-a-resource
   - extending/custom-components
+  - plugins/publish
   - extending/renderer-integration
 prerequisites:
   - getting-started/installation
 ---
 
-Make the generators write code that matches your application by overriding the templates they write from. Start with the panel installed and its renderer chosen; everything a generator writes is ordinary application code that you own from then on.
+Make the generators write code that matches your application by overriding the templates they write from. Start with the panel installed and its renderer chosen. Everything a generator writes is ordinary code that you own from then on, in your application or in a plugin crate of your own.
 
 ## Publish the templates
 
@@ -19,7 +20,7 @@ Make the generators write code that matches your application by overriding the t
 laravel halogen:stubs
 ```
 
-`halogen:stubs` copies the bundled templates into `stubs/halogen`. A generator reads the application's copy when a file of that exact name exists there, and the bundled template otherwise. The renderer's templates come from the panel's renderer.
+`halogen:stubs` copies the bundled templates into `stubs/halogen`: Halogen's own, and the panel's renderer's. A generator reads the application's copy when a file of that exact name exists there, and the bundled template otherwise.
 
 ## Edit a template
 
@@ -67,14 +68,29 @@ Read your copies again on each upgrade: a bundled template may follow an API cha
 |---|---|
 | Resource | Resource, policy and resource test |
 | Action | Record, bulk and page action, with their tests |
-| Page | Schema, form, read-only, account, tenant and custom-page declarations |
+| Page | Schema, form, read-only, account, tenant and custom-page declarations, with their tests |
 | Widget | Stats, charts and tables |
-| Component | Rust declarations and custom-element modules |
+| Component | Rust declarations, props schemas and custom-element modules |
 | Panel and cluster | Registration and navigation declarations |
-| Plugin | Application plugins and packaged plugins |
-| Renderer | Field, column, entry, custom page, the extension build and the theme |
+| Plugin | An application's plugin and its conformance test; a plugin crate's manifest, library, tests, README, changelog, licences, `.gitignore`, Dependabot configuration, CI and release workflows, `package.json` and custom-element cases |
+| Renderer | Field, column, entry, custom page, the asset module's build and the theme |
 
 A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, each with its renderer's file extension. The [command reference](../reference/commands.md) lists each command's files and flags.
+
+### The asset module's build
+
+`extensions.vite.config` builds an asset module for the panel's renderer, and two generators write from it: `make:halogen-component` and `make:halogen-page --custom` for the application's module, and `make:halogen-plugin --crate` for a plugin crate's. A copy of yours keeps these placeholders:
+
+| Placeholder | The application's module | A plugin crate's module |
+|---|---|---|
+| `{{ entry }}` | `resources/js/halogen-extensions.ts` | `resources/js/<plugin>.ts` |
+| `{{ out_dir }}` | `public/build` | `dist`, the directory that the crate embeds |
+| `{{ file_name }}` | `halogen-extensions.js` | `<plugin>.js` |
+| `{{ chunks }}` | `halogen/[name].js` | `[name].js` |
+| `{{ build_script }}`, `{{ watch_script }}` | `build:halogen`, `watch:halogen` | `build`, `watch` |
+| `{{ external }}` | The import map's specifiers, which the build leaves to the panel | The same |
+
+Keep `{{ external }}` in the build's external modules: a module that bundles its own copy of a shared specifier breaks the registry that the panel's components share.
 
 ## Use the flags they share
 
@@ -98,6 +114,8 @@ A generator writes its files and then adds what they declare to the panel in `sr
 | `make:halogen-relation-manager` | `.add::<..>()` in its resource's `relation_managers` |
 | `make:halogen-plugin` | `.plugin::<plugins::..>()`, for a plugin of the application |
 | `make:halogen-panel` | The panel's registration, in `src/app.rs` |
+
+`make:halogen-plugin --crate` adds nothing to the application. It writes the crate under `packages/`, where it publishes from a repository of its own, and prints the `cargo add --path` and the `.plugin::<..>()` line that install it in the application you develop it in. [Package and publish a plugin](../plugins/publish.md) walks through the crate.
 
 A custom component and a custom page also need the asset module that registers them in the browser, and its manifest, the list of what the module registers, which the boot check reads: a panel that renders a component that no loaded module lists fails to boot. `make:halogen-component` and `make:halogen-page --custom` keep the two in step. They register the component or page in the module, `resources/js/halogen-extensions.ts` for the panel's renderer or `public/halogen/elements.js` for custom elements, and then list it in the module's manifest in the panel:
 
@@ -143,9 +161,13 @@ Name the same model in both places, or name it once.
 
 Check that the file is in `stubs/halogen` at the application's root, under the exact name of the template. A file of another name isn't a copy of it.
 
+### A build writes to the wrong place
+
+A copy of `extensions.vite.config` that hard-codes `public/build` or `resources/js/halogen-extensions.ts` writes a plugin crate's module there too. Replace the paths with the placeholders above.
+
 ## See also
 
-- How-to: [Define a resource](../resources/create-a-resource.md)
+- How-to: [Package and publish a plugin](../plugins/publish.md)
 - How-to: [Integrate custom components](custom-components.md)
 - How-to: [Package a renderer](renderer-integration.md)
 - Reference: [Commands](../reference/commands.md)

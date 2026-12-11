@@ -4,17 +4,18 @@ description: Find command syntax, generator flags, output files and operational 
 type: reference
 related:
   - reference/index
+  - extending/generators
   - concepts/type-safety
   - concepts/writes
 prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run panel commands through the application console with `laravel <command>` or `cargo run -- <command>`. Installation and generators require the `generators` capability. Use `--help` for arguments matched to your release.
+Run panel commands through the application console with `laravel <command>` or `cargo run -- <command>`. Installation and generators require the `generators` capability. Use `--help` for arguments matched to your release. The development MCP server, `halogen:mcp`, is described in [Build with coding agents](../getting-started/coding-agents.md), and the API document's export, `halogen:openapi`, in [Serve an HTTP API](../integrations/http-api.md).
 
 ## The flags every generator shares
 
-Model-reading generators follow module declarations and re-exports, sort inserted declarations and format with the application’s rustfmt settings. Flags that do not apply to the selected kind are rejected. Actions, imports and widgets reject generation from columns; tenant page kinds have their own model rules.
+Model-reading generators follow module declarations and re-exports, sort inserted declarations and format with the application's rustfmt settings. Flags that don't apply to the selected kind are rejected. Actions, imports and widgets reject generation from columns; tenant page kinds have their own model rules. [Customize the generators](../extending/generators.md) overrides the templates they write from.
 
 | Flag | Short | Does |
 |---|---|---|
@@ -27,7 +28,7 @@ Model-reading generators follow module declarations and re-exports, sort inserte
 
 `halogen:install`
 
-Create the admin module, dashboard, access policy, provider registration, boot test and user-creation command. The installer enables `contract-checks` in development dependencies. Existing files are retained; unsafe automatic edits are printed for you to apply. Storage flags create exported models and migrations, then print registration calls. User-owned stores match the user key and cascade on deletion.
+Create the admin module, dashboard, access policy, provider registration, boot test and user-creation command. The installer enables `contract-checks` in development dependencies. Existing files are retained; edits that the installer can't make safely are printed for you to apply. Storage flags create exported models and migrations, then print registration calls. User-owned stores match the user key and cascade on deletion.
 
 ```shell
 laravel halogen:install
@@ -42,13 +43,13 @@ laravel halogen:install
 | `--collaboration` | The model and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
 | `--ai` | The models and migrations of the [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes and tokens |
 | `--assistant` | The model and the `halogen_conversations` migration of the [assistant's](../integrations/assistant.md) conversations |
-| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers [`halogen:mcp`](#halogenmcp) with your agent |
+| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers the [development MCP server](../getting-started/coding-agents.md) with your agent |
 
 ## User creation [#makehalogen-user]
 
 `make:halogen-user`
 
-Create a user through the application-specific generated command. Missing values are prompted and password input is hidden. Email format, uniqueness and password rules are validated. If installation cannot fill a required field such as Shop’s role, it prints source for you to complete.
+Create a user through the application-specific generated command. Missing values are prompted and password input is hidden. Email format, uniqueness and password rules are validated. If installation can't fill a required field such as Shop's role, it prints source for you to complete.
 
 ```shell
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
@@ -84,7 +85,7 @@ laravel make:halogen-resource Product --generate
 
 `make:halogen-relation-manager`
 
-Pass owner model and relation name. The generator registers the manager on the owner resource and supports has-many, has-one and belongs-to-many relationships.
+Pass the owner model and the relation's name. The generator registers the manager on the owner's resource and supports has-many, has-one and belongs-to-many relationships.
 
 ```shell
 laravel make:halogen-relation-manager Customer orders
@@ -94,7 +95,7 @@ laravel make:halogen-relation-manager Customer orders
 
 `make:halogen-exporter`
 
-Add the resource’s export method using its table columns. Generation can add other model columns; XLSX output uses queued delivery and a database notification.
+Add the resource's export method using its table columns. Generation can add other model columns; XLSX output uses queued delivery and a database notification.
 
 ```shell
 laravel make:halogen-exporter Order --xlsx
@@ -109,7 +110,7 @@ laravel make:halogen-exporter Order --xlsx
 
 `make:halogen-importer`
 
-Add the resource’s import method from writable form fields. Generation from arbitrary columns is rejected because imported values pass through that form.
+Add the resource's import method from writable form fields. Generation from arbitrary columns is rejected because imported values pass through that form.
 
 ```shell
 laravel make:halogen-importer Customer
@@ -180,7 +181,7 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 
 `make:halogen-component`
 
-Create Rust props and the renderer component, register it in the asset module and describe props in `.schema.json`. If needed, create the Vite configuration, build/watch scripts and panel registration. The output lists dependency and build commands. Element variants write framework-free browser code.
+Create Rust props and the renderer component, register it in the asset module and describe props in `.schema.json`. If needed, create the Vite configuration, build and watch scripts and panel registration. The output lists dependency and build commands. Element variants write framework-free browser code.
 
 ```shell
 laravel make:halogen-component StockGauge --column
@@ -226,7 +227,7 @@ laravel make:halogen-theme
 
 `make:halogen-plugin`
 
-Create an application plugin with configuration, embedded asset declaration, registration and a conformance test. The crate variant serves panels of any compatible user and panel ID; the element variant supports every renderer.
+Create a plugin of the application in `src/admin/plugins/`, with its config section, its embedded asset module, its registration on the panel and a conformance test. With `--crate`, write a plugin crate that publishes as it is instead, whose plugin serves a panel of any user type and ID.
 
 ```shell
 laravel make:halogen-plugin Reviews
@@ -234,14 +235,18 @@ laravel make:halogen-plugin Reviews
 
 | Flag | Does |
 |---|---|
-| `--crate` | Writes a library crate under `packages/` instead, whose plugin serves a panel of any user type, and prints the commands that add it to the app |
-| `--element` | Writes the asset module as custom elements, with a notice at the end of the sidebar's navigation, so the plugin runs under every renderer |
+| `--crate` | Writes the crate `packages/halogen-<name>`: its manifest with crates.io's metadata, the library, the asset module in `dist`, its tests on Halogen's plugin harness, README, changelog, licences, and CI and release workflows. It adds nothing to the application, and prints the commands that add it. |
+| `--vendor <VENDOR>` | Names a community plugin's crate `<vendor>-halogen-<name>`. Only with `--crate`. |
+| `--repository <URL>` | The crate's repository, which its manifest names and crates.io links to. Only with `--crate`. |
+| `--element` | Writes the asset module as custom elements, with a notice at the end of the sidebar's navigation, so the plugin runs under every renderer. Without it, the module is the panel's renderer's, and a crate builds it with the renderer's Vite template. |
+
+[Package and publish a plugin](../plugins/publish.md) walks through the crate.
 
 ## Generator templates [#halogenstubs]
 
 `halogen:stubs`
 
-Copy server and renderer generator templates to `stubs/halogen`. Future generation prefers these overrides. Repeated runs preserve existing files unless force is selected.
+Copy server and renderer generator templates to `stubs/halogen`. Future generation prefers these overrides. Repeated runs preserve existing files unless `--force` is passed.
 
 ```shell
 laravel halogen:stubs
@@ -251,7 +256,7 @@ laravel halogen:stubs
 
 `halogen:doctor`
 
-Inspect every registered panel’s database and runtime settings. Output includes policy mappings and findings; several panels receive separate headings. Run after migrations. Inspection errors can fail either mode.
+Inspect every registered panel's database and runtime settings, and list its plugins. The report holds each panel's findings, its plugins with their versions, schema versions, asset modules and config sections, and each resource's policy mapping and findings; several panels receive separate headings. Run it after migrations. Inspection errors can fail either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
 
 ```shell
 laravel halogen:doctor --strict
@@ -269,7 +274,7 @@ async fn the_shop_passes_the_doctor(app: Application) {
 | Flag | Does |
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it the doctor only advises and exits with `0`. |
-| `--json` | Prints the findings as a structured report: each finding's kind, resource, message and fix |
+| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings |
 
 ## Retention cleanup [#halogenprune]
 
@@ -301,28 +306,9 @@ fn schedule(schedule: &mut Schedule) {
 | Personal access tokens and OAuth codes and tokens | Expired or revoked more than one day ago |
 | Assistant conversations | Older than `Assistant::retention(..)` |
 
-## Development MCP server [#halogenmcp]
-
-`halogen:mcp`
-
-Serve the read-only development MCP server over stdio in the booted application. Tools expose matched documentation, declaration metadata, page schemas and doctor output; they do not read records. Only local and testing environments expose tools.
-
-```shell
-cargo run -- halogen:mcp
-```
-
-## API document export [#halogenopenapi]
-
-`halogen:openapi`
-
-Write the same OpenAPI 3.1 document served by the panel’s API document route for client generation and CI. Configure [HTTP API access](../integrations/http-api.md) before using the result.
-
-```shell
-laravel halogen:openapi
-```
-
 ## See also
 
+- How-to: [Customize the generators](../extending/generators.md)
+- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
