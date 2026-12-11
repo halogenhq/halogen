@@ -33,7 +33,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     const dialog = page.getByRole('dialog', { name: 'Import Posts' });
     await expect(dialog.getByRole('link', { name: 'Download example CSV' })).toHaveAttribute(
         'href',
-        /\/admin\/forge\/posts\/import\/example$/,
+        /\/admin\/forge\/posts\/imports\/example$/,
     );
     await dialog.getByLabel('File', { exact: true }).setInputFiles({
         name: 'feed.csv',

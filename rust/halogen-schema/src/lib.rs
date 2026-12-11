@@ -786,7 +786,7 @@ pub struct Table {
 }
 
 /// An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
-/// columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+/// columns to the importer's. `GET {panel}/{resource}/imports/example` downloads a CSV file of its
 /// columns' labels and examples.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
