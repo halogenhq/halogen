@@ -226,7 +226,7 @@ fn struct_start(source: &str, name: &str) -> Option<usize> {
 pub(super) fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
     let at = function_start(source, name)?;
     let open = at + source[at..].find('{')?;
-    Some(&source[open + 1..closing_brace(source, open)?])
+    Some(&source[open + 1..closing_delimiter(source, open)?])
 }
 
 /// Removes the method `name` of `source`, with its doc comments and attributes. None when the file
@@ -234,7 +234,7 @@ pub(super) fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> 
 pub(super) fn remove_method(source: &str, name: &str) -> Option<String> {
     let at = function_start(source, name)?;
     let open = at + source[at..].find('{')?;
-    let close = closing_brace(source, open)?;
+    let close = closing_delimiter(source, open)?;
     let end = source[close..].find('\n').map_or(source.len(), |n| close + n + 1);
     let mut start = source[..at].rfind('\n').map_or(0, |n| n + 1);
     while start > 0 {
@@ -257,7 +257,7 @@ pub(super) fn remove_method(source: &str, name: &str) -> Option<String> {
 pub(super) fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
     let start = source.find(&format!("impl {resource} {{"))?;
     let open = start + source[start..].find('{')?;
-    let close = closing_brace(source, open)?;
+    let close = closing_delimiter(source, open)?;
     let body = source[..close].trim_end_matches(['\n', ' ']);
     let separator = if body.ends_with('{') { "\n" } else { "\n\n" };
     Some(format!("{body}{separator}{method}{}", &source[close..]))
@@ -316,9 +316,16 @@ fn function_start(source: &str, name: &str) -> Option<usize> {
         .find(|&i| source[..i].chars().next_back().is_none_or(char::is_whitespace))
 }
 
-/// The offset of the brace that closes the one at `open`, past comments and string literals.
-pub(super) fn closing_brace(source: &str, open: usize) -> Option<usize> {
+/// The offset of the brace, parenthesis or bracket that closes the one at `open`, past comments
+/// and string literals.
+pub(super) fn closing_delimiter(source: &str, open: usize) -> Option<usize> {
     let bytes = source.as_bytes();
+    let (opening, closing) = match bytes.get(open)? {
+        b'{' => (b'{', b'}'),
+        b'(' => (b'(', b')'),
+        b'[' => (b'[', b']'),
+        _ => return None,
+    };
     let (mut depth, mut i) = (0usize, open);
     while i < bytes.len() {
         match bytes[i] {
@@ -334,8 +341,8 @@ pub(super) fn closing_brace(source: &str, open: usize) -> Option<usize> {
                     i += if bytes[i] == b'\\' { 2 } else { 1 };
                 }
             }
-            b'{' => depth += 1,
-            b'}' => {
+            byte if byte == opening => depth += 1,
+            byte if byte == closing => {
                 depth -= 1;
                 if depth == 0 {
                     return Some(i);

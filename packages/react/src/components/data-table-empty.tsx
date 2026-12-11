@@ -44,7 +44,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
     }
 
     return (
-        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+        <div data-halogen-empty-state="" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
             <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 {narrowed ? (
                     <SearchXIcon aria-hidden="true" className="size-6" />

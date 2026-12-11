@@ -281,7 +281,16 @@ export function TextItem({ format, item, last }: ItemProps) {
             {format.suffix}
         </>
     );
-    if (format.badge) return <Badge className={colorClass(tone ?? 'gray', 'subtle')}>{content}</Badge>;
+    if (format.badge)
+        return (
+            <Badge
+                data-halogen-badge=""
+                data-halogen-color={tone ?? 'gray'}
+                className={colorClass(tone ?? 'gray', 'subtle')}
+            >
+                {content}
+            </Badge>
+        );
     return (
         <span className={tone && colorClass(tone, 'text')}>
             {content}

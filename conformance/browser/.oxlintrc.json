@@ -1,7 +1,9 @@
 {
     "$schema": "../../node_modules/oxlint/configuration_schema.json",
     "jsPlugins": ["eslint-plugin-playwright"],
-    "categories": { "correctness": "off" },
+    "categories": {
+        "correctness": "off"
+    },
     "rules": {
         "playwright/no-raw-locators": [
             "error",
@@ -11,10 +13,34 @@
                     "[data-halogen-shell=app]",
                     "[data-halogen-shell=auth]",
                     "[data-halogen-layout]",
+                    "[data-halogen-sidebar]",
+                    "[data-halogen-topbar]",
                     "[data-halogen-navigation]",
+                    "[data-halogen-navigation-group]",
+                    "[data-halogen-navigation-item]",
+                    "[data-halogen-sub-navigation]",
+                    "[data-halogen-user-menu]",
+                    "[data-halogen-breadcrumbs]",
                     "[data-halogen-page-header]",
-                    "[data-halogen-table]",
+                    "[data-halogen-section]",
+                    "[data-halogen-card]",
+                    "[data-halogen-modal]",
+                    "[data-halogen-sheet]",
+                    "[data-halogen-button]",
+                    "[data-halogen-badge]",
                     "[data-halogen-form]",
+                    "[data-halogen-field]",
+                    "[data-halogen-table]",
+                    "[data-halogen-table-header]",
+                    "[data-halogen-table-row]",
+                    "[data-halogen-table-cell]",
+                    "[data-halogen-tabs]",
+                    "[data-halogen-tab]",
+                    "[data-halogen-widget]",
+                    "[data-halogen-stat]",
+                    "[data-halogen-empty-state]",
+                    "[data-halogen-auth-card]",
+                    "[data-halogen-toast]",
                     "[data-sticky-action-bar]"
                 ]
             }

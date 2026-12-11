@@ -5,6 +5,7 @@ import {
     type ActionGroup,
     type ActionSize,
     type ActionView,
+    type Color,
     type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
@@ -82,18 +83,24 @@ function onRecord(action: Action, state: RecordActionState | undefined): Action 
     };
 }
 
+/** A trigger's frozen CSS hooks: the variant it is drawn as, and the color it is drawn in, when it has one. */
+type ButtonHooks = {
+    'data-halogen-button': 'solid' | 'outline' | 'link' | 'icon' | 'badge';
+    'data-halogen-color': Color | undefined;
+};
+
 /**
  * The props of a trigger's `Button` that show `view` in `style`, through the panel's tokens: a button with a color is
  * filled with it, or outlined in it, and one without is outlined on the card; a link takes the color's text, or the
  * primary's, and an icon button the color as its text's, unless `joined` outlines it in the color as a button; a badge
- * is tinted with it, as a status badge is.
+ * is tinted with it, as a status badge is. The frozen hooks name the variant and the color, which a theme restyles.
  */
 export function triggerButton(
     view: ActionView,
     style: TriggerStyle,
     label: string,
     joined = false,
-): ComponentProps<typeof Button> {
+): ComponentProps<typeof Button> & ButtonHooks {
     const size = SIZES[style.size ?? 'sm'];
     const color = style.color ?? undefined;
     const disabled = 'data-disabled:cursor-not-allowed data-disabled:opacity-50';
@@ -105,6 +112,8 @@ export function triggerButton(
                 size: size.label,
                 className: cn(color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card', disabled),
                 'aria-label': named,
+                'data-halogen-button': color && !style.outlined ? 'solid' : 'outline',
+                'data-halogen-color': color,
             };
         // A link keeps its size's height, so that the tooltip of one whose label hides, sliding in from over its icon,
         // never takes the press meant for it.
@@ -114,6 +123,8 @@ export function triggerButton(
                 size: size.label,
                 className: cn('px-0', colorClass(color ?? 'primary', 'text'), disabled),
                 'aria-label': named,
+                'data-halogen-button': 'link',
+                'data-halogen-color': color ?? 'primary',
             };
         case 'iconButton':
             return joined
@@ -122,12 +133,16 @@ export function triggerButton(
                       size: size.icon,
                       className: cn(color ? colorClass(color, 'outline') : 'bg-card', disabled),
                       'aria-label': named,
+                      'data-halogen-button': 'icon',
+                      'data-halogen-color': color,
                   }
                 : {
                       variant: 'ghost',
                       size: size.icon,
                       className: cn(color && colorClass(color, 'text'), disabled),
                       'aria-label': named,
+                      'data-halogen-button': 'icon',
+                      'data-halogen-color': color,
                   };
         case 'badge':
             return {
@@ -140,6 +155,8 @@ export function triggerButton(
                     disabled,
                 ),
                 'aria-label': named,
+                'data-halogen-button': 'badge',
+                'data-halogen-color': color ?? 'gray',
             };
     }
 }

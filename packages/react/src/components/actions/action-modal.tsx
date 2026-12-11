@@ -131,6 +131,7 @@ function ConfirmationModal(props: ModalProps) {
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
             <AlertDialogContent
+                data-halogen-modal=""
                 className={modalWidth(action.modalWidth, 'md')}
                 initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
@@ -302,7 +303,7 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
     const t = useTranslator();
     return (
         <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-            <AlertDialogContent>
+            <AlertDialogContent data-halogen-modal="">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('actions.modal.unsaved.heading')}</AlertDialogTitle>
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>

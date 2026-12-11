@@ -1084,7 +1084,12 @@ function ListTable({
                     <Suspense
                         fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
                     >
-                        <DataTableTabs tabs={tabs} counts={tabCounts ?? undefined} label={resource.navigationLabel} />
+                        <DataTableTabs
+                            tabs={tabs}
+                            active={tab}
+                            counts={tabCounts ?? undefined}
+                            label={resource.navigationLabel}
+                        />
                     </Suspense>
                     {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                     <TabsContent value={tab} className="flex flex-col">

@@ -228,7 +228,7 @@ export function DataTableGrid({
                 <caption tabIndex={-1} className="sr-only">
                     {heading ?? resource.navigationLabel}
                 </caption>
-                <TableHeader ref={head} className="relative z-2 bg-muted">
+                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-muted">
                     {groupSpans.length > 0 && (
                         <TableRow className="hover:bg-transparent">
                             {groupSpans.map((span) =>
@@ -362,6 +362,10 @@ export function DataTableGrid({
                                                         index={index}
                                                         data-record-row=""
                                                         data-state={row.getIsSelected() ? 'selected' : undefined}
+                                                        data-halogen-table-row=""
+                                                        data-halogen-state={
+                                                            row.getIsSelected() ? 'selected' : 'unselected'
+                                                        }
                                                         aria-selected={
                                                             row.getCanSelect() ? row.getIsSelected() : undefined
                                                         }
@@ -384,6 +388,11 @@ export function DataTableGrid({
                                                                     schemaColumns.has(cell.column.id)
                                                                         ? cell.column.id
                                                                         : undefined
+                                                                }
+                                                                data-halogen-table-cell={
+                                                                    schemaColumns.has(cell.column.id)
+                                                                        ? cell.column.id
+                                                                        : ''
                                                                 }
                                                                 {...pinnedProps(cell.column)}
                                                                 className={cn(

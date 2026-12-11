@@ -1,6 +1,6 @@
 ---
 title: "Schema structure, identifiers and versioning"
-description: The JSON schema, naming rules, extension points and version guarantees shared by every backend and renderer.
+description: The JSON schema, naming rules, extension points and version guarantees shared by every backend, renderer and plugin.
 type: reference
 related:
   - shared/pages
@@ -9,11 +9,11 @@ related:
   - shared/support-policy
 ---
 
-The schema describes the components a panel displays. The [contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) also describes page props, records and the protocols around them. Both editions emit the same JSON; every renderer reads it.
+The schema describes the components a panel displays. The [contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) also describes page props, records and the protocols around them. Both editions emit the same JSON, and every renderer reads it.
 
 ## Structure
 
-`contract/v1/` contains JSON Schema 2020-12 documents. File-relative references resolve offline; the documents have no `$id`. `schema.schema.json` defines resources, forms, tables, infolists, actions, widgets and expressions. The other files define their page context.
+`contract/v1/` contains JSON Schema 2020-12 documents. File-relative references resolve offline, and the documents have no `$id`. `schema.schema.json` defines resources, forms, tables, infolists, actions, widgets and expressions; the other files define the context of each page.
 
 A form contains tagged components. This is a complete form value, rather than a whole Inertia page:
 
@@ -34,10 +34,10 @@ A form contains tagged components. This is a complete form value, rather than a 
 | `Table` | Columns, filters, sorting, grouping and actions |
 | `Component`, `Column` | Tagged unions selected by `component` |
 | `ActionItem` | An action or an action group |
-| `Widget` | Stats, chart, table or custom widget declaration |
-| `Expr` | Data describing a condition evaluated on both sides |
+| `Widget` | A stats, chart, table or custom widget's declaration |
+| `Expr` | Data that describes a condition, evaluated on both sides |
 
-The contract specifies each built-in's required properties. A renderer must follow the tag's definition rather than infer options from another built-in.
+The contract specifies each built-in's required properties. A renderer follows the tag's definition rather than inferring options from another built-in.
 
 ## Property names and presence
 
@@ -52,15 +52,15 @@ An optional field can be omitted. A nullable field can contain `null`. Neither i
 ]
 ```
 
-The first fragment supplies no replacement for the prop. The second explicitly supplies no modal. Deferred, optional, once and partial props depend on preserving that distinction. A required nullable field, such as `query.search`, must still appear.
+The first fragment supplies no replacement for the prop. The second explicitly supplies no modal. Deferred, optional, once and partial props depend on that distinction. A required nullable field, such as `query.search`, still appears.
 
-Integers crossing the wire fit within `-9007199254740991` through `9007199254740991`. Counts have their own nonnegative bounds. Larger record keys use strings; see [Records](records.md).
+Integers on the wire fit within `-9007199254740991` through `9007199254740991`. Counts have their own nonnegative bounds. Larger record keys travel as strings; see [Records](records.md).
 
 ## Identifiers
 
-IDs are lowercase ASCII letters and digits separated by single dashes. Resource slugs, action IDs, widget names, page slugs and cluster slugs share this grammar. An invalid ID or a duplicate within its scope is rejected before requests are served.
+IDs are lowercase ASCII letters and digits separated by single dashes. Resource slugs, action IDs, widget names, page slugs and cluster slugs share this grammar. An invalid ID, or one that repeats within its scope, is refused before the panel serves a request.
 
-The naming rule splits declared names into words. A capital starts a word after a lowercase letter or digit. A capital run stays together until its final capital begins a lowercase word. Digits join the preceding word.
+The naming rule splits declared names into words. A capital starts a word after a lowercase letter or a digit. A run of capitals stays together until its last capital begins a lowercase word. Digits join the word before them.
 
 | Declared name | ID | Resource slug |
 |---|---|---|
@@ -70,26 +70,31 @@ The naming rule splits declared names into words. A capital starts a word after 
 | `Person` | `person` | `people` |
 | `Report2024` | `report2024` | `report2024s` |
 
-A resource pluralizes its final word using the contract's English plural rules. Uncountable words, including `staff` and `media`, retain their spelling. Explicit IDs and labels replace derived ones. Language package paths never enter an ID.
+A resource pluralizes its last word by the contract's English plural rules. Uncountable words, `staff` and `media` among them, keep their spelling. A declared ID or label replaces the derived one. Language package paths never enter an ID.
 
-Keys derived from labels follow the same word splitting but retain non-ASCII letters. A tab labelled **Open orders** has key `open-orders`; **Bài viết** has key `bài-viết`. Changing such a label changes its key. These keys identify page parts rather than URL slugs.
+Keys derived from labels follow the same word splitting but keep letters outside ASCII. A tab labelled **Open orders** has the key `open-orders`; **Bài viết** has the key `bài-viết`. Changing such a label changes its key. These keys identify parts of a page, not URL slugs.
 
 ## Extension points
 
-Objects are closed unless the contract explicitly opens them. Unknown properties on a built-in are rejected. `OpenComponent` and `OpenColumn` accept non-built-in component names. Custom field, column and entry `props`, custom-page `props`, record attributes, filter props, stat values, option-form records, rich-editor preview config and computed render-hook values carry application data.
+Objects are closed unless the contract opens them. Unknown properties on a built-in are refused. `OpenComponent` and `OpenColumn` accept component names that aren't built-ins. A custom field's, column's or entry's `props`, a custom page's `props`, record attributes, filter props, stat values, option-form records, a rich editor's preview config and a render hook's computed values carry the application's data.
 
-A custom component's own `.schema.json` describes its props. An open extension point doesn't relax the surrounding built-in definition. The Inertia page envelope also permits Inertia's protocol metadata beside its component, props and URL.
+A custom component's own `.schema.json` describes its props. An open extension point doesn't relax the built-in definition around it. The Inertia page envelope also allows Inertia's protocol metadata beside its component, props and URL.
 
 ## Versioning
 
-The schema version is `v: 1` on resources and schema pages. It is independent of the product's package version and the documentation line. `0.x` selects release documentation; `main` selects development documentation.
+The schema version is `v: 1` on resources and schema pages. It is independent of the product's package version and of the documentation line: `0.x` selects the release documentation and `main` the development documentation.
 
-Optional additions and additional built-ins stay within v1. Removed or renamed properties, required additions, narrowed types and changed meanings require a schema major. A breaking contract starts in `contract/v2/`; the v1 corpus remains frozen. Renderers accept the preceding schema major as well as the one they implement.
+Optional additions and additional built-ins stay within v1. A removed or renamed property, a property that becomes required, a narrowed type or a changed meaning needs a new schema major. A breaking contract starts in `contract/v2/`, and the v1 corpus stays frozen.
 
-Boot checks compare the renderer's and asset modules' declared schema versions with the backend's. The corpus, presence cases, builder parity and renderer conformance test complementary parts of the same agreement. TypeScript wire types are generated into `@halogenhq/core` from the contract.
+A backend writes one version, its own. A renderer reads its own version and the one before it, N-1, so that a renderer of version N still draws the pages of a backend that writes N-1 while the two upgrade. The [frontend conformance suite](frontend-conformance.md) proves it, by rendering the frozen corpus of each version that the renderer reads.
+
+A plugin reads one version only. Its bundle is prebuilt against one release of `@halogenhq/core`, and it receives what the backend writes, so a bundle built for N-1 would read a version N that nothing tested it against. A plugin's declared schema version, and the version that each of its asset modules lists, therefore equal the backend's.
+
+Boot checks compare the renderer's, each plugin's and each asset module's declared schema version with the backend's, and refuse a panel where one differs. The corpus, the presence cases, builder parity and renderer conformance test complementary parts of the same agreement. The TypeScript wire types are generated into `@halogenhq/core` from the contract.
 
 ## See also
 
 - Explanation: [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
 - How-to: [Implement a renderer](write-a-renderer.md)
+- Reference: [What plugins and themes rely on](../rust/getting-started/compatibility.md#what-plugins-and-themes-rely-on)
 - Testing: [Frontend conformance](frontend-conformance.md)

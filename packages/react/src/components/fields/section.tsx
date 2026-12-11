@@ -126,6 +126,8 @@ export function SectionLayout({ component, invalid, onSave, saving = false, nest
                 <div
                     role="group"
                     aria-labelledby={headingId}
+                    data-halogen-section=""
+                    data-halogen-state={open || !collapsible ? 'expanded' : 'collapsed'}
                     data-variant={nested ? 'flat' : component.compact ? 'compact' : undefined}
                     // The inset surface over the card's own, which the pattern sets.
                     className={cn('section-card', component.secondary && !nested && 'bg-inset!')}

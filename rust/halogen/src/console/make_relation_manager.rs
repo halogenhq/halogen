@@ -149,7 +149,7 @@ fn add_manager(source: &str, resource: &str, manager: &str) -> Option<String> {
     }
     let start = source.find(&format!("impl {resource} {{"))?;
     let open = start + source[start..].find('{')?;
-    let close = edit::closing_brace(source, open)?;
+    let close = edit::closing_delimiter(source, open)?;
     let function = format!(
         "\n    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {{\n        \
          managers.add::<{manager}>()\n    }}\n"

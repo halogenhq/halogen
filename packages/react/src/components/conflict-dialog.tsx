@@ -47,7 +47,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
                 if (!open) onDismiss();
             }}
         >
-            <AlertDialogContent>
+            <AlertDialogContent data-halogen-modal="">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('forms.conflict.heading')}</AlertDialogTitle>
                     <AlertDialogDescription>{t('forms.conflict.description')}</AlertDialogDescription>

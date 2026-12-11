@@ -143,6 +143,17 @@ describe('ActionButton', () => {
         expect(screen.getByRole('button', { name: 'Publish' }).className).toContain('bg-success');
         expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('border-danger');
     });
+
+    it('carries the frozen hooks of its appearance and its colour', () => {
+        render(
+            <ActionButton color="danger" appearance="outline">
+                Delete
+            </ActionButton>,
+        );
+        const button = screen.getByRole('button', { name: 'Delete' });
+        expect(button.getAttribute('data-halogen-button')).toBe('outline');
+        expect(button.getAttribute('data-halogen-color')).toBe('danger');
+    });
 });
 
 describe('StatusBadge and Banner', () => {
@@ -156,7 +167,10 @@ describe('StatusBadge and Banner', () => {
                 <Banner tone="info">Drafts are private.</Banner>
             </>,
         );
-        expect(screen.getByText('In review').parentElement?.className).toContain('bg-warning-subtle');
+        const badge = screen.getByText('In review').parentElement;
+        expect(badge?.className).toContain('bg-warning-subtle');
+        expect(badge?.hasAttribute('data-halogen-badge')).toBe(true);
+        expect(badge?.getAttribute('data-halogen-color')).toBe('warning');
         expect(screen.getByRole('alert').textContent).toContain('Not saved');
         expect(screen.getByRole('status').className).toContain('bg-info-subtle');
     });
@@ -232,9 +246,12 @@ describe('Section', () => {
         );
         const trigger = screen.getByRole('button', { name: 'Publishing' });
         expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        const section = trigger.closest('[data-halogen-section]');
+        expect(section?.getAttribute('data-halogen-state')).toBe('expanded');
         expect(trigger.closest('section')?.getAttribute('data-variant')).toBe('compact');
         await act(async () => fireEvent.click(trigger));
         expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(section?.getAttribute('data-halogen-state')).toBe('collapsed');
     });
 });
 
@@ -251,7 +268,7 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         );
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
-        expect(screen.getByRole('heading', { name: 'No posts' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
         expect(screen.getByRole('button', { name: 'Save' }).parentElement?.hasAttribute('data-sticky-action-bar')).toBe(
             true,
         );
