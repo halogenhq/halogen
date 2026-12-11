@@ -65,4 +65,7 @@ type Customer struct {
 	Discount int `json:"discount" db:",default"`
 
 	Orders []Order `json:"orders,omitzero" model:"has_many"`
+	// OrdersCount is how many orders the customer has placed, which the list
+	// loads.
+	OrdersCount *int64 `json:"orders_count,omitzero" model:"count"`
 }
