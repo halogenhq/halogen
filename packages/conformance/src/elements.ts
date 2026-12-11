@@ -1,4 +1,4 @@
-import type { Resource } from '@halogenhq/core';
+import type { RenderHook, RenderHookComponent, Resource } from '@halogenhq/core';
 import { registerHalogenElement } from '@halogenhq/core/registry';
 import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
@@ -6,12 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tags } from '../elements';
 import { find, stage } from './harness';
 import type {
+    ActionScene,
     CustomPageScene,
     FormScene,
     InfolistScene,
     ListScene,
+    MenuScene,
     Mount,
     RenderHookScene,
+    ResourcePageScene,
     WidgetsScene,
 } from './scene';
 
@@ -163,6 +166,134 @@ const hook: RenderHookScene = {
     ],
 };
 
+/** The hook element in `hook`, which shows `text`. */
+function hooked(hook: RenderHook, text: string): RenderHookComponent {
+    return { hook, component: names.hook, props: { text } };
+}
+
+/** A list of one record, with the hooks of its toolbar and of each row's actions. */
+const tableHooks: ListScene = {
+    resource,
+    records: [record],
+    props: {
+        renderHooks: [
+            hooked('tableToolbarStart', 'Toolbar start'),
+            hooked('tableToolbarEnd', 'Toolbar end'),
+            hooked('tableRecordActionsBefore', 'Before the actions of'),
+            hooked('tableRecordActionsAfter', 'After the actions of'),
+        ],
+    },
+};
+
+/** A list with no records, with the hook at the end of its empty state. */
+const emptyStateHook: ListScene = {
+    resource,
+    records: [],
+    props: { renderHooks: [hooked('tableEmptyStateEnd', 'Import posts from a feed')] },
+};
+
+/** A resource's create page, whose form has a field, with the hooks at the form's start and end. */
+const formHooks: ResourcePageScene = {
+    resourcePage: 'create',
+    resource: {
+        ...resource,
+        form: {
+            columns: { default: 1 },
+            components: [{ component: 'TextInput', name: 'headline', label: 'Headline' }],
+        },
+    },
+    headerActions: [],
+    props: { renderHooks: [hooked('formStart', 'Form start'), hooked('formEnd', 'Form end')] },
+};
+
+/** An action's modal, whose form has a field, with the hooks around its content. */
+const modalHooks: ActionScene = {
+    actions: [
+        {
+            name: 'feature',
+            label: 'Feature',
+            requiresConfirmation: false,
+            modalHeading: 'Feature the post',
+            schema: [{ component: 'TextInput', name: 'note', label: 'Note' }],
+        },
+    ],
+    open: 'feature',
+    resource,
+    record,
+    props: {
+        renderHooks: [
+            hooked('actionModalContentBefore', 'Modal content before'),
+            hooked('actionModalContentAfter', 'Modal content after'),
+        ],
+    },
+};
+
+/** A table widget of one record, with the hooks at its start and end. */
+const widgetHooks: WidgetsScene = {
+    widgets: [{ name: 'latest-posts', component: 'TableWidget', heading: 'Latest posts', eager: true }],
+    data: {
+        'latest-posts': {
+            resource,
+            records: {
+                current_page: 1,
+                last_page: 1,
+                per_page: 10,
+                total: 1,
+                from: 1,
+                to: 1,
+                links: [],
+                path: '/admin/posts',
+                first_page_url: '/admin/posts?page=1',
+                last_page_url: '/admin/posts?page=1',
+                next_page_url: null,
+                prev_page_url: null,
+                data: [record],
+            },
+            can: { '1': ['view'] },
+            recordActions: {},
+            query: {
+                search: null,
+                searchColumns: {},
+                sort: [],
+                group: null,
+                page: 1,
+                cursor: null,
+                perPage: 10,
+                filters: {},
+            },
+            paginated: false,
+        },
+    },
+    props: { renderHooks: [hooked('tableWidgetStart', 'Widget start'), hooked('tableWidgetEnd', 'Widget end')] },
+};
+
+/** The user menu, with the hooks before and after its items. */
+const userMenuHooks: MenuScene = {
+    menu: 'user',
+    props: {
+        renderHooks: [
+            hooked('userMenuItemsBefore', 'Signed in with single sign-on'),
+            hooked('userMenuItemsAfter', 'Plan: Newsroom'),
+        ],
+    },
+};
+
+/** The tenant menu, with the hooks before its tenants and after its items. */
+const tenantMenuHooks: MenuScene = {
+    menu: 'tenant',
+    props: {
+        renderHooks: [
+            hooked('tenantMenuItemsBefore', 'Seats: 12 of 20'),
+            hooked('tenantMenuItemsAfter', 'Renews on 1 March'),
+        ],
+    },
+};
+
+/** Whether `first` comes before `second` in the document. */
+function precedes(first: Node, second: Node): boolean {
+    return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
 const page: CustomPageScene = {
     page: {
         component: names.page,
@@ -198,7 +329,8 @@ export type ElementsOptions = {
  * Registers a Vitest test for each kind of custom element that the panel hosts, with the fixtures of
  * `@halogenhq/conformance/elements` registered as the server's custom components: a field's label names the element's
  * control, its value arrives as a property, `halogen-change` writes the form's value and `focusout` sends a live
- * field's state; a column's and an entry's value show; a widget's and a render hook's props arrive; and a custom
+ * field's state; a column's and an entry's value show; a widget's and a render hook's props arrive, and each render
+ * hook of a table, a form, an action modal, a table widget and the user and tenant menus renders on its part; a custom
  * page's `halogen-layout` sets its title, and its header shows the actions from its props, whose modal opens and runs;
  * a filter's label names the element's control, its value arrives as a property and `halogen-change` filters the list;
  * and a layout places the fields it holds, which the panel renders in its slots.
@@ -298,6 +430,91 @@ export function runElements({ mount }: ElementsOptions): void {
             await scene.show(hook);
             const [text] = await find({ text: 'Renamed posts keep their links.' });
             expect(text.tagName.toLowerCase()).toBe(tags.hook);
+            await scene.audit();
+        });
+
+        it("in a table's render hooks: its toolbar's ends, and beside each row's actions with its key", async () => {
+            await scene.show(tableHooks);
+            const [start] = await find({ text: 'Toolbar start' });
+            const [end] = await find({ text: 'Toolbar end' });
+            const [before] = await find({ text: 'Before the actions of 1' });
+            const [after] = await find({ text: 'After the actions of 1' });
+            const row = before.closest('[data-halogen-table-row]');
+            expect(row, "each row's hooks are in its row").not.toBeNull();
+            expect(after.closest('[data-halogen-table-row]')).toBe(row);
+            expect(precedes(before, after)).toBe(true);
+            for (const toolbar of [start, end]) {
+                expect(toolbar.closest('[data-halogen-table-row]'), 'the toolbar is above the rows').toBeNull();
+                expect(precedes(toolbar, row!)).toBe(true);
+            }
+            expect(precedes(start, end)).toBe(true);
+            await scene.audit();
+        });
+
+        it("in a table's empty state: at its end", async () => {
+            await scene.show(emptyStateHook);
+            const [hook] = await find({ text: 'Import posts from a feed' });
+            expect(hook.closest('[data-halogen-empty-state]')).not.toBeNull();
+            await scene.audit();
+        });
+
+        it("in a form's render hooks: at its start and its end, around its fields", async () => {
+            await scene.show(formHooks);
+            const [start] = await find({ text: 'Form start' });
+            const [end] = await find({ text: 'Form end' });
+            const [field] = await find({ role: 'textbox', name: 'Headline' });
+            expect(start.closest('form')).not.toBeNull();
+            expect(end.closest('form')).toBe(start.closest('form'));
+            expect(precedes(start, field) && precedes(field, end)).toBe(true);
+            await scene.audit();
+        });
+
+        it("in an action modal's render hooks: around its form", async () => {
+            await scene.show(modalHooks);
+            const [modal] = await find({ role: 'dialog', name: 'Feature the post' });
+            const [before] = await find({ text: 'Modal content before' });
+            const [after] = await find({ text: 'Modal content after' });
+            const [field] = await find({ role: 'textbox', name: 'Note' });
+            expect(modal.contains(before) && modal.contains(after)).toBe(true);
+            expect(precedes(before, field) && precedes(field, after)).toBe(true);
+            await scene.audit();
+        });
+
+        it("in a table widget's render hooks: at its start and its end, around its table", async () => {
+            await scene.show(widgetHooks);
+            const [start] = await find({ text: 'Widget start' });
+            const [end] = await find({ text: 'Widget end' });
+            const widget = start.closest('[data-halogen-widget]');
+            expect(widget, 'the hooks are in the widget').not.toBeNull();
+            expect(end.closest('[data-halogen-widget]')).toBe(widget);
+            const [cell] = await find({ role: 'cell', name: '7' });
+            expect(precedes(start, cell) && precedes(cell, end)).toBe(true);
+            await scene.audit();
+        });
+
+        it("in the user menu's render hooks: before and after its items, inside the menu", async () => {
+            await scene.show(userMenuHooks);
+            const [trigger] = await find({ role: 'button', name: 'Ada Lovelace ada@example.com' });
+            fireEvent.click(trigger);
+            const [menu] = await find({ role: 'menu' });
+            const [before] = await find({ text: 'Signed in with single sign-on' });
+            const [after] = await find({ text: 'Plan: Newsroom' });
+            const [profile] = await find({ role: 'menuitem', name: 'Profile' });
+            expect(menu.contains(before) && menu.contains(after)).toBe(true);
+            expect(precedes(before, profile) && precedes(profile, after)).toBe(true);
+            await scene.audit();
+        });
+
+        it("in the tenant menu's render hooks: before its tenants and after its items", async () => {
+            await scene.show(tenantMenuHooks);
+            const [trigger] = await find({ role: 'button', name: 'The Forge' });
+            fireEvent.click(trigger);
+            const [menu] = await find({ role: 'dialog' });
+            const [before] = await find({ text: 'Seats: 12 of 20' });
+            const [after] = await find({ text: 'Renews on 1 March' });
+            const [masthead] = await find({ role: 'link', name: 'Masthead' });
+            expect(menu.contains(before) && menu.contains(after)).toBe(true);
+            expect(precedes(before, masthead) && precedes(masthead, after)).toBe(true);
             await scene.audit();
         });
 

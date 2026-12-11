@@ -59,8 +59,11 @@ export type CustomLayoutProps<P = unknown, S = unknown> = { component: WithProps
 /** What a host's widget receives: its schema, and its `CustomWidget`'s props as `data`. */
 export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
 
-/** What a host's render hook component receives from its `HookComponent`: its `Props`. */
-export type RenderHookProps<P = unknown> = { props: P };
+/**
+ * What a host's render hook component receives from its `HookComponent`: its `Props`, and in a hook of each row of a
+ * table, such as `tableRecordActionsAfter`, the row's record's route key.
+ */
+export type RenderHookProps<P = unknown> = { props: P; recordKey?: string };
 
 /**
  * What a host's page component receives from its `CustomPage`: the shared props, the page's title, its content's width,

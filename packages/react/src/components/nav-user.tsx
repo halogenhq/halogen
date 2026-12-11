@@ -4,6 +4,7 @@ import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from '
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,8 +26,9 @@ import { useTranslator } from '@/lib/i18n';
 
 /**
  * The user menu, where the panel's `userMenu` places it: as the user's avatar at the end of the bar above the page, or
- * at the sidebar's foot. Its groups of links and actions come first, then the theme choice, unless the panel leaves it
- * out, then the panel's languages, each named in its own, when it offers more than one, then the logout. Choosing a
+ * at the sidebar's foot. Its groups of links and actions come first, between the `userMenuItemsBefore` and
+ * `userMenuItemsAfter` render hooks, each a group of the menu of its own, then the theme choice, unless the panel leaves
+ * it out, then the panel's languages, each named in its own, when it offers more than one, then the logout. Choosing a
  * language visits `{panel}/locale`, which keeps the page and a form's unsaved input, as a visit that writes does. An
  * action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
  */
@@ -138,12 +140,14 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                             <DropdownMenuSeparator />
                         </>
                     )}
+                    <MenuHook hook="userMenuItemsBefore" />
                     {groups.map((group, index) => (
                         <Fragment key={index}>
                             <DropdownMenuGroup>{group.map(item)}</DropdownMenuGroup>
                             <DropdownMenuSeparator />
                         </Fragment>
                     ))}
+                    <MenuHook hook="userMenuItemsAfter" />
                     {!panel.withoutThemeSwitcher && (
                         <>
                             <DropdownMenuGroup>
@@ -228,5 +232,21 @@ function UserAvatar({ user }: { user: PanelUser }) {
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
             <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
         </Avatar>
+    );
+}
+
+/**
+ * The components of a render hook inside the menu, as a group of the menu of their own, which holds what the host
+ * renders, followed by a separator. Nothing when the hook renders none.
+ */
+function MenuHook({ hook }: { hook: 'userMenuItemsBefore' | 'userMenuItemsAfter' }) {
+    if (useRenderHook(hook).length === 0) return null;
+    return (
+        <>
+            <DropdownMenuGroup>
+                <RenderHook hook={hook} />
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+        </>
     );
 }

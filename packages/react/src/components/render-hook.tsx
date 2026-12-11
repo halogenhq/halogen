@@ -1,27 +1,33 @@
-import type { RenderHook as Hook, RenderHookComponent } from '@halogenhq/core';
+import type { RenderHook as Hook, RenderHookComponent, RenderHookProps } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
 import { HostComponent } from '@/components/host-component';
 
 /**
  * The components of the asset modules that render in `hook` (`Panel::render_hook`) on the page shown, in order, each
- * with its `props`: those scoped to resources render on those resources' pages alone, and those scoped to pages on
- * those pages alone. A component whose props each visit computes for the user waits for the optional shared prop
- * `renderHookProps`, which the page asks for once the component scrolls into view. Nothing when the hook renders none.
+ * with its `props`, and in a hook of each row of a table with the row's `recordKey`: those scoped to resources render
+ * on those resources' pages alone, and those scoped to pages on those pages alone. A component whose props each visit
+ * computes for the user on the page waits for the optional shared prop `renderHookProps`, which the page asks for once
+ * the component scrolls into view. Nothing when the hook renders none.
  */
-export function RenderHook({ hook }: { hook: Hook }) {
+export function RenderHook({ hook, recordKey }: { hook: Hook; recordKey?: string }) {
     const { renderHookProps } = usePage<{ renderHookProps?: Record<string, unknown> | null }>().props;
     return useRenderHook(hook).map((item, index) => {
         const key = `${item.component}-${index}`;
         if (item.propsKey == null)
-            return <HostComponent key={key} name={item.component} props={{ props: item.props }} />;
+            return <HostComponent key={key} name={item.component} props={hookProps(item.props, recordKey)} />;
         const props = renderHookProps?.[item.propsKey];
         return (
             <WhenVisible key={key} data="renderHookProps" fallback={null}>
-                {props !== undefined && <HostComponent name={item.component} props={{ props }} />}
+                {props !== undefined && <HostComponent name={item.component} props={hookProps(props, recordKey)} />}
             </WhenVisible>
         );
     });
+}
+
+/** What a hook's component receives: its props, with the row's record's route key in a hook of each row. */
+function hookProps(props: unknown, recordKey: string | undefined): RenderHookProps {
+    return recordKey === undefined ? { props } : { props, recordKey };
 }
 
 /** The components that render in `hook` on the page shown, which a layout asks for to leave out an empty place. */

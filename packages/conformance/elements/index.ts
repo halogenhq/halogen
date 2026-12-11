@@ -197,17 +197,24 @@ class ConformanceWidget extends TextElement {
     }
 }
 
-/** A render hook's component, which shows the `text` of its props. */
+/** A render hook's component, which shows the `text` of its props, then the row's record's key in a hook of a row. */
 class ConformanceHook extends TextElement {
     #props?: { text: string };
+    #recordKey?: string;
 
     set props(props: { text: string }) {
         this.#props = props;
         this.render();
     }
 
+    set recordKey(key: string | undefined) {
+        this.#recordKey = key;
+        this.render();
+    }
+
     protected text() {
-        return this.#props?.text ?? '';
+        const text = this.#props?.text ?? '';
+        return this.#recordKey === undefined ? text : `${text} ${this.#recordKey}`;
     }
 }
 
