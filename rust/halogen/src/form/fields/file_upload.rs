@@ -417,7 +417,7 @@ impl ImageShape {
 
 impl ValidationRule for ImageShape {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(InputValue::File(file)) = field.value else {
+        let Some(file) = field.value.and_then(InputValue::as_file) else {
             return Ok(());
         };
         match self.problem(&file.bytes().await?) {

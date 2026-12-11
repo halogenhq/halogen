@@ -434,7 +434,7 @@ struct Relative {
 
 impl ValidationRule for Relative {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(InputValue::String(text)) = field.value else {
+        let Some(text) = field.value.and_then(InputValue::as_str) else {
             return Ok(());
         };
         let zone = self.zone.shown();
@@ -551,7 +551,7 @@ fn date_of(text: &str, zone: impl FnOnce() -> TimeZone) -> Option<civil::Date> {
 
 impl ValidationRule for Bound {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(InputValue::String(text)) = field.value else {
+        let Some(text) = field.value.and_then(InputValue::as_str) else {
             return Ok(());
         };
         let date = date_of(text, || self.zone.of_dates());
@@ -579,7 +579,7 @@ struct Unavailable {
 
 impl ValidationRule for Unavailable {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(InputValue::String(text)) = field.value else {
+        let Some(text) = field.value.and_then(InputValue::as_str) else {
             return Ok(());
         };
         match date_of(text, || self.zone.of_dates()) {
@@ -714,7 +714,7 @@ impl OnSteps {
 
 impl ValidationRule for OnSteps {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(InputValue::String(text)) = field.value else {
+        let Some(text) = field.value.and_then(InputValue::as_str) else {
             return Ok(());
         };
         let Some((unit, step)) = self.time_of(text).and_then(|time| self.steps.off_step(time)) else {
