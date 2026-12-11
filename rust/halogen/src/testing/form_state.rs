@@ -7,6 +7,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
+use super::contract::{Wire, assert_contract};
 use super::{FormData, IntoInput};
 use crate::ModelColumn;
 use crate::form::FormValue;
@@ -121,7 +122,9 @@ impl<M> FormStateResponse<M> {
             "expected the form's new state, but the request failed with {status}: {}",
             self.response.text()
         );
-        serde_json::from_value(self.response.json())
+        let json = self.response.json();
+        assert_contract(Wire::FormStatePatch, "the form's new state", &json);
+        serde_json::from_value(json)
             .unwrap_or_else(|error| panic!("expected the form's new state, which doesn't parse: {error}"))
     }
 

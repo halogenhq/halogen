@@ -49,6 +49,7 @@ mod batches;
 mod boot;
 mod broadcast;
 mod collaboration;
+mod contract;
 mod database_notifications;
 mod discussions;
 mod email_change;
