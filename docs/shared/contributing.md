@@ -1,6 +1,6 @@
 ---
 title: "Contribute to Halogen"
-description: Choose the owning package, establish behavior from primary sources and contribute a reviewed change with contract and documentation coverage.
+description: Find the owning package, verify a change against the contract and submit it with focused checks and documentation.
 type: how-to
 related:
   - shared/schema
@@ -10,45 +10,53 @@ prerequisites:
   - concepts
 ---
 
-A contribution should make one behavior concrete, reviewable and verifiable. Start with the owning code, contract and focused cases before changing the implementation.
+Contribute one behavior that reviewers can reproduce and verify. Start with the code that owns it and the contract that describes it.
+
+## Choose where to start
+
+- Ask usage questions in [Discussions Q&A](https://github.com/halogenhq/halogen/discussions/categories/q-a).
+- Report reproducible bugs with the [issue form](https://github.com/halogenhq/halogen/issues/new?template=bug-report.yml).
+- Discuss feature proposals in [Discussions Ideas](https://github.com/halogenhq/halogen/discussions/categories/ideas) before implementing them.
+- Follow the [Code of Conduct](https://github.com/halogenhq/halogen/blob/main/CODE_OF_CONDUCT.md).
+- Use [private reporting](security-policy.md) for vulnerabilities.
+
+Search existing issues and pull requests before filing a problem. A bug report needs the smallest faithful reproduction. A feature proposal needs its use case, phase, name, authorization rules and error behavior.
 
 ## Find the owning boundary
 
 | Path | Responsibility |
 |---|---|
 | `contract/` | Shared JSON Schema wire definitions |
-| `conformance/` | Corpus, presence cases, vectors, builder parity, HTTP cases and browser scenarios |
+| `conformance/` | Corpus, presence cases, vectors, parity cases, HTTP cases and browser scenarios |
 | `packages/core` | Framework-free types, browser logic, registry, catalog and CSS |
 | `packages/react` | React renderer and public frontend components |
-| `packages/conformance` | Framework-free renderer test harness |
-| `rust/`, `go/` | Each backend edition's packages and applications |
-| `docs/rust`, `docs/go` | Edition procedures and server declarations |
+| `packages/conformance` | Framework-free renderer test suites |
+| `rust/`, `go/` | Backend packages and applications |
+| `docs/rust`, `docs/go` | Edition guides and server declarations |
 | `docs/shared` | Wire, browser, client and project documentation |
 | `roadmap/` | Decisions, phase ownership and acceptance requirements |
 
-The Forge is the feature reference application. Shop is the documentation application with store data and compiled examples. Place behavior where its domain needs it rather than adding demonstration-only models.
+The Forge is the feature reference application. Shop provides store data and compiled documentation examples. Place a feature where the application's domain needs it.
 
-## Establish the change
-
-Read `AGENTS.md`, the area skill and the relevant decisions. Facts come from current source and primary documentation. Use documented library APIs and standard build mechanisms. Don't depend on hidden framework internals.
-
-For a bug, provide the smallest faithful failing case. For a feature, establish its phase, name, wire shape, authorization and error behavior before implementation. Search existing issues and pull requests before filing an upstream problem.
+Read the repository's `AGENTS.md`, the area skill and the relevant decisions. Establish behavior from current source and primary documentation. Use public library APIs and standard build mechanisms.
 
 ## Keep the contract together
 
-A change to emitted or consumed JSON changes `contract/v1` in the same contribution. Use closed objects except for its declared extension points. Add presence cases when a field can be absent or null. Expected results come from the contract's rules, not from one backend's output.
+A change to emitted or consumed JSON changes `contract/v1` in the same contribution. Keep objects closed except at declared extension points. Add presence cases for fields that can be absent or null. Derive expected values from the contract's rules.
 
-Update builder parity, HTTP or renderer cases at the boundary that owns the behavior. Preserve frozen corpus checksums through reviewed case changes. Framework-free packages and contract data must remain free of renderer-framework names and imports.
+Update builder parity, HTTP or renderer cases at the boundary that owns the behavior. Preserve the frozen corpus checksums. Keep renderer-framework names and imports out of framework-free packages and contract data.
+
+The contract copies shipped by backend packages change with the source contract. CI checks that the copies match.
 
 ## Write documentation as a whole
 
-A touched documentation page is written again from a blank file after reading its sources. Keep one account of the final behavior; history belongs in git and the changelog. Follow the approved outline, metadata, neutral headings and next-action links.
+Read a page's sources, then rewrite the page from a blank file. Describe the final behavior; record history in git and the changelog. Follow the docs skill's outline, metadata, headings and sample checks.
 
-Edition pages contain their server declarations, tests and commands. Shared pages contain only behavior both editions share, with JSON, browser code and protocol examples. Rust examples compile in Shop; Go pages document verified counterparts with matching headings. The docs skill defines the exact sample and navigation checks.
+Edition pages contain their server declarations, tests and commands. Shared pages describe common behavior through JSON, browser code and protocol examples. Rust samples compile in Shop. Go pages document verified counterparts with matching headings.
 
 ## Build and verify
 
-Install the frontend workspace from the repository root:
+Install and check the frontend workspace from the repository root:
 
 ```shell
 npm ci
@@ -58,15 +66,21 @@ npm test
 npm run build
 ```
 
-Choose checks appropriate to the change; the repository instructions and CI define required gates. [The edition server reference](../rust/reference/server-api.md) supplies backend toolchain commands and features. [Frontend conformance](frontend-conformance.md) explains the renderer checks.
+Run checks appropriate to the change. The repository instructions and CI define the required gates. The [server reference](../rust/reference/server-api.md) lists backend commands and features. [Frontend conformance](frontend-conformance.md) describes renderer verification.
 
-CI owns committed renderer output, catalog copies and demo build output. Build those locally when verification needs them, then restore generated copies before submitting. The contract copy required for a published backend package is updated with its contract change and checked for equality.
+CI commits renderer bundles, catalog copies and demo build output. Build them locally when verification needs them, then restore those generated files before submitting.
 
-## Submit the contribution
+## Send a pull request
 
-Use a lowercase branch name, imperative commit subjects and one logical change per commit. Describe the triggering problem, resulting behavior and meaningful verification. Explain material limits rather than listing every command run.
+Use a lowercase branch name and imperative commit subjects. Keep one logical change per commit. Describe the triggering problem, resulting behavior and checks run. Link the issue and explain any material limits.
 
-Security-sensitive findings use [private reporting](security-policy.md). Ordinary fixes and features use the public repository's review workflow. Maintainers handle release publication and its CI-gated release branch.
+Include the feature's application example and coverage in the same change. The reviewer should be able to reproduce the result from the pull request.
+
+## Releases
+
+Maintainers publish through the CI-gated release branch. One product version covers the crates and npm packages. The Go module joins that version when it reaches parity.
+
+Write each release's changelog section before preparing the release. Each section covers all packages. The release workflow refuses a version without a section and uses that section for the GitHub release notes.
 
 ## See also
 
