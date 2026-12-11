@@ -38,28 +38,30 @@ type TextInput struct {
 	field[*TextInput]
 	textCleaning[*TextInput]
 
-	inputType      schema.TextInputType
-	inputMode      schema.InputMode
-	number         numberRule
-	password       bool
-	revealable     bool
-	copyable       bool
-	autocomplete   schema.Autocomplete
-	autocapitalize schema.Autocapitalize
-	datalist       []string
-	mask           *schema.Mask
-	currency       string
-	minValue       *float64
-	maxValue       *float64
-	step           *float64
-	prefix         string
-	suffix         string
-	prefixIcon     schema.Icon
-	suffixIcon     schema.Icon
-	maxLength      int
-	minLength      int
-	patterns       []string
-	textRules      []validation.Rule
+	inputType       schema.TextInputType
+	inputMode       schema.InputMode
+	number          numberRule
+	password        bool
+	revealable      bool
+	copyable        bool
+	autocomplete    schema.Autocomplete
+	autocapitalize  schema.Autocapitalize
+	datalist        []string
+	mask            *schema.Mask
+	currency        string
+	minValue        *float64
+	maxValue        *float64
+	step            *float64
+	prefix          string
+	suffix          string
+	prefixIcon      schema.Icon
+	suffixIcon      schema.Icon
+	maxLength       int
+	minLength       int
+	patterns        []string
+	textRules       []validation.Rule
+	numbersOnly     []string
+	currentPassword bool
 }
 
 // NewTextInput returns a field that edits the column of field, a pointer to
@@ -383,6 +385,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
+	resolved.input.CurrentPassword = t.currentPassword
 
 	return component, []bind.Input{resolved.input}, err
 }
@@ -399,6 +402,10 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which Email, Password, Tel and URL can't write", column.Column)
 	case t.revealable && !t.password:
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
+	case t.currentPassword && !t.password:
+		return fmt.Errorf("the %s field takes the current password without masking it: call Password", column.Column)
+	case !isNumber(column.Type) && len(t.numbersOnly) > 0:
+		return fmt.Errorf("the %s field is text, which %s compares as a number: use it on a number's column", column.Column, strings.Join(t.numbersOnly, " and "))
 	}
 
 	return nil

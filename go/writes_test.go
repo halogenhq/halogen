@@ -396,3 +396,71 @@ func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 		t.Errorf("the save links %+v, not the records 3 and 5", written.links)
 	}
 }
+
+func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	resource.disabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+	body := `{"title":"TypeScript 6 in practice","published":false}`
+
+	written, err := resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); len(got) > 0 {
+		t.Errorf("a save of a published story writes %v", got)
+	}
+	written, err = resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Equal(got, []string{"title", "published"}) {
+		t.Errorf("a save of a draft writes %v", got)
+	}
+
+	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked == nil || locked.Locked == nil || !*locked.Locked || string(locked.Components[0].Props["readOnly"]) != "true" {
+		t.Errorf("a published story's form is %+v", locked)
+	}
+	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
+	}
+}
+
+func TestACurrentPasswordIsCheckedOnlyOnceTheInputIsValidAndNeverOnAPrecognitiveRequest(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].CurrentPassword = true
+	})
+	if _, err := resource.validate(validating(`{"note":"secret"}`, "note"), OperationEdit, &story{ID: 5}); !errors.Is(err, errPrecognitionValid) {
+		t.Errorf("a precognitive request answers %v", err)
+	}
+}
+
+func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].Clean = func(ctx context.Context, value any) any {
+			if text, ok := value.(string); ok && !bind.FormDefaultsOf(ctx).WithoutTrim {
+				return strings.TrimSpace(text)
+			}
+			return value
+		}
+	})
+	request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
+	resource.clean(request, OperationCreate)
+	input, err := request.Bind[map[string]any]()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input["title"] != "Rust" || input["note"] != " kept " {
+		t.Errorf("the request holds %v", input)
+	}
+	request = submit(http.MethodPost, `{"title":" Rust "}`)
+	request = request.WithContext(bind.WithFormDefaults(request.Context(), bind.FormDefaults{WithoutTrim: true}))
+	resource.clean(request, OperationCreate)
+	if input, err = request.Bind[map[string]any](); err != nil || input["title"] != " Rust " {
+		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
+	}
+}

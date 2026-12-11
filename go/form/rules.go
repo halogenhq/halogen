@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // RuleKind is a kind of validation rule, by the name that Laravel gives it,
@@ -46,6 +50,18 @@ const (
 	RuleKindProhibitedIf     RuleKind = "prohibited_if"
 	RuleKindProhibitedUnless RuleKind = "prohibited_unless"
 	RuleKindProhibits        RuleKind = "prohibits"
+	RuleKindMultipleOf       RuleKind = "multiple_of"
+	RuleKindGT               RuleKind = "gt"
+	RuleKindGTE              RuleKind = "gte"
+	RuleKindLT               RuleKind = "lt"
+	RuleKindLTE              RuleKind = "lte"
+	RuleKindAfter            RuleKind = "after"
+	RuleKindAfterOrEqual     RuleKind = "after_or_equal"
+	RuleKindBefore           RuleKind = "before"
+	RuleKindBeforeOrEqual    RuleKind = "before_or_equal"
+	RuleKindAfterDate        RuleKind = "after_date"
+	RuleKindBeforeDate       RuleKind = "before_date"
+	RuleKindCurrentPassword  RuleKind = "current_password"
 )
 
 // ValidationAttribute names the field attribute in its validation messages,
@@ -82,6 +98,53 @@ func (f *field[F]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model
 	f.uniqueWhere = scope
 
 	return f.self
+}
+
+// ExistsIn requires a value that some record of the model R holds in
+// column, as Laravel's exists rule checks it in the database:
+//
+//	form.NewTextInput(&p.CategoryID).ExistsIn[models.Category]("id")
+func (f *field[F]) ExistsIn[R any](column string) F {
+	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
+		return existsIn[R](column, nil)
+	})
+
+	return f.self
+}
+
+// ExistsInFunc requires a value that one of the records of the model R that
+// scope keeps holds in column, a narrowing of R's query:
+//
+//	form.NewTextInput(&p.CategoryID).ExistsInFunc("id", func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
+//		return query.WhereNull("archived_at")
+//	})
+func (f *field[F]) ExistsInFunc[R any](column string, scope func(query *model.Builder[R]) *model.Builder[R]) F {
+	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
+		return existsIn(column, scope)
+	})
+
+	return f.self
+}
+
+// existsIn returns the exists rule of R's column, narrowed by scope when it
+// is set, or the problem of a column that R doesn't have.
+func existsIn[R any](column string, scope func(query *model.Builder[R]) *model.Builder[R]) (exists validation.Rule, err error) {
+	related := reflect.TypeFor[R]()
+	if related.Kind() != reflect.Struct || !slices.ContainsFunc(db.Fields(related), func(field db.Field) bool { return field.Column == column }) {
+		return nil, fmt.Errorf("%s has no %s column for its exists rule", related, column)
+	}
+	// Laravel for Go's rule panics on a type that is no model.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			exists, err = nil, fmt.Errorf("its exists rule over %s: %v", related, recovered)
+		}
+	}()
+	found := model.Exists[R](column)
+	if scope != nil {
+		found = found.WhereGroup(scope)
+	}
+
+	return found, nil
 }
 
 // RequiredIf requires a value while other's field holds value, as
@@ -162,6 +225,83 @@ func (t *TextInput) NotOneOf(values ...string) *TextInput {
 	t.textRules = append(t.textRules, rule.NotIn(values...))
 
 	return t
+}
+
+// MultipleOf requires a number that is a multiple of n, which the input's
+// arrows then step by unless Step sets another interval.
+func (t *TextInput) MultipleOf[N rule.Number](n N) *TextInput {
+	t.textRules = append(t.textRules, rule.MultipleOf(n))
+	if t.step == nil {
+		t.step = new(float64(n))
+	}
+	t.numbersOnly = append(t.numbersOnly, "MultipleOf")
+
+	return t
+}
+
+// GT requires a number greater than other's field's, a number's column of
+// the same form:
+//
+//	form.NewTextInput(&p.Price).GT(&p.Cost)
+func (t *TextInput) GT[V any](other *V) *TextInput {
+	return t.comparedWith(other, "GT", rule.GT[V])
+}
+
+// GTE requires a number greater than or equal to other's field's.
+func (t *TextInput) GTE[V any](other *V) *TextInput {
+	return t.comparedWith(other, "GTE", rule.GTE[V])
+}
+
+// LT requires a number less than other's field's.
+func (t *TextInput) LT[V any](other *V) *TextInput {
+	return t.comparedWith(other, "LT", rule.LT[V])
+}
+
+// LTE requires a number less than or equal to other's field's.
+func (t *TextInput) LTE[V any](other *V) *TextInput {
+	return t.comparedWith(other, "LTE", rule.LTE[V])
+}
+
+// comparedWith adds the rule that compare gives over other's field, which
+// setter names, once other resolves to a number's column.
+func (t *TextInput) comparedWith[V any](other *V, setter string, compare func(other *V) rule.Check) *TextInput {
+	t.numbersOnly = append(t.numbersOnly, setter)
+	t.columnRules = append(t.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
+		column, err := probe.Resolve(other)
+		if err != nil {
+			return nil, err
+		}
+		if !isNumber(column.Type) {
+			return nil, fmt.Errorf("%s compares it with the %s column, which isn't a number", setter, column.Column)
+		}
+		return compare(other).ResolveField(func(any) string { return column.Column }), nil
+	})
+
+	return t
+}
+
+// CurrentPassword takes the current password of the user who saves the
+// form, which the panel checks against their hash once the input is valid,
+// five tries a minute, and never writes. It needs Password, and fills the
+// browser's current password.
+func (t *TextInput) CurrentPassword() *TextInput {
+	t.currentPassword = true
+	t.autocomplete = schema.AutocompleteCurrentPassword
+
+	return t
+}
+
+// isNumber reports whether t, a column's type, holds a number: an integer,
+// a float or a decimal, or a pointer to one.
+func isNumber(t reflect.Type) bool {
+	switch valueType(t).Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return true
+	}
+
+	return valueType(t) == reflect.TypeFor[numeric.Decimal]()
 }
 
 // Same requires the value of other's field.

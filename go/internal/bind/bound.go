@@ -17,6 +17,11 @@ import (
 type Form struct {
 	Schema schema.Form
 	Inputs []Input
+	// Adjustments are what the form's components change for each request.
+	Adjustments []Adjustment
+	// DisabledWhen, when set, locks the edit page's form while it holds over
+	// the stored record: every field read-only, and none written.
+	DisabledWhen *schema.Expr
 }
 
 // Input is a form field that writes its column from the request's value
@@ -28,9 +33,13 @@ type Input struct {
 	// Attribute is what the validation messages name the field by: its
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
+	// AttributeFunc, when set, gives Attribute for the request on ctx, as a
+	// label from a catalog reads in the request's locale.
+	AttributeFunc func(ctx context.Context) string
 	// Clean, when set, is what the field makes of its submitted value before
-	// it is validated, such as a text without the whitespace at its ends.
-	Clean func(value any) any
+	// it is validated, for the request on ctx, such as a text without the
+	// whitespace at its ends.
+	Clean func(ctx context.Context, value any) any
 	// Rules are the field's validation rules, which run on the value that the
 	// request sends for it.
 	Rules []validation.Rule
@@ -103,6 +112,10 @@ type Input struct {
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
+	// CurrentPassword is whether the field takes the user's current
+	// password, which a write checks against their hash once the input is
+	// valid.
+	CurrentPassword bool
 }
 
 // Link is a belongs-to-many relationship whose related records a field
