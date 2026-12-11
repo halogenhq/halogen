@@ -76,6 +76,12 @@ impl TeamPolicy {
 
 Labels supply headings, buttons, notifications and palette commands. Setting `model_label` also derives its plural and navigation label unless explicitly supplied; setting `plural_model_label` similarly derives navigation text.
 
+Each label is words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), such as `model_label = ShopText::TeamMember`, which resolves in the request's locale. Halogen derives nothing from a key's message, so a model label from a catalog needs `plural_model_label` and a plural from one needs `navigation_label`; the macro refuses to compile without them:
+
+```text
+a model label from a catalog derives no plural: give `plural_model_label` too
+```
+
 | Model | Slug | Model label | Navigation label |
 |---|---|---|---|
 | `Customer` | `customers` | customer | Customers |

@@ -205,7 +205,11 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-A variant's key follows the contract's word-splitting rule in snake case, so `LowStock` gives `low_stock`, and `#[key("in_stock")]` declares another. Labels resolve in the request's locale. A message with a value takes it as a placeholder:
+A variant's key follows the contract's word-splitting rule in snake case, so `LowStock` gives `low_stock`, and `#[key("in_stock")]` declares another. Labels resolve in the request's locale.
+
+Every label that Halogen shows takes a key where it takes words: a builder's `label`, a resource's `model_label`, `plural_model_label` and `navigation_label`, a page's `title` and `navigation_label`, a panel's `PageOptions::title` and `navigation_label` for a page, a `NavigationItem`'s label, a badge's tooltip and a `#[derive(HasLabel)]` variant's `#[label(ShopText::Pending)]`. Halogen pluralizes and title-cases English words alone, so a model label from a catalog needs its plural, and a plural from one its navigation label; the resource macro names the one that's missing.
+
+A message with a value takes it as a placeholder:
 
 ```rust,standalone_crate {title="src/admin/widgets/low_stock.rs"}
 # use app::*;
