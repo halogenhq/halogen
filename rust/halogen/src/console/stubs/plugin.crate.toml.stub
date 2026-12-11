@@ -5,5 +5,4 @@ edition = "2024"
 
 [dependencies]
 halogen = "{{ halogen }}"
-laravel-rust = { version = "{{ laravel }}", default-features = false }
-serde = { version = "1", features = ["derive"] }
+laravel-rust = { version = "{{ laravel }}", default-features = false }{{ serde }}

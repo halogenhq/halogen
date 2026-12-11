@@ -1,5 +1,5 @@
 //! Plugins (D32): a type that adds resources, pages, navigation items, render hooks and asset
-//! modules to a panel, checked at boot.
+//! modules to a panel, checked at boot, and installs what it brings to the application.
 //!
 //! ```ignore
 //! #[derive(Clone, laravel::config::Section)]
@@ -9,17 +9,38 @@
 //! }
 //!
 //! #[derive(Default)]
-//! pub struct Redirects;
+//! pub struct Redirects {
+//!     group: Option<&'static (dyn HasLabel + Sync)>,
+//! }
 //!
-//! impl Plugin<User> for Redirects {
+//! impl Redirects {
+//!     /// Files the plugin's items under the host's sidebar `group`.
+//!     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+//!         self.group = Some(group);
+//!         self
+//!     }
+//! }
+//!
+//! impl<U: PanelUser> Plugin<U> for Redirects {
 //!     const ID: &'static str = "redirects";
 //!     const SCHEMA: u32 = 1;
 //!     type Config = RedirectsConfig;
 //!
-//!     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
+//!     fn config(&self, config: &mut Config, env: &Env) {
+//!         config.discover(env!("CARGO_CRATE_NAME"), env);
+//!     }
+//!
+//!     fn services(&self, app: &mut Registrar) {
+//!         app.migrations().add(migrations());
+//!         app.discover(env!("CARGO_CRATE_NAME"));
+//!     }
+//!
+//!     fn register(&self, panel: Panel<U>, config: &RedirectsConfig) -> Panel<U> {
 //!         panel
-//!             .resource::<RedirectResource>()
-//!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
+//!             .page_with::<CheckLinkPage>(|page| match self.group {
+//!                 Some(group) => page.navigation_group(group),
+//!                 None => page,
+//!             })
 //!             .asset_module(
 //!                 AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
 //!                     .components(["RedirectsNotice"])
@@ -28,7 +49,7 @@
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin::<Redirects>()
+//! Panel::new(AdminPolicy::view_panel).plugin_with(Redirects::default().navigation_group(&Desk::Administration))
 //! ```
 //!
 //! The panel registers its plugins as it registers itself, once the application's configuration is
@@ -37,15 +58,18 @@
 //! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
 //! or page's, and when it renders a component that none of its asset modules lists.
 //! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
-//! test.
+//! test. Once booted, the plugin's pages, handlers, hooks and jobs read the value that the
+//! request's panel added with [`plugin`].
 
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
-use laravel::config::Config;
 use laravel::config::app::App;
+use laravel::config::{Config, Env};
+use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::view::Html;
 use serde_json::{Value, json};
@@ -53,19 +77,24 @@ use serde_json::{Value, json};
 use crate::boot::short_name;
 use crate::branding::attribute;
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::panel::{AnyPanel, Panels, current_name};
 use crate::renderer::PanelRenderer;
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId};
 
-/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
-/// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
-/// its config section rather than through fields set in code.
+/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID, and what it
+/// installs in the application. The panel adds it by type, built with `Default`, as
+/// `.plugin::<Redirects>()`, or as a value configured in code for that panel, as
+/// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
+/// plugin objects are configured per panel.
 ///
-/// `Config` is the plugin's config section, a struct that derives `laravel::config::Section`. A
-/// plugin in the application's crate has its section discovered with the application's; a plugin
-/// crate discovers its own from its service provider's `config`, which the host adds, with
-/// `config.discover(env!("CARGO_CRATE_NAME"), env)`. A panel whose plugin's section isn't set fails
-/// to boot, unless the plugin has no settings: `type Config = ()` needs no section.
+/// The value is the plugin's own builder: what the application decides in code, such as the group
+/// that files the plugin's items or the collections of a media library. `Config` is the plugin's
+/// config section, a struct that derives `laravel::config::Section`, with what the deployment
+/// decides in its environment. A plugin in the application's crate has its section discovered with
+/// the application's; a plugin crate discovers its own in [`config`](Self::config). A panel whose
+/// plugin's section isn't set fails to boot, unless the plugin has no settings: `type Config = ()`
+/// needs no section.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a plugin of the panel `{P}` whose users are `{U}`",
     label = "no `impl halogen::Plugin<{U}, {P}>` for this type",
@@ -75,7 +104,8 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// The plugin's ID, unique among the panel's plugins, such as `redirects`.
     const ID: &'static str;
 
-    /// The plugin's config section, which [`register`](Self::register) receives.
+    /// The plugin's config section, which [`register`](Self::register) and [`boot`](Self::boot)
+    /// receive.
     type Config: Default + Send + Sync + 'static;
 
     /// The version of the schema that the plugin's prebuilt bundle was built for, as a literal, such
@@ -85,16 +115,81 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// bundle predates a schema change never draws a page.
     const SCHEMA: u32;
 
+    /// Sets the defaults of the plugin's config sections, as a service provider's `config` does,
+    /// before the application's config files run: a plugin crate discovers its sections with
+    /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. The panel's provider calls it once for each
+    /// plugin ID, whichever of the application's panels add the plugin, with the value of the first
+    /// panel that adds it. Nothing by default.
+    fn config(&self, config: &mut Config, env: &Env) {
+        let _ = (config, env);
+    }
+
+    /// Registers what the plugin brings to the application beyond its panels, as a service
+    /// provider's `register` does: its migrations with `app.migrations().add(..)`, its listeners,
+    /// commands and services with `app.discover(env!("CARGO_CRATE_NAME"))`, and its scheduled tasks,
+    /// so that the application installs the plugin by adding it to a panel, with no provider of its
+    /// own. The panel's provider calls it once for each plugin ID, as [`config`](Self::config), with
+    /// the application's final configuration. Nothing by default.
+    fn services(&self, app: &mut Registrar) {
+        let _ = app;
+    }
+
     /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
     /// `panel`, with the panel's own builder methods.
     fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its
-    /// plugins made it, as Filament's `Plugin::boot`: such as warming a cache that the plugin's
-    /// pages read. An error stops the application's startup. Nothing by default.
-    fn boot(&self, panel: &Panel<U, P>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
+    /// plugins made it, as Filament's `Plugin::boot`: such as checking a setting against the panel's
+    /// [`path`](AnyPanel::path) or a plugin that it builds on with
+    /// [`has_plugin`](AnyPanel::has_plugin), or warming a cache that the plugin's pages read. An
+    /// error stops the application's startup. Nothing by default.
+    fn boot(&self, panel: &AnyPanel<U>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (panel, config);
         async { Ok(()) }
+    }
+}
+
+/// The plugin `P` as the panel of the request, or of the request that dispatched the job, added
+/// it: the value that [`Panel::plugin_with`] configured, or the default that [`Panel::plugin`]
+/// built, as Filament's `Plugin::get()`. A plugin's pages, handlers, render hooks and jobs read
+/// what the host set in code for their panel through it, while its config section, the
+/// deployment's, is the application's. Outside a panel's request, it is the plugin of the first
+/// panel that booted with one.
+///
+/// ```ignore
+/// async fn mount(_user: &User) -> laravel::Result<Board> {
+///     let announcements = halogen::plugin::<Announcements>().await?;
+///     Ok(Board { limit: announcements.limit() })
+/// }
+/// ```
+///
+/// # Errors
+///
+/// Fails when the request's panel, or without one every panel, has no plugin `P`.
+pub async fn plugin<P: Send + Sync + 'static>() -> laravel::Result<Arc<P>> {
+    let name = current_name();
+    let panels = laravel::resolve::<Panels>().await?;
+    panels.plugin::<P>(name.as_deref()).ok_or_else(|| {
+        laravel::Error::msg(match name {
+            Some(name) => format!("the panel `{name}` has no plugin `{}`", short_name::<P>()),
+            None => format!("no panel has the plugin `{}`", short_name::<P>()),
+        })
+    })
+}
+
+/// A plugin that a panel added, erased of its type: its ID, and its value, which [`plugin`] and
+/// [`AnyPanel::has_plugin`] find by its type.
+#[derive(Clone)]
+pub(crate) struct InstalledPlugin {
+    pub(crate) id: &'static str,
+    pub(crate) type_id: TypeId,
+    pub(crate) value: Arc<dyn Any + Send + Sync>,
+}
+
+impl InstalledPlugin {
+    /// The value of the plugin `P`, when this is `P`.
+    pub(crate) fn value<P: Send + Sync + 'static>(&self) -> Option<Arc<P>> {
+        Arc::clone(&self.value).downcast().ok()
     }
 }
 
@@ -632,33 +727,52 @@ impl Stylesheet {
     }
 }
 
-/// The `<link>`s of `stylesheets`, in order.
-pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
-    stylesheets
-        .iter()
-        .map(|stylesheet| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&stylesheet.href())))
-        .collect()
-}
-
-/// A plugin that [`Panel::plugin`] added, erased of its type.
+/// A plugin that [`Panel::plugin_with`] added, erased of its type.
 pub(crate) trait AnyPlugin<U, I: PanelId>: Send + Sync {
+    /// The plugin's [ID](Plugin::ID).
+    fn id(&self) -> &'static str;
+
+    /// Sets the defaults of the plugin's config sections ([`Plugin::config`]).
+    fn config(&self, config: &mut Config, env: &Env);
+
+    /// Registers what the plugin brings to the application ([`Plugin::services`]).
+    fn services(&self, app: &mut Registrar);
+
     /// Registers the plugin with `panel`, with its section of `config`, or its default section
     /// without one, as in a test.
     fn register(&self, panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I>;
 
     /// Boots the plugin with `panel`, with its section of `config`, or its default section without
     /// one.
-    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
+    fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
 }
 
-pub(crate) struct Registered<P>(pub(crate) P);
+/// The plugin value that a panel added, shared with what its pages read through [`plugin`].
+pub(crate) struct Registered<P>(pub(crate) Arc<P>);
 
 impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
+    fn id(&self) -> &'static str {
+        P::ID
+    }
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        self.0.config(config, env);
+    }
+
+    fn services(&self, app: &mut Registrar) {
+        self.0.services(app);
+    }
+
     fn register(&self, mut panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I> {
         let name = short_name::<P>();
         if !panel.checks.start_plugin(P::ID, name, P::SCHEMA) {
             return panel;
         }
+        panel.installed_plugins.push(InstalledPlugin {
+            id: P::ID,
+            type_id: TypeId::of::<P>(),
+            value: Arc::clone(&self.0) as Arc<dyn Any + Send + Sync>,
+        });
         let default;
         // A plugin without settings, whose section is `()` or another empty struct, needs none set.
         let section = match config.map(Config::get::<P::Config>) {
@@ -674,7 +788,7 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
             Some(None) => {
                 panel.checks.problem(format!(
                     "its config section `{}` isn't set: derive `laravel::config::Section` for it, and discover \
-                         it from the plugin crate's service provider",
+                         it from the plugin's `config`",
                     short_name::<P::Config>(),
                 ));
                 let renderer = panel.renderer;
@@ -688,7 +802,7 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
         panel
     }
 
-    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
+    fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             match config.and_then(Config::get::<P::Config>) {
                 Some(section) => self.0.boot(panel, section).await,
@@ -715,6 +829,54 @@ impl<U, I: PanelId> Panel<U, I> {
             }
         }
     }
+}
+
+/// The panel that installs each plugin in the application, by the plugin's ID: the first of the
+/// application's panels to add it, whose provider's `config` runs first. It keeps a plugin that two
+/// panels add from registering its migrations and listeners twice.
+#[derive(Clone, Default)]
+pub(crate) struct PluginInstalls(Vec<(&'static str, String)>);
+
+impl PluginInstalls {
+    /// Records the plugins of `panel` that no panel before it added, and sets the defaults of their
+    /// sections in `config`.
+    pub(crate) fn config<U, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
+        let name = panel.name();
+        for plugin in &panel.with_plugins(None).registered_plugins {
+            if config.get_mut::<Self>().is_none() {
+                config.set(Self::default());
+            }
+            let installs = config.section_mut::<Self>();
+            if installs.0.iter().any(|(id, _)| *id == plugin.id()) {
+                continue;
+            }
+            installs.0.push((plugin.id(), name.clone()));
+            plugin.config(config, env);
+        }
+    }
+
+    /// Registers what the plugins that `panel` installs bring to the application.
+    pub(crate) fn services<U, I: PanelId>(panel: &Panel<U, I>, app: &mut Registrar) {
+        let name = panel.name();
+        let installs = app.config().get::<Self>().cloned().unwrap_or_default();
+        for plugin in &panel.registered_plugins {
+            if installs
+                .0
+                .iter()
+                .any(|(id, owner)| *id == plugin.id() && *owner == name)
+            {
+                plugin.services(app);
+            }
+        }
+    }
+}
+
+/// The `<link>`s of `stylesheets`, in order.
+pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
+    stylesheets
+        .iter()
+        .map(|stylesheet| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&stylesheet.href())))
+        .collect()
 }
 
 /// Halogen's bare specifiers, which every renderer's bundle provides, and the bundle's entry that

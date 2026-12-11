@@ -229,7 +229,8 @@ pub fn panel() -> Panel<User> {
                 .pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
-        .plugin::<plugins::Redirects>()
+        // The plugin's link to Search Console goes where the magazine keeps its website's tools.
+        .plugin_with(plugins::Redirects::default().navigation_group(&Desk::Administration))
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

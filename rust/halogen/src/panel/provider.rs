@@ -16,19 +16,24 @@ use super::mounted::Panels;
 use crate::csp::{ContentSecurityPolicy, Directive, SendContentSecurityPolicy};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::panel_id::PanelId;
-use crate::plugin::Source;
+use crate::plugin::{PluginInstalls, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 
 impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
     /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
-    /// environment.
+    /// environment, and the sections of the plugins that no panel before this one added
+    /// ([`Plugin::config`](crate::Plugin::config)).
     fn config(&self, config: &mut laravel::config::Config, env: &laravel::config::Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
+        PluginInstalls::config(self, config, env);
     }
 
-    /// Registers the panel with its plugins, which the final configuration configures.
+    /// Registers the panel with its plugins, which the final configuration configures, and what the
+    /// plugins that this panel installs bring to the application
+    /// ([`Plugin::services`](crate::Plugin::services)).
     fn register(&self, app: &mut Registrar) {
         let mut panel = self.with_plugins(Some(app.config()));
+        PluginInstalls::services(&panel, app);
         panel
             .brand_name
             .get_or_insert_with(|| app.config().app.name.clone().into());
@@ -108,10 +113,10 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
         mounted.map_err(laravel::Error::msg)?;
         for plugin in &panel.registered_plugins {
-            plugin.boot(&panel, Some(app.config())).await?;
+            plugin.boot(&panel.any, Some(app.config())).await?;
         }
         for boot in &panel.on_boot {
-            boot(&panel).await?;
+            boot(&panel.any).await?;
         }
         Ok(())
     }

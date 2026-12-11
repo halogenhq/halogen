@@ -11,7 +11,7 @@ use laravel::routing::Router;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
-use super::Panel;
+use super::{AnyPanel, Panel};
 use crate::csp::ContentSecurityPolicy;
 use crate::panel_id::PanelId;
 use crate::plugin::Plugin;
@@ -44,18 +44,18 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Runs `boot` once the application boots, after the panel's boot check passed and its plugins
-    /// booted, with the panel as its plugins made it, as Filament's `Panel::bootUsing`. An error stops
-    /// the application's startup:
+    /// booted, with the panel as its plugins made it, whose getters it reads, as Filament's
+    /// `Panel::bootUsing`. An error stops the application's startup:
     ///
     /// ```ignore
-    /// panel.on_boot(|_panel| Box::pin(async {
-    ///     tracing::info!("The admin panel is up");
+    /// panel.on_boot(|panel| Box::pin(async move {
+    ///     tracing::info!("The admin panel is up at {}", panel.path());
     ///     Ok(())
     /// }))
     /// ```
     pub fn on_boot<F>(mut self, boot: F) -> Self
     where
-        F: for<'a> Fn(&'a Panel<U, I>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+        F: for<'a> Fn(&'a AnyPanel<U>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
     {
         self.on_boot.push(Arc::new(boot));
         self
@@ -79,16 +79,27 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
-    /// navigation items, render hooks and asset modules as the panel registers itself, with its
-    /// section of the application's configuration.
+    /// Adds the plugin `P` with its defaults, as in `.plugin::<Redirects>()`: the same as
+    /// [`plugin_with`](Self::plugin_with) given `P::default()`.
+    pub fn plugin<P: Plugin<U, I> + Default>(self) -> Self {
+        self.plugin_with(P::default())
+    }
+
+    /// Adds `plugin`, configured in code for this panel through its own builder, as in
+    /// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
+    /// `$panel->plugin(Plugin::make()->...)`. It registers its resources, pages, navigation items,
+    /// render hooks and asset modules as the panel registers itself, with its section of the
+    /// application's configuration, and its pages, handlers, hooks and jobs read this value with
+    /// [`halogen::plugin`](crate::plugin()). What the plugin installs in the application, its
+    /// migrations, listeners, commands and section, it installs once, whichever panels add it
+    /// ([`Plugin::services`]).
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
-    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a slug of its resources or
-    /// pages is another's, when one of its asset modules doesn't list a component that it renders,
-    /// and with any problem of what it adds.
-    pub fn plugin<P: Plugin<U, I> + Default>(mut self) -> Self {
-        self.plugins.push(Arc::new(crate::plugin::Registered(P::default())));
+    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a
+    /// slug of its resources or pages is another's, when one of its asset modules doesn't list a
+    /// component that it renders, and with any problem of what it adds.
+    pub fn plugin_with<P: Plugin<U, I>>(mut self, plugin: P) -> Self {
+        self.plugins.push(Arc::new(crate::plugin::Registered(Arc::new(plugin))));
         self
     }
 }
