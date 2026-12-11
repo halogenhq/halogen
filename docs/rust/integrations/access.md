@@ -1,5 +1,5 @@
 ---
-title: Give AI clients access
+title: Give clients scoped access
 description: Create scoped personal access tokens for AI clients, choose their lifetime and resources, and revoke them from the account page.
 type: how-to
 related:
@@ -11,13 +11,11 @@ prerequisites:
   - integrations
 ---
 
-Give a team member a personal access token for an AI client or script, limited to the operations and resources it needs.
-
-Before you start: [AI and APIs](index.md) explains the access check. Tokens authenticate requests to the panel's MCP resource server.
+Create a personal access token limited to the resources and operations a client needs. Read [APIs and AI](index.md) for how exposure, credential grants and user policies intersect.
 
 ## Register the token store
 
-Run `laravel halogen:install --ai` to generate the token model and migration. Register that model with `Panel::access_tokens`, and configure the token prefix and maximum lifetime on `Mcp`:
+Run `laravel halogen:install --ai`, apply its migrations and register the generated model:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -45,9 +43,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The example offers tokens lasting at most 30 days. The defaults are the prefix `halogen_` and a maximum lifetime of 90 days.
+`Mcp::token_prefix` defaults to `halogen_`; `max_token_lifetime` defaults to 90 days. The example caps tokens at 30 days. Each token expires even when its user selects no shorter lifetime.
 
-The generated model uses `#[halogen::access_token(user = User)]` to implement `halogen::ai::AccessTokenStore`:
+The model implements `AccessTokenStore` through the macro:
 
 ```rust,standalone_crate {title="src/models/access_token.rs"}
 # use app::*;
@@ -78,20 +76,18 @@ pub struct AccessToken {
 # fn main() {}
 ```
 
-The `halogen_access_tokens` table holds the token's ID, owner, name, grant, expiry, last use, revocation and creation times. It stores the secret's SHA-256 hash in `token_hash`, indexed for lookup. A second index covers `user_id` and `created_at`; deleting a user deletes their tokens. Last use is written at most once a minute.
+The table stores the secret's SHA-256 hash, grant, owner and lifecycle timestamps. Plaintext is returned only at creation. Last-use writes are limited to once a minute. Deleting the user removes their tokens.
 
 ## Choose the scopes
 
-`halogen::ai::Scope` defines four operations:
+| Scope | Operation |
+|---|---|
+| `Scope::Read` | Describe, list, read and search |
+| `Scope::Write` | Create and update |
+| `Scope::Delete` | Delete |
+| `Scope::Actions` | Run actions |
 
-| Scope | Wire value | Allows |
-|---|---|---|
-| `Scope::Read` | `read` | Describe, list, read and search |
-| `Scope::Write` | `write` | Create and update |
-| `Scope::Delete` | `delete` | Delete |
-| `Scope::Actions` | `actions` | Run actions |
-
-A `Grant` combines scopes. Use `only` to restrict them to resource slugs:
+Construct a resource-limited grant:
 
 ```rust,standalone_crate {title="src/admin/ai_access.rs"}
 use halogen::ai::{Grant, Scope};
@@ -102,47 +98,37 @@ pub fn read_orders() -> Grant {
 # fn main() {}
 ```
 
-This grant contains `read:orders` and `read:products`. A bare scope such as `read` covers every resource; there is no wildcard syntax.
-
-The shared `halogen::ai::can(&user, &grant, resource, access, operation, record)` check evaluates resource exposure, the grant and the policy, in that order. Its `Decision` is `Allowed`, `Closed`, `InsufficientScope` or `Denied`. Describe, list and search use `view_any`; create uses `create`; record operations use their corresponding ability. An action checks record visibility before its own authorization runs.
-
-A grant cannot expand the user's access. Staff cannot delete an order with a `delete` token because Shop's `OrderPolicy::delete` permits only admins.
+This produces `read:orders` and `read:products`. Bare `read` covers all resources; there is no wildcard syntax. `halogen::ai::can` checks exposure first, grant second and policy third. Its decision distinguishes a closed operation, insufficient scope and policy denial.
 
 ## Offer tokens on the account page [#let-users-create-tokens]
 
-Place `halogen::form::AiAccess::new()` on the [profile page](../users-and-access/profile.md). The `make:halogen-page --profile` generator includes it. The component accepts `column_span`, `column_start`, `column_order`, `hidden_on` and visibility conditions, so you can also place it on another schema page for the signed-in user's account.
+Place `halogen::form::AiAccess::new()` on the signed-in user's profile or account schema page. The profile generator includes it. It lists tokens and OAuth clients when their stores are configured.
 
-The **AI access** section lists token names, scopes, resources, creation times, last use and expiry. It also lists connected [OAuth](oauth.md) clients. Without a token store it shows only clients; without either store it is hidden.
+**New token** asks for a name, scope, resources and expiry. Scope and lifetime choices are checked again on submission; forged choices return `422`. Creation requires recent password confirmation and shows the credential once with a copy button. The response uses `Cache-Control: no-store`.
 
-**New token** asks for a name, scopes, resources and expiry. **Read** starts selected. Resources default to all, with an option to choose a set. Lifetimes are 7, 30 and 90 days within the panel's maximum; a maximum shorter than a week offers its whole days instead. Every token expires.
-
-The choices come from resources the user may list. A resource the user may create also makes Write, Delete and Actions available. These choices do not replace per-call policy checks. A request containing an unoffered scope, resource or lifetime returns `422`.
-
-Creation requires recent [password confirmation](../users-and-access/password-confirmation.md). After confirmation, the modal resumes and shows the token once, with a copy button and the MCP URL. The response uses `Cache-Control: no-store`; the secret stays out of browser history, storage and logs. Closing the modal discards its displayed copy.
+The secret must not enter logs, URLs or browser storage. Closing the modal discards its displayed copy. Resource exposure and policies still restrict every later call.
 
 ## Send the bearer credential
 
-Send the token in the request's `Authorization` header:
+Clients send the token in the authorization header:
 
 ```text
 Authorization: Bearer shop_01JF8Z7W2M3K4Q5R6S7T8V9W0X...
 ```
 
-Its format is `{prefix}{id}{secret}{checksum}`: a ULID, 40 random letters and digits, and an eight-digit hexadecimal CRC32 of the ID and secret. Secret scanners can recognize the prefix and validate the checksum offline. The server parses from the end, so tokens remain valid across prefix changes. Malformed tokens require no database query; valid-shaped tokens load their row and compare the secret's hash in constant time.
+The format includes a prefix, ULID, random secret and checksum. Parsing from the end keeps existing tokens usable after a prefix change. Malformed tokens are rejected before lookup; valid-shaped tokens use a constant-time hash comparison.
 
-Missing, expired and revoked credentials receive `401`, with an authorization challenge instead of a login redirect:
+Missing, expired and revoked tokens receive an authentication challenge rather than a login redirect:
 
 ```text
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
 ```
 
-The [MCP resource server](mcp-server.md) checks the origin, bearer credential and panel entry rule. An authenticated request returns `501` from the protected-resource handler.
-
-The shared scope refusal is `403` with `error="insufficient_scope"` and the required scope. To widen a personal token's grant, create another token. An OAuth client obtains wider consent.
+A scope refusal uses `403` and `insufficient_scope`. Create another personal token to widen its grant; OAuth clients request additional consent. [Connect clients](../../shared/connect-clients.md) covers client configuration.
 
 ## Revoke a token
 
-Choose **Revoke** beside a token to invalidate it; its next call receives `401`. On another user's View page, the user resource's policy must allow both viewing and `revoke_ai_access`:
+**Revoke** invalidates a credential for its next request. A user resource can also expose revocation of another member's credentials when its policy allows both record viewing and `revoke_ai_access`:
 
 ```rust,standalone_crate {title="src/policies/user.rs"}
 # use app::*;
@@ -159,43 +145,15 @@ impl UserPolicy {
 # fn main() {}
 ```
 
-That page offers revocation, without token creation. Token revocation uses `DELETE {panel}/{resource}/{key}/access-tokens/{id}`; client revocation uses `DELETE {panel}/{resource}/{key}/ai-clients/{id}`. The `access-tokens` and `ai-clients` slugs are reserved for a user resource's record pages.
-
-`halogen:prune` deletes tokens expired or revoked more than a day ago. The [security events](../concepts/security.md) are `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`. Their payloads identify the actor and credential or client, without plaintext tokens or identity assertions.
+That record page offers revocation without token creation. Its `access-tokens` and `ai-clients` record-page slugs are reserved. `halogen:prune` removes credentials expired or revoked more than a day ago.
 
 ## Test token authentication
 
-Use `app.halogen().access_token(&user)` to create a test credential and send it to the protected endpoint:
-
-```rust,no_run,test_harness {title="tests/ai_access.rs"}
-use app::admin::resources::OrderResource;
-use app::models::User;
-use halogen::ai::Scope;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-use laravel::time::ToSpan;
-
-#[laravel::test]
-async fn a_token_authenticates_as_its_user(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let token = app.halogen().access_token(&staff)
-        .scopes([Scope::Read])
-        .only::<OrderResource>()
-        .expires_in(30.days())
-        .create().await?;
-    app.post("/admin/mcp")
-        .header("authorization", format!("Bearer {token}"))
-        .await
-        .assert_status(501);
-    Ok(())
-}
-```
-
-The `501` assertion checks that the request passed authentication. Tool assertions belong in [Test the MCP server, the API and the assistant](../testing/mcp.md).
+The test builder `app.halogen().access_token(&user)` creates credentials with explicit scopes, resource limits and expiry. Exercise denial as well as success, including policy changes after creation. [MCP testing](../testing/mcp.md) covers credential and tool assertions.
 
 ## See also
 
-- Guide: [Connect AI clients with OAuth](oauth.md)
-- Guide: [Serve an MCP server](mcp-server.md)
-- Reference: [Profile and account page](../users-and-access/profile.md)
-- Testing: [Test the MCP server, the API and the assistant](../testing/mcp.md)
+- How-to: [Connect clients with OAuth](oauth.md)
+- How-to: [Serve an MCP server](mcp-server.md)
+- Reference: [Policy methods](../users-and-access/policies.md)
+- Explanation: [Security boundaries](../concepts/security.md)

@@ -1,5 +1,5 @@
 ---
-title: Publish a plugin
+title: Package and publish a plugin
 description: Package a plugin for other applications, embed its assets, discover its settings and check its schema contract before publishing.
 type: how-to
 related:
@@ -12,9 +12,7 @@ prerequisites:
   - plugins/build
 ---
 
-Package a Halogen plugin as an installable crate with embedded assets and support for application user and panel types.
-
-Before you start: [Build a plugin](build.md) covers an application-local plugin. This guide packages a maintenance banner whose message comes from the deployment environment.
+Distribute a plugin as a crate carrying its declarations, configuration discovery and built assets. Build and test the feature in an application using [Build a plugin](build.md) before packaging it.
 
 ## Generate the crate
 
@@ -22,21 +20,11 @@ Before you start: [Build a plugin](build.md) covers an application-local plugin.
 laravel make:halogen-plugin MaintenanceBanner --crate --element
 ```
 
-| File | Purpose |
-|---|---|
-| `packages/maintenance-banner/Cargo.toml` | Crate dependencies on `halogen`, `laravel-rust` and `serde` at the application's versions |
-| `packages/maintenance-banner/src/lib.rs` | Plugin generic over panels, its configuration and the service provider that discovers it |
-| `packages/maintenance-banner/dist/maintenance-banner.js` | Asset module registering the custom elements |
-| `packages/maintenance-banner/dist/maintenance-banner-notice.js` | A custom element |
-| `tests/maintenance_banner_plugin.rs` | Application test of plugin conformance |
-
-The command prints integration steps: add the path dependency, register the service provider in `src/app.rs`, and add `.plugin::<maintenance_banner::MaintenanceBanner>()` to the panel. Develop against an application before moving the crate to its own repository.
-
-Custom elements run across renderers. A plugin using framework components needs a module for every renderer it supports.
+The command creates `packages/maintenance-banner` with a Cargo manifest, library declaration and embedded custom-element assets. It prints the path dependency, provider and panel registrations to add. Develop against a consuming application so configuration and deployed files are exercised together.
 
 ## Make it a plugin of any panel
 
-Keep the generated `use laravel::embed::Embedded;` and `const BUNDLE: Embedded = laravel::embed!("dist");` before this declaration in `src/lib.rs`:
+A maintenance banner can depend on the panel interfaces rather than Shop's models:
 
 ```rust,standalone_crate {title="packages/maintenance-banner/src/lib.rs"}
 # const BUNDLE: laravel::embed::Embedded =
@@ -105,71 +93,17 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBan
 # fn main() {}
 ```
 
-`Plugin<U, P>` supports any compatible user type and panel ID, without depending on Shop's models or resources. Setting `MAINTENANCE_BANNER` adds the hook and module; leaving it unset adds neither.
+Keep the real `BUNDLE` as `laravel::embed!("dist")` in the package. The standalone example's hidden setup supplies files only for compilation. `Plugin<U, P>` accepts compatible users and panel identities. An absent message registers neither hook nor module.
 
-`embed!` resolves paths from the crate root. The application binary carries these assets and serves them under `/vendor/maintenance-banner/`.
+## Package the browser assets
 
-## Write the banner's assets
+Implement the banner using Shared's [custom-element guide](../../shared/custom-elements.md). Register `MaintenanceBannerNotice`, matching the typed hook declaration and module manifest. Include the declared CSS file and all relative imports in `dist`.
 
-Read the hook's `props` property and render the message in light DOM:
-
-```js {title="packages/maintenance-banner/dist/maintenance-banner-notice.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../resources/js/halogen/maintenance-banner-notice.schema').MaintenanceBannerProps>} Hook */
-class MaintenanceBannerNotice extends HTMLElement {
-    /** @type {Hook['props'] | undefined} */
-    #props;
-
-    /** @param {Hook['props']} props */
-    set props(props) {
-        this.#props = props;
-        this.#render();
-    }
-
-    connectedCallback() {
-        this.#render();
-    }
-
-    #render() {
-        if (!this.isConnected || !this.#props) return;
-        const banner = document.createElement('p');
-        banner.className = 'maintenance-banner';
-        banner.textContent = this.#props.message;
-        this.replaceChildren(banner);
-    }
-}
-
-customElements.define('maintenance-banner-notice', MaintenanceBannerNotice);
-```
-
-Register the component name declared by `Banner::COMPONENT`:
-
-```js {title="packages/maintenance-banner/dist/maintenance-banner.js"}
-import { registerHalogenElement } from '@halogenhq/core/registry';
-
-registerHalogenElement(
-    'MaintenanceBannerNotice',
-    'maintenance-banner-notice',
-    () => import('./maintenance-banner-notice.js'),
-);
-```
-
-Supply the stylesheet declared by the asset module:
-
-```css {title="packages/maintenance-banner/dist/maintenance-banner.css"}
-.maintenance-banner {
-    padding: 0.75rem 1rem;
-    color: var(--warning-text);
-    background: var(--warning-subtle);
-    border: 1px solid var(--warning);
-    border-radius: var(--radius);
-}
-```
-
-Set `MAINTENANCE_BANNER="Checkout pauses at 22:00 UTC."` in the deployment environment to show the banner. Export Rust props before checking the element's JSDoc types.
+One browser contract can serve several backend packages. Keep their plugin ID, configuration names, component names and schema version aligned when publishing another edition's package.
 
 ## Discover the plugin's settings
 
-A library crate's configuration sections require discovery through its service provider:
+A library supplies a provider for configuration discovery:
 
 ```rust,standalone_crate {title="packages/maintenance-banner/src/lib.rs"}
 use laravel::config::{Config, Env};
@@ -186,120 +120,51 @@ impl ServiceProvider for MaintenanceBannerServiceProvider {
 # fn main() {}
 ```
 
-Add `MaintenanceBannerServiceProvider` in the application's `with_providers`. If the configuration section is absent, registration reports its name and refuses startup. [Laravel for Rust's packages guide](https://laravel.com/rust/docs/0.x/packages) explains provider registration.
+The consumer registers it in application providers, then registers the plugin on each panel. Missing required config fails startup with the section's name. Configuration discovery belongs to the provider; `Plugin::register` receives the resolved values.
 
 ## Ship the bundle in the crate
 
-Commit every embedded file in `dist`. Keep that directory out of `.gitignore` and include it in any explicit Cargo package file list, such as `include = ["/src", "/dist", "/README.md", "/LICENSE.md"]`.
+Commit embedded output and include it in the Cargo archive. An explicit package include list must cover source, `dist`, README and license. Inspect the archive with `cargo package --list` before publishing.
 
-Run `cargo package --list` from the plugin crate to inspect the archive. The [Cargo Book](https://doc.rust-lang.org/cargo/reference/publishing.html) describes packaging and publication limits.
-
-Plain JavaScript elements can ship directly. Framework components need a build into `dist`; [Build React components into the plugin](build.md#build-react-components-into-the-plugin) covers shared externals.
-
-Publish an npm package only when applications compose the plugin's components in frontend code of their own. Declare core and the relevant renderer as peer dependencies compatible with the crate, so application builds share those packages.
+Plain JavaScript elements can ship directly. Built renderer components must include every emitted chunk and preserve shared import-map externals. Publish an npm package when consumers need its frontend exports, with compatible core and renderer peer dependencies.
 
 ## Pin the schema version
 
-Use literal schema numbers for `SCHEMA` and every module's `schema(n)`. These numbers describe the schema implemented by the embedded assets. A mismatch stops startup:
+Declare literal bundle schema numbers in `SCHEMA` and every module. A mismatch stops boot:
 
 ```text
 the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-Use a caret requirement in the crate's dependencies:
+A dependency declaration selects compatible Halogen releases:
 
 ```toml {title="packages/maintenance-banner/Cargo.toml"}
 [dependencies]
 halogen = "0.2"
 ```
 
-Follow [Version support](../getting-started/compatibility.md). For each supported schema, build assets against matching core types and declare that schema in Rust. Document compatible Halogen releases in the README.
+The schema version is a separate integer from the crate version. Recompiling a crate against another contract doesn't rewrite its prebuilt browser assets. Rebuild and verify those assets before declaring another schema.
 
 ## Check conformance in CI
 
-Test both the default configuration and a configuration that enables the banner:
+Check default registration and configurations that activate conditional features. Use `assert_plugin_conforms::<User, Plugin, Renderer>()` for structural conformance and `assert_panel_boots` for the application's configured panel. Async boot and public-file checks need real application startup.
 
-```rust,no_run,test_harness {title="packages/maintenance-banner/tests/conformance.rs"}
-# mod maintenance_banner {
-#     #[derive(Clone, laravel::config::Section)]
-#     pub struct MaintenanceBannerConfig { pub message: Option<String> }
-#     #[derive(Default)]
-#     pub struct MaintenanceBanner;
-#     impl<U: laravel::auth::Authenticatable + serde::Serialize, P: halogen::PanelId>
-#         halogen::Plugin<U, P> for MaintenanceBanner
-#     {
-#         const ID: &'static str = "maintenance-banner";
-#         const SCHEMA: u32 = 1;
-#         type Config = MaintenanceBannerConfig;
-#         fn register(&self, panel: halogen::Panel<U, P>, _: &MaintenanceBannerConfig) -> halogen::Panel<U, P> {
-#             panel
-#         }
-#     }
-# }
-use halogen::testing::{assert_panel_boots, assert_plugin_conforms};
-use halogen::{Panel, Plugin};
-use halogen_react::React;
-use laravel::auth::Authenticatable;
-use laravel::hash::PasswordHash;
-use maintenance_banner::{MaintenanceBanner, MaintenanceBannerConfig};
-use serde::Serialize;
-
-#[derive(Clone, Serialize)]
-struct User;
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        1
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-#[test]
-fn the_maintenance_banner_conforms() {
-    assert_plugin_conforms::<User, MaintenanceBanner, React>();
-}
-
-#[test]
-fn the_configured_banner_passes_the_panel_checks() {
-    let panel = MaintenanceBanner.register(
-        Panel::<User>::new(halogen::any_user).renderer::<React>(),
-        &MaintenanceBannerConfig {
-            message: Some("Checkout pauses at 22:00 UTC.".into()),
-        },
-    );
-    assert_panel_boots(&panel);
-}
-```
-
-`assert_plugin_conforms` checks a standalone admin panel with default configuration, including schema round trips for resources and hooks. With `message: None`, it doesn't exercise the banner module. The second test supplies a message and checks the configured panel.
-
-These helpers check structure. Keep an application startup test for asynchronous plugin boot hooks and public asset files. Run CI against the minimum permitted Halogen version and the latest compatible release, using `halogen-react` as a dev-dependency.
-
-A plugin adding resources must declare [tenant ownership or sharing rules](../tenancy/index.md). A generic plugin can use `without_tenant_scope` for shared records or a [record store](../resources/record-stores.md) handling the request's tenant. Test tenant-owned resources in an example application whose panel configures that tenant.
+Validate serialized props against their `.schema.json`; browser behavior uses [frontend conformance](../../shared/frontend-conformance.md). Test compatible dependency versions and every claimed renderer. Tenant resources need an example application with the relevant ownership configuration.
 
 ## Publish
 
-From the plugin crate's root, validate the package before uploading:
+Validate the package before uploading it:
 
 ```shell
 cargo publish --dry-run
 cargo publish
 ```
 
-Choose a descriptive crate name and a stable plugin ID. The README should cover installation, provider and panel registrations, environment variables and compatible Halogen releases.
+The README needs installation, provider and panel registration, settings, schema compatibility and supported renderers. Use a stable plugin ID and describe which backend editions have packages. Consumer installation is covered in [Install and configure a plugin](install.md).
 
 ## See also
 
-- Reference: [`Plugin`](reference.md)
-- How-to: [Build a plugin](build.md)
-- Reference: [Version support](../getting-started/compatibility.md)
-- Testing: [Test plugins, stores and renderers](../testing/extensions.md)
+- Reference: [Plugin registration and lifecycle](reference.md)
+- Reference: [Asset modules](../extending/asset-modules.md)
+- Explanation: [Plugins](index.md)
+- Testing: [Test server extensions](../testing/extensions.md)

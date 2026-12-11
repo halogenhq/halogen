@@ -12,91 +12,33 @@ prerequisites:
 filament: Action
 ---
 
-Actions give the team buttons for application work: shipping an order, restocking a product or contacting customers. A server action is a Rust type with authorization, input and a handler. Its result tells the panel what to show after the work finishes.
+Actions let the team perform a named task, such as shipping an order, with an access check and a result. Choose the action's target before choosing its placement.
 
-```mermaid
-flowchart LR
-    Trigger --> Authorization
-    Authorization --> Handler
-    Handler --> Result
-```
+## Targets and handlers
 
-## An action is a type
-
-Shop's **Mark as shipped** changes an order's status and shipment time. Its row shows the status immediately while the server processes the request:
-
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
-use laravel::auth::Access;
-
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[derive(Action)]
-pub struct MarkAsShipped;
-
-impl Action<OrderResource> for MarkAsShipped {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck).optimistic_with(|_order: &Order| {
-            RowPatch::new().set(Order::status, OrderStatus::Shipped)
-        })
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order
-            .update()
-            .status(OrderStatus::Shipped)
-            .shipped_at(laravel::now())
-            .await?;
-        Ok(ActionResult::success(format!(
-            "Order #{} shipped.",
-            order.number
-        )))
-    }
-}
-# fn main() {}
-```
-
-`#[derive(Action)]` supplies the wire name `mark-as-shipped`. The default label reads **Mark as shipped**. `Action<OrderResource>` ties the implementation to orders; the resource places it with `actions.add::<MarkAsShipped>()`.
-
-## Kinds of action
-
-| Kind | Runs on | Placement |
+| Target | Declaration | Typical placement |
 |---|---|---|
-| `Action<R>` | One record | Rows, record headers, entries and toasts |
-| `BulkAction<R>` | Each selected record | A list's selection bar |
-| `BulkCollectionAction<R>` | The allowed selection together | A list's selection bar |
-| `ResourceAction<R>` | No record | Resource headers and the list toolbar |
-| `PageAction<P>` | No record | Schema page, custom page or dashboard headers |
-| `UserMenuAction<U>` | The signed-in user | The user menu |
-| `FormAction<M>` | Unsaved form state | Fields, form rows and sections |
-| `UrlAction<M>` | A record's link | Rows, record headers and entries |
-| `ClientAction<M>` | Form state in the browser | Fields, form rows and repeater items |
+| One order | `Action<R>` | Row or record header |
+| Each selected order | `BulkAction<R>` | Selection bar |
+| A selection together | `BulkCollectionAction<R>` | Selection bar |
+| A resource without a record | `ResourceAction<R>` | List header or toolbar |
+| A page | `PageAction<P>` | Page header |
+| The signed-in user | `UserMenuAction<U>` | User menu |
+| Unsaved input | `FormAction<M>` | Field or form section |
 
-## One authorization path
+A URL action follows a link. A client action changes browser form state. Neither has a server handler; their eventual destinations and saves enforce their own access rules.
 
-The page checks a server action's `authorize` before offering it. The endpoint checks again before calling `handle`, including the record's scope, visibility and disabled state. A request sent by hand meets the same checks.
+## Authorization and results
 
-The handler writes through models, preserving their hooks and events. Record writes use the panel's transaction when configured. `ActionResult` supplies a toast, navigation, a download or a report of partial work.
+A server action declares typed input, presentation, `authorize` and `handle`. The page checks whether to offer it, and the endpoint repeats authorization before executing it. Record lookup uses the resource's scoped query. Input validation and configured transactions surround the handler.
 
-URL and client actions have no server handler. A URL action's destination enforces access when visited. [URL action visibility](url-actions.md#show-it-only-to-users-who-may-follow-it) controls who sees the link.
+Return `ActionResult` to report success, navigation, a file or partial work. Use the [action test helpers](../testing/actions.md) to exercise the endpoint as a particular user.
 
 ## Why it works this way [#why-actions-are-types]
 
-The compiler checks an action wherever code lists or calls it. Tests use `call_action::<OrderResource, MarkAsShipped>(..)`, and notification buttons use `run::<OrderResource, MarkAsShipped>(..)`. Renaming the type exposes callers that need attention. An input struct deriving [`halogen::Input`](../forms/extra-inputs.md) gives modal fields typed keys and gives the handler decoded values.
+Filament's named actions describe the same application tasks. Halogen registers Rust types so the compiler checks the resource and input of each caller. A renamed action exposes Rust callers at compilation; an explicit ID preserves its public URL.
+
+Read [Policies and record scopes](../concepts/authorization.md) before defining access rules.
 
 ## Guides
 
@@ -104,19 +46,22 @@ The compiler checks an action wherever code lists or calls it. Tests use `call_a
 - [Place actions on pages](placing-actions.md)
 - [Ask for input in a modal](modals.md)
 - [Confirm before running](confirmation.md)
-- [Show the result](results.md)
+- [Return an action's result](results.md)
 - [Show the outcome at once](optimistic.md)
 - [Act on many records](bulk-actions.md)
 - [Run long actions in the background](queued-actions.md)
 - [Let users undo](undo.md)
 - [Link out with an action](url-actions.md)
-- [Open an action from a link](../resources/linking.md)
 - [Limit how often an action runs](rate-limits.md)
 - [Bind keys to actions](key-bindings.md)
 
 ## Reference
 
 - [Built-in actions](built-in-actions.md)
-- [`Action` and `ActionDefinition`](reference.md)
-- [Form actions](../forms/form-actions.md)
-- [Test actions](../testing/actions.md)
+- [Action definitions and results](reference.md)
+
+## See also
+
+- How-to: [Run actions from forms](../forms/form-actions.md)
+- Explanation: [The life of a write](../concepts/writes.md)
+- Reference: [Notification options](../notifications/reference.md)

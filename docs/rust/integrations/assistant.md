@@ -5,20 +5,18 @@ type: how-to
 related:
   - integrations/mcp-server
   - testing/mcp
-  - realtime/discussions
-  - testing/mcp
+  - shared/mcp-tools
+  - concepts/three-doors
 prerequisites:
   - integrations
 roadmap: [P56]
 ---
 
-Give Shop's team an in-panel chat that reads records, displays application controls and asks for approval before writing.
-
-Before you start: [AI and APIs](index.md) explains access. Configure resource exposure before enabling assistant writes.
+Add a chat that reads permitted records and proposes work for the signed-in user to approve. Configure [resource MCP exposure](mcp-server.md) before enabling assistant tools.
 
 ## Configure your provider
 
-Add `Panel::assistant(Assistant::new())` to the panel and configure the provider, model and key:
+Register the assistant on the panel:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
@@ -38,90 +36,35 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
+Supply your provider account and model:
+
 ```ini {title=".env"}
 HALOGEN_ASSISTANT_PROVIDER=anthropic
 HALOGEN_ASSISTANT_MODEL=<model-id>
 HALOGEN_ASSISTANT_KEY=sk-ant-...
 ```
 
-Choose a model ID available to your provider account. Provider values are `anthropic`, `openai`, `gemini`, `mistral`, `ollama` and `openai-compatible`. Set `HALOGEN_ASSISTANT_URL` for a self-hosted or compatible endpoint. Without a provider and key, the assistant has neither a route nor a button.
+The provider choices include Anthropic, OpenAI, Gemini, Mistral, Ollama and OpenAI-compatible endpoints. Use `HALOGEN_ASSISTANT_URL` for a compatible endpoint. Without the required provider configuration there is no assistant route or button.
 
-Your application supplies the provider account and pays for its usage. In a panel with [tenants](../tenancy/index.md), `Assistant::provider_with(|tenant| ..)` selects the provider per tenant.
+The application controls where data goes and pays for usage. `Assistant::provider_with` can select the provider for a tenant.
 
 ## Store conversations
 
-Run `laravel halogen:install --assistant` to generate a model marked `#[halogen::conversation(user = User)]` and the `halogen_conversations` migration. The table holds a ULID, owner, title, messages as JSON and timestamps.
-
-Only the owner can read a conversation, including when another user is an admin. Configure `Assistant::retention` to set its lifetime; `halogen:prune` deletes conversations outside that period.
+`laravel halogen:install --assistant` generates the conversation model, macro and migration. It stores the owner, title, JSON messages and timestamps under a ULID. Only the owner can read a conversation. Configure retention and run `halogen:prune` for expired conversations.
 
 ## Open the chat and approve writes
 
-Use the top-bar button or **Ask the assistant** in the [command palette](../panels/command-palette.md). The chat opens beside the page, or full screen on a phone. Its conversation persists across page visits, and past conversations appear in its history. Opening the assistant loads its code.
+The top-bar button and command palette open chat. Resource tools use the signed-in user's exposure and policies. Every proposed write requires approval. Approval identifies the operation and target; a denied or cancelled proposal writes nothing.
 
-Replies stream as sanitized Markdown. Tool steps expand to show their arguments and results. Screen readers receive message announcements, focus stays in the composer, and **Stop** interrupts a streaming reply.
+## Choose what reaches the provider
 
-The assistant uses [resource exposure](mcp-server.md#choose-what-each-resource-exposes) and calls the [MCP tools](../testing/mcp.md) in the process as the signed-in user, with `read`, `write`, `delete` and `actions`. Each call still needs resource exposure and policy permission. A message takes at most 10 steps. Every write presents a confirmation naming its records, operation and input; changing the proposal requires another approval. Signed confirmation cannot override authorization or a stale version.
+Page, record, selection and unsaved-input context starts unshared. The user enables individual context chips or chooses **Ask about this**. References are reloaded on the server under the user's access; inaccessible references are dropped with a notice. Unsaved values are sent only when explicitly shared.
 
-Writes carry origin `Assistant`, so an order's timeline can show **Sam Rivera via the assistant**.
-
-## Share context with the provider
-
-Context chips let you share the current page, open record, selected records or unsaved form input. They start off. Turn one on, or use **Ask about this** on the relevant page, record or selection.
-
-Records and selections travel as references. The server reloads them through authorized reads and drops inaccessible references with a notice. Unsaved form input travels as values marked as untrusted data.
-
-Shared targets remain attached to the conversation across visits. If you share five orders and then open Products, a request to ship them still targets those orders. Each tool call rechecks permission.
-
-The provider receives Halogen's instructions, reachable resource descriptions, your messages, explicitly shared context and tool results. Record content and shared values are marked as data. Other users' conversations remain private.
-
-## Display tables and widgets
-
-The assistant can render application components inside the conversation:
-
-| Tool | Input and result |
-|---|---|
-| `render-table` | A resource and its declared filters, search, sort, group and columns; rows come from its scoped query |
-| `render-widget` | A widget allowed by `Assistant::widgets([..])` with validated typed filters |
-| `render-data` | Model-prepared rows or figures, labelled as prepared by the assistant, without live updates or actions |
-
-A rendered table pages, sorts and filters through `{panel}/assistant/views/{id}` without another model turn. The ID is a signed, user-bound handle on table state. Widget names outside the allowlist and invalid filters return tool errors. Shop's `RevenuePerWeek` can answer a request for weekly revenue when allowed as a [widget](../widgets/index.md).
-
-## Open a composed screen
-
-Ask for a screen such as weekly revenue beside pending orders, then choose **Open as screen**. The preview is `{panel}/screens/preview`, and saved screens use `{panel}/screens/{id}`. **Refresh** resolves the queries; **Save** keeps the composition; **Share with the team** makes it available to colleagues; **Pin to navigation** adds it under **My screens**.
-
-A composition contains a title and a tree from a closed catalog:
-
-| Part | Declares |
-|---|---|
-| `Grid`, `Section`, `Tabs` | Layout |
-| `Stat` | A resource count or a numeric column's sum, average, minimum or maximum |
-| `Chart` | Line, bar, area or pie presentation, with an aggregate and grouping |
-| `RecordTable` | A resource, selected table columns, filters, sort and page size |
-| `RecordView` | A resource, key and selected infolist entries |
-| `Markdown` | Sanitized text, without raw HTML, linking only inside the panel |
-
-Stats and charts can filter a resource and group by an enum, relationship or date column. Date buckets are day, week, month and year. The model supplies queries rather than computed values, rows or arbitrary URLs.
-
-The server validates the JSON Schema and resolves every named resource, column, filter, aggregate and action for the viewer. Inaccessible names, `without_fields` columns and incompatible aggregates return errors at their JSON paths. For example, a sum over a text column is invalid.
-
-Saved screens store compositions rather than result data. Every visit resolves under that viewer's scopes, resource exposure, query scope and policies. A missing declared part shows a notice. The panel's renderer supplies the same tables, infolists, widgets and theme used on declared pages. The [`render-view` reference](../testing/mcp.md) covers external clients and MCP App views.
-
-## Suggest form values
-
-On a shared edit form, `suggest-edits` proposes values checked against field schemas and access. **Accept** and **Dismiss** apply to individual suggestions or the full proposal. Acceptance updates the form draft. A field edited after the suggestion keeps the user's value.
-
-For example, ask the assistant to tighten a product description and accept the proposed text. The record changes only when you choose **Save**, through the resource's update and version check.
-
-## Ask the assistant in a discussion
-
-Mention the assistant in a [discussion](../realtime/discussions.md), or enable **Ask the assistant** in its composer. Before sending, the composer shows that the message goes to the assistant. It receives your message and the thread's earlier messages you can read, and acts with your permissions.
-
-A public reply uses reads permitted to the discussion's audience: the record's View projection by default, plus `Discussion::agent_reads(..)`. A posted table resolves separately for each reader. Information outside that audience's access is answered privately in your sheet.
+Records and user text remain untrusted data. Hidden fields, secrets and account-security content are excluded. A model response cannot grant access or execute supplied code.
 
 ## Set usage limits
 
-Limit messages per user, daily provider tokens and conversation retention:
+Bound requests and provider-reported token usage:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use std::time::Duration;
@@ -137,25 +80,17 @@ Panel::new(AdminPolicy::view_panel).assistant(
 )
 ```
 
-Token accounting uses the provider's reported usage. Reaching either usage limit ends the stream with an explanatory message and prevents further provider calls until reset. Tool calls also consume MCP rate limits.
+Limits apply per user. Reaching either ends the stream with an explanation. Tool calls also consume MCP limits and log assistant origin. Budgeting provider usage doesn't replace limits on expensive application queries.
 
-## Enable page-control interaction
+## Show application views
 
-The UI SDK bridge offers `createAgent` and `agentTools` without tool `execute` functions, so proposed steps pass its `allow` check. `snapshot` and `query` provide reads by default. `setValue` and `press` require resource write exposure. Publishing bridge tools to a browser agent through WebMCP's `registerTools` requires panel opt-in.
+The assistant can return permitted tables and widgets through application controls. Widget registrations restrict which widgets it may render, and their typed filter inputs are validated. Paging a rendered table uses application requests without asking the provider to recreate it.
 
-Each step checks user abilities, credential scopes and `McpAccess`. Changes still reach server handlers for authorization, validation and version checks. Schema-derived attributes restrict the controls:
-
-| Attribute | Purpose |
-|---|---|
-| `data-agent-confirm` | Supplies the destructive action's confirmation sentence; `allow` checks `step.confirm` |
-| `data-agent-secret` | Excludes password-hash and encrypted fields from reads |
-| `data-agent-hidden` | Excludes `without_fields` fields and account security sections |
-
-Change callbacks carry `details.source === "agent"` to record assistant origin. The bridge loads with the assistant's code and applies the same field exclusions to provider context.
+The shared [page contract](../../shared/pages.md) and [MCP tools](../../shared/mcp-tools.md) describe browser and protocol data. Server declarations remain the authority for exposed resources and writes.
 
 ## Test provider interactions
 
-Script replies through `halogen::testing::fake_assistant()` over the framework HTTP fake:
+Script tool calls and text with the provider fake:
 
 ```rust,ignore {title="tests/assistant.rs"}
 let assistant = fake_assistant()
@@ -166,11 +101,10 @@ let assistant = fake_assistant()
     .then_text("There are 12 pending orders.");
 ```
 
-Assertions include `assert_assistant_called`, `assert_approval_requested`, `assert_context_sent`, `assert_rendered` and `assert_suggested`. The fake requires no provider network access.
+Assert shared context, requested approvals and permitted rendering without a provider network call. [Test the assistant](../testing/mcp.md#script-the-assistant) covers the fake and budget assertions.
 
 ## See also
 
-- Reference: [MCP tools](../testing/mcp.md)
-- Guide: [Serve an MCP server](mcp-server.md)
-- Guide: [Discuss records and pages](../realtime/discussions.md)
-- Testing: [Test the MCP server, the API and the assistant](../testing/mcp.md)
+- How-to: [Give clients scoped access](access.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)
+- Explanation: [Security boundaries](../concepts/security.md)

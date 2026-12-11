@@ -1,5 +1,5 @@
 ---
-title: Show the result
+title: Return an action's result
 description: Return action toasts, notification buttons, redirects, downloads, partial-work reports and data for API clients.
 type: how-to
 related:
@@ -12,26 +12,24 @@ prerequisites:
 filament: Action
 ---
 
-Tell users what an action accomplished, take them to the next task or return a file through the handler's `ActionResult`.
-
-Before you start: [Write an action](write-an-action.md) shows the handler that returns these results.
+Report what an action accomplished, send the user to the next task or return a file. A handler returns `ActionResult`; start with [Write an action](write-an-action.md) for the handler and access checks.
 
 ## Pick the kind of result
 
-| Result | Presentation |
+| Result | User sees |
 |---|---|
-| `ActionResult::success(title_or_notification)` | Success toast |
-| `ActionResult::danger(title_or_notification)` | Danger toast |
-| `ActionResult::notify(notification)` | Toast with the notification's status |
-| `ActionResult::none()` | No action toast |
-| `ActionResult::download(download)` | File saved by the browser; see [downloads](#hand-the-user-a-file) |
-| `ActionResult::partial(completed, incomplete)` | Warning listing completed and incomplete steps; see [partial work](#report-partial-work) |
+| `success(title_or_notification)` | Success toast |
+| `danger(title_or_notification)` | Danger toast |
+| `notify(notification)` | Toast preserving its status |
+| `none()` | No action toast |
+| `download(download)` | A file |
+| `partial(completed, incomplete)` | A warning describing partial work |
 
-Combine a toast with navigation using `redirect` or `redirect_external`. To offer a reversal, add [`undo::<A>()`](undo.md#undo-with-another-action).
+Choose a result after the work completes. A success constructor doesn't perform or commit a write. Return an application error with `?` when the transaction must roll back.
 
 ## Write a toast with buttons
 
-Build a `Notification` when a title alone is insufficient. This cancellation toast names the order and links to its customer:
+Pass a `Notification` when a title alone doesn't explain the outcome:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -72,22 +70,11 @@ async fn handle(
 # fn main() {}
 ```
 
-| Method | Sets |
-|---|---|
-| `body` | Plain body text |
-| `markdown_body` | Markdown body with tables and strikethrough, rendered and sanitized on the server |
-| `status` | `Success`, `Warning`, `Danger` or the default `Info`, including the status icon and its color |
-| `icon`, `icon_color` | An explicit icon and icon color |
-| `color` | A tinted background in a panel color |
-| `duration` | Time before automatic dismissal |
-| `persistent` | Keep the toast until dismissed |
-| `actions` | Links or record-action buttons below the body |
-
-`body` and `markdown_body` replace each other; the last call wins. Markdown keeps the rich editor's allowed elements and link schemes, so user content cannot inject script. [Toasts](../notifications/toasts.md) covers notifications from other handlers, and [Database notifications](../notifications/database.md) covers the bell.
+Notification styling, duration, body formatting and button options belong to [Notification options](../notifications/reference.md). An action result uses the same notification builder as other deliveries.
 
 ## Run an action from a toast
 
-Use `NotificationAction::run::<R, A>(&key)?` to call a record action. After receiving payment, offer **Mark as shipped** directly in the toast:
+Use a typed notification button to offer the next operation:
 
 ```rust,standalone_crate {title="src/payments.rs"}
 # use app::*;
@@ -109,33 +96,17 @@ fn payment_cleared(order: &Order) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The request uses the action's endpoint and passes the same [scope, authorization and run checks](write-an-action.md#what-a-run-checks) as its row trigger. Refusal leaves the record unchanged and shows the reason. The action must have `Input = ()`, which the compiler checks. It must also be registered on `R`; otherwise the endpoint returns `404`.
+`NotificationAction::run::<R, A>` builds the record action URL. Following it repeats the action's authorization. It doesn't reuse the authority of the action that created the toast.
 
-Notification actions start from a label and default to links. `button()` and `icon_button()` change that presentation. Their behavior options are:
+## Choose a destination
 
-| Method | Behavior |
-|---|---|
-| `url` | Follow a relative URL or an `http`, `https`, `mailto` or `tel` URL; unsafe schemes prevent sending |
-| `open_url_in_new_tab` | Open the link in another tab |
-| `run::<R, A>` | Post to the record action without collecting input |
-| `close` | Dismiss the toast when selected |
-| `mark_as_read`, `mark_as_unread` | Change a database notification's read state when selected |
+Add `redirect(url)` to the result for an Inertia visit. Use `redirect_external(url)` for a full page load and `open_in_new_tab()` to retain the current page. Unsafe redirect schemes are refused. Prefer the resource's typed URL helpers to assembling panel paths.
 
-## Send the user elsewhere
-
-Without navigation options, the user returns to the originating page. Choose a destination with:
-
-| Method | Navigation |
-|---|---|
-| `.redirect(url)` | Inertia visit, such as the [phone order's edit page](modals.md#split-the-modal-into-steps) |
-| `.redirect_external(url)` | Full page load |
-| `.open_in_new_tab()` | Open the redirect destination separately and keep the current page with its toast |
-
-Returning to the originating list preserves its search, filters and page. Full loads and separate tabs accept relative URLs or `http`, `https`, `mailto` and `tel`. An unsafe scheme fails the run with `500`. Build panel destinations with [resource URL helpers](../resources/linking.md).
+A list redirect can retain the originating list query. This keeps the team's search and filters while returning them to their work.
 
 ## Hand the user a file
 
-Declare `downloads()` on a record action, then return a `laravel::http::Download`. The warehouse can download a packing slip from an order:
+Declare `downloads()` on a record action and return the framework's download:
 
 ```rust,standalone_crate {title="src/admin/actions/download_packing_slip.rs"}
 # use app::*;
@@ -195,18 +166,13 @@ impl Action<OrderResource> for DownloadPackingSlip {
 # fn main() {}
 ```
 
-`Download::new` sends existing bytes. `stream` and `try_stream` generate output while sending it. The panel uses two requests because an Inertia response cannot save a browser file:
+The initial action request obtains a short-lived download link. Following it runs the handler and repeats access checks, password confirmation and throttling. The link belongs to the user and resource. Queued actions cannot use this result.
 
-1. The submission authorizes the action and validates its input. It returns a signed link valid once, for five minutes, for this user.
-2. Following that link reloads and authorizes the record, applies the rate limit, calls `handle` and sends the file. The modal closes and no toast follows.
-
-A reused link or another user's request returns `404`. A bulk action declaring `downloads()` prevents boot. Returning a download from an ineligible action fails with `500`.
-
-[Nested resource](../resources/nested-resources.md) actions also fail downloads with `500` because the download URL lacks their parent record. For selected-record exports, `ExportBulkAction` uses the [export endpoint](../resources/exports.md).
+Keep generated files on an appropriate disk and apply the retention described in [generated-file storage](../deployment/files.md).
 
 ## Report partial work
 
-Report external steps separately when some succeed before another fails, such as charging an order before its carrier refuses a label:
+Represent completed and incomplete external steps explicitly:
 
 ```rust,standalone_crate {title="src/admin/actions/ship_with_carrier.rs"}
 # use app::*;
@@ -223,15 +189,15 @@ fn label_refused() -> ActionResult {
 # fn main() {}
 ```
 
-`ActionResult::partial` takes completed and incomplete steps. Each can be a label or an `ActionStep` with a reason. The warning toast reads **Done in part** and lists both groups, including failure reasons.
+`ActionStep::reason` explains an unfinished step. This is useful when an external carrier accepted a shipment but a later operation failed. A warning cannot undo an external request; arrange retries and idempotency in application code.
 
-## Return data with the result
+## Return application data
 
-Attach serializable application data with `.data(value)`, such as `ActionResult::success("Order shipped.").data(order.shipped_at)`. The [MCP server](../testing/mcp.md) and [HTTP API](../integrations/http-api.md) return it alongside the outcome. Panel toasts, navigation and downloads do not display this data. Serialization failure fails the run with `500`.
+`data(value)` adds serializable data beside the result. `data_value()` reads it as JSON or returns its serialization error. Returning data doesn't change the resource's projection or permit otherwise hidden fields.
 
 ## See also
 
 - How-to: [Let users undo](undo.md)
-- How-to: [Toasts](../notifications/toasts.md)
-- Reference: [`ActionResult`](reference.md#actionresult)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test actions](../testing/actions.md)

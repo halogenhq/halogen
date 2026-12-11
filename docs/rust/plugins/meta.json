@@ -1,7 +1,9 @@
 {
   "title": "Plugins",
   "pages": [
+    "index",
     "---Guides---",
+    "install",
     "build",
     "publish",
     "---Reference---",
