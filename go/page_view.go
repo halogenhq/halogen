@@ -392,11 +392,12 @@ func (pg *resourcePages[U]) suffixAction(r *web.Request, entry bind.Entry, recor
 	return &schema.EntryAction{Action: *shown[0].Action, State: state}, nil
 }
 
-// deref returns the text that text points at, or "".
-func deref(text *string) string {
-	if text == nil {
-		return ""
+// deref returns the value that value points at, or its zero value.
+func deref[T any](value *T) T {
+	if value == nil {
+		var zero T
+		return zero
 	}
 
-	return *text
+	return *value
 }
