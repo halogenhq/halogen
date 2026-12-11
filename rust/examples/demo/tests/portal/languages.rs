@@ -4,6 +4,7 @@
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::support::staff;
 
@@ -58,5 +59,60 @@ async fn the_staff_panel_offers_no_choice_of_language(app: Application) -> larav
         .await
         .assert_halogen()
         .missing("panel.locales");
+    Ok(())
+}
+
+/// The labels of the portal's top bar.
+fn items(page: &AssertableHalogenPage) -> Vec<Value> {
+    let groups = page.prop("panel.navigation").expect("the portal shares its navigation");
+    let groups = groups.as_array().expect("the navigation is a list of groups");
+    groups
+        .iter()
+        .flat_map(|group| group["items"].as_array().cloned().unwrap_or_default())
+        .map(|item| item["label"].clone())
+        .collect()
+}
+
+#[laravel::test]
+async fn the_portals_labels_and_titles_follow_the_writers_language(app: Application) -> laravel::Result<()> {
+    let writer = staff(Role::Contributor).await?;
+    let drafts = app.get("/write/forge/drafts").acting_as(&writer).await.assert_halogen();
+    drafts
+        .equals("resource.modelLabel", "bài viết")
+        .equals("resource.pluralModelLabel", "bài viết")
+        .equals("resource.navigationLabel", "Bài của tôi");
+    assert_eq!(items(&drafts), [json!("Bài của tôi"), json!("Gặp mặt")]);
+    app.get("/write/forge/calendar")
+        .acting_as(&writer)
+        .await
+        .assert_halogen()
+        .equals("title", "Lịch gặp mặt");
+
+    User::query()
+        .filter(User::id.eq(writer.id))
+        .update()
+        .portal_locale("en".to_owned())
+        .await?;
+    let writer = User::find(writer.id).await?.expect("the writer");
+    let drafts = app.get("/write/forge/drafts").acting_as(&writer).await.assert_halogen();
+    drafts
+        .equals("resource.modelLabel", "post")
+        .equals("resource.pluralModelLabel", "posts")
+        .equals("resource.navigationLabel", "My posts");
+    assert_eq!(items(&drafts), [json!("My posts"), json!("Meetups")]);
+    app.get("/write/forge/calendar")
+        .acting_as(&writer)
+        .await
+        .assert_halogen()
+        .equals("title", "Meetup calendar");
+
+    // The staff's panel shows the page under its own title.
+    let editor = staff(Role::Editor).await?;
+    app.get("/admin/forge/calendar")
+        .acting_as(&editor)
+        .with_multi_factor_challenge_passed(&editor)
+        .await
+        .assert_halogen()
+        .equals("title", "Calendar");
     Ok(())
 }

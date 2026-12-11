@@ -29,8 +29,9 @@ mod widget;
 use proc_macro::TokenStream;
 
 /// Labels each variant of a unit-only enum: `#[derive(halogen::HasLabel)]` implements
-/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or else its name in sentence
-/// case, as "In review" for `InReview`.
+/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or the message of its
+/// `#[label(Portal::InReview)]`, a key of a `halogen::i18n::Catalog`, in the request's locale, or else
+/// its name in sentence case, as "In review" for `InReview`.
 #[proc_macro_derive(HasLabel, attributes(label))]
 pub fn has_label(item: TokenStream) -> TokenStream {
     options::expand_label(item.into())
@@ -218,7 +219,10 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default. A resource generic over the user
 ///   takes it from its parameter instead (see below).
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
-///   model's name (`posts`, "post", "posts", "Posts") unless given.
+///   model's name (`posts`, "post", "posts", "Posts") unless given. A label is a string or a key of a
+///   `halogen::i18n::Catalog`, such as `Portal::Draft`, which resolves in the request's locale; a model
+///   label from a catalog needs its plural, and a plural from one the navigation label, since Halogen
+///   derives neither from a translation.
 /// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`, the model's column
 ///   that names a record, such as `Post::title`.
 /// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
@@ -448,6 +452,9 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   implements `halogen::action::PageAction<ProfilePage>`.
 /// - `navigation_badge(user)`, optional and possibly `async`, returns the
 ///   `laravel::Result<Option<Badge>>` of the page's sidebar item, which loads after the page.
+/// - `heading(user, data)`, `subheading(user, data)` and `submit_label(user, data)`, optional, word
+///   the page for the user with the data that `mount` gave, when it gave some: the heading is the
+///   title unless given.
 ///
 /// Arguments:
 ///
@@ -456,7 +463,9 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   `impl<U: AnnouncementsUser> BoardSettingsPage<U>`, takes it from its parameter instead, and a
 ///   plugin registers it for any user.
 /// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
-///   given, and `navigation_label`, the title unless given.
+///   given, and `navigation_label`, the title unless given. The title and the navigation label are
+///   words or a key of a `halogen::i18n::Catalog`, such as `Portal::Settings`, which resolves in the
+///   request's locale.
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
 ///   the sidebar.
@@ -568,7 +577,8 @@ pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   user, as `impl<U: AnnouncementsUser> CommentsRelationManager<U>`, takes it from its parameter
 ///   instead.
 /// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
-/// - `model_label` and `plural_model_label`, derived from the related model's name unless given.
+/// - `model_label` and `plural_model_label`, derived from the related model's name unless given, each a
+///   string or a catalog's key, as a resource's.
 /// - `record_title_attribute`, the related model's column, such as `Post::title`, which `AttachAction`
 ///   and `AssociateAction` search their records by.
 /// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.

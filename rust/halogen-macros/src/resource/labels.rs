@@ -4,17 +4,18 @@
 
 use halogen_schema::names;
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote, quote_spanned};
+use quote::{ToTokens, format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
-use syn::{Ident, LitStr, Path};
+use syn::{Expr, Ident, LitStr, Path};
 
 use super::Declaration;
 
-/// The names that a macro's arguments may set on its `Labels`, each by the method that sets it.
+/// The names that a macro's arguments may set on its `Labels`, each by the method that sets it: a label is a
+/// string or a catalog's key.
 pub(crate) struct Names<'a> {
-    pub(crate) model_label: &'a Option<LitStr>,
-    pub(crate) plural_model_label: &'a Option<LitStr>,
-    pub(crate) navigation_label: &'a Option<LitStr>,
+    pub(crate) model_label: &'a Option<Expr>,
+    pub(crate) plural_model_label: &'a Option<Expr>,
+    pub(crate) navigation_label: &'a Option<Expr>,
     /// `None` for a relation manager, whose tab has no slug of its own.
     pub(crate) slug: Option<&'a Option<LitStr>>,
 }
@@ -75,17 +76,20 @@ pub(crate) fn check_slug(slug: Option<&LitStr>, model: Option<&Ident>) -> syn::R
 /// `base`, an expression of `Labels`, with each of `names` that is set, under `cluster`'s slug when
 /// there is one.
 pub(crate) fn labels(base: TokenStream, names: Names, cluster: Option<&Path>) -> TokenStream {
-    let none = None;
-    let overrides = [
+    let labels = [
         ("model_label", names.model_label),
         ("plural_model_label", names.plural_model_label),
         ("navigation_label", names.navigation_label),
-        ("slug", names.slug.unwrap_or(&none)),
     ]
     .into_iter()
-    .filter_map(|(method, value)| {
+    .filter_map(|(method, value)| Some((method, value.as_ref()?.to_token_stream())));
+    let slug = names
+        .slug
+        .and_then(Option::as_ref)
+        .map(|slug| ("slug", slug.to_token_stream()));
+    let overrides = labels.chain(slug).map(|(method, value)| {
         let method = format_ident!("{method}");
-        value.as_ref().map(|value| quote!(.#method(#value)))
+        quote!(.#method(#value))
     });
     let labels = quote!(#base #(#overrides)*);
     match cluster {
@@ -103,7 +107,7 @@ pub(crate) fn labels(base: TokenStream, names: Names, cluster: Option<&Path>) ->
 mod tests {
     use super::*;
 
-    fn names<'a>(label: &'a Option<LitStr>, slug: Option<&'a Option<LitStr>>) -> Names<'a> {
+    fn names<'a>(label: &'a Option<Expr>, slug: Option<&'a Option<LitStr>>) -> Names<'a> {
         Names {
             model_label: label,
             plural_model_label: &None,
@@ -114,7 +118,7 @@ mod tests {
 
     #[test]
     fn the_arguments_set_their_names_on_the_models_labels() {
-        let label = Some(LitStr::new("Story", proc_macro2::Span::call_site()));
+        let label = Some(syn::parse_quote!("Story"));
         let slug = Some(LitStr::new("stories", proc_macro2::Span::call_site()));
         let base = quote!(::halogen::macro_support::Labels::new("Post"));
         assert_eq!(
@@ -130,6 +134,26 @@ mod tests {
             labels(base.clone(), names(&None, None), None).to_string(),
             base.to_string()
         );
+    }
+
+    #[test]
+    fn a_label_from_a_catalog_is_its_key() {
+        let label = Some(syn::parse_quote!(Portal::Draft));
+        let code = labels(quote!(labels()), names(&label, None), None).to_string();
+        assert_eq!(code, quote!(labels().model_label(Portal::Draft)).to_string());
+    }
+
+    #[test]
+    fn a_key_needs_the_labels_that_would_follow_from_it() {
+        let key: Option<Expr> = Some(syn::parse_quote!(Portal::Draft));
+        let words: Option<Expr> = Some(syn::parse_quote!("bài viết"));
+        let error = crate::args::check_labels(&key, &None, Some(&None)).expect_err("no plural");
+        assert!(error.to_string().contains("give `plural_model_label` too"), "{error}");
+        let error = crate::args::check_labels(&words, &key, Some(&None)).expect_err("no navigation label");
+        assert!(error.to_string().contains("give `navigation_label` too"), "{error}");
+        assert!(crate::args::check_labels(&key, &key, Some(&words)).is_ok());
+        assert!(crate::args::check_labels(&key, &key, None).is_ok());
+        assert!(crate::args::check_labels(&words, &None, Some(&None)).is_ok());
     }
 
     #[test]

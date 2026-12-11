@@ -361,7 +361,7 @@ pub(super) fn global_search(
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
                     resource: ::core::option::Option::Some(::std::string::String::from(slug)),
                     provider: ::core::option::Option::None,
-                    label: ::core::clone::Clone::clone(&self.labels.navigation_label),
+                    label: self.labels.navigation_label.text(),
                     results,
                 }))
             })

@@ -210,7 +210,7 @@ pub trait ResourceIdentity<U>: Send + Sync {
 /// A resource's item in the sidebar and the headings of its pages.
 pub trait ResourceNavigation<U>: Send + Sync {
     /// The label of the resource's sidebar item.
-    fn navigation_label(&self) -> &str;
+    fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.

@@ -180,7 +180,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
 
     fn navigation(&self) -> Option<Navigation> {
         Some(Navigation {
-            label: self.info.navigation_label,
+            label: self.info.navigation_label.into(),
             icon: self.info.navigation_icon,
             group: self.info.navigation_group,
             sort: self.info.navigation_sort,
@@ -283,7 +283,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 (
                     resource.navigation().navigation_sort(),
                     schema::SubNavigationItem {
-                        label: resource.navigation().navigation_label().to_owned(),
+                        label: resource.navigation().navigation_label(),
                         icon: resource.navigation().navigation_icon(),
                         url: panel.url(&format!("/{path}")),
                         is_active: active == Some(path),
@@ -299,7 +299,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 (
                     navigation.sort,
                     schema::SubNavigationItem {
-                        label: navigation.label.to_owned(),
+                        label: navigation.label.text(),
                         icon: navigation.icon,
                         url: panel.url(&format!("/{path}")),
                         is_active: active == Some(path),

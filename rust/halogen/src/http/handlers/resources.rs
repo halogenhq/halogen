@@ -1405,7 +1405,7 @@ pub(crate) mod nested {
         let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(panel));
         let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {
-                title: parent.navigation().navigation_label().to_owned(),
+                title: parent.navigation().navigation_label(),
                 url: Some(panel.url(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {

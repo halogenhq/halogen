@@ -1023,7 +1023,9 @@ mod tests {
 
         const COMPONENT: &'static str = "Reports";
         const SLUG: &'static str = "reports";
-        const TITLE: &'static str = "Reports";
+        fn title() -> crate::i18n::Label {
+            "Reports".into()
+        }
 
         async fn authorize(_user: &User) -> laravel::Result<Access> {
             Ok(Access::allow())

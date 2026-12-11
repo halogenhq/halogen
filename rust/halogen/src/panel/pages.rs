@@ -186,7 +186,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self = self.page::<P>();
         self.profile = Some(Profile {
             page: TypeId::of::<P>(),
-            label: P::NAVIGATION_LABEL,
+            label: P::navigation_label,
             icon: P::NAVIGATION_ICON.unwrap_or(Icon::CircleUser),
         });
         self

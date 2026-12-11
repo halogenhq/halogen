@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use halogen::custom::CustomPage;
+use halogen::i18n::Label;
 use laravel::auth::{Ability, Access};
 use serde::Serialize;
 
@@ -23,7 +24,10 @@ impl CustomPage for {{ page }} {
 
     const COMPONENT: &'static str = "{{ name }}";
     const SLUG: &'static str = "{{ kebab }}";
-    const TITLE: &'static str = "{{ title }}";
+
+    fn title() -> Label {
+        "{{ title }}".into()
+    }
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())

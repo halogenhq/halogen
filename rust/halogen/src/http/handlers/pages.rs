@@ -48,7 +48,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     };
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
-    let title = P::title(&user, mounted.as_ref());
+    let title = page.heading(&user, mounted.as_ref());
     let cluster = match page.cluster() {
         Some(cluster) => Some((
             vec![
@@ -262,7 +262,7 @@ pub(crate) mod record {
         let schema = schema::Page {
             v: schema::Version,
             slug: frame.slug,
-            title: P::title(user, &record, &data),
+            title: P::heading(user, &record, &data),
             subheading: None,
             form,
             has_submit,

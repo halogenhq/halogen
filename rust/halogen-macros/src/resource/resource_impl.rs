@@ -356,8 +356,8 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
     quote! {
         #simple_and_cluster
 
-        fn navigation_label(&self) -> &str {
-            &self.labels.navigation_label
+        fn navigation_label(&self) -> ::std::string::String {
+            self.labels.navigation_label.text()
         }
 
         fn navigation_icon(&self) -> ::core::option::Option<::halogen::Icon> {

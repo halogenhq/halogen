@@ -85,8 +85,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     let mut input: Option<Path> = None;
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
-    let mut strings: [(&str, Option<LitStr>); 3] =
-        [("label", None), ("model_label", None), ("plural_model_label", None)];
+    let mut labels: [(&str, Option<Expr>); 3] = [("label", None), ("model_label", None), ("plural_model_label", None)];
     let mut record_title_attribute: Option<Expr> = None;
     let parser = syn::meta::parser(|meta: ParseNestedMeta| {
         let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -148,7 +147,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
                 return Ok(());
             }
         }
-        for (name, slot) in &mut strings {
+        for (name, slot) in &mut labels {
             if meta.path.is_ident(name) {
                 if slot.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -220,7 +219,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         Some(visible) => Some(visible.sig.ident.clone()),
         None => None,
     };
-    let [label, model_label, plural_model_label] = strings.map(|(_, value)| value);
+    let [label, model_label, plural_model_label] = labels.map(|(_, value)| value);
+    crate::args::check_labels(&model_label, &plural_model_label, None)?;
     let record_title_attribute = record_title_attribute
         .map(|column| crate::args::title_column(column, &model))
         .transpose()?;
@@ -255,9 +255,10 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         slug: None,
         model_label,
         plural_model_label,
-        navigation_label: Some(
-            label.unwrap_or_else(|| LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span())),
-        ),
+        navigation_label: Some(label.unwrap_or_else(|| {
+            let headline = LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span());
+            syn::parse_quote!(#headline)
+        })),
         navigation_icon: icon,
         navigation_group: None,
         navigation_sort: None,
@@ -696,8 +697,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 &self.problems
             }
 
-            fn label(&self) -> &str {
-                &self.labels.navigation_label
+            fn label(&self) -> ::std::string::String {
+                self.labels.navigation_label.text()
             }
 
             fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
@@ -891,7 +892,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(&self.labels.plural_model_label, #title_option),
+                                entry.to_schema(&self.labels.plural_model_label.text(), #title_option),
                             ));
                         }
                     }
@@ -1071,7 +1072,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                 if action.requires_version() {
                     let current = current_version(self, &record)?;
-                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
                 trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
             })

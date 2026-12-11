@@ -627,7 +627,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 trace.authorize(action.authorize(user, &record)).await?;
                 if action.requires_version() {
                     let current = current_version(self, &record)?;
-                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
                 trace.write(run_record_action(self, user, action, &mut record, input, &relationships)).await
             })

@@ -12,17 +12,17 @@ use crate::models::{Post, PostPolicy, Publication, Stage, User};
 
 /// A contributor's own pitches and drafts in the portal, under the publication they write for: the posts that the
 /// editors haven't published yet, from the idea they pitch to the draft that the editors review. A draft goes to the
-/// editors from the primary button of its edit page. The model's labels are the macro's constants, written in
-/// Vietnamese, the portal's language, and the fields', the columns' and the button's come from the [`Portal`] catalog.
+/// editors from the primary button of its edit page. Its labels, its fields', its columns' and its button's come from
+/// the [`Portal`] catalog, in the writer's language.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
     slug = "drafts",
-    model_label = "bài viết",
-    plural_model_label = "bài viết",
-    navigation_label = "Bài của tôi",
+    model_label = Portal::Post,
+    plural_model_label = Portal::Posts,
+    navigation_label = Portal::MyPosts,
     navigation_icon = Icon::PenLine,
     version = Post::lock_version,
     record_title_attribute = Post::title

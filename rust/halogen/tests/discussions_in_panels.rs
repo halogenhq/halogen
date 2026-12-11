@@ -194,7 +194,9 @@ impl PanelPage for Board {
 impl Page for Board {
     type Data = ();
 
-    const TITLE: &'static str = "Board";
+    fn title() -> halogen::i18n::Label {
+        "Board".into()
+    }
     const HAS_DISCUSSIONS: bool = true;
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

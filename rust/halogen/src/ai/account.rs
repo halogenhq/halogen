@@ -92,7 +92,7 @@ impl Offer {
             }
             resources.push(AiResourceOption {
                 value: resource.identity().slug().to_owned(),
-                label: resource.navigation().navigation_label().to_owned(),
+                label: resource.navigation().navigation_label(),
             });
         }
         Ok(Self {
@@ -262,7 +262,7 @@ fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
             .resources
             .iter()
             .filter(|resource| slugs.remove(resource.identity().slug()))
-            .map(|resource| resource.navigation().navigation_label().to_owned())
+            .map(|resource| resource.navigation().navigation_label())
             .collect();
         labels.extend(slugs.into_iter().map(str::to_owned));
         labels

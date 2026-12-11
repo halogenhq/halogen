@@ -32,6 +32,7 @@ use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, field};
 use crate::http::PanelUser;
 use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Searchable};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
@@ -477,7 +478,10 @@ form_entry!([] HostEntry<M>);
 ///
 ///     const COMPONENT: &'static str = "Reports";
 ///     const SLUG: &'static str = "reports";
-///     const TITLE: &'static str = "Reports";
+///
+///     fn title() -> Label {
+///         "Reports".into()
+///     }
 ///
 ///     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
 ///         Ability::check(AdminPolicy::view_reports, Some(user), ())
@@ -523,11 +527,14 @@ pub trait CustomPage: Send + Sync + 'static {
     /// The page's path segment under the panel, such as `reports`.
     const SLUG: &'static str;
 
-    /// The page's heading and the title of its browser tab.
-    const TITLE: &'static str;
+    /// The page's heading and the title of its browser tab: words, or a key of a
+    /// [`Catalog`](crate::i18n::Catalog), which resolves in the request's locale.
+    fn title() -> Label;
 
     /// The label of its sidebar item, its title unless set.
-    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+    fn navigation_label() -> Label {
+        Self::title()
+    }
 
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
@@ -888,6 +895,11 @@ impl<P: CustomPage> RegisteredPage<P> {
     pub(crate) fn header_actions_schema(&self) -> Vec<schema::ActionItem> {
         self.actions.to_schema()
     }
+
+    /// The page's title in this panel: the panel's for it, or else the page's own.
+    fn title(&self) -> Label {
+        self.options.title_or(P::title)
+    }
 }
 
 impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
@@ -906,7 +918,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     fn navigation(&self) -> Option<Navigation> {
         P::SHOULD_REGISTER_NAVIGATION.then(|| {
             self.options.navigation(Navigation {
-                label: P::NAVIGATION_LABEL,
+                label: P::navigation_label(),
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
@@ -965,13 +977,18 @@ pub async fn show<P: CustomPage, I: PanelId>(
     request: Request,
 ) -> laravel::Result<inertia::Page> {
     P::authorize(&user).await?.authorize()?;
-    let (_, actions) = panel.find_page_actions::<P>()?;
+    let (page, actions) = panel.find_page_actions::<P>()?;
+    let title = page
+        .as_any()
+        .downcast_ref::<RegisteredPage<P>>()
+        .map_or_else(P::title, RegisteredPage::title)
+        .text();
     let header_actions = actions.to_schema_for(&user).await?;
     let query = P::Query::read(&request).await?;
     Ok(inertia::render(
         P::COMPONENT,
         props! {
-            title => P::TITLE,
+            title => title,
             maxContentWidth => P::MAX_CONTENT_WIDTH,
             headerActions => header_actions,
             props => inertia::lazy(async move || P::props(&user, query).await),

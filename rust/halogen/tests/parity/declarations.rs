@@ -4290,9 +4290,9 @@ fn resource_names() -> Vec<Value> {
     let labels = Labels::new("HttpLogEntry");
     let resource = schema::Resource {
         slug: labels.slug,
-        model_label: labels.model_label,
-        plural_model_label: labels.plural_model_label,
-        navigation_label: labels.navigation_label,
+        model_label: labels.model_label.text(),
+        plural_model_label: labels.plural_model_label.text(),
+        navigation_label: labels.navigation_label.text(),
         record_route_key_name: "id".into(),
         table: Table::<HttpLogEntry>::new()
             .columns((TextColumn::new(HttpLogEntry::path),))

@@ -39,7 +39,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                 let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
                 enter_record_page(&*resource, owner.record());
                 let version = resource.reads().record_version(owner.record())?;
-                let title = record_page.label().to_owned();
+                let title = record_page.label();
                 let frame = RecordFrame {
                     slug: format!("{slug}/{}/{page}", key_segment(&key)),
                     breadcrumbs: record_breadcrumbs(&panel, &*resource, owner.record(), &key, title)?,
@@ -111,7 +111,7 @@ async fn relation_page<U: PanelUser>(
     related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
     enter_record_page(&**resource, owner.record());
-    let title = manager.label().to_owned();
+    let title = manager.label();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
     let slug = relation_slug(name);
     let items = sub_navigation(panel, user, &**resource, owner.record(), key, ActivePage::Slug(&slug)).await?;
