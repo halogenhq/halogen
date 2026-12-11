@@ -55,6 +55,7 @@ pub mod store;
 pub mod table;
 pub mod tenancy;
 pub mod testing;
+mod theme;
 mod trace;
 mod url;
 pub mod widgets;
@@ -106,6 +107,7 @@ pub use resource::{
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 pub use tenancy::{BillingProvider, HasTenants, Tenant};
+pub use theme::Theme;
 
 /// The JSON types in the signatures of a [`Resource`]'s capabilities, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.

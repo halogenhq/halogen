@@ -4,8 +4,9 @@
  * own for what the registry has no name for: the semantic colours and surfaces, type roles, spacing and layout,
  * layers, density and motion. Every value is a CSS variable here, under `:root` for light and `.dark` for dark, which
  * the preset maps to utilities, so that a host's theme (`Panel::theme`) and the panel's colours and fonts
- * (`Panel::colors`, `Panel::font`) override it. `src/tokens.test.ts` checks the colours' contrast: 4.5:1 for every
- * text pair and 3:1 for every boundary, focus ring and chart mark, in both themes and both densities.
+ * (`Panel::colors`, `Panel::font`) override it. `src/tokens.test.ts` checks the colours' contrast by the rules of
+ * `contrast.json`: 4.5:1 for every text pair and 3:1 for every boundary, focus ring and chart mark, in both themes and
+ * both densities.
  *
  * Density is one set of overrides under `[data-halogen-density='compact']`, which the shell sets on its root from
  * `Panel::density`; comfortable is the default, and `[data-halogen-density='comfortable']` restates it, so that a region

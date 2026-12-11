@@ -89,12 +89,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Sets how much room the panel's controls, rows and sections take: [`Density::Comfortable`]
-    /// unless set, or [`Density::Compact`] for a team that works through long lists and forms, which
-    /// then show more at once. On a touch screen every control keeps a hit area of at least 44px
-    /// whatever the density.
+    /// unless set or a [`theme_preset`](Self::theme_preset) sets another, or [`Density::Compact`] for a
+    /// team that works through long lists and forms, which then show more at once. On a touch screen
+    /// every control keeps a hit area of at least 44px whatever the density.
     pub fn density(mut self, density: Density) -> Self {
         self.checks.sets("density");
-        self.density = density;
+        self.density = Some(density);
         self
     }
 

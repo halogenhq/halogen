@@ -47,7 +47,7 @@ pub enum Directive {
 }
 
 impl Directive {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::ScriptSrc => "script-src",
             Self::StyleSrc => "style-src",

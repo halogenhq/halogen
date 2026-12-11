@@ -11,7 +11,7 @@
 //! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host. A plugin
 //! crate, which has no application of its own, checks its plugin with [`assert_plugin_conforms_in`]
 //! in a panel of any ID and tenant, and runs its feature tests in [`plugin_app`] as a
-//! [`FixtureUser`].
+//! [`FixtureUser`], and a theme crate checks its theme with [`assert_theme_conforms`].
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -84,6 +84,7 @@ mod smoke;
 mod snapshot;
 mod store;
 mod tenancy;
+mod theme;
 mod widgets;
 
 use laravel::Application;
@@ -131,6 +132,7 @@ pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
+pub use self::theme::assert_theme_conforms;
 pub use self::widgets::{WidgetData, dashboard_schema};
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail

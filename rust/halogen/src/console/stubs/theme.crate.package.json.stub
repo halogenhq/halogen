@@ -1,0 +1,11 @@
+{
+    "name": "{{ crate_name }}",
+    "version": "0.1.0",
+    "description": "The {{ title }} theme of Halogen panels.",
+    "license": "MIT OR Apache-2.0",{{ repository_json }}
+    "keywords": ["halogen", "halogen-theme"],
+    "files": ["dist"],
+    "exports": {
+        "./theme.css": "./dist/theme.css"
+    }
+}

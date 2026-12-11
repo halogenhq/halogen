@@ -628,6 +628,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
+        problems.extend(crate::theme::problems(self));
         problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());

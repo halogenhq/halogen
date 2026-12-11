@@ -80,6 +80,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
                 app.routing().assets(namespace, files);
             }
         }
+        for preset in &panel.branding.presets {
+            app.routing().assets(preset.id, preset.assets);
+        }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
         if let Some(connection) = panel
