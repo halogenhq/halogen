@@ -8,6 +8,7 @@ mod ensure_multi_factor_authentication_is_enabled;
 mod handle_appearance;
 mod handle_inertia_requests;
 mod identify_tenant;
+mod maintenance;
 mod page_expired;
 mod redirect_if_authenticated;
 mod require_multi_factor_challenge;
@@ -25,6 +26,7 @@ pub(crate) use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appe
 pub(crate) use handle_inertia_requests::HandleInertiaRequests;
 pub(crate) use handle_inertia_requests::panel_user;
 pub(crate) use identify_tenant::IdentifyTenant;
+pub(crate) use maintenance::{KEY, Maintenance, PreventRequestsDuringMaintenance, ReportMaintenance};
 pub(crate) use page_expired::PageExpired;
 pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;

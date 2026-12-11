@@ -24,9 +24,9 @@ use crate::http::handlers::{
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
-    HandleInertiaRequests, IdentifyTenant, PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge,
-    RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
-    SetLocale, compression,
+    HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, RedirectIfAuthenticated,
+    ReportMaintenance, RequireMultiFactorChallenge, RequirePasswordConfirmation, RequireTenantSubscription,
+    RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -69,6 +69,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(PreventRequestsDuringMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
     let head = Head::new()
@@ -183,11 +184,15 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         mcp_routes::<U, I>(route, &panel.path, ai);
     }
 
-    // A probe has no session, and only learns whether the checks pass.
+    // A probe has no session, and only learns whether the checks pass and the panel isn't down.
     if panel.has_readiness_route {
         route
             .get(&format!("{}/ready", panel.path), crate::console::doctor::ready::<U, I>)
-            .middleware(Throttle::per_minute(6).bucket("halogen.ready"));
+            .middleware(
+                MiddlewareGroup::new()
+                    .with(Throttle::per_minute(6).bucket("halogen.ready"))
+                    .with(ReportMaintenance),
+            );
     }
 
     route
@@ -420,7 +425,8 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
         .middleware(
             MiddlewareGroup::new()
                 .with(Throttle::per_minute(600).bucket("halogen.mcp"))
-                .with(LimitBody::bytes(4 << 20)),
+                .with(LimitBody::bytes(4 << 20))
+                .with(ReportMaintenance),
         );
     if !ai.has_oauth {
         return;
@@ -435,6 +441,7 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
         MiddlewareGroup::new()
             .with(Throttle::per_minute(per_minute).bucket(bucket))
             .with(LimitBody::bytes(64 * 1024))
+            .with(ReportMaintenance)
     };
     route
         .post(&format!("{path}/oauth/token"), oauth_tokens::store::<U, I>)
