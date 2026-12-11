@@ -83,6 +83,11 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
     fn has_visibility(&self) -> bool;
 
+    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
+    /// toolbar, whose runs tell their user how they went in a database notification, which the
+    /// panel's boot asks for.
+    fn queued_actions(&self) -> Vec<String>;
+
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
     /// (see [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner)). A record of another
@@ -1066,6 +1071,10 @@ mod tests {
 
         fn has_visibility(&self) -> bool {
             false
+        }
+
+        fn queued_actions(&self) -> Vec<String> {
+            Vec::new()
         }
 
         fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {

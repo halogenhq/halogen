@@ -733,6 +733,13 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #has_visibility
             }
 
+            fn queued_actions(&self) -> ::std::vec::Vec<::std::string::String> {
+                ::halogen::macro_support::queued_actions(&[
+                    self.record_actions.to_schema(),
+                    self.toolbar_actions.to_schema(),
+                ])
+            }
+
             fn bind<'a>(
                 &'a self,
                 owner: ::halogen::relation_manager::Owner,
@@ -1254,4 +1261,38 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         resource_methods: TokenStream::new(),
         nested: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manager_queues_a_run_of_its_queued_actions_as_its_own_jobs() {
+        let manager = quote!(
+            impl PostsRelationManager {
+                fn form(form: Form<Post>) -> Form<Post> {
+                    form
+                }
+
+                fn table(table: Table<Post>) -> Table<Post> {
+                    table
+                }
+            }
+        );
+        let expanded = expand(quote!(relationship = User::posts), manager).unwrap().to_string();
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRun"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRunFinished"),
+            "{expanded}"
+        );
+        assert!(expanded.contains("fn queue_run"), "{expanded}");
+        assert!(
+            expanded.contains("fn queued_actions (& self)"),
+            "the boot asks the manager for its queued actions: {expanded}"
+        );
+    }
 }

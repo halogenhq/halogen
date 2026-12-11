@@ -321,7 +321,7 @@ impl Action<OrdersRelationManager> for MarkAsShipped {
 # fn main() {}
 ```
 
-Register it in `record_actions`. The record must belong to the manager, and both action authorization and the related resource's update ability must allow it. Bulk actions use the manager type too. Runs refresh the related table.
+Register it in `record_actions`. The record must belong to the manager, and both action authorization and the related resource's update ability must allow it. Bulk actions use the manager type too. Runs refresh the related table. A [queued action](../actions/queued-actions.md) in the rows or the toolbar runs in the manager's own jobs, which bind the manager to its owner again before each run.
 
 ## Arrange and count managers
 

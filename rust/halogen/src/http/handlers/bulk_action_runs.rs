@@ -59,22 +59,10 @@ impl BulkActionRun {
 }
 
 /// The route keys of the records of `resource` that `run` selects, as its [`Selection`] resolves
-/// them with the table's search, filters and tab in `query`. None when they are more than the
-/// table's `max_selectable_records`, which a danger toast then tells (D12).
-pub(super) async fn selected_keys<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &dyn Resource<U>,
-    run: &BulkActionRun,
-    query: &str,
-) -> laravel::Result<Option<Vec<String>>> {
-    let max = resource.schema().declared().table.max_selectable_records;
-    selected_up_to(panel, user, resource, (run, max), query).await
-}
-
-/// The route keys of the records of `resource` that `run` selects, as [`selected_keys`] finds them,
-/// but under `max`: [`MAX_QUEUED_RECORDS`] for a queued action's run.
-async fn selected_up_to<U: PanelUser>(
+/// them with the table's search, filters and tab in `query`. None when they are more than `max`, the
+/// table's `max_selectable_records` or [`MAX_QUEUED_RECORDS`] for a queued action's run, which a
+/// danger toast then tells (D12).
+pub(super) async fn selected_up_to<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
