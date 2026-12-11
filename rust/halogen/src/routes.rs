@@ -650,10 +650,12 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
             relation_managers::bulk_actions::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
-    route.post(
-        "/{resource}/{key}/relations/{relation}/actions/{action}",
-        relation_managers::links::store::<U, I>,
-    );
+    route
+        .post(
+            "/{resource}/{key}/relations/{relation}/actions/{action}",
+            relation_managers::links::store::<U, I>,
+        )
+        .middleware(HandlePrecognitiveRequests);
     route
         .post(
             "/{resource}/{key}/relations/{relation}/form-state",

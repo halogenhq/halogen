@@ -510,6 +510,26 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
+                // A Precognition request is authorized as the run is, and stops before it links.
+                if ::halogen::macro_support::is_precognitive() {
+                    for key in keys {
+                        let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
+                            ::core::result::Result::Ok(key) => {
+                                first(linkable(user, scope, entry, &options)?.filter(column(meta.key.name()).eq(key))).await?
+                            }
+                            ::core::result::Result::Err(_) => ::core::option::Option::None,
+                        };
+                        let ::core::option::Option::Some(record) = record else {
+                            return ::core::result::Result::Err(
+                                ::laravel::validation::InvalidInput::new()
+                                    .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
+                                    .into(),
+                            );
+                        };
+                        allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    }
+                    ::halogen::macro_support::stop_precognition()?;
+                }
                 transaction(#database_transactions, async || {
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {

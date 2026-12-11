@@ -661,7 +661,8 @@ pub(crate) mod links {
 
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
     /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
-    /// record, or one that the action may not link, is a `422`.
+    /// record, or one that the action may not link, is a `422`. A Precognition request finds and
+    /// authorizes each record as the run does, and links nothing (D29).
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -680,6 +681,9 @@ pub(crate) mod links {
             _ => Vec::new(),
         };
         let linked = manager.link(&user, &action, &keys, panel.database_transactions).await;
+        if Precognition::current().is_some() {
+            return precognition::respond(linked);
+        }
         respond(&panel, linked, panel.trans(message, &[]), |_| Redirect::back())
     }
 }
