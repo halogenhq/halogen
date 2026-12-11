@@ -40,6 +40,7 @@ type Panel[U auth.Authenticatable] struct {
 	languages            languages[U]
 	formDefaults         bind.FormDefaults
 	shell                panelShell[U]
+	renderHooks          []*RenderHook[U]
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -250,6 +251,7 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	problems = append(problems, p.shell.problems(p.resources)...)
+	problems = append(problems, p.renderHookProblems()...)
 	slugs := map[string]bool{}
 	booted := map[AnyResource]bool{}
 	for _, resource := range p.resources {

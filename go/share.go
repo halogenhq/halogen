@@ -3,10 +3,12 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -50,10 +52,19 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	catalog := p.languages.catalog(r)
 
+	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
+		return nil, err
+	}
 	props := inertia.Props{
 		"auth":         schema.Auth{User: user},
 		"panel":        panel,
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
+	}
+	if member && p.hasLazyHookProps() {
+		resource, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, panel.Path), "/"), "/")
+		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
+			return p.renderHookProps(ctx, resource)
+		})
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
