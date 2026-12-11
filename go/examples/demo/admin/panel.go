@@ -50,7 +50,26 @@ func Panel() *halogen.Panel[models.User] {
 		}).
 		Translations("vi", vi).
 		LocaleFunc(locale).
-		Resources(Posts(), Categories(), Tags(), Staff())
+		UnsavedChangesAlerts().
+		NavigationGroups(desks()...).
+		NavigationItems(sidebarItems()...).
+		UserMenuItems(userMenuLinks()...).
+		Resources(newsroom()...)
+}
+
+// newsroom returns the panel's resources in the sidebar's order, each at its
+// desk: the posts first in the Newsroom, with the categories that file them
+// under their item, the tags, which lead the sidebar, and the staff in
+// Administration.
+func newsroom() []halogen.AnyResource {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
+
+	return []halogen.AnyResource{
+		posts,
+		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		Tags().NavigationIcon("tags"),
+		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+	}
 }
 
 // locale returns the staff member's language, or else a guest's browser's
