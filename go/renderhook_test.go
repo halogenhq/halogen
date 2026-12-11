@@ -33,7 +33,9 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 }
 
 func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
-	never := func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return auth.Deny("No.") } }
+	never := func() auth.Ability[storyUser] {
+		return func(context.Context, *storyUser) error { return auth.Deny("No.") }
+	}
 	computed := func(context.Context, *storyUser, HookPage) (any, error) { return 1, nil }
 	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).RenderHooks(
 		NewRenderHook[storyUser](schema.RenderHookLoginFormAfter, "forge-help").Props("Ask the desk."),
