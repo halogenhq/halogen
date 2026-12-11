@@ -68,12 +68,15 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
     .without_ssr()
 }
 
-/// Logs the user in, `POST {panel}/login`: the form's fields are validated, the page's
+/// Logs the user in, `POST {panel}/login`, from the renderer's form or from the plain form that the
+/// page draws before its bundle runs: the form's fields are validated, the page's
 /// [`authenticate`](Login::authenticate) checks the request, then the password and the panel's access
 /// rule, for the login as its field writes it, such as trimmed. Each failure counts against the
 /// login's and the address's limits, and a throttled attempt is invalid input on the login field that
-/// names the seconds to wait, so the form stays. A user who turned a second factor on isn't logged in
-/// yet: the session keeps their challenge, which the login leads to.
+/// names the seconds to wait, so the form stays. A refusal is invalid input on the login field, which
+/// a plain form gets back with its old input, and a success leads to the page that the user asked
+/// for. A user who turned a second factor on isn't logged in yet: the session keeps their challenge,
+/// which the login leads to.
 pub(crate) async fn login<P: Login, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
