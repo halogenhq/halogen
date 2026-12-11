@@ -1,6 +1,9 @@
 package admin
 
 import (
+	"go.laravel.com/model"
+	"go.laravel.com/validation/rule"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
@@ -36,6 +39,10 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					Descriptions(models.NewsletterDescriptions()).
 					Columns(2).
 					BulkToggleable(),
+				form.NewTagsInput(&c.Tags).
+					Suggestions("wholesale", "vip", "press").
+					TagRules(rule.AlphaDash, rule.Max(20)).
+					MaxItems(5),
 			)
 		}).
 		Table(func(c *models.Customer) *table.Table {
@@ -43,6 +50,22 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 				table.NewTextColumn(&c.Name).Description(&c.Email).Sortable().Searchable(),
 				table.NewTextColumn(&c.Country).Sortable(),
 				table.NewTextColumn(&c.CreatedAt).Label("Customer since").Date().Sortable(),
+			).Filters(
+				table.NewQueryTernaryFilter("has_orders").
+					Label("Has ordered").
+					TrueLabel("Has ordered").
+					FalseLabel("Never ordered").
+					QueryFunc(hasOrders),
 			)
 		})
+}
+
+// hasOrders keeps the customers who placed an order, or for no, those who
+// never did.
+func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
+	if value {
+		return query.Has("orders")
+	}
+
+	return query.DoesntHave("orders")
 }

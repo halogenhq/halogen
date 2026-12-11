@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -59,6 +61,12 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							Suffix("units").
 							HelperText("Reordered below 10 units."),
 					),
+					form.NewSection("Sale").Columns(2).Schema(
+						form.NewTextInput(&p.SalePrice).Prefix("$").MinValue(0),
+						form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt).
+							Label("Runs").
+							MinutesStep(15),
+					),
 					form.NewSection("Search engines").Collapsible().Schema(
 						form.NewCodeEditor(&p.StructuredData).
 							Label("Structured data").
@@ -97,6 +105,13 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			).Filters(
 				table.NewSelectFilter(&p.Status).Options(statusOptions()...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
+				// The products to reorder, below 10 units.
+				table.NewQueryFilter("low_stock").
+					Label("Low stock").
+					Toggle().
+					QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+						return query.WhereLt("stock", 10)
+					}),
 			)
 		})
 }
