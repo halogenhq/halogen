@@ -60,21 +60,33 @@ impl<M> Default for ImportMapping<M> {
     }
 }
 
-/// A kind of file that writes nothing a plugin would, for a test of a panel whose export offers a
-/// host's or a plugin's [`ExportFormat`]: its file is a JSON line for each row, of the cells by column
-/// name, sent as it is written under `application/octet-stream`, and it records the columns and the
-/// rows of each file it wrote. A clone shares what it records, so a test keeps one:
+/// An export format for a test of a panel whose export offers a host's or a plugin's
+/// [`ExportFormat`]: its file is a JSON line for each row, of the cells by column name, sent as it is
+/// written under `application/octet-stream`, and it records the columns and the rows of each file
+/// that it wrote. A clone shares what it records, so a test keeps one:
 ///
 /// ```ignore
 /// let format = FakeExportFormat::new("json-lines", "jsonl");
 /// // The resource's `fn export` offers `action.formats((Csv, format.clone()))`.
-/// app.halogen().export_with::<SubscriberResource>(ExportChoice::new().format(format.clone())).await;
+/// app.halogen()
+///     .export_with::<SubscriberResource>(ExportChoice::new().format(format.clone()))
+///     .acting_as(&admin)
+///     .follow_redirects()
+///     .await
+///     .assert_ok();
 /// format.assert_wrote(&["email", "name"], 3);
 /// ```
 pub struct FakeExportFormat {
     id: &'static str,
     extension: &'static str,
-    files: Arc<Mutex<Vec<(Vec<String>, usize)>>>,
+    files: Arc<Mutex<Vec<WrittenFile>>>,
+}
+
+/// A file that a [`FakeExportFormat`] wrote: its columns' names and how many rows it holds.
+#[derive(Debug, Clone)]
+struct WrittenFile {
+    columns: Vec<String>,
+    rows: usize,
 }
 
 impl Clone for FakeExportFormat {
@@ -116,9 +128,7 @@ impl FakeExportFormat {
     pub fn assert_wrote(&self, columns: &[&str], rows: usize) {
         let files = self.files.lock().unwrap_or_else(PoisonError::into_inner).clone();
         assert!(
-            files
-                .iter()
-                .any(|(names, written)| names == columns && *written == rows),
+            files.iter().any(|file| file.columns == columns && file.rows == rows),
             "the export format `{}` wrote no file of {rows} rows of the columns {columns:?}, but wrote {files:?}",
             self.id,
         );
@@ -160,15 +170,19 @@ impl ExportFormat for FakeExportFormat {
     ) -> BoxStream<'static, laravel::Result<Bytes>> {
         let files = Arc::clone(&self.files);
         let names: Vec<String> = columns.iter().map(|column| column.name().to_owned()).collect();
-        let index = {
-            let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
-            files.push((names.clone(), 0));
-            files.len() - 1
-        };
         Box::pin(try_stream! {
+            // A queued export prepares a body that it never reads, which writes no file.
+            let index = {
+                let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
+                files.push(WrittenFile {
+                    columns: names.clone(),
+                    rows: 0,
+                });
+                files.len() - 1
+            };
             while let Some(cells) = rows.try_next().await? {
                 let line: Map<String, Value> = names.iter().cloned().zip(cells).collect();
-                files.lock().unwrap_or_else(PoisonError::into_inner)[index].1 += 1;
+                files.lock().unwrap_or_else(PoisonError::into_inner)[index].rows += 1;
                 yield Bytes::from(format!("{}\n", Value::Object(line)));
             }
         })
