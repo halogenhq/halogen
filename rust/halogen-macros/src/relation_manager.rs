@@ -748,6 +748,31 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 self.import.as_ref().map(::halogen::import::ImportAction::importer)
             }
 
+            fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
+                ::std::boxed::Box::pin(async move {
+                    connection()?.schema().has_table(::halogen::import::IMPORTED_ROWS_TABLE).await
+                })
+            }
+
+            fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {
+                <ResourceModel as ::laravel::model::Model>::META.connection
+            }
+
+            fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    connection()?
+                        .table(::halogen::import::IMPORTED_ROWS_TABLE)
+                        .filter(::laravel::db::col("import_id").lt(before))
+                        .delete()
+                        .await?;
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn export_file_disk(&self) -> ::core::option::Option<&str> {
+                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+            }
+
             fn has_queued_export(&self) -> bool {
                 self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
             }
@@ -1067,15 +1092,15 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #linkable
             }
 
-            fn add_join_rows<'a>(&'a self, records: &'a mut Value) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+            fn add_join_rows<'a>(
+                &'a self,
+                user: &'a #user,
+                records: &'a mut Value,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    let columns: ::std::vec::Vec<&'static str> = self
-                        .table
-                        .iter_columns()
-                        .filter(|column| column.join_row_type().is_some())
-                        .map(::halogen::table::Column::name)
-                        .collect();
-                    if columns.is_empty() {
+                    // The table as the user sees it, which a join-row column's `visible_for` decides.
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    if !table.iter_columns().any(|column| column.join_row_type().is_some()) {
                         return ::core::result::Result::Ok(());
                     }
                     let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
@@ -1084,7 +1109,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
                         .collect();
                     let join_rows = (&Managed(OwnerModel::#relation(&self.owner))).join_rows(keys).await?;
-                    ::halogen::relation_manager::add_join_rows(records, route_key_name, &columns, &join_rows);
+                    ::halogen::relation_manager::add_join_rows(records, route_key_name, &table, &join_rows);
                     ::core::result::Result::Ok(())
                 })
             }

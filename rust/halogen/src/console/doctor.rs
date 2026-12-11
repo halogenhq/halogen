@@ -470,27 +470,22 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
 }
 
 /// The tables that the panel's imports need and the database lacks: the `imported_rows` table on
-/// the connection of each importing resource's model, said once for each connection, and the
-/// tables of the workflows that run the imports, when the default workflow store keeps them in the
-/// database.
+/// the connection of each import's model, a resource's or a relation manager's related model's,
+/// said once for each connection, and the tables of the workflows that run the imports, when the
+/// default workflow store keeps them in the database.
 async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut findings = Vec::new();
     let mut checked = Vec::new();
-    for resource in &panel.resources {
-        let Some(imports) = resource.imports().filter(|imports| imports.importer().is_some()) else {
-            continue;
-        };
-        let connection = imports.imported_rows_connection();
+    for (import, connection, has_table) in imports(panel) {
         if checked.contains(&connection) {
             continue;
         }
         checked.push(connection);
-        match imports.has_imported_rows_table().await {
+        match has_table.await {
             Ok(true) => {}
             Ok(false) => findings.push(format!(
-                "The database has no imported_rows table, which the `{}` import records its written rows in: run \
-                 `halogen:install --imports` and migrate.",
-                resource.identity().slug()
+                "The database has no imported_rows table, which {import} records its written rows in: run \
+                 `halogen:install --imports` and migrate."
             )),
             Err(error) => findings.push(format!("The imported_rows table can't be read: {error}")),
         }
@@ -531,6 +526,37 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     findings
+}
+
+/// The panel's imports, its resources' and their relation managers', each as `halogen:doctor` names
+/// it, with the connection whose `imported_rows` table records its rows, and the check that the
+/// table is there.
+fn imports<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Option<&'static str>, BoxFuture<'_, bool>)> {
+    let mut imports = Vec::new();
+    for resource in &panel.resources {
+        let slug = resource.identity().slug();
+        if let Some(own) = resource.imports().filter(|imports| imports.importer().is_some()) {
+            imports.push((
+                format!("the `{slug}` import"),
+                own.imported_rows_connection(),
+                own.has_imported_rows_table(),
+            ));
+        }
+        for tab in resource.schema().relation_managers() {
+            let manager = tab.manager();
+            if manager.importer().is_some() {
+                imports.push((
+                    format!(
+                        "the import of the `{slug}` resource's `{}` relation manager",
+                        manager.relationship()
+                    ),
+                    manager.imported_rows_connection(),
+                    manager.has_imported_rows_table(),
+                ));
+            }
+        }
+    }
+    imports
 }
 
 /// Writes a file to the disk `name` and deletes it.

@@ -315,7 +315,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         .reads()
         .index(Some(user), query.clone(), Narrowing::default())
         .await?;
-    manager.add_join_rows(&mut records).await?;
+    manager.add_join_rows(user, &mut records).await?;
     if read_only {
         schema.table.record_actions = schema
             .table

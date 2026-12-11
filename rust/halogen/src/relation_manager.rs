@@ -51,6 +51,7 @@ use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
+use crate::table::Table;
 use crate::{Badge, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
@@ -91,11 +92,30 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     fn queued_actions(&self) -> Vec<String>;
 
     /// The import that the manager's `fn import` configures, which the panel's boot reads for the
-    /// largest file it takes, and `halogen:doctor` for the table that records its rows. None by
-    /// default.
+    /// largest file it takes, `halogen:doctor` for the table that records its rows and
+    /// `halogen:prune` for the disk of its files. None by default.
     fn importer(&self) -> Option<&crate::import::Importer> {
         None
     }
+
+    /// The disk that the manager's `fn export` names for its files, which `halogen:prune` cleans.
+    /// None by default, as for an export that keeps its files on the panel's disk.
+    fn export_file_disk(&self) -> Option<&str> {
+        None
+    }
+
+    /// Whether the database of the related model, where the manager's import records its rows, has
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE), which `halogen:doctor` checks.
+    fn has_imported_rows_table(&self) -> BoxFuture<'_, bool>;
+
+    /// The name of the connection that the related model reads, the default connection's when it
+    /// names none, which `halogen:doctor` reports a missing
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) once for.
+    fn imported_rows_connection(&self) -> Option<&'static str>;
+
+    /// Deletes the record of the rows of every import on the related model's database whose id,
+    /// which grows with time, is below `before`, as `halogen:prune` does for a resource's imports.
+    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
 
     /// Whether the manager's `fn export` can queue, which needs the panel's database notifications.
     /// False by default.
@@ -151,9 +171,10 @@ pub trait BoundRelation<U>: Resource<U> {
     ) -> BoxFuture<'a, Vec<SelectOption>>;
 
     /// Adds the columns of each record's join row that the table's
-    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `records`, a page of the
-    /// manager's records as [`index`](crate::ResourceReads::index) gives them, with one query.
-    fn add_join_rows<'a>(&'a self, records: &'a mut Value) -> BoxFuture<'a, ()>;
+    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `user` to `records`, a page
+    /// of the manager's records as [`index`](crate::ResourceReads::index) gives them, rendered as
+    /// the columns show them, with one query.
+    fn add_join_rows<'a>(&'a self, user: &'a U, records: &'a mut Value) -> BoxFuture<'a, ()>;
 }
 
 /// The route keys of the records of `page`, a page of a list's records as
@@ -168,21 +189,33 @@ pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
         .collect()
 }
 
-/// Adds the `columns` of each record's join row in `join_rows`, which holds them by route key, to
-/// the records of `page`, whose route key is the attribute `route_key`. A record without a join row
-/// shows none.
-pub fn add_join_rows(page: &mut Value, route_key: &str, columns: &[&str], join_rows: &BTreeMap<String, Value>) {
+/// Adds the values of the join-row columns that `table` shows, from each record's join row in
+/// `join_rows`, which holds them by route key, to the records of `page`, whose route key is the
+/// attribute `route_key`, rendered as the columns show them. A record without a join row shows
+/// none.
+pub fn add_join_rows<M: 'static>(
+    page: &mut Value,
+    route_key: &str,
+    table: &Table<M>,
+    join_rows: &BTreeMap<String, Value>,
+) {
     let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
         return;
     };
+    let columns: Vec<_> = table
+        .shown_columns()
+        .filter(|column| column.column().join_row_type().is_some())
+        .collect();
     for record in records {
         let join_row = crate::macro_support::option_text(&record[route_key]).and_then(|key| join_rows.get(&key));
         let Value::Object(record) = record else {
             continue;
         };
-        for column in columns {
-            let value = join_row.map_or(Value::Null, |join_row| join_row[*column].clone());
-            record.insert((*column).to_owned(), value);
+        for column in &columns {
+            let name = column.column().name();
+            let mut value = join_row.map_or(Value::Null, |join_row| join_row[name].clone());
+            column.render_value(&mut value);
+            record.insert(name.to_owned(), value);
         }
     }
 }
@@ -1174,6 +1207,18 @@ mod tests {
             Vec::new()
         }
 
+        fn has_imported_rows_table(&self) -> BoxFuture<'_, bool> {
+            Box::pin(async { Ok(true) })
+        }
+
+        fn imported_rows_connection(&self) -> Option<&'static str> {
+            None
+        }
+
+        fn prune_imported_rows<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+
         fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))
         }
@@ -1286,23 +1331,67 @@ mod tests {
         HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
     }
 
+    #[laravel::model::join_row(table = "category_tag")]
+    struct Beat {
+        lead_editor: bool,
+        notes: Option<String>,
+    }
+
+    struct Editor {
+        is_admin: bool,
+    }
+
+    fn read_notes(editor: &Editor) -> bool {
+        editor.is_admin
+    }
+
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
     #[test]
-    fn each_record_of_a_page_takes_the_shown_columns_of_its_join_row() {
-        let mut page = serde_json::json!({
-            "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
-            "total": 2,
-        });
-        assert_eq!(page_keys(&page, "slug"), ["news", "tutorials"]);
+    fn each_record_of_a_page_takes_the_rendered_columns_of_its_join_row_that_the_user_sees() {
+        use crate::table::{IconColumn, TextColumn};
+
+        let table = Table::<Tag>::new().columns((
+            IconColumn::join_row(Beat::lead_editor).boolean(),
+            TextColumn::join_row(Beat::notes).markdown().visible_for(read_notes),
+        ));
+        let page = || {
+            serde_json::json!({
+                "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
+                "total": 2,
+            })
+        };
         let join_rows = BTreeMap::from([(
             "news".to_owned(),
-            serde_json::json!({ "lead_editor": true, "since": "2024-03-01", "notes": "x" }),
+            serde_json::json!({ "lead_editor": true, "notes": "**Lead** <script>alert(1)</script>", "since": "2024-03-01" }),
         )]);
-        add_join_rows(&mut page, "slug", &["lead_editor", "since"], &join_rows);
+        assert_eq!(page_keys(&page(), "slug"), ["news", "tutorials"]);
+
+        let mut admins = page();
+        let admin = ready(table.for_user(Some(&Editor { is_admin: true }))).unwrap();
+        add_join_rows(&mut admins, "slug", &admin, &join_rows);
         assert_eq!(
-            page["data"],
+            admins["data"],
             serde_json::json!([
-                { "slug": "news", "name": "News", "lead_editor": true, "since": "2024-03-01" },
-                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "since": null },
+                { "slug": "news", "name": "News", "lead_editor": true, "notes": "<strong>Lead</strong> " },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "notes": null },
+            ])
+        );
+
+        let mut writers = page();
+        let writer = ready(table.for_user(Some(&Editor { is_admin: false }))).unwrap();
+        add_join_rows(&mut writers, "slug", &writer, &join_rows);
+        assert_eq!(
+            writers["data"],
+            serde_json::json!([
+                { "slug": "news", "name": "News", "lead_editor": true },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null },
             ])
         );
     }

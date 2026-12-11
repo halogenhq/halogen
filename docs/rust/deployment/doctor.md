@@ -142,10 +142,14 @@ Keep the projection unless every column that the model serializes is safe for th
 
 ### The imports' tables
 
-An import writes through the workflow tables and records each written row in the `imported_rows` table. When a resource imports, the doctor looks for `imported_rows` on the connection of each importing resource's model, once for each connection, and, when the default workflow store keeps its runs in the database, for each of that store's tables on its connection. A memory store or a store of another driver adds no finding. `halogen:install --imports` writes the missing migrations; then run `migrate`.
+An import writes through the workflow tables and records each written row in the `imported_rows` table, on the connection of the model it creates. The doctor looks for `imported_rows` on the connection of each import's model: a resource's own model for a resource's import, and the related model for a relation manager's import. It checks each connection once, and names the first import that writes there. When the panel imports at all and the default workflow store keeps its runs in the database, it also looks for each of that store's tables on its connection. A memory store or a store of another driver adds no finding. `halogen:install --imports` writes the missing migrations; then run `migrate`.
 
 ```text
 The database has no imported_rows table, which the `subscribers` import records its written rows in: run `halogen:install --imports` and migrate.
+```
+
+```text
+The database has no imported_rows table, which the import of the `customers` resource's `orders` relation manager records its written rows in: run `halogen:install --imports` and migrate.
 ```
 
 ```text
@@ -204,12 +208,12 @@ pub fn panel() -> Panel<User> {
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. A relation manager's import records its rows on its related model's connection, which the doctor checks only through a resource of that model that imports too. It lists the plugins without judging them: a plugin built for another schema version, or with a config section that the application doesn't set, stops the boot before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
+The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins without judging them: a plugin built for another schema version, or with a config section that the application doesn't set, stops the boot before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Install and configure a plugin](../plugins/install.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
+- How-to: [Install and configure a plugin](../plugins/install.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)
