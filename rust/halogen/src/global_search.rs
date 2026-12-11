@@ -81,21 +81,25 @@ pub const RESULTS_LIMIT: u64 = 10;
 ///         "Help center".into()
 ///     }
 ///
-///     fn results<'a>(&'a self, user: &'a User, search: &'a str) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
-///         Box::pin(async move { Ok(articles::search(search).await?.iter().map(Article::result).collect()) })
+///     fn results<'a>(&'a self, _user: &'a User, search: &'a str) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
+///         Box::pin(async move {
+///             let articles = articles::search(search).await?;
+///             Ok(articles.iter().map(Article::result).collect())
+///         })
 ///     }
 /// }
 ///
 /// Panel::new(AdminPolicy::view_panel).global_search_provider(HelpCenter)
 /// ```
 ///
-/// The search that `results` receives is trimmed and at most 1,000 characters long, and never empty.
-/// The provider decides what `user` may find, as a resource's policy does for its records. Its results
-/// come as one group under its label, after the resources' groups, in the order the panel added the
-/// providers, and a provider that finds nothing has no group. It runs within the search's budget of two
-/// seconds with the resources: one that runs over it is left out and logged, and its error fails the
-/// search, as a resource's does. A result whose URL or link has a scheme that the panel doesn't link
-/// to, such as `javascript:`, is dropped and reported through `laravel::report`.
+/// The search that `results` receives is trimmed and at most 1,000 characters long, and never
+/// empty. The provider decides what `user` may find, as a resource's policy does for its records.
+/// Its results come as one group under its label, after the resources' groups, in the order the
+/// panel added the providers, and a provider that finds nothing has no group. It runs within the
+/// search's budget of two seconds with the resources: one that runs over it is left out and logged,
+/// and its error fails the search, as a resource's does. A result whose URL or link has a scheme
+/// that the panel doesn't link to, such as `javascript:`, is dropped and reported through
+/// `laravel::report`.
 pub trait GlobalSearchProvider<U>: Send + Sync + 'static {
     /// The provider's ID among the panel's providers, in kebab case, as `help-center`, which its
     /// group names on the wire.

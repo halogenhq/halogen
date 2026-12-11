@@ -17,17 +17,17 @@ Let users reach pages, actions and authorized records from the keyboard. Opt res
 
 ## Open the palette
 
-`Cmd+K` / `Ctrl+K` opens the palette; the top-bar search control opens it too. Type to narrow choices and press `Enter` to select one. It loads on first use.
+`Cmd+K` / `Ctrl+K` opens the palette, and so does the top bar's search control. Type to narrow the choices and press `Enter` to select one. The palette loads on first use.
 
 | Group | Contents |
 |---|---|
 | Recent records | Up to five recently opened Edit or View pages |
 | Actions | Available create, page and save commands |
 | Pages | Dashboard and top-level navigation links |
-| Records | Authorized global-search results by resource |
+| Records | Authorized global search results, by resource, then each search provider's results |
 | Help | The keyboard shortcut sheet |
 
-Recent records are scoped to the user and tenant and cleared at logout. Disabled commands remain disabled. A modal command opens its modal after the palette closes.
+Recent records are scoped to the user and tenant and cleared at logout. Disabled commands stay disabled. A command that opens a modal opens it after the palette closes.
 
 ## Configure the search
 
@@ -53,24 +53,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`KeyBinding::primary` means Cmd on macOS and Ctrl elsewhere. `new` uses a bare key; `alt()` and `shift()` add modifiers. `without_global_search()` removes record search while the palette's pages and actions remain.
+`KeyBinding::primary` means Cmd on macOS and Ctrl elsewhere. `new` uses a bare key; `alt()` and `shift()` add modifiers. `without_global_search()` removes record search while the palette's pages and actions stay.
 
-Boot rejects an empty binding list and a debounce over five seconds. Search configuration is sent when the panel has a globally searchable resource; without record search the palette uses its default opening shortcut.
+Boot rejects an empty binding list and a debounce over five seconds. The panel sends its search configuration when a resource is globally searchable or a [search provider](../resources/global-search.md#search-your-own-sources) is registered; without either, the palette keeps its default opening shortcut and searches nothing.
 
 ## Keep results within access
 
-Search requires list access, applies tenant and resource scopes, and checks access to each result's destination. Guests and pages outside a selected tenant get no record search. A result count is announced after a search completes.
+Search needs list access, applies tenant and resource scopes, and checks access to each result's destination. Guests and pages outside a selected tenant get no record search. A search provider decides on its own what each user may find. The palette announces the number of results once a search completes.
 
-Scope result limits and searchable columns on each resource. The palette doesn't grant access to records absent from an authorized list.
+Set result limits and searchable columns on each resource. The palette never shows a record that the user's authorized list leaves out.
 
 ## Inspect shortcuts
 
-Press `?`, or select **Help**, to open the shortcut sheet. It lists panel, page, form and focused-row keys using the platform's modifier names.
+Press `?`, or select **Help**, to open the shortcut sheet. It lists panel, page, form and focused-row keys with the platform's modifier names.
 
-Single-character bindings pause while typing. Page shortcuts pause while a dialog is open. Focused controls retain their own keys. Turn off **Single-key shortcuts** in the sheet to disable character shortcuts, including `?`; **Help** still opens the sheet. Modified keys and focused row controls remain available. The preference persists across logins.
+Single-character bindings pause while the user types, and page shortcuts while a dialog is open. Focused controls keep their own keys. Turning off **Single-key shortcuts** in the sheet disables character shortcuts, `?` among them; **Help** still opens the sheet. Modified keys and focused row controls stay available. The preference persists across logins.
 
 Boot rejects duplicate page bindings, reserved palette or sheet bindings, conflicting save keys, bare `Enter`, unsupported combinations and bulk-action bindings.
-
 
 ## See also
 

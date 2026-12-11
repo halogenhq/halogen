@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies panel requests and assertions; the tables map each helper to its purpose.
+[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies panel requests, assertions and stand-ins; the tables map each helper to its purpose.
 
 ## Requests to a resource
 
@@ -175,7 +175,7 @@ Set query and context before selecting a request helper. Use `scope` for direct 
 
 ## Global search assertions
 
-Read a global-search response through `assert_global_search()`, then check resource groups and route-key results.
+Read a global search response through `assert_global_search()`, then check the resources' groups by route key and the search providers' groups by title.
 
 | Method | Does |
 |---|---|
@@ -184,6 +184,8 @@ Read a global-search response through `assert_global_search()`, then check resou
 | [`assert_global_search_group::<R>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.assert_global_search_group), [`assert_global_search_group_missing::<R>()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.assert_global_search_group_missing) | Checks whether the response includes a resource’s group |
 | [`groups()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.groups) | Returns the result groups |
 | [`resources()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.resources) | Returns the result groups’ resource slugs |
+| [`assert_global_search_provider_results(id, titles)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.assert_global_search_provider_results) | Checks that a search provider's group holds those titles, in order |
+| [`providers()`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableGlobalSearch.html#method.providers) | Returns the IDs of the search providers that have a group |
 
 ## JSON answers
 
@@ -250,10 +252,11 @@ Use boot checks for declarations, smoke tests for basic requests and snapshots f
 | Helper | Checks |
 |---|---|
 | [`assert_custom_props`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_custom_props.html) | Static custom component props against their `.schema.json`; requires `contract-checks`. |
+| [`dashboard_schema::<D>()`](https://docs.rs/halogen/latest/halogen/testing/fn.dashboard_schema.html) | Returns the dashboard's schema before a request fills it in: its title, columns, filters and header actions, without its URL or its widgets |
 
 ## Assertions on events and fakes
 
-Start the relevant framework fake before the operation. An event fake suppresses listeners; avoid it when testing activity or undo setup. See [event tests](events-and-notifications.md).
+Start the relevant framework fake before the operation. An event fake suppresses listeners, so avoid it when testing activity or undo setup. See [event tests](events-and-notifications.md).
 
 | Function or trait | On | Asserts |
 |---|---|---|
@@ -274,6 +277,16 @@ Start the relevant framework fake before the operation. An event fake suppresses
 | `queued_export_plan::<R, _>()` | Returns the recorded plan job to run with `app.job(..)`; panics when none was recorded |
 | `assert_export_queued::<R, _>(jobs)` | Checks that a recorded export batch has that many range jobs; panics when none matches |
 | `queued_export::<R, _>()` | Returns the last export batch's jobs and callback; panics when no batch was recorded |
+
+## Stand-ins for providers
+
+A plugin that fills one of the panel's provider contracts tests it beside a stand-in, and an application tests a panel that a plugin's provider joins. A clone of a stand-in shares what it records, so a test keeps one for its assertions. See [extension tests](extensions.md).
+
+| Stand-in | Builds with | Asserts |
+|---|---|---|
+| [`FakeExportFormat`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeExportFormat.html), an export format writing a JSON line per row | [`new(id, extension)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeExportFormat.html#method.new), offered by `ExportAction::formats` and picked by `ExportChoice::format` | [`assert_wrote(columns, rows)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeExportFormat.html#method.assert_wrote), [`assert_nothing_written()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeExportFormat.html#method.assert_nothing_written) |
+| [`FakeGlobalSearchProvider`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html), a search provider with fixed results | [`new(id, label)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html#method.new), [`result(title, url)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html#method.result) | [`assert_searched(search)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html#method.assert_searched), [`assert_nothing_searched()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html#method.assert_nothing_searched), [`searches()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeGlobalSearchProvider.html#method.searches) |
+| [`FakeMultiFactorAuthenticationProvider<U>`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html), a second factor that sends nothing and accepts one code, `123456` by default | [`new(id)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.new), [`code(code)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.code), [`enable(&user)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.enable) | [`assert_prepared_for(&user)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.assert_prepared_for), [`assert_verified_for(&user)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.assert_verified_for), [`assert_nothing_prepared()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeMultiFactorAuthenticationProvider.html#method.assert_nothing_prepared) |
 
 ## Account helpers
 

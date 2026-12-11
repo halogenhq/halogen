@@ -16,7 +16,7 @@ Use the tables to locate a Halogen concept when reading Filament examples. Read 
 
 Keep the shared concept name, then use the language’s grammar. Rust uses typed model columns, `new` constructors and typed actions. A setter’s suffix says whether it accepts an operation, expression, callback, ability or container size. Laravel validation names retain their meaning.
 
-Filament coverage is a naming reference. Do not translate PHP overloads into a single overloaded Rust method: use the explicit setter family and verify its signature.
+Filament coverage is a naming reference. Don't translate PHP overloads into a single overloaded Rust method: use the explicit setter family and verify its signature.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -29,11 +29,11 @@ Filament coverage is a naming reference. Do not translate PHP overloads into a s
 | `callAction('ship')` | `call_action::<OrderResource, MarkAsShipped>(..)`: actions are named by type |
 | `fn (Get $get) => $get('featured')` | `field(Product::featured).is_true()`: a typed condition, not a closure |
 | `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
-| A string `ExportFormat`, a heroicon name | Enums: `ExportFormat::Csv`, `Icon::ShoppingCart` |
+| A heroicon name | An enum's variant: `Icon::ShoppingCart` |
 
 ## Commands
 
-Use this mapping when translating commands declarations. Follow the linked guide for behavior and complete examples.
+Each command runs as `laravel <command>`; [Console commands](commands.md) lists their flags.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -56,7 +56,7 @@ Use this mapping when translating commands declarations. Follow the linked guide
 
 ## Panels
 
-Use this mapping when translating panels declarations. Follow the linked guide for behavior and complete examples.
+A panel is a value that its builder configures; [Panels](../panels/index.md) covers each option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -86,16 +86,18 @@ Use this mapping when translating panels declarations. Follow the linked guide f
 | `->databaseTransactions()` | `.database_transactions()` |
 | `->databaseNotifications()` | `.database_notifications::<DatabaseNotification>()`, over the model `halogen:install --notifications` writes |
 | `->globalSearch(false)`, `->globalSearchKeyBindings([..])` | `.without_global_search()`, `.global_search_key_bindings([KeyBinding::primary(Key::K)])` |
+| `->globalSearch(HandbookProvider::class)` | `.global_search_provider(Handbook)`, an `impl GlobalSearchProvider<User>` whose results show beside the resources' rather than in their place |
 | `->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.render_hook::<C>(RenderHook::SidebarNavEnd, props)` |
 | `FilamentAsset::register([Js::make(..)])` | `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))` |
 | `FilamentIcon::register([..])` | `.icons([(IconAlias::TablesSearchField, Icon::TextSearch)])` |
 | `->multiFactorAuthentication([..])` | `.multi_factor_authentication(MultiFactorAuthentication::new().app(..).email(..).passkeys(..))` |
+| A `MultiFactorAuthenticationProvider` with `getManagementSchemaComponents()` | `.provider(..)` with an `impl MultiFactorAuthenticationProvider<User>`, whose `fn actions` adds the user menu actions that set it up and turn it off |
 | `->broadcasting()` | `.broadcasting()`, over Reverb |
 | `FilamentTimezone::set(..)` | `.timezone("Asia/Ho_Chi_Minh")`, or `.timezone_with(\|user: &User\| ..)` |
 
 ## Tenancy
 
-Use this mapping when translating tenancy declarations. Follow the linked guide for behavior and complete examples.
+Tenancy is typed by the tenant's model; [Tenant boundaries](../tenancy/index.md) explains the scope it adds.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -111,7 +113,7 @@ Use this mapping when translating tenancy declarations. Follow the linked guide 
 
 ## Resources
 
-Use this mapping when translating resources declarations. Follow the linked guide for behavior and complete examples.
+A resource is an `impl` block under `#[halogen::resource]`; [Resources](../resources/index.md) covers its pages and hooks.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -144,7 +146,7 @@ Use this mapping when translating resources declarations. Follow the linked guid
 
 ## Forms
 
-Use this mapping when translating forms declarations. Follow the linked guide for behavior and complete examples.
+Fields take the model's typed columns; [Forms](../forms/index.md) covers each field and layout.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -178,7 +180,7 @@ Use this mapping when translating forms declarations. Follow the linked guide fo
 
 ## Tables
 
-Use this mapping when translating tables declarations. Follow the linked guide for behavior and complete examples.
+Columns take the model's typed columns too; [Tables, queries and filters](../tables/index.md) covers each column and option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -208,7 +210,7 @@ Use this mapping when translating tables declarations. Follow the linked guide f
 
 ## Filters
 
-Use this mapping when translating filters declarations. Follow the linked guide for behavior and complete examples.
+Filters are typed by the column they filter; [Filter basics](../tables/filter-basics.md) covers what every kind shares.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -223,7 +225,7 @@ Use this mapping when translating filters declarations. Follow the linked guide 
 
 ## Infolists
 
-Use this mapping when translating infolists declarations. Follow the linked guide for behavior and complete examples.
+Entries mirror columns; [Infolists](../infolists/index.md) covers each one.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -233,7 +235,7 @@ Use this mapping when translating infolists declarations. Follow the linked guid
 
 ## Actions
 
-Use this mapping when translating actions declarations. Follow the linked guide for behavior and complete examples.
+Actions are types; [Actions](../actions/index.md) covers their definition, authorization and placement.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -252,10 +254,11 @@ Use this mapping when translating actions declarations. Follow the linked guide 
 | `->deselectRecordsAfterCompletion()` | `.deselect_records_after_completion()` |
 | `EditAction`, `DeleteAction`, `ViewAction`, `CreateAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction`, `DeleteBulkAction` | Built-ins of the same names |
 | `ExportAction`, `ImportAction`, `ExportBulkAction` | `fn export`, `fn import` in the resource, and `ExportBulkAction` |
+| `->formats([ExportFormat::Xlsx, ExportFormat::Csv])`, a class implementing the `ExportFormat` contract | `.formats((Xlsx, Csv))`, each a type that implements `ExportFormat`, the built-in ones and your own |
 
 ## Dashboards and widgets
 
-Use this mapping when translating dashboards and widgets declarations. Follow the linked guide for behavior and complete examples.
+Dashboards and widgets are types too; [Dashboards and widgets](../widgets/index.md) covers their content.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -268,7 +271,7 @@ Use this mapping when translating dashboards and widgets declarations. Follow th
 
 ## Tests
 
-Use this mapping when translating tests declarations. Follow the linked guide for behavior and complete examples.
+Tests send requests through `app.halogen()`; [Testing a panel](../testing/index.md) covers each helper.
 
 | Filament 6 | Halogen |
 |---|---|
