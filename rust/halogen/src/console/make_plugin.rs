@@ -1,4 +1,4 @@
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
@@ -63,6 +63,11 @@ pub(crate) fn make(
     };
     let module = format!("{dist}/{kebab}.js");
     let notice = format!("{dist}/{kebab}-notice.js");
+    // The notice's props schema sits beside the host's components, where its types import it from.
+    let props_schema = match as_crate {
+        false => format!("resources/js/halogen/{kebab}-notice.schema.json"),
+        true => format!("packages/{kebab}/resources/js/halogen/{kebab}-notice.schema.json"),
+    };
 
     let (written, path) = match as_crate {
         false => (
@@ -77,7 +82,12 @@ pub(crate) fn make(
             format!("{snake}::{plugin}"),
         ),
     };
-    for file in written.iter().chain([&test, &module]).chain(element.then_some(&notice)) {
+    let element_files = [&notice, &props_schema];
+    for file in written
+        .iter()
+        .chain([&test, &module])
+        .chain(element.then_some(element_files).into_iter().flatten())
+    {
         project.refuse_existing(file, force)?;
     }
 
@@ -163,10 +173,21 @@ pub(crate) fn make(
         project.write(file, &render(&project.stub(stub), &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
-    write_module(&project, &module, &notice, &plugin, &title, &kebab, element, renderer)?;
+    write_module(
+        &project,
+        &module,
+        &notice,
+        &props_schema,
+        &plugin,
+        &title,
+        &kebab,
+        element,
+        renderer,
+    )?;
     notes.push(Note::Done(format!("Created {module}.")));
     if element {
         notes.push(Note::Done(format!("Created {notice}.")));
+        notes.push(Note::Done(format!("Created {props_schema}.")));
     }
     let uses = format!(
         "use {}::User;\nuse {path};\nuse {};\nuse halogen::testing::assert_plugin_conforms;",
@@ -239,12 +260,14 @@ pub(crate) fn make(
 }
 
 /// Writes the plugin's asset module at `module`, which registers nothing yet for the panel's
-/// `renderer`, or with `element`, registers the render hook's notice, the custom element at `notice`.
+/// `renderer`, or with `element`, registers the render hook's notice, the custom element at `notice`
+/// whose props `schema` describes.
 #[expect(clippy::too_many_arguments, reason = "the plugin's names and files, each one value")]
 fn write_module(
     project: &Project,
     module: &str,
     notice: &str,
+    schema: &str,
     plugin: &str,
     title: &str,
     kebab: &str,
@@ -281,21 +304,8 @@ fn write_module(
     let tag = format!("{kebab}-notice");
     let name = format!("{plugin}Notice");
     let props = format!("{plugin}NoticeProps");
-    // The props' schema is the one that the element's types import, beside the host's components.
-    let schema = Path::new(notice)
-        .parent()
-        .unwrap_or(Path::new(""))
-        .join(format!("{types}.json"))
-        .components()
-        .fold(PathBuf::new(), |mut path, part| {
-            match part {
-                Component::ParentDir => drop(path.pop()),
-                part => path.push(part),
-            }
-            path
-        });
     project.write(
-        &schema.to_string_lossy(),
+        schema,
         &render(
             &project.stub("component.schema.json.stub"),
             &[("name", &name), ("props", &props)],
@@ -473,6 +483,26 @@ mod tests {
             "Add the crate to the application".into(),
             "cargo add --path packages/link-checker".into()
         )));
+    }
+
+    #[test]
+    fn an_element_plugin_keeps_a_components_props_schema_of_its_notices_name() {
+        let project = Scratch::new("notice-schema-collision");
+        project.write(
+            "resources/js/halogen/reports-notice.schema.json",
+            r#"{ "title": "ReportsNoticeProps" }"#,
+        );
+        let renderer = PanelRenderer::of::<Fixture>();
+
+        assert_eq!(
+            make(&project.0, &renderer, "Reports", false, true, false).unwrap_err(),
+            "resources/js/halogen/reports-notice.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/plugins/reports.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/reports-notice.schema.json"),
+            r#"{ "title": "ReportsNoticeProps" }"#
+        );
     }
 
     #[test]

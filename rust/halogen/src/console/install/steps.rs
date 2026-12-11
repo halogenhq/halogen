@@ -486,7 +486,7 @@ impl Project<'_> {
 
 /// `manifest` with halogen in its `[dev-dependencies]`, from the same source as in its
 /// `[dependencies]` and with the `contract-checks` feature, or none when its halogen isn't one line
-/// that this reads (a version, or an inline table without features) or when its dev-dependencies
+/// that this reads (a version, or an inline table without features, with no comment or trailing comma) or when its dev-dependencies
 /// already name halogen, whose declaration `cargo add --dev` merges the feature into instead.
 pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<String> {
     let mut table = "";
@@ -515,10 +515,17 @@ pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<Stri
         }
     }
     let spec = spec?;
+    // Anything past a plain line, such as a comment, a trailing comma or a nested table, goes to `cargo add`.
+    if spec.contains('#') {
+        return None;
+    }
     let dev = match spec.strip_prefix('{').and_then(|spec| spec.strip_suffix('}')) {
-        Some(_) if spec.contains("features") => return None,
+        Some(table) if table.contains(['{', '}', '[']) || table.contains("features") => return None,
+        Some(table) if table.trim().is_empty() || table.trim().ends_with(',') => return None,
         Some(table) => format!("{{ {}, features = [\"contract-checks\"] }}", table.trim()),
-        None if spec.starts_with('"') => format!("{{ version = {spec}, features = [\"contract-checks\"] }}"),
+        None if spec.len() > 1 && spec.starts_with('"') && spec.ends_with('"') && spec.matches('"').count() == 2 => {
+            format!("{{ version = {spec}, features = [\"contract-checks\"] }}")
+        }
         None => return None,
     };
     let line = format!("halogen = {dev}\n");

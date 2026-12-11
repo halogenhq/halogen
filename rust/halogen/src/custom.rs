@@ -8,8 +8,7 @@
 //! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
 //! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
 //! ([`CustomElements`](crate::CustomElements)). Each one's `Props` are described by a
-//! `<name>.schema.json` beside its component, which the renderer's TypeScript is generated from and
-//! which `halogen::testing` checks the props that the server serializes against.
+//! `<name>.schema.json` beside its component, which the renderer's TypeScript is generated from.
 
 use std::any::{Any, TypeId};
 use std::future::Future;

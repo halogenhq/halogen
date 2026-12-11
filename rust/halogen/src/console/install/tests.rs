@@ -689,6 +689,11 @@ fn the_dev_dependency_keeps_the_source_of_halogen() {
         None
     );
     assert_eq!(dev("[dependencies]\nhalogen.workspace = true\n"), None);
+    // A line this doesn't fully read goes to `cargo add`, which keeps the manifest valid.
+    assert_eq!(dev("[dependencies]\nhalogen = \"0.3\" # panel\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\", }\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\" } # panel\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = {}\n"), None);
     assert_eq!(dev("[dev-dependencies]\nhalogen = \"0.3\"\n"), None);
     assert_eq!(
         dev("[package]\nname = \"forge\"\n[dependencies]\nhalogen = \"0.3\"\n[dev-dependencies]\nhalogen = \"0.3\"\n"),
