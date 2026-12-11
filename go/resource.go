@@ -59,6 +59,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
+	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
@@ -102,6 +103,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      resourceActions
+	entries      resourceEntries
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -524,6 +526,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
 	return problems
