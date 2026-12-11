@@ -32,8 +32,9 @@ serde_json.workspace = true
 [dev-dependencies]
 halogen = { path = "../../../../halogen", version = "0.2.0", default-features = false, features = ["contract-checks"] }
 halogen-react = { path = "../../../../halogen-react", version = "0.2.0" }
-# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "0.3.0", default-features = false, features = ["database-sqlite", "database-postgres"] }
+# The drivers of the tests, which run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL`
+# names: an application gives the plugin its own driver.
+laravel-rust = { version = "0.3.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 # halogen leaves the database driver to the application, and laravel-rust's database needs one to compile.
 [package.metadata.docs.rs]

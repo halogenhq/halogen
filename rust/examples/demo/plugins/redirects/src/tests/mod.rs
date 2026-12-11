@@ -6,7 +6,7 @@
 //!
 //! They sit in the library rather than in `tests/`: they implement the plugin's `RedirectsUser` for
 //! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
-//! They run on SQLite, or on the database that `DATABASE_URL` names.
+//! They run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names.
 
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};
