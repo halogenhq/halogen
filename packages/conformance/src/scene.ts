@@ -1,6 +1,7 @@
 import type {
     ActionItem,
     AiAccessState,
+    Dashboard,
     Form,
     Infolist,
     LiveEndpoint,
@@ -65,6 +66,13 @@ export type ListScene = { resource: Resource; records: ResourceRecord[]; props?:
 /** A dashboard's widgets, with each one's data by its name, as the page's `widget:{name}` props carry it. */
 export type WidgetsScene = { widgets: Widget[]; data: Record<string, unknown> };
 
+/**
+ * A dashboard's whole page at its `url`, with no filter applied: its title, its filters above its widgets or behind
+ * its header's button, and its widgets in its columns, with each one's data by its name, as the page's
+ * `widget:{name}` props carry it.
+ */
+export type DashboardScene = { dashboard: Dashboard; data: Record<string, unknown> };
+
 /** The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them. */
 export type RenderHookScene = { hook: RenderHook; renderHooks: RenderHookComponent[] };
 
@@ -116,14 +124,16 @@ export type NotificationScene = { toasts: Notification[] };
 
 /**
  * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
- * corpus renders forms, infolists, lists and widgets, and the element cases those, a render hook's components and a
- * custom page. The docs' previews render those, an action's modal, a resource's whole page and a notification's toast.
+ * corpus renders forms, infolists, lists, widgets and dashboards, and the element cases those, a render hook's
+ * components and a custom page. The docs' previews render those, an action's modal, a resource's whole page and a
+ * notification's toast.
  */
 export type Scene =
     | FormScene
     | InfolistScene
     | ListScene
     | WidgetsScene
+    | DashboardScene
     | RenderHookScene
     | CustomPageScene
     | ActionScene

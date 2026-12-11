@@ -129,7 +129,7 @@ pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
-pub use self::widgets::WidgetData;
+pub use self::widgets::{WidgetData, dashboard_schema};
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
 /// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,

@@ -19,7 +19,7 @@ Frontend conformance checks that a renderer draws the contract and hosts extensi
 
 A renderer's binding implements the `Mount` type that the package exports. It takes `(scene, container)` and returns an unmount function, or a promise of one, so cleanup may be asynchronous.
 
-Scenes cover forms, infolists, lists, widgets, render hooks, custom pages, actions, resource pages and notifications. Each supplies the schema and its data; the binding renders them with the renderer's own components and contexts.
+Scenes cover forms, infolists, lists, widgets, whole dashboards, render hooks, custom pages, actions, resource pages and notifications. Each supplies the schema and its data; the binding renders them with the renderer's own components and contexts. A dashboard's scene is the dashboard's page at its URL with no filter applied: its title, its filters above the widgets or behind the header's button, and its widgets in its columns, with each widget's data under its name.
 
 Don't reimplement a control's behavior in the binding. The suites click and read the same DOM a user receives.
 
@@ -38,7 +38,7 @@ The dependency key above is React's. Another renderer passes the declared versio
 
 | Suite | Checks |
 |---|---|
-| `runCorpus` | Every bundled schema version, built-ins and their states, the roles and labels each case expects, container layout, interactions, the [CSS hooks](css-hooks.md) each case's kind carries, console errors and axe violations |
+| `runCorpus` | Every bundled schema version: built-ins and their states, the dashboards' pages, the roles and labels each case expects, container layout, interactions, the [CSS hooks](css-hooks.md) each case's kind carries, console errors and axe violations |
 | `runElements` | Every kind of element, properties set before connection, labels, field changes and blur, widget and hook data, a page's layout events and its header actions |
 
 In this repository, run the React renderer's suites from the root:

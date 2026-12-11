@@ -39,6 +39,7 @@ import AppLayout from '@/layouts/app-layout';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import DashboardPage from '@/pages/Dashboard';
 import Create from '@/pages/Resources/Create';
 import Edit from '@/pages/Resources/Edit';
 import Index from '@/pages/Resources/Index';
@@ -56,9 +57,10 @@ export type ScenePage = { url: string; props: Record<string, unknown> };
 
 /**
  * The page of the panel at `/admin`, in `en`, with Halogen's `en` catalog, and what `scene` adds to its props: a
- * dashboard's widget data, a list's saved views and a relation manager's records, a form's AI access, the render hook's
- * components, the custom page's URL, or a resource page's own props. An action's modal and a resource's whole page show
- * without the panel's navigation and top bar, which the scene doesn't hold.
+ * dashboard's widget data, a list's saved views and a relation manager's records, a form's AI access, the render
+ * hook's components, the custom page's URL, a resource page's own props, or a dashboard's page at its URL with no
+ * filter applied. An action's modal, a resource's whole page and a dashboard's page show without the panel's
+ * navigation and top bar, which the scene doesn't hold.
  */
 export function scenePage(scene: Scene): ScenePage {
     const panel = {
@@ -73,7 +75,7 @@ export function scenePage(scene: Scene): ScenePage {
     };
     const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null }, translations } };
     if ('form' in scene && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
-    if ('actions' in scene || 'resourcePage' in scene) {
+    if ('actions' in scene || 'resourcePage' in scene || 'dashboard' in scene) {
         page.props.panel = { ...panel, withoutNavigation: true, withoutTopbar: true, sidebar: { collapsible: 'none' } };
     }
     if ('resourcePage' in scene) {
@@ -83,7 +85,11 @@ export function scenePage(scene: Scene): ScenePage {
         page.props.savedViews = scene.props?.savedViews ?? null;
         if (scene.resource.table.headerActions.length > 0) page.props[managerProp('posts')] = listProps(scene).manager;
     }
-    if ('widgets' in scene) {
+    if ('dashboard' in scene) {
+        page.url = scene.dashboard.url;
+        Object.assign(page.props, { dashboard: scene.dashboard, filters: {}, filterErrors: {}, optionLabels: null });
+    }
+    if ('data' in scene) {
         for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
     }
     if ('renderHooks' in scene) page.props.panel = { ...panel, renderHooks: scene.renderHooks };
@@ -108,6 +114,7 @@ export function SceneView({ scene }: { scene: Scene }) {
     }
     if ('resource' in scene) return <ListPage scene={scene} />;
     if ('widgets' in scene) return <Widgets widgets={scene.widgets} />;
+    if ('dashboard' in scene) return <DashboardView />;
     if ('renderHooks' in scene) return <RenderHook hook={scene.hook} />;
     return <CustomPage scene={scene} />;
 }
@@ -350,6 +357,16 @@ function ResourcePage({ scene }: { scene: ResourcePageScene }) {
     return (
         <AppLayout {...Page.layout(props as never)}>
             <Page {...props} />
+        </AppLayout>
+    );
+}
+
+/** A dashboard's page in the panel's layout, which takes its title and header from the page's own `layout`. */
+function DashboardView() {
+    const props = usePage().props as unknown as Parameters<typeof DashboardPage.layout>[0];
+    return (
+        <AppLayout {...DashboardPage.layout(props)}>
+            <DashboardPage {...props} />
         </AppLayout>
     );
 }

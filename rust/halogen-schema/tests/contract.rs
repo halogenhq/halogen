@@ -13,7 +13,9 @@ use halogen_schema::props::{
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
     ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
 };
-use halogen_schema::{BuiltinColumn, BuiltinComponent, Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
+use halogen_schema::{
+    BuiltinColumn, BuiltinComponent, Dashboard, Form, Infolist, Operation, OptionForm, Panel, Resource, Widget,
+};
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -172,8 +174,13 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
                         failures.push(format!("{name}: {part} {error}"));
                     }
                 };
-            let parts: [(&str, &str, Read); 5] = [
+            let parts: [(&str, &str, Read); 6] = [
                 ("form", "schema.schema.json#/$defs/Form", round_trip::<Form>),
+                (
+                    "dashboard",
+                    "schema.schema.json#/$defs/Dashboard",
+                    round_trip::<Dashboard>,
+                ),
                 ("infolist", "schema.schema.json#/$defs/Infolist", round_trip::<Infolist>),
                 ("resource", "schema.schema.json#/$defs/Resource", round_trip::<Resource>),
                 (

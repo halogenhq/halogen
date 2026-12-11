@@ -35,11 +35,12 @@ function validate(ref: string, value: unknown): string[] {
 }
 
 /**
- * What each part of a corpus case is on the wire: the form, infolist, resource and widgets that a page's schema
- * carries, the record and records it shows, and the page's props beside them, each a prop of the resource pages.
+ * What each part of a corpus case is on the wire: the form, infolist, resource, dashboard and widgets that a page's
+ * schema carries, the record and records it shows, and the page's props beside them, each a prop of the resource pages.
  */
 const parts: Record<string, string> = {
     form: 'schema.schema.json#/$defs/Form',
+    dashboard: 'schema.schema.json#/$defs/Dashboard',
     infolist: 'schema.schema.json#/$defs/Infolist',
     resource: 'schema.schema.json#/$defs/Resource',
     operation: 'schema.schema.json#/$defs/Operation',

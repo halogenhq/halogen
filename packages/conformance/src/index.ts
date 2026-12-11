@@ -13,6 +13,7 @@ export type { Message, Query, RoleQuery } from './harness';
 export type {
     ActionScene,
     CustomPageScene,
+    DashboardScene,
     FormScene,
     InfolistScene,
     ListScene,

@@ -137,8 +137,9 @@ export function missingHooks(scene: Scene, root: ParentNode): string[] {
             want(`[data-halogen-tabs] [data-halogen-tab][${STATE}=active]`);
         }
     }
-    if ('widgets' in scene) {
-        for (const widget of scene.widgets) {
+    const widgets = 'widgets' in scene ? scene.widgets : 'dashboard' in scene ? scene.dashboard.widgets : [];
+    if ('data' in scene) {
+        for (const widget of widgets) {
             // A widget's name is a wire ID of the naming rule, kebab-case, which needs no escaping in a selector.
             const frame = `[data-halogen-widget="${widget.name}"]`;
             want(frame);
