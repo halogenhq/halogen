@@ -11,17 +11,17 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the doctor after migrations to decide whether a release can accept traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, and the plugins that each panel runs. [Declaration checks](../concepts/type-safety.md) must pass before database inspection, since the application boots first.
+Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins that each panel runs. The application boots first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
 
 ## Run the doctor
 
-The command inspects each registered resource on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's ability-to-policy mapping and findings, and a total at the end. Read the ability table even without findings: viewing a record uses update access when a resource has no View page.
+The command inspects each registered resource on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy methods they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource has no View page.
 
 ```shell
 laravel halogen:doctor
 ```
 
-An application with several panels gets a report per panel, each headed with the panel's ID.
+An application with several panels gets a report for each panel, headed with the panel's ID.
 
 ## List the panel's plugins
 
@@ -60,7 +60,7 @@ The document holds `panels`, an array with an object for each panel, and `proble
 
 ### A relation's key with no index
 
-Index the relation key with its columns at the index's start. Relation managers, filters, counts and cascades look it up.
+Index the relation's key with its columns at the start of the index. Relation managers, filters, counts and cascades look it up.
 
 ```text
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
@@ -82,7 +82,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
 ### A sort with no index
 
-Index sortable and default-sort columns. Tenant and parent equality columns precede the sort column; either order of both equality columns is accepted.
+Index the sortable columns and the default sort's columns. The tenant's and the parent's equality columns come before the sort's column, in either order.
 
 ```text
 `orders.total` sorts the list with no index, so each sort reads the whole table.
@@ -90,7 +90,7 @@ Index sortable and default-sort columns. Tenant and parent equality columns prec
 
 ### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
 
-Back uniqueness with a unique index on the field alone, or on the tenant and the field for column ownership. Validation can't serialize simultaneous saves. Review custom `unique_where` constraints yourself; the doctor skips them.
+Back a uniqueness rule with a unique index on the field alone, or on the tenant and the field for a tenant's column. Validation can't serialize two saves at once. The doctor skips a custom `unique_where`, which you review yourself.
 
 ```text
 `products.sku` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check.
@@ -110,7 +110,7 @@ Match the model's `Option` and the migration's nullability. The doctor compares 
 
 ### A missing table or column
 
-Run migrations on the model's actual connection, then check the model's and the migration's names for disagreement.
+Run the migrations on the model's connection, then check that the model's names and the migration's agree.
 
 ```text
 The table `orders` doesn't exist: run its migration.
@@ -122,7 +122,7 @@ The table `orders` doesn't exist: run its migration.
 
 ### A large table searched or counted on every page
 
-At 100,000 rows, review indexed search and count-free pagination. These are prompts: the doctor doesn't verify search indexes or account for every search mode and count cap.
+From 100,000 rows, review the search's index and pagination without a count. These are prompts: the doctor doesn't verify search indexes, and doesn't account for every search mode and count limit.
 
 ```text
 `customers.name` is searched in 250000 rows, each of which a search reads: give it a trigram or full-text index.
@@ -134,32 +134,47 @@ At 100,000 rows, review indexed search and count-free pagination. These are prom
 
 ### Whole records sent to the pages
 
-Keep projection unless every serialized model column is safe for the page. Hidden schema fields don't remove attributes from a whole-record response.
+Keep the projection unless every column that the model serializes is safe for the page. A field that the schema hides stays among the attributes of a whole record.
 
 ```text
 `without_projection` sends the pages whole records, every column a user may not see included.
 ```
 
+### The imports' tables
+
+An import writes through the workflow tables and records each written row in the `imported_rows` table. When a resource imports, the doctor looks for `imported_rows` on the connection of each importing resource's model, once for each connection, and, when the default workflow store keeps its runs in the database, for each of that store's tables on its connection. A memory store or a store of another driver adds no finding. `halogen:install --imports` writes the missing migrations; then run `migrate`.
+
+```text
+The database has no imported_rows table, which the `subscribers` import records its written rows in: run `halogen:install --imports` and migrate.
+```
+
+```text
+The database has no `workflow_runs` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.
+```
+
+[Run workers, scheduling and pruning](workers.md#give-imports-their-tables) shows both migrations.
+
 ### The panel's own findings
 
-Repair the reported configuration or missing feature table, then inspect again with production settings. Storage inspection errors also count as findings.
+Fix the setting or create the missing table, then inspect again with the production settings. An error while inspecting the storage counts as a finding too.
 
 | Finding | Action |
 |---|---|
 | `any_user` outside `local` and `testing` | [Decide who may use a panel](../users-and-access/panel-access.md) through a policy method. |
-| A `sync` default queue outside development | [Run a queue worker](workers.md#run-a-queue-worker) and select its connection. |
-| The panel's files disk can't be written to | Check credentials and write and delete permissions as described in [Store uploads and files](files.md). |
+| A `sync` default queue outside development | [Run a queue worker](workers.md#run-a-queue-worker) and choose its connection. |
+| The panel's files disk can't be written to | Check the credentials and the write and delete permissions, as [Store uploads and files](files.md) describes. |
 | `without_history_encryption` | Remove the opt-out and serve the panel over HTTPS. |
 | `allow_public_files_disk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |
 | Missing notifications table | Run the [database notifications](../notifications/database.md) migration. |
-| Missing personal access tokens table | Run the token store's migration for enabled AI access. |
-| Missing saved views table | Run the migration for [saved views](../tables/saved-views.md). |
+| Missing personal access tokens table | Run the token store's migration for the AI access. |
+| Missing saved views table | Run the migration of the [saved views](../tables/saved-views.md). |
 | Missing activity log table | Run the [activity log](../resources/activity-log.md) migration. |
 | Missing discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
+| Missing `imported_rows` or workflow table | Run `halogen:install --imports`, then `migrate`, for the [imports](../resources/imports.md). |
 
 ## Stop a deploy on a problem
 
-Ordinary mode returns zero despite findings; strict mode returns one when findings exist. Resource inspection errors can fail either mode. Run strict inspection with the production environment before routing traffic.
+Without `--strict` the command exits zero whatever it finds; with it, it exits one when it finds a problem. An error while inspecting a resource fails either. Run the strict inspection with the production environment before the release takes traffic.
 
 ```shell
 ./halogen-shop halogen:doctor --strict
@@ -167,9 +182,9 @@ Ordinary mode returns zero despite findings; strict mode returns one when findin
 
 ## Probe a release before it takes traffic
 
-Enable `readiness_route()` for an unauthenticated probe. It returns `204` without findings and `503` with findings, without disclosing details. Inspection errors propagate. While `halogen:down` holds the application in [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the command's `Retry-After` before it inspects anything, so a release waits for `halogen:up`.
+`readiness_route()` adds a probe that needs no sign-in. It answers `204` without findings and `503` with findings, without saying which. An error while inspecting propagates. While `halogen:down` holds the application in [maintenance](deployment.md#hold-the-panels-in-maintenance), it answers `503` with the command's `Retry-After` before it inspects anything, so a release waits for `halogen:up`.
 
-The probe inspects tables, counts rows and writes and deletes a test file. It allows six requests per minute per address. Use it during release admission and keep frequent liveness checks on `/up`.
+The probe inspects the tables, counts rows, and writes and deletes a test file. It takes six requests a minute from each address. Use it to admit a release, and keep frequent liveness checks on `/up`.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -189,11 +204,12 @@ pub fn panel() -> Panel<User> {
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare database column types, verify full-text or trigram indexes, or inspect unregistered model tables. It lists the plugins without judging them: a plugin built for another schema version, or with a config section that the application doesn't set, stops the boot before the doctor runs. It also can't prove proxy trust, HTTPS, debug settings, worker operation or scheduling. Use the [production checklist](checklist.md) for infrastructure checks.
+The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. A relation manager's import records its rows on its related model's connection, which the doctor checks only through a resource of that model that imports too. It lists the plugins without judging them: a plugin built for another schema version, or with a config section that the application doesn't set, stops the boot before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Install and configure a plugin](../plugins/install.md)
+- How-to: [Run workers, scheduling and pruning](workers.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)
