@@ -54,9 +54,9 @@ impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
     }
 }
 
-/// Columns of the model `M`, which [`Table::searchable`](crate::table::Table::searchable) and
-/// `halogen::testing`'s `assert_has_form_errors` take: a tuple of up to 32 columns, or an array or
-/// `Vec` of one column type.
+/// Columns of the model `M`, which `halogen::testing`'s `assert_has_form_errors` and a field's
+/// `derive_from_template` take: a tuple of up to 32 columns, or an array or `Vec` of one column
+/// type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of columns of `{M}`",
     label = "expected a tuple, array or `Vec` of `{M}`'s columns",

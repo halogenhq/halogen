@@ -440,6 +440,13 @@ pub trait ResourceReads<U>: Send + Sync {
         values: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// The related records that the table's relationship filter of the relation `relation` offers,
+    /// at most [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them, as the filter narrows and
+    /// labels them. None by default, when the filter offers the related records by their title.
+    fn relationship_filter_options(&self, _relation: &str) -> Option<RecordOptions> {
+        None
+    }
+
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
     /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a
@@ -861,8 +868,24 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
-    /// resource's `global_search_result_url` gives another.
+    /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
+    /// records are found under their parent records, through [`search_nested`](Self::search_nested).
     fn search<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>>;
+
+    /// The records that `search` finds for `user` as [`search`](Self::search) finds them, for a
+    /// nested resource whose parent records are those of `parent`, the panel's resource of its
+    /// parent model: those under a parent record of `parent`'s query scope that its policy lets
+    /// `user` `view`, each linked under its parent record. None by default, as for a resource that
+    /// isn't nested.
+    fn search_nested<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        parent: &'a dyn Resource<U>,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        let _ = (user, search, parent);
+        Box::pin(async { Ok(None) })
+    }
 }
 
 /// Whose a resource's records are in a panel with tenants.

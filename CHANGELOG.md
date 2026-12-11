@@ -17,6 +17,7 @@ The [upgrade guide](docs/rust/upgrade/0-3.md) walks through its breaking changes
 - **The JSON of the panel's endpoints in tests:** `halogen::testing::AssertsHalogenJson` reads a relationship select's options (`assert_options`), its option form (`assert_option_form`), an upload's token (`assert_upload_token`) and the `422` of a JSON request (`assert_halogen_invalid`), each checked against the contract with `contract-checks`, and `TestPanel` sends an upload (`upload`, `edit_upload`) and an undo (`undo`, `forget_undo`).
 - **A custom component's props against its schema in tests:** with `contract-checks`, `halogen::testing::assert_custom_props(&panel, component, schema)` validates the props that the panel gives each custom field, column or entry and each render hook's set-once props named `component` against the component's `.schema.json`, so a prop renamed in Rust while its schema keeps the old name fails a test.
 - **The installer offers to star Halogen:** in an interactive terminal, `halogen:install` asks whether to star `halogenhq/halogen` on GitHub through the GitHub CLI, when `gh` is signed in and the repository isn't starred yet. A No is remembered in `~/.halogen/declined-stars`. Each `gh` call stops after five seconds, and nothing in it fails the installation.
+- **Nested records in the global search:** a nested resource takes `globally_searchable_attributes`. Its search finds the records under the parent records of the parent's resource scope whose parent the parent's policy lets the user view, links each result under its parent, and loads the parent for the result's details, through `ResourceGlobalSearch::search_nested`.
 
 ### Changed
 
@@ -52,6 +53,7 @@ The [upgrade guide](docs/rust/upgrade/0-3.md) walks through its breaking changes
 
 ### Fixed
 
+- **Full-text search:** a list that searches in `SearchMode::FullText` and withholds a column of its index from a user through `visible_for` answered `500` on MySQL and MariaDB, which have no index over the columns left to that user. Their search, and their global search, match those columns as `Contains` does, in the table's default sort.
 - **The schema types:** a field's `default`, a text column's `default` and the passkey options of the multi-factor challenge and the confirm page read `null` as a value of their own and write it back, where `halogen-schema` dropped a `null` it read.
 - **Releases:** the release workflow packs `@halogenhq/react` with its library build, where it built only the panel's bundle, which the package leaves out.
 - **Forms:** a field heading too narrow for its label and its hint, as an inline label's column can be, wraps the hint under the label, where the hint ran over the control beside it.

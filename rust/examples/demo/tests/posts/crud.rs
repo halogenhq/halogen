@@ -621,7 +621,12 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .author()
         .create()
         .await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let bob = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let anns = Post::factory()
         .for_(Post::user, &ann)
         .count(2)
@@ -639,7 +644,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .tenant(&forge)
         .filter_relationship(Post::user, bob.id)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as_staff(&bob)
+        .acting_as_staff(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await

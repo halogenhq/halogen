@@ -26,7 +26,7 @@
 //! `query` scope, split into terms and matched in the table's search mode. A full-text table's index
 //! covers the table's searchable text columns, which MySQL and MariaDB read only whole, so the search
 //! reads it when its text columns are those, and otherwise matches each term as
-//! [`SearchMode::Contains`] does. A column that the table shows only to some users is searched only for them, so that which records match never tells a
+//! [`SearchMode::Contains`](crate::table::SearchMode::Contains) does. A column that the table shows only to some users is searched only for them, so that which records match never tells a
 //! value that the user may not see. Each record found is a result only when the policy lets the user
 //! `view` or `update` it, and it carries its title, the details the resource returns, its URL and its
 //! URL actions, never the record itself. The results of a resource come as a group under its
@@ -59,7 +59,7 @@ use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema;
-use crate::table::{SearchMode, Table};
+use crate::table::Table;
 use crate::url::is_safe_url;
 
 /// How many records a resource's global search returns, unless `global_search_results_limit` sets
@@ -281,34 +281,27 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     }
 
     /// The columns of `table`'s full-text index that the search matches its terms in, for a user who
-    /// sees `table`: the table's searchable text columns, in the table's order, when the search's own
-    /// text columns of the model are those same columns. `is_text` tells a text column of the model,
-    /// and a column [`without_search_folding`](crate::table::TextColumn::without_search_folding) is
-    /// no column of the index.
+    /// sees `table`: those of [`Table::full_text_columns`], in the table's order, when the search's
+    /// own text columns of the model are those same columns. `is_text` tells a text column of the
+    /// model, and a column [`without_search_folding`](crate::table::TextColumn::without_search_folding)
+    /// is no column of the index.
     ///
-    /// None when the table doesn't search in [`SearchMode::FullText`], or when the search's text
-    /// columns are others, whose terms then match as [`SearchMode::Contains`] does: an index covers
+    /// None when the table's list can't read the index for the user, or when the search's text
+    /// columns are others, whose terms then match as
+    /// [`SearchMode::Contains`](crate::table::SearchMode::Contains) does: an index covers
     /// one list of columns, which MySQL and MariaDB match only whole.
     pub fn full_text_columns(&self, table: &Table<M>, is_text: impl Fn(&str) -> bool) -> Option<Vec<&'static str>> {
-        if table.search_mode != SearchMode::FullText {
-            return None;
-        }
-        let is_indexed = |name: &str| is_text(name) && table.is_search_folded(name);
-        let index: Vec<&'static str> = table
-            .searchable_columns()
-            .into_iter()
-            .filter(|name| is_indexed(name))
-            .collect();
+        let index = table.full_text_columns()?;
         let texts: Vec<&'static str> = self
             .columns_for(table)
             .iter()
-            .filter(|column| column.relation.is_none() && is_indexed(column.name))
+            .filter(|column| column.relation.is_none() && is_text(column.name) && table.is_search_folded(column.name))
             .map(GlobalSearchColumn::name)
             .collect();
         let is_index = !index.is_empty()
             && texts.iter().all(|name| index.contains(name))
             && index.iter().all(|name| texts.contains(name));
-        is_index.then_some(index)
+        is_index.then(|| index.to_vec())
     }
 
     /// The URL `actions` of the results that `user` may see, by each one's
@@ -385,7 +378,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
 mod tests {
     use super::*;
     use crate::model_column::fixtures::{Post, User};
-    use crate::table::TextColumn;
+    use crate::table::{SearchMode, TextColumn};
 
     fn search() -> GlobalSearch<Post> {
         GlobalSearch::new([
@@ -446,10 +439,12 @@ mod tests {
         let id = GlobalSearchColumn::new(Post::ID);
         let author = GlobalSearchColumn::relationship(Post::user, "user", User::NAME);
         let table = |body: TextColumn<Post, Option<String>>, mode| {
-            Table::<Post>::new()
+            let mut table = Table::<Post>::new()
                 .columns((TextColumn::new(Post::TITLE).searchable(), body))
                 .searchable((Post::ID,))
-                .search_mode(mode)
+                .search_mode(mode);
+            crate::macro_support::index_full_text(&mut table, is_text);
+            table
         };
         let full_text = || table(TextColumn::new(Post::BODY).searchable(), SearchMode::FullText);
         let index = |columns: &[GlobalSearchColumn], table: &Table<Post>| {
@@ -477,13 +472,16 @@ mod tests {
             SearchMode::FullText,
         );
         assert_eq!(index(&[title, body], &exact), Some(vec!["title"]));
-        // A column withheld from the user leaves the index that the list reads for them, and the search.
+        // A column of the index withheld from the user leaves them a search over fewer columns than
+        // the index covers, which matches as `Contains` does, as their list's does.
         let withheld = table(
             TextColumn::new(Post::BODY).searchable().visible_for(view_body),
             SearchMode::FullText,
         );
         let guest = ready(withheld.for_user(Some(&Viewer { is_editor: false }))).unwrap();
-        assert_eq!(index(&[title, body], &guest), Some(vec!["title"]));
+        assert_eq!(index(&[title, body], &guest), None);
+        let editor = ready(withheld.for_user(Some(&Viewer { is_editor: true }))).unwrap();
+        assert_eq!(index(&[title, body], &editor), Some(vec!["title", "body"]));
     }
 
     #[test]

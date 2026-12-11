@@ -735,9 +735,22 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
 #[laravel::test]
 async fn the_author_filter_constrains_through_the_relation(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
-    let cat = User::factory().has(User::publications, &forge).create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let ann = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let bob = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let cat = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
     let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
     let bobs = create!(Post::factory() { user: &bob }).recycle(&forge).await?;
     let cats = create!(Post::factory() { user: &cat }).recycle(&forge).await?;
@@ -751,7 +764,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", bob.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&ann)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.assert_can_see_table_records([anns.id, bobs.id])
@@ -772,7 +785,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", cat.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&ann)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([cats.id])
@@ -781,10 +794,66 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
         .tenant(&forge)
         .filter(Post::user_id, ann.id)
         .index::<PostResource>()
-        .acting_as_staff(&ann)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, cats.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_author_filter_offers_the_writers_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Minh Editor", email: "minh@example.test" })
+            .await?;
+    let ann = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer" }).await?;
+    let bao = create!(User::factory().has(User::publications, &forge).contributor() { name: "Bao Le" }).await?;
+    let edited = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
+    let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
+
+    // Only writers sign posts, and the freelancers among them are marked.
+    let author = filter(&index(&app, &editor).await, "user").clone();
+    assert_eq!(
+        author["options"],
+        json!({ ann.id.to_string(): "Ann Writer", bao.id.to_string(): "Bao Le (freelance)" })
+    );
+    let found = app
+        .halogen()
+        .tenant(&forge)
+        .search("e")
+        .filter_options::<PostResource>("user")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        found,
+        json!([
+            { "value": ann.id.to_string(), "label": "Ann Writer" },
+            { "value": bao.id.to_string(), "label": "Bao Le (freelance)" },
+        ])
+    );
+
+    // An editor's key is none of the filter's, and keeps no post.
+    app.halogen()
+        .tenant(&forge)
+        .filter_relationship(Post::user, editor.id)
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .assert_can_not_see_table_records([edited.id, anns.id])
+        .assert_count_table_records(0);
+    app.halogen()
+        .tenant(&forge)
+        .filter_relationship(Post::user, ann.id)
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([anns.id])
+        .assert_can_not_see_table_records([edited.id]);
     Ok(())
 }
 
@@ -846,16 +915,25 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
 }
 
 #[laravel::test]
-async fn the_author_filter_of_a_large_masthead_searches_the_staff(app: Application) -> laravel::Result<()> {
+async fn the_author_filter_of_a_large_masthead_searches_the_writers(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
+    User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert!(author.get("searchable").is_none(), "a small masthead is listed whole");
     assert_eq!(author["options"].as_object().map(|options| options.len()), Some(1));
 
     // Past the options a page carries, the filter shows the first ones and searches the rest.
     for _ in 0..OPTIONS_LIMIT {
-        User::factory().has(User::publications, &forge).create().await?;
+        User::factory()
+            .has(User::publications, &forge)
+            .author()
+            .create()
+            .await?;
     }
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert_eq!(author["searchable"], json!(true));
@@ -1146,7 +1224,10 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
     let page = grouped("1").await.assert_halogen();
     page.equals(
         "resource.table.groups",
-        json!([{ "name": "stage", "label": "Stage", "collapsible": true }]),
+        json!([
+            { "name": "stage", "label": "Stage", "collapsible": true },
+            { "name": "category__name", "label": "Section", "collapsible": true },
+        ]),
     )
     .equals("query.group", json!({ "name": "stage", "descending": false }))
     .equals(
@@ -1194,6 +1275,57 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
         stages.is_sorted_by(|a, b| a >= b),
         "each stage's posts together: {stages:?}"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_desk_groups_the_posts_by_section_with_the_unfiled_ones_last(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
+    let opinion = Category::create()
+        .publication_id(forge.id)
+        .name("Opinion")
+        .slug("opinion")
+        .await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (title, category) in [
+        ("Argued", Some(opinion.id)),
+        ("Unfiled", None),
+        ("Filed", Some(news.id)),
+        ("Breaking", Some(news.id)),
+    ] {
+        create!(Post::factory() { user: &editor, title: title, category_id: category })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .query([("group", "category__name"), ("sort", "title")])
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    // The sections in the order of their names, each keyed by its record, and the unfiled posts last.
+    page.equals("query.group", json!({ "name": "category__name", "descending": false }))
+        .equals(
+            "groups",
+            json!([
+                { "key": news.id.to_string(), "title": "News", "start": 0, "count": 2 },
+                { "key": opinion.id.to_string(), "title": "Opinion", "start": 2, "count": 1 },
+                { "key": null, "title": null, "start": 3, "count": 1 },
+            ]),
+        );
+    assert_eq!(titles(&page), ["Breaking", "Filed", "Argued", "Unfiled"]);
     Ok(())
 }
 

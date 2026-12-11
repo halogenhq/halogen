@@ -53,7 +53,7 @@ pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use query::LazyStates;
-pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
+pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary};
@@ -93,6 +93,7 @@ pub(crate) use self::to_schema::action_problems;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::tuples;
 use crate::i18n::Label;
+use crate::resource::RecordOptions;
 use crate::schema;
 use crate::schema::{Color, ColumnLayout, Icon};
 use pagination::Pagination;
@@ -179,6 +180,12 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
     /// constraints, so that its rules can't probe their values.
     fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        None
+    }
+
+    /// The related records that a relationship filter offers, and how it labels them. None by
+    /// default.
+    fn record_options(&self) -> Option<&RecordOptions> {
         None
     }
 }
@@ -280,6 +287,8 @@ pub struct Table<M> {
     relation_keys: Vec<RelationKey>,
     /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
+    /// The text columns that a full-text index covers, which `#[halogen::resource]` reads at boot.
+    full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
     search_method: Option<&'static str>,
     pub(crate) search_mode: SearchMode,
@@ -420,6 +429,7 @@ impl<M: 'static> Table<M> {
             visibility_checked: false,
             relation_keys: Vec::new(),
             searched_columns: Vec::new(),
+            full_text_index: Vec::new(),
             split_search_terms: true,
             search_method: None,
             search_mode: SearchMode::Contains,
@@ -477,6 +487,7 @@ impl<M> Clone for Table<M> {
             visibility_checked: self.visibility_checked,
             relation_keys: self.relation_keys.clone(),
             searched_columns: self.searched_columns.clone(),
+            full_text_index: self.full_text_index.clone(),
             split_search_terms: self.split_search_terms,
             search_method: self.search_method,
             search_mode: self.search_mode,

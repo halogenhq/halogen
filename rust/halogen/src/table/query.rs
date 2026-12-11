@@ -14,7 +14,7 @@ use super::sort::{DefaultLevel, SortTarget};
 use super::tab::Tab;
 use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TAB, Table, TableColumn, TableFilter};
 use crate::form::OPTIONS_LIMIT;
-use crate::resource::TableQuery;
+use crate::resource::{RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
 
@@ -274,12 +274,14 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
-    /// The groups of a page's records, whose values of `query`'s group's column are `values`, in
-    /// order, or none when `query` groups no records.
+    /// The groups of a page's records, whose values are `values`, in order, or none when `query`
+    /// groups no records: each record's value of the group's column and the value that titles its
+    /// group, which for a group by a related record is the related record's column and the value of
+    /// its foreign key the other.
     pub fn record_groups(
         &self,
         query: &TableQuery,
-        values: impl IntoIterator<Item = Value>,
+        values: impl IntoIterator<Item = (Value, Value)>,
     ) -> Option<Vec<schema::props::RecordGroup>> {
         self.query_group(query).map(|(group, _)| group.record_groups(values))
     }
@@ -511,6 +513,48 @@ impl<M: 'static> Table<M> {
                 }
             }
         }
+    }
+
+    /// The related records that the relationship filter of the relation `relation` offers, at most
+    /// `limit` of them, as its [`query_with`](super::SelectFilter::query_with) narrows them and its
+    /// [`option_label_with`](super::SelectFilter::option_label_with) labels them. None when no shown
+    /// filter is one.
+    pub fn relationship_options(&self, relation: &str, limit: u64) -> Option<RecordOptions> {
+        let mut options = self.relationship_filter(relation)?.clone();
+        options.set_limit(limit);
+        Some(options)
+    }
+
+    /// Whether the relationship filter of the relation `relation` narrows the related records that
+    /// it offers, so that the list keeps the records related to those alone.
+    pub fn narrows_relationship(&self, relation: &str) -> bool {
+        self.relationship_filter(relation)
+            .is_some_and(RecordOptions::modifies_query)
+    }
+
+    /// `query`, a query of the related model of the relation `relation`, as its relationship
+    /// filter's [`query_with`](super::SelectFilter::query_with) narrows it for `user`.
+    ///
+    /// # Errors
+    ///
+    /// A `500` when the filter's `query_with` takes another query or user type.
+    pub fn relationship_query<Q, U>(&self, relation: &str, query: Q, user: &U) -> laravel::Result<Q>
+    where
+        Q: Send + 'static,
+        U: Send + Sync + 'static,
+    {
+        match self.relationship_filter(relation) {
+            Some(options) => options.modify_query(query, user),
+            None => Ok(query),
+        }
+    }
+
+    /// The related records that the first shown relationship filter of the relation `relation`
+    /// offers.
+    fn relationship_filter(&self, relation: &str) -> Option<&RecordOptions> {
+        self.shown_filters()
+            .filter(|filter| filter.filter().column() == Some(relation))
+            .find_map(|filter| filter.record_options())
     }
 }
 

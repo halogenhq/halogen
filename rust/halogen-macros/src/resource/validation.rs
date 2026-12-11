@@ -171,7 +171,6 @@ mod tests {
         let author = Relationship {
             key: quote::format_ident!("user_id"),
             related: syn::parse_quote!(User),
-            title: quote::format_ident!("name"),
         };
         let code = validation(Validation {
             user: &syn::parse_quote!(User),

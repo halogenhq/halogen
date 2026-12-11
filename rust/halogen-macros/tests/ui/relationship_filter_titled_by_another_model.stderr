@@ -21,7 +21,7 @@ note: required by a bound in `SelectFilter::<M>::relationship`
   |
   | impl<M> SelectFilter<M> {
 ...
-  |     pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
+  |     pub fn relationship<R, Q, T>(_relation: R, title: T) -> SelectFilter<M, (), <M as HasRelation<R>>::Related>
 ...
   |         T: ModelColumn<<M as HasRelation<R>>::Related>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `SelectFilter::<M>::relationship`

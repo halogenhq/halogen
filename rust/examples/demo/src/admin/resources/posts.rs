@@ -40,7 +40,9 @@ use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
-use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Stage, Tag, User, Visibility};
+use crate::models::{
+    Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Role, Stage, Tag, User, Visibility,
+};
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
 /// sets to fill a newsletter's slot for a quick read or a weekend long read.
@@ -611,10 +613,17 @@ impl PostResource {
                     .true_label("With a cover")
                     .false_label("Without a cover"),
                 SelectFilter::new(Post::stage)
-                    .options(Stage::options())
+                    .enum_options()
                     .multiple()
                     .placeholder("Any stage"),
-                SelectFilter::relationship(Post::user, User::name).label("Author"),
+                // Only writers sign posts, and the desk tells the freelancers from the staff writers.
+                SelectFilter::relationship(Post::user, User::name)
+                    .label("Author")
+                    .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
+                    .option_label_with(|writer: &User| match writer.role {
+                        Role::Contributor => format!("{} (freelance)", writer.name),
+                        _ => writer.name.clone(),
+                    }),
                 SelectFilter::relationship(Post::category, Category::name)
                     .label("Category")
                     .preload()
@@ -663,10 +672,16 @@ impl PostResource {
                     .badge_color(Color::Warning),
                 Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
             ])
-            // The editors' weekly plan: every stage's posts together, in the workflow's order.
-            .groups([halogen::table::Group::new(Post::stage)
-                .labels(Stage::options())
-                .collapsible()])
+            // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
+            // section's, when the desk plans the website's front pages.
+            .groups((
+                halogen::table::Group::new(Post::stage)
+                    .labels(Stage::options())
+                    .collapsible(),
+                halogen::table::Group::relationship(Post::category, Category::name)
+                    .label("Section")
+                    .collapsible(),
+            ))
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
             // Editors combine several of the eight filters at once, in a modal wide enough for them that

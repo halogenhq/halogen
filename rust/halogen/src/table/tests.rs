@@ -397,6 +397,31 @@ fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
 }
 
 #[test]
+fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its_columns() {
+    let mut table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::TITLE).searchable(),
+            TextColumn::new(Post::BODY).searchable().visible_for(view_rating),
+        ))
+        .searchable((Post::ID,))
+        .search_mode(SearchMode::FullText);
+    crate::macro_support::index_full_text(&mut table, |name| name != "id");
+
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(admin.full_text_columns(), Some(&["title", "body"][..]));
+    assert!(admin.orders_by_relevance(Some("rust")));
+    assert_eq!(admin.to_schema().search_mode, SearchMode::FullText);
+
+    // MySQL has no index over the title alone, and a match in the body would tell what it holds.
+    let writer = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    assert_eq!(writer.searchable_columns(), ["title", "id"]);
+    assert_eq!(writer.full_text_columns(), None);
+    assert!(!writer.orders_by_relevance(Some("rust")));
+    assert_eq!(writer.to_schema().search_mode, SearchMode::Contains);
+    assert_eq!(crate::macro_support::search_mode(&writer), SearchMode::Contains);
+}
+
+#[test]
 fn a_column_shows_only_to_the_users_its_ability_allows() {
     let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
     for table in [
