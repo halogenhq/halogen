@@ -69,7 +69,7 @@ The framework queues `ResetPasswordEmail` to that address. Keep the account's lo
 
 The request form opens at `{panel}/forgot-password`. It gives the same answer for an unknown user, a user whom the panel refuses, a second request soon after the first and a queue failure: **If an account matches, we've emailed it a link to reset its password.** A queue failure is reported to the application's error reporting, without telling the browser whether the account exists.
 
-The answer takes as long, too. Each request waits until the panel's timebox has passed since it started, 500 ms unless [`timebox`](login.md#make-every-attempt-take-as-long) sets it, so that looking up a known account and queueing its email takes no longer, seen from the browser, than finding none. A request that takes longer than the timebox answers when it is done and logs a warning.
+The answer takes as long, too. Each request waits until the panel's timebox has passed since it started, 500 ms unless [`timebox`](login.md#make-every-attempt-take-as-long) sets it, so that, seen from the browser, looking up a known account and queueing its email takes as long as finding none. A request that takes longer than the timebox answers when it is done and logs a warning.
 
 The link opens `{panel}/reset-password/{token}`. It lasts 60 minutes and works once. A token that is invalid or expired shows **This link has expired**, with a way to request another. A successful reset changes the password, ends the user's other sessions and returns the user to the login page.
 
