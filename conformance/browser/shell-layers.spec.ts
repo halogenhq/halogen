@@ -107,6 +107,10 @@ test.describe('on a phone', () => {
 
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
         const item = page.getByRole('dialog').getByRole('link', { name: /^Comments/ });
+        // The navigation's badges arrive after the page, in a reload of their own.
+        await expect
+            .poll(() => item.evaluate((link) => !!link.parentElement!.querySelector('[data-sidebar="menu-badge"]')))
+            .toBe(true);
         const [row, count] = await item.evaluate((link) =>
             [link, link.parentElement!.querySelector('[data-sidebar="menu-badge"]')!]
                 .map((element) => element.getBoundingClientRect())
