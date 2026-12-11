@@ -208,7 +208,7 @@
         },
         "SimplePaginator": {
             "title": "SimplePaginator",
-            "description": "Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends.",
+            "description": "Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends. The page that Halogen builds itself, for the activity log, a schema page's table and a resource over a store, has the same shape without the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being relative.",
             "type": "object",
             "properties": {
                 "current_page": {
@@ -217,7 +217,8 @@
                     "maximum": 9007199254740991
                 },
                 "current_page_url": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The paginator's own URL, which a page that Halogen builds leaves out."
                 },
                 "data": {
                     "type": "array",
@@ -227,7 +228,8 @@
                     }
                 },
                 "first_page_url": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The paginator's own URL, which a page that Halogen builds leaves out."
                 },
                 "from": {
                     "type": [
@@ -244,7 +246,8 @@
                     ]
                 },
                 "path": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The paginator's own URL, which a page that Halogen builds leaves out."
                 },
                 "per_page": {
                     "type": "integer",
@@ -268,12 +271,9 @@
             },
             "required": [
                 "current_page",
-                "current_page_url",
                 "data",
-                "first_page_url",
                 "from",
                 "next_page_url",
-                "path",
                 "per_page",
                 "prev_page_url",
                 "to"

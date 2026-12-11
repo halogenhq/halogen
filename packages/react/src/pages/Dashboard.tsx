@@ -88,7 +88,7 @@ function NavigationCards() {
     const { panel } = usePage().props;
     return (
         <div className="tile-grid">
-            {panel.navigation
+            {(panel.navigation ?? [])
                 .flatMap((group) => group.items)
                 .map((item) => (
                     <Link key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>

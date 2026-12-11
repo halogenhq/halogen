@@ -4548,22 +4548,31 @@ export interface PaginatorLink {
     active: boolean;
 }
 /**
- * Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends.
+ * Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends. The page that Halogen builds itself, for the activity log, a schema page's table and a resource over a store, has the same shape without the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being relative.
  *
  * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
  * via the `definition` "SimplePaginator".
  */
 export interface SimplePaginator {
     current_page: number;
-    current_page_url: string;
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    current_page_url?: string;
     /**
      * The page's records.
      */
     data: ResourceRecord[];
-    first_page_url: string;
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    first_page_url?: string;
     from: number | null;
     next_page_url: string | null;
-    path: string;
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    path?: string;
     per_page: number;
     prev_page_url: string | null;
     to: number | null;
@@ -12329,9 +12338,9 @@ export interface Panel {
     hasNavigationBadges?: boolean;
     /**
      * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
-     * path: a panel without a home dashboard has no Dashboard item then.
+     * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.
      */
-    homeUrl?: string;
+    homeUrl?: string | null;
     /**
      * The icons that replace the panel's own, by the place they show in.
      */
@@ -12357,9 +12366,9 @@ export interface Panel {
     maxContentWidth?: Width;
     /**
      * The sidebar: the links to the resources the current user can view, in groups. The browser
-     * keeps it from page to page, so a visit from a page that has it leaves it out.
+     * keeps it from page to page, so a visit from a page that has it leaves it out. A visit from a page of the panel, which keeps it, leaves it out.
      */
-    navigation: NavigationGroup[];
+    navigation?: NavigationGroup[];
     /**
      * Where the toasts show, the bottom end of the page unless set.
      */
@@ -12388,9 +12397,9 @@ export interface Panel {
     subNavigationPosition?: SubNavigationPosition;
     /**
      * The tenant whose records the page shows, in a panel with tenants, which keys what the browser
-     * keeps per user and heads the sidebar's tenant menu.
+     * keeps per user and heads the sidebar's tenant menu. `null`, in a panel with tenants, on a page that shows a guest or a user of none.
      */
-    tenant?: PanelTenant;
+    tenant?: PanelTenant | null;
     /**
      * The IANA name of the time zone that the page shows dates in and its pickers read them in,
      * such as `Asia/Ho_Chi_Minh`, whatever the browser's.
