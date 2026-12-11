@@ -74,6 +74,10 @@
       "phase": "P70"
     },
     {
+      "page": "concepts/schema-and-renderers",
+      "phase": "P70"
+    },
+    {
       "page": "concepts/security",
       "phase": "P70"
     },
@@ -162,6 +166,10 @@
       "phase": "P70"
     },
     {
+      "page": "forms/checkbox",
+      "phase": "P70"
+    },
+    {
       "page": "forms/checkbox-list",
       "phase": "P70"
     },
@@ -218,6 +226,10 @@
       "phase": "P70"
     },
     {
+      "page": "forms/hidden",
+      "phase": "P70"
+    },
+    {
       "page": "forms/index",
       "phase": "P70"
     },
@@ -254,6 +266,10 @@
       "phase": "P70"
     },
     {
+      "page": "forms/select",
+      "phase": "P70"
+    },
+    {
       "page": "forms/slider",
       "phase": "P70"
     },
@@ -266,7 +282,15 @@
       "phase": "P70"
     },
     {
+      "page": "forms/textarea",
+      "phase": "P70"
+    },
+    {
       "page": "forms/time-picker",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/toggle",
       "phase": "P70"
     },
     {
@@ -430,6 +454,10 @@
       "phase": "P70"
     },
     {
+      "page": "notifications/toasts",
+      "phase": "P70"
+    },
+    {
       "page": "pages/custom-pages",
       "phase": "P70"
     },
@@ -454,6 +482,10 @@
       "phase": "P70"
     },
     {
+      "page": "panels/colors",
+      "phase": "P70"
+    },
+    {
       "page": "panels/command-palette",
       "phase": "P70"
     },
@@ -462,11 +494,27 @@
       "phase": "P70"
     },
     {
+      "page": "panels/errors",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/icons",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/index",
+      "phase": "P70"
+    },
+    {
       "page": "panels/languages",
       "phase": "P70"
     },
     {
       "page": "panels/layout",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/middleware",
       "phase": "P70"
     },
     {
@@ -535,6 +583,10 @@
     },
     {
       "page": "reference/boot-configuration",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-errors",
       "phase": "P70"
     },
     {
@@ -999,6 +1051,10 @@
     },
     {
       "page": "users-and-access/index",
+      "phase": "P70"
+    },
+    {
+      "page": "users-and-access/login",
       "phase": "P70"
     },
     {
