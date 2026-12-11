@@ -354,7 +354,13 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			return written{}, err
 		}
 	}
-	values, err := r.startValues(input, operation, stored)
+	var defaults map[int]jsontext.Value
+	if operation == OperationCreate {
+		if defaults, err = r.defaults(req, input); err != nil {
+			return written{}, err
+		}
+	}
+	values, err := r.startValues(input, operation, stored, defaults)
 	if err != nil {
 		return written{}, err
 	}
@@ -384,7 +390,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		}
 		validated = append(validated, field)
 		_, sent := input[column]
-		if !sent && operation == OperationCreate && (field.Default != nil || field.DefaultFunc != nil) {
+		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
 			continue
 		}
@@ -415,15 +421,8 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		return written{}, errPrecognitionValid
 	}
 	for _, i := range defaulted {
-		field := r.inputs[i]
-		value := field.Default
-		if field.DefaultFunc != nil {
-			if value, err = field.DefaultFunc(req); err != nil {
-				return written{}, err
-			}
-		}
-		if err := json.Unmarshal(value, wire.Elem().Field(i).Addr().Interface()); err != nil {
-			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, field.Field.Column, err)
+		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
+			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, r.inputs[i].Field.Column, err)
 		}
 		inputs = append(inputs, i)
 	}
@@ -798,17 +797,42 @@ func keyText(value reflect.Value) string {
 	return fmt.Sprint(value.Interface())
 }
 
+// defaults returns the defaults of a create's fields that input leaves out,
+// by the fields' places in the form: each one's Default, or what its
+// DefaultFunc gives the request.
+func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (map[int]jsontext.Value, error) {
+	defaults := map[int]jsontext.Value{}
+	for i, field := range r.inputs {
+		if _, sent := input[field.Field.Column]; sent {
+			continue
+		}
+		switch {
+		case field.DefaultFunc != nil:
+			value, err := field.DefaultFunc(ctx)
+			if err != nil {
+				return nil, err
+			}
+			defaults[i] = value
+		case field.Default != nil:
+			defaults[i] = field.Default
+		}
+	}
+
+	return defaults, nil
+}
+
 // startValues returns the values that the fields' expressions read: the
 // input, and for each field that it leaves out, the value that the page
-// starts with, its default on create, and stored's, the record's, on edit.
-func (r *Resource[M, U]) startValues(input map[string]any, operation Operation, stored schema.ResourceRecord) (map[string]any, error) {
+// starts with, its default of defaults on create, and stored's, the
+// record's, on edit.
+func (r *Resource[M, U]) startValues(input map[string]any, operation Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
 	values := maps.Clone(input)
-	for _, field := range r.inputs {
+	for i, field := range r.inputs {
 		column := field.Field.Column
 		if _, sent := values[column]; sent {
 			continue
 		}
-		start := field.Default
+		start := defaults[i]
 		if operation != OperationCreate {
 			start = stored[column]
 			if field.Format != nil {

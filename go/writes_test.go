@@ -299,6 +299,21 @@ func TestACreateWritesTheDefaultThatItsFunctionGivesTheRequest(t *testing.T) {
 	}
 }
 
+func TestAComputedDefaultSettlesTheExpressionsThatReadIt(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["published"].DefaultFunc = func(context.Context) (jsontext.Value, error) { return jsontext.Value(`true`), nil }
+		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	})
+
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","published_at":"2026-01-01T09:00:00Z"}`), OperationCreate, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Contains(got, "published_at") {
+		t.Errorf("the create writes %v, without the date that the computed published flag shows", got)
+	}
+}
+
 func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].Wire = reflect.TypeFor[[]string]()
