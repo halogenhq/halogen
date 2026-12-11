@@ -1,0 +1,68 @@
+package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"demo/models"
+)
+
+// ViewAnyMeetups lets every staff member read the meetups: the newsroom
+// writes them up and invites readers to them.
+func ViewAnyMeetups() auth.Ability[models.User] {
+	return allow
+}
+
+// CreateMeetup lets the community team organise a meetup.
+func CreateMeetup() auth.Ability[models.User] {
+	return organises
+}
+
+// UpdateMeetup lets the community team run a meetup's logistics.
+func UpdateMeetup(*models.Meetup) auth.Ability[models.User] {
+	return organises
+}
+
+// DeleteMeetup lets the community team delete a meetup, with its agenda,
+// which asks what removing each slot asks: the editors set the programme,
+// and a confirmed slot is never removed.
+func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		if err := organises(ctx, user); err != nil {
+			return err
+		}
+		agenda := func() *model.Builder[models.AgendaItem] {
+			return model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID)
+		}
+		confirmed, err := agenda().WhereEq("confirmed", true).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if confirmed {
+			return auth.Deny("Its agenda has a confirmed slot, which can't be removed, only rescheduled.")
+		}
+		if user.Role.CanEdit() {
+			return nil
+		}
+		planned, err := agenda().Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if planned {
+			return auth.Deny("The editors set the programme: they clear its agenda first.")
+		}
+
+		return nil
+	}
+}
+
+// organises allows the community team, and denies the rest.
+func organises(_ context.Context, user *models.User) error {
+	if user.Role.CanModerate() {
+		return nil
+	}
+
+	return auth.Deny("The community team organises meetups.")
+}
