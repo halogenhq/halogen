@@ -26,6 +26,8 @@ type Relation struct {
 	ForeignKey string
 	// FieldName is the relationship's field of the model, such as Author.
 	FieldName string
+	// Index is the relationship's field's index path in the model.
+	Index []int
 }
 
 // Relation returns the relationship that ptr, a pointer to a field of the
@@ -50,7 +52,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		if !ok || kind == "count" || strings.Contains(kind, "=") {
 			return Relation{}, fmt.Errorf("%s.%s isn't a relationship: tag it model:\"belongs_to\" or another relationship's kind", p.Model(), field.Name)
 		}
-		relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name}
+		relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}
 		for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
 			relation.Related = relation.Related.Elem()
 		}

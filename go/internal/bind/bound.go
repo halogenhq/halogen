@@ -90,6 +90,38 @@ type Input struct {
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload.
 	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// Wire, when set, is the type that the request's value binds to in
+	// place of the column's, such as the list of tags that a text column
+	// stores joined.
+	Wire reflect.Type
+	// Dehydrate, when set, sets column, the field of the record, from wire,
+	// the request's value bound to Wire.
+	Dehydrate func(wire, column reflect.Value) error
+	// Format, when set, turns the column's value, as the record's JSON
+	// writes it, into the value that the form starts with.
+	Format func(stored jsontext.Value) (jsontext.Value, error)
+	// Link, when set, makes the field write a belongs-to-many relationship's
+	// join rows in place of a column.
+	Link *Link
+}
+
+// Link is a belongs-to-many relationship whose related records a field
+// chooses by their keys, which the request sends as text.
+type Link struct {
+	// Relation is the relationship's name, which the record loads and syncs.
+	Relation string
+	// Keys converts the keys that the request sends to the related model's
+	// key type.
+	Keys func(keys []string) ([]any, error)
+}
+
+// WireType returns the type that the request's value binds to.
+func (i Input) WireType() reflect.Type {
+	if i.Wire != nil {
+		return i.Wire
+	}
+
+	return i.Field.Type
 }
 
 // Writes reports whether the input writes its column on operation.

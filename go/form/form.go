@@ -24,11 +24,12 @@ type Form struct {
 	columns    schema.Responsive[int]
 }
 
-// Component is a part of a form: a field, such as a [TextInput].
+// Component is a part of a form: a field, such as a [TextInput], or a
+// control over several fields, such as a [DateRangePicker].
 type Component interface {
-	// bind resolves the component's field over probe and returns its schema
-	// and the input that it writes.
-	bind(probe *bind.Probe) (schema.Component, bind.Input, error)
+	// bind resolves the component's fields over probe and returns its schema
+	// and the inputs that it writes.
+	bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 }
 
 // New returns a form of components, which lays them out in as many of two
@@ -64,24 +65,26 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	bound := bind.Form{Schema: schema.Form{Columns: f.columns}}
 	var problems []error
 	for i, component := range f.components {
-		component, input, err := component.bind(probe)
+		component, inputs, err := component.bind(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the form's component %d: %w", i+1, err))
 			continue
 		}
-		for _, other := range bound.Inputs {
-			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
-				return input.Writes(operation) && other.Writes(operation)
-			}) {
-				problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
-				break
+		for _, input := range inputs {
+			for _, other := range bound.Inputs {
+				if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
+					return input.Writes(operation) && other.Writes(operation)
+				}) {
+					problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
+					break
+				}
 			}
+			bound.Inputs = append(bound.Inputs, input)
 		}
 		// A field that fills its value on create shows on no page.
-		if input.FillOnCreate == nil {
+		if !slices.ContainsFunc(inputs, func(input bind.Input) bool { return input.FillOnCreate != nil }) {
 			bound.Schema.Components = append(bound.Schema.Components, component)
 		}
-		bound.Inputs = append(bound.Inputs, input)
 	}
 
 	return bound, errors.Join(problems...)

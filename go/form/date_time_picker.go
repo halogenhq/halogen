@@ -1,6 +1,8 @@
 package form
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"time"
@@ -34,6 +36,11 @@ type DateTimePicker struct {
 	minDate        *date.Date
 	maxDate        *date.Date
 	firstDay       *time.Weekday
+	disabledDates  []date.Date
+	focusedDate    *date.Date
+	keepOpen       bool
+	wallTime       bool
+	steps          steps
 }
 
 // NewDateTimePicker returns a picker of the date and time of the column of
@@ -132,6 +139,70 @@ func (d *DateTimePicker) FirstDayOfWeek(day time.Weekday) *DateTimePicker {
 	return d
 }
 
+// DisabledDates refuses days, which the calendar shows but doesn't let the
+// user pick. An instant's date is its date in the picker's time zone.
+func (d *DateTimePicker) DisabledDates(days ...date.Date) *DateTimePicker {
+	d.disabledDates = append(d.disabledDates, days...)
+
+	return d
+}
+
+// DefaultFocusedDate opens the calendar on day while the input is empty,
+// rather than on today.
+func (d *DateTimePicker) DefaultFocusedDate(day date.Date) *DateTimePicker {
+	d.focusedDate = &day
+
+	return d
+}
+
+// WithoutClosingOnDateSelection keeps the calendar open when the user picks
+// a date, as for a time to pick next.
+func (d *DateTimePicker) WithoutClosingOnDateSelection() *DateTimePicker {
+	d.keepOpen = true
+
+	return d
+}
+
+// WithoutTimezone picks a wall time, a date and a time of day that no time
+// zone shifts, such as a party at 19:30 wherever it takes place: the browser
+// sends it as 2026-11-02T19:30:00, and the column holds it as that time in
+// UTC.
+func (d *DateTimePicker) WithoutTimezone() *DateTimePicker {
+	d.wallTime = true
+
+	return d
+}
+
+// HoursStep makes the time's hour a multiple of step, from 1 to 23, on
+// whole minutes, which the panel checks too.
+func (d *DateTimePicker) HoursStep(step int) *DateTimePicker {
+	if err := d.steps.set(&d.steps.hours, "hours", step, 23); err != nil {
+		d.problems = append(d.problems, err)
+	}
+
+	return d
+}
+
+// MinutesStep makes the time's minute a multiple of step, from 1 to 59, on
+// whole minutes, which the panel checks too.
+func (d *DateTimePicker) MinutesStep(step int) *DateTimePicker {
+	if err := d.steps.set(&d.steps.minutes, "minutes", step, 59); err != nil {
+		d.problems = append(d.problems, err)
+	}
+
+	return d
+}
+
+// SecondsStep makes the time's second a multiple of step, from 1 to 59,
+// which the panel checks too, and shows the seconds.
+func (d *DateTimePicker) SecondsStep(step int) *DateTimePicker {
+	if err := d.steps.set(&d.steps.seconds, "seconds", step, 59); err != nil {
+		d.problems = append(d.problems, err)
+	}
+
+	return d
+}
+
 // Default sets the value the create page starts with, a value of the
 // field's column, which a create also writes when the request leaves the
 // field out.
@@ -141,23 +212,50 @@ func (d *DateTimePicker) Default(value any) *DateTimePicker {
 	return d
 }
 
-func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	column, err := probe.Resolve(d.ptr)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	calendar := valueType(column.Type) == reflect.TypeFor[date.Date]()
 	if calendar && d.timezone != "" {
-		return schema.Component{}, bind.Input{}, fmt.Errorf("the %s picker shows a date, which no time zone shifts: drop Timezone", column.Column)
+		return schema.Component{}, nil, fmt.Errorf("the %s picker shows a date, which no time zone shifts: drop Timezone", column.Column)
+	}
+	if d.wallTime && (calendar || d.timezone != "") {
+		return schema.Component{}, nil, fmt.Errorf("the %s picker shows a wall time, which no time zone shifts: drop Timezone, and keep WithoutTimezone for an instant column", column.Column)
+	}
+	zone := time.UTC
+	if d.timezone != "" {
+		if location, err := time.LoadLocation(d.timezone); err == nil {
+			zone = location
+		}
 	}
 	own := []validation.Rule{rule.DateTime}
-	if calendar {
+	switch {
+	case calendar:
 		own = []validation.Rule{rule.Date}
+	case d.wallTime:
+		own = []validation.Rule{rule.DateFormat(wallLayouts...)}
 	}
-	own = append(own, d.bounds(calendar)...)
+	if d.wallTime {
+		if d.minDate != nil {
+			own = append(own, dateBound{day: *d.minDate, zone: time.UTC})
+		}
+		if d.maxDate != nil {
+			own = append(own, dateBound{day: *d.maxDate, max: true, zone: time.UTC})
+		}
+	} else {
+		own = append(own, d.bounds(calendar)...)
+	}
+	if len(d.disabledDates) > 0 {
+		own = append(own, unavailable{days: d.disabledDates, zone: zone})
+	}
+	if d.steps.isSet() && !d.withoutTime {
+		own = append(own, onSteps{steps: d.steps, zone: zone})
+	}
 	resolved, err := d.resolve(probe, own...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	picker := &schema.DateTimePicker{
 		FieldBase:  resolved.base,
@@ -173,8 +271,25 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, bind.Input, 
 	if d.withoutTime {
 		picker.WithoutTime = new(true)
 	}
-	if d.withoutSeconds && !d.withoutTime {
+	if !d.withoutTime && !d.steps.showsSeconds(d.withoutSeconds) {
 		picker.WithoutSeconds = new(true)
+	}
+	if d.wallTime {
+		picker.WithoutTimezone = new(true)
+	}
+	for value, step := range map[**int]int{&picker.HoursStep: d.steps.hours, &picker.MinutesStep: d.steps.minutes, &picker.SecondsStep: d.steps.seconds} {
+		if step > 0 {
+			*value = new(step)
+		}
+	}
+	for _, day := range d.disabledDates {
+		picker.DisabledDates = append(picker.DisabledDates, day.String())
+	}
+	if d.focusedDate != nil {
+		picker.DefaultFocusedDate = new(d.focusedDate.String())
+	}
+	if d.keepOpen {
+		picker.CloseOnDateSelection = new(false)
 	}
 	if d.native {
 		picker.Native = new(true)
@@ -191,9 +306,56 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, bind.Input, 
 	if d.firstDay != nil {
 		picker.FirstDayOfWeek = new(int(*d.firstDay))
 	}
+	input := resolved.input
+	if d.wallTime {
+		input.Wire = reflect.TypeFor[string]()
+		if isNullable(column.Type) {
+			input.Wire = reflect.TypeFor[*string]()
+		}
+		input.Dehydrate = dehydrateWallTime
+		input.Format = formatWallTime
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{DateTimePicker: picker})
 
-	return component, resolved.input, err
+	return component, []bind.Input{input}, err
+}
+
+// dehydrateWallTime writes a wall time, as the browser sends it, to an
+// instant column as that time in UTC.
+func dehydrateWallTime(wire, column reflect.Value) error {
+	if wire.Kind() == reflect.Pointer {
+		if wire.IsNil() {
+			column.SetZero()
+			return nil
+		}
+		wire = wire.Elem()
+	}
+	at, ok := momentOf(wire.String(), time.UTC)
+	if !ok || !at.hasDay || !at.hasTime {
+		return fmt.Errorf("%q isn't a wall time", wire.String())
+	}
+	value := reflect.ValueOf(at.clock)
+	if column.Kind() == reflect.Pointer {
+		column.Set(reflect.New(column.Type().Elem()))
+		column = column.Elem()
+	}
+	column.Set(value)
+
+	return nil
+}
+
+// formatWallTime writes an instant column's value, UTC, as the wall time
+// that the picker shows.
+func formatWallTime(stored jsontext.Value) (jsontext.Value, error) {
+	var at *time.Time
+	if len(stored) == 0 {
+		return nil, nil
+	}
+	if err := json.Unmarshal(stored, &at); err != nil || at == nil {
+		return stored, err
+	}
+
+	return json.Marshal(at.UTC().Format(wallLayouts[0]))
 }
 
 // bounds returns the rules of MinDate and MaxDate: on dates, the days

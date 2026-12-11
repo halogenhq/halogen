@@ -68,6 +68,9 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	if err := model.Create(req, record); err != nil {
 		return nil, err
 	}
+	if err := link(req, record, written); err != nil {
+		return nil, err
+	}
 	if r.afterCreate != nil {
 		if err := r.afterCreate(req, record); err != nil {
 			return nil, err
@@ -109,6 +112,9 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		}
 		current, err := r.scoped(req).Where(r.keyColumn, "=", key).LockForUpdate().First(req)
 		if err != nil {
+			return err
+		}
+		if err := r.loadLinks(req, &current); err != nil {
 			return err
 		}
 		// A save that came first may have taken the record out of the user's
@@ -165,6 +171,9 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 	if err := model.Update(req, record, values); err != nil {
 		return err
 	}
+	if err := link(req, record, written); err != nil {
+		return err
+	}
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err
@@ -204,6 +213,30 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 type written struct {
 	scratch reflect.Value
 	inputs  []bind.Input
+	links   []linked
+}
+
+// linked is a belongs-to-many relationship's field that a write links, with
+// the keys that the request chose.
+type linked struct {
+	link *bind.Link
+	keys []string
+}
+
+// link syncs record's belongs-to-many relationships to the keys that their
+// fields chose.
+func link[M any](ctx context.Context, record *M, written written) error {
+	for _, linked := range written.links {
+		keys, err := linked.link.Keys(linked.keys)
+		if err != nil {
+			return err
+		}
+		if _, err := model.Sync(ctx, record, linked.link.Relation, keys); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // validate validates the request's input against the form's fields that
@@ -254,10 +287,11 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		return written{}, &web.InputError{Fields: invalid}
 	}
 
-	scratch := reflect.ValueOf(new(M))
+	wire := wireOf(r.inputs, operation)
 	var rules []validation.FieldRules
-	var inputs, defaulted, validated []bind.Input
-	for _, field := range r.inputs {
+	var inputs, defaulted []int
+	var validated []bind.Input
+	for i, field := range r.inputs {
 		column := field.Field.Column
 		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
 			continue
@@ -268,22 +302,22 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		validated = append(validated, field)
 		_, sent := input[column]
 		if !sent && operation == OperationCreate && (field.Default != nil || field.DefaultFunc != nil) {
-			defaulted = append(defaulted, field)
+			defaulted = append(defaulted, i)
 			continue
 		}
 		own := slices.Clone(field.RulesOn(operation, states.IsRequired(column)))
 		if field.Unique {
 			own = append(own, r.unique(req, field, record))
 		}
-		if rule := chosen(req, field, record); rule != nil {
+		if rule := r.chosen(req, field, record); rule != nil {
 			own = append(own, rule)
 		}
-		rules = append(rules, fieldRules{field: field.Field.In(scratch), rules: withMessages(own, field.Messages), label: field.Attribute})
+		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: withMessages(own, field.Messages), label: field.Attribute})
 		if sent || operation == OperationCreate {
-			inputs = append(inputs, field)
+			inputs = append(inputs, i)
 		}
 	}
-	if err := req.ValidateInto(scratch.Interface(), rules...); err != nil {
+	if err := req.ValidateInto(wire.Interface(), rules...); err != nil {
 		return written{}, err
 	}
 	if err := r.checkDependentOptions(req, validated, input, stored); err != nil {
@@ -292,20 +326,59 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	if precognitive {
 		return written{}, errPrecognitionValid
 	}
-	for _, field := range defaulted {
+	for _, i := range defaulted {
+		field := r.inputs[i]
 		value := field.Default
 		if field.DefaultFunc != nil {
 			if value, err = field.DefaultFunc(req); err != nil {
 				return written{}, err
 			}
 		}
-		if err := json.Unmarshal(value, field.Field.In(scratch)); err != nil {
+		if err := json.Unmarshal(value, wire.Elem().Field(i).Addr().Interface()); err != nil {
 			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, field.Field.Column, err)
 		}
-		inputs = append(inputs, field)
+		inputs = append(inputs, i)
+	}
+	result := written{scratch: reflect.ValueOf(new(M))}
+	for _, i := range inputs {
+		field, value := r.inputs[i], wire.Elem().Field(i)
+		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
+		switch {
+		case field.Link != nil:
+			result.links = append(result.links, linked{link: field.Link, keys: value.Interface().([]string)})
+			continue
+		case field.Dehydrate != nil:
+			if err := field.Dehydrate(value, column); err != nil {
+				return written{}, fmt.Errorf("halogen: the %s resource's %s field: %w", r.labels.Slug, field.Field.Column, err)
+			}
+		default:
+			column.Set(value)
+		}
+		result.inputs = append(result.inputs, field)
 	}
 
-	return written{scratch: scratch, inputs: inputs}, nil
+	return result, nil
+}
+
+// wireOf returns a scratch value that a request's input binds to: a struct
+// of a field per input, of the type that the input's value binds to, under
+// its column's name, or under none for an input that operation doesn't
+// write, since another input of its column may write it there.
+func wireOf(inputs []bind.Input, operation Operation) reflect.Value {
+	fields := make([]reflect.StructField, len(inputs))
+	for i, input := range inputs {
+		name := "-"
+		if input.Writes(operation) {
+			name = input.Field.Column
+		}
+		fields[i] = reflect.StructField{
+			Name: "F" + strconv.Itoa(i),
+			Type: input.WireType(),
+			Tag:  reflect.StructTag(`json:"` + name + `"`),
+		}
+	}
+
+	return reflect.New(reflect.StructOf(fields))
 }
 
 // clean has req clean the values of the fields that operation's page
@@ -521,7 +594,7 @@ func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M
 // the panel lets the user reach, as the select's options are, or the value
 // that record holds, or else, in a panel without that resource, a record of
 // the related model.
-func chosen[M any](ctx context.Context, field bind.Input, record *M) validation.Rule {
+func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) validation.Rule {
 	if field.Related == nil || field.Exists == nil {
 		return nil
 	}
@@ -532,6 +605,15 @@ func chosen[M any](ctx context.Context, field bind.Input, record *M) validation.
 	related, ok := panel.resourceOf(field.Related)
 	if !ok {
 		return field.Exists
+	}
+	if field.Link != nil {
+		rule := chosenKeysRule{related: related, link: field.Link}
+		if record != nil {
+			if attributes, err := r.editAttributes(record); err == nil {
+				_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
+			}
+		}
+		return rule
 	}
 	rule := chosenRule{related: related}
 	if record != nil {
@@ -572,6 +654,50 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 	return nil
 }
 
+// chosenKeysRule is a belongs-to-many field's rule in a panel with the
+// related model's resource: each key that the record doesn't link yet is a
+// record of the resource's scope, for a user whom it lets list them.
+type chosenKeysRule struct {
+	related scopedResource
+	link    *bind.Link
+	linked  []string
+}
+
+// Validate fails with the exists rule's message when a key that the record
+// doesn't link yet is out of the user's reach.
+func (c chosenKeysRule) Validate(ctx context.Context, field validation.Field) error {
+	bound, _ := field.Bound()
+	keys, _ := bound.([]string)
+	var added []string
+	for _, key := range keys {
+		if !slices.Contains(c.linked, key) && !slices.Contains(added, key) {
+			added = append(added, key)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	allowed, err := isAllowed(c.related.AuthorizeViewAny(ctx))
+	if err != nil || !allowed {
+		if err == nil {
+			err = &validation.Failure{Rule: "exists"}
+		}
+		return err
+	}
+	typed, err := c.link.Keys(added)
+	if err != nil {
+		return &validation.Failure{Rule: "exists"}
+	}
+	if allowed, err = c.related.holdsAll(ctx, typed); err != nil {
+		return err
+	}
+	if !allowed {
+		return &validation.Failure{Rule: "exists"}
+	}
+
+	return nil
+}
+
 // keyText returns a key column's value as text, or "" for none.
 func keyText(value reflect.Value) string {
 	if value.Kind() == reflect.Pointer {
@@ -597,6 +723,13 @@ func (r *Resource[M, U]) startValues(input map[string]any, operation Operation, 
 		start := field.Default
 		if operation != OperationCreate {
 			start = stored[column]
+			if field.Format != nil {
+				formatted, err := field.Format(start)
+				if err != nil {
+					return nil, err
+				}
+				start = formatted
+			}
 		}
 		if start == nil {
 			continue

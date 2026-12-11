@@ -29,6 +29,9 @@ var operations = []halogen.Operation{halogen.OperationCreate, halogen.OperationE
 type field[F any] struct {
 	self F
 	ptr  any
+	// column, when set, resolves the field's column in place of ptr, as a
+	// relationship's field does.
+	column func(probe *bind.Probe) (bind.Field, error)
 
 	label               string
 	required            bool
@@ -393,7 +396,7 @@ type resolved struct {
 // schema and its input, with the rules of the field's own type before the
 // shared ones.
 func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved, error) {
-	column, err := probe.Resolve(f.ptr)
+	column, err := f.columnOf(probe)
 	if err != nil {
 		return resolved{}, err
 	}
@@ -561,6 +564,15 @@ func attributeOf(label string) string {
 	}
 
 	return string(unicode.ToLower(first)) + label[size:]
+}
+
+// columnOf returns the field's column.
+func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
+	if f.column != nil {
+		return f.column(probe)
+	}
+
+	return probe.Resolve(f.ptr)
 }
 
 // defaultOf returns value, a field's default, as JSON, which must decode
