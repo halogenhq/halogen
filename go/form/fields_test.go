@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,32 @@ func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) 
 	return build(s).BindForm(probe)
 }
 
+func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.TextInput{
+		`"required":true`:  func(s *story) *form.TextInput { return form.NewTextInput(&s.Words) },
+		`"required":false`: func(s *story) *form.TextInput { return form.NewTextInput(&s.Words).Default(0) },
+		`"required":false,"requiredOn":["create","view"]`: func(s *story) *form.TextInput {
+			return form.NewTextInput(&s.Words).DisabledOn(halogen.OperationEdit)
+		},
+	} {
+		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(build(s)) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(bound.Schema.Components[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), want) {
+			t.Errorf("the input is %s, without %s", got, want)
+		}
+	}
+	empty := errorsOf(t, func(s *story) *form.Form { return form.New(form.NewTextInput(&s.Words)) }, `{"words":null}`)
+	if !slices.Equal(empty["words"], []string{"The words field is required."}) {
+		t.Errorf("an empty word count answers %v", empty)
+	}
+}
+
 func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewToggle(&s.Published), form.NewTextInput(&s.Words).MinValue(0))
@@ -54,7 +81,7 @@ func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `[{"component":"Toggle","default":false,"label":"Published","name":"published","required":false},` +
-		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":false,"type":"number"}]`
+		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":true,"type":"number"}]`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the fields are\n%s\nnot\n%s", got, want)
 	}
