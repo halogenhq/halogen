@@ -98,11 +98,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/column-presentation",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/filter-layouts",
             "phase": "P70"
         },
