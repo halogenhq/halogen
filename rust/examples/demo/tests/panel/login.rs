@@ -1,5 +1,8 @@
 //! Logging in to the panel: the password check, the plain form that works before the bundle runs,
-//! the intended page, the throttle, and the staff member that `make:halogen-user` creates.
+//! the intended page, the throttle, the timebox around the password, and the staff member that
+//! `make:halogen-user` creates.
+
+use std::time::{Duration, Instant};
 
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
@@ -137,6 +140,32 @@ async fn a_plain_form_from_another_site_without_its_token_is_refused(app: Applic
         .await
         .assert_forbidden()
         .assert_guest();
+    Ok(())
+}
+
+/// How long the password step takes at least: the panel's default timebox.
+const TIMEBOX: Duration = Duration::from_millis(500);
+
+// On the real clock: tokio's paused clock jumps to the next timer whenever the runtime waits for the
+// database, which is the request's own 30-second timeout, so it can't time a request that queries.
+#[laravel::test]
+async fn the_password_step_takes_the_timebox_whatever_it_finds(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let attempts = [
+        (editor.email.as_str(), "password", 302),
+        (editor.email.as_str(), "wrong", 422),
+        ("nobody@theforge.example", "password", 422),
+    ];
+    for (ip, (email, password, status)) in (1..).zip(attempts) {
+        let started = Instant::now();
+        app.post("/admin/login")
+            .json(json!({ "email": email, "password": password }))
+            .with_ip([10, 0, 5, ip])
+            .await
+            .assert_status(status);
+        let elapsed = started.elapsed();
+        assert!(elapsed >= TIMEBOX, "{email} with {password}: {elapsed:?}");
+    }
     Ok(())
 }
 

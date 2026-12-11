@@ -482,6 +482,7 @@ impl<U> Clone for AnyPanel<U> {
             social_login: self.social_login.clone(),
             impersonation: self.impersonation,
             password_confirmation_timeout: self.password_confirmation_timeout,
+            timebox: self.timebox,
             auth_slugs: self.auth_slugs.clone(),
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,
