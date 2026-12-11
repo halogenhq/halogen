@@ -190,7 +190,7 @@ Edit links the record breadcrumb to View when permitted. Catalog keys under `res
 
 ## Change the URL
 
-`slug = "team"` gives the resource `/admin/team`. A slug is in kebab case: lowercase ASCII letters and digits in words joined by single dashes. A model whose name has letters outside ASCII sets one, since its derived slug wouldn't be.
+`slug = "team"` gives the resource `/admin/team`. A slug is one path segment in kebab case: lowercase ASCII letters and digits in words joined by single dashes. The compiler checks it. A declared slug such as `slug = "Team_Members"` fails with ``a resource's slug is one path segment in kebab case, lowercase ASCII letters and digits joined by dashes, such as `blog-posts` ``. A model whose name has letters outside ASCII derives a slug that isn't in kebab case, so it fails with `` `Café` gives the slug `café`, which isn't in kebab case: declare one with `slug = ".."` `` until it declares one.
 
 The model's route key supplies the record segment. Orders use their number; products use their slug, such as `/admin/products/aria-headphones/edit`. An unparseable key answers `404`.
 
@@ -198,7 +198,7 @@ Tenant panels add the tenant segment or serve records on the [tenant's domain](.
 
 ## Avoid the panel's own paths
 
-Resource, page and cluster slugs must be in kebab case, distinct, and clear of the panel's own routes. Each of these problems prevents the boot:
+Resource, page and cluster slugs must be distinct and clear of the panel's own routes. Either problem prevents the boot:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another

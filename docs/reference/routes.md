@@ -27,7 +27,9 @@ Every slug and ID in a URL derives from a name you declare, by one rule that Hal
 
 The name splits into words before each capital that follows a lowercase letter or a digit. A run of capitals is one word, its last capital starting the next word when a lowercase letter follows, so `HttpLog` and `HTTPLog` both give `http-log`, and a digit joins the word before it, so `Top10Product` gives `top10-product`. The words are joined by dashes in lowercase. A resource's plural follows English: `Person` gives `people`, and an uncountable word such as `media` keeps its form.
 
-Each slug and ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes. A declared action ID, widget name, page slug or cluster slug that isn't fails to compile, as does a derived one from a name with letters outside ASCII, which then declares its own. A resource slug that isn't, or a slug that two resources, pages or clusters share, prevents the boot.
+Each slug and ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes. A declared resource slug, page slug, cluster slug, action ID or widget name that isn't fails to compile, as does a derived one from a name with letters outside ASCII, which then declares its own. The `SLUG` you write on a custom page or a dashboard is checked as the panel boots, and a slug outside kebab case or one that two resources, pages or clusters share prevents the boot.
+
+The parts of a page that you name by their label alone take their key from the label by the same rule: a tab's key in `tab`, a wizard step's in `step`, a relation group's name in `relation`, a lazy section's key in the `lazyEntries` prop, and the name of a URL action, a client action or a notification action. **Pricing & inventory** gives `pricing-inventory`, and **Open original URL** gives `open-original-url`. A capital inside a word starts another, so **GitHub** gives `git-hub`.
 
 ## The middleware stack
 
@@ -269,6 +271,9 @@ Tables sharing a page use separate prefixes: `orders[search]=10263` for a relati
 |---|---|---|
 | A [simple resource](../resources/simple-resources.md)'s list | `create=1`, `edit={key}` | Opens the create or edit modal, so a reload or a link opens it again |
 | A create page | `fill[column]` | Starts a field with a value, as `fill[customer_id]=12`. A value for a field the user may not see or change is ignored. |
+| A form or an infolist with [tabs](../forms/tabs.md) | `tab` | The open tab, by its label's key, as `tab=pricing` |
+| A form in a [wizard](../forms/wizard.md) | `step` | The open step, by its label's key, as `step=review` |
+| An edit or View page with [relation managers](../resources/relation-managers.md) | `relation` | The open manager's tab, by its relation's name or its group's, as `relation=orders` |
 | A dashboard | `filters[name]` | The [dashboard's filters](../dashboards-and-widgets/dashboards.md), as `filters[from]=2026-11-01` |
 | A chart widget | `{widget}[filter]` | The chart's choice, as `revenue-per-week[filter]=quarter` |
 | The global search | `search` | What the user typed |
