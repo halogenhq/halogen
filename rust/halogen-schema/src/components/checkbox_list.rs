@@ -2,15 +2,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, Relationship, Responsive, SelectOption, is_false};
 
 /// A choice of several options shown as checkboxes, or of several records of a related model. The
 /// wire carries the chosen options' values as a list.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckboxList {
     /// The props every field has.
@@ -53,7 +49,6 @@ builtin!(CheckboxList);
 
 /// The order in which a choice's options fill its columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum GridDirection {
     /// Across, row by row, as text reads.

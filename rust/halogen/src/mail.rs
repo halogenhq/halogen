@@ -6,7 +6,7 @@ use serde::Serialize;
 /// The code that passes a panel's email authentication, which
 /// [`EmailAuthentication`](crate::auth::EmailAuthentication) queues as the challenge opens and as
 /// the user asks for another. Its view is `halogen::mail.email-authentication-code`.
-#[derive(Mailable, Serialize)]
+#[derive(Debug, Mailable, Serialize)]
 #[mail(subject = "Your sign-in code", view = "halogen::mail.email-authentication-code")]
 pub struct EmailAuthenticationCode {
     /// The six digits.
@@ -23,6 +23,7 @@ pub struct EmailAuthenticationCode {
     subject = "Verify your new email address",
     view = "halogen::mail.email-change-verification"
 )]
+#[derive(Debug)]
 pub struct EmailChangeVerification {
     /// The signed link.
     pub url: String,
@@ -40,6 +41,7 @@ pub struct EmailChangeVerification {
     subject = "Your email address is changing",
     view = "halogen::mail.email-change-notice"
 )]
+#[derive(Debug)]
 pub struct EmailChangeNotice {
     /// The signed link that reverts the change.
     pub url: String,
@@ -53,7 +55,7 @@ pub struct EmailChangeNotice {
 /// [`discussion_mail`](crate::Panel::discussion_mail) sends to a user from a
 /// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), once that job has checked that
 /// they may still read the discussion. Its view is `halogen::mail.discussion-notification`.
-#[derive(Mailable, Serialize)]
+#[derive(Debug, Mailable, Serialize)]
 #[mail(subject = "{title}", view = "halogen::mail.discussion-notification")]
 pub struct DiscussionEmail {
     /// What happened, as the notification's title says it: who mentioned the user or replied, and

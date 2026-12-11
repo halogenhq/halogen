@@ -6,7 +6,7 @@ use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
 
 /// An on/off switch, bound to a `bool` column. It starts off, so a create that leaves it out
-/// writes `false`. Its label sits beside it unless [`inline(false)`](Self::inline) puts it above.
+/// writes `false`. Its label sits beside it unless [`without_inline`](Self::without_inline) puts it above.
 pub struct Toggle<M> {
     field: Field,
     on_icon: Option<Icon>,
@@ -17,6 +17,17 @@ pub struct Toggle<M> {
     accepted: bool,
     declined: bool,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for Toggle<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Toggle")
+            .field("inline", &self.inline)
+            .field("accepted", &self.accepted)
+            .field("declined", &self.declined)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> Toggle<M> {
@@ -84,10 +95,9 @@ impl<M> Toggle<M> {
         self
     }
 
-    /// Sets whether the label sits beside the switch, as it does by default, or above it, as other
-    /// fields' labels do.
-    pub fn inline(mut self, inline: bool) -> Self {
-        self.inline = inline;
+    /// Puts the label above the switch, where other fields' labels sit, rather than beside it.
+    pub fn without_inline(mut self) -> Self {
+        self.inline = false;
         self
     }
 
@@ -136,7 +146,7 @@ mod tests {
             .off_icon(Icon::EyeOff)
             .on_color(Color::Success)
             .off_color(Color::Danger)
-            .inline(false);
+            .without_inline();
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&toggle)).unwrap();
         assert_eq!(
             (&schema["onIcon"], &schema["offIcon"]),

@@ -1,0 +1,12780 @@
+/**
+ * The channels that the panel broadcasts on, by pattern. `{panel}` is the panel's path without its slashes, `root` for `/`, after its domain and `;` when it has one, and under a tenant followed by `.{tenant}`; `{resource}` is the resource's slug, a cluster's `/` written `;`; `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own. The private channels take the `private-` prefix, which the names here leave out.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "BroadcastChannel".
+ */
+export type BroadcastChannel = string;
+/**
+ * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "BroadcastEvent".
+ */
+export type BroadcastEvent =
+    | 'RecordsChanged'
+    | 'DiscussionChanged'
+    | 'halogen.notification'
+    | 'halogen.queued-run'
+    | 'halogen.collaboration'
+    | 'client-focus'
+    | 'client-awareness';
+
+/**
+ * The channels that the panel broadcasts on, the names its events arrive under, and their payloads.
+ */
+export interface HalogenContractV1Broadcast {
+    [k: string]: unknown;
+}
+/**
+ * The carets of a collaborative field's editors, which each browser sends the others on the field's channel.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "CaretAwareness".
+ */
+export interface CaretAwareness {
+    /**
+     * An update of Yjs's awareness protocol, in base64.
+     */
+    update: string;
+}
+/**
+ * Whether the draft took an update. One that it didn't take, an initial update of a document that
+ * has a draft, or an update of a document whose draft is gone, tells the browser to sync again.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "CollaborationAccepted".
+ */
+export interface CollaborationAccepted {
+    /**
+     * Whether the draft took the update.
+     */
+    accepted: boolean;
+}
+/**
+ * A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:
+ * with `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the
+ * whole draft.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "CollaborationSync".
+ */
+export interface CollaborationSync {
+    /**
+     * The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.
+     */
+    update: string | null;
+}
+/**
+ * An update of a collaborative document that a browser sends: `POST
+ * {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "CollaborationUpdate".
+ */
+export interface CollaborationUpdate {
+    /**
+     * Whether the update is the document's first content, from the field's saved value, which
+     * starts its draft unless another browser started it first.
+     */
+    initial?: boolean;
+    /**
+     * The update, in Yjs's first encoding and base64.
+     */
+    update: string;
+}
+/**
+ * What the others' browsers hear of an update that a browser sent, as the message
+ * `halogen.collaboration` on the document's channel: the update itself while it is small, or
+ * `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
+ * by its state vector.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "CollaborationUpdated".
+ */
+export interface CollaborationUpdated {
+    /**
+     * The update, in Yjs's first encoding and base64.
+     */
+    update: string | null;
+}
+/**
+ * The event `DiscussionChanged`: a message of a discussion was posted, edited or deleted, on the channel of the discussion's record or resource. Each page that shows the discussion reloads it.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "DiscussionChanged".
+ */
+export interface DiscussionChanged {
+    /**
+     * The message's ID.
+     */
+    message: string;
+}
+/**
+ * What a post or an edit answers: the message as its author sees it, and the users whom it
+ * mentioned and who weren't notified, since they may not read the discussion, or don't exist, by the
+ * IDs that the request sent.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "DiscussionPosted".
+ */
+export interface DiscussionPosted {
+    /**
+     * The message.
+     */
+    message: DiscussionMessage;
+    /**
+     * The mentioned users who weren't notified.
+     */
+    unnotified: RecordKey[];
+}
+/**
+ * What a form tells the others on its record's presence channel as the user moves between its
+ * fields: the path of the field they are in, or none once they leave it, and never its value.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "FieldFocus".
+ */
+export interface FieldFocus {
+    /**
+     * The field's path, such as `title`.
+     */
+    path: string | null;
+}
+/**
+ * A user on a record's presence channel, as the others who have the record open see them: what the
+ * panel shows of them, never their email address.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "PresenceMember".
+ */
+export interface PresenceMember {
+    /**
+     * The URL of the user's avatar, when they have one.
+     */
+    avatarUrl: string | null;
+    /**
+     * The ID that the session stores.
+     */
+    id: RecordKey;
+    /**
+     * The user's name.
+     */
+    name: string;
+}
+/**
+ * The event `halogen.queued-run` on the user's channel: a queued run of theirs moved on, and the pages reload its progress.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "QueuedRunProgress".
+ */
+export interface QueuedRunProgress {
+    /**
+     * The run's batch.
+     */
+    id: string;
+}
+/**
+ * The event `RecordsChanged` of a write of a resource's record, on the resource's channel and the record's: the IDs of the record and of the user who wrote it alone, which each browser reloads under its user's policy.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "RecordsChanged".
+ */
+export interface RecordsChanged {
+    /**
+     * The panel's path, such as `/admin`, after its domain when it has one.
+     */
+    panel: string;
+    /**
+     * The segment of the tenant that the write was under, in a panel with tenants.
+     */
+    tenant: string | null;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    key: RecordKey;
+    actor: RecordKey;
+    /**
+     * Whether the write deleted the record.
+     */
+    deleted: boolean;
+}
+/**
+ * The shape of a catalog of the panel's messages.
+ */
+export interface HalogenContractV1Catalog {
+    [k: string]: unknown;
+}
+/**
+ * A catalog of the panel's messages, such as Halogen's `en`: each message by its key, dotted lowercase segments, such as `layout.back`. A message holds `:name` placeholders. A plural message is one key per CLDR plural category of its locale, `key.one`, `key.other` and the rest, and `key.other` is always among them.
+ *
+ * This interface was referenced by `HalogenContractV1Catalog`'s JSON-Schema
+ * via the `definition` "Catalog".
+ */
+export interface Catalog {
+    [k: string]: string;
+}
+/**
+ * Validation errors, Precognition's statuses and headers, and the errors of a JSON request.
+ */
+export interface HalogenContractV1Errors {
+    [k: string]: unknown;
+}
+/**
+ * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "ErrorResponse".
+ */
+export interface ErrorResponse {
+    message: string;
+}
+/**
+ * The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "PrecognitionHeaders".
+ */
+export interface PrecognitionHeaders {
+    precognition: 'true';
+    'precognition-validate-only'?: string;
+    'precognition-success'?: 'true';
+}
+/**
+ * The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "ValidationErrorResponse".
+ */
+export interface ValidationErrorResponse {
+    message: string;
+    errors: {
+        /**
+         * @minItems 1
+         */
+        [k: string]: [string, ...string[]];
+    };
+}
+/**
+ * The `errors` prop of a page after a save that failed validation: the first message of each field, by its path, such as `title` or a repeater item's `speakers.0.name`.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "ValidationErrors".
+ */
+export interface ValidationErrors {
+    [k: string]: string;
+}
+/**
+ * What a bulk action's run did with one selected record.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "Outcome".
+ */
+export type Outcome = 'succeeded' | 'rejected' | 'failed' | 'notAttempted';
+
+/**
+ * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a bulk action's outcome, a select's option and recovery codes.
+ */
+export interface HalogenContractV1Flash {
+    [k: string]: unknown;
+}
+/**
+ * How a bulk action's run went on each selected record, which the page receives in the run's
+ * flash as `bulkOutcome`, each selected route key once, in the order of the selection.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "BulkOutcome".
+ */
+export interface BulkOutcome {
+    /**
+     * The outcome of each selected record.
+     */
+    records: RecordOutcome[];
+}
+/**
+ * How a bulk action's run went on one selected record.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "RecordOutcome".
+ */
+export interface RecordOutcome {
+    /**
+     * The record's route key, as the selection sent it.
+     */
+    key: string;
+    /**
+     * What the run did with the record.
+     */
+    outcome: Outcome;
+    /**
+     * Why the run rejected the record, failed on it or didn't attempt it, when it says.
+     */
+    reason?: string;
+    /**
+     * The record's title, when the run found the record.
+     */
+    title?: string;
+}
+/**
+ * A save that another user's save overtook: nothing was written, and the form merges the record's
+ * current values, field by field.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "Conflict".
+ */
+export interface Conflict {
+    /**
+     * The record's current values of the fields the form shows, by column.
+     */
+    theirs: {
+        [k: string]: unknown;
+    };
+    /**
+     * The record's current version, which the next save sends back.
+     */
+    version: RecordVersion;
+}
+/**
+ * The flash data a page receives after a redirect, by key.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "Flash".
+ */
+export interface Flash {
+    /**
+     * How a bulk action's run went on each selected record, beside its toast, for what reads a
+     * run's outcome rather than its words, such as the test kit's `assert_outcome`.
+     */
+    bulkOutcome?: BulkOutcome;
+    /**
+     * The save that another save overtook, which the form merges.
+     */
+    conflict?: Conflict;
+    /**
+     * The URL that an action's run opens in a new tab, while the page stays.
+     */
+    openUrl?: string;
+    /**
+     * The option of the related record that a select's option form created or edited, which the
+     * select chooses or relabels.
+     */
+    option?: SelectOption;
+    /**
+     * The recovery codes that setting app authentication up, or replacing the codes, just made,
+     * which the page shows this once.
+     */
+    recoveryCodes?: string[];
+    /**
+     * The toasts to show, in the order the request sent them, such as a save's "Created." and the
+     * toast of the resource's `after_create` hook beside it.
+     */
+    toasts?: Notification[];
+}
+/**
+ * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "Icon".
+ */
+export type Icon = LucideIcon | `custom:${string}`;
+/**
+ * A lucide icon of the release `LucideVersion`, by its kebab-case name: a key of that release's `lucide-static` package's `icon-nodes.json`.
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "LucideIcon".
+ */
+export type LucideIcon =
+    | 'a-arrow-down'
+    | 'a-arrow-up'
+    | 'a-large-small'
+    | 'activity'
+    | 'ad'
+    | 'air-vent'
+    | 'airplay'
+    | 'alarm-clock'
+    | 'alarm-clock-check'
+    | 'alarm-clock-minus'
+    | 'alarm-clock-off'
+    | 'alarm-clock-plus'
+    | 'alarm-smoke'
+    | 'align-center-horizontal'
+    | 'align-center-vertical'
+    | 'align-end-horizontal'
+    | 'align-end-vertical'
+    | 'align-horizontal-distribute-center'
+    | 'align-horizontal-distribute-end'
+    | 'align-horizontal-distribute-start'
+    | 'align-horizontal-justify-center'
+    | 'align-horizontal-justify-end'
+    | 'align-horizontal-justify-start'
+    | 'align-horizontal-space-around'
+    | 'align-horizontal-space-between'
+    | 'align-start-horizontal'
+    | 'align-start-vertical'
+    | 'align-vertical-distribute-center'
+    | 'align-vertical-distribute-end'
+    | 'align-vertical-distribute-start'
+    | 'align-vertical-justify-center'
+    | 'align-vertical-justify-end'
+    | 'align-vertical-justify-start'
+    | 'align-vertical-space-around'
+    | 'align-vertical-space-between'
+    | 'ambulance'
+    | 'ampersand'
+    | 'ampersands'
+    | 'amphora'
+    | 'anchor'
+    | 'angle'
+    | 'antenna'
+    | 'anvil'
+    | 'aperture'
+    | 'app-window'
+    | 'app-window-mac'
+    | 'app-window-mac-minus'
+    | 'app-window-mac-plus'
+    | 'app-window-mac-x'
+    | 'app-window-minus'
+    | 'app-window-plus'
+    | 'app-window-x'
+    | 'apple'
+    | 'archive'
+    | 'archive-arrow-down'
+    | 'archive-arrow-up'
+    | 'archive-x'
+    | 'armchair'
+    | 'armenian-dram'
+    | 'arrow-big-down'
+    | 'arrow-big-down-dash'
+    | 'arrow-big-left'
+    | 'arrow-big-left-dash'
+    | 'arrow-big-right'
+    | 'arrow-big-right-dash'
+    | 'arrow-big-up'
+    | 'arrow-big-up-dash'
+    | 'arrow-down'
+    | 'arrow-down-0-1'
+    | 'arrow-down-1-0'
+    | 'arrow-down-a-z'
+    | 'arrow-down-from-line'
+    | 'arrow-down-left'
+    | 'arrow-down-narrow-wide'
+    | 'arrow-down-right'
+    | 'arrow-down-to-dot'
+    | 'arrow-down-to-line'
+    | 'arrow-down-up'
+    | 'arrow-down-wide-narrow'
+    | 'arrow-down-z-a'
+    | 'arrow-left'
+    | 'arrow-left-from-line'
+    | 'arrow-left-right'
+    | 'arrow-left-to-line'
+    | 'arrow-right'
+    | 'arrow-right-from-line'
+    | 'arrow-right-left'
+    | 'arrow-right-to-line'
+    | 'arrow-up'
+    | 'arrow-up-0-1'
+    | 'arrow-up-1-0'
+    | 'arrow-up-a-z'
+    | 'arrow-up-down'
+    | 'arrow-up-from-dot'
+    | 'arrow-up-from-line'
+    | 'arrow-up-left'
+    | 'arrow-up-narrow-wide'
+    | 'arrow-up-right'
+    | 'arrow-up-to-line'
+    | 'arrow-up-wide-narrow'
+    | 'arrow-up-z-a'
+    | 'arrows-from-axis-dashed-horizontal'
+    | 'arrows-from-axis-dashed-vertical'
+    | 'arrows-from-axis-horizontal'
+    | 'arrows-from-axis-vertical'
+    | 'arrows-to-axis-dashed-horizontal'
+    | 'arrows-to-axis-dashed-vertical'
+    | 'arrows-to-axis-horizontal'
+    | 'arrows-to-axis-vertical'
+    | 'arrows-up-from-line'
+    | 'asterisk'
+    | 'asterism'
+    | 'astroid'
+    | 'at-sign'
+    | 'atom'
+    | 'audio-lines'
+    | 'audio-lines-off'
+    | 'audio-lines-x'
+    | 'audio-waveform'
+    | 'avocado'
+    | 'award'
+    | 'axe'
+    | 'axis-3d'
+    | 'azerbaijani-manat'
+    | 'baby'
+    | 'backpack'
+    | 'bacon'
+    | 'badge'
+    | 'badge-cent'
+    | 'badge-check'
+    | 'badge-dollar-sign'
+    | 'badge-euro'
+    | 'badge-exclamation-point'
+    | 'badge-indian-rupee'
+    | 'badge-info'
+    | 'badge-japanese-yen'
+    | 'badge-minus'
+    | 'badge-percent'
+    | 'badge-plus'
+    | 'badge-pound-sterling'
+    | 'badge-question-mark'
+    | 'badge-russian-ruble'
+    | 'badge-swiss-franc'
+    | 'badge-turkish-lira'
+    | 'badge-x'
+    | 'baggage-claim'
+    | 'balcony'
+    | 'ball-wave'
+    | 'balloon'
+    | 'ban'
+    | 'banana'
+    | 'bandage'
+    | 'bangladeshi-taka'
+    | 'banknote'
+    | 'banknote-arrow-down'
+    | 'banknote-arrow-up'
+    | 'banknote-check'
+    | 'banknote-x'
+    | 'barcode'
+    | 'barrel'
+    | 'baseball'
+    | 'baseline'
+    | 'basketball'
+    | 'bath'
+    | 'battery'
+    | 'battery-charging'
+    | 'battery-exclamation-point'
+    | 'battery-full'
+    | 'battery-low'
+    | 'battery-medium'
+    | 'battery-plus'
+    | 'beach-ball'
+    | 'beaker'
+    | 'bean'
+    | 'bean-off'
+    | 'bed'
+    | 'bed-double'
+    | 'bed-single'
+    | 'beef'
+    | 'beef-off'
+    | 'beer'
+    | 'beer-off'
+    | 'belarusian-ruble'
+    | 'bell'
+    | 'bell-check'
+    | 'bell-dot'
+    | 'bell-electric'
+    | 'bell-minus'
+    | 'bell-off'
+    | 'bell-plus'
+    | 'bell-ring'
+    | 'between-horizontal-end'
+    | 'between-horizontal-start'
+    | 'between-vertical-end'
+    | 'between-vertical-start'
+    | 'biceps-flexed'
+    | 'binary'
+    | 'binoculars'
+    | 'biohazard'
+    | 'bird'
+    | 'birdhouse'
+    | 'bitcoin'
+    | 'blend'
+    | 'blender'
+    | 'blinds'
+    | 'blocks'
+    | 'bluetooth'
+    | 'bluetooth-connected'
+    | 'bluetooth-off'
+    | 'bluetooth-searching'
+    | 'bolt'
+    | 'bomb'
+    | 'bone'
+    | 'bone-fracture'
+    | 'book'
+    | 'book-a'
+    | 'book-audio'
+    | 'book-bookmark'
+    | 'book-check'
+    | 'book-copy'
+    | 'book-dashed'
+    | 'book-down'
+    | 'book-exclamation-point'
+    | 'book-headphones'
+    | 'book-heart'
+    | 'book-image'
+    | 'book-key'
+    | 'book-lock'
+    | 'book-minus'
+    | 'book-open'
+    | 'book-open-check'
+    | 'book-open-text'
+    | 'book-plus'
+    | 'book-search'
+    | 'book-text'
+    | 'book-type'
+    | 'book-up'
+    | 'book-up-2'
+    | 'book-user'
+    | 'book-x'
+    | 'bookmark'
+    | 'bookmark-check'
+    | 'bookmark-minus'
+    | 'bookmark-off'
+    | 'bookmark-plus'
+    | 'bookmark-x'
+    | 'boom-box'
+    | 'bot'
+    | 'bot-check'
+    | 'bot-message-square'
+    | 'bot-minus'
+    | 'bot-off'
+    | 'bot-plus'
+    | 'bot-x'
+    | 'bottle-wine'
+    | 'bow-arrow'
+    | 'bowl-chopsticks'
+    | 'bowling'
+    | 'box'
+    | 'box-dashed'
+    | 'boxes'
+    | 'boxes-linked'
+    | 'boxing-glove'
+    | 'braces'
+    | 'braces-sigma'
+    | 'brackets'
+    | 'brain'
+    | 'brain-circuit'
+    | 'brain-cog'
+    | 'brain-off'
+    | 'brick-wall'
+    | 'brick-wall-fire'
+    | 'brick-wall-shield'
+    | 'bridge'
+    | 'briefcase'
+    | 'briefcase-business'
+    | 'briefcase-conveyor-belt'
+    | 'briefcase-medical'
+    | 'briefcase-plus'
+    | 'bring-to-front'
+    | 'broccoli'
+    | 'broom'
+    | 'broom-sparkles'
+    | 'brush'
+    | 'brush-cleaning'
+    | 'bubbles'
+    | 'bug'
+    | 'bug-off'
+    | 'bug-play'
+    | 'building'
+    | 'building-complex'
+    | 'building-complex-plus'
+    | 'bus'
+    | 'bus-front'
+    | 'cable'
+    | 'cable-car'
+    | 'cake'
+    | 'cake-slice'
+    | 'calculator'
+    | 'calendar'
+    | 'calendar-1'
+    | 'calendar-arrow-down'
+    | 'calendar-arrow-left'
+    | 'calendar-arrow-right'
+    | 'calendar-arrow-up'
+    | 'calendar-check'
+    | 'calendar-check-2'
+    | 'calendar-chevrons-left'
+    | 'calendar-chevrons-right'
+    | 'calendar-clock'
+    | 'calendar-cog'
+    | 'calendar-days'
+    | 'calendar-fold'
+    | 'calendar-heart'
+    | 'calendar-minus'
+    | 'calendar-minus-2'
+    | 'calendar-off'
+    | 'calendar-plus'
+    | 'calendar-plus-2'
+    | 'calendar-range'
+    | 'calendar-search'
+    | 'calendar-sync'
+    | 'calendar-x'
+    | 'calendar-x-2'
+    | 'calendars'
+    | 'camera'
+    | 'camera-off'
+    | 'can'
+    | 'can-soda'
+    | 'candy'
+    | 'candy-cane'
+    | 'candy-off'
+    | 'cannabis'
+    | 'cannabis-off'
+    | 'cap'
+    | 'captions'
+    | 'captions-off'
+    | 'car'
+    | 'car-battery'
+    | 'car-front'
+    | 'car-taxi-front'
+    | 'caravan'
+    | 'card-sim'
+    | 'carets-from-axis-dashed-horizontal'
+    | 'carets-from-axis-dashed-vertical'
+    | 'carets-from-axis-horizontal'
+    | 'carets-from-axis-vertical'
+    | 'carets-to-axis-dashed-horizontal'
+    | 'carets-to-axis-dashed-vertical'
+    | 'carets-to-axis-horizontal'
+    | 'carets-to-axis-vertical'
+    | 'carrot'
+    | 'carton'
+    | 'carton-off'
+    | 'case-lower'
+    | 'case-sensitive'
+    | 'case-upper'
+    | 'cassette-tape'
+    | 'cast'
+    | 'castle'
+    | 'cat'
+    | 'cctv'
+    | 'cctv-off'
+    | 'certificate'
+    | 'chart-area'
+    | 'chart-bar'
+    | 'chart-bar-big'
+    | 'chart-bar-decreasing'
+    | 'chart-bar-increasing'
+    | 'chart-bar-stacked'
+    | 'chart-bell-curve'
+    | 'chart-candlestick'
+    | 'chart-column'
+    | 'chart-column-big'
+    | 'chart-column-decreasing'
+    | 'chart-column-increasing'
+    | 'chart-column-stacked'
+    | 'chart-gantt'
+    | 'chart-line'
+    | 'chart-network'
+    | 'chart-no-axes-column'
+    | 'chart-no-axes-column-decreasing'
+    | 'chart-no-axes-column-increasing'
+    | 'chart-no-axes-combined'
+    | 'chart-no-axes-gantt'
+    | 'chart-pie'
+    | 'chart-quadrant'
+    | 'chart-radar'
+    | 'chart-scatter'
+    | 'chart-spline'
+    | 'check'
+    | 'check-check'
+    | 'check-line'
+    | 'cheese'
+    | 'chef-hat'
+    | 'cherry'
+    | 'chess-bishop'
+    | 'chess-king'
+    | 'chess-knight'
+    | 'chess-pawn'
+    | 'chess-queen'
+    | 'chess-rook'
+    | 'chevron-down'
+    | 'chevron-first'
+    | 'chevron-last'
+    | 'chevron-left'
+    | 'chevron-right'
+    | 'chevron-up'
+    | 'chevrons-down'
+    | 'chevrons-down-up'
+    | 'chevrons-down-up-offset'
+    | 'chevrons-from-axis-dashed-horizontal'
+    | 'chevrons-from-axis-dashed-vertical'
+    | 'chevrons-from-axis-horizontal'
+    | 'chevrons-from-axis-vertical'
+    | 'chevrons-left'
+    | 'chevrons-left-right'
+    | 'chevrons-left-right-ellipsis'
+    | 'chevrons-right'
+    | 'chevrons-right-left'
+    | 'chevrons-right-left-offset'
+    | 'chevrons-to-axis-dashed-horizontal'
+    | 'chevrons-to-axis-dashed-vertical'
+    | 'chevrons-to-axis-horizontal'
+    | 'chevrons-to-axis-vertical'
+    | 'chevrons-up'
+    | 'chevrons-up-down'
+    | 'chocolate-bar'
+    | 'church'
+    | 'cigarette'
+    | 'cigarette-off'
+    | 'cinema'
+    | 'circle'
+    | 'circle-arrow-down'
+    | 'circle-arrow-down-left-exit'
+    | 'circle-arrow-down-right-exit'
+    | 'circle-arrow-left'
+    | 'circle-arrow-right'
+    | 'circle-arrow-up'
+    | 'circle-arrow-up-left-exit'
+    | 'circle-arrow-up-right-exit'
+    | 'circle-bounce'
+    | 'circle-check'
+    | 'circle-check-big'
+    | 'circle-chevron-down'
+    | 'circle-chevron-left'
+    | 'circle-chevron-right'
+    | 'circle-chevron-up'
+    | 'circle-chevrons-down'
+    | 'circle-chevrons-left'
+    | 'circle-chevrons-right'
+    | 'circle-chevrons-up'
+    | 'circle-dashed'
+    | 'circle-dashed-check'
+    | 'circle-divide'
+    | 'circle-dollar-sign'
+    | 'circle-dot'
+    | 'circle-dot-dashed'
+    | 'circle-ellipsis'
+    | 'circle-equal'
+    | 'circle-euro'
+    | 'circle-exclamation-point'
+    | 'circle-fading-arrow-up'
+    | 'circle-fading-check'
+    | 'circle-fading-play'
+    | 'circle-fading-plus'
+    | 'circle-gauge'
+    | 'circle-letter-a'
+    | 'circle-letter-b'
+    | 'circle-letter-c'
+    | 'circle-letter-d'
+    | 'circle-letter-e'
+    | 'circle-letter-f'
+    | 'circle-letter-g'
+    | 'circle-letter-h'
+    | 'circle-letter-i'
+    | 'circle-letter-j'
+    | 'circle-letter-k'
+    | 'circle-letter-l'
+    | 'circle-letter-m'
+    | 'circle-letter-n'
+    | 'circle-letter-o'
+    | 'circle-letter-p'
+    | 'circle-letter-p-off'
+    | 'circle-letter-q'
+    | 'circle-letter-r'
+    | 'circle-letter-s'
+    | 'circle-letter-t'
+    | 'circle-letter-u'
+    | 'circle-letter-v'
+    | 'circle-letter-w'
+    | 'circle-letter-x'
+    | 'circle-letter-y'
+    | 'circle-letter-z'
+    | 'circle-list'
+    | 'circle-minus'
+    | 'circle-off'
+    | 'circle-pause'
+    | 'circle-percent'
+    | 'circle-person-arms-spread'
+    | 'circle-pile'
+    | 'circle-play'
+    | 'circle-plus'
+    | 'circle-pound-sterling'
+    | 'circle-power'
+    | 'circle-question-mark'
+    | 'circle-slash'
+    | 'circle-slash-2'
+    | 'circle-small'
+    | 'circle-speed-lines'
+    | 'circle-star'
+    | 'circle-stop'
+    | 'circle-user'
+    | 'circle-user-round'
+    | 'circle-x'
+    | 'circuit-board'
+    | 'citrus'
+    | 'clapperboard'
+    | 'clef-alto'
+    | 'clef-bass'
+    | 'clef-treble'
+    | 'clipboard'
+    | 'clipboard-check'
+    | 'clipboard-clock'
+    | 'clipboard-copy'
+    | 'clipboard-list'
+    | 'clipboard-minus'
+    | 'clipboard-paste'
+    | 'clipboard-pen'
+    | 'clipboard-pen-line'
+    | 'clipboard-plus'
+    | 'clipboard-type'
+    | 'clipboard-x'
+    | 'clock'
+    | 'clock-1'
+    | 'clock-10'
+    | 'clock-11'
+    | 'clock-12'
+    | 'clock-2'
+    | 'clock-3'
+    | 'clock-4'
+    | 'clock-5'
+    | 'clock-6'
+    | 'clock-7'
+    | 'clock-8'
+    | 'clock-9'
+    | 'clock-arrow-down'
+    | 'clock-arrow-left'
+    | 'clock-arrow-right'
+    | 'clock-arrow-up'
+    | 'clock-check'
+    | 'clock-exclamation-point'
+    | 'clock-fading'
+    | 'clock-plus'
+    | 'closed-caption'
+    | 'cloud'
+    | 'cloud-backup'
+    | 'cloud-check'
+    | 'cloud-cog'
+    | 'cloud-download'
+    | 'cloud-drizzle'
+    | 'cloud-exclamation-point'
+    | 'cloud-fog'
+    | 'cloud-hail'
+    | 'cloud-lightning'
+    | 'cloud-moon'
+    | 'cloud-moon-rain'
+    | 'cloud-off'
+    | 'cloud-rain'
+    | 'cloud-rain-wind'
+    | 'cloud-snow'
+    | 'cloud-sun'
+    | 'cloud-sun-rain'
+    | 'cloud-sync'
+    | 'cloud-upload'
+    | 'cloudy'
+    | 'clover'
+    | 'club'
+    | 'code'
+    | 'code-xml'
+    | 'coffee'
+    | 'cog'
+    | 'coins'
+    | 'columns-2'
+    | 'columns-2-plus-left'
+    | 'columns-2-plus-right'
+    | 'columns-3'
+    | 'columns-3-cog'
+    | 'columns-4'
+    | 'combine'
+    | 'command'
+    | 'compass'
+    | 'component'
+    | 'computer'
+    | 'concierge-bell'
+    | 'cone'
+    | 'construction'
+    | 'contact'
+    | 'contact-round'
+    | 'container'
+    | 'contrast'
+    | 'cookie'
+    | 'cooking-pot'
+    | 'copy'
+    | 'copy-check'
+    | 'copy-minus'
+    | 'copy-plus'
+    | 'copy-slash'
+    | 'copy-x'
+    | 'copyleft'
+    | 'corner-down-left'
+    | 'corner-down-right'
+    | 'corner-left-down'
+    | 'corner-left-up'
+    | 'corner-right-down'
+    | 'corner-right-up'
+    | 'corner-up-left'
+    | 'corner-up-right'
+    | 'cpu'
+    | 'cpu-ai'
+    | 'creative-commons'
+    | 'credit-card'
+    | 'credit-card-check'
+    | 'credit-card-minus'
+    | 'credit-card-plus'
+    | 'credit-card-reader'
+    | 'credit-card-x'
+    | 'croissant'
+    | 'crop'
+    | 'cross'
+    | 'crosshair'
+    | 'crown'
+    | 'cuboid'
+    | 'cup-soda'
+    | 'cupcake'
+    | 'currency'
+    | 'cylinder'
+    | 'dam'
+    | 'database'
+    | 'database-arrow-down'
+    | 'database-arrow-up'
+    | 'database-backup'
+    | 'database-check'
+    | 'database-cog'
+    | 'database-minus'
+    | 'database-plus'
+    | 'database-search'
+    | 'database-x'
+    | 'database-zap'
+    | 'decimals-arrow-left'
+    | 'decimals-arrow-right'
+    | 'delete'
+    | 'dessert'
+    | 'diagram-flow-horizontal'
+    | 'diagram-flow-vertical'
+    | 'diagram-sankey'
+    | 'diameter'
+    | 'diamond'
+    | 'diamond-minus'
+    | 'diamond-percent'
+    | 'diamond-plus'
+    | 'dice-1'
+    | 'dice-2'
+    | 'dice-3'
+    | 'dice-4'
+    | 'dice-5'
+    | 'dice-6'
+    | 'dices'
+    | 'diff'
+    | 'disc'
+    | 'disc-2'
+    | 'disc-3'
+    | 'disc-album'
+    | 'display-port'
+    | 'divide'
+    | 'dna'
+    | 'dna-off'
+    | 'dock'
+    | 'dog'
+    | 'doghouse'
+    | 'dollar-sign'
+    | 'dome'
+    | 'donut'
+    | 'door-closed'
+    | 'door-closed-cog'
+    | 'door-closed-locked'
+    | 'door-closed-package'
+    | 'door-open'
+    | 'door-stairwell'
+    | 'dot'
+    | 'download'
+    | 'drafting-compass'
+    | 'drama'
+    | 'drill'
+    | 'drone'
+    | 'droplet'
+    | 'droplet-off'
+    | 'droplets'
+    | 'drum'
+    | 'drumstick'
+    | 'dumbbell'
+    | 'ear'
+    | 'ear-off'
+    | 'earbuds'
+    | 'earbuds-off'
+    | 'earth'
+    | 'earth-lock'
+    | 'eclipse'
+    | 'egg'
+    | 'egg-fried'
+    | 'egg-off'
+    | 'eighth-note'
+    | 'eighth-notes'
+    | 'eject'
+    | 'elevator'
+    | 'ellipse'
+    | 'ellipsis'
+    | 'ellipsis-vertical'
+    | 'emirati-dirham'
+    | 'engine'
+    | 'equal'
+    | 'equal-approximately'
+    | 'equal-approximately-not'
+    | 'equal-not'
+    | 'eraser'
+    | 'ethernet-port'
+    | 'euro'
+    | 'ev-charger'
+    | 'exclamation-mark'
+    | 'expand'
+    | 'external-link'
+    | 'eye'
+    | 'eye-closed'
+    | 'eye-dashed'
+    | 'eye-off'
+    | 'face-angry'
+    | 'face-expressionless'
+    | 'face-grinning'
+    | 'face-neutral'
+    | 'face-slightly-frowning'
+    | 'face-slightly-smiling'
+    | 'face-slightly-smiling-plus'
+    | 'factory'
+    | 'fan'
+    | 'fast-forward'
+    | 'faucet'
+    | 'feather'
+    | 'fence'
+    | 'ferris-wheel'
+    | 'file'
+    | 'file-archive'
+    | 'file-axis-3d'
+    | 'file-badge'
+    | 'file-box'
+    | 'file-braces'
+    | 'file-braces-corner'
+    | 'file-chart-column'
+    | 'file-chart-column-increasing'
+    | 'file-chart-line'
+    | 'file-chart-pie'
+    | 'file-check'
+    | 'file-check-corner'
+    | 'file-clock'
+    | 'file-code'
+    | 'file-code-corner'
+    | 'file-cog'
+    | 'file-database'
+    | 'file-diff'
+    | 'file-digit'
+    | 'file-down'
+    | 'file-exclamation-point'
+    | 'file-headphone'
+    | 'file-heart'
+    | 'file-image'
+    | 'file-input'
+    | 'file-key'
+    | 'file-lock'
+    | 'file-minus'
+    | 'file-minus-corner'
+    | 'file-music'
+    | 'file-output'
+    | 'file-pen'
+    | 'file-pen-line'
+    | 'file-play'
+    | 'file-plus'
+    | 'file-plus-corner'
+    | 'file-question-mark'
+    | 'file-scan'
+    | 'file-search'
+    | 'file-search-corner'
+    | 'file-signal'
+    | 'file-sliders'
+    | 'file-spreadsheet'
+    | 'file-stack'
+    | 'file-symlink'
+    | 'file-terminal'
+    | 'file-text'
+    | 'file-text-sparkles'
+    | 'file-type'
+    | 'file-type-corner'
+    | 'file-up'
+    | 'file-user'
+    | 'file-video-camera'
+    | 'file-volume'
+    | 'file-x'
+    | 'file-x-corner'
+    | 'files'
+    | 'film'
+    | 'fingerprint-pattern'
+    | 'fire-extinguisher'
+    | 'fish'
+    | 'fish-off'
+    | 'fish-symbol'
+    | 'fishing-hook'
+    | 'fishing-rod'
+    | 'flag'
+    | 'flag-off'
+    | 'flag-triangle-left'
+    | 'flag-triangle-right'
+    | 'flame'
+    | 'flame-kindling'
+    | 'flashlight'
+    | 'flashlight-off'
+    | 'flask-conical'
+    | 'flask-conical-off'
+    | 'flask-round'
+    | 'flower'
+    | 'flower-2'
+    | 'focus'
+    | 'folder'
+    | 'folder-archive'
+    | 'folder-bookmark'
+    | 'folder-check'
+    | 'folder-clock'
+    | 'folder-closed'
+    | 'folder-code'
+    | 'folder-cog'
+    | 'folder-dot'
+    | 'folder-down'
+    | 'folder-git'
+    | 'folder-git-2'
+    | 'folder-heart'
+    | 'folder-input'
+    | 'folder-kanban'
+    | 'folder-key'
+    | 'folder-lock'
+    | 'folder-minus'
+    | 'folder-network'
+    | 'folder-open'
+    | 'folder-open-dot'
+    | 'folder-output'
+    | 'folder-pen'
+    | 'folder-plus'
+    | 'folder-plus-corner'
+    | 'folder-root'
+    | 'folder-search'
+    | 'folder-search-2'
+    | 'folder-symlink'
+    | 'folder-sync'
+    | 'folder-tree'
+    | 'folder-up'
+    | 'folder-user'
+    | 'folder-users'
+    | 'folder-x'
+    | 'folders'
+    | 'football'
+    | 'football-helmet'
+    | 'footprints'
+    | 'forklift'
+    | 'form'
+    | 'forward'
+    | 'frame'
+    | 'fuel'
+    | 'fullscreen'
+    | 'funnel'
+    | 'funnel-plus'
+    | 'funnel-x'
+    | 'galaxy'
+    | 'gallery-horizontal'
+    | 'gallery-horizontal-end'
+    | 'gallery-thumbnails'
+    | 'gallery-vertical'
+    | 'gallery-vertical-end'
+    | 'gamepad'
+    | 'gamepad-2'
+    | 'gamepad-directional'
+    | 'gap-horizontal'
+    | 'gap-vertical'
+    | 'gauge'
+    | 'gavel'
+    | 'gem'
+    | 'georgian-lari'
+    | 'germ'
+    | 'germ-off'
+    | 'ghost'
+    | 'gift'
+    | 'git-branch'
+    | 'git-branch-minus'
+    | 'git-branch-plus'
+    | 'git-commit-horizontal'
+    | 'git-commit-vertical'
+    | 'git-compare'
+    | 'git-compare-arrows'
+    | 'git-fork'
+    | 'git-graph'
+    | 'git-merge'
+    | 'git-merge-conflict'
+    | 'git-pull-request'
+    | 'git-pull-request-arrow'
+    | 'git-pull-request-closed'
+    | 'git-pull-request-create'
+    | 'git-pull-request-create-arrow'
+    | 'git-pull-request-draft'
+    | 'glass-water'
+    | 'glasses'
+    | 'globe'
+    | 'globe-ban'
+    | 'globe-check'
+    | 'globe-clock'
+    | 'globe-code'
+    | 'globe-lock'
+    | 'globe-off'
+    | 'globe-plus'
+    | 'globe-x'
+    | 'goal'
+    | 'golf-ball'
+    | 'gpu'
+    | 'graduation-cap'
+    | 'grape'
+    | 'graph-hub'
+    | 'graph-path'
+    | 'graph-ring'
+    | 'graph-star'
+    | 'grid-2x2'
+    | 'grid-2x2-check'
+    | 'grid-2x2-plus'
+    | 'grid-2x2-x'
+    | 'grid-3x2'
+    | 'grid-3x3'
+    | 'grid-3x3-off'
+    | 'grip'
+    | 'grip-horizontal'
+    | 'grip-vertical'
+    | 'groceries'
+    | 'group'
+    | 'guitar'
+    | 'guitar-electric'
+    | 'half-note'
+    | 'ham'
+    | 'hamburger'
+    | 'hammer'
+    | 'hand'
+    | 'hand-coins'
+    | 'hand-fist'
+    | 'hand-grab'
+    | 'hand-heart'
+    | 'hand-helping'
+    | 'hand-metal'
+    | 'hand-platter'
+    | 'hand-truck'
+    | 'handbag'
+    | 'handle-bottom-right'
+    | 'handshake'
+    | 'hard-drive'
+    | 'hard-drive-download'
+    | 'hard-drive-upload'
+    | 'hard-hat'
+    | 'hash'
+    | 'hat-glasses'
+    | 'haze'
+    | 'hd'
+    | 'hdmi-port'
+    | 'heading-1'
+    | 'heading-2'
+    | 'heading-3'
+    | 'heading-4'
+    | 'heading-5'
+    | 'heading-6'
+    | 'headphone-off'
+    | 'headphones'
+    | 'headset'
+    | 'heart'
+    | 'heart-crack'
+    | 'heart-handshake'
+    | 'heart-minus'
+    | 'heart-off'
+    | 'heart-plus'
+    | 'heart-pulse'
+    | 'heart-x'
+    | 'heater'
+    | 'helicopter'
+    | 'hexagon'
+    | 'highlighter'
+    | 'hiking-stick'
+    | 'hockey-stick'
+    | 'hole'
+    | 'hop'
+    | 'hop-off'
+    | 'hospital'
+    | 'hot-air-balloon'
+    | 'hotel'
+    | 'hourglass'
+    | 'hourglass-cog'
+    | 'house'
+    | 'house-arrow-left'
+    | 'house-arrow-right'
+    | 'house-cog'
+    | 'house-heart'
+    | 'house-plug'
+    | 'house-plus'
+    | 'house-wifi'
+    | 'houses'
+    | 'ice-cream-bowl'
+    | 'ice-cream-cone'
+    | 'ice-skate'
+    | 'id-card'
+    | 'id-card-lanyard'
+    | 'image'
+    | 'image-down'
+    | 'image-minus'
+    | 'image-off'
+    | 'image-play'
+    | 'image-plus'
+    | 'image-sparkles'
+    | 'image-up'
+    | 'image-upscale'
+    | 'images'
+    | 'import'
+    | 'inbox'
+    | 'indian-rupee'
+    | 'infinity'
+    | 'info'
+    | 'inspection-panel'
+    | 'italic'
+    | 'iteration-ccw'
+    | 'iteration-cw'
+    | 'iv-bag'
+    | 'jacket'
+    | 'japanese-yen'
+    | 'joystick'
+    | 'kanban'
+    | 'kayak'
+    | 'kazakh-tenge'
+    | 'key'
+    | 'key-round'
+    | 'key-square'
+    | 'keyboard'
+    | 'keyboard-music'
+    | 'keyboard-off'
+    | 'lambda'
+    | 'lamp'
+    | 'lamp-ceiling'
+    | 'lamp-desk'
+    | 'lamp-floor'
+    | 'lamp-wall-down'
+    | 'lamp-wall-up'
+    | 'land-plot'
+    | 'landmark'
+    | 'languages'
+    | 'laptop'
+    | 'laptop-minimal'
+    | 'laptop-minimal-check'
+    | 'laser'
+    | 'lasso'
+    | 'lasso-select'
+    | 'layer-arrow-down'
+    | 'layer-arrow-up'
+    | 'layers'
+    | 'layers-2'
+    | 'layers-arrow-down'
+    | 'layers-arrow-up'
+    | 'layers-minus'
+    | 'layers-plus'
+    | 'layout-arrow-down'
+    | 'layout-arrow-right'
+    | 'layout-dashboard'
+    | 'layout-freeform'
+    | 'layout-grid'
+    | 'layout-grid-circles'
+    | 'layout-grid-plus'
+    | 'layout-list'
+    | 'layout-panel-left'
+    | 'layout-panel-top'
+    | 'layout-template'
+    | 'leaf'
+    | 'leafy-green'
+    | 'lectern'
+    | 'lens'
+    | 'lens-concave'
+    | 'lens-convex'
+    | 'letter-a'
+    | 'letter-b'
+    | 'letter-c'
+    | 'letter-d'
+    | 'letter-e'
+    | 'letter-f'
+    | 'letter-g'
+    | 'letter-h'
+    | 'letter-i'
+    | 'letter-j'
+    | 'letter-k'
+    | 'letter-l'
+    | 'letter-m'
+    | 'letter-n'
+    | 'letter-o'
+    | 'letter-p'
+    | 'letter-q'
+    | 'letter-r'
+    | 'letter-s'
+    | 'letter-spacing'
+    | 'letter-t'
+    | 'letter-u'
+    | 'letter-v'
+    | 'letter-w'
+    | 'letter-x'
+    | 'letter-y'
+    | 'letter-z'
+    | 'letters'
+    | 'library'
+    | 'library-big'
+    | 'life-buoy'
+    | 'ligature'
+    | 'lightbulb'
+    | 'lightbulb-off'
+    | 'lighthouse'
+    | 'line-dot-bottom-vertical'
+    | 'line-dot-left-horizontal'
+    | 'line-dot-right-horizontal'
+    | 'line-dot-top-vertical'
+    | 'line-height'
+    | 'line-squiggle'
+    | 'line-style'
+    | 'link'
+    | 'link-broken'
+    | 'link-horizontal'
+    | 'link-horizontal-broken'
+    | 'link-horizontal-off'
+    | 'link-interlocked'
+    | 'link-off'
+    | 'list'
+    | 'list-check'
+    | 'list-checks'
+    | 'list-chevrons-down-up'
+    | 'list-chevrons-up-down'
+    | 'list-clock'
+    | 'list-collapse'
+    | 'list-end'
+    | 'list-filter'
+    | 'list-filter-plus'
+    | 'list-indent-decrease'
+    | 'list-indent-increase'
+    | 'list-minus'
+    | 'list-music'
+    | 'list-ordered'
+    | 'list-plus'
+    | 'list-restart'
+    | 'list-sort-ascending'
+    | 'list-sort-descending'
+    | 'list-start'
+    | 'list-todo'
+    | 'list-tree'
+    | 'list-video'
+    | 'list-x'
+    | 'list-x-corner'
+    | 'loader'
+    | 'loader-circle'
+    | 'loader-pinwheel'
+    | 'locate'
+    | 'locate-fixed'
+    | 'locate-off'
+    | 'lock'
+    | 'lock-keyhole'
+    | 'lock-keyhole-open'
+    | 'lock-open'
+    | 'log-in'
+    | 'log-out'
+    | 'logs'
+    | 'lollipop'
+    | 'luggage'
+    | 'magnet'
+    | 'mail'
+    | 'mail-badge'
+    | 'mail-check'
+    | 'mail-clock'
+    | 'mail-dot'
+    | 'mail-exclamation-point'
+    | 'mail-minus'
+    | 'mail-open'
+    | 'mail-pen'
+    | 'mail-plus'
+    | 'mail-question-mark'
+    | 'mail-search'
+    | 'mail-send'
+    | 'mail-x'
+    | 'mailbox'
+    | 'mails'
+    | 'mango'
+    | 'map'
+    | 'map-minus'
+    | 'map-pin'
+    | 'map-pin-check'
+    | 'map-pin-check-inside'
+    | 'map-pin-house'
+    | 'map-pin-minus'
+    | 'map-pin-minus-inside'
+    | 'map-pin-off'
+    | 'map-pin-pen'
+    | 'map-pin-plus'
+    | 'map-pin-plus-inside'
+    | 'map-pin-search'
+    | 'map-pin-x'
+    | 'map-pin-x-inside'
+    | 'map-pinned'
+    | 'map-plus'
+    | 'margin'
+    | 'margin-bottom'
+    | 'margin-horizontal'
+    | 'margin-left'
+    | 'margin-right'
+    | 'margin-top'
+    | 'margin-vertical'
+    | 'mars'
+    | 'mars-stroke'
+    | 'martini'
+    | 'maximize'
+    | 'maximize-2'
+    | 'medal'
+    | 'megaphone'
+    | 'megaphone-off'
+    | 'memory-stick'
+    | 'menu'
+    | 'merge'
+    | 'message-circle'
+    | 'message-circle-check'
+    | 'message-circle-code'
+    | 'message-circle-dashed'
+    | 'message-circle-dashed-check'
+    | 'message-circle-exclamation-point'
+    | 'message-circle-heart'
+    | 'message-circle-more'
+    | 'message-circle-off'
+    | 'message-circle-plus'
+    | 'message-circle-question-mark'
+    | 'message-circle-reply'
+    | 'message-circle-text'
+    | 'message-circle-x'
+    | 'message-square'
+    | 'message-square-check'
+    | 'message-square-code'
+    | 'message-square-dashed'
+    | 'message-square-diff'
+    | 'message-square-dot'
+    | 'message-square-exclamation-point'
+    | 'message-square-heart'
+    | 'message-square-lock'
+    | 'message-square-more'
+    | 'message-square-off'
+    | 'message-square-plus'
+    | 'message-square-quote'
+    | 'message-square-reply'
+    | 'message-square-share'
+    | 'message-square-text'
+    | 'message-square-x'
+    | 'messages-circle'
+    | 'messages-square'
+    | 'metronome'
+    | 'mic'
+    | 'mic-audio-lines'
+    | 'mic-off'
+    | 'mic-signal'
+    | 'mic-vocal'
+    | 'microchip'
+    | 'microscope'
+    | 'microwave'
+    | 'midi-port'
+    | 'milestone'
+    | 'milk'
+    | 'milk-off'
+    | 'minimize'
+    | 'minimize-2'
+    | 'minus'
+    | 'mirror-rectangular'
+    | 'mirror-round'
+    | 'monitor'
+    | 'monitor-activity'
+    | 'monitor-check'
+    | 'monitor-cloud'
+    | 'monitor-cog'
+    | 'monitor-dot'
+    | 'monitor-down'
+    | 'monitor-off'
+    | 'monitor-pause'
+    | 'monitor-pc'
+    | 'monitor-play'
+    | 'monitor-smartphone'
+    | 'monitor-speaker'
+    | 'monitor-stop'
+    | 'monitor-up'
+    | 'monitor-x'
+    | 'moon'
+    | 'moon-star'
+    | 'mop'
+    | 'mop-sparkles'
+    | 'moped'
+    | 'mosque'
+    | 'motorbike'
+    | 'mound-shovel'
+    | 'mountain'
+    | 'mountain-snow'
+    | 'mouse'
+    | 'mouse-left'
+    | 'mouse-off'
+    | 'mouse-pointer'
+    | 'mouse-pointer-2'
+    | 'mouse-pointer-2-off'
+    | 'mouse-pointer-ban'
+    | 'mouse-pointer-click'
+    | 'mouse-right'
+    | 'mouth'
+    | 'mouth-off'
+    | 'move'
+    | 'move-3d'
+    | 'move-diagonal'
+    | 'move-diagonal-2'
+    | 'move-down'
+    | 'move-down-left'
+    | 'move-down-right'
+    | 'move-horizontal'
+    | 'move-left'
+    | 'move-right'
+    | 'move-up'
+    | 'move-up-left'
+    | 'move-up-right'
+    | 'move-vertical'
+    | 'navigation'
+    | 'navigation-2'
+    | 'navigation-2-off'
+    | 'navigation-off'
+    | 'nepali-rupee'
+    | 'network'
+    | 'newspaper'
+    | 'nfc'
+    | 'nigerian-naira'
+    | 'non-binary'
+    | 'notebook'
+    | 'notebook-dot'
+    | 'notebook-pen'
+    | 'notebook-tabs'
+    | 'notebook-text'
+    | 'notepad-text'
+    | 'notepad-text-dashed'
+    | 'numbers'
+    | 'nut'
+    | 'nut-off'
+    | 'octagon'
+    | 'octagon-exclamation-point'
+    | 'octagon-minus'
+    | 'octagon-pause'
+    | 'octagon-x'
+    | 'omega'
+    | 'opacity'
+    | 'option'
+    | 'orbit'
+    | 'origami'
+    | 'package'
+    | 'package-2'
+    | 'package-arrow-bend-up-left'
+    | 'package-check'
+    | 'package-minus'
+    | 'package-open'
+    | 'package-pen'
+    | 'package-plus'
+    | 'package-question-mark'
+    | 'package-search'
+    | 'package-x'
+    | 'paint-bucket'
+    | 'paint-gun'
+    | 'paint-roller'
+    | 'paintbrush'
+    | 'paintbrush-vertical'
+    | 'palette'
+    | 'panda'
+    | 'panel-bottom'
+    | 'panel-bottom-close'
+    | 'panel-bottom-dashed'
+    | 'panel-bottom-open'
+    | 'panel-left'
+    | 'panel-left-close'
+    | 'panel-left-dashed'
+    | 'panel-left-open'
+    | 'panel-left-right-dashed'
+    | 'panel-right'
+    | 'panel-right-close'
+    | 'panel-right-dashed'
+    | 'panel-right-open'
+    | 'panel-top'
+    | 'panel-top-bottom-dashed'
+    | 'panel-top-close'
+    | 'panel-top-dashed'
+    | 'panel-top-open'
+    | 'panels-left-bottom'
+    | 'panels-right-bottom'
+    | 'panels-top-left'
+    | 'paper-bag'
+    | 'paperclip'
+    | 'parasol'
+    | 'parentheses'
+    | 'park'
+    | 'parking-meter'
+    | 'party-popper'
+    | 'pause'
+    | 'paw-print'
+    | 'pc-case'
+    | 'pen'
+    | 'pen-line'
+    | 'pen-off'
+    | 'pen-tool'
+    | 'pencil'
+    | 'pencil-line'
+    | 'pencil-off'
+    | 'pencil-ruler'
+    | 'pencil-sparkles'
+    | 'pentagon'
+    | 'percent'
+    | 'perfume-bottle'
+    | 'person'
+    | 'person-arms-spread'
+    | 'person-cycling'
+    | 'person-ellipse'
+    | 'person-height'
+    | 'person-running'
+    | 'person-sitting'
+    | 'person-swimming'
+    | 'person-walking'
+    | 'person-walking-cane'
+    | 'person-walking-stick'
+    | 'person-wheelchair'
+    | 'person-wheelchair-mobility'
+    | 'persons-holding-hands'
+    | 'phi'
+    | 'philippine-peso'
+    | 'phone'
+    | 'phone-call'
+    | 'phone-forwarded'
+    | 'phone-incoming'
+    | 'phone-log'
+    | 'phone-missed'
+    | 'phone-off'
+    | 'phone-outgoing'
+    | 'pi'
+    | 'piano'
+    | 'pickaxe'
+    | 'picture-in-picture'
+    | 'picture-in-picture-2'
+    | 'piggy-bank'
+    | 'pilcrow'
+    | 'pilcrow-left'
+    | 'pilcrow-right'
+    | 'pill'
+    | 'pill-bottle'
+    | 'pin'
+    | 'pin-off'
+    | 'pipette'
+    | 'pizza'
+    | 'plane'
+    | 'plane-landing'
+    | 'plane-off'
+    | 'plane-takeoff'
+    | 'plant-pot'
+    | 'play'
+    | 'play-off'
+    | 'playing-card'
+    | 'playing-cards'
+    | 'playing-cards-fan'
+    | 'plug'
+    | 'plug-2'
+    | 'plug-zap'
+    | 'plus'
+    | 'pocket-knife'
+    | 'podium'
+    | 'pointer'
+    | 'pointer-off'
+    | 'popcorn'
+    | 'popsicle'
+    | 'pound-sterling'
+    | 'power'
+    | 'power-off'
+    | 'presentation'
+    | 'printer'
+    | 'printer-3d'
+    | 'printer-check'
+    | 'printer-x'
+    | 'projector'
+    | 'proportions'
+    | 'puzzle'
+    | 'pyramid'
+    | 'qr-code'
+    | 'question-mark'
+    | 'quote'
+    | 'rabbit'
+    | 'radar'
+    | 'radiation'
+    | 'radical'
+    | 'radio'
+    | 'radio-off'
+    | 'radio-receiver'
+    | 'radio-tower'
+    | 'radius'
+    | 'rainbow'
+    | 'rat'
+    | 'ratio'
+    | 'receipt'
+    | 'receipt-cent'
+    | 'receipt-euro'
+    | 'receipt-indian-rupee'
+    | 'receipt-japanese-yen'
+    | 'receipt-pound-sterling'
+    | 'receipt-russian-ruble'
+    | 'receipt-swiss-franc'
+    | 'receipt-text'
+    | 'receipt-turkish-lira'
+    | 'rectangle-circle'
+    | 'rectangle-ellipsis'
+    | 'rectangle-goggles'
+    | 'rectangle-horizontal'
+    | 'rectangle-horizontal-play'
+    | 'rectangle-horizontal-plus'
+    | 'rectangle-vertical'
+    | 'recycle'
+    | 'redo'
+    | 'redo-2'
+    | 'redo-dot'
+    | 'refresh-ccw'
+    | 'refresh-ccw-dot'
+    | 'refresh-cw'
+    | 'refresh-cw-off'
+    | 'refrigerator'
+    | 'regex'
+    | 'remove-formatting'
+    | 'repeat'
+    | 'repeat-1'
+    | 'repeat-2'
+    | 'repeat-off'
+    | 'replace'
+    | 'replace-all'
+    | 'reply'
+    | 'reply-all'
+    | 'rewind'
+    | 'ribbon'
+    | 'road'
+    | 'robot-arm'
+    | 'robot-vacuum'
+    | 'rocket'
+    | 'rocking-chair'
+    | 'roller-coaster'
+    | 'rose'
+    | 'rotate-3d'
+    | 'rotate-ccw'
+    | 'rotate-ccw-clock'
+    | 'rotate-ccw-key'
+    | 'rotate-ccw-square'
+    | 'rotate-cw'
+    | 'rotate-cw-clock'
+    | 'rotate-cw-fading-clock'
+    | 'rotate-cw-square'
+    | 'route'
+    | 'route-arrow-right'
+    | 'route-off'
+    | 'router'
+    | 'rows-2'
+    | 'rows-2-plus-bottom'
+    | 'rows-2-plus-top'
+    | 'rows-3'
+    | 'rows-4'
+    | 'rss'
+    | 'rugby-ball'
+    | 'ruler'
+    | 'ruler-dimension-line'
+    | 'russian-ruble'
+    | 'sailboat'
+    | 'salad'
+    | 'sandwich'
+    | 'satellite'
+    | 'satellite-dish'
+    | 'saudi-riyal'
+    | 'save'
+    | 'save-all'
+    | 'save-check'
+    | 'save-off'
+    | 'save-pen'
+    | 'save-plus'
+    | 'scale'
+    | 'scale-3d'
+    | 'scaling'
+    | 'scan'
+    | 'scan-barcode'
+    | 'scan-box'
+    | 'scan-eye'
+    | 'scan-face'
+    | 'scan-heart'
+    | 'scan-line'
+    | 'scan-qr-code'
+    | 'scan-search'
+    | 'scan-square'
+    | 'scan-text'
+    | 'school'
+    | 'scissors'
+    | 'scissors-line-dashed'
+    | 'scooter'
+    | 'scratch-blocks'
+    | 'screen-share'
+    | 'screen-share-off'
+    | 'screw'
+    | 'screwdriver'
+    | 'scroll'
+    | 'scroll-text'
+    | 'search'
+    | 'search-check'
+    | 'search-code'
+    | 'search-exclamation-point'
+    | 'search-slash'
+    | 'search-x'
+    | 'section'
+    | 'send'
+    | 'send-horizontal'
+    | 'send-to-back'
+    | 'separator-horizontal'
+    | 'separator-vertical'
+    | 'server'
+    | 'server-cog'
+    | 'server-crash'
+    | 'server-nas'
+    | 'server-off'
+    | 'server-plus'
+    | 'settings'
+    | 'settings-2'
+    | 'shapes'
+    | 'share'
+    | 'share-2'
+    | 'sheet'
+    | 'shell'
+    | 'shelving-unit'
+    | 'shield'
+    | 'shield-ban'
+    | 'shield-check'
+    | 'shield-cog'
+    | 'shield-cog-corner'
+    | 'shield-ellipsis'
+    | 'shield-exclamation-point'
+    | 'shield-half'
+    | 'shield-house'
+    | 'shield-keyhole'
+    | 'shield-lock'
+    | 'shield-minus'
+    | 'shield-off'
+    | 'shield-plus'
+    | 'shield-question-mark'
+    | 'shield-user'
+    | 'shield-x'
+    | 'ship'
+    | 'ship-cargo'
+    | 'ship-wheel'
+    | 'shirt'
+    | 'shopping-bag'
+    | 'shopping-basket'
+    | 'shopping-cart'
+    | 'shopping-cart-minus'
+    | 'shopping-cart-plus'
+    | 'shovel'
+    | 'shower-head'
+    | 'shredder'
+    | 'shrimp'
+    | 'shrimp-off'
+    | 'shrink'
+    | 'shrub'
+    | 'shuffle'
+    | 'shuttlecock'
+    | 'sigma'
+    | 'signal'
+    | 'signal-high'
+    | 'signal-low'
+    | 'signal-medium'
+    | 'signal-zero'
+    | 'signature'
+    | 'signpost'
+    | 'signpost-big'
+    | 'siren'
+    | 'siren-off'
+    | 'sixteenth-notes'
+    | 'skip-back'
+    | 'skip-forward'
+    | 'skull'
+    | 'slash'
+    | 'slice'
+    | 'sliders-horizontal'
+    | 'sliders-vertical'
+    | 'smartphone'
+    | 'smartphone-charging'
+    | 'smartphone-nfc'
+    | 'smartphone-user-round'
+    | 'snail'
+    | 'snowflake'
+    | 'soap-dispenser-droplet'
+    | 'sofa'
+    | 'solar-panel'
+    | 'soup'
+    | 'space'
+    | 'spade'
+    | 'sparkle'
+    | 'sparkles'
+    | 'speaker'
+    | 'speech'
+    | 'spell-check'
+    | 'spell-check-2'
+    | 'spline'
+    | 'spline-pointer'
+    | 'split'
+    | 'spool'
+    | 'sport-shoe'
+    | 'spotlight'
+    | 'spray-can'
+    | 'sprout'
+    | 'square'
+    | 'square-activity'
+    | 'square-arrow-down'
+    | 'square-arrow-down-enter'
+    | 'square-arrow-down-exit'
+    | 'square-arrow-down-left'
+    | 'square-arrow-down-left-enter'
+    | 'square-arrow-down-left-exit'
+    | 'square-arrow-down-right'
+    | 'square-arrow-down-right-enter'
+    | 'square-arrow-down-right-exit'
+    | 'square-arrow-left'
+    | 'square-arrow-left-enter'
+    | 'square-arrow-left-exit'
+    | 'square-arrow-right'
+    | 'square-arrow-right-enter'
+    | 'square-arrow-right-exit'
+    | 'square-arrow-up'
+    | 'square-arrow-up-enter'
+    | 'square-arrow-up-exit'
+    | 'square-arrow-up-left'
+    | 'square-arrow-up-left-enter'
+    | 'square-arrow-up-left-exit'
+    | 'square-arrow-up-right'
+    | 'square-arrow-up-right-enter'
+    | 'square-arrow-up-right-exit'
+    | 'square-asterisk'
+    | 'square-axis-dashed-horizontal'
+    | 'square-axis-dashed-vertical'
+    | 'square-axis-horizontal'
+    | 'square-axis-vertical'
+    | 'square-bookmark'
+    | 'square-bottom-dashed-scissors'
+    | 'square-chart-gantt'
+    | 'square-check'
+    | 'square-check-big'
+    | 'square-chevron-down'
+    | 'square-chevron-left'
+    | 'square-chevron-right'
+    | 'square-chevron-up'
+    | 'square-chevrons-down'
+    | 'square-chevrons-left'
+    | 'square-chevrons-right'
+    | 'square-chevrons-up'
+    | 'square-code'
+    | 'square-dashed'
+    | 'square-dashed-bottom'
+    | 'square-dashed-bottom-code'
+    | 'square-dashed-kanban'
+    | 'square-dashed-mouse-pointer'
+    | 'square-dashed-plus'
+    | 'square-dashed-search'
+    | 'square-dashed-text'
+    | 'square-dashed-top-solid'
+    | 'square-dashed-x'
+    | 'square-dashed-x-corner'
+    | 'square-dimensions'
+    | 'square-divide'
+    | 'square-dot'
+    | 'square-equal'
+    | 'square-exclamation-point'
+    | 'square-function'
+    | 'square-kanban'
+    | 'square-kanban-plus'
+    | 'square-letter-a'
+    | 'square-letter-b'
+    | 'square-letter-c'
+    | 'square-letter-d'
+    | 'square-letter-e'
+    | 'square-letter-f'
+    | 'square-letter-g'
+    | 'square-letter-h'
+    | 'square-letter-i'
+    | 'square-letter-j'
+    | 'square-letter-k'
+    | 'square-letter-l'
+    | 'square-letter-m'
+    | 'square-letter-n'
+    | 'square-letter-o'
+    | 'square-letter-p'
+    | 'square-letter-p-off'
+    | 'square-letter-q'
+    | 'square-letter-r'
+    | 'square-letter-s'
+    | 'square-letter-t'
+    | 'square-letter-u'
+    | 'square-letter-v'
+    | 'square-letter-w'
+    | 'square-letter-x'
+    | 'square-letter-y'
+    | 'square-letter-z'
+    | 'square-library'
+    | 'square-list'
+    | 'square-menu'
+    | 'square-minus'
+    | 'square-mouse-pointer'
+    | 'square-off'
+    | 'square-padding'
+    | 'square-padding-bottom'
+    | 'square-padding-horizontal'
+    | 'square-padding-left'
+    | 'square-padding-right'
+    | 'square-padding-top'
+    | 'square-padding-vertical'
+    | 'square-pause'
+    | 'square-pen'
+    | 'square-percent'
+    | 'square-pi'
+    | 'square-pilcrow'
+    | 'square-play'
+    | 'square-plus'
+    | 'square-plus-corner'
+    | 'square-power'
+    | 'square-radical'
+    | 'square-round-corner'
+    | 'square-scissors'
+    | 'square-sigma'
+    | 'square-slash'
+    | 'square-sparkles'
+    | 'square-split-horizontal'
+    | 'square-split-vertical'
+    | 'square-square'
+    | 'square-stack'
+    | 'square-star'
+    | 'square-stop'
+    | 'square-terminal'
+    | 'square-text'
+    | 'square-text-align-bottom-center'
+    | 'square-text-align-bottom-left'
+    | 'square-text-align-bottom-right'
+    | 'square-text-align-middle-center'
+    | 'square-text-align-middle-left'
+    | 'square-text-align-middle-right'
+    | 'square-text-align-top-center'
+    | 'square-text-align-top-left'
+    | 'square-text-align-top-right'
+    | 'square-user'
+    | 'square-user-round'
+    | 'square-x'
+    | 'squares-exclude'
+    | 'squares-intersect'
+    | 'squares-subtract'
+    | 'squares-unite'
+    | 'squircle'
+    | 'squircle-dashed'
+    | 'squirrel'
+    | 'stairs-arrow-down-left'
+    | 'stairs-arrow-up-right'
+    | 'stamp'
+    | 'star'
+    | 'star-check'
+    | 'star-half'
+    | 'star-minus'
+    | 'star-off'
+    | 'star-plus'
+    | 'star-x'
+    | 'steering-wheel'
+    | 'step-back'
+    | 'step-forward'
+    | 'stethoscope'
+    | 'sticker'
+    | 'sticky-note'
+    | 'sticky-note-check'
+    | 'sticky-note-minus'
+    | 'sticky-note-off'
+    | 'sticky-note-plus'
+    | 'sticky-note-x'
+    | 'sticky-notes'
+    | 'stone'
+    | 'store'
+    | 'stretch-horizontal'
+    | 'stretch-vertical'
+    | 'strikethrough'
+    | 'stroke-line-cap-butt'
+    | 'stroke-line-cap-round'
+    | 'stroke-line-cap-square'
+    | 'stroke-line-join-bevel'
+    | 'stroke-line-join-miter'
+    | 'stroke-line-join-round'
+    | 'stroke-width'
+    | 'subscript'
+    | 'summary'
+    | 'sun'
+    | 'sun-dim'
+    | 'sun-medium'
+    | 'sun-moon'
+    | 'sun-snow'
+    | 'sunrise'
+    | 'sunset'
+    | 'superscript'
+    | 'swatch-book'
+    | 'swiss-franc'
+    | 'switch-camera'
+    | 'sword'
+    | 'swords'
+    | 'syringe'
+    | 'table'
+    | 'table-2'
+    | 'table-cells-merge'
+    | 'table-cells-split'
+    | 'table-columns-split'
+    | 'table-of-contents'
+    | 'table-properties'
+    | 'table-rows-split'
+    | 'table-tennis'
+    | 'tablet'
+    | 'tablet-smartphone'
+    | 'tablets'
+    | 'tag'
+    | 'tag-plus'
+    | 'tag-x'
+    | 'tags'
+    | 'tally-1'
+    | 'tally-2'
+    | 'tally-3'
+    | 'tally-4'
+    | 'tally-5'
+    | 'tangent'
+    | 'target'
+    | 'telescope'
+    | 'tennis-ball'
+    | 'tent'
+    | 'tent-tree'
+    | 'terminal'
+    | 'test-tube'
+    | 'test-tube-diagonal'
+    | 'test-tubes'
+    | 'text-align-center'
+    | 'text-align-end'
+    | 'text-align-justify'
+    | 'text-align-justify-center'
+    | 'text-align-justify-end'
+    | 'text-align-justify-start'
+    | 'text-align-start'
+    | 'text-cursor'
+    | 'text-cursor-input'
+    | 'text-initial'
+    | 'text-pen'
+    | 'text-quote'
+    | 'text-search'
+    | 'text-wrap'
+    | 'theater'
+    | 'thermometer'
+    | 'thermometer-snowflake'
+    | 'thermometer-sun'
+    | 'thumbs-down'
+    | 'thumbs-up'
+    | 'tic-tac-toe'
+    | 'ticket'
+    | 'ticket-check'
+    | 'ticket-minus'
+    | 'ticket-percent'
+    | 'ticket-plus'
+    | 'ticket-slash'
+    | 'ticket-x'
+    | 'tickets'
+    | 'tickets-plane'
+    | 'timeline'
+    | 'timer'
+    | 'timer-off'
+    | 'timer-reset'
+    | 'toggle-left'
+    | 'toggle-right'
+    | 'toilet'
+    | 'tombstone'
+    | 'tool-case'
+    | 'toolbox'
+    | 'toothbrush'
+    | 'toothbrush-sparkles'
+    | 'tornado'
+    | 'torus'
+    | 'touchpad'
+    | 'touchpad-off'
+    | 'towel-rack'
+    | 'tower-control'
+    | 'toy-brick'
+    | 'tractor'
+    | 'traffic-cone'
+    | 'trailer'
+    | 'train-front'
+    | 'train-front-tunnel'
+    | 'train-high-speed'
+    | 'train-track'
+    | 'tram-front'
+    | 'transgender'
+    | 'trash'
+    | 'trash-leaf'
+    | 'trash-off'
+    | 'tree-deciduous'
+    | 'tree-palm'
+    | 'tree-pine'
+    | 'trees'
+    | 'trending-down'
+    | 'trending-up'
+    | 'trending-up-down'
+    | 'triangle'
+    | 'triangle-dashed'
+    | 'triangle-exclamation-point'
+    | 'triangle-right'
+    | 'trophy'
+    | 'truck'
+    | 'truck-electric'
+    | 'tube-lotion'
+    | 'turkish-lira'
+    | 'turntable'
+    | 'turtle'
+    | 'tv'
+    | 'tv-minimal'
+    | 'tv-minimal-play'
+    | 'type'
+    | 'type-outline'
+    | 'umbrella'
+    | 'umbrella-off'
+    | 'underline'
+    | 'undo'
+    | 'undo-2'
+    | 'undo-dot'
+    | 'ungroup'
+    | 'university'
+    | 'unplug'
+    | 'upload'
+    | 'usb'
+    | 'usb-c-port'
+    | 'user'
+    | 'user-check'
+    | 'user-cog'
+    | 'user-exclamation-point'
+    | 'user-group'
+    | 'user-key'
+    | 'user-lock'
+    | 'user-minus'
+    | 'user-pen'
+    | 'user-plus'
+    | 'user-round'
+    | 'user-round-arrow-left'
+    | 'user-round-check'
+    | 'user-round-clock'
+    | 'user-round-cog'
+    | 'user-round-exclamation-point'
+    | 'user-round-group'
+    | 'user-round-key'
+    | 'user-round-minus'
+    | 'user-round-pen'
+    | 'user-round-plus'
+    | 'user-round-search'
+    | 'user-round-shield'
+    | 'user-round-star'
+    | 'user-round-x'
+    | 'user-search'
+    | 'user-shield'
+    | 'user-star'
+    | 'user-x'
+    | 'users'
+    | 'users-collaboration'
+    | 'users-round'
+    | 'users-round-collaboration'
+    | 'utensils'
+    | 'utensils-crossed'
+    | 'utility-pole'
+    | 'van'
+    | 'variable'
+    | 'vault'
+    | 'vector-polygon'
+    | 'vector-square'
+    | 'vegan'
+    | 'venetian-mask'
+    | 'venus'
+    | 'venus-and-mars'
+    | 'vibrate'
+    | 'vibrate-off'
+    | 'video'
+    | 'video-off'
+    | 'videotape'
+    | 'view'
+    | 'virus'
+    | 'virus-off'
+    | 'voicemail'
+    | 'volleyball'
+    | 'volume'
+    | 'volume-1'
+    | 'volume-2'
+    | 'volume-off'
+    | 'volume-x'
+    | 'vote'
+    | 'wallet'
+    | 'wallet-cards'
+    | 'wallet-minimal'
+    | 'wallpaper'
+    | 'wand'
+    | 'wand-sparkles'
+    | 'warehouse'
+    | 'warehouse-waves'
+    | 'washing-machine'
+    | 'watch'
+    | 'waves-arrow-down'
+    | 'waves-arrow-up'
+    | 'waves-horizontal'
+    | 'waves-ladder'
+    | 'waves-vertical'
+    | 'waypoints'
+    | 'webcam'
+    | 'webcam-off'
+    | 'webhook'
+    | 'webhook-off'
+    | 'weight'
+    | 'weight-tilde'
+    | 'wheat'
+    | 'wheat-off'
+    | 'whistle'
+    | 'whole-word'
+    | 'wifi'
+    | 'wifi-cog'
+    | 'wifi-high'
+    | 'wifi-lock'
+    | 'wifi-low'
+    | 'wifi-off'
+    | 'wifi-pen'
+    | 'wifi-sync'
+    | 'wifi-zero'
+    | 'wind'
+    | 'wind-arrow-down'
+    | 'wind-arrow-up'
+    | 'wine'
+    | 'wine-off'
+    | 'workflow'
+    | 'worm'
+    | 'wrench'
+    | 'wrench-off'
+    | 'x'
+    | 'x-line-top'
+    | 'zap'
+    | 'zap-off'
+    | 'zodiac-aquarius'
+    | 'zodiac-aries'
+    | 'zodiac-cancer'
+    | 'zodiac-capricorn'
+    | 'zodiac-gemini'
+    | 'zodiac-leo'
+    | 'zodiac-libra'
+    | 'zodiac-ophiuchus'
+    | 'zodiac-pisces'
+    | 'zodiac-sagittarius'
+    | 'zodiac-scorpio'
+    | 'zodiac-taurus'
+    | 'zodiac-virgo'
+    | 'zoom-in'
+    | 'zoom-out';
+/**
+ * A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
+ * Filament's icon aliases are.
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconAlias".
+ */
+export type IconAlias =
+    | 'dashboardNavigationItem'
+    | 'sidebarGroupCollapseButton'
+    | 'topbarOpenDatabaseNotificationsButton'
+    | 'themeSwitcherLightButton'
+    | 'themeSwitcherDarkButton'
+    | 'themeSwitcherSystemButton'
+    | 'userMenuLogoutButton'
+    | 'tablesSearchField'
+    | 'tablesFiltersTriggerButton'
+    | 'createAction'
+    | 'viewAction'
+    | 'editAction'
+    | 'deleteAction'
+    | 'attachAction'
+    | 'detachAction'
+    | 'associateAction'
+    | 'dissociateAction'
+    | 'exportAction'
+    | 'importAction'
+    | 'restoreAction'
+    | 'forceDeleteAction';
+/**
+ * The lucide release whose icons `LucideIcon` lists. Every lucide package has the same releases, and each renderer pins its framework's at this one.
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "LucideVersion".
+ */
+export type LucideVersion = '1.85.0';
+
+/**
+ * The icons: lucide's release that the panel draws, a custom icon's name, and the places where the panel shows icons of its own.
+ */
+export interface HalogenContractV1Icons {
+    [k: string]: unknown;
+}
+/**
+ * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
+ * first, which filters them by actor, resource, event and date, searches them by record key, and
+ * expands each to its changes.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityIndexProps".
+ */
+export type ActivityIndexProps = SharedProps & {
+    /**
+     * What the user may do to each entry, which is nothing.
+     */
+    can: RecordAbilities;
+    /**
+     * The table's search, sort, filters and page.
+     */
+    query: TableQuery;
+    /**
+     * Where each entry's row leads: its record's View page, or nowhere.
+     */
+    recordUrls: RecordUrls;
+    /**
+     * The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the
+     * columns' values.
+     */
+    records: Records;
+    /**
+     * The log's table, as a resource whose slug is the page's path segment, `activity`.
+     */
+    resource: Resource;
+};
+/**
+ * What an entry of the activity log records.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityKind".
+ */
+export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkAction' | 'security';
+/**
+ * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
+ * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
+ * resource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiScope".
+ */
+export type AiScope = 'read' | 'write' | 'delete' | 'actions';
+/**
+ * The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
+ * password confirmation leads to: it asks for the user's password, or for their second factor when
+ * they turned one on.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthConfirmPasswordProps".
+ */
+export type AuthConfirmPasswordProps = SharedProps & {
+    /**
+     * The page that the user returns to without confirming: the one the action ran from.
+     */
+    cancelUrl: string;
+    /**
+     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+     * when the provider is a passkey.
+     */
+    passkeyOptions?: unknown;
+    /**
+     * The second factor that the page asks for, by its ID, when the user has one.
+     */
+    provider?: string | null;
+    /**
+     * The second factors that the user turned on, in the panel's order, which the page asks for
+     * instead of the password, and offers a choice between when there are several. None asks for the
+     * password.
+     */
+    providers: MultiFactorChallengeProvider[];
+    /**
+     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+     */
+    resendUrl?: string | null;
+    /**
+     * Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+     */
+    url: string;
+};
+/**
+ * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthEmailVerificationPromptProps".
+ */
+export type AuthEmailVerificationPromptProps = SharedProps & {
+    /**
+     * The address that the verification link goes to.
+     */
+    email: string;
+};
+/**
+ * The props of the login page, `Halogen/Auth/Login`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthLoginProps".
+ */
+export type AuthLoginProps = SharedProps & {
+    /**
+     * The login form: the panel's login page's, its login, password and "Remember me" unless the page
+     * sets others.
+     */
+    form: Form;
+    /**
+     * The sign-up page, when the panel has a registration.
+     */
+    registrationUrl?: string | null;
+    /**
+     * The page that asks for a link to reset a forgotten password, when the panel has one.
+     */
+    requestPasswordResetUrl?: string | null;
+    /**
+     * The buttons of the providers that the social login offers and the application configured, in
+     * order.
+     */
+    socialProviders?: SocialLoginProvider[];
+    /**
+     * Where the form posts.
+     */
+    url: string;
+};
+/**
+ * The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
+ * code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
+ * the challenge yet.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthMultiFactorChallengeProps".
+ */
+export type AuthMultiFactorChallengeProps = SharedProps & {
+    /**
+     * Whether the user may answer with one of their recovery codes instead.
+     */
+    hasRecovery: boolean;
+    /**
+     * Whether the user is logged in already, as after a login elsewhere in the application, so that
+     * the page offers to log out rather than to go back to the login page.
+     */
+    isLoggedIn: boolean;
+    /**
+     * The login page, which a user who isn't logged in yet may go back to.
+     */
+    loginUrl: string;
+    /**
+     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+     * when the provider is a passkey.
+     */
+    passkeyOptions?: unknown;
+    /**
+     * The provider that the challenge asks for, by its ID.
+     */
+    provider: string;
+    /**
+     * The providers that the user turned on, in the panel's order, which the page offers a choice
+     * between when there are several.
+     */
+    providers: MultiFactorChallengeProvider[];
+    /**
+     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+     */
+    resendUrl?: string | null;
+    /**
+     * Where the answer posts, as `{ provider, code }` or `{ recovery_code }`.
+     */
+    url: string;
+};
+/**
+ * The props of the sign-up page, `Halogen/Auth/Register`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthRegisterProps".
+ */
+export type AuthRegisterProps = SharedProps & {
+    /**
+     * The sign-up form: the name, the login, the password and its confirmation, unless the page sets
+     * others.
+     */
+    form: Form;
+    /**
+     * Where those who have an account log in, which the page links to: the panel's login page, or the
+     * panel's own path, where the application's login page takes a guest.
+     */
+    loginUrl: string;
+    /**
+     * Where the form posts.
+     */
+    url: string;
+};
+/**
+ * The props of the page that asks for the login of the account whose password to reset,
+ * `Halogen/Auth/RequestPasswordReset`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthRequestPasswordResetProps".
+ */
+export type AuthRequestPasswordResetProps = SharedProps & {
+    /**
+     * The form, which asks for the login unless the page sets other fields.
+     */
+    form: Form;
+    /**
+     * The login page, which the page links back to.
+     */
+    loginUrl: string;
+    /**
+     * Where the form posts.
+     */
+    url: string;
+};
+/**
+ * The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthResetPasswordProps".
+ */
+export type AuthResetPasswordProps = SharedProps & {
+    /**
+     * The form: the login, read-only, the new password and its confirmation, unless the page sets
+     * other fields.
+     */
+    form: Form;
+    /**
+     * Whether the link no longer works: it was used, replaced or is over an hour old.
+     */
+    isExpired: boolean;
+    /**
+     * The login of the account that the link resets, from the link.
+     */
+    login: string;
+    /**
+     * The page that asks for a new link, which an expired link's page offers.
+     */
+    requestPasswordResetUrl: string;
+    /**
+     * The token of the link that opened the page.
+     */
+    token: string;
+    /**
+     * Where the form posts, with the token.
+     */
+    url: string;
+};
+/**
+ * The props of the page that a user whom the panel requires multi-factor authentication of sees
+ * until they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AuthSetUpRequiredMultiFactorAuthenticationProps".
+ */
+export type AuthSetUpRequiredMultiFactorAuthenticationProps = SharedProps & {
+    /**
+     * Where "Continue" leads once a provider is on: the page that the user asked for, or else the
+     * panel's home. None while the user has no provider on.
+     */
+    continueUrl?: string | null;
+    /**
+     * Each provider's state for the user, with its buttons, as the profile shows them.
+     */
+    multiFactorAuthentication: MultiFactorAuthenticationState;
+};
+/**
+ * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
+ * sends the shared ones alone.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DashboardProps".
+ */
+export type DashboardProps = SharedProps & {
+    /**
+     * The dashboard, with the widgets and header actions that the user may see.
+     */
+    dashboard?: Dashboard | null;
+    /**
+     * The errors of the filters' values that their rules refuse, by field.
+     */
+    filterErrors?: {
+        [k: string]: string;
+    } | null;
+    /**
+     * The values of the dashboard's filters that the query string sets, by field.
+     */
+    filters?: {
+        [k: string]: unknown;
+    } | null;
+    /**
+     * The labels of the records that the filters' relationship selects hold, by field.
+     */
+    optionLabels?: OptionLabels | null;
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^widget:.+$".
+     */
+    [k: string]: unknown;
+};
+/**
+ * The props of the page of a visit that failed, `Halogen/Error`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ErrorProps".
+ */
+export type ErrorProps = SharedProps & {
+    /**
+     * The failure.
+     */
+    error: PageError;
+};
+/**
+ * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "HostPageProps".
+ */
+export type HostPageProps = SharedProps & {
+    /**
+     * The page's title.
+     */
+    title: string;
+    /**
+     * How wide the content is at most, when the page sets its own width.
+     */
+    maxContentWidth?: Width | null;
+    /**
+     * The page's own props, as its `Props` serializes them.
+     */
+    props: unknown;
+    /**
+     * The actions in the page's header that the user may see.
+     */
+    headerActions: ActionItem[];
+};
+/**
+ * The Inertia page object of a page of the panel, by its component: a page that every renderer provides, with its props, or a host's custom page. Inertia's own keys beside `component` and `props`, such as `url` and `version`, are Inertia's protocol, which the contract leaves open. A partial reload's props hold the props it asked for, each as the page's props describe it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "InertiaPage".
+ */
+export type InertiaPage =
+    | {
+          component: 'Halogen/Auth/Login';
+          props: AuthLoginProps;
+      }
+    | {
+          component: 'Halogen/Auth/RequestPasswordReset';
+          props: AuthRequestPasswordResetProps;
+      }
+    | {
+          component: 'Halogen/Auth/ResetPassword';
+          props: AuthResetPasswordProps;
+      }
+    | {
+          component: 'Halogen/Auth/Register';
+          props: AuthRegisterProps;
+      }
+    | {
+          component: 'Halogen/Auth/EmailVerificationPrompt';
+          props: AuthEmailVerificationPromptProps;
+      }
+    | {
+          component: 'Halogen/Auth/MultiFactorChallenge';
+          props: AuthMultiFactorChallengeProps;
+      }
+    | {
+          component: 'Halogen/Auth/SetUpRequiredMultiFactorAuthentication';
+          props: AuthSetUpRequiredMultiFactorAuthenticationProps;
+      }
+    | {
+          component: 'Halogen/Auth/ConfirmPassword';
+          props: AuthConfirmPasswordProps;
+      }
+    | {
+          component: 'Halogen/Dashboard';
+          props: DashboardProps;
+      }
+    | {
+          component: 'Halogen/Error';
+          props: ErrorProps;
+      }
+    | {
+          component: 'Halogen/Pages/Show';
+          props: PagesShowProps;
+      }
+    | {
+          component: 'Halogen/Resources/Index';
+          props: ResourcesIndexProps;
+      }
+    | {
+          component: 'Halogen/Resources/Create';
+          props: ResourcesCreateProps;
+      }
+    | {
+          component: 'Halogen/Resources/Edit';
+          props: ResourcesEditProps;
+      }
+    | {
+          component: 'Halogen/Resources/View';
+          props: ResourcesViewProps;
+      }
+    | {
+          component: 'Halogen/Resources/Related';
+          props: ResourcesRelatedProps;
+      }
+    | {
+          component: 'Halogen/Activity/Index';
+          props: ActivityIndexProps;
+      }
+    | {
+          component: 'Halogen/OAuth/Authorize';
+          props: OAuthAuthorizeProps;
+      }
+    | {
+          component: string;
+          props: HostPageProps;
+      };
+/**
+ * The props of a schema page, `Halogen/Pages/Show`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PagesShowProps".
+ */
+export type PagesShowProps = SharedProps & {
+    /**
+     * The user's AI access, which the form's `AiAccess` component shows, when it places one.
+     */
+    aiAccess?: AiAccessState | null;
+    /**
+     * A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's
+     * page's, the cluster and the page.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
+     * The page's discussion, when it has one.
+     */
+    discussion?: Discussion | null;
+    /**
+     * The URLs that the entries link to, by name.
+     */
+    entryUrls: {
+        [k: string]: string;
+    };
+    /**
+     * The URLs of the files that the mounted data's file fields hold.
+     */
+    fileUrls: FileUrls;
+    /**
+     * The widgets below the page's content that the user may see.
+     */
+    footerWidgets: Widget[];
+    /**
+     * What each of the form's actions that run on the server is for the user, by name.
+     */
+    formActions: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * The widgets above the page's content that the user may see.
+     */
+    headerWidgets: Widget[];
+    /**
+     * Whether the page is the panel's profile, which the form that changes the user's password
+     * follows.
+     */
+    isProfile: boolean;
+    /**
+     * The profile's section of the user's multi-factor authentication, when the panel has it.
+     */
+    multiFactorAuthentication?: MultiFactorAuthenticationState | null;
+    /**
+     * The labels of the records that the form's relationship selects hold, by field.
+     */
+    optionLabels?: OptionLabels | null;
+    /**
+     * The page, with its form as the user may see it and the header actions they may run.
+     */
+    page: Page;
+    /**
+     * The data that the page's `mount` gives its form, with only the form's fields and its entries'
+     * states, or none when it mounts nothing.
+     */
+    record?: ResourceRecord | null;
+    /**
+     * A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
+     * page's, the cluster's members that the user may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The page's table, under its form, whose state lives under `table` in the query string: none
+     * when the page has no table.
+     */
+    table?: TableWidgetData | null;
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^widget:.+$".
+     */
+    [k: string]: unknown;
+};
+/**
+ * The props of a resource's list, `Halogen/Resources/Index`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ResourcesIndexProps".
+ */
+export type ResourcesIndexProps = SharedProps & {
+    /**
+     * What the modal of the record action that the URL names shows of its record, which the page
+     * asks for when the modal opens.
+     */
+    actionModal?: ActionModal | null;
+    /**
+     * What each action of the header and the table's toolbar that runs on no record is for the
+     * user, by name.
+     */
+    actionStates: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * The bulk actions that each record of the page allows.
+     */
+    bulkActions?: BulkActionNames | null;
+    /**
+     * What the user may do to each record of the page.
+     */
+    can: RecordAbilities;
+    /**
+     * Whether the user may create a record.
+     */
+    canCreate: boolean;
+    /**
+     * The states of the table's expansion's entries on the record that the query string's `expand`
+     * names, which the page asks for as the record's row expands.
+     */
+    expansion?: EntryStates | null;
+    /**
+     * What the custom filters that the query sets keep, by filter name, as their `indicators`
+     * say: none for a filter without them, whose chip shows its label.
+     */
+    filterIndicators?: {
+        [k: string]: FilterIndicator[];
+    };
+    /**
+     * The table's filters with their related records, which each visit reads again, unlike the
+     * kept schema: none when the table has no relationship filter.
+     */
+    filters?: Filter[] | null;
+    /**
+     * The widgets below the table that the user may see.
+     */
+    footerWidgets: Widget[];
+    /**
+     * The groups of the page's records, in order, when the query groups them.
+     */
+    groups?: RecordGroup[] | null;
+    /**
+     * The header's actions, such as the import, which run on no record.
+     */
+    headerActions: ActionItem[];
+    /**
+     * The widgets above the table that the user may see, which read its query.
+     */
+    headerWidgets: Widget[];
+    /**
+     * What the page shows above its content in place of its title, heading, subheading and last
+     * breadcrumb, as the resource sets them.
+     */
+    heading?: PageHeading;
+    /**
+     * The table's search, sort, group, filters, tab and page.
+     */
+    query: TableQuery;
+    /**
+     * What each record action is on each record of the page.
+     */
+    recordActions?: RecordActionStates | null;
+    /**
+     * What the modal that creates a record of a simple resource, or edits the record that the query
+     * string's `edit` names, starts from, which the page asks for as the modal opens.
+     */
+    recordModal?: RecordModal | null;
+    /**
+     * Where the rows that the table's `record_url` gives a URL lead.
+     */
+    recordUrls?: RecordUrls | null;
+    /**
+     * The version of each record that a bulk action requiring versions may select.
+     */
+    recordVersions?: RecordVersions | null;
+    /**
+     * The page of records that the query asks for.
+     */
+    records: Records;
+    /**
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
+     */
+    resource?: Resource;
+    /**
+     * The views of the list that the user may apply, which the panel's `saved_views` keeps: none
+     * for a panel without them and for a table `without_saved_views`.
+     */
+    savedViews?: SavedViews | null;
+    /**
+     * Whether the search engine found more records than the list reads of it, so that the search
+     * should be refined.
+     */
+    searchCapped?: boolean;
+    /**
+     * Whether the resource is simple: the list creates and edits its records in modals, as it has
+     * no create or edit pages.
+     */
+    simple?: boolean;
+    /**
+     * The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
+     * or the cluster's that the resource joins.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * How many records each tab with a badge keeps, by name, which load after the page: none
+     * when no tab counts.
+     */
+    tabCounts?: {
+        [k: string]: number;
+    } | null;
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^widget:.+$".
+     */
+    [k: string]: unknown;
+};
+/**
+ * The props of a resource's create page, `Halogen/Resources/Create`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ResourcesCreateProps".
+ */
+export type ResourcesCreateProps = SharedProps & {
+    /**
+     * What each of the header's actions is for the user, by name.
+     */
+    actionStates: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * What each of the form's actions that run on the server is for the user, by name.
+     */
+    formActions: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * The header's actions, which run on no record.
+     */
+    headerActions: ActionItem[];
+    /**
+     * What the page shows above its content in place of its title, heading, subheading and last
+     * breadcrumb, as the resource sets them.
+     */
+    heading?: PageHeading;
+    /**
+     * The labels of the records that the form's relationship selects start with for the user.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
+     */
+    resource?: Resource;
+    /**
+     * The sub-navigation of the cluster that the resource joins.
+     */
+    subNavigation?: SubNavigationItem[];
+};
+/**
+ * The props of a record's edit page, `Halogen/Resources/Edit`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ResourcesEditProps".
+ */
+export type ResourcesEditProps = SharedProps & {
+    /**
+     * What the modal of the record action that the URL names shows, which the page asks for when
+     * the modal opens.
+     */
+    actionModal?: ActionModal | null;
+    /**
+     * What each of the header's actions is on the record, by name.
+     */
+    actionStates: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * Whether the user may open the record's View page, which its breadcrumb then links to.
+     */
+    canView: boolean;
+    /**
+     * The record's discussion, for a user who may read it, when the resource has one.
+     */
+    discussion?: Discussion | null;
+    /**
+     * The URLs that the record's entries link to, by name.
+     */
+    entryUrls: {
+        [k: string]: string;
+    };
+    /**
+     * The URLs of the files that the record's file fields hold.
+     */
+    fileUrls: FileUrls;
+    /**
+     * The widgets below the form that the user may see.
+     */
+    footerWidgets: Widget[];
+    /**
+     * What each of the form's actions that run on the server is on the record, by name.
+     */
+    formActions: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * The header's actions, by default the built-in View and Delete.
+     */
+    headerActions: ActionItem[];
+    /**
+     * The widgets above the form that the user may see, which read the record's key.
+     */
+    headerWidgets: Widget[];
+    /**
+     * What the page shows above its content in place of its title, heading, subheading and last
+     * breadcrumb, as the resource sets them.
+     */
+    heading?: PageHeading;
+    /**
+     * The labels of the records that the record's relationship fields have chosen.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The name of the record's presence channel without its `presence-` prefix, in a panel that
+     * broadcasts: the form shows who else has the record open, and the field each of them is in.
+     */
+    presence?: string | null;
+    /**
+     * The record, without the fields that the user may not see.
+     */
+    record: ResourceRecord;
+    /**
+     * The badges of the managers' tabs, by relation, which the page loads after it shows.
+     */
+    relationManagerBadges?: {
+        [k: string]: NavigationBadge;
+    } | null;
+    /**
+     * The tabs of the record's relation managers, under the form.
+     */
+    relationManagers: RelationManagerTab[];
+    /**
+     * Whether the managers' tabs follow a first tab of the record's own, in one row.
+     */
+    relationManagersCombined?: boolean;
+    /**
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
+     */
+    resource?: Resource;
+    /**
+     * The record's sub-navigation, the pages of the record that the user may open, or else the
+     * sub-navigation of the cluster that the resource joins.
+     */
+    subNavigation?: SubNavigationItem[];
+    [k: string]: unknown;
+};
+/**
+ * The props of a record's View page, `Halogen/Resources/View`: the record's
+ * infolist with its lazy sections' entries, or else its form read-only with the labels and URLs
+ * that the form shows.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ResourcesViewProps".
+ */
+export type ResourcesViewProps = SharedProps & {
+    /**
+     * What the modal of the record action that the URL names shows, which the page asks for when
+     * the modal opens.
+     */
+    actionModal?: ActionModal | null;
+    /**
+     * What each of the header's actions is on the record, by name.
+     */
+    actionStates: {
+        [k: string]: RecordActionState;
+    };
+    /**
+     * The record's timeline, newest first, a page at a time, which the page asks for as its
+     * Activity section scrolls into view.
+     */
+    activity?: ActivityPage | null;
+    /**
+     * The panel's Activity page filtered by the record, when the user may open it.
+     */
+    activityUrl?: string | null;
+    /**
+     * The AI access of the user whom the record is, which the resource's policy's
+     * `revoke_ai_access` lets an admin see and revoke here.
+     */
+    aiAccess?: AiAccessState | null;
+    /**
+     * Whether the user may view the record, which the previews of its private files require.
+     */
+    canView: boolean;
+    /**
+     * The record's discussion, for a user who may read it, when the resource has one.
+     */
+    discussion?: Discussion | null;
+    /**
+     * The URLs that the record's entries link to, by name.
+     */
+    entryUrls: {
+        [k: string]: string;
+    };
+    /**
+     * The URLs of the files that the form's file fields hold, which only the form needs.
+     */
+    fileUrls?: FileUrls | null;
+    /**
+     * The widgets below the record that the user may see.
+     */
+    footerWidgets: Widget[];
+    /**
+     * Whether the page shows the record's timeline of the panel's activity log, which the user may
+     * see: the resource's policy's `view_activity`, or else its `view`, allows them.
+     */
+    hasActivity?: boolean;
+    /**
+     * The header's actions, by default the built-in Edit.
+     */
+    headerActions: ActionItem[];
+    /**
+     * The widgets above the record that the user may see, which read its key.
+     */
+    headerWidgets: Widget[];
+    /**
+     * What the page shows above its content in place of its title, heading, subheading and last
+     * breadcrumb, as the resource sets them.
+     */
+    heading?: PageHeading;
+    /**
+     * The states of the entries of the infolist's lazy sections that have loaded, by section key.
+     */
+    lazyEntries?: {
+        [k: string]: EntryStates;
+    } | null;
+    /**
+     * The labels of the records that the form's relationship fields have chosen, which only the
+     * form needs.
+     */
+    optionLabels?: OptionLabels | null;
+    /**
+     * The record, with the states of the entries that the page shows outside lazy sections.
+     */
+    record: ResourceRecord;
+    /**
+     * The badges of the managers' tabs, by relation, which the page loads after it shows.
+     */
+    relationManagerBadges?: {
+        [k: string]: NavigationBadge;
+    } | null;
+    /**
+     * The tabs of the record's relation managers, which only show the related records here.
+     */
+    relationManagers: RelationManagerTab[];
+    /**
+     * Whether the managers' tabs follow a first tab of the record's own, in one row.
+     */
+    relationManagersCombined?: boolean;
+    /**
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
+     */
+    resource?: Resource;
+    /**
+     * The record's sub-navigation, the pages of the record that the user may open, or else the
+     * sub-navigation of the cluster that the resource joins.
+     */
+    subNavigation?: SubNavigationItem[];
+    [k: string]: unknown;
+};
+/**
+ * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
+ * manager of the record, alone on a page of its own, whose rows' and header's actions run as the
+ * manager's do in a tab.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ResourcesRelatedProps".
+ */
+export type ResourcesRelatedProps = SharedProps & {
+    /**
+     * What the modal of the manager's row action that the URL names shows, which the page asks for
+     * when the modal opens.
+     */
+    actionModal?: ActionModal | null;
+    /**
+     * The page's breadcrumbs: the owner's list, the owner record and the page itself.
+     */
+    breadcrumbs: Breadcrumb[];
+    /**
+     * The owner record's route key and title.
+     */
+    record: ResourceRecord;
+    /**
+     * The manager, whose table the prop `relationManager:{name}` holds.
+     */
+    relation: RelationManagerTab;
+    /**
+     * The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
+     */
+    resource?: Resource;
+    /**
+     * The owner record's sub-navigation: the pages of the record that the user may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The page's title, the manager's label.
+     */
+    title: string;
+    [k: string]: unknown;
+};
+/**
+ * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
+ * client act as them: it names the client and where it sends the user back, lists the scopes it
+ * asks for, which the user may untick, and the resources that the user may narrow them to, before
+ * Allow or Deny.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "OAuthAuthorizeProps".
+ */
+export type OAuthAuthorizeProps = SharedProps & {
+    /**
+     * The client that asks.
+     */
+    client: OAuthClientInfo;
+    /**
+     * Whether the user let the client in before, so that the page asks only for what the client
+     * adds: a step-up.
+     */
+    isStepUp: boolean;
+    /**
+     * Where the client sends the user back, exactly as it registered it.
+     */
+    redirectUri: string;
+    /**
+     * The pending authorization request that the answer is for, which the server takes once.
+     */
+    request: string;
+    /**
+     * The resources that the user may narrow the scopes to, by their slugs, all of them unless the
+     * user picks some.
+     */
+    resources: ConsentResource[];
+    /**
+     * The scopes that the client asks for, in their order from the least to the most privileged.
+     */
+    scopes: ConsentScope[];
+    /**
+     * The resources that the request narrowed its scopes to already, which the page starts with, or
+     * none for every resource.
+     */
+    selectedResources: string[];
+    /**
+     * Where the answer posts, as `{ request, allow, scopes, resources }`.
+     */
+    url: string;
+};
+/**
+ * What the user answers a provider's challenge with.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "MultiFactorChallengeInput".
+ */
+export type MultiFactorChallengeInput =
+    | {
+          /**
+           * How many digits the code has.
+           */
+          length: number;
+          type: 'code';
+      }
+    | {
+          type: 'passkey';
+      };
+/**
+ * The name of the prop that holds a relation manager's table, `relationManager:{relation}`, such
+ * as `relationManager:posts`. Each manager's table is a prop of its own, so that a partial reload
+ * of one replaces it whole.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RelationManagerProp".
+ */
+export type RelationManagerProp = `relationManager:${string}`;
+/**
+ * The name of the prop that holds a widget's data, `widget:{name}`, such as
+ * `widget:posts-overview`. Each widget's data is a prop of its own, which loads apart from the page.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "WidgetProp".
+ */
+export type WidgetProp = `widget:${string}`;
+
+/**
+ * The pages that every renderer provides, by their Inertia component, with their props, the keyed props `widget:{name}` and `relationManager:{relation}`, and a host's custom page.
+ */
+export interface HalogenContractV1Pages {
+    [k: string]: unknown;
+}
+/**
+ * A personal access token as the account page lists it, without its plain text or its hash.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AccessTokenItem".
+ */
+export interface AccessTokenItem {
+    /**
+     * When it was created, as an RFC 3339 instant.
+     */
+    createdAt: string;
+    /**
+     * When it stops working.
+     */
+    expiresAt: string;
+    /**
+     * What the token lets a client do.
+     */
+    grant: AiGrantSummary;
+    /**
+     * The token's ID, which Revoke names.
+     */
+    id: string;
+    /**
+     * Whether it stopped working already.
+     */
+    isExpired: boolean;
+    /**
+     * When it last authenticated a request, to the minute.
+     */
+    lastUsedAt?: string;
+    /**
+     * The name its user gave it, such as the client it's for.
+     */
+    name: string;
+}
+/**
+ * What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
+ * they cover.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiGrantSummary".
+ */
+export interface AiGrantSummary {
+    /**
+     * The labels of the resources that the scopes cover, or none for every resource of the panel.
+     */
+    resources?: string[];
+    /**
+     * The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
+     */
+    scopes: string[];
+}
+/**
+ * A field that an entry changed, as the viewer may see it now.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityChange".
+ */
+export interface ActivityChange {
+    /**
+     * The form's field, which formats both values as the record's View page would.
+     */
+    component?: Component;
+    /**
+     * The field's name.
+     */
+    field: string;
+    /**
+     * The field's label.
+     */
+    label: string;
+    /**
+     * Whether the model keeps the value secret, so that the change shows that it changed alone.
+     */
+    masked?: boolean;
+    /**
+     * The value after the write, `null` for a delete.
+     */
+    new: unknown;
+    /**
+     * The value before the write, `null` for a create.
+     */
+    old: unknown;
+}
+/**
+ * An entry of the activity log, as a viewer sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityEntry".
+ */
+export interface ActivityEntry {
+    /**
+     * The user who wrote, ran or did it, when the account still exists.
+     */
+    actor?: PanelUser;
+    /**
+     * How many records the bulk run of the entry wrote, which share its batch.
+     */
+    batchSize?: number;
+    /**
+     * The fields that the write changed and the viewer may see now, in the form's order.
+     */
+    changes: ActivityChange[];
+    /**
+     * When it happened, in RFC 3339.
+     */
+    createdAt: string;
+    /**
+     * The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,
+     * such as `logged_in`.
+     */
+    event: string;
+    /**
+     * The entry's ID, a ULID.
+     */
+    id: string;
+    /**
+     * What the entry records.
+     */
+    kind: ActivityKind;
+    /**
+     * What happened, in the panel's words: "Created", or an action's label.
+     */
+    label: string;
+    /**
+     * The record's key, when the entry has a record.
+     */
+    recordKey?: string;
+    /**
+     * The record's View page, when the record still exists and the viewer may view it.
+     */
+    recordUrl?: string;
+    /**
+     * The slug of the record's resource, when the entry has one.
+     */
+    resource?: string;
+    /**
+     * What one record of the resource is called, such as "post".
+     */
+    resourceLabel?: string;
+}
+/**
+ * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
+ * from it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityPage".
+ */
+export interface ActivityPage {
+    /**
+     * The page's entries, newest first.
+     */
+    data: ActivityEntry[];
+}
+/**
+ * A user's AI access as one page shows it: their tokens and connected clients, with New token on
+ * their own profile, and Revoke wherever the page shows it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiAccessState".
+ */
+export interface AiAccessState {
+    /**
+     * The AI clients that the user connected, newest first.
+     */
+    clients: AiClientItem[];
+    /**
+     * The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
+     * panel without an OAuth server, whose page lists no clients.
+     */
+    clientsUrl?: string;
+    /**
+     * Whether the page is the user's own, rather than a user's View page that an admin sees.
+     */
+    isOwn: boolean;
+    /**
+     * The panel's MCP server, which a client connects to with a token.
+     */
+    mcpUrl: string;
+    /**
+     * What New token offers: none where the page shows another user's access, or the panel keeps
+     * no personal access tokens.
+     */
+    newToken?: NewAccessTokenOptions;
+    /**
+     * The user's tokens that aren't revoked, newest first, the expired ones included.
+     */
+    tokens: AccessTokenItem[];
+    /**
+     * The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
+     * None in a panel that keeps no personal access tokens, whose page lists no tokens.
+     */
+    tokensUrl?: string;
+}
+/**
+ * An AI client that the user connected through OAuth, or that their organization's identity
+ * provider granted access.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiClientItem".
+ */
+export interface AiClientItem {
+    /**
+     * When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
+     */
+    connectedAt: string;
+    /**
+     * What the client may do.
+     */
+    grant: AiGrantSummary;
+    /**
+     * The host that the client's metadata names, such as `claude.ai`.
+     */
+    host?: string;
+    /**
+     * The client's ID, which Revoke names.
+     */
+    id: string;
+    /**
+     * The identity provider that granted the access, for a connection that the organization
+     * manages, or none for the user's own consent.
+     */
+    issuer?: string;
+    /**
+     * When it last called the panel.
+     */
+    lastUsedAt?: string;
+    /**
+     * The URL of the client's logo.
+     */
+    logoUrl?: string;
+    /**
+     * The client's name, from its metadata.
+     */
+    name: string;
+}
+/**
+ * What New token offers the user: the scopes and resources that they reach, and the lifetimes that
+ * the panel allows.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "NewAccessTokenOptions".
+ */
+export interface NewAccessTokenOptions {
+    /**
+     * The confirm page, which a user who hasn't confirmed it's them recently passes first.
+     */
+    confirmUrl: string;
+    /**
+     * The lifetime that the modal starts on, in days.
+     */
+    defaultExpiresInDays: number;
+    /**
+     * The lifetimes that the user picks from, in days, the shortest first. Every token expires.
+     */
+    expiresInDays: number[];
+    /**
+     * The resources that the user reaches, which the token covers all of unless the user picks some.
+     */
+    resources: AiResourceOption[];
+    /**
+     * The scopes that some resource the user reaches allows, from the least privileged: `read`
+     * alone for a user who only reads.
+     */
+    scopes: string[];
+}
+/**
+ * A resource that a token may be narrowed to.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiResourceOption".
+ */
+export interface AiResourceOption {
+    /**
+     * The resource's label, such as `Posts`.
+     */
+    label: string;
+    /**
+     * The resource's slug, which the token's scopes name.
+     */
+    value: string;
+}
+/**
+ * A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`
+ * answers, and which the set-up shows as a QR code of its URL until a code confirms it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AppAuthenticationSecret".
+ */
+export interface AppAuthenticationSecret {
+    /**
+     * The secret, in base32, which the user may type into the app.
+     */
+    secret: string;
+    /**
+     * Its `otpauth://` URL, which the QR code holds.
+     */
+    url: string;
+}
+/**
+ * The user's app authentication.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AppAuthenticationState".
+ */
+export interface AppAuthenticationState {
+    /**
+     * Whether the user may replace their recovery codes with new ones.
+     */
+    canRegenerateRecoveryCodes: boolean;
+    /**
+     * How many digits the app's codes have.
+     */
+    codeLength: number;
+    /**
+     * Whether the user set an authenticator app up.
+     */
+    isEnabled: boolean;
+    /**
+     * Whether the set-up gives recovery codes.
+     */
+    isRecoverable: boolean;
+    /**
+     * How many unused recovery codes the user has.
+     */
+    recoveryCodesRemaining: number;
+}
+/**
+ * A provider of a multi-factor challenge, as the page offers it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "MultiFactorChallengeProvider".
+ */
+export interface MultiFactorChallengeProvider {
+    /**
+     * The provider's ID, which the answer names.
+     */
+    id: string;
+    /**
+     * What the user answers it with.
+     */
+    input: MultiFactorChallengeInput;
+    /**
+     * What the choice between providers calls it, such as "Authenticator app".
+     */
+    label: string;
+}
+/**
+ * A provider that the login page offers a button for, as in "Continue with GitHub".
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "SocialLoginProvider".
+ */
+export interface SocialLoginProvider {
+    /**
+     * The button's icon.
+     */
+    icon?: Icon;
+    /**
+     * The provider's name on its button, such as `GitHub`.
+     */
+    label: string;
+    /**
+     * The provider's name, such as `github`.
+     */
+    name: string;
+    /**
+     * Where the button leads: the panel's redirect to the provider.
+     */
+    url: string;
+}
+/**
+ * The user's multi-factor authentication, by provider, which the profile's section and the set-up
+ * page show and change. A provider that the panel doesn't offer is left out.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "MultiFactorAuthenticationState".
+ */
+export interface MultiFactorAuthenticationState {
+    /**
+     * Codes from an authenticator app.
+     */
+    app?: AppAuthenticationState;
+    /**
+     * Codes by email.
+     */
+    email?: EmailAuthenticationState;
+    /**
+     * Whether the panel requires the user to keep a provider on.
+     */
+    isRequired: boolean;
+    /**
+     * The user's passkeys.
+     */
+    passkeys?: RegisteredPasskey[];
+}
+/**
+ * The user's email authentication.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "EmailAuthenticationState".
+ */
+export interface EmailAuthenticationState {
+    /**
+     * How many digits the mailed codes have.
+     */
+    codeLength: number;
+    /**
+     * Whether the user turned codes by email on.
+     */
+    isEnabled: boolean;
+}
+/**
+ * A passkey that the user registered.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RegisteredPasskey".
+ */
+export interface RegisteredPasskey {
+    /**
+     * When the user registered it, as an RFC 3339 instant.
+     */
+    createdAt: string;
+    /**
+     * The credential's ID, which removing it names.
+     */
+    id: string;
+    /**
+     * When it last passed a challenge.
+     */
+    lastUsedAt?: string;
+    /**
+     * What the user called it.
+     */
+    name: string;
+}
+/**
+ * A resource that the consent page offers to narrow the scopes to.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ConsentResource".
+ */
+export interface ConsentResource {
+    /**
+     * The resource's plural label, such as `Posts`.
+     */
+    label: string;
+    /**
+     * The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.
+     */
+    slug: string;
+}
+/**
+ * A scope that a client asks for, as the consent page lists it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ConsentScope".
+ */
+export interface ConsentScope {
+    /**
+     * Whether the user granted it to the client before, so that it stays granted.
+     */
+    isGranted: boolean;
+    /**
+     * What the scope lets the client do, in the user's language.
+     */
+    label: string;
+    /**
+     * The scope.
+     */
+    scope: AiScope;
+}
+/**
+ * The answer to New token, which alone holds the token's plain text: the response is
+ * `Cache-Control: no-store`, and the modal shows it once.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "CreatedAccessToken".
+ */
+export interface CreatedAccessToken {
+    /**
+     * The panel's MCP server, which the client connects to with the token.
+     */
+    mcpUrl: string;
+    /**
+     * The token, which the client sends as `Authorization: Bearer ..`.
+     */
+    plainText: string;
+    /**
+     * The token as the list shows it.
+     */
+    token: AccessTokenItem;
+}
+/**
+ * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
+ * the discussion answers, and the newest message, which a new message changes. In a panel that
+ * broadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "Discussion".
+ */
+export interface Discussion {
+    /**
+     * Whether the user may post and reply: the policy's `discuss`, which defaults to `view`.
+     */
+    canPost?: boolean;
+    /**
+     * The ID of the newest message that the user may read, a ULID, which orders the messages: none
+     * before the first message.
+     */
+    latest?: string;
+    /**
+     * How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
+     * none when the prop is live.
+     */
+    pollingInterval?: number;
+    /**
+     * The discussion's URL: `{panel}/{resource}/{key}/discussion`, or `{panel}/{page}/discussion`.
+     */
+    url: string;
+}
+/**
+ * A message of a discussion, as a reader sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMessage".
+ */
+export interface DiscussionMessage {
+    /**
+     * Who wrote it: none once their account is gone.
+     */
+    author?: DiscussionUser;
+    /**
+     * The Markdown as written, which only a reader who may edit the message receives, for its editor.
+     */
+    body?: string;
+    /**
+     * The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw
+     * HTML: empty once the message is deleted.
+     */
+    bodyHtml: string;
+    /**
+     * Whether the reader may delete it: its author, or a moderator.
+     */
+    canDelete?: boolean;
+    /**
+     * Whether the reader may edit it: its author.
+     */
+    canEdit?: boolean;
+    /**
+     * When it was posted, in RFC 3339.
+     */
+    createdAt: string;
+    /**
+     * Whether it was deleted, which leaves its place among its replies.
+     */
+    deleted?: boolean;
+    /**
+     * When its author last edited it, in RFC 3339.
+     */
+    editedAt?: string;
+    /**
+     * The message's ID, a ULID.
+     */
+    id: string;
+    /**
+     * Whether the reader wrote it.
+     */
+    isOwn?: boolean;
+    /**
+     * The message that this one replies to, which is never a reply itself.
+     */
+    parentId?: string;
+}
+/**
+ * A user as a discussion shows them, its messages' authors and the people that the mention picker
+ * offers: what the panel shows of them, never their email address.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionUser".
+ */
+export interface DiscussionUser {
+    /**
+     * The URL of the user's avatar, when they have one.
+     */
+    avatarUrl?: string;
+    /**
+     * The ID that the session stores.
+     */
+    id: RecordKey;
+    /**
+     * The user's name.
+     */
+    name: string;
+}
+/**
+ * A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
+ * the newest, or up to the message before which the request asked.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionThread".
+ */
+export interface DiscussionThread {
+    /**
+     * The cursor of the page of older messages, the ID of the oldest of this one: none when there are
+     * no older messages.
+     */
+    before?: string;
+    /**
+     * Whether the reader may post and reply.
+     */
+    canPost?: boolean;
+    /**
+     * The page's messages, oldest first.
+     */
+    messages: DiscussionMessage[];
+    /**
+     * How many messages of the others came after the one that the request said the reader saw last.
+     */
+    unread: number;
+}
+/**
+ * Why a visit failed, as the error page tells it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PageError".
+ */
+export interface PageError {
+    /**
+     * The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+     * the user.
+     */
+    message: string;
+    /**
+     * The response's status, such as `404`.
+     */
+    status: number;
+}
+/**
+ * A record that a global search found: what the resource chose to show of it, and never the record
+ * itself.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "GlobalSearchResult".
+ */
+export interface GlobalSearchResult {
+    /**
+     * The links beside the result.
+     */
+    actions?: GlobalSearchResultAction[];
+    /**
+     * The lines under the title, in order, as "Author: Ann".
+     */
+    details?: GlobalSearchResultDetail[];
+    /**
+     * The record's title.
+     */
+    title: string;
+    /**
+     * The page the result opens: the record's View or Edit page, or the resource's own URL for it.
+     */
+    url: string;
+}
+/**
+ * A link beside a global search result, from a URL action of the resource.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "GlobalSearchResultAction".
+ */
+export interface GlobalSearchResultAction {
+    /**
+     * The link's text.
+     */
+    label: string;
+    /**
+     * The action's name, unique among the result's actions.
+     */
+    name: string;
+    /**
+     * Whether it opens in a new tab.
+     */
+    shouldOpenUrlInNewTab?: boolean;
+    /**
+     * The URL it opens, relative or of a scheme that the panel links to.
+     */
+    url: string;
+}
+/**
+ * A line under a global search result's title.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "GlobalSearchResultDetail".
+ */
+export interface GlobalSearchResultDetail {
+    /**
+     * What the value is, as "Author".
+     */
+    label: string;
+    /**
+     * The value.
+     */
+    value: string;
+}
+/**
+ * The records of one resource that a global search found, under the resource's plural model label.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "GlobalSearchResultGroup".
+ */
+export interface GlobalSearchResultGroup {
+    /**
+     * The resource's navigation label, as its sidebar item names it, as "Blog Posts".
+     */
+    label: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    /**
+     * The records found, in the order the resource's query returned them.
+     */
+    results: GlobalSearchResult[];
+}
+/**
+ * A relation manager's tab under a record's edit and View pages, which their `relationManagers`
+ * prop lists.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RelationManagerTab".
+ */
+export interface RelationManagerTab {
+    /**
+     * The icon before the tab's text.
+     */
+    icon?: Icon;
+    /**
+     * The tab's text.
+     */
+    label: string;
+    /**
+     * A group's managers, one under the other in its tab.
+     */
+    managers?: RelationManagerTab[];
+    /**
+     * The relation's name, which is also the tab's key.
+     */
+    name: string;
+}
+/**
+ * A relation manager's table, the page's prop `relationManager:{relation}`: the manager's
+ * schema, with the header actions that the user may run, and a page of the owner's related
+ * records, with what the user may do to each.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^relationManager:.+$".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^relationManager:.+$".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^relationManager:.+$".
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RelationManagerTable".
+ *
+ * This interface was referenced by `RelationManagerTables`'s JSON-Schema definition
+ * via the `patternProperty` "^relationManager:.+$".
+ */
+export interface RelationManagerTable {
+    /**
+     * The toolbar actions that each record of the page allows, which make it selectable.
+     */
+    bulkActions: BulkActionNames;
+    /**
+     * What the user may do to each record of the page.
+     */
+    can: RecordAbilities;
+    /**
+     * The groups of the page's records, in order, when the query groups them.
+     */
+    groups?: RecordGroup[];
+    /**
+     * The labels of the records that the create modal's relationship selects start with.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The table's search, sort, group, filters, tab and page.
+     */
+    query: TableQuery;
+    /**
+     * What each record action is on each record of the page.
+     */
+    recordActions: RecordActionStates;
+    /**
+     * The version of each record that a toolbar action requiring versions may select.
+     */
+    recordVersions?: RecordVersions;
+    /**
+     * The page of related records that the manager's query asks for.
+     */
+    records: Records;
+    /**
+     * The manager's schema, as the user may see it.
+     */
+    resource: Resource;
+}
+/**
+ * The client that asks for a user's consent, from its metadata document or its registration.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "OAuthClientInfo".
+ */
+export interface OAuthClientInfo {
+    /**
+     * The client's home page, when its metadata names one.
+     */
+    clientUri?: string;
+    /**
+     * The host of the client's ID, or of its redirect URI for a registered client, such as
+     * `claude.ai`, which the user checks the name against.
+     */
+    host: string;
+    /**
+     * The client's logo, when its metadata names one.
+     */
+    logoUri?: string;
+    /**
+     * The client's name, such as `Claude`.
+     */
+    name: string;
+}
+/**
+ * The tables of a record's relation managers, each under its prop, `relationManager:{relation}`, which loads with the page when the manager is eager or its tab is open, and otherwise when its tab shows.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RelationManagerTables".
+ */
+export interface RelationManagerTables {
+    [k: string]: RelationManagerTable;
+}
+/**
+ * The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "WidgetData".
+ */
+export interface WidgetData {
+    /**
+     * This interface was referenced by `WidgetData`'s JSON-Schema definition
+     * via the `patternProperty` "^widget:.+$".
+     */
+    [k: string]: unknown;
+}
+/**
+ * A table's page of records: numbered with a total, numbered without one, or by cursor.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "Records".
+ */
+export type Records = Paginator | SimplePaginator | CursorPaginator;
+
+/**
+ * Laravel for Rust's three paginators as they serialize, which the tables' records travel in.
+ */
+export interface HalogenContractV1Paginator {
+    [k: string]: unknown;
+}
+/**
+ * Laravel for Rust's `CursorPaginator` as it serializes, which a table with `cursor_paginate()` sends.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "CursorPaginator".
+ */
+export interface CursorPaginator {
+    /**
+     * The page's records.
+     */
+    data: ResourceRecord[];
+    path: string;
+    per_page: number;
+    next_cursor: string | null;
+    next_page_url: string | null;
+    prev_cursor: string | null;
+    prev_page_url: string | null;
+}
+/**
+ * Laravel for Rust's `Paginator` as it serializes, Laravel's length-aware paginator: a numbered page with the total.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "Paginator".
+ */
+export interface Paginator {
+    current_page: number;
+    /**
+     * The page's records.
+     */
+    data: ResourceRecord[];
+    first_page_url: string;
+    /**
+     * The position of the page's first item, `null` on an empty page.
+     */
+    from: number | null;
+    last_page: number;
+    last_page_url: string;
+    links: PaginatorLink[];
+    next_page_url: string | null;
+    path: string;
+    per_page: number;
+    prev_page_url: string | null;
+    /**
+     * The position of the page's last item, `null` on an empty page.
+     */
+    to: number | null;
+    total: number;
+}
+/**
+ * An entry of a numbered paginator's `links`: the previous page, a page or the next page, with its `page`, or a gap between two runs of pages, labelled `...`, with no `page`.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "PaginatorLink".
+ */
+export interface PaginatorLink {
+    /**
+     * The page's URL, `null` for a gap and for a previous or next page that doesn't exist.
+     */
+    url: string | null;
+    /**
+     * The link's text: the page's number, `...` for a gap, or the previous and next pages' words.
+     */
+    label: string;
+    /**
+     * The page's number, `null` for a previous or next page that doesn't exist. A gap has none.
+     */
+    page?: number | null;
+    /**
+     * Whether it is the current page.
+     */
+    active: boolean;
+}
+/**
+ * Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends. The page that Halogen builds itself, for the activity log, a schema page's table and a resource over a store, has the same shape without the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being relative.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "SimplePaginator".
+ */
+export interface SimplePaginator {
+    current_page: number;
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    current_page_url?: string;
+    /**
+     * The page's records.
+     */
+    data: ResourceRecord[];
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    first_page_url?: string;
+    from: number | null;
+    next_page_url: string | null;
+    /**
+     * The paginator's own URL, which a page that Halogen builds leaves out.
+     */
+    path?: string;
+    per_page: number;
+    prev_page_url: string | null;
+    to: number | null;
+}
+/**
+ * A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "FilterParam".
+ */
+export type FilterParam =
+    | string
+    | string[]
+    | {
+          [k: string]: FilterParam;
+      };
+/**
+ * A filter's value in the query string: one for `filter[name]`, a list for a repeated
+ * `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
+ * custom filter's form and a query builder's rules send them.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "FilterValue".
+ */
+export type FilterValue =
+    | string
+    | string[]
+    | {
+          [k: string]: FilterValue;
+      };
+/**
+ * The group that keeps the records together before the sort: its name, or `-name` for the groups from the highest value down. An empty value clears the table's default group.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "GroupParam".
+ */
+export type GroupParam = string;
+/**
+ * A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an "or" block, whose groups are rules of their own, joined by "and". A builder takes at most 100 rules, nested at most five deep.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "QueryBuilderRule".
+ */
+export type QueryBuilderRule =
+    | {
+          /**
+           * The constraint's name.
+           */
+          constraint: string;
+          /**
+           * The operator's name, such as `ends_with`, or `contains.inverse`.
+           */
+          operator: string;
+          /**
+           * The operator's value: one, a list, or fields such as a range's ends.
+           */
+          value?:
+              | string
+              | string[]
+              | {
+                    [k: string]: string;
+                };
+      }
+    | {
+          or: QueryBuilderRule[][];
+      };
+/**
+ * The levels of a sort, in turn, joined by commas, each a column's name, or `-name` from the highest value down: `-published_at,title`. The server reads the first five.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SortParam".
+ */
+export type SortParam = string;
+/**
+ * How much room a table's rows take.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "TableDensity".
+ */
+export type TableDensity = 'compact' | 'comfortable';
+
+/**
+ * A table's state in its query string, as the brackets read it, and its query as the page's props carry it, with the saved views that keep it.
+ */
+export interface HalogenContractV1Query {
+    [k: string]: unknown;
+}
+/**
+ * A list's state saved under a name, which its owner applies, renames, updates, shares or
+ * deletes, and others apply or copy once it is shared.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SavedView".
+ */
+export interface SavedView {
+    /**
+     * The view's key, a ULID.
+     */
+    id: string;
+    /**
+     * Whether a visit to the list without a query applies the view, for its owner.
+     */
+    isDefault: boolean;
+    /**
+     * Whether the view is the user's own, which only they change.
+     */
+    isOwn: boolean;
+    /**
+     * The view's name.
+     */
+    name: string;
+    /**
+     * Whether the team sees the view.
+     */
+    shared: boolean;
+    /**
+     * What the view applies, through the table's whitelist as it stands.
+     */
+    state: TableState;
+}
+/**
+ * The state of a list that a saved view keeps: its query and the layout of its columns.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "TableState".
+ */
+export interface TableState {
+    /**
+     * How the view lays the table's columns out, or none to leave the viewer's layout as it is.
+     */
+    layout: TableLayout | null;
+    /**
+     * The list's query string without its `?`, as its URL holds it: the search, the filters, the
+     * sort, the group, the tab and the page size, without the page.
+     */
+    query: string;
+}
+/**
+ * How a viewer lays a table out: which columns show, in which order, which stay pinned at the
+ * start while the rest scroll, how wide the columns they resized are, in pixels, and how dense
+ * the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
+ * its query. It names the table's columns only.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "TableLayout".
+ */
+export interface TableLayout {
+    /**
+     * The columns in the viewer's order, which the others follow in the table's.
+     */
+    columnOrder: string[];
+    /**
+     * The width of each column that the viewer resized, in pixels, by column name.
+     */
+    columnSizing: {
+        [k: string]: number;
+    };
+    /**
+     * Whether each toggleable column shows, by column name.
+     */
+    columnVisibility: {
+        [k: string]: boolean;
+    };
+    /**
+     * How much room the rows take.
+     */
+    density: TableDensity;
+    /**
+     * The columns pinned at the start, in order.
+     */
+    pinned: string[];
+}
+/**
+ * The views of a list that a user may apply: their own, then those that others share with the
+ * team, each in name order.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SavedViews".
+ */
+export interface SavedViews {
+    /**
+     * Whether the resource's policy lets the user share their views with the team.
+     */
+    canShare: boolean;
+    /**
+     * The views.
+     */
+    views: SavedView[];
+}
+/**
+ * A level of a table's sort, or its group, and its direction: `name` in the query string, or
+ * `-name` from the highest value down.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SortLevel".
+ */
+export interface SortLevel {
+    /**
+     * Whether it runs from the highest value down.
+     */
+    descending: boolean;
+    /**
+     * The column or the group.
+     */
+    name: string;
+}
+/**
+ * A table's search, sort, group, filters, tab and page, as its query string sets them.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "TableQuery".
+ */
+export interface TableQuery {
+    /**
+     * The page of a cursor-paginated table, `?cursor=..`.
+     */
+    cursor: string | null;
+    /**
+     * The filters' values, by filter name, and the open tab under `tab`.
+     */
+    filters: {
+        [k: string]: FilterValue;
+    };
+    /**
+     * The group that keeps the records together, which orders them before the sort, `?group=stage`
+     * or `?group=-stage` for the groups from the highest value down.
+     */
+    group: SortLevel | null;
+    /**
+     * The page, `?page=..`.
+     */
+    page: number | null;
+    /**
+     * The page size, `?per_page=..`.
+     */
+    perPage: number | null;
+    /**
+     * The search, `?search=..`.
+     */
+    search: string | null;
+    /**
+     * The searches of the columns that search on their own, by column name,
+     * `?search_columns[email]=..`.
+     */
+    searchColumns: {
+        [k: string]: string;
+    };
+    /**
+     * The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
+     * records that the ones before it order alike.
+     */
+    sort: SortLevel[];
+}
+/**
+ * A table's query string as its brackets read: `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`. An empty `filter[]` clears the filters, so that their defaults don't apply. A key that a relation manager's name prefixes, `posts[search]=ann`, is that manager's table's, under its namespace. The server ignores an empty value and a key it doesn't know.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "TableQueryString".
+ */
+export interface TableQueryString {
+    /**
+     * The search.
+     */
+    search?: string;
+    /**
+     * The searches of the columns searched on their own, by column name.
+     */
+    search_columns?: {
+        [k: string]: string;
+    };
+    sort?: SortParam;
+    group?: GroupParam;
+    /**
+     * The page.
+     */
+    page?: string;
+    /**
+     * The page of a cursor-paginated table.
+     */
+    cursor?: string;
+    /**
+     * The page size, one of the table's.
+     */
+    per_page?: string;
+    /**
+     * The total that the list counted before, which a visit to another of its pages carries so that the list doesn't count it again.
+     */
+    total?: string;
+    /**
+     * The open tab.
+     */
+    tab?: string;
+    /**
+     * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
+     */
+    filter?:
+        | {
+              builder?: QueryBuilderRule[];
+              [k: string]: FilterParam | QueryBuilderRule[] | undefined;
+          }
+        | [''];
+    [k: string]:
+        | TableQueryString
+        | string
+        | {
+              [k: string]: string;
+          }
+        | {
+              builder?: QueryBuilderRule[];
+              [k: string]: FilterParam | QueryBuilderRule[] | undefined;
+          }
+        | ['']
+        | undefined;
+}
+/**
+ * What the user may do to a record, as the `can` props name it.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordAbility".
+ */
+export type RecordAbility = 'view' | 'update' | 'delete';
+/**
+ * A record's key: an integer within JSON's exact range, `-(2^53 - 1)` to `2^53 - 1`, or a string, as a key past that range, a UUID or a ULID always is.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordKey".
+ */
+export type RecordKey = number | string;
+/**
+ * A record's version, which a save that requires one sends back: an integer, or a string such as a timestamp.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordVersion".
+ */
+export type RecordVersion = number | string;
+
+/**
+ * A record's values as the pages carry them, the keys and versions of records, and what each record of a page allows.
+ */
+export interface HalogenContractV1Records {
+    [k: string]: unknown;
+}
+/**
+ * The names of the bulk actions that each record of the list's page allows, by route key. A
+ * record without any can't be selected.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BulkActionNames".
+ */
+export interface BulkActionNames {
+    [k: string]: string[];
+}
+/**
+ * The URLs of the files that a record's file fields hold, by field and then by path, which the
+ * edit and View pages preview them with. A private file's URL is signed, and expires.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "FileUrls".
+ */
+export interface FileUrls {
+    [k: string]: {
+        [k: string]: string;
+    };
+}
+/**
+ * What the user may do to each record of a table's page, by route key.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordAbilities".
+ */
+export interface RecordAbilities {
+    [k: string]: RecordAbility[];
+}
+/**
+ * The records of one group on a page of a grouped list: they follow each other from `start`, and a
+ * group goes on to the next page when the page ends inside it.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordGroup".
+ */
+export interface RecordGroup {
+    /**
+     * How many of the page's records the group holds.
+     */
+    count: number;
+    /**
+     * The group's value as text, which tells the groups apart, or none for the records without a
+     * value.
+     */
+    key: string | null;
+    /**
+     * The index on the page of the group's first record.
+     */
+    start: number;
+    /**
+     * The group's summaries, by column name, which the columns' summarizers fill.
+     */
+    summaries?: {
+        [k: string]: unknown;
+    };
+    /**
+     * What the group's row says: the value's label, a related record's title or a day in ISO 8601,
+     * or none for the records without a value.
+     */
+    title: string | null;
+}
+/**
+ * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
+ * link. A row the table gives no URL links to its record's page.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordUrls".
+ */
+export interface RecordUrls {
+    [k: string]: string | null;
+}
+/**
+ * The version token (D24) of each record of a table's page that a bulk action requiring versions
+ * may select, by route key, which the action's run sends back for the selected records.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordVersions".
+ */
+export interface RecordVersions {
+    [k: string]: RecordVersion;
+}
+/**
+ * A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "ResourceRecord".
+ */
+export interface ResourceRecord {
+    [k: string]: unknown;
+}
+/**
+ * An entry of a list of actions: an action, or a group of them.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ActionItem".
+ */
+export type ActionItem = Action | ActionGroup;
+/**
+ * The size of an action's trigger, as Filament's `Size` sets it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ActionSize".
+ */
+export type ActionSize = 'xs' | 'sm' | 'md' | 'lg';
+/**
+ * How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
+ * set it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ActionView".
+ */
+export type ActionView = 'button' | 'link' | 'iconButton' | 'badge';
+/**
+ * A row of actions among a form's components, such as a button under the address fields that fills
+ * the venue's place on the map. It writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Actions".
+ */
+export type Actions = Visibility & {
+    /**
+     * The actions, in order.
+     */
+    actions: FormAction[];
+    /**
+     * Where the row sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the row spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the row starts at.
+     */
+    columnStart?: ResponsiveCount;
+};
+/**
+ * The place among a page's components where the user's AI access shows: their personal access
+ * tokens, with New token and Revoke, and the AI clients that they connected. The page sends the
+ * state as its `aiAccess` prop, which the component draws. It writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "AiAccess".
+ */
+export type AiAccess = Visibility & {
+    /**
+     * Where the section sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the section spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the section starts at.
+     */
+    columnStart?: ResponsiveCount;
+};
+/**
+ * How a column's header and cells align their content: at the start of the line, which is the
+ * default, in its center, or at its end, as numbers do.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Alignment".
+ */
+export type Alignment = 'start' | 'center' | 'end';
+/**
+ * How a phone's keyboard capitalizes what is typed, the HTML `autocapitalize` attribute.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Autocapitalize".
+ */
+export type Autocapitalize = 'none' | 'sentences' | 'words' | 'characters';
+/**
+ * A token of the HTML `autocomplete` attribute, which tells the browser what it may fill an input
+ * with (WHATWG HTML, Autofill).
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Autocomplete".
+ */
+export type Autocomplete =
+    | 'off'
+    | 'on'
+    | 'name'
+    | 'honorific-prefix'
+    | 'given-name'
+    | 'additional-name'
+    | 'family-name'
+    | 'honorific-suffix'
+    | 'nickname'
+    | 'email'
+    | 'username'
+    | 'new-password'
+    | 'current-password'
+    | 'one-time-code'
+    | 'organization-title'
+    | 'organization'
+    | 'street-address'
+    | 'address-line1'
+    | 'address-line2'
+    | 'address-line3'
+    | 'address-level4'
+    | 'address-level3'
+    | 'address-level2'
+    | 'address-level1'
+    | 'country'
+    | 'country-name'
+    | 'postal-code'
+    | 'cc-name'
+    | 'cc-number'
+    | 'cc-exp'
+    | 'cc-csc'
+    | 'transaction-currency'
+    | 'transaction-amount'
+    | 'language'
+    | 'bday'
+    | 'sex'
+    | 'tel'
+    | 'tel-national'
+    | 'url'
+    | 'photo';
+/**
+ * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
+ * JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
+ * fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Builder".
+ */
+export type Builder = FieldBase & {
+    /**
+     * Where the button that adds a block sits under the list: at its start unless set.
+     */
+    addActionAlignment?: Alignment;
+    /**
+     * The label of the button that adds a block. The renderer's default is the catalog's.
+     */
+    addActionLabel?: string;
+    /**
+     * Whether a button between two blocks adds one there.
+     */
+    addBetween?: boolean;
+    /**
+     * Whether the user may add blocks.
+     */
+    addable?: boolean;
+    /**
+     * Whether each block's heading carries its type's icon, which the picker shows anyway.
+     */
+    blockIcons?: boolean;
+    /**
+     * Whether each block's heading carries its position in the list.
+     */
+    blockNumbers?: boolean;
+    /**
+     * The columns that the picker of the types of block lays them out in, one when unset.
+     */
+    blockPickerColumns?: ResponsiveCount;
+    /**
+     * How wide the picker of the types of block is at most.
+     */
+    blockPickerWidth?: Width;
+    /**
+     * Whether each block shows its values as a View page would, and its form only once the user
+     * edits it.
+     */
+    blockPreviews?: boolean;
+    /**
+     * The types of block that the list takes, in the order the renderer offers them.
+     */
+    blocks: BuilderBlock[];
+    /**
+     * Whether the user may add a copy of a block after it.
+     */
+    cloneable?: boolean;
+    /**
+     * Whether collapsible blocks start collapsed.
+     */
+    collapsed?: boolean;
+    /**
+     * Whether the user can collapse each block.
+     */
+    collapsible?: boolean;
+    /**
+     * Whether the user may delete blocks.
+     */
+    deletable?: boolean;
+    /**
+     * The most blocks the list takes, past which it can't add one.
+     */
+    maxItems?: number;
+    /**
+     * The fewest blocks the list takes.
+     */
+    minItems?: number;
+    /**
+     * Whether the user may move blocks, by dragging them or with the keyboard.
+     */
+    reorderable?: boolean;
+    /**
+     * Whether each block also has buttons that move it up and down.
+     */
+    reorderableWithButtons?: boolean;
+    /**
+     * Whether deleting a block asks the user to confirm first.
+     */
+    requiresDeleteConfirmation?: boolean;
+    /**
+     * Whether the picker filters the types of block by label as the user types.
+     */
+    searchable?: boolean;
+    /**
+     * Whether a long heading of a block is cut to one line, as it is unless the builder says not.
+     */
+    truncateBlockLabel?: boolean;
+};
+/**
+ * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
+ * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
+ * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
+ * relation manager's table also creates a related record (`CreateAction`), links one
+ * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
+ * resource's list downloads its records (`export`) and writes them from a file (`import`). A
+ * resource that soft-deletes its records restores them (`RestoreAction`, `RestoreBulkAction`) and
+ * deletes them for good (`ForceDeleteAction`, `ForceDeleteBulkAction`). Any
+ * other action's name is the host's, which the renderer can't know, and which can't be one of these.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BuiltinActionName".
+ */
+export type BuiltinActionName =
+    | 'edit'
+    | 'view'
+    | 'delete'
+    | 'create'
+    | 'attach'
+    | 'detach'
+    | 'associate'
+    | 'dissociate'
+    | 'export'
+    | 'import'
+    | 'restore'
+    | 'force-delete';
+/**
+ * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
+ * carries, and the renderer tells built-ins apart by their `component`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BuiltinColumn".
+ */
+export type BuiltinColumn =
+    | (TextColumn & {
+          component: 'TextColumn';
+      })
+    | (IconColumn & {
+          component: 'IconColumn';
+      })
+    | (ImageColumn & {
+          component: 'ImageColumn';
+      })
+    | (ColorColumn & {
+          component: 'ColorColumn';
+      })
+    | (ToggleColumn & {
+          component: 'ToggleColumn';
+      })
+    | (CheckboxColumn & {
+          component: 'CheckboxColumn';
+      })
+    | (SelectColumn & {
+          component: 'SelectColumn';
+      })
+    | (TextInputColumn & {
+          component: 'TextInputColumn';
+      });
+/**
+ * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
+ * timestamp as a date. A list shows its items, separated by commas or one per line.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextColumn".
+ */
+export type TextColumn = ColumnBase & {
+    /**
+     * The name of the record action that a click on the cell runs, when the record offers it.
+     */
+    action?: string;
+    /**
+     * Whether the value shows as a badge.
+     */
+    badge?: boolean;
+    /**
+     * Whether a list shows one item per line, each after a bullet.
+     */
+    bulleted?: boolean;
+    /**
+     * The color of the values that `colors` doesn't name. A badge without one is gray.
+     */
+    color?: Color;
+    /**
+     * The colors of the cells by their value, which win over `color`.
+     */
+    colors?: ValueColor[];
+    /**
+     * Whether a button copies the value to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
+     */
+    dateStyle?: DateStyle;
+    /**
+     * The moment shown on hover or focus of a timestamp, in this format.
+     */
+    dateTooltip?: DateFormat;
+    /**
+     * The value shown for a missing value, formatted as any other.
+     */
+    default?: unknown;
+    /**
+     * The record's attribute shown, smaller, below the value.
+     */
+    description?: string;
+    /**
+     * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+     */
+    expandableLimitedList?: boolean;
+    /**
+     * The font of the text. It defaults to the panel's sans-serif.
+     */
+    fontFamily?: FontFamily;
+    /**
+     * Shows a timestamp or a date in the viewer's locale and time zone.
+     */
+    format?: DateFormat;
+    /**
+     * Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
+     * shows as rich content.
+     */
+    html?: boolean;
+    /**
+     * An icon before the value.
+     */
+    icon?: Icon;
+    /**
+     * The text shown for each value, in place of the value.
+     */
+    labels?: ValueLabel[];
+    /**
+     * How many characters show before the text is cut, with the whole text on hover.
+     */
+    limit?: number;
+    /**
+     * How many items of a list show, followed by how many more there are.
+     */
+    limitList?: number;
+    /**
+     * How many lines wrapped text shows before it is cut.
+     */
+    lineClamp?: number;
+    /**
+     * Whether a list shows one item per line, rather than separated by commas.
+     */
+    list?: boolean;
+    /**
+     * Shows a number in the viewer's locale, or an amount of money in a currency.
+     */
+    numeric?: NumberFormat;
+    /**
+     * The text shown, muted, for a missing value.
+     */
+    placeholder?: string;
+    /**
+     * Text before the value, such as a currency sign.
+     */
+    prefix?: string;
+    /**
+     * The text that splits a text value into the items of a list, as in `","`.
+     */
+    separator?: string;
+    /**
+     * The size of the text. It defaults to small, the table's own.
+     */
+    size?: TextSize;
+    /**
+     * Text after the value, such as a unit.
+     */
+    suffix?: string;
+    /**
+     * How long the time of a `format` is written, short without one, as in "2:30 PM".
+     */
+    timeStyle?: DateStyle;
+    /**
+     * The IANA time zone that a timestamp shows in, rather than the panel's.
+     */
+    timezone?: string;
+    /**
+     * Text shown on hover or focus of a cell.
+     */
+    tooltip?: string;
+    /**
+     * The weight of the text. It defaults to normal.
+     */
+    weight?: FontWeight;
+    /**
+     * Whether a click on the cell does nothing, rather than what a click on its row does.
+     */
+    withoutClick?: boolean;
+    /**
+     * How many words show before the text is cut, with the whole text on hover.
+     */
+    words?: number;
+    /**
+     * Whether long text wraps onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
+ * `icons` names for the value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconColumn".
+ */
+export type IconColumn = ColumnBase & {
+    /**
+     * Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
+     */
+    boolean?: boolean;
+    /**
+     * The colors of the cells by their value, unless the column is `boolean`.
+     */
+    colors?: ValueColor[];
+    /**
+     * The color of `false`. It defaults to danger.
+     */
+    falseColor?: Color;
+    /**
+     * The icon of `false`. It defaults to a cross.
+     */
+    falseIcon?: Icon;
+    /**
+     * The icons of the cells by their value, unless the column is `boolean`.
+     */
+    icons?: ValueIcon[];
+    /**
+     * The size of each icon. It defaults to large.
+     */
+    size?: IconSize;
+    /**
+     * The color of `true`. It defaults to success.
+     */
+    trueColor?: Color;
+    /**
+     * The icon of `true`. It defaults to a check.
+     */
+    trueIcon?: Icon;
+    /**
+     * Whether the icons of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
+ * Each image has `alt` as its text alternative, or is `decorative` and has none.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ImageColumn".
+ */
+export type ImageColumn = ColumnBase & {
+    /**
+     * The text alternative of each image.
+     */
+    alt?: string;
+    /**
+     * Whether the images are cropped to circles.
+     */
+    circular?: boolean;
+    /**
+     * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+     */
+    decorative?: boolean;
+    /**
+     * The URL of the image shown for a missing value.
+     */
+    defaultUrl?: string;
+    /**
+     * The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
+     * height.
+     */
+    imageWidth?: number;
+    /**
+     * How many images of a list show, followed by how many more there are.
+     */
+    limit?: number;
+    /**
+     * How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+     */
+    overlap?: number;
+    /**
+     * The width of the ring around each stacked image, in CSS pixels. It defaults to 2.
+     */
+    ring?: number;
+    /**
+     * The height of each image, in CSS pixels. It defaults to 40.
+     */
+    size?: number;
+    /**
+     * Whether the images are cropped to squares.
+     */
+    square?: boolean;
+    /**
+     * Whether the images of a list overlap.
+     */
+    stacked?: boolean;
+    /**
+     * Whether the images of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
+ * list shows a swatch per color.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColorColumn".
+ */
+export type ColorColumn = ColumnBase & {
+    /**
+     * Whether a button copies the color to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * A column whose cell is an on/off switch that writes the record's boolean column, through the
+ * column-update endpoint, as it is flipped.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ToggleColumn".
+ */
+export type ToggleColumn = ColumnBase & {
+    /**
+     * The switch's color while it is off. It defaults to `gray`.
+     */
+    offColor?: Color;
+    /**
+     * The icon in the switch's thumb while it is off.
+     */
+    offIcon?: Icon;
+    /**
+     * The switch's color while it is on. It defaults to `primary`.
+     */
+    onColor?: Color;
+    /**
+     * The icon in the switch's thumb while it is on.
+     */
+    onIcon?: Icon;
+    /**
+     * Whether the cell shows the new value only once the server saved it, rather than at once.
+     */
+    withoutOptimistic?: boolean;
+};
+/**
+ * A column whose cell is a checkbox that writes the record's boolean column, through the
+ * column-update endpoint, as it is checked.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CheckboxColumn".
+ */
+export type CheckboxColumn = ColumnBase & {
+    /**
+     * Whether the cell shows the new value only once the server saved it, rather than at once.
+     */
+    withoutOptimistic?: boolean;
+};
+/**
+ * A column whose cell is a select that writes the record's column, through the column-update
+ * endpoint, as an option is chosen.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SelectColumn".
+ */
+export type SelectColumn = ColumnBase & {
+    /**
+     * The values of the options that are shown but can't be chosen.
+     */
+    disabledOptions?: string[];
+    /**
+     * Whether the column takes `null`, which the cell sends when the choice is cleared.
+     */
+    nullable?: boolean;
+    /**
+     * The options, in the order they are shown.
+     */
+    options?: SelectOption[];
+    /**
+     * The text shown while nothing is chosen, in place of the catalog's.
+     */
+    placeholder?: string;
+    /**
+     * Whether the user can filter the options by typing.
+     */
+    searchableOptions?: boolean;
+    /**
+     * Whether the cell shows the new value only once the server saved it, rather than at once.
+     */
+    withoutOptimistic?: boolean;
+    /**
+     * Whether the user can't go back to no choice once one is made, even on a nullable column.
+     */
+    withoutSelectablePlaceholder?: boolean;
+};
+/**
+ * A column whose cell is a single-line input that writes the record's column, through the
+ * column-update endpoint, as the input is left or Enter is pressed. A number input's value is a
+ * JSON number, or `null` for an empty input.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextInputColumn".
+ */
+export type TextInputColumn = ColumnBase & {
+    /**
+     * The keyboard that the browser shows.
+     */
+    inputMode?: InputMode;
+    /**
+     * Whether the column takes `null`, which the cell sends for an empty input.
+     */
+    nullable?: boolean;
+    /**
+     * The text shown while the input is empty.
+     */
+    placeholder?: string;
+    /**
+     * Text shown before the input, such as a currency's sign.
+     */
+    prefix?: string;
+    /**
+     * An icon shown before the input, after the prefix.
+     */
+    prefixIcon?: Icon;
+    /**
+     * The color of the prefix icon.
+     */
+    prefixIconColor?: Color;
+    /**
+     * The interval a number input's arrows step by.
+     */
+    step?: number;
+    /**
+     * Text shown after the input, such as a unit.
+     */
+    suffix?: string;
+    /**
+     * An icon shown after the input, before the suffix.
+     */
+    suffixIcon?: Icon;
+    /**
+     * The color of the suffix icon.
+     */
+    suffixIconColor?: Color;
+    /**
+     * The input's `type`. It defaults to `text`.
+     */
+    type?: TextInputType;
+    /**
+     * Whether the cell shows the new value only once the server saved it, rather than at once.
+     */
+    withoutOptimistic?: boolean;
+};
+/**
+ * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
+ * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BuiltinComponent".
+ */
+export type BuiltinComponent =
+    | (TextInput & {
+          component: 'TextInput';
+      })
+    | (Textarea & {
+          component: 'Textarea';
+      })
+    | (Select & {
+          component: 'Select';
+      })
+    | (Toggle & {
+          component: 'Toggle';
+      })
+    | (DateTimePicker & {
+          component: 'DateTimePicker';
+      })
+    | (Checkbox & {
+          component: 'Checkbox';
+      })
+    | (Radio & {
+          component: 'Radio';
+      })
+    | (Hidden & {
+          component: 'Hidden';
+      })
+    | (TextEntry & {
+          component: 'TextEntry';
+      })
+    | (Section & {
+          component: 'Section';
+      })
+    | (Grid & {
+          component: 'Grid';
+      })
+    | (ToggleButtons & {
+          component: 'ToggleButtons';
+      })
+    | (TagsInput & {
+          component: 'TagsInput';
+      })
+    | (KeyValue & {
+          component: 'KeyValue';
+      })
+    | (ColorPicker & {
+          component: 'ColorPicker';
+      })
+    | (TimePicker & {
+          component: 'TimePicker';
+      })
+    | (CheckboxList & {
+          component: 'CheckboxList';
+      })
+    | (Fieldset & {
+          component: 'Fieldset';
+      })
+    | (Group & {
+          component: 'Group';
+      })
+    | (Callout & {
+          component: 'Callout';
+      })
+    | (Tabs & {
+          component: 'Tabs';
+      })
+    | (Tab & {
+          component: 'Tab';
+      })
+    | (Wizard & {
+          component: 'Wizard';
+      })
+    | (Step & {
+          component: 'Step';
+      })
+    | (FileUpload & {
+          component: 'FileUpload';
+      })
+    | (IconEntry & {
+          component: 'IconEntry';
+      })
+    | (KeyValueEntry & {
+          component: 'KeyValueEntry';
+      })
+    | (ImageEntry & {
+          component: 'ImageEntry';
+      })
+    | (RepeatableEntry & {
+          component: 'RepeatableEntry';
+      })
+    | (RichEditor & {
+          component: 'RichEditor';
+      })
+    | (MarkdownEditor & {
+          component: 'MarkdownEditor';
+      })
+    | (Repeater & {
+          component: 'Repeater';
+      })
+    | (Builder & {
+          component: 'Builder';
+      })
+    | (Actions & {
+          component: 'Actions';
+      })
+    | (DateRangePicker & {
+          component: 'DateRangePicker';
+      })
+    | (Slider & {
+          component: 'Slider';
+      })
+    | (CodeEditor & {
+          component: 'CodeEditor';
+      })
+    | (Flex & {
+          component: 'Flex';
+      })
+    | (FusedGroup & {
+          component: 'FusedGroup';
+      })
+    | (EmptyState & {
+          component: 'EmptyState';
+      })
+    | (AiAccess & {
+          component: 'AiAccess';
+      })
+    | (TextPrime & {
+          component: 'Text';
+      })
+    | (IconPrime & {
+          component: 'Icon';
+      })
+    | (ImagePrime & {
+          component: 'Image';
+      })
+    | (UnorderedList & {
+          component: 'UnorderedList';
+      })
+    | (TreeSelect & {
+          component: 'TreeSelect';
+      })
+    | (ColorEntry & {
+          component: 'ColorEntry';
+      })
+    | (CodeEntry & {
+          component: 'CodeEntry';
+      })
+    | (OneTimeCodeInput & {
+          component: 'OneTimeCodeInput';
+      });
+/**
+ * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
+ * an empty input.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextInput".
+ */
+export type TextInput = FieldBase & {
+    /**
+     * How a phone's keyboard capitalizes what is typed.
+     */
+    autocapitalize?: Autocapitalize;
+    /**
+     * What the browser may fill the input with, an `autocomplete` token such as `username` or
+     * `current-password`. A password defaults to `new-password`.
+     */
+    autocomplete?: Autocomplete;
+    /**
+     * Whether a button beside the input copies its value to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * The ISO 4217 code of the currency of a money input, as in `"VND"`. The input reads and
+     * groups the amount in the page's formatting locale, with the currency's decimal places, shows
+     * the currency's symbol where the locale writes it, and keeps a JSON number.
+     */
+    currency?: string;
+    /**
+     * Values that the browser suggests as the user types, from which they may still differ.
+     */
+    datalist?: string[];
+    /**
+     * The keyboard that the browser shows. A number input whose mode is `numeric` steps by 1.
+     */
+    inputMode?: InputMode;
+    /**
+     * The mask that the input shows its value through, which the value itself doesn't hold.
+     */
+    mask?: Mask;
+    /**
+     * The most characters the value may have.
+     */
+    maxLength?: number;
+    /**
+     * The largest number a number input takes.
+     */
+    maxValue?: number;
+    /**
+     * The fewest characters the value may have.
+     */
+    minLength?: number;
+    /**
+     * The smallest number a number input takes.
+     */
+    minValue?: number;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty input.
+     */
+    nullable?: boolean;
+    /**
+     * A regex that the whole value must match, as the input's `pattern` checks it.
+     */
+    pattern?: string;
+    /**
+     * Text shown before the input, such as a URL's start.
+     */
+    prefix?: string;
+    /**
+     * An icon shown before the input, after the prefix.
+     */
+    prefixIcon?: Icon;
+    /**
+     * Whether a button shows and hides a password as typed.
+     */
+    revealable?: boolean;
+    /**
+     * The interval a number input's arrows step by. Without it, an integer steps by 1 and a decimal
+     * takes any value.
+     */
+    step?: number;
+    /**
+     * Text shown after the input, such as a unit.
+     */
+    suffix?: string;
+    /**
+     * An icon shown after the input, before the suffix.
+     */
+    suffixIcon?: Icon;
+    /**
+     * The input's `type`. It defaults to `text`.
+     */
+    type?: TextInputType;
+};
+/**
+ * A multi-line text input.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Textarea".
+ */
+export type Textarea = FieldBase & {
+    /**
+     * Whether the input grows with its text.
+     */
+    autosize?: boolean;
+    /**
+     * How many characters wide the input is. Without it, the input fills its column.
+     */
+    cols?: number;
+    /**
+     * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
+     */
+    disableGrammarly?: boolean;
+    /**
+     * The most characters the value may have.
+     */
+    maxLength?: number;
+    /**
+     * The fewest characters the value may have.
+     */
+    minLength?: number;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty input.
+     */
+    nullable?: boolean;
+    /**
+     * How many lines of text the input shows. It defaults to the browser's.
+     */
+    rows?: number;
+};
+/**
+ * A choice among options, or among the records of a related model.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Select".
+ */
+export type Select = FieldBase & {
+    /**
+     * Whether the options are `true` and `false`, which the renderer labels with the catalog's
+     * `values.true` and `values.false` and sends as booleans.
+     */
+    boolean?: boolean;
+    /**
+     * Whether the user may create a related record in a modal, through the related resource's
+     * form, which the field's option-form endpoint serves and saves, and choose it.
+     */
+    createOptionForm?: boolean;
+    /**
+     * Whether, in a list's items, the options that another item of the list chose are shown but
+     * can't be chosen.
+     */
+    disableOptionsWhenSelectedInSiblingRepeaterItems?: boolean;
+    /**
+     * The values of the options that are shown but can't be chosen.
+     */
+    disabledOptions?: string[];
+    /**
+     * Whether the user may edit the chosen related record in a modal, through the related resource's
+     * form, which the field's option-form endpoint serves and saves.
+     */
+    editOptionForm?: boolean;
+    /**
+     * The text shown while the first options load, in place of the catalog's.
+     */
+    loadingMessage?: string;
+    /**
+     * The most options that a multiple select takes.
+     */
+    maxItems?: number;
+    /**
+     * The fewest options that a multiple select takes.
+     */
+    minItems?: number;
+    /**
+     * Whether the user chooses several options, which the field writes as a list.
+     */
+    multiple?: boolean;
+    /**
+     * The text shown when there is no option to choose at all, in place of the catalog's.
+     */
+    noOptionsMessage?: string;
+    /**
+     * The text shown when a search finds no option, in place of the catalog's.
+     */
+    noSearchResultsMessage?: string;
+    /**
+     * Whether the column takes `null`, which the renderer sends when the choice is cleared.
+     */
+    nullable?: boolean;
+    /**
+     * The options shown under a heading, in the order they are shown.
+     */
+    optionGroups?: OptionGroup[];
+    /**
+     * The options, in the order they are shown, before those of the groups.
+     */
+    options?: SelectOption[];
+    /**
+     * The fields whose values the options depend on, which the renderer loads them for from the
+     * field-options endpoint.
+     */
+    optionsFrom?: OptionsFrom;
+    /**
+     * The side that the list opens on. Without one, it opens below, or above where there is no room
+     * below.
+     */
+    position?: SelectPosition;
+    /**
+     * Text shown before the select.
+     */
+    prefix?: string;
+    /**
+     * An icon shown before the select, after the prefix.
+     */
+    prefixIcon?: Icon;
+    /**
+     * The relationship whose related records are the options, when the field edits one.
+     */
+    relationship?: Relationship;
+    /**
+     * Whether the user orders the chosen options of a multiple select, which the field writes in
+     * that order.
+     */
+    reorderable?: boolean;
+    /**
+     * How long, in milliseconds, the user's typing pauses before a search goes to the server.
+     */
+    searchDebounce?: number;
+    /**
+     * The text that invites the user to type, shown while the search is empty, in place of the
+     * catalog's.
+     */
+    searchPrompt?: string;
+    /**
+     * Whether the server finds the options as the user types, from the field-options endpoint's
+     * `?search=`, rather than the select holding them.
+     */
+    searchResults?: boolean;
+    /**
+     * Whether the user can filter the options by typing.
+     */
+    searchable?: boolean;
+    /**
+     * The text shown while a search runs, in place of the catalog's.
+     */
+    searchingMessage?: string;
+    /**
+     * Text shown after the select.
+     */
+    suffix?: string;
+    /**
+     * An icon shown after the select, before the suffix.
+     */
+    suffixIcon?: Icon;
+    /**
+     * Whether an option's label that is wider than the list is cut short rather than wrapped.
+     */
+    withoutOptionLabelWrapping?: boolean;
+    /**
+     * Whether the user can't go back to no choice once one is made, even on a nullable column.
+     */
+    withoutSelectablePlaceholder?: boolean;
+};
+/**
+ * An on/off switch.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Toggle".
+ */
+export type Toggle = FieldBase & {
+    /**
+     * Whether the switch must be on, as Laravel's `accepted` rule checks, such as for agreeing to
+     * terms.
+     */
+    accepted?: boolean;
+    /**
+     * Whether the label sits beside the switch, rather than above it as other fields' labels do.
+     */
+    inline?: boolean;
+    /**
+     * The switch's color while it is off. It defaults to `gray`.
+     */
+    offColor?: Color;
+    /**
+     * The icon in the switch's thumb while it is off.
+     */
+    offIcon?: Icon;
+    /**
+     * The switch's color while it is on. It defaults to `primary`.
+     */
+    onColor?: Color;
+    /**
+     * The icon in the switch's thumb while it is on.
+     */
+    onIcon?: Icon;
+};
+/**
+ * A date and time input, which a date picker is too: a text input of the date with a calendar in a
+ * popup, and an input of the time, or with `native`, the browser's own input. The wire carries an
+ * instant as an RFC 3339 string, or without a time, a calendar date as `YYYY-MM-DD`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateTimePicker".
+ */
+export type DateTimePicker = FieldBase & {
+    /**
+     * Whether picking a date closes the calendar, which it does unless this is `false`.
+     */
+    closeOnDateSelection?: boolean;
+    /**
+     * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
+     */
+    defaultFocusedDate?: string;
+    /**
+     * The dates that can't be picked, as `YYYY-MM-DD`.
+     */
+    disabledDates?: string[];
+    /**
+     * The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
+     */
+    firstDayOfWeek?: number;
+    /**
+     * The step of the hours: the time's hour is a multiple of it.
+     */
+    hoursStep?: number;
+    /**
+     * How wide the date's input is at most, a CSS length that fits a date rather than the whole
+     * column: `10rem`, or `11rem` with a suffix icon. A narrower container narrows it.
+     */
+    inputWidth: string;
+    /**
+     * The latest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
+     */
+    maxDate?: string;
+    /**
+     * The earliest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
+     */
+    minDate?: string;
+    /**
+     * The step of the minutes: the time's minute is a multiple of it.
+     */
+    minutesStep?: number;
+    /**
+     * Whether the input is the browser's own date and time input rather than the calendar.
+     */
+    native?: boolean;
+    /**
+     * The icon before the input.
+     */
+    prefixIcon?: Icon;
+    /**
+     * The step of the seconds: the time's second is a multiple of it.
+     */
+    secondsStep?: number;
+    /**
+     * The icon after the input.
+     */
+    suffixIcon?: Icon;
+    /**
+     * The IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in, rather
+     * than the browser's. The wire still carries the instant in UTC.
+     */
+    timezone?: string;
+    /**
+     * Whether the input picks hours and minutes only, without seconds.
+     */
+    withoutSeconds?: boolean;
+    /**
+     * Whether the input picks a date only. Its value is then the date itself, which no time zone
+     * shifts.
+     */
+    withoutTime?: boolean;
+    /**
+     * Whether the input picks a wall time, a date and a time of day that no time zone shifts. Its
+     * value is then `YYYY-MM-DDTHH:MM:SS`, without an offset, and the input names no time zone.
+     */
+    withoutTimezone?: boolean;
+};
+/**
+ * A checkbox with its label beside it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Checkbox".
+ */
+export type Checkbox = FieldBase & {
+    /**
+     * Whether the box must be checked, as Laravel's `accepted` rule checks, such as for terms.
+     */
+    accepted?: boolean;
+};
+/**
+ * A choice of one option among radio buttons, all shown at once.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Radio".
+ */
+export type Radio = FieldBase & {
+    /**
+     * Whether the options are `true` and `false`, which the renderer sends as booleans rather than
+     * as the text of their values.
+     */
+    boolean?: boolean;
+    /**
+     * How many columns the options are laid out in at each size of their container. One below the first.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The text shown under an option's label, keyed by the option's value.
+     */
+    descriptions?: {
+        [k: string]: string;
+    };
+    /**
+     * The values of the options that show but can't be chosen, which the server refuses too.
+     */
+    disabledOptions?: string[];
+    /**
+     * The order the options fill the columns in. It defaults to across, row by row.
+     */
+    gridDirection?: GridDirection;
+    /**
+     * Whether the options are laid out in a row rather than stacked.
+     */
+    inline?: boolean;
+    /**
+     * Whether the column takes `null`, which the renderer sends when no option is chosen.
+     */
+    nullable?: boolean;
+    /**
+     * The options, in the order they are shown. A `boolean` radio without options offers `true`
+     * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
+     */
+    options?: SelectOption[];
+};
+/**
+ * A field that shows nothing and writes its value: the record's own on the edit page, or its
+ * `default` on the create page. The value is client-controlled: the browser sends it like any
+ * other input, so the server must not trust it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Hidden".
+ */
+export type Hidden = FieldBase & {};
+/**
+ * Read-only text under a label, which writes nothing. The record carries its value under its
+ * `name`: an attribute of the record, a state that the server computes from it, or a column of a
+ * related record. It shows as text, or as a badge, a number in the viewer's locale and a timestamp
+ * as a date, as a [`TextColumn`](super::TextColumn) does. A list shows its items, separated by
+ * commas or one per line.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextEntry".
+ */
+export type TextEntry = EntryBase & {
+    /**
+     * Whether the value shows as a badge.
+     */
+    badge?: boolean;
+    /**
+     * Whether a list's items show as bullet points, one per line.
+     */
+    bulleted?: boolean;
+    /**
+     * The color of the values that `colors` doesn't name. A badge without one is gray.
+     */
+    color?: Color;
+    /**
+     * The colors of the values, which win over `color`.
+     */
+    colors?: ValueColor[];
+    /**
+     * Whether a button copies the value to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * How long the date of a `format` is written, medium without one.
+     */
+    dateStyle?: DateStyle;
+    /**
+     * The moment shown on hover or focus of a timestamp, in this format.
+     */
+    dateTooltip?: DateFormat;
+    /**
+     * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+     */
+    expandableLimitedList?: boolean;
+    /**
+     * The font of the text. It defaults to the panel's sans-serif.
+     */
+    fontFamily?: FontFamily;
+    /**
+     * Shows a timestamp or a date in the viewer's locale and time zone.
+     */
+    format?: DateFormat;
+    /**
+     * Whether the value is HTML that the server rendered from Markdown or sanitized, which the entry
+     * shows as rich content.
+     */
+    html?: boolean;
+    /**
+     * An icon before the value.
+     */
+    icon?: Icon;
+    /**
+     * The color of the icon. It defaults to the muted text's.
+     */
+    iconColor?: Color;
+    /**
+     * Where the icon sits: before the value by default, or after it.
+     */
+    iconPosition?: IconPosition;
+    /**
+     * The text shown for each value, in place of the value.
+     */
+    labels?: ValueLabel[];
+    /**
+     * How many characters show before the text is cut, with the whole text on hover.
+     */
+    limit?: number;
+    /**
+     * How many items of a list show, followed by how many more there are.
+     */
+    limitList?: number;
+    /**
+     * How many lines the text shows before it is cut.
+     */
+    lineClamp?: number;
+    /**
+     * Whether a list shows one item per line, rather than separated by commas.
+     */
+    list?: boolean;
+    /**
+     * Shows a number in the viewer's locale, or an amount of money in a currency.
+     */
+    numeric?: NumberFormat;
+    /**
+     * Text before the value, such as a currency sign.
+     */
+    prefix?: string;
+    /**
+     * The text that splits a text value into the items of a list, as in `","`.
+     */
+    separator?: string;
+    /**
+     * The size of the text. It defaults to small.
+     */
+    size?: TextSize;
+    /**
+     * Text after the value, such as a unit.
+     */
+    suffix?: string;
+    /**
+     * How long the time of a `format` is written, short without one.
+     */
+    timeStyle?: DateStyle;
+    /**
+     * The IANA time zone that a timestamp shows in, rather than the panel's.
+     */
+    timezone?: string;
+    /**
+     * The weight of the text. It defaults to normal.
+     */
+    weight?: FontWeight;
+    /**
+     * How many words show before the text is cut, with the whole text on hover.
+     */
+    words?: number;
+    /**
+     * `false` when the text stays on one line, cut at the entry's edge, rather than wrapping onto
+     * more.
+     */
+    wrap?: boolean;
+};
+/**
+ * A titled group of components, which the user can collapse when it is `collapsible`. Its
+ * components are laid out in its own `columns`, or else like the form's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export type Section = Visibility & {
+    /**
+     * Whether the heading and the description sit beside the components, from the `md`
+     * container size up, rather than above them.
+     */
+    aside?: boolean;
+    /**
+     * The fields, entries and layouts inside the section.
+     */
+    children: Component[];
+    /**
+     * Whether a collapsible section starts collapsed.
+     */
+    collapsed?: boolean;
+    /**
+     * Whether the user can collapse the section.
+     */
+    collapsible?: boolean;
+    /**
+     * Where the section sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the section spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the section starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The columns that the section lays its components out in. Without them, it lays them out in
+     * its form's or infolist's.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * Whether the section is drawn tighter, as one in a narrow column is.
+     */
+    compact?: boolean;
+    /**
+     * The text under the heading.
+     */
+    description?: string;
+    /**
+     * The actions under a form section's components.
+     */
+    footerActions?: SectionFooterAction[];
+    /**
+     * `false` when the section keeps the fixed width of an aside in its `Flex` row, rather than
+     * taking the room that the row leaves.
+     */
+    grow?: boolean;
+    /**
+     * The form actions in the section's header, beside its heading.
+     */
+    headerActions?: FormAction[];
+    /**
+     * The section's heading.
+     */
+    heading: string;
+    /**
+     * The icon before the heading.
+     */
+    icon?: Icon;
+    /**
+     * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+     * otherwise, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+    /**
+     * The key of an infolist's lazy section, whose entries' states the View page loads as the prop
+     * `lazyEntries.<key>` once the section becomes visible.
+     */
+    lazy?: string;
+    /**
+     * Whether the browser remembers that the user collapsed or expanded the section, for their next
+     * visit.
+     */
+    persistCollapsed?: boolean;
+    /**
+     * Whether the section is drawn with less weight than the others, on the inset surface.
+     */
+    secondary?: boolean;
+};
+/**
+ * Lays out components in as many columns as `columns` sets for the width of its container, and in
+ * one column below the first size that sets them. Each component spans one column unless it sets its
+ * `columnSpan`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Grid".
+ */
+export type Grid = Visibility & {
+    /**
+     * The fields and layouts inside the grid.
+     */
+    children: Component[];
+    /**
+     * Where the grid sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the grid spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the grid starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The columns that the grid lays its children out in.
+     */
+    columns: ResponsiveCount;
+    /**
+     * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+     * otherwise, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+};
+/**
+ * A choice among options shown as buttons, each with its own color and icon. On a list column it
+ * chooses several.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ToggleButtons".
+ */
+export type ToggleButtons = FieldBase & {
+    /**
+     * Whether the options are `true` and `false`, which the renderer sends as booleans rather than
+     * as the text of their values.
+     */
+    boolean?: boolean;
+    /**
+     * The color of a chosen option's button, keyed by the option's value. It defaults to `primary`.
+     */
+    colors?: {
+        [k: string]: Color;
+    };
+    /**
+     * How many columns the buttons are laid out in at each size of their container. Without any, they sit in a
+     * row that wraps.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The values of the options whose buttons show but can't be pressed, which the server refuses
+     * too.
+     */
+    disabledOptions?: string[];
+    /**
+     * Whether the buttons stretch to fill the field's width.
+     */
+    fullWidth?: boolean;
+    /**
+     * The order the buttons fill the columns in. It defaults to across, row by row.
+     */
+    gridDirection?: GridDirection;
+    /**
+     * Whether the buttons are joined into one control rather than spaced apart.
+     */
+    grouped?: boolean;
+    /**
+     * Whether the buttons show their icons alone, each named by its label and explained by its
+     * tooltip.
+     */
+    hiddenButtonLabels?: boolean;
+    /**
+     * The icon on an option's button, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
+    /**
+     * Whether the user chooses several options, which the renderer sends as a list of their values.
+     */
+    multiple?: boolean;
+    /**
+     * Whether the column takes `null`, which the renderer sends when no option is chosen.
+     */
+    nullable?: boolean;
+    /**
+     * The options, in the order they are shown. A `boolean` field without options offers `true`
+     * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
+     */
+    options?: SelectOption[];
+    /**
+     * The buttons' size. It defaults to a form control's, `md`.
+     */
+    size?: ActionSize;
+    /**
+     * The tooltip of an option's button, keyed by the option's value.
+     */
+    tooltips?: {
+        [k: string]: string;
+    };
+};
+/**
+ * An input that collects tags, each typed and added on its own. The wire carries them as a list of
+ * strings, which a text column stores joined by the `separator`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TagsInput".
+ */
+export type TagsInput = FieldBase & {
+    /**
+     * The color of the tags' chips. It defaults to the neutral one.
+     */
+    color?: Color;
+    /**
+     * The most tags that may be added. The renderer stops taking more once they are.
+     */
+    maxItems?: number;
+    /**
+     * The fewest tags that may be added, when any is.
+     */
+    minItems?: number;
+    /**
+     * Whether the user may reorder the tags, by dragging their chips or with the keyboard.
+     */
+    reorderable?: boolean;
+    /**
+     * Whether each chip of a reorderable list also has buttons that move it back and forth.
+     */
+    reorderableWithButtons?: boolean;
+    /**
+     * The text that joins the tags in a text column. Typing or pasting it also adds the tags typed
+     * so far. A list column has none.
+     */
+    separator?: string;
+    /**
+     * The keys that add the tag typed so far, besides Enter.
+     */
+    splitKeys?: SplitKey[];
+    /**
+     * Tags that the input offers as the user types. The user may still add others.
+     */
+    suggestions?: string[];
+    /**
+     * Text shown before each tag in its chip, which the value doesn't hold.
+     */
+    tagPrefix?: string;
+    /**
+     * Text shown after each tag in its chip, which the value doesn't hold.
+     */
+    tagSuffix?: string;
+};
+/**
+ * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "KeyValue".
+ */
+export type KeyValue = FieldBase & {
+    /**
+     * Whether the user may add rows.
+     */
+    addable?: boolean;
+    /**
+     * Whether the user may delete rows.
+     */
+    deletable?: boolean;
+    /**
+     * Whether the user may change the keys of the rows that are there.
+     */
+    editableKeys?: boolean;
+    /**
+     * Whether the user may change the values.
+     */
+    editableValues?: boolean;
+    /**
+     * The heading of the keys' column. The renderer's default is the catalog's.
+     */
+    keyLabel?: string;
+    /**
+     * Text shown in an empty key input.
+     */
+    keyPlaceholder?: string;
+    /**
+     * The heading of the values' column. The renderer's default is the catalog's.
+     */
+    valueLabel?: string;
+    /**
+     * Text shown in an empty value input.
+     */
+    valuePlaceholder?: string;
+};
+/**
+ * A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
+ * such as `#f59e0b`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColorPicker".
+ */
+export type ColorPicker = FieldBase & {
+    /**
+     * Whether the color may be transparent, which a slider then sets.
+     */
+    alpha?: boolean;
+    /**
+     * How the color is written. It defaults to hex.
+     */
+    format?: ColorFormat;
+    /**
+     * Whether the column takes `null`, which an empty input then sends, and which a button clears
+     * the color to.
+     */
+    nullable?: boolean;
+    /**
+     * Colors that the picker offers to choose at once, as CSS colors.
+     */
+    swatches?: string[];
+};
+/**
+ * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
+ * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
+ * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TimePicker".
+ */
+export type TimePicker = FieldBase & {
+    /**
+     * The latest time the input accepts, as `HH:MM:SS`.
+     */
+    maxTime?: string;
+    /**
+     * The earliest time the input accepts, as `HH:MM:SS`.
+     */
+    minTime?: string;
+    /**
+     * The step of the minutes: the time's minute is a multiple of it, and the input lists only the
+     * times it allows.
+     */
+    minutesStep?: number;
+    /**
+     * Whether the input is the browser's own time input.
+     */
+    native?: boolean;
+    /**
+     * Whether the input picks hours and minutes only, without seconds.
+     */
+    withoutSeconds?: boolean;
+};
+/**
+ * A choice of several options shown as checkboxes, or of several records of a related model. The
+ * wire carries the chosen options' values as a list.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CheckboxList".
+ */
+export type CheckboxList = FieldBase & {
+    /**
+     * Whether the list offers to check or uncheck every option at once.
+     */
+    bulkToggleable?: boolean;
+    /**
+     * How many columns the checkboxes are laid out in at each size of their container. One below the first.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The text shown under an option's label, keyed by the option's value.
+     */
+    descriptions?: {
+        [k: string]: string;
+    };
+    /**
+     * The values of the options that show but can't be checked, which the server refuses too.
+     */
+    disabledOptions?: string[];
+    /**
+     * The order the options fill the columns in. It defaults to across, row by row.
+     */
+    gridDirection?: GridDirection;
+    /**
+     * The most options that may be checked. The renderer stops offering more once they are.
+     */
+    maxItems?: number;
+    /**
+     * The fewest options that may be checked, when any is.
+     */
+    minItems?: number;
+    /**
+     * The options, in the order they are shown. A relationship's are loaded from the field-options
+     * endpoint instead.
+     */
+    options?: SelectOption[];
+    /**
+     * The relationship whose related records are the options, when the field edits one.
+     */
+    relationship?: Relationship;
+    /**
+     * Whether a search box above the options shows only those whose label holds what is typed.
+     */
+    searchable?: boolean;
+};
+/**
+ * A labelled group of components in a border, laid out in its own columns.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Fieldset".
+ */
+export type Fieldset = Visibility & {
+    /**
+     * The fields and layouts inside the fieldset.
+     */
+    children: Component[];
+    /**
+     * Where the fieldset sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the fieldset spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the fieldset starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The columns that the fieldset lays its children out in.
+     */
+    columns: ResponsiveCount;
+    /**
+     * Whether the fieldset has its border. Without it, the legend still heads its components.
+     */
+    contained?: boolean;
+    /**
+     * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+     * otherwise, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+    /**
+     * The legend, on the border.
+     */
+    label: string;
+};
+/**
+ * Lays out components in its own columns, without any chrome: one unless `columns` sets more.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Group".
+ */
+export type Group = Visibility & {
+    /**
+     * The fields and layouts inside the group.
+     */
+    children: Component[];
+    /**
+     * Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the group spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the group starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The number of columns at each size of their container, one below the first size that sets them.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
+     * taking the room that the row leaves.
+     */
+    grow?: boolean;
+    /**
+     * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+     * otherwise, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+};
+/**
+ * A notice among a form's components, such as a warning about what saving does, with actions of
+ * its own. It writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Callout".
+ */
+export type Callout = Visibility & {
+    /**
+     * The color of the notice. It defaults to the status's, or else to `gray`.
+     */
+    color?: Color;
+    /**
+     * Where the callout sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the callout spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the callout starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The form actions at the end of the heading's row, such as one that dismisses the notice.
+     */
+    controlActions?: FormAction[];
+    /**
+     * The text under the heading.
+     */
+    description?: string;
+    /**
+     * The form actions under the description.
+     */
+    footerActions?: FormAction[];
+    /**
+     * The callout's heading.
+     */
+    heading: string;
+    /**
+     * The icon beside the text. It defaults to the status's.
+     */
+    icon?: Icon;
+    /**
+     * What kind of notice it is, which gives it its color and icon, and which screen readers
+     * announce before the heading.
+     */
+    status?: Status;
+};
+/**
+ * Tabs that show one of their `Tab`s' components at a time, with the tabs listed above them, or
+ * beside them when `vertical`. The page keeps the open tab's `key` in the `tab` query string, and
+ * marks each tab whose fields have errors.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Tabs".
+ */
+export type Tabs = Visibility & {
+    /**
+     * The `key` of the tab that opens when the URL names none. It defaults to the first.
+     */
+    activeTab?: string;
+    /**
+     * The tabs: `Tab` components.
+     */
+    children: Component[];
+    /**
+     * Where the tabs sit in their parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the tabs span. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the tabs start at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * Whether the tabs and their content sit in a box of their own.
+     */
+    contained?: boolean;
+    /**
+     * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+     * otherwise, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+    /**
+     * Whether the browser remembers the tab that the user opened, which opens on their next visit
+     * when the URL names none.
+     */
+    persistTab?: boolean;
+    /**
+     * Whether the tabs read down a list beside their content, rather than across above it. Below
+     * the `md` container size they read across, in a strip that scrolls.
+     */
+    vertical?: boolean;
+};
+/**
+ * One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
+ * form's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Tab".
+ */
+export type Tab = Visibility & {
+    /**
+     * The badge after the tab's text.
+     */
+    badge?: string;
+    /**
+     * The badge's color. It defaults to gray.
+     */
+    badgeColor?: Color;
+    /**
+     * The field whose number of items the badge after the tab's text shows, as the user changes
+     * it.
+     */
+    badgeCount?: string;
+    /**
+     * The fields, entries and layouts of the tab.
+     */
+    children: Component[];
+    /**
+     * The columns that the tab lays its components out in. Without them, it lays them out in its
+     * form's.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The icon before the tab's text.
+     */
+    icon?: Icon;
+    /**
+     * The tab's value in the `tab` query string: the slug of its label.
+     */
+    key: string;
+    /**
+     * The tab's text.
+     */
+    label: string;
+};
+/**
+ * A form filled in one `Step` at a time. The server validates each step's fields before the next
+ * one opens, over the Precognition protocol on the form's own route, and the form submits on the
+ * last step. The page keeps the open step's `key` in the `step` query string. On the View page,
+ * and wherever the form is disabled, every step can be opened.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Wizard".
+ */
+export type Wizard = Visibility & {
+    /**
+     * The steps: `Step` components.
+     */
+    children: Component[];
+    /**
+     * Where the wizard sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the wizard spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the wizard starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The icon of a step that the user has completed. It defaults to a check.
+     */
+    completedIcon?: Icon;
+    /**
+     * The pages on which every step can be opened from the list of steps, without validating the
+     * steps before it.
+     */
+    skippableOn?: Operation[];
+    /**
+     * The `key` of the step that opens when the URL names none. It defaults to the first.
+     */
+    startStep?: string;
+    /**
+     * The text of the button that submits the form on the last step, rather than the page's own.
+     */
+    submitLabel?: string;
+};
+/**
+ * One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
+ * form's. A step that its conditions hide is skipped.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Step".
+ */
+export type Step = Visibility & {
+    /**
+     * The fields and layouts of the step.
+     */
+    children: Component[];
+    /**
+     * The columns that the step lays its components out in. Without them, it lays them out in its
+     * form's.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The text under the step's name.
+     */
+    description?: string;
+    /**
+     * The icon of the step.
+     */
+    icon?: Icon;
+    /**
+     * The step's value in the `step` query string: the slug of its label.
+     */
+    key: string;
+    /**
+     * The step's name.
+     */
+    label: string;
+};
+/**
+ * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
+ * field submits in the file's place; a file the record already holds is submitted as its stored
+ * path. The value is a path or a token, or `null`, or with `multiple`, a list of them.
+ *
+ * An image may pass through the browser before it uploads: turned upright by its EXIF orientation,
+ * cropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to
+ * `automaticallyResizeToWidth`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FileUpload".
+ */
+export type FileUpload = FieldBase & {
+    /**
+     * The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that
+     * the file picker offers. The server checks each upload's content against them.
+     */
+    acceptedFileTypes?: string[];
+    /**
+     * Whether new files join the end of a list rather than its start.
+     */
+    appendFiles?: boolean;
+    /**
+     * The shape that the browser crops an image to, about its middle, before it uploads.
+     */
+    automaticallyCropTo?: AspectRatio;
+    /**
+     * The width that the browser scales a wider image down to before it uploads, in pixels.
+     */
+    automaticallyResizeToWidth?: number;
+    /**
+     * Whether the field is a round portrait: one image, shown in a circle, which a square crop
+     * fills.
+     */
+    avatar?: boolean;
+    /**
+     * Whether the image editor crops a circle, which leaves the image's corners transparent.
+     */
+    circleCropper?: boolean;
+    /**
+     * Whether each stored file offers a link that downloads it.
+     */
+    downloadable?: boolean;
+    /**
+     * The field of the form whose value holds the names that the files had on the user's
+     * computer, by path, which the field shows and downloads them under.
+     */
+    fileNamesField?: string;
+    /**
+     * Whether the files are images, which the field previews.
+     */
+    image?: boolean;
+    /**
+     * The shape that an image must have.
+     */
+    imageAspectRatio?: AspectRatio;
+    /**
+     * The bounds of an image's width and height, in pixels.
+     */
+    imageDimensions?: ImageDimensions;
+    /**
+     * Whether the user crops, turns and flips an image before it uploads.
+     */
+    imageEditor?: boolean;
+    /**
+     * The shapes that the image editor offers, the first chosen at first. Empty, the crop is free,
+     * unless the field has an `imageAspectRatio`, which the editor then keeps.
+     */
+    imageEditorAspectRatios?: AspectRatio[];
+    /**
+     * How many files a list holds at most.
+     */
+    maxFiles?: number;
+    /**
+     * How many files of the field upload at once at most; the others wait their turn.
+     */
+    maxParallelUploads?: number;
+    /**
+     * The largest file the field takes, in kilobytes of 1,024 bytes.
+     */
+    maxSize?: number;
+    /**
+     * How many files a list holds at least.
+     */
+    minFiles?: number;
+    /**
+     * The smallest file the field takes, in kilobytes of 1,024 bytes.
+     */
+    minSize?: number;
+    /**
+     * Whether the field holds a list of files.
+     */
+    multiple?: boolean;
+    /**
+     * Whether each stored file offers a link that opens it in a new tab.
+     */
+    openable?: boolean;
+    /**
+     * How the files are laid out: a list, unless set.
+     */
+    panelLayout?: PanelLayout;
+    /**
+     * Whether the user may reorder the files of a list, by dragging them or with the keyboard.
+     */
+    reorderable?: boolean;
+    /**
+     * Whether each file of a reorderable list also has buttons that move it up and down.
+     */
+    reorderableWithButtons?: boolean;
+    /**
+     * Whether the user can't remove a file once it is chosen, only replace one or add others.
+     */
+    withoutDeleting?: boolean;
+    /**
+     * Whether pasting a file into the drop zone leaves it alone, rather than uploading it.
+     */
+    withoutPasting?: boolean;
+    /**
+     * Whether the field shows its files by name alone, without an image's preview.
+     */
+    withoutPreviews?: boolean;
+};
+/**
+ * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
+ * or a cross for a `bool`, or the icon that `icons` names for the value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconEntry".
+ */
+export type IconEntry = EntryBase & {
+    /**
+     * Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
+     */
+    boolean?: boolean;
+    /**
+     * The colors of the values, unless the entry is `boolean`.
+     */
+    colors?: ValueColor[];
+    /**
+     * The color of `false`. It defaults to danger.
+     */
+    falseColor?: Color;
+    /**
+     * The icon of `false`. It defaults to a cross.
+     */
+    falseIcon?: Icon;
+    /**
+     * Whether an icon shows alone, with its value's label on hover and focus.
+     */
+    iconOnly?: boolean;
+    /**
+     * The icons of the values, unless the entry is `boolean`.
+     */
+    icons?: ValueIcon[];
+    /**
+     * The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+     * focus of them. They also name the icons to assistive technology.
+     */
+    labels?: ValueLabel[];
+    /**
+     * The size of the icons. It defaults to large.
+     */
+    size?: IconSize;
+    /**
+     * The color of `true`. It defaults to success.
+     */
+    trueColor?: Color;
+    /**
+     * The icon of `true`. It defaults to a check.
+     */
+    trueIcon?: Icon;
+    /**
+     * Whether the icons of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * An entry that shows a JSON object of text as a table, one row per key.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "KeyValueEntry".
+ */
+export type KeyValueEntry = EntryBase & {
+    /**
+     * The heading of the keys' column. The renderer's default is the catalog's.
+     */
+    keyLabel?: string;
+    /**
+     * The heading of the values' column. The renderer's default is the catalog's.
+     */
+    valueLabel?: string;
+};
+/**
+ * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
+ * [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
+ * `decorative` and has none.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ImageEntry".
+ */
+export type ImageEntry = EntryBase & {
+    /**
+     * The text alternative of each image.
+     */
+    alt?: string;
+    /**
+     * Whether the images are cropped to circles.
+     */
+    circular?: boolean;
+    /**
+     * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+     */
+    decorative?: boolean;
+    /**
+     * The URL of the image shown for a missing value.
+     */
+    defaultUrl?: string;
+    /**
+     * The width of each image, in CSS pixels. It follows the image's own proportions by default.
+     */
+    imageWidth?: number;
+    /**
+     * How many images of a list show, followed by how many more there are.
+     */
+    limit?: number;
+    /**
+     * How far each stacked image overlaps the one before it, in CSS pixels.
+     */
+    overlap?: number;
+    /**
+     * The width of the ring that sets stacked images apart, in CSS pixels.
+     */
+    ring?: number;
+    /**
+     * The height of each image, in CSS pixels. It defaults to 128.
+     */
+    size?: number;
+    /**
+     * Whether the images are cropped to squares.
+     */
+    square?: boolean;
+    /**
+     * Whether the images of a list overlap.
+     */
+    stacked?: boolean;
+    /**
+     * Whether the images of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * An entry that repeats its `children`, entries and layouts of them, once for each item: each record
+ * that a relation relates, or each item of a list column. The record carries, under its `name`, the
+ * [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
+ * items are the rows of a table, whose cells are the children.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RepeatableEntry".
+ */
+export type RepeatableEntry = EntryBase & {
+    /**
+     * The entries and layouts that each item shows.
+     */
+    children: Component[];
+    /**
+     * The columns that each item lays its children out in.
+     */
+    columns: ResponsiveCount;
+    /**
+     * `false` when the items show without the card around each of them.
+     */
+    contained?: boolean;
+    /**
+     * The columns that the items are laid out in. Without any, they stack.
+     */
+    grid?: ResponsiveCount;
+    /**
+     * The columns of the table that the items are the rows of, one for each child in order.
+     * Without any, each item is a card of its own.
+     */
+    table?: RepeatableEntryColumn[];
+};
+/**
+ * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
+ * column takes it and the editor is empty. An image the user attaches uploads as a file upload's
+ * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
+ * image node) until the save stores the file under a path.
+ *
+ * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
+ * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
+ * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
+ * tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditor".
+ */
+export type RichEditor = FieldBase & {
+    /**
+     * Whether the users who may edit a record write the field together, as one Yjs document of
+     * TipTap's collaboration extension, in the field `default` of the document. On a record's edit
+     * page that has a presence channel, `halogen.{panel}.{resource}.{key}`, the editor syncs its
+     * document at `{record}/fields/{name}/collaboration` ([`CollaborationSync`],
+     * [`CollaborationUpdate`]) and hears the others' updates ([`CollaborationUpdated`]) on the
+     * private channel `halogen-collaboration.{panel}.{resource}.{key}.{name}`, where the carets
+     * travel as `client-awareness` events of Yjs's awareness protocol, in base64, whose state's
+     * `user` is the user's `PresenceMember`.
+     */
+    collaborative?: boolean;
+    /**
+     * The custom blocks that the user inserts, in the order the custom blocks tool lists them.
+     */
+    customBlocks?: RichEditorBlock[];
+    /**
+     * The MIME types of the images the user may attach. The server checks each upload's content.
+     */
+    fileAttachmentsAcceptedFileTypes: string[];
+    /**
+     * The largest image the user may attach, in kilobytes of 1,024 bytes.
+     */
+    fileAttachmentsMaxSize?: number;
+    /**
+     * The tools that show beside the cursor while it is in a node, by the node's TipTap name, such as
+     * `table` or `paragraph`, in the order they apply.
+     */
+    floatingToolbars?: {
+        [k: string]: RichEditorTool[];
+    };
+    /**
+     * Whether the column holds TipTap's JSON document rather than HTML.
+     */
+    json?: boolean;
+    /**
+     * The URL schemes a link may take beside `http`, `https`, `mailto` and `tel`, such as `ftp`.
+     */
+    linkProtocols?: string[];
+    /**
+     * The editor's greatest height, a CSS length, past which its content scrolls.
+     */
+    maxHeight?: string;
+    /**
+     * Whether the user mentions records by typing `@`, which the server searches at
+     * `{resource}/fields/{name}/mentions?search=..`.
+     */
+    mentions?: boolean;
+    /**
+     * The merge tags that the user inserts by typing `{{` or from the merge tags tool, in order.
+     */
+    mergeTags?: MergeTag[];
+    /**
+     * The editor's least height, a CSS length, `10rem` unless set.
+     */
+    minHeight?: string;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty editor.
+     */
+    nullable?: boolean;
+    /**
+     * The names of the plugins whose TipTap extensions the editor loads from the registry.
+     */
+    plugins?: string[];
+    /**
+     * Whether the user resizes an image by its handles, which stores its width and height.
+     */
+    resizableImages?: boolean;
+    /**
+     * The colors that the text color tool offers, in order.
+     */
+    textColors?: TextColor[];
+    /**
+     * The toolbar's buttons and dropdowns, in groups. The tools that don't fit the toolbar's width
+     * move into an overflow menu at its end.
+     */
+    toolbarButtons: RichEditorToolbarItem[][];
+    /**
+     * Whether the toolbar scrolls away with the content rather than staying at the top of the view
+     * while the editor is in it.
+     */
+    withoutStickyToolbar?: boolean;
+};
+/**
+ * A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is
+ * the Markdown as written, which the preview sanitizes when it renders it. An image that the user
+ * attaches uploads as a file upload's does, and goes in as `![name](token)` until the save stores
+ * the file and puts its public URL in the token's place.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MarkdownEditor".
+ */
+export type MarkdownEditor = FieldBase & {
+    /**
+     * The MIME types of the images the user may attach. The server checks each upload's content.
+     */
+    fileAttachmentsAcceptedFileTypes?: string[];
+    /**
+     * The largest image the user may attach, in kilobytes of 1,024 bytes.
+     */
+    fileAttachmentsMaxSize?: number;
+    /**
+     * The editor's greatest height, a CSS length, past which its text scrolls.
+     */
+    maxHeight?: string;
+    /**
+     * The most characters the value may have.
+     */
+    maxLength?: number;
+    /**
+     * The editor's least height, a CSS length, `10rem` unless set.
+     */
+    minHeight?: string;
+    /**
+     * The fewest characters the value may have.
+     */
+    minLength?: number;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty editor.
+     */
+    nullable?: boolean;
+    /**
+     * The toolbar's buttons, in groups.
+     */
+    toolbarButtons: MarkdownEditorTool[][];
+};
+/**
+ * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
+ * is a JSON array of objects, each the values of an item's fields by name, and an item's errors
+ * are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
+ * in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Repeater".
+ */
+export type Repeater = FieldBase & {
+    /**
+     * Where the button that adds an item sits under the list: at its start unless set.
+     */
+    addActionAlignment?: Alignment;
+    /**
+     * The label of the button that adds an item. The renderer's default is the catalog's.
+     */
+    addActionLabel?: string;
+    /**
+     * Whether a button between two items adds one there.
+     */
+    addBetween?: boolean;
+    /**
+     * Whether the user may add items.
+     */
+    addable?: boolean;
+    /**
+     * The fields and layouts of each item.
+     */
+    children: Component[];
+    /**
+     * Whether the user may add a copy of an item after it.
+     */
+    cloneable?: boolean;
+    /**
+     * Whether collapsible items start collapsed.
+     */
+    collapsed?: boolean;
+    /**
+     * Whether the user can collapse each item.
+     */
+    collapsible?: boolean;
+    /**
+     * The columns that each item lays its children out in.
+     */
+    columns: ResponsiveCount;
+    /**
+     * Whether the items take less room: tighter cards, or a table's tighter cells.
+     */
+    compact?: boolean;
+    /**
+     * How many items a form without a value starts with, when more than `min_items`.
+     */
+    defaultItems?: number;
+    /**
+     * Whether the user may delete items.
+     */
+    deletable?: boolean;
+    /**
+     * The actions on each item beside its own buttons, which the browser runs on the item's values.
+     */
+    extraItemActions?: FormAction[];
+    /**
+     * The columns that the cards of the items are laid out in, one under another when unset.
+     */
+    grid?: ResponsiveCount;
+    /**
+     * The field of each item whose value labels the item.
+     */
+    itemLabel?: string;
+    /**
+     * Whether each item's heading starts with its position in the list.
+     */
+    itemNumbers?: boolean;
+    /**
+     * The most items the list takes, past which it can't add one.
+     */
+    maxItems?: number;
+    /**
+     * The fewest items the list takes, which a form without a value starts with.
+     */
+    minItems?: number;
+    /**
+     * Whether the user may move items, by dragging them or with the keyboard.
+     */
+    reorderable?: boolean;
+    /**
+     * Whether each item also has buttons that move it up and down.
+     */
+    reorderableWithButtons?: boolean;
+    /**
+     * Whether deleting an item asks the user to confirm first.
+     */
+    requiresDeleteConfirmation?: boolean;
+    /**
+     * Whether each item shows its one field alone, without a card or a heading.
+     */
+    simple?: boolean;
+    /**
+     * The columns of the table whose rows are the items, each heading the cell of the component
+     * of `children` in the same place. Empty for cards.
+     */
+    table?: RepeaterColumn[];
+    /**
+     * Whether a long heading of an item is cut to one line, as it is unless the repeater says not.
+     */
+    truncateItemLabel?: boolean;
+};
+/**
+ * A range of dates, or of dates and times, that one calendar picks from its start to its end: one
+ * control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
+ * of which writes its own column as a picker does. Its fields carry its conditions too, so that a
+ * range it hides submits neither of them.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateRangePicker".
+ */
+export type DateRangePicker = Visibility & {
+    /**
+     * The picker of the start, then the picker of the end.
+     */
+    children: Component[];
+    /**
+     * Where the range sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the range spans.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the range starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * Text shown under the inputs.
+     */
+    helperText?: string;
+    /**
+     * The label of the range, which names its group of inputs.
+     */
+    label: string;
+};
+/**
+ * A slider over a number, or with `range`, over a pair of numbers from a low end to a high end,
+ * whose thumbs move from `minValue` to `maxValue` by `step`. The wire carries the number, or the pair
+ * as a JSON array.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Slider".
+ */
+export type Slider = FieldBase & {
+    /**
+     * The highest value.
+     */
+    maxValue: number;
+    /**
+     * The lowest value.
+     */
+    minValue: number;
+    /**
+     * Whether the column takes `null`, which a slider never sends, so that an empty value shows the
+     * thumbs at the lowest value.
+     */
+    nullable?: boolean;
+    /**
+     * Whether the value is a pair, a low end and a high end, each with a thumb of its own.
+     */
+    range?: boolean;
+    /**
+     * The amount each move adds or takes away: the value is `minValue` plus a multiple of it.
+     */
+    step?: number;
+};
+/**
+ * An editor of code, which highlights its `language` and keeps the text as written. The wire carries
+ * the text, which the server parses into the column's JSON on a JSON column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CodeEditor".
+ */
+export type CodeEditor = FieldBase & {
+    /**
+     * The language that the editor highlights, or none for plain text.
+     */
+    language?: Language;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty editor.
+     */
+    nullable?: boolean;
+};
+/**
+ * Lays out its components in a row once its container is `from` wide, and under one another below it.
+ * In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
+ * share the room that is left, as a main column and a sidebar do.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Flex".
+ */
+export type Flex = Visibility & {
+    /**
+     * The components of the row, in order.
+     */
+    children: Component[];
+    /**
+     * Where the row sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the row spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the row starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The size of its container from which the components sit in a row. Without it, they always do.
+     */
+    from?: ContainerSize;
+};
+/**
+ * Fields fused into one control under one label, such as a postal code and a city: they sit side
+ * by side in one box on one row of its `columns`, each named by its own label for assistive
+ * technology alone, and their errors show under the box together. Where one row can't hold them,
+ * they stack as separate fields.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FusedGroup".
+ */
+export type FusedGroup = Visibility & {
+    /**
+     * The fused fields.
+     */
+    children: Component[];
+    /**
+     * Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the group spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the group starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The columns of the fields' row. A count travels in its container steps, as a grid's does, and
+     * the row keeps the widest of them at every size, since a fused control never steps down.
+     * Without them, each field takes a column of the row.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The label of the fused fields.
+     */
+    label: string;
+};
+/**
+ * A placeholder among a form's or an infolist's components for something that has nothing to show
+ * yet, with an icon, a heading and a description. It writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EmptyState".
+ */
+export type EmptyState = Visibility & {
+    /**
+     * Where the placeholder sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the placeholder spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the placeholder starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The text under the heading, such as what to do next.
+     */
+    description?: string;
+    /**
+     * What has nothing to show, as in "No sponsors yet".
+     */
+    heading: string;
+    /**
+     * The icon above the heading.
+     */
+    icon?: Icon;
+};
+/**
+ * A line of text among a form's components, which writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextPrime".
+ */
+export type TextPrime = Visibility & {
+    /**
+     * The text's color. It defaults to the muted text's.
+     */
+    color?: Color;
+    /**
+     * Where the text sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the text spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the text starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The words.
+     */
+    content: string;
+};
+/**
+ * An icon among a form's components, which writes nothing. With a `label`, assistive technology
+ * reads it and a tooltip shows it; without one, it is decorative.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconPrime".
+ */
+export type IconPrime = Visibility & {
+    /**
+     * The icon's color. It defaults to the muted text's.
+     */
+    color?: Color;
+    /**
+     * Where the icon sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the icon spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the icon starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The icon.
+     */
+    icon: Icon;
+    /**
+     * What the icon says, for assistive technology and in a tooltip.
+     */
+    label?: string;
+};
+/**
+ * An image among a form's components, which writes nothing: one with its text alternative, or a
+ * decorative one, which assistive technology skips.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ImagePrime".
+ */
+export type ImagePrime = Visibility & {
+    /**
+     * The image's text alternative. A decorative image has none.
+     */
+    alt?: string;
+    /**
+     * Where the image sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the image spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the image starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The image's height in CSS pixels. Without it, the image keeps its proportions.
+     */
+    imageHeight?: number;
+    /**
+     * The image's width in CSS pixels. Without it, the image fills its column.
+     */
+    imageWidth?: number;
+    /**
+     * The image's URL.
+     */
+    url: string;
+};
+/**
+ * A bulleted list of lines among a form's components, which writes nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "UnorderedList".
+ */
+export type UnorderedList = Visibility & {
+    /**
+     * Where the list sits in its parent's grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the list spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the list starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The lines, in order.
+     */
+    items: string[];
+};
+/**
+ * A choice of a record of a related model whose records nest, such as a category under its parent,
+ * shown as a tree. The field-options endpoint serves every option with the `parent` it sits under.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TreeSelect".
+ */
+export type TreeSelect = FieldBase & {
+    /**
+     * Whether every branch starts expanded, rather than only those above the chosen record.
+     */
+    expanded?: boolean;
+    /**
+     * Whether the column takes `null`, which the renderer sends when the choice is cleared.
+     */
+    nullable?: boolean;
+    /**
+     * The relationship whose related records are the tree's items.
+     */
+    relationship: Relationship;
+};
+/**
+ * An entry that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color, as a
+ * [`ColorColumn`](super::ColorColumn) does. A list shows a swatch per color.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColorEntry".
+ */
+export type ColorEntry = EntryBase & {
+    /**
+     * Whether a button copies the color to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+     */
+    wrap?: boolean;
+};
+/**
+ * An entry that shows its value as code, highlighted in its `language`, in the panel's monospace
+ * font. A JSON value that isn't text shows indented.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CodeEntry".
+ */
+export type CodeEntry = EntryBase & {
+    /**
+     * Whether a button copies the code to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * The language that the code is highlighted as, or none for plain text.
+     */
+    language?: Language;
+};
+/**
+ * A one-time code of digits, one box per digit, which takes a pasted or autofilled code whole: a
+ * sign-in code from an authenticator app or an email.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OneTimeCodeInput".
+ */
+export type OneTimeCodeInput = FieldBase & {
+    /**
+     * How many digits the code has, one box each.
+     */
+    length: number;
+    /**
+     * Whether the column takes `null`, which the renderer sends for an empty input.
+     */
+    nullable?: boolean;
+    /**
+     * Whether the form submits once every digit is in, as a sign-in challenge does.
+     */
+    submitOnCompletion?: boolean;
+};
+/**
+ * The place a column takes on a record's card, which shows the few values that tell records apart,
+ * so that a phone shows five to seven of them at once.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CardRole".
+ */
+export type CardRole = 'title' | 'description' | 'badge' | 'meta';
+/**
+ * The kind of a `ChartWidget`'s chart.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ChartType".
+ */
+export type ChartType = 'line' | 'bar' | 'area' | 'pie' | 'doughnut' | 'radar' | 'polarArea' | 'scatter' | 'bubble';
+/**
+ * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
+ * color that works in light and dark mode.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Color".
+ */
+export type Color = 'primary' | 'gray' | 'success' | 'warning' | 'danger' | 'info';
+/**
+ * How a color picker writes its color: as CSS text in one of these notations.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColorFormat".
+ */
+export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';
+/**
+ * A table column: a built-in, by its `component`, a host's column, or a plugin's column, the open branch.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Column".
+ */
+export type Column = BuiltinColumn | CustomColumn | OpenColumn;
+/**
+ * A table column whose cells a component of the host's asset module renders, as [`CustomField`]
+ * is a field.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomColumn".
+ */
+export type CustomColumn = ColumnBase & {
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Column`].
+     */
+    custom: 'column';
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+};
+/**
+ * A part of a table's columns layout, which lays each record out as a card of its columns rather
+ * than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColumnLayout".
+ */
+export type ColumnLayout =
+    | {
+          /**
+           * The column's name, as the table's `columns` hold it.
+           */
+          name: string;
+          type: 'column';
+      }
+    | {
+          /**
+           * The parts, in order.
+           */
+          components: ColumnLayout[];
+          /**
+           * The size of their container from which the parts sit side by side. Without one, they always do.
+           */
+          from?: ContainerSize;
+          type: 'split';
+      }
+    | {
+          /**
+           * How the parts align across the stack. It defaults to the start.
+           */
+          alignment?: Alignment;
+          /**
+           * The parts, in order.
+           */
+          components: ColumnLayout[];
+          type: 'stack';
+      }
+    | {
+          /**
+           * Whether a collapsible panel starts collapsed.
+           */
+          collapsed?: boolean;
+          /**
+           * Whether a button collapses and expands the panel.
+           */
+          collapsible?: boolean;
+          /**
+           * The parts, in order.
+           */
+          components: ColumnLayout[];
+          type: 'panel';
+      };
+/**
+ * Where a table's column manager opens.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColumnManagerLayout".
+ */
+export type ColumnManagerLayout = 'dropdown' | 'modal';
+/**
+ * How many grid columns a component spans: a number, or `"full"` for every column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColumnSpan".
+ */
+export type ColumnSpan = number | 'full';
+/**
+ * A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field or entry, or a plugin's component, the open branch.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Component".
+ */
+export type Component = BuiltinComponent | CustomField | CustomEntry | OpenComponent;
+/**
+ * A form field that a component of the host's asset module renders, by the name it registers,
+ * with the field's props and the host's own, typed by the field's `Props`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomField".
+ */
+export type CustomField = FieldBase & {
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Field`].
+     */
+    custom: 'field';
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+};
+/**
+ * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomEntry".
+ */
+export type CustomEntry = EntryBase & {
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Entry`].
+     */
+    custom: 'entry';
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+};
+/**
+ * One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
+ * component's container gives it, whatever the window's width: a section in a modal and the same
+ * section on a page each lay out by their own width.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ContainerSize".
+ */
+export type ContainerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl';
+/**
+ * How a line or an area joins its values.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Curve".
+ */
+export type Curve = 'linear' | 'smooth' | 'step';
+/**
+ * What a component that the host renders is: a field, an entry or a column. The renderer tells a
+ * host's field, which the form store holds a value of, from its entry, which shows the record's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Custom".
+ */
+export type Custom = 'field' | 'entry' | 'column';
+/**
+ * How a [`TextColumn`] shows a timestamp or a date.
+ *
+ * No variant is named `Date`, `DateTime` or `Time`: compiler errors would then spell the host's
+ * `civil::Date` and Halogen's `DateTime` bound by their full paths.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateFormat".
+ */
+export type DateFormat = 'date' | 'dateTime' | 'time' | 'since';
+/**
+ * How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
+ * of the browser's `Intl.DateTimeFormat` write it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateStyle".
+ */
+export type DateStyle = 'short' | 'medium' | 'long' | 'full';
+/**
+ * How a field's value follows another's, in the browser.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Derive".
+ */
+export type Derive =
+    | 'slug'
+    | 'copy'
+    | 'lowercase'
+    | 'uppercase'
+    | 'trim'
+    | {
+          template: string;
+      };
+/**
+ * Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
+ * center or end, as in `bottom-end`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DropdownPlacement".
+ */
+export type DropdownPlacement =
+    | 'top'
+    | 'top-start'
+    | 'top-end'
+    | 'bottom'
+    | 'bottom-start'
+    | 'bottom-end'
+    | 'left'
+    | 'left-start'
+    | 'left-end'
+    | 'right'
+    | 'right-start'
+    | 'right-end';
+/**
+ * A kind of file that an export writes.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ExportFormat".
+ */
+export type ExportFormat = 'csv' | 'xlsx';
+/**
+ * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
+ * `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
+ * server evaluates it again on the submitted values.
+ *
+ * The values are the ones the form submits, so a field that submits nothing, because it is hidden
+ * or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
+ * with the cases in `fixtures/expr-cases.json`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Expr".
+ */
+export type Expr =
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'isTrue';
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'eq';
+          /**
+           * The value it compares with.
+           */
+          value: unknown;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'isIn';
+          /**
+           * The values it compares with.
+           */
+          values: unknown[];
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'filled';
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'gt';
+          /**
+           * What it compares with.
+           */
+          than: Operand;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'gte';
+          /**
+           * What it compares with.
+           */
+          than: Operand;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'lt';
+          /**
+           * What it compares with.
+           */
+          than: Operand;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'lte';
+          /**
+           * What it compares with.
+           */
+          than: Operand;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'contains';
+          /**
+           * The text it looks for.
+           */
+          value: string;
+      }
+    | {
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'startsWith';
+          /**
+           * The text it starts with.
+           */
+          value: string;
+      }
+    | {
+          /**
+           * The number of items that the list must exceed.
+           */
+          count: number;
+          /**
+           * The name of the field whose value it reads.
+           */
+          field: string;
+          op: 'countGt';
+      }
+    | {
+          /**
+           * The conditions.
+           */
+          exprs: Expr[];
+          op: 'and';
+      }
+    | {
+          /**
+           * The conditions.
+           */
+          exprs: Expr[];
+          op: 'or';
+      }
+    | {
+          /**
+           * The condition.
+           */
+          expr: Expr;
+          op: 'not';
+      };
+/**
+ * What a field shows in one of its slots: after its label, or under its input.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FieldSlot".
+ */
+export type FieldSlot =
+    | {
+          /**
+           * The color of the text and its icon.
+           */
+          color?: Color;
+          /**
+           * HTML in place of `text`, which the server rendered from Markdown and sanitized.
+           */
+          html?: string;
+          /**
+           * The icon before the text.
+           */
+          icon?: Icon;
+          /**
+           * The text.
+           */
+          text?: string;
+          type: 'text';
+      }
+    | {
+          type: 'characterCount';
+      };
+/**
+ * A part of a table's filters form, which lays out the filters it names.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FiltersFormComponent".
+ */
+export type FiltersFormComponent =
+    | (FiltersFormGrid & {
+          kind: 'grid';
+      })
+    | (FiltersFormSection & {
+          kind: 'section';
+      });
+/**
+ * Where a table shows its filters, under Filament's names. Where the table's container is too
+ * narrow for a layout beside or above the records, the layout becomes the Filters button, while the
+ * active filters' chips stay above the list.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FiltersLayout".
+ */
+export type FiltersLayout =
+    | 'dropdown'
+    | 'modal'
+    | 'aboveContent'
+    | 'aboveContentCollapsible'
+    | 'belowContent'
+    | 'beforeContent'
+    | 'afterContent'
+    | 'beforeContentCollapsible'
+    | 'afterContentCollapsible';
+/**
+ * The font of a [`TextColumn`]'s text, one of the panel's three.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FontFamily".
+ */
+export type FontFamily = 'sans' | 'serif' | 'mono';
+/**
+ * The weight of a [`TextColumn`]'s text.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FontWeight".
+ */
+export type FontWeight =
+    'thin' | 'extralight' | 'light' | 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black';
+/**
+ * An action that a form shows beside a field or among its components. Without a `transform`, it runs
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
+ * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormAction".
+ */
+export type FormAction = Action & {
+    /**
+     * What the action does in the browser alone.
+     */
+    transform?: FormTransform;
+};
+/**
+ * What a form action that ran on the server answers: what it changed in the form, which the form
+ * merges as a live field's patch, and the toast it shows and the page it leads to, if any.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormActionResult".
+ */
+export type FormActionResult = FormStatePatch & {
+    /**
+     * The toast to show.
+     */
+    notification?: Notification;
+    /**
+     * The page to go to, which the form leaves as an unsaved form is left.
+     */
+    redirect?: string;
+};
+/**
+ * What an action that runs in the browser alone does with the form's state.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormTransform".
+ */
+export type FormTransform =
+    | {
+          /**
+           * The field whose value the action sets.
+           */
+          field: string;
+          /**
+           * The field whose value the action reads.
+           */
+          from: string;
+          type: 'set';
+          /**
+           * How the value of `from` becomes the field's.
+           */
+          using: Derive;
+      }
+    | {
+          /**
+           * The field whose value the action copies.
+           */
+          field: string;
+          type: 'copy';
+      };
+/**
+ * The order in which a choice's options fill its columns.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "GridDirection".
+ */
+export type GridDirection = 'row' | 'column';
+/**
+ * Where an icon sits beside its label.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconPosition".
+ */
+export type IconPosition = 'before' | 'after';
+/**
+ * The size of an [`IconColumn`]'s icons.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconSize".
+ */
+export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+/**
+ * A text input's `inputMode`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "InputMode".
+ */
+export type InputMode = 'decimal' | 'numeric' | 'tel' | 'url';
+/**
+ * The span of time that each value of a chart over time counts, from the start of the bucket that
+ * its label names.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Interval".
+ */
+export type Interval = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
+/**
+ * A language that a code editor highlights and checks.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Language".
+ */
+export type Language = 'json';
+/**
+ * A button of a Markdown editor's toolbar, named as Filament's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MarkdownEditorTool".
+ */
+export type MarkdownEditorTool =
+    | 'bold'
+    | 'italic'
+    | 'strike'
+    | 'link'
+    | 'heading'
+    | 'blockquote'
+    | 'codeBlock'
+    | 'bulletList'
+    | 'orderedList'
+    | 'table'
+    | 'attachFiles'
+    | 'undo'
+    | 'redo';
+/**
+ * The mask that a text input shows its value through. The value that the form holds and sends is
+ * the unmasked one, which the server validates.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Mask".
+ */
+export type Mask =
+    | {
+          pattern: string;
+      }
+    | {
+          money: {
+              /**
+               * The character before the decimals, such as `.`.
+               */
+              decimal: string;
+              /**
+               * How many digits may follow the decimal character. A whole sum has none.
+               */
+              precision: number;
+              /**
+               * The character between groups of three digits, such as `,`.
+               */
+              thousands: string;
+          };
+      };
+/**
+ * How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "NotificationDuration".
+ */
+export type NotificationDuration = number | 'persistent';
+/**
+ * What an [`Expr`] compares a field's value with: a value, `{ "value": 3 }`, or the value of another
+ * field, `{ "field": "capacity" }`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Operand".
+ */
+export type Operand =
+    | {
+          value: unknown;
+      }
+    | {
+          field: string;
+      };
+/**
+ * The page a form is shown on, for props such as `hiddenOn`. The View page shows it read-only.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Operation".
+ */
+export type Operation = 'create' | 'edit' | 'view';
+/**
+ * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
+ * field's records, or the records that a select in a list's items chose across the items.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabel".
+ */
+export type OptionLabel = string | SelectOption[];
+/**
+ * The fields whose values the options of a [`Select`] depend on: one field, sent to the
+ * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
+ * order.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionsFrom".
+ */
+export type OptionsFrom = string | string[];
+/**
+ * A page of the panel that every renderer provides, which serializes as its Inertia component's
+ * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
+ * A host's custom page keeps the name it registers, which is none of these.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PageComponent".
+ */
+export type PageComponent =
+    | 'Halogen/Auth/Login'
+    | 'Halogen/Auth/RequestPasswordReset'
+    | 'Halogen/Auth/ResetPassword'
+    | 'Halogen/Auth/Register'
+    | 'Halogen/Auth/EmailVerificationPrompt'
+    | 'Halogen/Auth/MultiFactorChallenge'
+    | 'Halogen/Auth/SetUpRequiredMultiFactorAuthentication'
+    | 'Halogen/Auth/ConfirmPassword'
+    | 'Halogen/Dashboard'
+    | 'Halogen/Error'
+    | 'Halogen/Pages/Show'
+    | 'Halogen/Resources/Index'
+    | 'Halogen/Resources/Create'
+    | 'Halogen/Resources/Edit'
+    | 'Halogen/Resources/View'
+    | 'Halogen/Resources/Related'
+    | 'Halogen/Activity/Index'
+    | 'Halogen/OAuth/Authorize';
+/**
+ * How a file upload lays out its files.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PanelLayout".
+ */
+export type PanelLayout = 'list' | 'grid';
+/**
+ * What kind of value a query builder's constraint compares.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryConstraintKind".
+ */
+export type QueryConstraintKind = 'text' | 'number' | 'date' | 'boolean' | 'select' | 'relationship';
+/**
+ * An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
+ * which keeps the records that the operator doesn't.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryOperator".
+ */
+export type QueryOperator =
+    | 'contains'
+    | 'starts_with'
+    | 'ends_with'
+    | 'equals'
+    | 'is_min'
+    | 'is_max'
+    | 'is_after'
+    | 'is_before'
+    | 'is_date'
+    | 'is_month'
+    | 'is_year'
+    | 'is_true'
+    | 'is'
+    | 'is_filled';
+/**
+ * Where a table's row actions show. They stay in view as the other columns scroll sideways.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RecordActionsPosition".
+ */
+export type RecordActionsPosition = 'afterColumns' | 'beforeColumns' | 'beforeCells';
+/**
+ * What a click on a table's row does. A table whose rows do nothing is `without_record_url`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RecordClick".
+ */
+export type RecordClick = 'page' | 'select' | 'expand' | 'preview';
+/**
+ * A button of a rich editor's toolbar, named as Filament's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditorTool".
+ */
+export type RichEditorTool =
+    | 'bold'
+    | 'italic'
+    | 'underline'
+    | 'strike'
+    | 'subscript'
+    | 'superscript'
+    | 'code'
+    | 'link'
+    | 'highlight'
+    | 'textColor'
+    | 'small'
+    | 'paragraph'
+    | 'lead'
+    | 'h1'
+    | 'h2'
+    | 'h3'
+    | 'h4'
+    | 'h5'
+    | 'h6'
+    | 'alignStart'
+    | 'alignCenter'
+    | 'alignEnd'
+    | 'alignJustify'
+    | 'blockquote'
+    | 'codeBlock'
+    | 'bulletList'
+    | 'orderedList'
+    | 'horizontalRule'
+    | 'details'
+    | 'table'
+    | 'tableAddColumnBefore'
+    | 'tableAddColumnAfter'
+    | 'tableDeleteColumn'
+    | 'tableAddRowBefore'
+    | 'tableAddRowAfter'
+    | 'tableDeleteRow'
+    | 'tableMergeCells'
+    | 'tableSplitCell'
+    | 'tableToggleHeaderRow'
+    | 'tableToggleHeaderCell'
+    | 'tableDelete'
+    | 'grid'
+    | 'gridAddColumnBefore'
+    | 'gridAddColumnAfter'
+    | 'gridDeleteColumn'
+    | 'gridDelete'
+    | 'attachFiles'
+    | 'customBlocks'
+    | 'mergeTags'
+    | 'clearFormatting'
+    | 'undo'
+    | 'redo';
+/**
+ * A button of the toolbar, or a dropdown of buttons.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditorToolbarItem".
+ */
+export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
+/**
+ * How a table's search matches the searchable columns (D41).
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SearchMode".
+ */
+export type SearchMode = 'contains' | 'trigram' | 'fullText' | 'engine';
+/**
+ * A built-in action in a form section's footer.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SectionAction".
+ */
+export type SectionAction = 'saveSection';
+/**
+ * An action in a form section's footer: the built-in that saves the section alone, written as its
+ * name, or a form action.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SectionFooterAction".
+ */
+export type SectionFooterAction = SectionAction | FormAction;
+/**
+ * The side that the list of a [`Select`] opens on.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SelectPosition".
+ */
+export type SelectPosition = 'top' | 'bottom';
+/**
+ * The side of the page that a slide-over enters from: its start, the left in a left-to-right
+ * language, or its end.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SlideOverPosition".
+ */
+export type SlideOverPosition = 'start' | 'end';
+/**
+ * A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SplitKey".
+ */
+export type SplitKey = 'Tab' | ' ' | ',' | ';';
+/**
+ * How a [`Notification`] is shown: its color and icon.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Status".
+ */
+export type Status = 'success' | 'warning' | 'danger' | 'info';
+/**
+ * A text input's `type`, when it isn't `text`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextInputType".
+ */
+export type TextInputType = 'email' | 'number' | 'password';
+/**
+ * The size of a [`TextColumn`]'s text.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextSize".
+ */
+export type TextSize = 'xs' | 'sm' | 'md' | 'lg';
+/**
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Version".
+ */
+export type Version = 1;
+/**
+ * Where a cell's content sits within the height of its row.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "VerticalAlignment".
+ */
+export type VerticalAlignment = 'start' | 'center' | 'end';
+/**
+ * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as
+ * Filament's `Width` names them.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Width".
+ */
+export type Width = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl' | 'full';
+
+/**
+ * The schema that a page carries: forms, infolists, tables, columns, filters, actions, widgets and the resource, the component union with its built-ins and its open branch, and the expressions that the browser and the server both evaluate.
+ */
+export interface HalogenContractV1Schema {
+    [k: string]: unknown;
+}
+/**
+ * An action a user can run, on a record, on the selected records or on a page. `name` is its wire
+ * ID, which the server derives from the action's type, such as `publish-selected` for
+ * `PublishSelected`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Action".
+ */
+export interface Action {
+    /**
+     * The badge on the trigger's corner, such as a count.
+     */
+    badge?: NavigationBadge;
+    /**
+     * The trigger's color.
+     */
+    color?: Color;
+    /**
+     * Whether a bulk action clears the selection once it has run.
+     */
+    deselectRecordsAfterCompletion?: boolean;
+    /**
+     * The actions beside the modal's submit button, each of which opens its own modal over this one,
+     * starting from this modal's validated input, and runs instead of it.
+     */
+    extraFooterActions?: Action[];
+    /**
+     * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+     * input it starts from, its heading and description, or its content's entries.
+     */
+    hasRecordModal?: boolean;
+    /**
+     * The trigger's icon.
+     */
+    icon?: Icon;
+    /**
+     * Where the trigger's icon sits beside its label, which defaults to before it.
+     */
+    iconPosition?: IconPosition;
+    /**
+     * Whether the action shows its page, such as the record's View page, in a modal over the current
+     * page instead of going to it.
+     */
+    inModal?: boolean;
+    /**
+     * Whether the action runs on no record, as a resource's list or create page runs it: at
+     * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+     */
+    isResourceAction?: boolean;
+    /**
+     * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
+     * takes them: `mod+s`, or `p mod+shift+p`.
+     */
+    keyBindings?: string;
+    /**
+     * The trigger's text, and the modal's heading unless `modalHeading` sets another.
+     */
+    label: string;
+    /**
+     * The size of its container from which the trigger shows its label: below it, it is an icon
+     * button.
+     */
+    labeledFrom?: ContainerSize;
+    /**
+     * How the modal aligns its heading, description and content: at the start, or for a modal of
+     * `sm` width or less, in its center.
+     */
+    modalAlignment?: Alignment;
+    /**
+     * The entries that the modal shows of the record, above its fields, with their states in the
+     * record's [`ActionModal`].
+     */
+    modalContent?: Infolist;
+    /**
+     * The text under the heading, which has none unless set.
+     */
+    modalDescription?: string;
+    /**
+     * The modal's heading, which defaults to the action's label, followed by the record's title for a
+     * record action, as `Publish “Hello”`.
+     */
+    modalHeading?: string;
+    /**
+     * The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+     * none unless set.
+     */
+    modalIcon?: Icon;
+    /**
+     * The color of the icon beside the heading, which defaults to the action's own.
+     */
+    modalIconColor?: Color;
+    /**
+     * The label of the button that runs the action, which defaults to the action's label.
+     */
+    modalSubmitActionLabel?: string;
+    /**
+     * How wide the modal is at most, set on every action that opens one: unless the action sets
+     * another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
+     * footer actions (see [`Action::default_modal_width`]).
+     */
+    modalWidth?: Width;
+    /**
+     * The action's wire ID.
+     */
+    name: string;
+    /**
+     * Whether a button shows its color as an outline on the card, rather than filled.
+     */
+    outlined?: boolean;
+    /**
+     * Whether the action runs on the queue rather than during the request: its run answers at once,
+     * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+     */
+    queued?: boolean;
+    /**
+     * Whether the action asks the user to confirm before it runs.
+     */
+    requiresConfirmation: boolean;
+    /**
+     * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+     * timeout: a run without it leads to the confirm page first.
+     */
+    requiresPasswordConfirmation?: boolean;
+    /**
+     * Whether a run carries the version of the record as the page or the row showed it, which the
+     * server compares with the record's current one before the action runs: a record action's in
+     * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+     */
+    requiresVersion?: boolean;
+    /**
+     * The endpoint that a notification's action posts to, which runs a record action there under its
+     * authorization and rate limit, instead of opening a URL.
+     */
+    runUrl?: string;
+    /**
+     * The components of the modal that collects the action's input before it runs.
+     */
+    schema?: Component[];
+    /**
+     * The field of a record action's input that receives the route keys of the table's selected
+     * records when the action runs on a row, as "Copy category to selected" reads them.
+     */
+    selectedRecordsField?: string;
+    /**
+     * Whether a notification's action closes the toast once the user picks it.
+     */
+    shouldClose?: boolean;
+    /**
+     * Whether a notification's action marks the notification as read before it opens its URL.
+     */
+    shouldMarkAsRead?: boolean;
+    /**
+     * Whether a notification's action marks the notification as unread.
+     */
+    shouldMarkAsUnread?: boolean;
+    /**
+     * Whether the action's URL opens in a new tab.
+     */
+    shouldOpenUrlInNewTab?: boolean;
+    /**
+     * The trigger's size, which defaults to `sm`.
+     */
+    size?: ActionSize;
+    /**
+     * Whether the modal slides over from the side of the page, rather than opening in its middle.
+     */
+    slideOver?: boolean;
+    /**
+     * The side of the page that a slide-over enters from, which defaults to its end.
+     */
+    slideOverPosition?: SlideOverPosition;
+    /**
+     * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+     */
+    stickyModalFooter?: boolean;
+    /**
+     * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+     */
+    stickyModalHeader?: boolean;
+    /**
+     * The trigger's tooltip. An icon button shows its label there unless this sets another.
+     */
+    tooltip?: string;
+    /**
+     * The page the action opens instead of running on the server.
+     */
+    url?: string;
+    /**
+     * How the trigger shows, when not as its place shows actions: a link in a table's rows, a
+     * button in a page's header, an item in a group's menu.
+     */
+    view?: ActionView;
+    /**
+     * Whether a click outside the modal leaves it open, rather than closing it.
+     */
+    withoutClosingByClickingAway?: boolean;
+}
+/**
+ * A short text, such as a count, beside a navigation item's label or on the corner of an action's
+ * trigger. The navigation's badges load after the page, as the optional prop `navigationBadges`,
+ * keyed by the items' URLs.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "NavigationBadge".
+ */
+export interface NavigationBadge {
+    /**
+     * The badge's color, `primary` when it has none.
+     */
+    color?: Color;
+    /**
+     * The badge's text.
+     */
+    label: string;
+    /**
+     * What the badge counts, which a tooltip shows and assistive technology reads with the item.
+     */
+    tooltip?: string;
+}
+/**
+ * What the View page shows of a record: entries, and layouts that hold them.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Infolist".
+ */
+export interface Infolist {
+    /**
+     * The columns that the infolist lays its components out in. Each spans all of them unless it
+     * sets its `columnSpan`.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The infolist's entries and layouts, in order.
+     */
+    components: Component[];
+}
+/**
+ * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
+ * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
+ * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ResponsiveCount".
+ */
+export interface ResponsiveCount {
+    /**
+     * The value from `2xl` (42rem) up.
+     */
+    '2xl'?: number;
+    /**
+     * The value from `3xl` (48rem) up.
+     */
+    '3xl'?: number;
+    /**
+     * The value from `4xl` (56rem) up.
+     */
+    '4xl'?: number;
+    /**
+     * The value from `5xl` (64rem) up.
+     */
+    '5xl'?: number;
+    /**
+     * The value from `6xl` (72rem) up.
+     */
+    '6xl'?: number;
+    /**
+     * The value from `7xl` (80rem) up.
+     */
+    '7xl'?: number;
+    /**
+     * The value below the first size that sets one, and at every size when none does.
+     */
+    default?: number;
+    /**
+     * The value from `lg` (32rem) up.
+     */
+    lg?: number;
+    /**
+     * The value from `md` (28rem) up.
+     */
+    md?: number;
+    /**
+     * The value from `sm` (24rem) up.
+     */
+    sm?: number;
+    /**
+     * The value from `xl` (36rem) up.
+     */
+    xl?: number;
+    /**
+     * The value from `xs` (20rem) up.
+     */
+    xs?: number;
+}
+/**
+ * The props every built-in field has.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FieldBase".
+ */
+export interface FieldBase {
+    /**
+     * What the label's row shows after the label, before the hint.
+     */
+    afterLabel?: FieldSlot[];
+    /**
+     * Whether the page focuses the field when it opens.
+     */
+    autofocus?: boolean;
+    /**
+     * What shows under the input, after the helper text.
+     */
+    belowContent?: FieldSlot[];
+    /**
+     * Where the component sits in its grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its grid's columns the component spans, which defaults to what its grid sets.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its grid that the component starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The value the create page starts with.
+     */
+    default?: unknown;
+    /**
+     * Whether the field keeps its value while a condition hides it: the form submits it, and the
+     * server validates and writes it, as it does a shown field's.
+     */
+    dehydratedWhenHidden?: boolean;
+    /**
+     * Fills the field from another field's value as the user types it, until the user edits this one.
+     */
+    deriveFrom?: DeriveFrom;
+    /**
+     * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+     * neither validates nor writes it.
+     */
+    disabled?: boolean;
+    /**
+     * The pages that show the field disabled, when not all of them do.
+     */
+    disabledOn?: Operation[];
+    /**
+     * Disables the field while the condition holds. A disabled field submits nothing.
+     */
+    disabledWhen?: Expr;
+    /**
+     * Text shown under the input.
+     */
+    helperText?: string;
+    /**
+     * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+     * and sanitized.
+     */
+    helperTextHtml?: string;
+    /**
+     * Whether the label is only read out to screen readers.
+     */
+    hiddenLabel?: boolean;
+    /**
+     * The pages that leave the field out.
+     */
+    hiddenOn?: Operation[];
+    /**
+     * Hides the field while the condition holds.
+     */
+    hiddenWhen?: Expr;
+    /**
+     * A short note beside the label.
+     */
+    hint?: string;
+    /**
+     * The actions beside the hint, at the end of the label's row.
+     */
+    hintActions?: FormAction[];
+    /**
+     * The color of the hint and its icon.
+     */
+    hintColor?: Color;
+    /**
+     * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+     * sanitized.
+     */
+    hintHtml?: string;
+    /**
+     * The icon beside the hint.
+     */
+    hintIcon?: Icon;
+    /**
+     * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+     */
+    hintIconTooltip?: string;
+    /**
+     * Whether the label sits beside the input rather than above it, from the `sm` container size up.
+     */
+    inlineLabel?: boolean;
+    /**
+     * The label of the input.
+     */
+    label: string;
+    /**
+     * Sends the form's state to the server when the field changes, whose `after_state_updated`
+     * answers with what it changed in the form.
+     */
+    live?: LiveField;
+    /**
+     * Whether the server validates the field once the user leaves it after changing it, through a
+     * Precognition request that names it alone, so its error shows before the form is submitted.
+     */
+    liveValidation?: boolean;
+    /**
+     * The column the field writes, which is also the input's key.
+     */
+    name: string;
+    /**
+     * Text shown in the empty input.
+     */
+    placeholder?: string;
+    /**
+     * The actions before the input, inside its box.
+     */
+    prefixActions?: FormAction[];
+    /**
+     * Whether the field shows its value without letting the user change it. Like a disabled field,
+     * it submits nothing.
+     */
+    readOnly?: boolean;
+    /**
+     * Whether both the create and the edit page require a value.
+     */
+    required: boolean;
+    /**
+     * The one page that requires a value, when only one does, such as a password required on create.
+     */
+    requiredOn?: Operation[];
+    /**
+     * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+     */
+    requiredWhen?: Expr;
+    /**
+     * The actions after the input, inside its box.
+     */
+    suffixActions?: FormAction[];
+    /**
+     * Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
+     * about it, such as by the focus that a user shows on it.
+     */
+    visibleTo?: boolean;
+    /**
+     * Shows the field only while the condition holds.
+     */
+    visibleWhen?: Expr;
+    /**
+     * Whether the label leaves out the mark that a required field shows.
+     */
+    withoutRequiredMark?: boolean;
+}
+/**
+ * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
+ * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
+ * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ResponsiveOrder".
+ */
+export interface ResponsiveOrder {
+    /**
+     * The value from `2xl` (42rem) up.
+     */
+    '2xl'?: number;
+    /**
+     * The value from `3xl` (48rem) up.
+     */
+    '3xl'?: number;
+    /**
+     * The value from `4xl` (56rem) up.
+     */
+    '4xl'?: number;
+    /**
+     * The value from `5xl` (64rem) up.
+     */
+    '5xl'?: number;
+    /**
+     * The value from `6xl` (72rem) up.
+     */
+    '6xl'?: number;
+    /**
+     * The value from `7xl` (80rem) up.
+     */
+    '7xl'?: number;
+    /**
+     * The value below the first size that sets one, and at every size when none does.
+     */
+    default?: number;
+    /**
+     * The value from `lg` (32rem) up.
+     */
+    lg?: number;
+    /**
+     * The value from `md` (28rem) up.
+     */
+    md?: number;
+    /**
+     * The value from `sm` (24rem) up.
+     */
+    sm?: number;
+    /**
+     * The value from `xl` (36rem) up.
+     */
+    xl?: number;
+    /**
+     * The value from `xs` (20rem) up.
+     */
+    xs?: number;
+}
+/**
+ * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
+ * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
+ * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ResponsiveColumnSpan".
+ */
+export interface ResponsiveColumnSpan {
+    /**
+     * The value from `2xl` (42rem) up.
+     */
+    '2xl'?: ColumnSpan;
+    /**
+     * The value from `3xl` (48rem) up.
+     */
+    '3xl'?: ColumnSpan;
+    /**
+     * The value from `4xl` (56rem) up.
+     */
+    '4xl'?: ColumnSpan;
+    /**
+     * The value from `5xl` (64rem) up.
+     */
+    '5xl'?: ColumnSpan;
+    /**
+     * The value from `6xl` (72rem) up.
+     */
+    '6xl'?: ColumnSpan;
+    /**
+     * The value from `7xl` (80rem) up.
+     */
+    '7xl'?: ColumnSpan;
+    /**
+     * The value below the first size that sets one, and at every size when none does.
+     */
+    default?: ColumnSpan;
+    /**
+     * The value from `lg` (32rem) up.
+     */
+    lg?: ColumnSpan;
+    /**
+     * The value from `md` (28rem) up.
+     */
+    md?: ColumnSpan;
+    /**
+     * The value from `sm` (24rem) up.
+     */
+    sm?: ColumnSpan;
+    /**
+     * The value from `xl` (36rem) up.
+     */
+    xl?: ColumnSpan;
+    /**
+     * The value from `xs` (20rem) up.
+     */
+    xs?: ColumnSpan;
+}
+/**
+ * Where a field takes its value from while the user hasn't edited it: another field's value, as
+ * `using` turns it into this one's.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DeriveFrom".
+ */
+export interface DeriveFrom {
+    /**
+     * The field whose value this one follows.
+     */
+    field: string;
+    /**
+     * How the value of `field` becomes this field's.
+     */
+    using: Derive;
+}
+/**
+ * When a live field sends the form's state: as its value changes, unless it waits for the user to
+ * leave it or to stop typing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "LiveField".
+ */
+export interface LiveField {
+    /**
+     * How many milliseconds it waits after the last change.
+     */
+    debounce?: number;
+    /**
+     * Whether it waits for the user to leave the field.
+     */
+    onBlur?: boolean;
+}
+/**
+ * Options of a [`Select`] shown under a heading.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionGroup".
+ */
+export interface OptionGroup {
+    /**
+     * The group's heading in the list of options.
+     */
+    label: string;
+    /**
+     * The options in the group, in order.
+     */
+    options: SelectOption[];
+}
+/**
+ * One option of a [`Select`]. The value is the text the browser sends for it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SelectOption".
+ */
+export interface SelectOption {
+    /**
+     * A line under the label that says more of the option.
+     */
+    description?: string;
+    /**
+     * The icon before the label.
+     */
+    icon?: Icon;
+    /**
+     * The URL of the image before the label, such as a person's avatar.
+     */
+    image?: string;
+    /**
+     * The option's text.
+     */
+    label: string;
+    /**
+     * The value of the option that this one sits under in a tree, or none at the tree's root.
+     */
+    parent?: string;
+    /**
+     * The value that the field submits.
+     */
+    value: string;
+}
+/**
+ * The related model that a [`Select`] chooses a record of.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Relationship".
+ */
+export interface Relationship {
+    /**
+     * Whether the options leave out the record being edited, whose route key the renderer sends
+     * as `record`.
+     */
+    ignoreRecord?: boolean;
+    /**
+     * Whether the renderer loads the first options as the field mounts, rather than when it opens.
+     */
+    preload?: boolean;
+    /**
+     * The related model's column that labels each option.
+     */
+    titleAttribute: string;
+}
+/**
+ * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
+ * record carries the value under its `name`, and [`EntryStates`] its URL.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EntryBase".
+ */
+export interface EntryBase {
+    /**
+     * How the value aligns. It defaults to the start.
+     */
+    alignment?: Alignment;
+    /**
+     * Where the component sits in its grid's order: before the others below zero, after them above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its grid's columns the component spans, which defaults to what its grid sets.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its grid that the component starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * Text shown under the value.
+     */
+    helperText?: string;
+    /**
+     * Whether the label is only read out to screen readers.
+     */
+    hiddenLabel?: boolean;
+    /**
+     * The pages that leave the entry out.
+     */
+    hiddenOn?: Operation[];
+    /**
+     * Whether the label sits beside the value rather than above it.
+     */
+    inlineLabel?: boolean;
+    /**
+     * The label, above the value or beside it.
+     */
+    label: string;
+    /**
+     * The key of the entry's value in the record.
+     */
+    name: string;
+    /**
+     * Text shown when the entry has no value, as on the create page.
+     */
+    placeholder?: string;
+    /**
+     * Whether the entry's URL, when the record gives it one, opens in a new tab.
+     */
+    shouldOpenUrlInNewTab?: boolean;
+    /**
+     * The action whose button follows the value.
+     */
+    suffixAction?: EntryAction;
+    /**
+     * Text shown on hover or focus of the value.
+     */
+    tooltip?: string;
+}
+/**
+ * An action that an entry shows beside its value, with what it is on the record that the page shows.
+ * The View page receives its state; anywhere else, it has none, and the action doesn't show.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EntryAction".
+ */
+export interface EntryAction {
+    /**
+     * The action, as the user may see it.
+     */
+    action: Action;
+    /**
+     * What the action is on the record. None when the record hides it.
+     */
+    state?: RecordActionState;
+}
+/**
+ * What an action is on one record, which the page receives per record beside the schema. A record
+ * that hides an action has no state for it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RecordActionState".
+ */
+export interface RecordActionState {
+    /**
+     * The policy's denial, which the trigger shows as a danger toast instead of running the
+     * action, for an action that the user may not run on the record.
+     */
+    authorizationNotification?: string;
+    /**
+     * The badge on the trigger's corner on the record, in place of the action's.
+     */
+    badge?: NavigationBadge;
+    /**
+     * The trigger's color on the record, in place of the action's.
+     */
+    color?: Color;
+    /**
+     * Whether the record shows the action disabled.
+     */
+    disabled?: boolean;
+    /**
+     * The trigger's icon on the record, in place of the action's.
+     */
+    icon?: Icon;
+    /**
+     * The trigger's label on the record, in place of the action's.
+     */
+    label?: string;
+    /**
+     * The values that the record's row shows at once, by column name, as the action runs, until the
+     * server answers: what the action writes, for an optimistic action. A refused run puts the row
+     * back.
+     */
+    optimistic?: {
+        [k: string]: unknown;
+    };
+    /**
+     * Why the action is disabled, such as the policy's denial.
+     */
+    tooltip?: string;
+    /**
+     * The page that a URL action opens for the record.
+     */
+    url?: string;
+    /**
+     * The record's version as the page or the row shows it, which the run of an action that
+     * requires one sends back as `?version=`: an integer, or text.
+     */
+    version?: RecordVersion;
+}
+/**
+ * The color of the cells whose value is `value`, the column's value as the record carries it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueColor".
+ */
+export interface ValueColor {
+    /**
+     * The color of the cells with the value.
+     */
+    color: Color;
+    /**
+     * The value, as the record carries it.
+     */
+    value: unknown;
+}
+/**
+ * The text shown for the cells whose value is `value`, the column's value as the record carries it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueLabel".
+ */
+export interface ValueLabel {
+    /**
+     * The text shown for the value.
+     */
+    label: string;
+    /**
+     * The value, as the record carries it.
+     */
+    value: unknown;
+}
+/**
+ * How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "NumberFormat".
+ */
+export interface NumberFormat {
+    /**
+     * Whether the number shows in its short form, as in "1.2K" or "₫12M".
+     */
+    compact?: boolean;
+    /**
+     * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
+     */
+    currency?: string;
+    /**
+     * How many digits follow the decimal separator. It defaults to the locale's, or to the
+     * currency's for money.
+     */
+    decimalPlaces?: number;
+    /**
+     * What the value is divided by before it shows, as `100` for an amount stored in cents.
+     */
+    divideBy?: number;
+    /**
+     * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
+     */
+    locale?: string;
+}
+/**
+ * Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
+ * it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
+ * that a field it hides submits nothing. A layout whose every component hides hides too.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Visibility".
+ */
+export interface Visibility {
+    /**
+     * The pages that leave the layout out.
+     */
+    hiddenOn?: Operation[];
+    /**
+     * Hides the component while the condition holds.
+     */
+    hiddenWhen?: Expr;
+    /**
+     * Shows the component only while the condition holds.
+     */
+    visibleWhen?: Expr;
+}
+/**
+ * A shape, as its width over its height, such as 16:9.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "AspectRatio".
+ */
+export interface AspectRatio {
+    /**
+     * The height's share.
+     */
+    height: number;
+    /**
+     * The width's share.
+     */
+    width: number;
+}
+/**
+ * The bounds of an image's width and height, in pixels, each optional.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ImageDimensions".
+ */
+export interface ImageDimensions {
+    /**
+     * How tall the image is at most.
+     */
+    maxHeight?: number;
+    /**
+     * How wide the image is at most.
+     */
+    maxWidth?: number;
+    /**
+     * How tall the image is at least.
+     */
+    minHeight?: number;
+    /**
+     * How wide the image is at least.
+     */
+    minWidth?: number;
+}
+/**
+ * The icon of the cells whose value is `value`, the column's value as the record carries it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueIcon".
+ */
+export interface ValueIcon {
+    /**
+     * The icon shown for the value.
+     */
+    icon: Icon;
+    /**
+     * The value, as the record carries it.
+     */
+    value: unknown;
+}
+/**
+ * A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RepeatableEntryColumn".
+ */
+export interface RepeatableEntryColumn {
+    /**
+     * How the header and its cells align. It defaults to the start.
+     */
+    alignment?: Alignment;
+    /**
+     * Whether the header is only read out to screen readers.
+     */
+    hiddenHeaderLabel?: boolean;
+    /**
+     * The column's header.
+     */
+    label: string;
+    /**
+     * The column's width, as a CSS length such as `12rem`.
+     */
+    width?: string;
+    /**
+     * Whether a long header wraps onto more lines.
+     */
+    wrapHeader?: boolean;
+}
+/**
+ * A custom block that an editor declares. Its form, which the user fills as they insert or edit
+ * the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
+ * values answers its config and preview ([`RichEditorBlockPreview`]). A `POST` to
+ * `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
+ * preview without the form's rules.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditorBlock".
+ */
+export interface RichEditorBlock {
+    /**
+     * The icon beside its label in the custom blocks tool.
+     */
+    icon?: Icon;
+    /**
+     * What the content stores as the block's `data-id`.
+     */
+    id: string;
+    /**
+     * What the custom blocks tool and the block's frame call it.
+     */
+    label: string;
+}
+/**
+ * A merge tag, which the content stores by its name and the application replaces as it renders it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MergeTag".
+ */
+export interface MergeTag {
+    /**
+     * What the editor shows for it, written `{{ label }}`.
+     */
+    label: string;
+    /**
+     * The name that the content stores.
+     */
+    name: string;
+}
+/**
+ * A color of the text color tool, stored as the text's `data-color`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextColor".
+ */
+export interface TextColor {
+    /**
+     * The CSS color in light mode.
+     */
+    color: string;
+    /**
+     * The CSS color in dark mode.
+     */
+    darkColor: string;
+    /**
+     * What the tool names the color, or for one of the default colors, which the panel names in
+     * its own words, nothing.
+     */
+    label?: string;
+    /**
+     * The key that the content stores.
+     */
+    name: string;
+}
+/**
+ * A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
+ * its active tool, or `icon`, and opens its tools.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ToolbarButtonGroup".
+ */
+export interface ToolbarButtonGroup {
+    /**
+     * The trigger's icon, which stays as the active tool changes.
+     */
+    icon?: Icon;
+    /**
+     * What the trigger is named.
+     */
+    label: string;
+    /**
+     * Whether the dropdown lists its tools by their labels beside their icons.
+     */
+    textualButtons?: boolean;
+    /**
+     * The tools that the dropdown holds.
+     */
+    tools: RichEditorTool[];
+}
+/**
+ * A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RepeaterColumn".
+ */
+export interface RepeaterColumn {
+    /**
+     * How the header and its cells align.
+     */
+    alignment?: Alignment;
+    /**
+     * Whether the header is hidden from sight.
+     */
+    hiddenHeaderLabel?: boolean;
+    /**
+     * The header, which screen readers read out even when it is hidden.
+     */
+    label: string;
+    /**
+     * Whether the header carries the required mark.
+     */
+    required?: boolean;
+    /**
+     * The column's width, as a CSS length.
+     */
+    width?: string;
+    /**
+     * Whether a long header wraps onto more lines.
+     */
+    wrapHeader?: boolean;
+}
+/**
+ * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
+ * that their `data` fills, laid out in its `columns`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BuilderBlock".
+ */
+export interface BuilderBlock {
+    /**
+     * The fields and layouts of each block of this type.
+     */
+    children: Component[];
+    /**
+     * The columns that each block lays its children out in.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The heading of the picker's group that offers the block, none for the blocks that the picker
+     * offers first, under no heading.
+     */
+    group?: string;
+    /**
+     * The icon beside the block's name in the picker, and with `blockIcons`, on its items.
+     */
+    icon?: Icon;
+    /**
+     * The block's name in the menu that adds one, and on its items.
+     */
+    label: string;
+    /**
+     * The most blocks of this type the list takes, past which the picker no longer offers it.
+     */
+    maxItems?: number;
+    /**
+     * The block's type, which each item stores beside its data.
+     */
+    name: string;
+}
+/**
+ * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field or entry has.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OpenComponent".
+ */
+export interface OpenComponent {
+    /**
+     * The name that the plugin registers the component under.
+     */
+    component: string;
+    custom?: never;
+    [k: string]: unknown;
+}
+/**
+ * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
+ * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
+ * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
+ * buttons instead of a menu.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ActionGroup".
+ */
+export interface ActionGroup {
+    /**
+     * The badge on the trigger's corner, such as a count.
+     */
+    badge?: NavigationBadge;
+    /**
+     * Whether the actions show as one row of joined buttons, rather than in a menu.
+     */
+    buttonGroup?: boolean;
+    /**
+     * The trigger's color.
+     */
+    color?: Color;
+    /**
+     * Where the menu opens beside its trigger, which defaults to below it, up to its end.
+     */
+    dropdownPlacement?: DropdownPlacement;
+    /**
+     * How wide the menu is, which defaults to its longest label.
+     */
+    dropdownWidth?: Width;
+    /**
+     * The actions in the menu, and its sections, in order.
+     */
+    group: ActionItem[];
+    /**
+     * The trigger's icon, which defaults to an ellipsis on an icon button.
+     */
+    icon?: Icon;
+    /**
+     * Where the trigger's icon sits beside its label, which defaults to before it.
+     */
+    iconPosition?: IconPosition;
+    /**
+     * The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
+     */
+    label?: string;
+    /**
+     * The size of its container from which the trigger shows its label: below it, it is an icon
+     * button.
+     */
+    labeledFrom?: ContainerSize;
+    /**
+     * How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
+     * page leaves it.
+     */
+    maxHeight?: number;
+    /**
+     * Whether a button trigger shows its color as an outline on the card, rather than filled.
+     */
+    outlined?: boolean;
+    /**
+     * The trigger's size, which defaults to `sm`.
+     */
+    size?: ActionSize;
+    /**
+     * The trigger's tooltip.
+     */
+    tooltip?: string;
+    /**
+     * How the trigger shows, when not as an icon button, or for bulk actions a button.
+     */
+    view?: ActionView;
+}
+/**
+ * What an action's modal shows of one record, which the page loads as its `actionModal` prop when
+ * the modal opens, under the run's authorization.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ActionModal".
+ */
+export interface ActionModal {
+    /**
+     * The states of the entries of the action's `modalContent`.
+     */
+    content?: EntryStates;
+    /**
+     * The description, in place of the action's `modalDescription`.
+     */
+    description?: string;
+    /**
+     * The input that the modal's fields start from, by field, in place of their defaults.
+     */
+    fill?: {
+        [k: string]: unknown;
+    };
+    /**
+     * The heading, in place of the action's `modalHeading`.
+     */
+    heading?: string;
+    /**
+     * The labels of the related records that the fill's relationship selects choose, by field.
+     */
+    optionLabels?: {
+        [k: string]: unknown;
+    };
+}
+/**
+ * What a record's entries show: their values, and the URLs that those with one link to, by entry
+ * name. A lazy section of an infolist loads its entries' states as one prop.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EntryStates".
+ */
+export interface EntryStates {
+    /**
+     * The URLs that the entries link to, by entry name.
+     */
+    urls: {
+        [k: string]: string;
+    };
+    /**
+     * The entries' values, by entry name.
+     */
+    values: {
+        [k: string]: unknown;
+    };
+}
+/**
+ * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Breadcrumb".
+ */
+export interface Breadcrumb {
+    /**
+     * The page's name.
+     */
+    title: string;
+    /**
+     * The page's URL, or none for a page that the user may not open.
+     */
+    url?: string;
+}
+/**
+ * The props every built-in column has.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColumnBase".
+ */
+export interface ColumnBase {
+    /**
+     * How the header and the cells align their content. It defaults to the start.
+     */
+    alignment?: Alignment;
+    /**
+     * The place the column takes on the card that shows a record where the table's container is
+     * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+     * shows it.
+     */
+    card?: CardRole;
+    /**
+     * Whether the column takes the width that the others leave, in the table and in a split.
+     */
+    grow?: boolean;
+    /**
+     * Text shown on hover or focus of the header.
+     */
+    headerTooltip?: string;
+    /**
+     * The header's text.
+     */
+    label: string;
+    /**
+     * The column the cell shows, which is also the record's key.
+     */
+    name: string;
+    /**
+     * Whether the table's search looks in the column.
+     */
+    searchable: boolean;
+    /**
+     * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+     */
+    searchableIndividually?: boolean;
+    /**
+     * Whether the header sorts the table by the column.
+     */
+    sortable: boolean;
+    /**
+     * Whether the user can hide and show the column.
+     */
+    toggleable: boolean;
+    /**
+     * Whether a toggleable column starts hidden, until the user shows it.
+     */
+    toggledHiddenByDefault?: boolean;
+    /**
+     * Where the cells' content sits within the height of their rows. It defaults to the middle.
+     */
+    verticalAlignment?: VerticalAlignment;
+    /**
+     * The size of the table's container from which the column shows. Below it, the column is hidden.
+     */
+    visibleFrom?: ContainerSize;
+    /**
+     * The column's CSS width, as in `"1%"` or `"12rem"`.
+     */
+    width?: string;
+    /**
+     * Whether the header wraps onto more lines rather than widen the column.
+     */
+    wrapHeader?: boolean;
+}
+/**
+ * What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
+ * it under [`CELL_STATES`], and it wins over the column's own props.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CellState".
+ */
+export interface CellState {
+    /**
+     * The color of the cell's value.
+     */
+    color?: Color;
+    /**
+     * The text shown, smaller, below the value.
+     */
+    description?: string;
+    /**
+     * The icon of the cell's value.
+     */
+    icon?: Icon;
+    /**
+     * The text shown on hover or focus of the cell.
+     */
+    tooltip?: string;
+}
+/**
+ * The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble
+ * chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset, a
+ * slice per label.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Chart".
+ */
+export interface Chart {
+    /**
+     * Whether the viewer may collapse the chart's drawing.
+     */
+    collapsible?: boolean;
+    /**
+     * How a line or an area joins its values: with straight lines unless set.
+     */
+    curve?: Curve;
+    /**
+     * The series of values, each a line, a set of bars or a pie.
+     */
+    datasets: ChartDataset[];
+    /**
+     * What shows in the drawing's place when there are no values.
+     */
+    emptyState?: WidgetEmptyState;
+    /**
+     * The chart's filter, whose options the viewer picks from to reload the chart.
+     */
+    filter?: ChartFilter;
+    /**
+     * Whether the bars lie along the horizontal axis, with the labels down the side.
+     */
+    horizontal?: boolean;
+    /**
+     * When the labels are the starts of buckets of time, the span of each bucket. The labels are
+     * then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
+     * `2026-12-03T10:00:00Z`, which the renderer writes in the page's locale and time zone.
+     */
+    interval?: Interval;
+    /**
+     * The labels along the category axis, around a radar, or of a pie's slices.
+     */
+    labels: string[];
+    /**
+     * The BCP 47 locale that writes the buckets' dates and the values, as in `"vi-VN"`, rather
+     * than the page's formatting locale. The value axis's own `locale` comes first.
+     */
+    locale?: string;
+    /**
+     * The tallest the drawing grows, in pixels.
+     */
+    maxHeight?: number;
+    /**
+     * Whether the last label's bucket is still in progress, as today's is, which the renderer
+     * marks.
+     */
+    partial?: boolean;
+    /**
+     * Whether the datasets' values stack on each other rather than stand side by side.
+     */
+    stacked?: boolean;
+    /**
+     * How the chart draws its data.
+     */
+    type: ChartType;
+    /**
+     * How the value axis writes its numbers.
+     */
+    yAxis?: NumberFormat;
+}
+/**
+ * A series of a chart, with a value per label, or with points.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ChartDataset".
+ */
+export interface ChartDataset {
+    /**
+     * Its color, or the next of the theme's chart colors.
+     */
+    color?: Color;
+    /**
+     * The values, one for each label.
+     */
+    data?: number[];
+    /**
+     * The series' name, in the legend and the table of values.
+     */
+    label: string;
+    /**
+     * The points of a scatter or bubble chart.
+     */
+    points?: ChartPoint[];
+}
+/**
+ * A point of a scatter or bubble chart.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ChartPoint".
+ */
+export interface ChartPoint {
+    /**
+     * A bubble's size, relative to the other bubbles'.
+     */
+    r?: number;
+    /**
+     * Its value along the horizontal axis.
+     */
+    x: number;
+    /**
+     * Its value along the vertical axis.
+     */
+    y: number;
+}
+/**
+ * What a widget shows when it has nothing to show: a heading, with a description, an icon and a
+ * link to where its data comes from.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "WidgetEmptyState".
+ */
+export interface WidgetEmptyState {
+    /**
+     * The link under the description.
+     */
+    action?: WidgetLink;
+    /**
+     * The text under the heading, such as what to do next.
+     */
+    description?: string;
+    /**
+     * What has nothing to show, as in "No meetups held yet".
+     */
+    heading: string;
+    /**
+     * The icon above the heading.
+     */
+    icon?: Icon;
+}
+/**
+ * A link of a widget to a page of the panel.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "WidgetLink".
+ */
+export interface WidgetLink {
+    /**
+     * The link's text.
+     */
+    label: string;
+    /**
+     * Where it leads.
+     */
+    url: string;
+}
+/**
+ * A chart's filter: the option that the chart shows, and the options that the viewer picks from,
+ * which the query string carries as `{widget}[filter]=value`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ChartFilter".
+ */
+export interface ChartFilter {
+    /**
+     * The options, in order.
+     */
+    options: ChartFilterOption[];
+    /**
+     * The value of the option that the chart shows.
+     */
+    value: string;
+}
+/**
+ * An option of a chart's filter.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ChartFilterOption".
+ */
+export interface ChartFilterOption {
+    /**
+     * What the viewer reads.
+     */
+    label: string;
+    /**
+     * What the query string carries.
+     */
+    value: string;
+}
+/**
+ * A plugin's table column, which its renderer package registers under its `component`: the props that every column has, typed, and its own beside them, the extension point of the column union. Its name is none of the built-ins', and it has no `custom` key.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OpenColumn".
+ */
+export interface OpenColumn {
+    /**
+     * How the header and the cells align their content. It defaults to the start.
+     */
+    alignment?: Alignment;
+    /**
+     * The place the column takes on a record's card, or none to leave it off the card.
+     */
+    card?: CardRole;
+    /**
+     * The name that the plugin registers the column under.
+     */
+    component: string;
+    /**
+     * Whether the column takes the width that the others leave, in the table and in a split.
+     */
+    grow?: boolean;
+    /**
+     * Text shown on hover or focus of the header.
+     */
+    headerTooltip?: string;
+    /**
+     * The header's text.
+     */
+    label: string;
+    /**
+     * The column the cell shows, which is also the record's key.
+     */
+    name: string;
+    /**
+     * Whether the table's search looks in the column.
+     */
+    searchable: boolean;
+    /**
+     * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+     */
+    searchableIndividually?: boolean;
+    /**
+     * Whether the header sorts the table by the column.
+     */
+    sortable: boolean;
+    /**
+     * Whether the user can hide and show the column.
+     */
+    toggleable: boolean;
+    /**
+     * The props of every column that the table lays out, as [`ColumnBase`] describes them.
+     */
+    toggledHiddenByDefault?: boolean;
+    /**
+     * Where the cells' content sits within the height of their rows. It defaults to the middle.
+     */
+    verticalAlignment?: VerticalAlignment;
+    /**
+     * The size of the table's container from which the column shows. Below it, the column is hidden.
+     */
+    visibleFrom?: ContainerSize;
+    /**
+     * The column's CSS width, as in `"1%"` or `"12rem"`.
+     */
+    width?: string;
+    /**
+     * Whether the header wraps onto more lines rather than widen the column.
+     */
+    wrapHeader?: boolean;
+    custom?: never;
+    [k: string]: unknown;
+}
+/**
+ * A heading over some of a table's columns, which shows above their own headers.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ColumnGroup".
+ */
+export interface ColumnGroup {
+    /**
+     * How the heading aligns over its columns. It defaults to the center.
+     */
+    alignment?: Alignment;
+    /**
+     * The names of the columns under the heading, in order.
+     */
+    columns: string[];
+    /**
+     * The heading's text.
+     */
+    label: string;
+    /**
+     * Whether the heading wraps onto more lines rather than widen its columns.
+     */
+    wrapHeader?: boolean;
+}
+/**
+ * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
+ * query string carries as `filters[name]`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Dashboard".
+ */
+export interface Dashboard {
+    /**
+     * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The form of the dashboard's filters, when it has any.
+     */
+    filters?: Form;
+    /**
+     * Whether the filters open in a modal from the page's header, rather than above the widgets.
+     */
+    filtersInModal?: boolean;
+    /**
+     * The actions in the dashboard's header, which run on no record.
+     */
+    headerActions?: ActionItem[];
+    /**
+     * Whether the browser remembers the filters that the user applied last, which a visit without
+     * filters in its query string returns to.
+     */
+    persistFilters?: boolean;
+    /**
+     * The dashboard's heading and title.
+     */
+    title: string;
+    /**
+     * The dashboard's URL, the panel's own for its home dashboard, under which its filters' options
+     * load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
+     */
+    url: string;
+    /**
+     * The schema version, always [`VERSION`](crate::VERSION).
+     */
+    v: Version;
+    /**
+     * The widgets, in order.
+     */
+    widgets: Widget[];
+}
+/**
+ * The create and edit form of a resource.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Form".
+ */
+export interface Form {
+    /**
+     * The columns that the form lays its components out in. Each spans all of them unless it sets
+     * its `columnSpan`.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The form's fields, entries and layouts, in order.
+     */
+    components: Component[];
+    /**
+     * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+     * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+     * server refuses the save with a `409`.
+     */
+    locked?: boolean;
+    /**
+     * How wide the form is at most. Without it, the form fills the page's content width.
+     */
+    maxWidth?: Width;
+    /**
+     * Whether the form lists the headings of its sections that show above them, as links that
+     * jump to each one.
+     */
+    tableOfContents?: boolean;
+}
+/**
+ * A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
+ * page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
+ * widget is eager.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Widget".
+ */
+export interface Widget {
+    /**
+     * How many of the page's widget columns it spans, one unless set.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
+     * name that the host's asset module registers a custom widget under.
+     */
+    component: string;
+    /**
+     * The text under the heading.
+     */
+    description?: string;
+    /**
+     * Whether its data comes with the page rather than right after it.
+     */
+    eager?: boolean;
+    /**
+     * The widget's heading.
+     */
+    heading?: string;
+    /**
+     * The widget's key, which names its page prop `widget:{name}`.
+     */
+    name: string;
+    /**
+     * The height in pixels of the placeholder that holds the widget's place while its data loads,
+     * rather than the one its component takes.
+     */
+    placeholderHeight?: number;
+    /**
+     * How often its data reloads, in milliseconds.
+     */
+    pollingInterval?: number;
+    /**
+     * The size of the dashboard's grid from which the widget shows, so that a narrower one leaves it out.
+     */
+    visibleFrom?: ContainerSize;
+    /**
+     * Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+     * after the page.
+     */
+    whenVisible?: boolean;
+}
+/**
+ * A column a table is sorted by when its query asks for no sort, or the group it is grouped by
+ * when its query names none, and the direction.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DefaultSort".
+ */
+export interface DefaultSort {
+    /**
+     * The name of the column the table is sorted by, or of the group.
+     */
+    column: string;
+    /**
+     * Whether the sort runs from the highest value down.
+     */
+    descending: boolean;
+}
+/**
+ * A host's component in the place of a table's empty state, by the name that its asset module
+ * registers it under, as a render hook's component.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EmptyStateComponent".
+ */
+export interface EmptyStateComponent {
+    /**
+     * The name that the asset module registers the component under.
+     */
+    component: string;
+    /**
+     * What the component receives as `props`.
+     */
+    props: unknown;
+}
+/**
+ * A column that an export may write, which the dialog offers as a checkbox.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ExportColumn".
+ */
+export interface ExportColumn {
+    /**
+     * Whether the dialog starts with the column checked.
+     */
+    isSelected?: boolean;
+    /**
+     * The column's header in the file.
+     */
+    label: string;
+    /**
+     * The column's name, which the request's `columns` lists.
+     */
+    name: string;
+}
+/**
+ * An export of a list's records, whose dialog chooses its columns and its kind of file.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Exporter".
+ */
+export interface Exporter {
+    /**
+     * The columns that the file may have, in its order.
+     */
+    columns: ExportColumn[];
+    /**
+     * The kinds of file that the dialog offers, the first chosen until the user picks another.
+     */
+    formats: ExportFormat[];
+}
+/**
+ * What a live field's `after_state_updated` changed in how the page shows one field. A key that it
+ * left out keeps what the schema and the field's conditions show.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FieldPatch".
+ */
+export interface FieldPatch {
+    /**
+     * Whether the page shows the field disabled.
+     */
+    disabled?: boolean;
+    /**
+     * Whether the page hides the field.
+     */
+    hidden?: boolean;
+    /**
+     * The options that the select offers.
+     */
+    options?: SelectOption[];
+    /**
+     * Whether the page shows the field required.
+     */
+    required?: boolean;
+}
+/**
+ * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
+ * `TernaryFilter`, and the remaining keys are its props. The props beside the typed ones are the filter's own: an extension point.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Filter".
+ */
+export interface Filter {
+    /**
+     * The name of the renderer, such as `SelectFilter`.
+     */
+    component: string;
+    /**
+     * The filter's label.
+     */
+    label: string;
+    /**
+     * The filter's key in `filter[name]`.
+     */
+    name: string;
+    [k: string]: unknown;
+}
+/**
+ * A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
+ * for its value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FilterIndicator".
+ */
+export interface FilterIndicator {
+    /**
+     * The field of the filter's form that removing the chip clears.
+     */
+    field?: string;
+    /**
+     * What the chip says.
+     */
+    label: string;
+    /**
+     * Whether the chip offers to remove what it says: the field it names, or else the whole
+     * filter.
+     */
+    removable?: boolean;
+}
+/**
+ * A grid of a table's filters.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FiltersFormGrid".
+ */
+export interface FiltersFormGrid {
+    /**
+     * How many columns the filters take at each size of their container.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The names of the filters, in order.
+     */
+    filters: string[];
+}
+/**
+ * A section of a table's filters, under a heading.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FiltersFormSection".
+ */
+export interface FiltersFormSection {
+    /**
+     * Whether the heading folds the section away.
+     */
+    collapsible?: boolean;
+    /**
+     * How many columns the filters take at each size of their container, one without it.
+     */
+    columns?: ResponsiveCount;
+    /**
+     * The text under the heading.
+     */
+    description?: string;
+    /**
+     * The names of the filters, in order.
+     */
+    filters: string[];
+    /**
+     * The section's heading.
+     */
+    heading: string;
+}
+/**
+ * What a live field's `after_state_updated` changed in its form, which the form merges into what
+ * the user sees: the values it set, and what it changed in how the page shows each field.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormStatePatch".
+ */
+export interface FormStatePatch {
+    /**
+     * What changed in how the page shows each field, by field.
+     */
+    fields?: {
+        [k: string]: FieldPatch;
+    };
+    /**
+     * The values set, by field, as the fields submit them.
+     */
+    state?: {
+        [k: string]: unknown;
+    };
+}
+/**
+ * A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Notification".
+ */
+export interface Notification {
+    /**
+     * The links under the body, such as "View" for the record that the notification is about.
+     */
+    actions?: Action[];
+    /**
+     * The text under the heading.
+     */
+    body?: string;
+    /**
+     * The body as HTML, which the server rendered from Markdown and sanitized, instead of `body`.
+     */
+    bodyHtml?: string;
+    /**
+     * The color that tints the notification's background, which has none unless set.
+     */
+    color?: Color;
+    /**
+     * How long the toast shows, which defaults to the renderer's.
+     */
+    duration?: NotificationDuration;
+    /**
+     * The icon beside the title, instead of the status's.
+     */
+    icon?: Icon;
+    /**
+     * The icon's color, which defaults to the status's.
+     */
+    iconColor?: Color;
+    /**
+     * How the notification shows: its color and icon.
+     */
+    status: Status;
+    /**
+     * The notification's heading.
+     */
+    title: string;
+}
+/**
+ * A column that an import writes, which the dialog maps to a column of the file.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ImportColumn".
+ */
+export interface ImportColumn {
+    /**
+     * The value that the example CSV file shows for the column.
+     */
+    example?: string;
+    /**
+     * More headers that the dialog maps to the column, beside its label and name, ignoring case.
+     */
+    guesses?: string[];
+    /**
+     * Whether the import needs a column of the file for it.
+     */
+    isMappingRequired?: boolean;
+    /**
+     * The column's label, which the dialog matches the file's headers with.
+     */
+    label: string;
+    /**
+     * The record attribute that the column writes, the key of the request's `mapping`.
+     */
+    name: string;
+}
+/**
+ * An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
+ * columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+ * columns' labels and examples.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Importer".
+ */
+export interface Importer {
+    /**
+     * The columns that the import writes, in the dialog's order.
+     */
+    columns: ImportColumn[];
+    /**
+     * The rows above the header, such as a sheet's title, which the dialog skips as the import does
+     * before it reads the header's cells. Blank rows count for nothing.
+     */
+    headerOffset?: number;
+    /**
+     * The most rows that a file may hold.
+     */
+    maxRows: number;
+}
+/**
+ * How a page refreshes what it shows when records change: by default it offers a refresh, and
+ * with `auto` it refreshes at once.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Live".
+ */
+export interface Live {
+    /**
+     * Whether the page refreshes at once, rather than offering a refresh.
+     */
+    auto?: boolean;
+}
+/**
+ * The modal of a [`Select`]'s option form: the form of the related resource that creates a record
+ * to choose, or edits the chosen one, as the user may see it, which the field's option-form
+ * endpoint serves.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionForm".
+ */
+export interface OptionForm {
+    /**
+     * The URLs of the files that the edited record's file fields hold.
+     */
+    fileUrls: FileUrls;
+    /**
+     * The form.
+     */
+    form: Form;
+    /**
+     * The modal's heading, such as "Create tag".
+     */
+    heading: string;
+    /**
+     * The labels of the records that the edited record's relationship fields have chosen.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The record that the form edits, by field, without the fields that the user may not see, or
+     * none for a create.
+     */
+    record?: {} | null;
+    /**
+     * The route key of the record that the form edits, which its file fields upload for, or none
+     * for a create.
+     */
+    recordKey?: string;
+    /**
+     * The related resource's slug, which the form's file fields upload for.
+     */
+    resource: string;
+    /**
+     * The related resource's URL, under which the form's own relationship selects search.
+     */
+    resourceUrl: string;
+}
+/**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
+ * A page of the panel besides the resources', such as its settings: a form of fields, entries and
+ * layouts, which it submits when it has a submit handler, and the actions in its header.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Page".
+ */
+export interface Page {
+    /**
+     * The page's form, of fields, entries and layouts.
+     */
+    form: Form;
+    /**
+     * Whether the page submits its form. A page that doesn't shows its form read-only.
+     */
+    hasSubmit?: boolean;
+    /**
+     * The actions in the page's header, which run on no record.
+     */
+    headerActions?: ActionItem[];
+    /**
+     * How wide the page's content is at most, or the panel's `maxContentWidth`.
+     */
+    maxContentWidth?: Width;
+    /**
+     * The URL segment of the page, under the panel's path.
+     */
+    slug: string;
+    /**
+     * The line under the page's heading, when it has one.
+     */
+    subheading?: string;
+    /**
+     * Why the user may not submit the page's form, which shows above the form, read-only and without
+     * its submit button, when the page submits but its `authorize_submit` denies the user.
+     */
+    submitDenial?: string;
+    /**
+     * The label of the form's submit button, which says what submitting does: "Save changes" when
+     * the page sets none.
+     */
+    submitLabel?: string;
+    /**
+     * The page's heading and title.
+     */
+    title: string;
+    /**
+     * The schema version, always [`VERSION`].
+     */
+    v: Version;
+}
+/**
+ * What a page shows above its content in place of its defaults, each part that is set: the title
+ * of the browser's tab, the heading, which follows the title unless set, the line under the
+ * heading, and the page's own breadcrumb, the last.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PageHeading".
+ */
+export interface PageHeading {
+    /**
+     * The last breadcrumb, which names the page.
+     */
+    breadcrumb?: string;
+    /**
+     * The page's heading.
+     */
+    heading?: string;
+    /**
+     * The line under the heading.
+     */
+    subheading?: string;
+    /**
+     * The title of the browser's tab, and the heading unless the heading is set.
+     */
+    title?: string;
+}
+/**
+ * The props of a `QueryBuilder` filter, whose rules the query string carries as
+ * `filter[name][..]`: rules keyed by position, each either a constraint's rule,
+ * `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
+ * are rules of their own. An operator ending in `.inverse` keeps the records that the operator
+ * doesn't.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryBuilderProps".
+ */
+export interface QueryBuilderProps {
+    /**
+     * What the rules may constrain, in the order the builder offers them.
+     */
+    constraints: QueryConstraint[];
+    /**
+     * How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
+     * groups one deeper.
+     */
+    maxDepth: number;
+    /**
+     * The most rules that the tree holds, counting each constraint's rule but not the blocks.
+     */
+    maxRules: number;
+}
+/**
+ * A constraint that a query builder's rule may apply, on a column of the table's model or a
+ * relation.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryConstraint".
+ */
+export interface QueryConstraint {
+    /**
+     * What kind of value the constraint compares, which picks its input.
+     */
+    kind: QueryConstraintKind;
+    /**
+     * What the builder calls it.
+     */
+    label: string;
+    /**
+     * The constraint's name in a rule's `constraint`.
+     */
+    name: string;
+    /**
+     * The operators that a rule may apply, in the order the builder offers them.
+     */
+    operators: QueryOperator[];
+    /**
+     * The choices of a select constraint, in order.
+     */
+    options?: SelectOption[];
+}
+/**
+ * What each record action is on each record of a table's page, by route key, then by action
+ * name. A record doesn't show an action that it has no state for.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RecordActionStates".
+ */
+export interface RecordActionStates {
+    [k: string]: {
+        [k: string]: RecordActionState;
+    };
+}
+/**
+ * What the modal of a simple resource's list starts from: blank, for a create, with the labels of
+ * the records that its relationship selects start with, or the record that it edits, without the
+ * fields that the user may not see, with the labels and the files that its fields hold, and the
+ * form of a locked record, which the modal shows read-only.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RecordModal".
+ */
+export interface RecordModal {
+    /**
+     * The URLs of the files that the record's file fields hold.
+     */
+    fileUrls: FileUrls;
+    /**
+     * The form of a record that the resource's `form_locked` locks, every field read-only.
+     */
+    lockedForm?: Form;
+    /**
+     * The labels of the records that the form's relationship fields hold.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The record that the modal edits, or none for a create.
+     */
+    record?: ResourceRecord;
+}
+/**
+ * A model managed by a panel.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Resource".
+ */
+export interface Resource {
+    /**
+     * How many milliseconds the edit page waits after the user's last change before it saves the
+     * form on its own, when the resource autosaves.
+     */
+    autosave?: number;
+    /**
+     * The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
+     * and its parent record. A nested resource's `slug` is then its path under the panel, below its
+     * parent record's, such as `meetups/12/agenda-items`.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
+     * The create and edit form.
+     */
+    form: Form;
+    /**
+     * Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
+     * window, which says whether the form has unsaved changes.
+     */
+    formActionsAreSticky?: boolean;
+    /**
+     * What the View page shows of a record, when the resource has an infolist, rather than its
+     * form read-only.
+     */
+    infolist?: Infolist;
+    /**
+     * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
+     */
+    maxContentWidth?: Width;
+    /**
+     * What one record is called, such as "blog post".
+     */
+    modelLabel: string;
+    /**
+     * The label of the resource's link in the sidebar, such as "Blog Posts".
+     */
+    navigationLabel: string;
+    /**
+     * What the records are called, such as "blog posts".
+     */
+    pluralModelLabel: string;
+    /**
+     * The column whose value identifies a record in the resource's URLs, such as `id` or `slug`.
+     */
+    recordRouteKeyName: string;
+    /**
+     * The attribute that names a record in titles and messages, when the resource has one.
+     */
+    recordTitleAttribute?: string;
+    /**
+     * The URL segment of the resource's pages, such as `blog-posts`.
+     */
+    slug: string;
+    /**
+     * The list page's table.
+     */
+    table: Table;
+    /**
+     * The schema version, always [`VERSION`].
+     */
+    v: Version;
+}
+/**
+ * The list page of a resource.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Table".
+ */
+export interface Table {
+    /**
+     * Whether the per-page selector offers "All", the page size of `maxSelectableRecords`, which
+     * `paginationPageOptions` then holds.
+     */
+    allPaginationPageOption?: boolean;
+    /**
+     * Whether the browser sorts and searches the records, which the list receives all at once, up
+     * to `maxSelectableRecords`, while its filters and tabs still ask the server.
+     */
+    clientSide?: boolean;
+    /**
+     * Whether lines part the columns as they part the rows.
+     */
+    columnBorders?: boolean;
+    /**
+     * The headings over groups of the columns.
+     */
+    columnGroups?: ColumnGroup[];
+    /**
+     * How many columns the column manager lists the table's columns in, one without it.
+     */
+    columnManagerColumns?: number;
+    /**
+     * Where the column manager opens, a dropdown without one.
+     */
+    columnManagerLayout?: ColumnManagerLayout;
+    /**
+     * The columns, in order.
+     */
+    columns: Column[];
+    /**
+     * How each record lays its columns out as a card, rather than as a row of cells, on every
+     * screen. The table then has no header, and sorts through a select.
+     */
+    columnsLayout?: ColumnLayout[];
+    /**
+     * How many cards of the columns layout show side by side at each size of their container, one without it.
+     */
+    contentGrid?: ResponsiveCount;
+    /**
+     * The most records that the list counts: past it, the total reads as this many and more, and
+     * the list has no last page.
+     */
+    countLimit?: number;
+    /**
+     * Whether the create page offers "Create & create another".
+     */
+    createAnother?: boolean;
+    /**
+     * The group of a list whose query names none.
+     */
+    defaultGroup?: DefaultSort;
+    /**
+     * The page size of a request that asks for none, or for one that isn't offered.
+     */
+    defaultPaginationPageOption: number;
+    /**
+     * The sort of a list whose query asks for none.
+     */
+    defaultSort?: DefaultSort;
+    /**
+     * The levels of the default sort after `defaultSort`, which order the records that it orders
+     * alike, in turn.
+     */
+    defaultSortThen?: DefaultSort[];
+    /**
+     * The tab that is open until the user opens another, rather than the first.
+     */
+    defaultTab?: string;
+    /**
+     * Whether the filters wait for an Apply button rather than filtering the list as each changes.
+     * Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
+     * don't.
+     */
+    deferFilters?: boolean;
+    /**
+     * How dense the rows are until the viewer chooses, compact without one.
+     */
+    density?: TableDensity;
+    /**
+     * The text under the table's heading.
+     */
+    description?: string;
+    /**
+     * The names of the list page's header actions that the empty state offers.
+     */
+    emptyStateActions?: string[];
+    /**
+     * A host's component in the place of the empty state.
+     */
+    emptyStateComponent?: EmptyStateComponent;
+    /**
+     * The text under the empty state's heading.
+     */
+    emptyStateDescription?: string;
+    /**
+     * What the list says when it has no records at all, rather than none that match.
+     */
+    emptyStateHeading?: string;
+    /**
+     * The icon of the empty state.
+     */
+    emptyStateIcon?: Icon;
+    /**
+     * Whether expanding a row collapses the one expanded before.
+     */
+    expandSingle?: boolean;
+    /**
+     * What an expanded row shows of its record, whose entries load as the row expands.
+     */
+    expansion?: Infolist;
+    /**
+     * The export of the list's records, or of the selected ones, which the built-in `export`
+     * action's dialog chooses the columns and the kind of file of.
+     */
+    exporter?: Exporter;
+    /**
+     * Whether the pages' links lead to the first and the last page as well.
+     */
+    extremePaginationLinks?: boolean;
+    /**
+     * The filters, read from `filter[name]=value`.
+     */
+    filters: Filter[];
+    /**
+     * How many columns of equal width the filters take at each size of their container, each with
+     * its label above its control. Unless the table sets them, as many of four columns as keep 14rem
+     * each: one in a popover, a sheet or an aside, and up to four above a wide table.
+     */
+    filtersFormColumns: ResponsiveCount;
+    /**
+     * How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
+     */
+    filtersFormMaxHeight?: string;
+    /**
+     * How the filters form lays the filters out in grids and sections, by name. The filters that
+     * no part names follow them, in the form's own columns.
+     */
+    filtersFormSchema?: FiltersFormComponent[];
+    /**
+     * How wide the filters' popover or modal is at most, set on every table: unless the table sets a
+     * width, `sm` for a popover and `lg` for a modal. The filters' columns follow the width it
+     * leaves them.
+     */
+    filtersFormWidth?: Width;
+    /**
+     * Where the filters show: behind a Filters button that counts the active ones and opens a
+     * popover, a bottom sheet on a phone, unless the table sets another layout.
+     */
+    filtersLayout: FiltersLayout;
+    /**
+     * The groups that the user may group the records by, `group=name`, each of which keeps its
+     * records together under a row of its own.
+     */
+    groups?: TableGroup[];
+    /**
+     * The actions in the table's header, such as create.
+     */
+    headerActions: ActionItem[];
+    /**
+     * The heading above the table.
+     */
+    heading?: string;
+    /**
+     * The import that writes the list's records from a CSV file, which the built-in `import` action
+     * opens wherever the resource places it.
+     */
+    importer?: Importer;
+    /**
+     * Whether the list pages by cursor and loads the next page as its end scrolls into view, the
+     * records of each joining those above them.
+     */
+    infiniteScroll?: boolean;
+    /**
+     * Refreshes the records as they change.
+     */
+    live?: Live;
+    /**
+     * The most records that a bulk action runs on. The list offers to select every matching
+     * record only when they are no more.
+     */
+    maxSelectableRecords: number;
+    /**
+     * Whether a row's URL opens in a new tab.
+     */
+    openRecordUrlInNewTab?: boolean;
+    /**
+     * The page sizes that the per-page selector offers, the only ones a request may ask for.
+     */
+    paginationPageOptions: number[];
+    /**
+     * How often the list reloads its records, in milliseconds.
+     */
+    pollingInterval?: number;
+    /**
+     * Whether the list offers its viewer to pause and resume the polling, which the browser keeps
+     * per user.
+     */
+    pollingToggle?: boolean;
+    /**
+     * Whether the table is read-only for the user: it offers no actions, and the server refuses
+     * a run of one.
+     */
+    readOnly?: boolean;
+    /**
+     * The actions on each row.
+     */
+    recordActions: ActionItem[];
+    /**
+     * Where the row actions show, after the other columns without one.
+     */
+    recordActionsPosition?: RecordActionsPosition;
+    /**
+     * What a click on a row does: it opens the row's URL without one.
+     */
+    recordClick?: RecordClick;
+    /**
+     * How long the search input waits after the last keystroke before it searches, in
+     * milliseconds: 500 without one.
+     */
+    searchDebounce?: number;
+    /**
+     * The labels that the search input's default placeholder names, in order, when they aren't
+     * those of the columns marked `searchable`: the table also searches model columns that no
+     * column shows, or, empty, it searches through a method of the resource's.
+     */
+    searchLabels?: string[];
+    /**
+     * How the search matches the searchable columns, when not by the text that they contain.
+     */
+    searchMode?: SearchMode;
+    /**
+     * Whether the search input searches only as it loses the focus or the user presses Enter,
+     * rather than as the user types.
+     */
+    searchOnBlur?: boolean;
+    /**
+     * The search input's placeholder, in the place of the default that names the searched columns.
+     */
+    searchPlaceholder?: string;
+    /**
+     * Whether the table can be searched: it has a column to search in. Otherwise the page shows no
+     * search input.
+     */
+    searchable?: boolean;
+    /**
+     * Whether the list leaves out the offer to select every matching record.
+     */
+    selectCurrentPageOnly?: boolean;
+    /**
+     * Whether the rows can be selected without a bulk action that allows them, for the record
+     * actions that read the selection.
+     */
+    selectable?: boolean;
+    /**
+     * Whether every other row is tinted, which helps the eye follow a wide row.
+     */
+    striped?: boolean;
+    /**
+     * The tabs above the list, each of which keeps the records it matches. The `tab` query string
+     * names the open one, and the first is open without it.
+     */
+    tabs?: TableTab[];
+    /**
+     * The actions on the selected rows, above the table.
+     */
+    toolbarActions: ActionItem[];
+    /**
+     * Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no
+     * page sizes, and previous and next only when more records match.
+     */
+    withoutPagination?: boolean;
+    /**
+     * Whether the browser forgets the list's search, filters, sort and page once the user leaves
+     * it, rather than returning to them.
+     */
+    withoutQueryPersistence?: boolean;
+    /**
+     * Whether the list offers no Views menu, though the panel keeps saved views.
+     */
+    withoutSavedViews?: boolean;
+    /**
+     * Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
+     * as cards of label and value pairs.
+     */
+    withoutStackedOnMobile?: boolean;
+}
+/**
+ * A group that a table's records may be grouped by: its records follow each other, in the group's
+ * order, under a row that names their group.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TableGroup".
+ */
+export interface TableGroup {
+    /**
+     * Whether each group's row collapses and expands its records.
+     */
+    collapsible?: boolean;
+    /**
+     * Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
+     * panel's locale.
+     */
+    date?: boolean;
+    /**
+     * Whether choosing the group orders the groups from the highest value down, as the days of a
+     * queue newest first.
+     */
+    descending?: boolean;
+    /**
+     * The group's text in the list's grouping control, as in "Stage".
+     */
+    label: string;
+    /**
+     * The group's value in the `group` query string.
+     */
+    name: string;
+}
+/**
+ * A tab above a list, which keeps the records that its filters match.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TableTab".
+ */
+export interface TableTab {
+    /**
+     * The color of the tab's badge, gray without one.
+     */
+    badgeColor?: Color;
+    /**
+     * Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
+     */
+    badgeCount?: boolean;
+    /**
+     * The icon before the tab's text.
+     */
+    icon?: Icon;
+    /**
+     * The tab's text.
+     */
+    label: string;
+    /**
+     * The tab's value in the `tab` query string.
+     */
+    name: string;
+}
+/**
+ * The form of a custom block, which its modal shows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditorBlockForm".
+ */
+export interface RichEditorBlockForm {
+    /**
+     * The block's form.
+     */
+    form: Form;
+    /**
+     * The modal's heading: the block's label.
+     */
+    heading: string;
+}
+/**
+ * A custom block's config as the server validated it, and the HTML that the editor previews it
+ * with, which the block renders.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "RichEditorBlockPreview".
+ */
+export interface RichEditorBlockPreview {
+    /**
+     * The config, which the content stores as the block's `data-config`.
+     */
+    config: {};
+    /**
+     * The block's preview, HTML that the application renders and trusts.
+     */
+    preview: string;
+}
+/**
+ * One labelled figure of a stats overview.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Stat".
+ */
+export interface Stat {
+    /**
+     * The points of a sparkline under the figure.
+     */
+    chart?: number[];
+    /**
+     * The color of the sparkline.
+     */
+    chartColor?: Color;
+    /**
+     * The color of the description and of the sparkline, unless they set their own.
+     */
+    color?: Color;
+    /**
+     * How the value compares with the one of the period before it.
+     */
+    comparison?: StatComparison;
+    /**
+     * The text under the value.
+     */
+    description?: string;
+    /**
+     * The color of the description and its icon.
+     */
+    descriptionColor?: Color;
+    /**
+     * The icon beside the description.
+     */
+    descriptionIcon?: Icon;
+    /**
+     * The icon beside the label.
+     */
+    icon?: Icon;
+    /**
+     * What the stat counts.
+     */
+    label: string;
+    /**
+     * How the renderer formats a number, such as an amount of money in a currency.
+     */
+    numeric?: NumberFormat;
+    /**
+     * The page that the stat leads to, such as the list of the records it counts.
+     */
+    url?: string;
+    /**
+     * A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
+     * which the renderer formats in the page's locale; any other text shows as it is.
+     */
+    value: number | string | null;
+}
+/**
+ * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
+ * `days` before them, which the renderer words as "+12% vs the previous 30 days".
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "StatComparison".
+ */
+export interface StatComparison {
+    /**
+     * The change as a fraction of the previous value, as `0.12` for 12% more, or none when the
+     * previous value was zero or none.
+     */
+    change: number | null;
+    /**
+     * How many days each of the two periods spans.
+     */
+    days: number;
+}
+/**
+ * The data of a `StatsOverviewWidget`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "StatsOverview".
+ */
+export interface StatsOverview {
+    /**
+     * What shows in their place when there are none.
+     */
+    emptyState?: WidgetEmptyState;
+    /**
+     * The stats, in order.
+     */
+    stats: Stat[];
+}
+/**
+ * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * manager's tab receives them, with the record actions that the widget offers, and whether the
+ * table has a pager.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TableWidgetData".
+ */
+export interface TableWidgetData {
+    /**
+     * What the user may do to each record of the page.
+     */
+    can: RecordAbilities;
+    /**
+     * Whether the table pages its records, rather than showing the first of them alone.
+     */
+    paginated: boolean;
+    /**
+     * The table's search, sort, filters, tab and page.
+     */
+    query: TableQuery;
+    /**
+     * What each record action is on each record of the page, when the widget offers them.
+     */
+    recordActions: RecordActionStates;
+    /**
+     * The page of records that the widget's query asks for.
+     */
+    records: Records;
+    /**
+     * The resource, as the user may see it, with the columns that the widget shows.
+     */
+    resource: Resource;
+}
+/**
+ * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "DatabaseNotificationsPosition".
+ */
+export type DatabaseNotificationsPosition = 'topbar' | 'sidebar';
+/**
+ * How much room the panel's controls, rows and sections take, as one set of the design system's
+ * tokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Density".
+ */
+export type Density = 'comfortable' | 'compact';
+/**
+ * Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its
+ * end, which follow the writing direction.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "NotificationsPosition".
+ */
+export type NotificationsPosition =
+    'top-start' | 'top-center' | 'top-end' | 'bottom-start' | 'bottom-center' | 'bottom-end';
+/**
+ * A place in the panel's layout where a component of an asset module renders, as Filament's
+ * `PanelsRenderHook` names them.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "RenderHook".
+ */
+export type RenderHook =
+    | 'headEnd'
+    | 'bodyEnd'
+    | 'loginFormBefore'
+    | 'loginFormAfter'
+    | 'requestPasswordResetFormBefore'
+    | 'requestPasswordResetFormAfter'
+    | 'resetPasswordFormBefore'
+    | 'resetPasswordFormAfter'
+    | 'sidebarNavStart'
+    | 'sidebarNavEnd'
+    | 'userMenuBefore'
+    | 'userMenuAfter'
+    | 'topbarStart'
+    | 'topbarEnd'
+    | 'tenantMenuBefore'
+    | 'tenantMenuAfter'
+    | 'globalSearchBefore'
+    | 'globalSearchAfter'
+    | 'contentBefore'
+    | 'contentAfter'
+    | 'pageHeaderHeadingBefore'
+    | 'pageHeaderHeadingAfter'
+    | 'pageHeaderActionsBefore'
+    | 'pageHeaderActionsAfter'
+    | 'pageHeaderWidgetsBefore'
+    | 'pageHeaderWidgetsAfter'
+    | 'pageFooterWidgetsBefore'
+    | 'pageFooterWidgetsAfter'
+    | 'subNavigationBefore'
+    | 'subNavigationAfter'
+    | 'listRecordsTabsStart'
+    | 'listRecordsTabsEnd'
+    | 'listRecordsTableBefore'
+    | 'listRecordsTableAfter'
+    | 'relationManagerBefore'
+    | 'relationManagerAfter';
+/**
+ * One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
+ * the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "ScreenSize".
+ */
+export type ScreenSize = 'sm' | 'md' | 'lg' | 'xl';
+/**
+ * How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
+ * the page.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "SidebarCollapsible".
+ */
+export type SidebarCollapsible = 'icon' | 'offcanvas' | 'none';
+/**
+ * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
+ * pages and its custom pages.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "SubNavigationPosition".
+ */
+export type SubNavigationPosition = 'start' | 'end' | 'top';
+/**
+ * The theme of the panel's pages, which the user menu's theme choice picks among.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "ThemeMode".
+ */
+export type ThemeMode = 'light' | 'dark' | 'system';
+/**
+ * Where the user menu shows.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "UserMenuPosition".
+ */
+export type UserMenuPosition = 'sidebar' | 'topbar';
+
+/**
+ * The props that every page of the panel shares: the panel, its navigation, the user, the messages of its locale and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `translations` loads once per locale, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
+ */
+export interface HalogenContractV1Shared {
+    [k: string]: unknown;
+}
+/**
+ * The logged-in user, as every page shares them.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Auth".
+ */
+export interface Auth {
+    /**
+     * The impersonation that the user is in, when another user acts as them.
+     */
+    impersonation?: Impersonation;
+    /**
+     * The user, or none for a guest.
+     */
+    user: PanelUser | null;
+}
+/**
+ * Another user's acting as the logged-in user, which every page's banner shows with a way to stop.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Impersonation".
+ */
+export interface Impersonation {
+    /**
+     * Where "Stop impersonating" sends its `DELETE`.
+     */
+    stopUrl: string;
+}
+/**
+ * The signed-in user that every page shares as `auth.user`. It carries only what the panel shows,
+ * never the whole model, since page props live on in the browser's history.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "PanelUser".
+ */
+export interface PanelUser {
+    /**
+     * The URL of the user's avatar, when they have one.
+     */
+    avatarUrl: string | null;
+    /**
+     * The user's email address, when they have one.
+     */
+    email: string | null;
+    /**
+     * The ID that the session stores.
+     */
+    id: RecordKey;
+    /**
+     * The user's name.
+     */
+    name: string;
+}
+/**
+ * How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher
+ * protocol: the application's key, never its secret, the server's host and port, and the panel's
+ * route that authorizes the private channels.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Broadcasting".
+ */
+export interface Broadcasting {
+    /**
+     * The URL that authorizes a subscription to a private channel of the page shown, the panel's
+     * `{panel}/broadcasting/auth`, or under a tenant the tenant's `{panel}/{tenant}/broadcasting/auth`.
+     */
+    authEndpoint: string;
+    /**
+     * Whether the connection is encrypted, `wss`.
+     */
+    forceTls: boolean;
+    /**
+     * The application's key, `REVERB_APP_KEY`.
+     */
+    key: string;
+    /**
+     * The server's host, such as `localhost`.
+     */
+    wsHost: string;
+    /**
+     * The server's port, such as `8080`.
+     */
+    wsPort: number;
+}
+/**
+ * A notification that a user keeps in their notifications until they remove it.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "DatabaseNotification".
+ */
+export interface DatabaseNotification {
+    /**
+     * When it was sent, as an RFC 3339 timestamp.
+     */
+    createdAt: string;
+    /**
+     * The notification's key.
+     */
+    id: string;
+    /**
+     * What the notification says.
+     */
+    notification: Notification;
+    /**
+     * When the user read it, as an RFC 3339 timestamp, or none while it is unread.
+     */
+    readAt?: string;
+}
+/**
+ * A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "DatabaseNotificationPage".
+ */
+export interface DatabaseNotificationPage {
+    /**
+     * The page's notifications, newest first.
+     */
+    data: DatabaseNotification[];
+}
+/**
+ * How the panel shows the users' notifications.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "DatabaseNotifications".
+ */
+export interface DatabaseNotifications {
+    /**
+     * How often the bell reloads the unread count, in milliseconds, or never without one.
+     */
+    pollingInterval?: number;
+    /**
+     * Where the bell sits, in the header unless set.
+     */
+    position?: DatabaseNotificationsPosition;
+}
+/**
+ * The wording of the toast of a failed request.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "ErrorNotification".
+ */
+export interface ErrorNotification {
+    /**
+     * The text under the heading.
+     */
+    body?: string;
+    /**
+     * The toast's heading.
+     */
+    title: string;
+}
+/**
+ * How the command palette searches the panel's records.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "GlobalSearch".
+ */
+export interface GlobalSearch {
+    /**
+     * How long the palette waits for the user to stop typing before it searches, in milliseconds.
+     */
+    debounce: number;
+    /**
+     * The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK
+     * takes them: `mod+k`. The top bar's search field shows the first.
+     */
+    keyBindings: string;
+}
+/**
+ * An item of the user menu: a link, such as to the user's profile, or an action that runs for the
+ * user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "MenuItem".
+ */
+export interface MenuItem {
+    /**
+     * The action that the item runs, for an action, with its modal.
+     */
+    action?: Action;
+    /**
+     * The item's color, such as `danger` for one that deletes.
+     */
+    color?: Color;
+    /**
+     * The icon before the item's text.
+     */
+    icon?: Icon;
+    /**
+     * The item's text.
+     */
+    label: string;
+    /**
+     * Whether the link opens in a new tab.
+     */
+    shouldOpenUrlInNewTab?: boolean;
+    /**
+     * Where the link leads, for a link.
+     */
+    url?: string;
+}
+/**
+ * A group of the panel's sidebar. The items without a group form one group without a label.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "NavigationGroup".
+ */
+export interface NavigationGroup {
+    /**
+     * Whether the group starts collapsed, until the user opens it.
+     */
+    collapsed?: boolean;
+    /**
+     * Whether the user can collapse the group.
+     */
+    collapsible?: boolean;
+    /**
+     * The icon beside the group's heading.
+     */
+    icon?: Icon;
+    /**
+     * The links in the group, in order.
+     */
+    items: NavigationItem[];
+    /**
+     * The group's heading, or none for the items without a group.
+     */
+    label?: string;
+}
+/**
+ * A link of the panel's sidebar, such as a resource's list.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "NavigationItem".
+ */
+export interface NavigationItem {
+    /**
+     * The icon in place of `icon` while the item is active.
+     */
+    activeIcon?: Icon;
+    /**
+     * The item is active on the pages whose URL, path and query string, matches this pattern, in
+     * which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
+     */
+    activePattern: string;
+    /**
+     * The items under this one, in order, which the navigation nests below it. A child has none.
+     */
+    children?: NavigationItem[];
+    /**
+     * The icon before the link's text.
+     */
+    icon?: Icon;
+    /**
+     * The link's text.
+     */
+    label: string;
+    /**
+     * Refreshes the badge as records change.
+     */
+    live?: Live;
+    /**
+     * Whether the link opens in a new tab.
+     */
+    shouldOpenUrlInNewTab?: boolean;
+    /**
+     * The item's place in its group, lowest first. Items without one follow, in the panel's order.
+     */
+    sort?: number;
+    /**
+     * Where the link leads.
+     */
+    url: string;
+}
+/**
+ * The panel shared with every page.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Panel".
+ */
+export interface Panel {
+    /**
+     * The URLs of the host's ES modules that register its components and pages, which the
+     * renderer loads before the first page of the panel's layout.
+     */
+    assetModules?: string[];
+    /**
+     * The logo shown instead of the brand name, whose text alternative is the brand name.
+     */
+    brandLogo?: string;
+    /**
+     * The logo that the sidebar shows collapsed to its icons, such as a square mark.
+     */
+    brandLogoCollapsed?: string;
+    /**
+     * The logo's height, a CSS length such as `2rem`.
+     */
+    brandLogoHeight?: string;
+    /**
+     * The panel's name, which the sidebar and the page titles show.
+     */
+    brandName: string;
+    /**
+     * How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over
+     * Reverb: the lists then refresh as their records change, and the user's notifications reach
+     * each panel they have open.
+     */
+    broadcasting?: Broadcasting;
+    /**
+     * The logo shown in dark mode instead of `brandLogo`.
+     */
+    darkModeBrandLogo?: string;
+    /**
+     * The users' notifications, when the panel keeps them: the bell in the header shows the prop
+     * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
+     * scroll prop `databaseNotifications`.
+     */
+    databaseNotifications?: DatabaseNotifications;
+    /**
+     * The theme of a user who hasn't chosen one, the system's unless set.
+     */
+    defaultThemeMode?: ThemeMode;
+    /**
+     * How much room the controls, rows and sections take: `comfortable` unless the panel sets
+     * `compact`.
+     */
+    density: Density;
+    /**
+     * The panel's own wording of the toast of a request that failed outside a page, by status, such
+     * as a save that the server refused with a `413` before the panel saw it. The renderer words the
+     * statuses this leaves out.
+     */
+    errorNotifications?: {
+        [k: string]: ErrorNotification;
+    };
+    /**
+     * The BCP 47 tag of the locale that the page writes its numbers, amounts of money and dates in,
+     * and its number inputs read typed numbers in, such as `vi` or `en-GB`: the page's `locale`
+     * unless the panel sets another, whatever the browser's.
+     */
+    formattingLocale: string;
+    /**
+     * The global search, when the panel searches its resources' records: the command palette then
+     * searches them as the user types, from the top bar's search field or a key binding.
+     */
+    globalSearch?: GlobalSearch;
+    /**
+     * Whether an item has a badge, which the page then asks for as the optional prop
+     * `navigationBadges`.
+     */
+    hasNavigationBadges?: boolean;
+    /**
+     * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
+     * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.
+     */
+    homeUrl?: string | null;
+    /**
+     * The icons that replace the panel's own, by the place they show in.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
+    /**
+     * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
+     */
+    locale: string;
+    /**
+     * The user attribute that the login form asks for, such as `email`.
+     */
+    loginField: string;
+    /**
+     * Where a guest logs in, which the error page links to. Only a guest receives it.
+     */
+    loginUrl?: string;
+    /**
+     * How wide the pages' content is at most, unless a resource or a page sets its own, or the
+     * renderer's width, `7xl`.
+     */
+    maxContentWidth?: Width;
+    /**
+     * The sidebar: the links to the resources the current user can view, in groups. The browser
+     * keeps it from page to page, so a visit from a page that has it leaves it out. A visit from a page of the panel, which keeps it, leaves it out.
+     */
+    navigation?: NavigationGroup[];
+    /**
+     * Where the toasts show, the bottom end of the page unless set.
+     */
+    notificationsPosition?: NotificationsPosition;
+    /**
+     * The URL path that the page's panel routes answer under, which the renderer builds the URLs of
+     * the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel
+     * with tenants, the current tenant's, such as `/admin/forge`.
+     */
+    path: string;
+    /**
+     * The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
+     */
+    renderHooks?: RenderHookComponent[];
+    /**
+     * How the sidebar collapses, and whether it is collapsed.
+     */
+    sidebar: Sidebar;
+    /**
+     * How wide the login pages' content is at most, or the renderer's width, `sm`.
+     */
+    simplePageMaxContentWidth?: Width;
+    /**
+     * Where a record's sub-navigation shows, at the start of the page's content unless set.
+     */
+    subNavigationPosition?: SubNavigationPosition;
+    /**
+     * The tenant whose records the page shows, in a panel with tenants, which keys what the browser
+     * keeps per user and heads the sidebar's tenant menu. `null`, in a panel with tenants, on a page that shows a guest or a user of none.
+     */
+    tenant?: PanelTenant | null;
+    /**
+     * The IANA name of the time zone that the page shows dates in and its pickers read them in,
+     * such as `Asia/Ho_Chi_Minh`, whatever the browser's.
+     */
+    timezone: string;
+    /**
+     * Whether the navigation shows in the topbar, each group as a menu of its items, rather than in
+     * the sidebar, which then opens over the page only below its breakpoint.
+     */
+    topNavigation?: boolean;
+    /**
+     * Whether leaving a form with unsaved changes asks first.
+     */
+    unsavedChangesAlerts?: boolean;
+    /**
+     * The user menu of a logged-in member, or none when the panel has none.
+     */
+    userMenu?: UserMenu;
+    /**
+     * Whether the pages leave out their breadcrumbs.
+     */
+    withoutBreadcrumbs?: boolean;
+    /**
+     * Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
+     */
+    withoutErrorNotifications?: boolean;
+    /**
+     * Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages
+     * take the whole width under the topbar.
+     */
+    withoutNavigation?: boolean;
+    /**
+     * Whether the password inputs of the panel's own forms leave out the button that shows what the
+     * user typed.
+     */
+    withoutRevealablePasswords?: boolean;
+    /**
+     * Whether the user menu leaves out the theme choice, so that every page has the default theme.
+     */
+    withoutThemeSwitcher?: boolean;
+    /**
+     * Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
+     */
+    withoutTopbar?: boolean;
+}
+/**
+ * A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
+ * the pages it renders on.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "RenderHookComponent".
+ */
+export interface RenderHookComponent {
+    /**
+     * The name that the asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Where it renders.
+     */
+    hook: RenderHook;
+    /**
+     * The pages it renders on, or every page when empty.
+     */
+    pages?: PageComponent[];
+    /**
+     * What the component receives as `props`: `null` for a component whose props each visit
+     * computes, which `propsKey` names.
+     */
+    props: unknown;
+    /**
+     * The key of the component's props in the optional shared prop `renderHookProps`, which the
+     * page asks for once the component shows, when each visit computes them for the user.
+     */
+    propsKey?: string;
+    /**
+     * The slugs of the resources on whose pages it renders, or every page's when empty.
+     */
+    resources?: string[];
+}
+/**
+ * The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
+ * this user.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "Sidebar".
+ */
+export interface Sidebar {
+    /**
+     * The breakpoint below which it opens over the page, or the renderer's, `lg`.
+     */
+    breakpoint?: ScreenSize;
+    /**
+     * Its width collapsed to its icons, a CSS length, or the renderer's.
+     */
+    collapsedWidth?: string;
+    /**
+     * How it collapses, to its icons unless set.
+     */
+    collapsible?: SidebarCollapsible;
+    /**
+     * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+     */
+    isCollapsed?: boolean;
+    /**
+     * Its width, a CSS length such as `18rem`, or the renderer's.
+     */
+    width?: string;
+}
+/**
+ * The current tenant of a panel with tenants, such as the publication whose posts the page lists.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "PanelTenant".
+ */
+export interface PanelTenant {
+    /**
+     * The tenant's avatar, or none for its initials.
+     */
+    avatarUrl?: string;
+    /**
+     * The line above the name, such as "Current publication".
+     */
+    label?: string;
+    /**
+     * The tenant menu, at the top of the sidebar, or none in a panel without one.
+     */
+    menu?: TenantMenu;
+    /**
+     * The tenant's name, such as "The Forge".
+     */
+    name: string;
+    /**
+     * The tenant's home in the panel, which tells it apart from the user's other tenants.
+     */
+    url: string;
+}
+/**
+ * The tenant menu: the user's other tenants, which the optional shared prop `tenants` holds once the
+ * menu opens, then the host's items and the links to the tenant's profile, its billing and the
+ * registration of a new tenant, each when the panel has it.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "TenantMenu".
+ */
+export interface TenantMenu {
+    /**
+     * The link to the tenant's billing, in a panel with a billing provider.
+     */
+    billing?: MenuItem;
+    /**
+     * The host's items that the user may see: links, and actions that post to
+     * `{tenant}/tenant-menu/actions/{name}`.
+     */
+    items?: MenuItem[];
+    /**
+     * The link to the tenant's profile page, for a user who may edit the tenant.
+     */
+    profile?: MenuItem;
+    /**
+     * The link to the page that registers a new tenant, for a user who may create one.
+     */
+    registration?: MenuItem;
+    /**
+     * Whether the menu leaves out the list of the user's tenants, so that it never asks for
+     * `tenants`.
+     */
+    withoutSwitcher?: boolean;
+}
+/**
+ * The user menu of the logged-in user: where it shows, and its items in groups, which its theme
+ * choice and logout follow.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "UserMenu".
+ */
+export interface UserMenu {
+    /**
+     * The items that the user may see, in groups that dividers part.
+     */
+    groups?: MenuItem[][];
+    /**
+     * Where the menu shows, at the end of the bar above the page unless set.
+     */
+    position?: UserMenuPosition;
+}
+/**
+ * A run of a queued action that the user started, as the pages show its progress.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "QueuedRun".
+ */
+export interface QueuedRun {
+    /**
+     * The URL that cancels it, with a `DELETE`.
+     */
+    cancelUrl: string;
+    /**
+     * The run's batch.
+     */
+    id: string;
+    /**
+     * Whether the user cancelled it.
+     */
+    isCancelled: boolean;
+    /**
+     * Whether every job of the run has run.
+     */
+    isFinished: boolean;
+    /**
+     * The action's label, such as "Unsubscribe".
+     */
+    label: string;
+    /**
+     * How much of it has run, from 0 to 100.
+     */
+    progress: number;
+    /**
+     * How many records it runs on.
+     */
+    records: number;
+}
+/**
+ * The props that every page of the panel shares.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "SharedProps".
+ */
+export interface SharedProps {
+    /**
+     * The logged-in user.
+     */
+    auth: Auth;
+    /**
+     * The user's notifications, newest first, once the drawer asks for them: the pages it has
+     * scrolled through.
+     */
+    databaseNotifications?: DatabaseNotificationPage | null;
+    /**
+     * The badges of the sidebar's items, by URL, once they load after the page: only a panel with
+     * badges has them.
+     */
+    navigationBadges?: {
+        [k: string]: NavigationBadge;
+    } | null;
+    /**
+     * The panel, with the sidebar and the user menu of a member.
+     */
+    panel: Panel;
+    /**
+     * The user's runs of queued actions that go on, with their progress, and those that finished
+     * since the last visit, once: only a user who ran one has them.
+     */
+    queuedRuns?: QueuedRun[] | null;
+    /**
+     * The props of the render hooks' components that each visit computes for the user, by their
+     * `propsKey`, once a page that shows one of them asks for them.
+     */
+    renderHookProps?: {
+        [k: string]: unknown;
+    } | null;
+    /**
+     * The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never
+     * reads the user's memberships: only a panel with a tenant switcher has them.
+     */
+    tenants?: TenantItem[] | null;
+    /**
+     * The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
+     * translations.
+     */
+    translations?: {
+        [k: string]: string;
+    };
+    /**
+     * How many of the user's notifications are unread, which every page of a panel that keeps them
+     * carries: `null` when the store failed to count them, which the server reported, and which
+     * hides the bell.
+     */
+    unreadDatabaseNotificationsCount?: number | null;
+}
+/**
+ * One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
+ * tenant.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "TenantItem".
+ */
+export interface TenantItem {
+    /**
+     * The tenant's avatar, or none for its initials.
+     */
+    avatarUrl?: string;
+    /**
+     * The tenant's name.
+     */
+    name: string;
+    /**
+     * The page that the user is on, under this tenant, or the tenant's home where that page has no
+     * counterpart, as for a record of the current tenant.
+     */
+    url: string;
+}
+/**
+ * An item of a record's sub-navigation: one of the record's pages that the user may open, such as
+ * its View page, its edit page, a page of its own or a page of its related records.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "SubNavigationItem".
+ */
+export interface SubNavigationItem {
+    /**
+     * The icon before the item's text.
+     */
+    icon?: Icon;
+    /**
+     * Whether the page is the one that shows.
+     */
+    isActive?: boolean;
+    /**
+     * The item's text.
+     */
+    label: string;
+    /**
+     * The page's URL.
+     */
+    url: string;
+}
+/**
+ * A file field's value as the form submits it: a stored file's path or an upload's token, a list of them for a field of several files, or `null` for none.
+ *
+ * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
+ * via the `definition` "FileFieldValue".
+ */
+export type FileFieldValue = string | string[] | null;
+
+/**
+ * A file field's uploads: the request, its token and the field's value.
+ */
+export interface HalogenContractV1Uploads {
+    [k: string]: unknown;
+}
+/**
+ * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
+ *
+ * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
+ * via the `definition` "UploadRequest".
+ */
+export interface UploadRequest {
+    /**
+     * The resource's slug.
+     */
+    resource?: string;
+    /**
+     * The schema page's slug.
+     */
+    page?: string;
+    /**
+     * The action's name, such as `upload-slides`.
+     */
+    action?: string;
+    /**
+     * The field's path.
+     */
+    field: string;
+    /**
+     * The route key of the record that the form edits or the action runs on.
+     */
+    record?: string;
+}
+/**
+ * What an upload answers: the token that the form submits in the file's place, opaque to the browser. It binds to what the upload is for, to the field's path and to the session.
+ *
+ * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
+ * via the `definition` "UploadToken".
+ */
+export interface UploadToken {
+    token: string;
+}

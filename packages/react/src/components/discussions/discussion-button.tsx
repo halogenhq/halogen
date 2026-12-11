@@ -1,4 +1,4 @@
-import type { Discussion, SharedProps } from '@halogenhq/core';
+import type { Discussion } from '@halogenhq/core';
 import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussions';
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
@@ -20,7 +20,7 @@ const DiscussionSheet = lazy(() =>
  */
 export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
-    const { props } = usePage<SharedProps>();
+    const { props } = usePage();
     const seenKey = lastSeenKey(props, discussion.url);
     const [open, setOpen] = useState(false);
     const [unread, setUnread] = useState(0);

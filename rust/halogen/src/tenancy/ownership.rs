@@ -101,6 +101,12 @@ pub struct ModelOwner<M, C, B> {
     pub attach: for<'a> fn(&'a M) -> BoxFuture<'a, ()>,
 }
 
+impl<M, C, B> std::fmt::Debug for ModelOwner<M, C, B> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ModelOwner").finish_non_exhaustive()
+    }
+}
+
 impl<M, C, B> Clone for ModelOwner<M, C, B> {
     fn clone(&self) -> Self {
         *self

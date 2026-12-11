@@ -85,8 +85,14 @@ pub struct Panel<U, P: PanelId = Admin> {
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
     /// The plugins that the panel registered, which boot with it.
     pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
-    /// What runs once the application boots, which [`boot_using`](Self::boot_using) adds.
-    pub(crate) boot_using: Vec<BoxBoot<U, P>>,
+    /// What runs once the application boots, which [`on_boot`](Self::on_boot) adds.
+    pub(crate) on_boot: Vec<BoxBoot<U, P>>,
+}
+
+impl<U, P: PanelId> std::fmt::Debug for Panel<U, P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Panel").finish_non_exhaustive()
+    }
 }
 
 /// A panel whatever its ID type: what its handlers, pages, actions and jobs read of it, which
@@ -153,7 +159,7 @@ pub struct AnyPanel<U> {
     /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     /// Where the panel's own path and its logo lead without a home dashboard, which
-    /// [`home_url`](Panel::home_url) and [`home_url_using`](Panel::home_url_using) set.
+    /// [`home_url`](Panel::home_url) and [`home_url_with`](Panel::home_url_with) set.
     pub(crate) home_url: Option<HomeUrl<U>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<RegisteredHook<U>>,
@@ -171,8 +177,8 @@ pub struct AnyPanel<U> {
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
     /// The navigation that the host builds for each user in place of the panel's, which
-    /// [`navigation_using`](Panel::navigation_using) sets.
-    pub(crate) navigation_using: Option<BoxNavigationBuilder<U>>,
+    /// [`navigation_with`](Panel::navigation_with) sets.
+    pub(crate) navigation_with: Option<BoxNavigationBuilder<U>>,
     /// The user menu's items, in the groups that `user_menu_items` adds.
     pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
@@ -251,6 +257,12 @@ pub struct AnyPanel<U> {
     pub(crate) tenancy: Tenancy<U>,
 }
 
+impl<U> std::fmt::Debug for AnyPanel<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("AnyPanel").finish_non_exhaustive()
+    }
+}
+
 /// How the command palette searches the panel's records, which the panel's `global_search_*`
 /// methods set.
 #[derive(Debug, Clone)]
@@ -294,14 +306,14 @@ pub(crate) enum HomeUrl<U> {
     /// A URL that every user shares.
     Url(Cow<'static, str>),
     /// The URL for the user, under the request's tenant.
-    Using(crate::navigation::BoxUrl<U>),
+    Callback(crate::navigation::BoxUrl<U>),
 }
 
 impl<U> Clone for HomeUrl<U> {
     fn clone(&self) -> Self {
         match self {
             Self::Url(url) => Self::Url(url.clone()),
-            Self::Using(url) => Self::Using(Arc::clone(url)),
+            Self::Callback(url) => Self::Callback(Arc::clone(url)),
         }
     }
 }
@@ -357,7 +369,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             icons: BTreeMap::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
-            navigation_using: None,
+            navigation_with: None,
             user_menu_groups: Vec::new(),
             user_name: None,
             user_avatar: None,
@@ -404,7 +416,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             any: Arc::new(any),
             plugins: Vec::new(),
             registered_plugins: Vec::new(),
-            boot_using: Vec::new(),
+            on_boot: Vec::new(),
         }
     }
 }
@@ -415,7 +427,7 @@ impl<U, P: PanelId> Clone for Panel<U, P> {
             any: Arc::clone(&self.any),
             plugins: self.plugins.clone(),
             registered_plugins: self.registered_plugins.clone(),
-            boot_using: self.boot_using.clone(),
+            on_boot: self.on_boot.clone(),
         }
     }
 }

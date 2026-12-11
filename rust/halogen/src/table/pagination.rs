@@ -283,7 +283,7 @@ impl<M: 'static> Table<M> {
         }
         if let Some(method) = self.search_method() {
             problems.push(format!(
-                "{owner} can't search through `{method}` in the browser: remove `search_using({method:?})` or \
+                "{owner} can't search through `{method}` in the browser: remove `search_by({method:?})` or \
                  `client_side()`"
             ));
         }

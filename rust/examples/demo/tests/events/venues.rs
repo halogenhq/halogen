@@ -571,7 +571,7 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .equals("footerWidgets", json!([]));
     reload_view(&app, &viewer, &loft, "widget:venue-activity")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:venue-activity.stats.0.label", "Meetups held")
         .equals("widget:venue-activity.stats.0.value", 2)
         .equals("widget:venue-activity.stats.1.label", "Seats reserved")
@@ -589,7 +589,7 @@ async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) ->
 
     reload_view(&app, &moderator, &studio, "widget:venue-activity")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:venue-activity.stats", json!([]))
         .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
         .equals("widget:venue-activity.emptyState.icon", "calendar-days")
@@ -601,7 +601,7 @@ async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) ->
     // Only the community team plans meetups.
     reload_view(&app, &viewer, &studio, "widget:venue-activity")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
         .missing("widget:venue-activity.emptyState.action");
     Ok(())

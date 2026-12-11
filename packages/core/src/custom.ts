@@ -1,10 +1,13 @@
-import type { ActionItem, CustomColumn, CustomEntry, CustomField, ResourceRecord, Widget, Width } from './schema.gen';
+import type { CustomColumn, CustomEntry, CustomField, HostPageProps, ResourceRecord, Widget } from './contract.gen';
 import type { FieldProps } from './types';
 
 // What the host's own components receive from the server's `CustomField`, `CustomColumn`, `CustomEntry`,
 // `CustomWidget`, `HookComponent` and `CustomPage`: data and callbacks, the same whatever renders them.
 
-/** A host's schema with its `props` typed by the server's `Props`, which ts-rs exports beside the asset module. */
+/**
+ * A host's schema with its `props` typed by the server's `Props`, whose TypeScript json2ts generates from the
+ * component's `<name>.schema.json` beside it.
+ */
 type WithProps<C, P> = Omit<C, 'props'> & { props: P };
 
 /**
@@ -31,12 +34,7 @@ export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
 export type RenderHookProps<P = unknown> = { props: P };
 
 /**
- * What a host's page component receives from its `CustomPage`: the page's title, its content's width, the actions in its
- * header that the user may see, which the panel's layout draws, and its `Props`.
+ * What a host's page component receives from its `CustomPage`: the shared props, the page's title, its content's width,
+ * the actions in its header that the user may see, which the panel's layout draws, and its `Props`.
  */
-export type CustomPageProps<P = unknown> = {
-    title: string;
-    maxContentWidth?: Width | null;
-    headerActions: ActionItem[];
-    props: P;
-};
+export type CustomPageProps<P = unknown> = WithProps<HostPageProps, P>;

@@ -21,6 +21,12 @@ pub struct TextInputColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for TextInputColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextInputColumn").finish_non_exhaustive()
+    }
+}
+
 impl<M, V: TextInputValue> TextInputColumn<M, V> {
     /// An input that writes `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {

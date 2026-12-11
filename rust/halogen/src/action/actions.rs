@@ -24,6 +24,12 @@ pub struct Actions<R: ModelResource> {
     entries: Vec<(Option<PanelKey>, Entry<R>)>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for Actions<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Actions").finish_non_exhaustive()
+    }
+}
+
 pub(super) enum Entry<R: ModelResource> {
     Action(Box<RecordAction<R>>),
     Group(ActionGroup<R>),
@@ -207,7 +213,7 @@ impl<R: ModelResource> Actions<R> {
     }
 
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
-    /// `visible_to` hides from the user, and with those that `editable_by` keeps them from changing
+    /// `visible_for` hides from the user, and with those that `editable_for` keeps them from changing
     /// read-only.
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::with_capacity(self.entries.len());

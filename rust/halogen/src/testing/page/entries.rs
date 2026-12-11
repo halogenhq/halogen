@@ -8,7 +8,7 @@ use super::AssertableHalogenPage;
 impl<R> AssertableHalogenPage<R> {
     /// Assert that the infolist of a View page, or the form of another page, has the entry `name`, the
     /// name of its column, as `title`, of its relationship's column, as `user__name`, or of its
-    /// `TextEntry::state`.
+    /// `TextEntry::computed`.
     #[track_caller]
     pub fn assert_infolist_entry_exists(&self, name: &str) -> &Self {
         self.entry(name);
@@ -26,7 +26,7 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// Assert that the page shows the entry `name` with the state `expected`, as the record's value
-    /// of the column or the entry's `state` gives it. A lazy section's entries load once it shows,
+    /// of the column or the entry's `computed` closure gives it. A lazy section's entries load once it shows,
     /// apart from the page: assert on the page that `reload_only(&["lazyEntries.activity"])` gives,
     /// at `lazyEntries.activity.values.<name>`.
     #[track_caller]

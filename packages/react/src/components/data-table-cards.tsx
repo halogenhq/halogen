@@ -1,4 +1,4 @@
-import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, Responsive } from '@halogenhq/core';
+import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { cn } from 'cn';
 import { use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { DataCell, RowsContext, SelectRowCheckbox } from '@/components/data-table-cells';
@@ -29,7 +29,7 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 };
 
 /** One column at every width, unless the table sets a grid. */
-const ONE_COLUMN: Responsive<number> = { default: 1 };
+const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
 type Props = {
     /** The list's name, for assistive technology. */
@@ -41,7 +41,7 @@ type Props = {
     /** The table's columns layout, which lays each card out; without one, its columns take their places on the card. */
     layout: ColumnLayout[];
     /** How many cards sit side by side at each size of the list's container. */
-    grid?: Responsive<number> | null;
+    grid?: ResponsiveCount | null;
     /** The column that names each record, which holds its link and titles a card whose columns name no title. */
     linkColumn: string | undefined;
     loading: boolean;

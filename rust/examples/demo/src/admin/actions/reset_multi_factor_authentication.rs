@@ -21,7 +21,7 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
             .color(Color::Danger)
             .requires_confirmation()
             .modal_description("They set up a new second factor as they next log in.")
-            .visible(User::has_multi_factor_authentication)
+            .visible_with(User::has_multi_factor_authentication)
     }
 
     async fn authorize(user: &User, member: &User) -> laravel::Result<Access> {

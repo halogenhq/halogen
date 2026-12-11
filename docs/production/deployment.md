@@ -26,7 +26,7 @@ Shop's binary is `target/release/halogen-shop`. It contains your registered reso
 
 The embedded renderer needs no Node installation or frontend build in the host application. Build your application's own frontend, [custom theme](../extending/themes.md) or [asset module](../extending/asset-modules.md) using its own build instructions. A plugin can embed its module in its crate.
 
-Halogen's default [Cargo features](../reference/cargo-features.md) are `xlsx`, `custom-components`, `generators` and `passkeys`. Disable those you don't use to reduce the dependencies compiled into the application.
+Halogen's default [Cargo features](../reference/cargo-features.md) are `xlsx`, `generators` and `passkeys`. Disable those you don't use to reduce the dependencies compiled into the application.
 
 ## Put the files beside it
 

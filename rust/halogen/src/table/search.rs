@@ -65,11 +65,6 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// How the search matches the searchable columns (see [`search_mode`](Self::search_mode)).
-    pub fn searches_with(&self) -> SearchMode {
-        self.search_mode
-    }
-
     /// Sets the Postgres text search configuration of a [`SearchMode::FullText`] search, `english`
     /// unless set: the one that the full-text index was created with, such as one that folds accents
     /// through `unaccent`. MySQL and MariaDB split words with the index's parser, and SQLite with the
@@ -93,7 +88,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// What the table's search mode asks of it that it can't have, for `owner`'s boot check: a mode
-    /// beside a `search_using` method, which searches instead, or on a client-side table, which
+    /// beside a `search_by` method, which searches instead, or on a client-side table, which
     /// searches in the browser, and a full-text search, which orders by relevance, on a table that
     /// pages by cursor, which orders by columns alone.
     pub(super) fn search_problems(&self, owner: &str) -> Vec<String> {
@@ -103,7 +98,7 @@ impl<M: 'static> Table<M> {
         {
             return vec![format!(
                 "{owner} searches through `{method}`, which leaves its search mode unused: remove \
-                 `search_using({method:?})` or `search_mode(SearchMode::{mode:?})`"
+                 `search_by({method:?})` or `search_mode(SearchMode::{mode:?})`"
             )];
         }
         if self.is_client_side() && !mode.is_contains() {
@@ -291,12 +286,12 @@ mod tests {
     #[test]
     fn tables_search_the_text_that_columns_contain_unless_set() {
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE).searchable(),));
-        assert_eq!(table.searches_with(), SearchMode::Contains);
+        assert_eq!(table.search_mode, SearchMode::Contains);
         assert!(!table.orders_by_relevance(Some("rust")));
         let table = table
             .search_mode(SearchMode::FullText)
             .search_language("english_unaccent");
-        assert_eq!(table.searches_with(), SearchMode::FullText);
+        assert_eq!(table.search_mode, SearchMode::FullText);
         assert_eq!(table.full_text_language(), Some("english_unaccent"));
         assert!(table.orders_by_relevance(Some("rust")));
         assert!(!table.orders_by_relevance(Some("  ")) && !table.orders_by_relevance(None));
@@ -334,18 +329,18 @@ mod tests {
     #[test]
     fn a_search_method_leaves_no_search_mode_to_use() {
         let table = Table::<Post>::new()
-            .search_using("full_text")
+            .search_by("full_text")
             .search_mode(SearchMode::Trigram);
         assert_eq!(
             table.search_problems("Posts"),
             [
                 "Posts searches through `full_text`, which leaves its search mode unused: remove \
-                 `search_using(\"full_text\")` or `search_mode(SearchMode::Trigram)`"
+                 `search_by(\"full_text\")` or `search_mode(SearchMode::Trigram)`"
             ]
         );
         assert!(
             Table::<Post>::new()
-                .search_using("full_text")
+                .search_by("full_text")
                 .search_problems("Posts")
                 .is_empty()
         );

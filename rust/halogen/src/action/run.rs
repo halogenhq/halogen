@@ -268,7 +268,7 @@ async fn store_modal_files<I: 'static, U: 'static>(
 }
 
 /// The rules of the file field at `path` of the modal `form`, for which `user` uploads a file: a
-/// `404` without such a field, and a `403` when `visible_to` or `editable_by` keeps it from the user.
+/// `404` without such a field, and a `403` when `visible_for` or `editable_for` keeps it from the user.
 pub(super) async fn modal_upload_rules<I: 'static, U: Send + Sync + 'static>(
     form: Option<&Form<I>>,
     user: &U,
@@ -330,7 +330,7 @@ pub(super) fn erase_fill<R: ModelResource, I: Input>(name: &str, fill: Fill<R::M
 
 /// Counts a run of an action by `user` against its `rate_limit`, under the panel, the user and
 /// `scope`, which names the resource, the action and its records. A run over the limit is a `429`
-/// with the action's [`rate_limited_notification`](super::ActionDefinition::rate_limited_notification), or
+/// with the action's [`rate_limited_notification_with`](super::ActionDefinition::rate_limited_notification_with), or
 /// else the toast that [`throttle`](crate::http::throttle) answers it with. A Precognition request
 /// runs nothing, so it isn't counted: the Precognition middleware's own throttle bounds it.
 pub(super) async fn throttle<U: PanelUser>(

@@ -217,7 +217,7 @@ impl<K> KeyOf<K> for K {}
 impl<K> KeyOf<K> for Option<K> {}
 
 /// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
-/// [`modify_query`](crate::form::Select::modify_query) takes.
+/// [`modify_query`](crate::form::Select::query_with) takes.
 pub trait HasQuery: 'static {
     /// `laravel::db::Builder<Self>`.
     type Query: Send + 'static;

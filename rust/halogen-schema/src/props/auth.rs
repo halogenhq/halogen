@@ -2,20 +2,16 @@
 //! page.
 
 use serde::{Deserialize, Serialize};
-#[cfg(test)]
-use ts_rs::TS;
 
 use super::SharedProps;
 use crate::{Form, Icon};
 
 /// The props of the login page, `Halogen/Auth/Login`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthLoginProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The login form: the panel's login page's, its login, password and "Remember me" unless the page
     /// sets others.
@@ -25,11 +21,19 @@ pub struct AuthLoginProps {
     #[serde(default)]
     pub url: String,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_password_reset_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub request_password_reset_url: Option<Option<String>>,
     /// The sign-up page, when the panel has a registration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub registration_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub registration_url: Option<Option<String>>,
     /// The buttons of the providers that the social login offers and the application configured, in
     /// order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -38,7 +42,6 @@ pub struct AuthLoginProps {
 
 /// A provider that the login page offers a button for, as in "Continue with GitHub".
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SocialLoginProvider {
     /// The provider's name, such as `github`.
@@ -54,12 +57,10 @@ pub struct SocialLoginProvider {
 
 /// The props of the sign-up page, `Halogen/Auth/Register`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthRegisterProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The sign-up form: the name, the login, the password and its confirmation, unless the page sets
     /// others.
@@ -77,12 +78,10 @@ pub struct AuthRegisterProps {
 /// The props of the page that asks for the login of the account whose password to reset,
 /// `Halogen/Auth/RequestPasswordReset`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthRequestPasswordResetProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The form, which asks for the login unless the page sets other fields.
     #[serde(default)]
@@ -97,12 +96,10 @@ pub struct AuthRequestPasswordResetProps {
 
 /// The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthResetPasswordProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The form: the login, read-only, the new password and its confirmation, unless the page sets
     /// other fields.
@@ -127,12 +124,10 @@ pub struct AuthResetPasswordProps {
 
 /// The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct AuthEmailVerificationPromptProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The address that the verification link goes to.
     #[serde(default)]
@@ -143,12 +138,10 @@ pub struct AuthEmailVerificationPromptProps {
 /// code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
 /// the challenge yet.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthMultiFactorChallengeProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The providers that the user turned on, in the panel's order, which the page offers a choice
     /// between when there are several.
@@ -161,12 +154,15 @@ pub struct AuthMultiFactorChallengeProps {
     #[serde(default)]
     pub url: String,
     /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resend_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "unknown"))]
     pub passkey_options: Option<serde_json::Value>,
     /// Whether the user may answer with one of their recovery codes instead.
     #[serde(default)]
@@ -184,12 +180,10 @@ pub struct AuthMultiFactorChallengeProps {
 /// password confirmation leads to: it asks for the user's password, or for their second factor when
 /// they turned one on.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthConfirmPasswordProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
     #[serde(default)]
@@ -200,15 +194,22 @@ pub struct AuthConfirmPasswordProps {
     #[serde(default)]
     pub providers: Vec<MultiFactorChallengeProvider>,
     /// The second factor that the page asks for, by its ID, when the user has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provider: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub provider: Option<Option<String>>,
     /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resend_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "unknown"))]
     pub passkey_options: Option<serde_json::Value>,
     /// The page that the user returns to without confirming: the one the action ran from.
     #[serde(default)]
@@ -217,7 +218,6 @@ pub struct AuthConfirmPasswordProps {
 
 /// A provider of a multi-factor challenge, as the page offers it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MultiFactorChallengeProvider {
     /// The provider's ID, which the answer names.
@@ -230,7 +230,6 @@ pub struct MultiFactorChallengeProvider {
 
 /// What the user answers a provider's challenge with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 pub enum MultiFactorChallengeInput {
     /// A code of `length` digits.
@@ -245,26 +244,27 @@ pub enum MultiFactorChallengeInput {
 /// The props of the page that a user whom the panel requires multi-factor authentication of sees
 /// until they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// Each provider's state for the user, with its buttons, as the profile shows them.
     #[serde(default)]
     pub multi_factor_authentication: MultiFactorAuthenticationState,
     /// Where "Continue" leads once a provider is on: the page that the user asked for, or else the
     /// panel's home. None while the user has no provider on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub continue_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub continue_url: Option<Option<String>>,
 }
 
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up
 /// page show and change. A provider that the panel doesn't offer is left out.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MultiFactorAuthenticationState {
     /// Codes from an authenticator app.
@@ -283,7 +283,6 @@ pub struct MultiFactorAuthenticationState {
 
 /// The user's app authentication.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppAuthenticationState {
     /// Whether the user set an authenticator app up.
@@ -300,7 +299,6 @@ pub struct AppAuthenticationState {
 
 /// The user's email authentication.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EmailAuthenticationState {
     /// Whether the user turned codes by email on.
@@ -312,7 +310,6 @@ pub struct EmailAuthenticationState {
 /// A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`
 /// answers, and which the set-up shows as a QR code of its URL until a code confirms it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct AppAuthenticationSecret {
     /// The secret, in base32, which the user may type into the app.
@@ -323,7 +320,6 @@ pub struct AppAuthenticationSecret {
 
 /// A passkey that the user registered.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegisteredPasskey {
     /// The credential's ID, which removing it names.

@@ -21,7 +21,7 @@ use crate::{Panel, Resource};
 ///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
 ///   `?record=37` names the record being edited, which a select that ignores it leaves out.
 /// - A select whose options depend on other fields' (see
-///   [`Select::options_from`](crate::form::Select::options_from)) gets them for those fields' values:
+///   [`Select::options_with`](crate::form::Select::options_with)) gets them for those fields' values:
 ///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
 ///   to `view_any` or `create` the resource's records.
 /// - A select in a list's items is at its path in the form, as `sections.story.post_id` for a
@@ -30,8 +30,8 @@ use crate::{Panel, Resource};
 ///   `view_any`, and a dependent select's from its own item's values, which the page sends as
 ///   `parent`.
 ///
-/// A field hidden from the user (`visible_to`), or a relationship select they may not change
-/// (`editable_by`), is a `403`, as is any select of an item that the user may not change. Any other
+/// A field hidden from the user (`visible_for`), or a relationship select they may not change
+/// (`editable_for`), is a `403`, as is any select of an item that the user may not change. Any other
 /// field is a `404`.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
@@ -206,7 +206,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
         form: schema.form,
-        record: Some(record),
+        record: Some(Some(record)),
         record_key: Some(key),
         option_labels: serde_json::from_value(Value::Object(labels))?,
         file_urls: serde_json::from_value(Value::Object(urls))?,

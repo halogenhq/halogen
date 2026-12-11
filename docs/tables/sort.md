@@ -85,7 +85,7 @@ fn table(table: Table<Customer>) -> Table<Customer> {
 
 ## Sort by an order that no column holds
 
-Name a resource method with `Sort::using` and mark it with `#[sort]`. It receives the query and direction:
+Name a resource method with `Sort::named` and mark it with `#[sort]`. It receives the query and direction:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -111,7 +111,7 @@ impl OrderResource {
                 TextColumn::new(Order::number).sortable(),
                 TextColumn::new(Order::placed_at).date_time().sortable(),
             ))
-            .default_sort_by([Sort::using("waiting_first", SortDirection::Desc)])
+            .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)])
     }
 
     /// The orders still to ship, then the shipped ones, newest first when descending.

@@ -3,14 +3,11 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-#[cfg(test)]
-use ts_rs::TS;
 
 /// A page of the panel that every renderer provides, which serializes as its Inertia component's
 /// name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
 /// A host's custom page keeps the name it registers, which is none of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum PageComponent {
     /// The login form.
     #[serde(rename = "Halogen/Auth/Login")]

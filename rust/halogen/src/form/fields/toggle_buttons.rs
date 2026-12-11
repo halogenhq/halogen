@@ -43,6 +43,19 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
     tip: PhantomData<fn() -> Tip>,
 }
 
+impl<M, V, Tip> std::fmt::Debug for ToggleButtons<M, V, Tip> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ToggleButtons")
+            .field("boolean", &self.boolean)
+            .field("multiple", &self.multiple)
+            .field("grouped", &self.grouped)
+            .field("hidden_button_labels", &self.hidden_button_labels)
+            .field("full_width", &self.full_width)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue> ToggleButtons<M, V> {
     /// A group of toggle buttons that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
@@ -301,7 +314,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
 
     /// Shows the buttons of the options whose value `disabled` holds for, given as text, but lets no
     /// one press them, which the server refuses too.
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
         self
@@ -319,7 +332,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
-    /// The values that `disable_option_when` disables.
+    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -508,7 +521,7 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let disabled = || tags().disable_option_when(|value| value == "php");
+        let disabled = || tags().disabled_options_with(|value| value == "php");
         assert_eq!(schema(disabled())["disabledOptions"], json!(["php"]));
         assert!(errors(disabled(), json!(["rust"])).is_empty());
         assert_eq!(errors(disabled(), json!(["php"])).len(), 1);

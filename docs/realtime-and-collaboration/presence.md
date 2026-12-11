@@ -31,12 +31,12 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .broadcasting()
-        .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_name_with(|user: &User| format!("{} ({})", user.name, user.role.label()))
 }
 # fn main() {}
 ```
 
-Open edit forms show the other editors' avatars under **Also here**, with names in tooltips. Presence uses the panel's `user_name` and `user_avatar`, so the example includes each user's role in their name.
+Open edit forms show the other editors' avatars under **Also here**, with names in tooltips. Presence uses the panel's `user_name_with` and `user_avatar_with`, so the example includes each user's role in their name.
 
 The form joins `presence-halogen.{panel}.{resource}.{key}`. Membership requires the same scoped View or edit access as the record's private channel. Members share their key, display name and avatar URL.
 
@@ -44,7 +44,7 @@ The form joins `presence-halogen.{panel}.{resource}.{key}`. Membership requires 
 
 A field shows the avatars of editors focused in it, labelled with text such as **Also in Total**. The indicator clears when the editor leaves the field or page, or after 30 seconds without a focus update.
 
-Focus travels between browsers through Reverb's `client-focus` event. It contains a field name and never a value. Fields restricted by `visible_to`, or shown conditionally with `visible_when` or `hidden_when`, send no focus indicator. This applies even between two users who can both see a restricted field.
+Focus travels between browsers through Reverb's `client-focus` event. It contains a field name and never a value. Fields restricted by `visible_for`, or shown conditionally with `visible_when` or `hidden_when`, send no focus indicator. This applies even between two users who can both see a restricted field.
 
 If Reverb has `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, presence still shows who has the form open, but fields show no focus indicators.
 

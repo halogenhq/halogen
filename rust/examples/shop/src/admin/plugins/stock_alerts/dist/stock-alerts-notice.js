@@ -4,7 +4,7 @@
  * The renderer sets the render hook's props, which the panel computes on each visit, as the `props` property, which
  * renders it again, into its light DOM, where the plugin's stylesheet styles it.
  *
- * @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.gen').StockAlertsNoticeProps>} Notice
+ * @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.schema').StockAlertsNoticeProps>} Notice
  */
 class StockAlertsNotice extends HTMLElement {
     /** @type {Notice['props'] | undefined} */

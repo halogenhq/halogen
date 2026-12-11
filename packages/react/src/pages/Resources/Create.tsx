@@ -1,11 +1,17 @@
-import { breadcrumbItems, translator, type SharedProps, type ResourcesCreateProps } from '@halogenhq/core';
+import {
+    breadcrumbItems,
+    translator,
+    type SharedProps,
+    type ResourcesCreateProps,
+    type WithOnceProps,
+} from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import type { LayoutProps } from '@/types';
 
-type Props = ResourcesCreateProps;
+type Props = WithOnceProps<ResourcesCreateProps, 'resource'>;
 
 export default function Create({ resource, optionLabels, formActions, subNavigation }: Props) {
     return (

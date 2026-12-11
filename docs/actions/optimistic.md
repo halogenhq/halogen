@@ -19,7 +19,7 @@ Before you start: [Write an action](write-an-action.md) explains the record acti
 
 ## Patch the row at once
 
-Return a typed `RowPatch` from `ActionDefinition::optimistic`. Shop's shipping action patches the order status while its request runs:
+Return a typed `RowPatch` from `ActionDefinition::optimistic_with`. Shop's shipping action patches the order status while its request runs:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -38,7 +38,7 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(
         definition: ActionDefinition<Order, ()>,
     ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck).optimistic(|_order: &Order| {
+        definition.icon(Icon::Truck).optimistic_with(|_order: &Order| {
             RowPatch::new().set(Order::status, OrderStatus::Shipped)
         })
     }

@@ -16,8 +16,8 @@ use crate::{Notification, Panel, Resource};
 /// `TextInputColumn` that the user's table shows.
 ///
 /// The write is the edit page's update of that field alone, through the resource's form field of
-/// the column's name: it checks the policy's `update`, the field's rules, its `visible_to` and
-/// `editable_by`, the hooks and events of a save, and the row's version, so that a write over a
+/// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
+/// `editable_for`, the hooks and events of a save, and the row's version, so that a write over a
 /// change made since the list loaded writes nothing. A select column's value must be one of its
 /// options but the disabled ones.
 ///

@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::{Color, Icon};
 
 /// An on/off switch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Toggle {
     /// The props every field has.

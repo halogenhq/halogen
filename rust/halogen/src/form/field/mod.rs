@@ -1,4 +1,4 @@
-//! [`Field`]: what every form field shares, the column it writes, its label, visibility, conditions
+//! [`Field`]: what every form field shares, the column it writes, its label, visibility, expressions
 //! and rules, with the closures it keeps for them.
 
 mod macros;
@@ -32,7 +32,7 @@ use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
-/// What every form field shares: the column it writes, its label, visibility and conditions, and
+/// What every form field shares: the column it writes, its label, visibility and expressions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
 #[derive(Debug, Clone)]
 pub struct Field {
@@ -78,8 +78,8 @@ pub struct Field {
     required_when: Option<Expr>,
     disabled_when: Option<Expr>,
     derive_from: Option<DeriveFrom>,
-    visible_to: Option<FieldAbility>,
-    editable_by: Option<FieldAbility>,
+    visible_for: Option<FieldAbility>,
+    editable_for: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
     relationship: Option<RecordOptions>,
     upload: Option<Upload>,
@@ -156,8 +156,8 @@ impl Field {
             required_when: None,
             disabled_when: None,
             derive_from: None,
-            visible_to: None,
-            editable_by: None,
+            visible_for: None,
+            editable_for: None,
             options_from: None,
             relationship: None,
             upload: None,
@@ -264,22 +264,22 @@ impl Field {
     }
 
     /// Whether `operation` may write the field: its page shows it, and neither disabled nor
-    /// read-only. A field that the user may not change, or that a condition hides or disables, is
+    /// read-only. A field that the user may not change, or that an expression hides or disables, is
     /// still left out on the request (see [`Form::access`](super::Form::access)).
     pub fn is_writable_on(&self, operation: Operation) -> bool {
         !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
     }
 
     /// Whether a create can leave the field out: it is hidden, disabled or read-only on the create
-    /// page, a condition can hide or disable it, or a policy method can keep a user from seeing or
+    /// page, an expression can hide or disable it, or a policy method can keep a user from seeing or
     /// changing it.
     pub(crate) fn can_be_left_out(&self) -> bool {
         !self.is_writable_on(Operation::Create)
             || self.visible_when.is_some()
             || self.hidden_when.is_some()
             || self.disabled_when.is_some()
-            || self.visible_to.is_some()
-            || self.editable_by.is_some()
+            || self.visible_for.is_some()
+            || self.editable_for.is_some()
     }
 
     /// The value the create page starts with, which a create also writes when the input leaves
@@ -427,20 +427,20 @@ impl Field {
             .try_fold(value, |value, hook| (hook.0)(value))
     }
 
-    /// Whether a condition that hides the field keeps its value: the form submits it, and the
+    /// Whether an expression that hides the field keeps its value: the form submits it, and the
     /// server validates and writes it.
     pub fn is_dehydrated_when_hidden(&self) -> bool {
         self.dehydrated_when_hidden
     }
 
-    /// Whether `user` may see the field, as its `visible_to` decides.
-    pub(crate) async fn is_visible_to(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
-        allows(self.visible_to.as_ref(), user).await
+    /// Whether `user` may see the field, as its `visible_for` decides.
+    pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        allows(self.visible_for.as_ref(), user).await
     }
 
-    /// Whether `user` may change the field, as its `editable_by` decides.
+    /// Whether `user` may change the field, as its `editable_for` decides.
     pub(crate) async fn is_editable_by(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
-        allows(self.editable_by.as_ref(), user).await
+        allows(self.editable_for.as_ref(), user).await
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
@@ -502,7 +502,7 @@ impl Field {
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
-            visible_to: self.visible_to.is_some(),
+            visible_to: self.visible_for.is_some(),
             // Only a hook makes a request worth sending.
             live: self
                 .after_state_updated
@@ -515,15 +515,15 @@ impl Field {
         }
     }
 
-    /// Whether the field has any condition, which the server then evaluates on the input.
-    pub(crate) fn has_conditions(&self) -> bool {
+    /// Whether the field has any expression, which the server then evaluates on the input.
+    pub(crate) fn has_expressions(&self) -> bool {
         self.visible_when.is_some()
             || self.hidden_when.is_some()
             || self.disabled_when.is_some()
             || self.required_when.is_some()
     }
 
-    /// The fields whose values the conditions that can hide or disable this field read.
+    /// The fields whose values the expressions that can hide or disable this field read.
     pub(crate) fn excluded_by(&self) -> Vec<&str> {
         let mut names = Vec::new();
         for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]
@@ -535,7 +535,7 @@ impl Field {
         names
     }
 
-    /// What the field's conditions make of it over the form's `values`.
+    /// What the field's expressions make of it over the form's `values`.
     pub(crate) fn state(&self, values: &Map<String, Value>) -> FieldState {
         let holds = |expr: &Option<Expr>| expr.as_ref().map(|expr| expr.evaluate(values));
         FieldState {
@@ -852,11 +852,11 @@ impl Field {
     }
 
     pub(crate) fn set_visible_to(&mut self, ability: FieldAbility) {
-        self.visible_to = Some(ability);
+        self.visible_for = Some(ability);
     }
 
     pub(crate) fn set_editable_by(&mut self, ability: FieldAbility) {
-        self.editable_by = Some(ability);
+        self.editable_for = Some(ability);
     }
 
     /// The options of a select that depend on another field's value.
@@ -947,7 +947,7 @@ impl Field {
 
     /// Whether a policy method decides who may see or change the field.
     pub(crate) fn has_policy(&self) -> bool {
-        self.visible_to.is_some() || self.editable_by.is_some()
+        self.visible_for.is_some() || self.editable_for.is_some()
     }
 }
 

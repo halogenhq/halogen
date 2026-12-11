@@ -113,7 +113,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         hidden_actions,
         ..
     } = soft_deleting(args, context, |method| policy_check(method, true));
-    let delete_model_write = match context.delete_using {
+    let delete_model_write = match context.replaced_delete {
         Some(call) => quote!(async move { #call }),
         None => delete_write.clone(),
     };
@@ -381,8 +381,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             relationships: &::halogen::action::Relationships<'_, #user>,
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
-            // `DeleteAction::using` deletes through the resource's path, with the action's write.
-            let (result, files) = match action.delete_using() {
+            // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
+            let (result, files) = match action.replaced_delete() {
                 ::core::option::Option::Some(using) => {
                     delete_record(&resource.labels.slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using)).await?;
                     (

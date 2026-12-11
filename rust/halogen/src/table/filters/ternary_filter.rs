@@ -21,6 +21,16 @@ pub struct TernaryFilter<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TernaryFilter<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TernaryFilter")
+            .field("checks_null", &self.checks_null)
+            .field("method", &self.method)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> TernaryFilter<M> {
     /// A filter of yes, no or either on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

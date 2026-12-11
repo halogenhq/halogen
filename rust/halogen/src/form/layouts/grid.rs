@@ -33,6 +33,15 @@ pub struct Grid<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Grid<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Grid")
+            .field("inline_label", &self.inline_label)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Grid<C> {
     /// A grid with no children.
     pub fn new() -> Self {

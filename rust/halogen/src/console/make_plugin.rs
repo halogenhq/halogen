@@ -63,6 +63,11 @@ pub(crate) fn make(
     };
     let module = format!("{dist}/{kebab}.js");
     let notice = format!("{dist}/{kebab}-notice.js");
+    // The notice's props schema sits beside the host's components, where its types import it from.
+    let props_schema = match as_crate {
+        false => format!("resources/js/halogen/{kebab}-notice.schema.json"),
+        true => format!("packages/{kebab}/resources/js/halogen/{kebab}-notice.schema.json"),
+    };
 
     let (written, path) = match as_crate {
         false => (
@@ -77,7 +82,12 @@ pub(crate) fn make(
             format!("{snake}::{plugin}"),
         ),
     };
-    for file in written.iter().chain([&test, &module]).chain(element.then_some(&notice)) {
+    let element_files = [&notice, &props_schema];
+    for file in written
+        .iter()
+        .chain([&test, &module])
+        .chain(element.then_some(element_files).into_iter().flatten())
+    {
         project.refuse_existing(file, force)?;
     }
 
@@ -119,9 +129,8 @@ pub(crate) fn make(
                  .components([{plugin}Notice::COMPONENT])\n                    .schema({schema}),\n            )"
             ),
             format!(
-                "\n/// What `{plugin}Notice` receives as `props`, which `cargo test` exports to\n/// \
-                 `resources/js/halogen/{kebab}-notice.gen.ts`.\n#[derive(Serialize, halogen::TS)]\n#[ts(crate = \
-                 \"halogen::ts_rs\", export, export_to = \"../resources/js/halogen/{kebab}-notice.gen.ts\")]\n#[serde(\
+                "\n/// What `{plugin}Notice` receives as `props`, which\n/// \
+                 `resources/js/halogen/{kebab}-notice.schema.json` describes.\n#[derive(Serialize)]\n#[serde(\
                  rename_all = \"camelCase\")]\npub struct {plugin}NoticeProps {{}}\n\n/// The {title} plugin's notice at \
                  the end of the sidebar's navigation, a custom element of the plugin's\n/// module, which every \
                  renderer hosts.\npub struct {plugin}Notice;\n\nimpl HookComponent for {plugin}Notice {{\n    const \
@@ -164,10 +173,21 @@ pub(crate) fn make(
         project.write(file, &render(&project.stub(stub), &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
-    write_module(&project, &module, &notice, &plugin, &title, &kebab, element, renderer)?;
+    write_module(
+        &project,
+        &module,
+        &notice,
+        &props_schema,
+        &plugin,
+        &title,
+        &kebab,
+        element,
+        renderer,
+    )?;
     notes.push(Note::Done(format!("Created {module}.")));
     if element {
         notes.push(Note::Done(format!("Created {notice}.")));
+        notes.push(Note::Done(format!("Created {props_schema}.")));
     }
     let uses = format!(
         "use {}::User;\nuse {path};\nuse {};\nuse halogen::testing::assert_plugin_conforms;",
@@ -240,12 +260,14 @@ pub(crate) fn make(
 }
 
 /// Writes the plugin's asset module at `module`, which registers nothing yet for the panel's
-/// `renderer`, or with `element`, registers the render hook's notice, the custom element at `notice`.
+/// `renderer`, or with `element`, registers the render hook's notice, the custom element at `notice`
+/// whose props `schema` describes.
 #[expect(clippy::too_many_arguments, reason = "the plugin's names and files, each one value")]
 fn write_module(
     project: &Project,
     module: &str,
     notice: &str,
+    schema: &str,
     plugin: &str,
     title: &str,
     kebab: &str,
@@ -276,12 +298,19 @@ fn write_module(
         ),
     )?;
     let types = match module.starts_with("packages/") {
-        true => format!("../resources/js/halogen/{kebab}-notice.gen"),
-        false => format!("../../../../../resources/js/halogen/{kebab}-notice.gen"),
+        true => format!("../resources/js/halogen/{kebab}-notice.schema"),
+        false => format!("../../../../../resources/js/halogen/{kebab}-notice.schema"),
     };
     let tag = format!("{kebab}-notice");
     let name = format!("{plugin}Notice");
     let props = format!("{plugin}NoticeProps");
+    project.write(
+        schema,
+        &render(
+            &project.stub("component.schema.json.stub"),
+            &[("name", &name), ("props", &props)],
+        ),
+    )?;
     project.write(
         notice,
         &render(
@@ -457,6 +486,26 @@ mod tests {
     }
 
     #[test]
+    fn an_element_plugin_keeps_a_components_props_schema_of_its_notices_name() {
+        let project = Scratch::new("notice-schema-collision");
+        project.write(
+            "resources/js/halogen/reports-notice.schema.json",
+            r#"{ "title": "ReportsNoticeProps" }"#,
+        );
+        let renderer = PanelRenderer::of::<Fixture>();
+
+        assert_eq!(
+            make(&project.0, &renderer, "Reports", false, true, false).unwrap_err(),
+            "resources/js/halogen/reports-notice.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/plugins/reports.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/reports-notice.schema.json"),
+            r#"{ "title": "ReportsNoticeProps" }"#
+        );
+    }
+
+    #[test]
     fn an_element_plugin_runs_on_every_renderer_with_its_notice() {
         let project = Scratch::new("element");
 
@@ -489,8 +538,9 @@ mod tests {
             "{plugin}"
         );
         assert!(
-            plugin.contains(r#"export_to = "../resources/js/halogen/link-checker-notice.gen.ts""#),
-            "{plugin}"
+            project
+                .read("resources/js/halogen/link-checker-notice.schema.json")
+                .contains(r#""title": "LinkCheckerNoticeProps""#)
         );
         let dist = "src/admin/plugins/link_checker/dist";
         let module = project.read(&format!("{dist}/link-checker.js"));
@@ -509,7 +559,7 @@ mod tests {
         );
         assert!(
             notice.contains(
-                "HalogenHookElement<import('../../../../../resources/js/halogen/link-checker-notice.gen').\
+                "HalogenHookElement<import('../../../../../resources/js/halogen/link-checker-notice.schema').\
                  LinkCheckerNoticeProps>"
             ),
             "{notice}"
@@ -533,7 +583,12 @@ mod tests {
         assert!(
             project
                 .read("packages/shop/dist/shop-notice.js")
-                .contains("import('../resources/js/halogen/shop-notice.gen').ShopNoticeProps")
+                .contains("import('../resources/js/halogen/shop-notice.schema').ShopNoticeProps")
+        );
+        assert!(
+            project
+                .read("packages/shop/resources/js/halogen/shop-notice.schema.json")
+                .contains(r#""title": "ShopNoticeProps""#)
         );
         assert!(notes.contains(&Note::Done("Created packages/shop/dist/shop-notice.js.".into())));
         // Its custom elements run on every renderer, so it needs none.

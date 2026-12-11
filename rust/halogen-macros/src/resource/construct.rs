@@ -205,8 +205,8 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                 }
                 let marked: [(&str, &str, &[&str], ::std::vec::Vec<&str>); 4] = [
-                    ("search", "Table::search_using", &[#(#search_names),*], table.search_method().into_iter().collect()),
-                    ("sort", "Sort::using", &[#(#sort_names),*], table.sort_methods()),
+                    ("search", "Table::search_by", &[#(#search_names),*], table.search_method().into_iter().collect()),
+                    ("sort", "Sort::named", &[#(#sort_names),*], table.sort_methods()),
                     ("tab", "Tab::query", &[#(#tab_names),*], table.tab_methods()),
                     ("ternary", "TernaryFilter::query", &[#(#ternary_names),*], table.ternary_methods()),
                 ];
@@ -238,7 +238,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                         ::core::stringify!(#resource),
                     ));
                 }
-                if table.searches_with() == ::halogen::table::SearchMode::Engine && !SEARCHES_ENGINE {
+                if ::halogen::macro_support::search_mode(&table) == ::halogen::table::SearchMode::Engine && !SEARCHES_ENGINE {
                     problems.push(::std::format!(
                         "{} searches its search engine only when `table()` names `SearchMode::Engine` itself",
                         ::core::stringify!(#resource),
@@ -274,7 +274,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     for method in table.sort_methods() {
                         problems.push(::std::format!(
                             "{} can't sort by `{method}`: a cursor-paginated table can't sort through a method. \
-                             Remove `Sort::using({method:?}, ..)` or `{paging}`",
+                             Remove `Sort::named({method:?}, ..)` or `{paging}`",
                             ::core::stringify!(#resource),
                         ));
                     }
@@ -374,7 +374,7 @@ mod tests {
                     labels: &none,
                     database_transactions: &none,
                     navigation_icon: &none,
-                    delete_using: None,
+                    replaced_delete: None,
                 };
                 let code = constructor(Constructor {
                     declaration,

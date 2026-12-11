@@ -91,7 +91,7 @@ error[E0599]: no method named `hidden_button_labels` found for struct `halogen::
 | [`icons`](#icons) | `(value, Icon)` pairs | An icon on each button |
 | [`tooltips`](#tooltips) | `(value, text)` pairs | A tooltip on each button |
 | [`hidden_button_labels`](#hidden_button_labels) | | Shows each button's icon alone |
-| [`disable_option_when`](#disable_option_when) | `Fn(&str) -> bool` | Shows some buttons without letting anyone press them |
+| [`disabled_options_with`](#disabled_options_with) | `Fn(&str) -> bool` | Shows some buttons without letting anyone press them |
 | [`grouped`](#grouped) | | Joins the buttons into one control |
 | [`columns`](#columns) | a number, or `Responsive` | Lays the buttons out in columns |
 | [`grid_direction`](#grid_direction) | `GridDirection` | Fills the columns across or down |
@@ -251,9 +251,9 @@ ToggleButtons::new(Customer::newsletters)
 
 [`hidden_button_labels` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.hidden_button_labels)
 
-### `disable_option_when`
+### `disabled_options_with`
 
-`ToggleButtons::disable_option_when` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
+`ToggleButtons::disabled_options_with` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
 
 ```rust,standalone_crate {preview="Five Status buttons with Shipped selected and Delivered disabled."}
 # use app::*;
@@ -265,13 +265,13 @@ ToggleButtons::new(Customer::newsletters)
 // The carrier's tracking marks an order delivered, never the team.
 ToggleButtons::new(Order::status)
     .options(OrderStatus::options())
-    .disable_option_when(|status: &str| status == "delivered")
+    .disabled_options_with(|status: &str| status == "delivered")
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.disable_option_when)
+[`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.disabled_options_with)
 
 ## Layout
 

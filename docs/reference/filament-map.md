@@ -79,7 +79,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 | `->viteTheme(..)` | `.theme("/build/halogen/theme.css")`, which `make:halogen-theme` adds |
 | `->navigationGroups([...])` | `.navigation_groups([NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart)])`, a group named by an enum's value |
 | `NavigationItem::make(..)->url(..)` | `.navigation_item(NavigationItem::new("Storefront").url(..))` |
-| `->navigation(fn (NavigationBuilder $b) => ..)` | `.navigation_using(\|builder, user: &User\| ..)` |
+| `->navigation(fn (NavigationBuilder $b) => ..)` | `.navigation_with(\|builder, user: &User\| ..)` |
 | `->topNavigation()`, `->topbar(false)`, `->navigation(false)` | `.top_navigation()`, `.without_topbar()`, `.without_navigation()` |
 | `->userMenuItems([...])` | `.user_menu_items([..])`, with links and typed actions |
 | `->sidebarCollapsibleOnDesktop()`, `->sidebarWidth(..)` | `.sidebar(Sidebar::new()..)` |
@@ -93,7 +93,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 | `FilamentIcon::register([..])` | `.icons([(IconAlias::TablesSearchField, Icon::TextSearch)])` |
 | `->multiFactorAuthentication([..])` | `.multi_factor_authentication(MultiFactorAuthentication::new().app(..).email(..).passkeys(..))` |
 | `->broadcasting()` | `.broadcasting()`, over Reverb |
-| `FilamentTimezone::set(..)` | `.timezone("Asia/Ho_Chi_Minh")`, or `.timezone_using(\|user: &User\| ..)` |
+| `FilamentTimezone::set(..)` | `.timezone("Asia/Ho_Chi_Minh")`, or `.timezone_with(\|user: &User\| ..)` |
 
 ## Tenancy
 
@@ -128,7 +128,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 | `ManageRecords` (a simple resource) | `simple` in the attribute: the list creates and edits in modals at `?create=1` and `?edit={key}` |
 | `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` in the `impl` |
 | `mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()`, `mutateFormDataBeforeFill()` | `mutate_before_create`, `mutate_before_save`, `mutate_before_fill`, over a typed `FormData<Order>` |
-| `handleRecordCreation()`, `handleRecordUpdate()` | `create_using`, `save_using`, `delete_using` |
+| `handleRecordCreation()`, `handleRecordUpdate()` | `create_record`, `save_record`, `delete_record` |
 | `getRedirectUrl()`, `getCreatedNotification()` | `fn create_page_redirect`, `fn edit_page_redirect`, `fn created_notification`, `fn saved_notification` |
 | `->resourceCreatePageRedirect('index')` | `.resource_create_page_redirect(RedirectPage::Index)` on the panel |
 | `EditRecord::stickyFormActions()` | The default; `without_sticky_form_actions` turns it off, `autosave = Duration::from_secs(5)` saves by itself |
@@ -186,22 +186,22 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 |---|---|
 | `TextColumn::make('number')->searchable()->sortable()` | `TextColumn::new(Order::number).searchable().sortable()` |
 | `TextColumn::make('customer.name')` | `TextColumn::relationship(Order::customer, Customer::name)` |
-| `->badge()->color(..)->icon(..)` | `.badge().labels(OrderStatus::options()).colors(OrderStatus::colors())`, from the enum's derives, and `.icon_using(\|order: &Order\| Some(order.status.icon()))` |
+| `->badge()->color(..)->icon(..)` | `.badge().labels(OrderStatus::options()).colors(OrderStatus::colors())`, from the enum's derives, and `.icon_with(\|order: &Order\| Some(order.status.icon()))` |
 | `->money('usd')`, `->dateTime()`, `->since()` | `.money("USD")`, `.date_time()`, `.since()` |
 | `->counts('items')` | `TextColumn::count(Order::items)` |
-| `->color(fn (Order $record) => ..)`, `->description(fn ..)` | `.color_using(\|order: &Order\| ..)`, `.description_using(..)`, run on the server per row |
+| `->color(fn (Order $record) => ..)`, `->description(fn ..)` | `.color_with(\|order: &Order\| ..)`, `.description_with(..)`, run on the server per row |
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.searchable_individually()`, read from `search_columns[col]` |
-| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_using("name")` with a `#[search("name")]` method |
+| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_by("name")` with a `#[search("name")]` method |
 | `->defaultSort('placed_at', 'desc')` | `.default_sort_by([Sort::desc(Order::placed_at)])` |
-| `->sortable(query: fn ..)` | `Sort::using("name", ..)` with a `#[sort("name")]` method |
+| `->sortable(query: fn ..)` | `Sort::named("name", ..)` with a `#[sort("name")]` method |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.groups((Group::new(Order::status).labels(OrderStatus::options()),))`, `.default_group(..)` |
 | `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `.query("name")` with a `#[tab("name")]` method |
 | `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.paginated([10, 25, 50])`, `.cursor_paginate()`, `.simple_paginate()` |
 | `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.max_selectable_records(..)`, 1,000 unless set; `.select_current_page_only()` |
 | `->poll('10s')` | `.poll(Duration::from_secs(10))` |
-| `->recordUrl(null)`, `->recordClasses(..)`, `->striped()` | `.without_record_url()`, `.record_color(\|order: &Order\| ..)`, `.striped()` |
+| `->recordUrl(null)`, `->recordClasses(..)`, `->striped()` | `.without_record_url()`, `.record_color_with(\|order: &Order\| ..)`, `.striped()` |
 | `->stackedOnMobile()` | The default: cards on phones |
 | `->persistFiltersInSession()` and siblings | The default: the browser remembers each user's last query |
 | `->records(fn () => ..)` from an API | A `TableSource` with a `#[derive(halogen::Row)]` struct |
@@ -231,7 +231,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 |---|---|
 | `TextEntry::make('total')->money('usd')` | `TextEntry::new(Order::total).money("USD")` |
 | `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
-| `->visible(fn (Order $record) => ..)` | `.visible(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
+| `->visible(fn (Order $record) => ..)` | `.visible_with(\|order: &Order\| ..)` or `.visible_for(OrderPolicy::..)`; a hidden entry's value never reaches the page |
 
 ## Actions
 
@@ -266,7 +266,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 | `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::count::<Order>()`, `Stat::sum(Order::total)` |
 | `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::sum(orders, Order::placed_at, Order::total)` |
 | `TableWidget` | `type Content = TableWidget<OrderResource>;` |
-| `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.can_view(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
+| `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.visible_for(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
 
 ## Tests
 

@@ -23,7 +23,10 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
     const resource = useMemo(
         () =>
             heading
-                ? { ...data.resource, table: { ...data.resource.table, heading, description: description ?? null } }
+                ? {
+                      ...data.resource,
+                      table: { ...data.resource.table, heading, description: description ?? undefined },
+                  }
                 : data.resource,
         [data.resource, heading, description],
     );

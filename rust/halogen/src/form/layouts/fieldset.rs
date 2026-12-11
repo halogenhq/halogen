@@ -21,6 +21,16 @@ pub struct Fieldset<C: ?Sized> {
     group: Group<C>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Fieldset<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Fieldset")
+            .field("label", &self.label)
+            .field("contained", &self.contained)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Fieldset<C> {
     /// A fieldset whose legend is `label`.
     pub fn new(label: impl Into<String>) -> Self {

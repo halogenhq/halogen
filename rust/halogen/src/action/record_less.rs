@@ -85,6 +85,12 @@ pub struct RecordLessAction<U> {
     runner: Option<Box<dyn Runner<U>>>,
 }
 
+impl<U> std::fmt::Debug for RecordLessAction<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RecordLessAction").finish_non_exhaustive()
+    }
+}
+
 impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// The resource action `A` of the resource `R`, whose user is `U`.
     pub(super) fn resource<A, R>() -> Self

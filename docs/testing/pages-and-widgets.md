@@ -58,7 +58,7 @@ async fn the_dashboard_counts_the_months_orders_by_status(
 
 `assert_widget_visible::<W>()` checks placement. `widget_data::<W>().await` returns `schema::StatsOverview`, `schema::Chart`, or a custom widget's props, according to its content type. It fetches deferred or lazy data through a reload and uses eager data already on the page. A [table widget](../dashboards-and-widgets/table-widgets.md) has no typed `widget_data`; test its records through the resource list.
 
-Use `assert_widget_hidden::<W>()` for a widget excluded by `can_view`, a table widget whose resource cannot be listed, or a widget absent from that page. A failed widget assertion lists the page's widgets.
+Use `assert_widget_hidden::<W>()` for a widget excluded by `visible_for`, a table widget whose resource cannot be listed, or a widget absent from that page. A failed widget assertion lists the page's widgets.
 
 ## Filter a dashboard
 

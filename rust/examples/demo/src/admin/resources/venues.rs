@@ -86,7 +86,7 @@ impl VenueResource {
                 .column_span_full(),
             // The door code and the Wi-Fi are the community team's, who open the venue on the night.
             KeyValue::new(Venue::details)
-                .visible_to(VenuePolicy::view_details)
+                .visible_for(VenuePolicy::view_details)
                 .key_label("Detail")
                 .value_label("Value")
                 .key_placeholder("Door code")
@@ -140,7 +140,7 @@ impl VenueResource {
                 .placeholder("No photos")
                 .column_span_full(),
             KeyValueEntry::new(Venue::details)
-                .visible_to(VenuePolicy::view_details)
+                .visible_for(VenuePolicy::view_details)
                 .key_label("Detail")
                 .value_label("Value")
                 .column_span_full(),

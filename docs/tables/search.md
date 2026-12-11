@@ -65,7 +65,7 @@ Input is capped at 1,000 characters (`MAX_SEARCH_LENGTH`). Input with more than 
 
 ## Search for the whole input
 
-Use `split_search_terms(false)` to match the input as a whole:
+Use `without_split_search_terms()` to match the input as a whole:
 
 ```rust,standalone_crate
 # use app::*;
@@ -74,7 +74,7 @@ Use `split_search_terms(false)` to match the input as a whole:
 # fn table(table: Table<Order>) -> Table<Order> {
 table
     .columns((TextColumn::new(Order::notes).searchable(),))
-    .split_search_terms(false)
+    .without_split_search_terms()
 # }
 # fn main() {}
 ```
@@ -304,7 +304,7 @@ The list reads up to 1,000 engine keys (`MAX_ENGINE_RESULTS`), then applies reso
 
 ## Search through a method of yours
 
-Route the complete input to a `#[search]` resource method with `search_using`:
+Route the complete input to a `#[search]` resource method with `search_by`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -327,7 +327,7 @@ impl OrderResource {
     fn table(table: Table<Order>) -> Table<Order> {
         table
             .columns((TextColumn::new(Order::number),))
-            .search_using("number_or_notes")
+            .search_by("number_or_notes")
     }
 
     /// Order numbers are typed whole; notes are searched by any part.
@@ -384,7 +384,7 @@ async fn staff_find_an_order_by_its_number(app: Application) -> laravel::Result<
 
 ### The search box doesn't show
 
-Declare a visible searchable column, add columns with `Table::searchable`, or supply `search_using`. Withheld columns cannot enable search for the requesting user.
+Declare a visible searchable column, add columns with `Table::searchable`, or supply `search_by`. Withheld columns cannot enable search for the requesting user.
 
 ### "pho" doesn't find "Phở" on SQLite
 

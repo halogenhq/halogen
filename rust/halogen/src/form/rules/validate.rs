@@ -1,5 +1,5 @@
 //! How a form validates a request's input: the rules of the fields that its page shows over their
-//! conditions' states, and the input it writes.
+//! expressions' states, and the input it writes.
 
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
@@ -9,14 +9,14 @@ use crate::form::expr::FieldStates;
 use crate::form::{Field, FieldAccess, Form, Operation};
 
 impl<M: 'static> Form<M> {
-    /// `operation`'s rules without the fields' conditions.
+    /// `operation`'s rules without the fields' expressions.
     #[cfg(test)]
     pub(crate) fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
         self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
     }
 
     /// `rules`, followed by the rules of every field that `operation`'s page shows, labelled as the
-    /// form labels the field, over the fields' `states`: a field that a condition hides or disables
+    /// form labels the field, over the fields' `states`: a field that an expression hides or disables
     /// has none, and one that `required_when` requires is required. `unique` builds the `unique`
     /// rule of a column, such as `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`, which the
     /// resource builds over its model's typed column. On edit it must ignore the record being
@@ -55,7 +55,7 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input, with the fields' conditions and each repeater item's own rules,
+    /// Validates `operation`'s input, with the fields' expressions and each repeater item's own rules,
     /// and returns what it writes.
     #[cfg(test)]
     pub(crate) async fn validate<R: Into<Rule>>(
@@ -98,7 +98,7 @@ impl<M: 'static> Form<M> {
     }
 
     /// The states of the fields that `operation`'s page shows, and the values it writes, over
-    /// `input`. The conditions see the values the page starts with for the fields that the input
+    /// `input`. The expressions see the values the page starts with for the fields that the input
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
     /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
     /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
@@ -106,7 +106,7 @@ impl<M: 'static> Form<M> {
     /// import writes them even when the page shows them disabled or read-only, as a column that only
     /// an import sets, and its update writes nothing else, so that the record keeps what the file
     /// lacks.
-    /// Fails with a `422` on the fields whose conditions never settle, and before anything, with a
+    /// Fails with a `422` on the fields whose expressions never settle, and before anything, with a
     /// `413` when a repeater's input holds more items than it processes, or a `422` when another list
     /// input holds more values than its field processes.
     pub(crate) fn resolve(
@@ -144,7 +144,7 @@ impl<M: 'static> Form<M> {
                     .find(|field| field.name() == name)
                     .map(|field| field.field_rules().attribute(&field.label()))
                     .unwrap_or_default();
-                errors.add(name, format!("The {label} field's conditions never settle."));
+                errors.add(name, format!("The {label} field's expressions never settle."));
             }
             laravel::Error::from(errors)
         })?;

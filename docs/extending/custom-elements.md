@@ -12,9 +12,9 @@ prerequisites:
 filament: JsField
 ---
 
-Build Shop's stock stepper as a custom element that every renderer can host, using plain JavaScript files served without a build.
+Build Shop's stock stepper as a custom element that every renderer hosts, from plain JavaScript files that the panel serves without a build.
 
-Before you start: [Write a custom field, column or entry](custom-components.md) explains the Rust declaration and typed column binding.
+Before you start: [Write a custom field, column or entry](custom-components.md) explains the Rust declaration and how a field binds to a typed column.
 
 ## Generate the element
 
@@ -22,24 +22,19 @@ Before you start: [Write a custom field, column or entry](custom-components.md) 
 laravel make:halogen-component StockStepper --element
 ```
 
-The command implements the [stock-stepper example](custom-components.md#generate-the-component) in `src/admin/components/stock_stepper.rs` and `public/halogen/components/stock-stepper.js`. It registers the tag `app-stock-stepper` in `public/halogen/elements.js` and loads that module on the panel.
+The command writes the [stock-stepper example](custom-components.md#generate-the-component) as `src/admin/components/stock_stepper.rs`, `public/halogen/components/stock-stepper.js` and `resources/js/halogen/stock-stepper.schema.json`. It registers the tag `app-stock-stepper` in `public/halogen/elements.js` and loads that module on the panel. It refuses to replace any of these files when one exists, unless you pass `--force`.
 
-Use `--column` or `--entry` for other record displays. `--widget` and `--hook` require `--element` and generate widget content or a [render-hook component](render-hooks.md). For a [custom page](../panels/custom-pages.md), use `make:halogen-page Restock --custom --element`, which writes the tag `app-restock-page`.
+Use `--column` or `--entry` for the other record displays. `--widget` and `--hook` require `--element` and write a widget's content or a [render-hook component](render-hooks.md). For a [custom page](../panels/custom-pages.md), `make:halogen-page Restock --custom --element` writes the tag `app-restock-page`.
 
 ## Type the field's props
 
-Set the step size through a serializable Rust struct:
+The step size comes from a serializable Rust struct:
 
 ```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
 use halogen::custom::CustomField;
 use serde::Serialize;
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-stepper.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockStepperProps {
     pub step: i32,
@@ -54,17 +49,39 @@ impl CustomField for StockStepper {
 # fn main() {}
 ```
 
-Run `cargo test` to export the props. Bind the field to `Product::stock` with a positive step, such as 10, using the resource example under [Type the props in Rust](custom-components.md#type-the-props-in-rust).
+Describe the same props in `resources/js/halogen/stock-stepper.schema.json`, one property for each field under the name that its serde attributes give it:
+
+```json {title="resources/js/halogen/stock-stepper.schema.json"}
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockStepperProps",
+    "description": "What the `StockStepper` component receives from the server's `StockStepperProps`.",
+    "type": "object",
+    "properties": {
+        "step": { "type": "integer", "minimum": 1 }
+    },
+    "required": ["step"],
+    "additionalProperties": false
+}
+```
+
+Generate the element's type from it with json-schema-to-typescript, which writes `stock-stepper.schema.d.ts` beside the schema:
+
+```shell
+npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
+```
+
+Bind the field to `Product::stock` with a positive step, such as 10, as the resource under [Type the props in Rust](custom-components.md#type-the-props-in-rust) does.
 
 ## Write the element
 
-Define setters for the properties the control reads. Send edits as bubbling `halogen-change` events whose `detail` contains the value:
+Define a setter for each property that the control reads, and send each edit as a bubbling `halogen-change` event whose `detail` holds the value:
 
 ```js {title="public/halogen/components/stock-stepper.js"}
 /**
  * The stock of a product, in units, with buttons that add or take away a carton.
  *
- * @typedef {import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/stock-stepper.gen').StockStepperProps>} Field
+ * @typedef {import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/stock-stepper.schema').StockStepperProps>} Field
  */
 class StockStepper extends HTMLElement {
     #input = document.createElement('input');
@@ -139,11 +156,11 @@ class StockStepper extends HTMLElement {
 customElements.define('app-stock-stepper', StockStepper);
 ```
 
-The renderer assigns properties before connection and updates them in place. Here the setters update the input and buttons, and `connectedCallback` inserts them into the element's children.
+The renderer assigns the properties before it connects the element and updates them in place afterwards. Here the setters update the input and the buttons, and `connectedCallback` puts them among the element's children.
 
-The panel supplies the surrounding label, helper text and error. Assign `controlId` to the input and `describedBy` to its `aria-describedby`. Render into light DOM so both labels and theme styles reach the control. Native `focusout` marks the field touched.
+The panel draws the label, the helper text and the error around the element. Give `controlId` to the input as its ID and `describedBy` to its `aria-describedby`. Render into the light DOM, so that both the label and the theme's styles reach the control. A native `focusout` marks the field as touched.
 
-The JSDoc type `HalogenFieldElement<StockStepperProps>` checks these properties against the exported Rust props. A component built with a framework follows the same [element contract](element-contract.md).
+The JSDoc type `HalogenFieldElement<StockStepperProps>` checks these properties against the type that json2ts generated from the props' schema. A component built with a framework follows the same [element contract](element-contract.md).
 
 ## Register it in the module of custom elements
 
@@ -153,9 +170,9 @@ import { registerHalogenElement } from '@halogenhq/core/registry';
 registerHalogenElement('StockStepper', 'app-stock-stepper', () => import('./components/stock-stepper.js'));
 ```
 
-The loader imports the file that calls `customElements.define`. Its tag must match the registration. Names are case-sensitive, tags need a lowercase name with a hyphen, and the `halogen-` prefix is reserved.
+The loader imports the file that calls `customElements.define`, whose tag must match the registration. Names are case-sensitive, a tag needs a lowercase name with a hyphen, and the `halogen-` prefix is reserved.
 
-The page's import map resolves `@halogenhq/core/registry`, so these public files run directly in the browser. Load the module with the `CustomElements` target:
+The page's import map resolves `@halogenhq/core/registry`, so these public files run in the browser as they are. Load the module with the `CustomElements` target:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -176,29 +193,29 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-List field, column, entry, widget and hook names in `components`; custom page names go in `pages`. Boot checks the manifest against what the panel renders.
+List the names of fields, columns, entries, widgets and hooks in `components`, and the names of custom pages in `pages`. The boot check compares the list with what the panel renders.
 
 ## Switch a component between the two kinds
 
-Keep the Rust type, props and resource binding. Remove the component from its renderer module's registration and manifest, then register and list it in the custom-element module. Reverse those steps to use a renderer component.
+Keep the Rust type, its props, their schema and the resource's binding. Remove the component from its renderer module's registration and list, then register and list it in the module of custom elements. Reverse those steps to make it a renderer's component again.
 
-A panel can load both module types, but each component name has one registration. Registering a name twice throws when the second registration runs.
+A panel can load both kinds of module, but each component name has one registration: registering a name twice throws when the second registration runs.
 
 ## Style the element
 
-Use the panel's [design tokens](themes.md#override-the-tokens) in CSS or through Tailwind utilities. Build a [custom theme](themes.md) for utilities used only by your elements; the generated theme scans `public/halogen`.
+Use the panel's [design tokens](themes.md#override-the-tokens) in CSS or through Tailwind utilities. Build a [custom theme](themes.md) for utilities that only your elements use; the generated theme scans `public/halogen`.
 
-A reusable plugin can carry a stylesheet through [`AssetModule::stylesheets`](asset-modules.md#stylesheets). An element builds its own markup or uses a framework that produces custom elements. The React primitives exported by `@halogenhq/react` require React components.
+A reusable plugin can carry a stylesheet through [`AssetModule::stylesheets`](asset-modules.md#stylesheets). An element builds its own markup or uses a framework that produces custom elements; the React primitives that `@halogenhq/react` exports need React components.
 
 ## Troubleshooting
 
 ### The field shows a notice in place of the element
 
-Inspect the browser console for a failed import or a missing tag definition. The message "the module of StockStepper defines no custom element app-stock-stepper" means the loaded file didn't define the registered tag.
+Look in the browser console for a failed import or a missing tag definition. The message "the module of StockStepper defines no custom element app-stock-stepper" means that the file the loader imported didn't define the registered tag.
 
 ### The label doesn't focus the input
 
-Assign `controlId` to the input's ID and keep the input in light DOM, where an external label can reach it.
+Give `controlId` to the input as its ID, and keep the input in the light DOM, where a label outside the element reaches it.
 
 ### The form never saves the value
 

@@ -12,11 +12,13 @@ use crate::{Color, Icon};
 /// Deletes a record in the trash from the database, after the user confirms, for the users whom the
 /// policy's `force_delete` allows, then goes to the list. It shows on the records in the trash alone,
 /// which a [`TrashedFilter`](crate::table::TrashedFilter) lists.
+#[derive(Debug)]
 pub struct ForceDeleteAction;
 
 /// Deletes the selected records in the trash from the database, after the user confirms, each under
 /// the policy's `force_delete`. It is named `force-delete` among the bulk actions, and refuses a
 /// record that isn't in the trash.
+#[derive(Debug)]
 pub struct ForceDeleteBulkAction;
 
 impl ActionName for ForceDeleteAction {
@@ -35,7 +37,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
-            .visible(R::is_trashed)
+            .visible_with(R::is_trashed)
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {

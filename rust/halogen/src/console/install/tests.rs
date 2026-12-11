@@ -63,6 +63,17 @@ pub struct User {
 }
 ";
 
+const CARGO_TOML: &str = "[package]
+name = \"app\"
+
+[dependencies]
+halogen = \"0.3\"
+laravel-rust = \"0.3\"
+
+[dev-dependencies]
+tokio = \"1\"
+";
+
 /// A scratch project with the skeleton's layout.
 struct Scratch(PathBuf);
 
@@ -73,6 +84,7 @@ impl Scratch {
         let scratch = Self(dir);
         // The settings of this repository, which the demo's files that the installer writes follow.
         scratch.write("rustfmt.toml", "max_width = 120\n");
+        scratch.write(MANIFEST, CARGO_TOML);
         scratch.write("src/app.rs", APP_RS);
         scratch.write("src/lib.rs", LIB_RS);
         scratch.write("src/models/user.rs", USER_RS);
@@ -91,10 +103,20 @@ impl Scratch {
     }
 
     fn files(&self) -> Vec<(String, String)> {
-        [PANEL, RESOURCES, POLICY, POLICIES, LIB, APP, CONSOLE, USER_COMMAND]
-            .iter()
-            .map(|file| (file.to_string(), self.read(file)))
-            .collect()
+        [
+            PANEL,
+            RESOURCES,
+            POLICY,
+            POLICIES,
+            LIB,
+            APP,
+            CONSOLE,
+            USER_COMMAND,
+            MANIFEST,
+        ]
+        .iter()
+        .map(|file| (file.to_string(), self.read(file)))
+        .collect()
     }
 }
 
@@ -147,6 +169,13 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
             .contains("matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            && user.email_verified_at.is_some()")
     );
     assert_eq!(project.read(POLICIES), "mod admin;\n\npub use admin::AdminPolicy;\n");
+    assert_eq!(
+        project.read(MANIFEST),
+        CARGO_TOML.replace(
+            "[dev-dependencies]\n",
+            "[dev-dependencies]\nhalogen = { version = \"0.3\", features = [\"contract-checks\"] }\n"
+        )
+    );
     assert_eq!(
         project.read(LIB),
         LIB_RS
@@ -213,6 +242,10 @@ fn prints_what_it_cannot_add() {
     project.write(APP, "pub fn create() -> Application {\n    build()\n}\n");
     project.write(LIB, "");
     project.write(PANEL, "// mine\n");
+    project.write(
+        MANIFEST,
+        "[dependencies]\nhalogen = { git = \"https://example.com/halogen\", features = [\"search\"] }\n",
+    );
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
     assert_eq!(project.read(APP), "pub fn create() -> Application {\n    build()\n}\n");
@@ -225,7 +258,8 @@ fn prints_what_it_cannot_add() {
             _ => None,
         })
         .collect();
-    assert_eq!(snippets.len(), 4, "{notes:?}");
+    assert_eq!(snippets.len(), 5, "{notes:?}");
+    assert!(snippets.contains(&"cargo add --dev halogen --features contract-checks"));
     assert!(snippets.contains(&panel_stub(Fixture::PATH).as_str()));
     assert!(snippets.contains(&"pub mod admin;"));
     assert!(snippets.contains(&"pub mod policies;"));
@@ -636,5 +670,44 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
     assert!(
         matches!(&notes[..], [Note::Warn(warning), _] if warning.starts_with(&format!("Left {SKILL} as it is"))),
         "{notes:?}"
+    );
+}
+
+#[test]
+fn the_dev_dependency_keeps_the_source_of_halogen() {
+    use super::steps::dev_dependency_with_contract_checks as dev;
+
+    assert_eq!(
+        dev("[dependencies]\nhalogen = { path = \"../halogen\" }\n").as_deref(),
+        Some(
+            "[dependencies]\nhalogen = { path = \"../halogen\" }\n\n[dev-dependencies]\n\
+             halogen = { path = \"../halogen\", features = [\"contract-checks\"] }\n"
+        )
+    );
+    assert_eq!(
+        dev("[dependencies]\nhalogen = { version = \"0.3\", features = [\"search\"] }\n"),
+        None
+    );
+    assert_eq!(dev("[dependencies]\nhalogen.workspace = true\n"), None);
+    // A line this doesn't fully read goes to `cargo add`, which keeps the manifest valid.
+    assert_eq!(dev("[dependencies]\nhalogen = \"0.3\" # panel\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\", }\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\" } # panel\n"), None);
+    assert_eq!(dev("[dependencies]\nhalogen = {}\n"), None);
+    assert_eq!(dev("[dev-dependencies]\nhalogen = \"0.3\"\n"), None);
+    assert_eq!(
+        dev("[package]\nname = \"forge\"\n[dependencies]\nhalogen = \"0.3\"\n[dev-dependencies]\nhalogen = \"0.3\"\n"),
+        None
+    );
+    assert_eq!(
+        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies.halogen]\nversion = \"0.3\"\n"),
+        None
+    );
+    assert_eq!(
+        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\nserde_json = \"1\"").as_deref(),
+        Some(
+            "[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\n\
+             halogen = { version = \"0.3\", features = [\"contract-checks\"] }\nserde_json = \"1\""
+        )
     );
 }

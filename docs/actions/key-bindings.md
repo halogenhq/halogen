@@ -37,7 +37,7 @@ use crate::models::{Order, OrderStatus};
 fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
     definition
         .icon(Icon::Truck)
-        .optimistic(|_order: &Order| {
+        .optimistic_with(|_order: &Order| {
             RowPatch::new().set(Order::status, OrderStatus::Shipped)
         })
         .key_bindings([KeyBinding::new(Key::S)])

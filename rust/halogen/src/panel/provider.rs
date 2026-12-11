@@ -110,7 +110,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         for plugin in &panel.registered_plugins {
             plugin.boot(&panel, Some(app.config())).await?;
         }
-        for boot in &panel.boot_using {
+        for boot in &panel.on_boot {
             boot(&panel).await?;
         }
         Ok(())
@@ -123,6 +123,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
 /// registers the same commands with its own renderer, so this provider is optional once the panel
 /// is registered.
 pub struct HalogenServiceProvider<R>(PhantomData<fn() -> R>);
+
+impl<R> std::fmt::Debug for HalogenServiceProvider<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("HalogenServiceProvider").finish_non_exhaustive()
+    }
+}
 
 impl<R: Renderer> HalogenServiceProvider<R> {
     /// The provider of the commands with the renderer `R`.

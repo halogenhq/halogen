@@ -37,6 +37,19 @@ pub struct Tabs<C: ?Sized> {
     tabs: Vec<Tab<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Tabs<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Tabs")
+            .field("vertical", &self.vertical)
+            .field("active_tab", &self.active_tab)
+            .field("contained", &self.contained)
+            .field("persist_tab", &self.persist_tab)
+            .field("inline_label", &self.inline_label)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Tabs<C> {
     /// A set of tabs with no tabs.
     pub fn new() -> Self {
@@ -180,6 +193,17 @@ pub struct Tab<C: ?Sized> {
     columns: Responsive<u8>,
     shown: Shown,
     components: Vec<Box<C>>,
+}
+
+impl<C: ?Sized> std::fmt::Debug for Tab<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Tab")
+            .field("label", &self.label)
+            .field("badge", &self.badge)
+            .field("badge_count", &self.badge_count)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<C: ?Sized> Tab<C> {
@@ -424,8 +448,8 @@ mod tests {
         let form = Form::<Post>::new().components((
             Tabs::new()
                 .tab(Tab::new("Details").schema((TextInput::new(Post::TITLE),)))
-                .tab(Tab::new("Admin").schema((Toggle::new(Post::PUBLISHED).visible_to(never),))),
-            Tabs::new().tab(Tab::new("Secret").schema((Textarea::new(Post::BODY).visible_to(never),))),
+                .tab(Tab::new("Admin").schema((Toggle::new(Post::PUBLISHED).visible_for(never),))),
+            Tabs::new().tab(Tab::new("Secret").schema((Textarea::new(Post::BODY).visible_for(never),))),
         ));
         let access = ready(form.access(&())).unwrap();
         let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
@@ -446,7 +470,7 @@ mod tests {
             .tab(Tab::new("Details").schema((TextInput::new(Post::TITLE),)))
             .tab(
                 Tab::new("Admin")
-                    .visible_to(never)
+                    .visible_for(never)
                     .schema((Toggle::new(Post::PUBLISHED),)),
             ),));
         let access = ready(form.access(&())).unwrap();

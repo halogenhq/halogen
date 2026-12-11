@@ -1,8 +1,9 @@
 //! Versioned UI schema types shared by Halogen and its frontend renderers.
 //!
 //! The builders in `halogen` produce these types, and they travel to the browser as the props of the
-//! panel's pages, which [`PageComponent`] names and [`props`] types. A renderer renders them from the
-//! TypeScript generated into `@halogenhq/core`'s `src/schema.gen.ts`.
+//! panel's pages, which [`PageComponent`] names and [`props`] types. Halogen's contract, the JSON
+//! Schema files of `contract/v1`, describes them for every language, and a renderer renders them
+//! from the TypeScript that `@halogenhq/core` generates from the contract.
 //!
 //! # Versions
 //!
@@ -21,7 +22,7 @@
 //! generated from the builders, which every renderer renders for each version through `@halogenhq/conformance`, and
 //! which CI keeps read-only once frozen.
 
-#![warn(missing_docs)]
+#![warn(missing_docs, missing_debug_implementations)]
 
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
@@ -30,14 +31,12 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 mod action;
 mod activity;
 mod ai;
 mod color;
 mod components;
+pub mod contract;
 #[cfg(test)]
 mod corpus;
 mod discussion;
@@ -51,8 +50,6 @@ mod notification;
 mod page;
 pub mod props;
 mod render_hook;
-#[cfg(test)]
-mod typescript;
 mod width;
 
 pub use action::{
@@ -110,7 +107,6 @@ impl<'de> Deserialize<'de> for Version {
 
 /// The panel shared with every page.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
     /// The URL path that the page's panel routes answer under, which the renderer builds the URLs of
@@ -211,9 +207,14 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_url: Option<String>,
     /// Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
-    /// path: a panel without a home dashboard has no Dashboard item then.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub home_url: Option<String>,
+    /// path: a panel without a home dashboard has no Dashboard item then. `Some(None)`, in a panel that
+    /// sets one, when the user has none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub home_url: Option<Option<String>>,
     /// Whether the pages leave out their breadcrumbs.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_breadcrumbs: bool,
@@ -228,7 +229,6 @@ pub struct Panel {
     /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
     /// statuses this leaves out.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "by_status")]
-    #[cfg_attr(test, ts(as = "BTreeMap<u16, ErrorNotification>"))]
     pub error_notifications: BTreeMap<u16, ErrorNotification>,
     /// Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -241,14 +241,18 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_revealable_passwords: bool,
     /// The tenant whose records the page shows, in a panel with tenants, which keys what the browser
-    /// keeps per user and heads the sidebar's tenant menu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tenant: Option<PanelTenant>,
+    /// keeps per user and heads the sidebar's tenant menu. `Some(None)`, in a panel with tenants, on a
+    /// page that shows a guest or a user of none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub tenant: Option<Option<PanelTenant>>,
 }
 
 /// The current tenant of a panel with tenants, such as the publication whose posts the page lists.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PanelTenant {
     /// The tenant's name, such as "The Forge".
@@ -270,7 +274,6 @@ pub struct PanelTenant {
 /// menu opens, then the host's items and the links to the tenant's profile, its billing and the
 /// registration of a new tenant, each when the panel has it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TenantMenu {
     /// Whether the menu leaves out the list of the user's tenants, so that it never asks for
@@ -320,7 +323,6 @@ mod by_status {
 
 /// The wording of the toast of a failed request.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorNotification {
     /// The toast's heading.
@@ -332,7 +334,6 @@ pub struct ErrorNotification {
 
 /// How the panel shows the users' notifications.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseNotifications {
     /// How often the bell reloads the unread count, in milliseconds, or never without one.
@@ -345,7 +346,6 @@ pub struct DatabaseNotifications {
 
 /// How the command palette searches the panel's records.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearch {
     /// How long the palette waits for the user to stop typing before it searches, in milliseconds.
@@ -353,17 +353,14 @@ pub struct GlobalSearch {
     /// The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK
     /// takes them: `mod+k`. The top bar's search field shows the first.
     #[serde(with = "crate::components::key_binding::spaced")]
-    #[cfg_attr(test, ts(type = "string"))]
     pub key_bindings: Vec<KeyBinding>,
 }
 
 /// A model managed by a panel.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Resource {
     /// The schema version, always [`VERSION`].
-    #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
     /// The URL segment of the resource's pages, such as `blog-posts`.
     pub slug: String,
@@ -413,7 +410,6 @@ pub const RECORD_TITLE: &str = "$title";
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PageHeading {
     /// The title of the browser's tab, and the heading unless the heading is set.
@@ -440,11 +436,9 @@ impl PageHeading {
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
 /// layouts, which it submits when it has a submit handler, and the actions in its header.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Page {
     /// The schema version, always [`VERSION`].
-    #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
     /// The URL segment of the page, under the panel's path.
     pub slug: String,
@@ -476,7 +470,6 @@ pub struct Page {
 
 /// The create and edit form of a resource.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Form {
     /// The columns that the form lays its components out in. Each spans all of them unless it sets
@@ -500,7 +493,6 @@ pub struct Form {
 
 /// What the View page shows of a record: entries, and layouts that hold them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Infolist {
     /// The columns that the infolist lays its components out in. Each spans all of them unless it
@@ -539,7 +531,6 @@ impl Infolist {
 /// The model is open so that plugins can add components: `component` names the renderer, for
 /// example `TextInput`, and every other key is a prop, for example `name`, `label` or `hiddenOn`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct Component {
     /// The name of the renderer, such as `TextInput`.
     pub component: String,
@@ -550,7 +541,6 @@ pub struct Component {
 
 /// The page a form is shown on, for props such as `hiddenOn`. The View page shows it read-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
     /// The create page.
@@ -574,7 +564,6 @@ impl Operation {
 
 /// The list page of a resource.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Table {
     /// The columns, in order.
@@ -799,7 +788,6 @@ pub struct Table {
 /// columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
 /// columns' labels and examples.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Importer {
     /// The columns that the import writes, in the dialog's order.
@@ -814,7 +802,6 @@ pub struct Importer {
 
 /// An export of a list's records, whose dialog chooses its columns and its kind of file.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Exporter {
     /// The columns that the file may have, in its order.
@@ -825,7 +812,6 @@ pub struct Exporter {
 
 /// A column that an export may write, which the dialog offers as a checkbox.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ExportColumn {
     /// The column's name, which the request's `columns` lists.
@@ -839,7 +825,6 @@ pub struct ExportColumn {
 
 /// A kind of file that an export writes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ExportFormat {
     /// A CSV file.
@@ -851,7 +836,6 @@ pub enum ExportFormat {
 
 /// A column that an import writes, which the dialog maps to a column of the file.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImportColumn {
     /// The record attribute that the column writes, the key of the request's `mapping`.
@@ -871,7 +855,6 @@ pub struct ImportColumn {
 
 /// A tab above a list, which keeps the records that its filters match.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TableTab {
     /// The tab's value in the `tab` query string.
@@ -892,7 +875,6 @@ pub struct TableTab {
 /// A group that a table's records may be grouped by: its records follow each other, in the group's
 /// order, under a row that names their group.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TableGroup {
     /// The group's value in the `group` query string.
@@ -916,7 +898,6 @@ pub struct TableGroup {
 /// narrow for a layout beside or above the records, the layout becomes the Filters button, while the
 /// active filters' chips stay above the list.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum FiltersLayout {
     /// In a popover behind a Filters button, the default.
@@ -942,7 +923,6 @@ pub enum FiltersLayout {
 
 /// A part of a table's filters form, which lays out the filters it names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FiltersFormComponent {
     /// The filters in columns of equal width at each size of their container.
@@ -953,7 +933,6 @@ pub enum FiltersFormComponent {
 
 /// A grid of a table's filters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormGrid {
     /// How many columns the filters take at each size of their container.
@@ -964,7 +943,6 @@ pub struct FiltersFormGrid {
 
 /// A section of a table's filters, under a heading.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormSection {
     /// The section's heading.
@@ -984,7 +962,6 @@ pub struct FiltersFormSection {
 
 /// How a table's search matches the searchable columns (D41).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SearchMode {
     /// Each word of the search is contained in one of the columns, as a `like` that no index can
@@ -1016,7 +993,6 @@ impl SearchMode {
 
 /// How much room a table's rows take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum TableDensity {
     /// Rows of the panel's row height, which fit the most records in view.
@@ -1027,7 +1003,6 @@ pub enum TableDensity {
 
 /// Where a table's column manager opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ColumnManagerLayout {
     /// A dropdown under its button.
@@ -1038,7 +1013,6 @@ pub enum ColumnManagerLayout {
 
 /// Where a table's row actions show. They stay in view as the other columns scroll sideways.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RecordActionsPosition {
     /// In a column after every other, the default.
@@ -1052,7 +1026,6 @@ pub enum RecordActionsPosition {
 /// A column a table is sorted by when its query asks for no sort, or the group it is grouped by
 /// when its query names none, and the direction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct DefaultSort {
     /// The name of the column the table is sorted by, or of the group.
     pub column: String,
@@ -1063,7 +1036,6 @@ pub struct DefaultSort {
 /// How a page refreshes what it shows when records change: by default it offers a refresh, and
 /// with `auto` it refreshes at once.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct Live {
     /// Whether the page refreshes at once, rather than offering a refresh.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -1076,7 +1048,6 @@ pub struct Live {
 /// The model is open so that plugins can add columns. Halogen's own are a [`BuiltinColumn`], with
 /// typed props, which converts into this.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Column {
     /// The name of the renderer, such as `TextColumn`.
@@ -1129,7 +1100,6 @@ pub struct Column {
 /// A table filter, read from `filter[name]=value`. `component` names the renderer, for example
 /// `TernaryFilter`, and the remaining keys are its props.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Filter {
     /// The name of the renderer, such as `SelectFilter`.
@@ -1149,7 +1119,6 @@ pub struct Filter {
 /// are rules of their own. An operator ending in `.inverse` keeps the records that the operator
 /// doesn't.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct QueryBuilderProps {
     /// What the rules may constrain, in the order the builder offers them.
@@ -1164,7 +1133,6 @@ pub struct QueryBuilderProps {
 /// A constraint that a query builder's rule may apply, on a column of the table's model or a
 /// relation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct QueryConstraint {
     /// The constraint's name in a rule's `constraint`.
@@ -1182,7 +1150,6 @@ pub struct QueryConstraint {
 
 /// What kind of value a query builder's constraint compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum QueryConstraintKind {
     /// Text, compared ignoring case.
@@ -1202,7 +1169,6 @@ pub enum QueryConstraintKind {
 /// An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
 /// which keeps the records that the operator doesn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "snake_case")]
 pub enum QueryOperator {
     /// The text contains the rule's text.
@@ -1260,7 +1226,6 @@ impl QueryOperator {
 /// A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
 /// for its value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FilterIndicator {
     /// What the chip says.

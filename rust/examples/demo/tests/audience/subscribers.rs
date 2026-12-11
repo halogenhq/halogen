@@ -819,7 +819,7 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
 
     let page = reload(&app, &moderator, "widget:audience-growth,widget:subscribers-by-status")
         .await
-        .assert_halogen();
+        .assert_halogen_partial_reload();
     page.equals("widget:audience-growth.type", "area")
         .has_count("widget:audience-growth.labels", 12)
         .equals("widget:subscribers-by-status.type", "pie")
@@ -851,7 +851,7 @@ async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Applicati
         .header("x-inertia-partial-data", "widget:audience-growth")
         .acting_as_staff(&moderator)
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
     };
 
     growth("")

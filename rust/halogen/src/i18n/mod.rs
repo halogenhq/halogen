@@ -11,17 +11,17 @@
 //! Halogen ships the `en` catalog, which every other locale falls back to key by key. A host adds a
 //! locale, or rewords some of Halogen's messages, with
 //! [`Panel::translations`](crate::Panel::translations), and the request's locale comes from
-//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_using`](crate::Panel::locale_using).
+//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_with`](crate::Panel::locale_with).
 //! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
 //!
 //! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
 //! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
 //!
 //! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
-//! [`Panel::timezone_using`](crate::Panel::timezone_using), and its [`formatting_locale`], which
+//! [`Panel::timezone_with`](crate::Panel::timezone_with), and its [`formatting_locale`], which
 //! writes its numbers, amounts of money and dates, is the request's locale unless
 //! [`Panel::formatting_locale`](crate::Panel::formatting_locale) or
-//! [`Panel::formatting_locale_using`](crate::Panel::formatting_locale_using) picks another.
+//! [`Panel::formatting_locale_with`](crate::Panel::formatting_locale_with) picks another.
 
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};

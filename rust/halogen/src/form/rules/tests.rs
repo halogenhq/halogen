@@ -159,7 +159,7 @@ fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Va
 }
 
 #[test]
-fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
+fn a_field_that_an_expression_hides_is_neither_validated_nor_written() {
     let form = Form::<Post>::new().components((
         Toggle::new(Post::PUBLISHED),
         DateTimePicker::new(Post::PUBLISHED_AT)
@@ -191,7 +191,7 @@ fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
     assert_eq!(
         errors(&form, Operation::Edit, json!({})).len(),
         1,
-        "the rules alone leave conditions out"
+        "the rules alone leave expressions out"
     );
 }
 
@@ -225,7 +225,7 @@ fn required_when_and_disabled_when_apply_on_the_server() {
 }
 
 #[test]
-fn a_create_doesnt_default_a_field_that_a_condition_hides() {
+fn a_create_doesnt_default_a_field_that_an_expression_hides() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE),
         Toggle::new(Post::PUBLISHED).hidden_when(field(Post::TITLE).filled()),
@@ -241,7 +241,7 @@ fn a_create_doesnt_default_a_field_that_a_condition_hides() {
 }
 
 #[test]
-fn a_create_applies_defaults_before_the_conditions() {
+fn a_create_applies_defaults_before_the_expressions() {
     let locked = Form::<Post>::new().components((
         Select::new(Post::BODY)
             .options([("open", "Open"), ("locked", "Locked")])
@@ -286,7 +286,7 @@ fn a_create_applies_defaults_before_the_conditions() {
 }
 
 #[test]
-fn an_edit_applies_the_records_values_before_the_conditions() {
+fn an_edit_applies_the_records_values_before_the_expressions() {
     let form = Form::<Post>::new().components((
         Select::new(Post::BODY)
             .options([("open", "Open"), ("locked", "Locked")])
@@ -344,7 +344,7 @@ fn an_edit_applies_the_records_values_before_the_conditions() {
 }
 
 #[test]
-fn a_create_with_conditions_that_never_settle_is_rejected() {
+fn a_create_with_expressions_that_never_settle_is_rejected() {
     let form = Form::<Post>::new().components((
         Select::new(Post::BODY).options([("a", "A")]).default("a"),
         TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),
@@ -353,7 +353,7 @@ fn a_create_with_conditions_that_never_settle_is_rejected() {
         validated(&form, Operation::Create, json!({ "title": "Hello" })),
         Err(vec!["title".to_owned()])
     );
-    assert_eq!(form.check(&[]), Err(SchemaError::ConditionCycle(vec!["title"])));
+    assert_eq!(form.check(&[]), Err(SchemaError::ExpressionCycle(vec!["title"])));
 }
 
 #[test]
@@ -515,12 +515,12 @@ fn a_required_column_must_be_required_on_create() {
         Textarea::new(Post::BODY).disabled_when(field(Post::TITLE).eq("Locked")),
     ));
     let error = cycle.check(&required).unwrap_err();
-    assert_eq!(error, SchemaError::ConditionCycle(vec!["title", "body"]));
+    assert_eq!(error, SchemaError::ExpressionCycle(vec!["title", "body"]));
     assert_eq!(
         error.to_string(),
-        "the conditions that hide or disable `title`, `body` read one another in a cycle (`title` → `body` → \
+        "the expressions that hide or disable `title`, `body` read one another in a cycle (`title` → `body` → \
          `title`), so the form could never settle which fields it submits: a field's `visible_when`, \
-         `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it"
+         `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own expressions read it"
     );
     let unchecked =
         Form::<Post>::new().components((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
@@ -664,7 +664,7 @@ fn text_is_trimmed_and_stripped_before_it_is_validated_but_a_password_is_kept_as
 }
 
 #[test]
-fn a_field_dehydrated_when_hidden_keeps_its_value_while_a_condition_hides_it() {
+fn a_field_dehydrated_when_hidden_keeps_its_value_while_an_expression_hides_it() {
     let form = Form::<Post>::new().components((
         Toggle::new(Post::PUBLISHED),
         DateTimePicker::new(Post::PUBLISHED_AT)

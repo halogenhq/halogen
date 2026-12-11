@@ -40,7 +40,7 @@ impl Registered {
 pub(super) enum Target<U> {
     None,
     Url(Cow<'static, str>),
-    Using(BoxUrl<U>),
+    Callback(BoxUrl<U>),
     /// The list of a resource, or a page, that the panel registers.
     Registered(Registered),
 }
@@ -50,7 +50,7 @@ impl<U> Clone for Target<U> {
         match self {
             Self::None => Self::None,
             Self::Url(url) => Self::Url(url.clone()),
-            Self::Using(url) => Self::Using(Arc::clone(url)),
+            Self::Callback(url) => Self::Callback(Arc::clone(url)),
             Self::Registered(registered) => Self::Registered(*registered),
         }
     }
@@ -67,17 +67,17 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 /// Panel::new(AdminPolicy::view_panel)
 ///     .navigation_item(
 ///         NavigationItem::new("New post")
-///             .url_using(|_user| PostResource::url(ResourcePage::Create))
+///             .url_with(|_user| PostResource::url(ResourcePage::Create))
 ///             .icon(Icon::SquarePen)
 ///             .group(Desk::Newsroom)
-///             .visible(PostPolicy::create),
+///             .visible_for(PostPolicy::create),
 ///     )
 ///     .navigation_item(NavigationItem::resource::<CategoryResource>().parent_item::<PostResource>())
 ///     .navigation_item(
 ///         NavigationItem::new("Reports")
 ///             .url("https://reports.example.com")
 ///             .open_url_in_new_tab()
-///             .visible(AdminPolicy::view_reports),
+///             .visible_for(AdminPolicy::view_reports),
 ///     )
 /// ```
 pub struct NavigationItem<U> {
@@ -93,8 +93,18 @@ pub struct NavigationItem<U> {
     pub(super) badge: Option<BoxBadge<U>>,
 }
 
+impl<U> std::fmt::Debug for NavigationItem<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NavigationItem")
+            .field("group", &self.group)
+            .field("new_tab", &self.new_tab)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> NavigationItem<U> {
-    /// An item that the panel needs a [`url`](Self::url) or [`url_using`](Self::url_using) for.
+    /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for.
     pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
         Self {
             label: label.into(),
@@ -142,11 +152,11 @@ impl<U: PanelUser> NavigationItem<U> {
     /// Where the item leads for the user, from a typed target such as a resource's page,
     /// `|_user| PostResource::url(ResourcePage::Create)`, or from the user, as a link to their own
     /// records.
-    pub fn url_using<F>(mut self, url: F) -> Self
+    pub fn url_with<F>(mut self, url: F) -> Self
     where
         F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
     {
-        self.target = Target::Using(Arc::new(url));
+        self.target = Target::Callback(Arc::new(url));
         self
     }
 
@@ -195,7 +205,7 @@ impl<U: PanelUser> NavigationItem<U> {
 
     /// Shows the item only to the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_reports`, allows.
-    pub fn visible<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
@@ -208,12 +218,12 @@ impl<U: PanelUser> NavigationItem<U> {
     /// `navigation_badge` does:
     ///
     /// ```ignore
-    /// NavigationItem::new("Inbox").url("/inbox").badge(|user: User| async move {
+    /// NavigationItem::new("Inbox").url("/inbox").badge_with(|user: User| async move {
     ///     let unread = Message::query().filter(Message::user_id.eq(user.id)).count().await?;
     ///     Ok((unread > 0).then(|| Badge::new(unread).tooltip("Unread messages")))
     /// })
     /// ```
-    pub fn badge<F, Fut>(mut self, badge: F) -> Self
+    pub fn badge_with<F, Fut>(mut self, badge: F) -> Self
     where
         F: Fn(U) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
@@ -233,7 +243,7 @@ impl<U: PanelUser> NavigationItem<U> {
         match &self.target {
             Target::None => Ok(String::new()),
             Target::Url(url) => Ok(url.to_string()),
-            Target::Using(url) => user.map_or_else(|| Ok(String::new()), |user| url(user)),
+            Target::Callback(url) => user.map_or_else(|| Ok(String::new()), |user| url(user)),
             Target::Registered(registered) => Ok(match find(panel, registered.id) {
                 Some(Found::Resource(resource)) => resource_url(panel, resource),
                 Some(Found::Page(page)) => page_url(panel, page),
@@ -271,7 +281,7 @@ impl<U> Clone for NavigationItem<U> {
 }
 
 /// A short text, such as a count, beside an item of the sidebar, which a resource's or a page's
-/// `navigation_badge` function returns, or an item's [`badge`](NavigationItem::badge), or on the
+/// `navigation_badge` function returns, or an item's [`badge_with`](NavigationItem::badge_with), or on the
 /// corner of an action's trigger, as its definition's `count_badge` or `badge_with` sets it:
 ///
 /// ```ignore

@@ -1,5 +1,5 @@
 //! A new colleague added on Staff's Create page is invited, as from the Settings page: the resource's
-//! `create_using` calls the invitation in place of the insert, inside the path that still validates,
+//! `create_record` calls the invitation in place of the insert, inside the path that still validates,
 //! writes the beats, dispatches `RecordCreated` and redirects as any create.
 
 use app::admin::resources::{StaffInput, StaffResource};

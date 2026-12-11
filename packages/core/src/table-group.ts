@@ -1,6 +1,6 @@
 import { formatDate } from './format';
 import type { Translator } from './i18n';
-import type { RecordGroup, SortLevel, Table, TableGroup } from './schema.gen';
+import type { RecordGroup, SortLevel, Table, TableGroup } from './contract.gen';
 import { levelParam } from './table-sort';
 
 /** A run of a page's rows under their group, or under none when the page isn't grouped. */

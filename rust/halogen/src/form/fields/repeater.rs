@@ -48,7 +48,7 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// ```
 ///
 /// The browser sends the items as a JSON array of objects. The server validates each item with the
-/// rules of its form's fields, whose conditions read the item's own values, and reports an item's
+/// rules of its form's fields, whose expressions read the item's own values, and reports an item's
 /// errors under its path, such as `members.0.name`, labelled as the item form labels the field.
 /// Each item keeps only the values of its form's fields, which then decode into `T` with serde, so
 /// a field of `T` that the form doesn't hold takes its `#[serde(default)]`.
@@ -101,6 +101,33 @@ pub struct Repeater<M, I> {
     /// The relation of a has-many repeater, whose items are related records.
     pub(super) relation: Option<Relation>,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M, I> std::fmt::Debug for Repeater<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Repeater")
+            .field("max_items_for_processing", &self.max_items_for_processing)
+            .field("min_items", &self.min_items)
+            .field("default_items", &self.default_items)
+            .field("max_items", &self.max_items)
+            .field("item_label", &self.item_label)
+            .field("item_numbers", &self.item_numbers)
+            .field("truncate_item_label", &self.truncate_item_label)
+            .field("add_action_label", &self.add_action_label)
+            .field("add_between", &self.add_between)
+            .field("addable", &self.addable)
+            .field("deletable", &self.deletable)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .field("requires_delete_confirmation", &self.requires_delete_confirmation)
+            .field("cloneable", &self.cloneable)
+            .field("collapsible", &self.collapsible)
+            .field("collapsed", &self.collapsed)
+            .field("compact", &self.compact)
+            .field("simple", &self.simple)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
@@ -164,7 +191,7 @@ impl<M, I: 'static> Repeater<M, I> {
     /// When a field of the item form is `unique`, which only a model's column can be, is live with
     /// `after_state_updated`, or shows a form action, both of which run on a form's own state, when
     /// it is a has-many repeater or a select with option forms, which only a form's own fields can
-    /// be, when its conditions read one another in a cycle, or when it uploads files in the items of
+    /// be, when its expressions read one another in a cycle, or when it uploads files in the items of
     /// a has-many repeater, which are records of their own, so that the panel fails to boot. Also
     /// when the repeater's [`table`](Self::table) has another number of columns than the form has
     /// components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
@@ -574,7 +601,7 @@ fn is_has_many(field: &Field) -> bool {
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
 /// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`,
 /// live, a has-many repeater or a select with option forms, when it shows a
-/// form action, which runs on the form's own state, or when its conditions read one another in a
+/// form action, which runs on the form's own state, or when its expressions read one another in a
 /// cycle, so that the panel fails to boot.
 #[track_caller]
 pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
@@ -1515,7 +1542,7 @@ mod tests {
         let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
             item.components((
                 TextInput::new(Member::NAME),
-                TextInput::new(Member::EMAIL).visible_to(is_admin),
+                TextInput::new(Member::EMAIL).visible_for(is_admin),
             ))
         }),));
         let admin = ready(form.access(&Editor { admin: true })).unwrap();
@@ -1540,7 +1567,7 @@ mod tests {
             Repeater::new(Members).schema(|item| {
                 item.components((
                     TextInput::new(Member::NAME),
-                    FileUpload::new(Member::PHOTO).image().editable_by(is_admin),
+                    FileUpload::new(Member::PHOTO).image().editable_for(is_admin),
                 ))
             }),
         ));

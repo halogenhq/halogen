@@ -66,7 +66,7 @@ A field identifies its column with a value such as `Customer::email`. The compil
 
 ## The server decides what's written
 
-The browser evaluates conditions while users type; the server evaluates them again on save. Hidden, disabled and unauthorized fields are excluded from validation and writes. Each validation error appears beneath its field. At boot, required model columns must have a create requirement, a default or a server assignment.
+The browser evaluates expressions while users type; the server evaluates them again on save. Hidden, disabled and unauthorized fields are excluded from validation and writes. Each validation error appears beneath its field. At boot, required model columns must have a create requirement, a default or a server assignment.
 
 ## The same fields everywhere
 

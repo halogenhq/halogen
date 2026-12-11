@@ -40,6 +40,16 @@ pub struct Wizard<C: ?Sized> {
     steps: Vec<Step<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Wizard<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Wizard")
+            .field("start_on_step", &self.start_on_step)
+            .field("submit_label", &self.submit_label)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Wizard<C> {
     /// A wizard with no steps.
     pub fn new() -> Self {
@@ -173,7 +183,7 @@ impl<C: ?Sized> Default for Wizard<C> {
 }
 
 /// One step of a [`Wizard`], whose components are laid out in the form's columns unless it sets
-/// its own. A step that its conditions hide is skipped.
+/// its own. A step that its expressions hide is skipped.
 pub struct Step<C: ?Sized> {
     label: String,
     description: Option<String>,
@@ -181,6 +191,16 @@ pub struct Step<C: ?Sized> {
     columns: Responsive<u8>,
     shown: Shown,
     components: Vec<Box<C>>,
+}
+
+impl<C: ?Sized> std::fmt::Debug for Step<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Step")
+            .field("label", &self.label)
+            .field("description", &self.description)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<C: ?Sized> Step<C> {

@@ -14,7 +14,7 @@ The boot check refuses a panel whose declarations don't agree, and it reports ev
 ```text
 the panel at `/admin` can't boot:
 - OrderResource and CustomerResource share the slug `orders`, so only the first would be reachable: give each its own
-- OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+- OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
 The diagnostics below use Shop's names; yours carry your application's types, paths and columns. The compiler diagnostics at the end cover mistakes refused before the panel boots. [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains where one check ends and the other begins.
@@ -351,10 +351,10 @@ The form places one action twice. Keep one `.suffix_action::<GenerateSku>()`.
 ### A create could leave out a required column
 
 ```text
-OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-A required column can reach the insert without a value. Show its field on create with no condition and make it `.required()`, give it `.default(..)` or `Hidden::fill_on_create`, or declare the column optional or defaulted. [Validate input](../forms/validation.md) covers the form's rules.
+A required column can reach the insert without a value. Show its field on create with no expression and make it `.required()`, give it `.default(..)` or `Hidden::fill_on_create`, or declare the column optional or defaulted. [Validate input](../forms/validation.md) covers the form's rules.
 
 ### A field the resource can't save
 
@@ -375,13 +375,13 @@ error: unclosed character class
 
 The field's pattern doesn't compile. Close the character class, as in `.regex("[A-Z]")`.
 
-### Conditions that read one another
+### Expressions that read one another
 
 ```text
-ProductResource: the conditions that hide or disable `price`, `stock` read one another in a cycle (`price` → `stock` → `price`), so the form could never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it
+ProductResource: the expressions that hide or disable `price`, `stock` read one another in a cycle (`price` → `stock` → `price`), so the form could never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own expressions read it
 ```
 
-The visibility or disabled conditions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/conditions.md).
+The visibility or disabled expressions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/conditions.md).
 
 ### A file field's names in a column no field writes
 
@@ -427,7 +427,7 @@ OrderResource can't apply `Tab::query("pending")`: add a `#[tab("pending")]` met
 OrderResource's `#[tab("pending")]` method applies nothing: add `Tab::query("pending")` to `table()`
 ```
 
-The declaration and the method it names don't match. Pair `Tab::query` with `#[tab]`, `Sort::using` with `#[sort]`, `Table::search_using` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove a method nothing names, or add its declaration. An unused filter method reports "applies no filter".
+The declaration and the method it names don't match. Pair `Tab::query` with `#[tab]`, `Sort::named` with `#[sort]`, `Table::search_by` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove a method nothing names, or add its declaration. An unused filter method reports "applies no filter".
 
 ### A relation hidden from the macro
 
@@ -488,10 +488,10 @@ The layout names a filter the table doesn't declare. Register it in `.filters((.
 ### A polling toggle without polling
 
 ```text
-OrderResource's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table
+OrderResource's `polling_toggle()` toggles nothing: add `poll(..)` to the table
 ```
 
-The toggle has no polling to switch. Set `.poll(Duration::from_secs(15))`, or remove `.with_polling_toggle()`.
+The toggle has no polling to switch. Set `.poll(Duration::from_secs(15))`, or remove `.polling_toggle()`.
 
 ### A count limit on a list that does not count
 
@@ -552,10 +552,10 @@ The group's column holds NULL, which a cursor can't order by. Group by a non-nul
 ### A cursor sort through a method
 
 ```text
-OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::using("by_total", ..)` or `cursor_paginate()`
+OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::named("by_total", ..)` or `cursor_paginate()`
 ```
 
-A method's sort can't become a cursor. Replace `Sort::using(..)` with a column's sort, or use numbered pagination.
+A method's sort can't become a cursor. Replace `Sort::named(..)` with a column's sort, or use numbered pagination.
 
 ### A cursor sort by a count
 
@@ -600,10 +600,10 @@ A browser table doesn't group records. Remove `.groups(..)` or `.client_side()`.
 ### Client-side search through a method
 
 ```text
-ProductResource can't search through `by_sku` in the browser: remove `search_using("by_sku")` or `client_side()`
+ProductResource can't search through `by_sku` in the browser: remove `search_by("by_sku")` or `client_side()`
 ```
 
-The browser can't call the server's method. Remove `.search_using(..)` or `.client_side()`.
+The browser can't call the server's method. Remove `.search_by(..)` or `.client_side()`.
 
 ### Client-side search of an absent column
 
@@ -624,10 +624,10 @@ The browser searches with its own contains match. Remove `.search_mode(..)`, or 
 ### A search mode that goes unused
 
 ```text
-ProductResource searches through `by_sku`, which leaves its search mode unused: remove `search_using("by_sku")` or `search_mode(SearchMode::FullText)`
+ProductResource searches through `by_sku`, which leaves its search mode unused: remove `search_by("by_sku")` or `search_mode(SearchMode::FullText)`
 ```
 
-A named search method takes the place of the mode. Keep `.search_using(..)` or `.search_mode(..)`; see [Search a table](../tables/search.md).
+A named search method takes the place of the mode. Keep `.search_by(..)` or `.search_mode(..)`; see [Search a table](../tables/search.md).
 
 ### A trashed filter without soft deletes
 

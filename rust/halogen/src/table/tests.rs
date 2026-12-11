@@ -167,7 +167,7 @@ fn the_search_names_its_labels_only_where_the_columns_cant() {
         Some(vec!["Title".into(), "Body".into(), "Views".into()])
     );
     assert_eq!(
-        table().search_using("full_text").to_schema().search_labels,
+        table().search_by("full_text").to_schema().search_labels,
         Some(Vec::new())
     );
 }
@@ -176,7 +176,7 @@ fn the_search_names_its_labels_only_where_the_columns_cant() {
 fn an_added_search_column_that_the_table_withholds_isnt_searched() {
     let table = rated().searchable((Post::RATING, Post::ID));
     assert_eq!(table.searchable_columns(), ["title", "id"]);
-    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.searchable_columns(), ["title", "rating", "id"]);
 }
 
@@ -192,7 +192,7 @@ fn a_search_splits_into_words_unless_told_not_to() {
     let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
     assert_eq!(table.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
 
-    let whole = table.split_search_terms(false);
+    let whole = table.without_split_search_terms();
     assert_eq!(whole.search_terms(" rust  release "), ["rust  release"]);
     assert_eq!(whole.search_terms(" "), Vec::<String>::new());
 }
@@ -291,20 +291,25 @@ fn rows_link_to_their_page_unless_the_table_says_otherwise() {
     assert_eq!(table().record_url_of(&Post), RecordUrl::Page);
     assert_eq!(table().without_record_url().record_url_of(&Post), RecordUrl::Disabled);
     assert_eq!(
-        table().record_url(|_| "/blog/hello".to_owned()).record_url_of(&Post),
+        table()
+            .record_url_with(|_| "/blog/hello".to_owned())
+            .record_url_of(&Post),
         RecordUrl::Url("/blog/hello".into())
     );
-    assert_eq!(table().record_url(|_| None).record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(
+        table().record_url_with(|_| None).record_url_of(&Post),
+        RecordUrl::Disabled
+    );
 }
 
 #[test]
 fn a_record_url_links_only_when_it_is_safe() {
     for url in ["/blog/1", "https://example.com", "mailto:a@b.c"] {
-        let table = table().record_url(move |_| url.to_owned());
+        let table = table().record_url_with(move |_| url.to_owned());
         assert_eq!(table.record_url_of(&Post), RecordUrl::Url(url.to_owned()), "{url}");
     }
     for url in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x"] {
-        let table = table().record_url(move |_| url.to_owned());
+        let table = table().record_url_with(move |_| url.to_owned());
         assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled, "{url}");
     }
 }
@@ -359,7 +364,7 @@ fn rated() -> Table<Post> {
             TextColumn::new(Post::RATING)
                 .money("EUR")
                 .sortable()
-                .visible_when(view_rating),
+                .visible_for(view_rating),
             TextColumn::new(Post::BODY).searchable().sortable().hidden(),
         ))
         .filters((
@@ -376,8 +381,8 @@ fn view_title(_viewer: Option<&Viewer>) -> bool {
 
 #[test]
 fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
-    let table = rated().columns((TextColumn::new(Post::BODY).visible_when(view_title),));
-    let guest = ready(table.visible_to(None::<&Viewer>)).unwrap();
+    let table = rated().columns((TextColumn::new(Post::BODY).visible_for(view_title),));
+    let guest = ready(table.for_user(None::<&Viewer>)).unwrap();
     assert!(
         guest.is_withheld("rating"),
         "an ability that takes `&Viewer` denies a guest"
@@ -387,7 +392,7 @@ fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
         "one that takes `Option<&Viewer>` runs for a guest"
     );
     assert!(guest.is_read_only() && guest.to_schema().read_only);
-    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert!(!admin.is_read_only());
 }
 
@@ -396,7 +401,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
     let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
     for table in [
         rated(),
-        ready(rated().visible_to(Some(&Viewer { is_admin: false }))).unwrap(),
+        ready(rated().for_user(Some(&Viewer { is_admin: false }))).unwrap(),
     ] {
         let schema = table.to_schema();
         assert_eq!(names(&schema.columns), [json!("title")]);
@@ -412,7 +417,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
         assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
     }
 
-    let table = ready(rated().visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let table = ready(rated().for_user(Some(&Viewer { is_admin: true }))).unwrap();
     let schema = table.to_schema();
     assert_eq!(names(&schema.columns), [json!("title"), json!("rating")]);
     assert_eq!(schema.columns[1].props["numeric"], json!({ "currency": "EUR" }));
@@ -446,7 +451,7 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
         TextColumn::computed("headline", |_: &Post| "Hello")
             .sortable_by([Post::TITLE])
             .sortable_by([Post::BODY]),
-        TextColumn::computed("score", |_: &Post| 3).visible_when(view_rating),
+        TextColumn::computed("score", |_: &Post| 3).visible_for(view_rating),
     ));
     assert_eq!(
         table.computed_states(&Post),
@@ -455,7 +460,7 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
     assert_eq!(table.sortable_columns(), ["headline"]);
     assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
     assert_eq!(table.sort_columns("title"), None);
-    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.computed_states(&Post)["score"], json!(3));
 }
 
@@ -463,9 +468,9 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
 fn rows_carry_their_cells_states_and_rendered_values() {
     let table = Table::<Post>::new()
         .columns((
-            TextColumn::new(Post::TITLE).tooltip_using(|_: &Post| Some("Pinned".to_owned())),
+            TextColumn::new(Post::TITLE).tooltip_with(|_: &Post| Some("Pinned".to_owned())),
             TextColumn::new(Post::BODY).markdown(),
-            IconColumn::new(Post::PUBLISHED).boolean().color_using(|_: &Post| None),
+            IconColumn::new(Post::PUBLISHED).boolean().color_with(|_: &Post| None),
         ))
         .record_actions_position(RecordActionsPosition::BeforeCells);
     assert_eq!(
@@ -488,7 +493,7 @@ fn rows_carry_their_cells_states_and_rendered_values() {
 #[test]
 #[should_panic(expected = "checks another user")]
 fn visibility_is_checked_for_the_panels_user_type() {
-    let _ = ready(rated().visible_to(Some(&"guest")));
+    let _ = ready(rated().for_user(Some(&"guest")));
 }
 
 fn tabbed() -> Table<Post> {
@@ -621,15 +626,15 @@ fn layout_empty_state_and_polling_are_in_the_schema() {
 
 #[test]
 fn a_polling_toggle_needs_a_poll() {
-    let toggled = table().poll(Duration::from_secs(30)).with_polling_toggle();
+    let toggled = table().poll(Duration::from_secs(30)).polling_toggle();
     assert_eq!(
         serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
         json!(true)
     );
     assert!(toggled.list_problems("Comments").is_empty());
     assert_eq!(
-        table().with_polling_toggle().list_problems("Comments"),
-        ["Comments's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"]
+        table().polling_toggle().list_problems("Comments"),
+        ["Comments's `polling_toggle()` toggles nothing: add `poll(..)` to the table"]
     );
 }
 
@@ -651,7 +656,7 @@ fn selection_persistence_density_and_column_manager_are_in_the_schema_and_surviv
         .density(TableDensity::Comfortable)
         .column_manager_layout(ColumnManagerLayout::Modal)
         .column_manager_columns(2);
-    let checked = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
+    let checked = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     let schema = serde_json::to_value(checked.to_schema()).unwrap();
     assert_eq!(schema["selectable"], json!(true));
     assert_eq!(schema["withoutQueryPersistence"], json!(true));
@@ -727,14 +732,14 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
     let table = Table::<Post>::new()
         .columns_layout((
             Stack::new((TextColumn::new(Post::TITLE),)),
-            Panel::new((TextColumn::new(Post::RATING).visible_when(view_rating),)),
+            Panel::new((TextColumn::new(Post::RATING).visible_for(view_rating),)),
         ))
         .column_group(
-            ColumnGroup::new("Scores", (TextColumn::new(Post::VIEWS).visible_when(view_rating),))
+            ColumnGroup::new("Scores", (TextColumn::new(Post::VIEWS).visible_for(view_rating),))
                 .alignment(Alignment::Start)
                 .wrap_header(),
         );
-    let editor = ready(table.visible_to(Some(&Viewer { is_admin: true })))
+    let editor = ready(table.for_user(Some(&Viewer { is_admin: true })))
         .unwrap()
         .to_schema();
     assert_eq!(editor.columns_layout.len(), 2);
@@ -742,7 +747,7 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
         serde_json::to_value(&editor.column_groups).unwrap(),
         json!([{ "label": "Scores", "columns": ["views"], "alignment": "start", "wrapHeader": true }])
     );
-    let reader = ready(table.visible_to(Some(&Viewer { is_admin: false })))
+    let reader = ready(table.for_user(Some(&Viewer { is_admin: false })))
         .unwrap()
         .to_schema();
     assert_eq!(
@@ -759,12 +764,12 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
 fn a_table_is_read_only_for_the_users_its_ability_allows() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::TITLE),))
-        .read_only_when(|viewer: &Viewer| !viewer.is_admin);
+        .read_only_for(|viewer: &Viewer| !viewer.is_admin);
     assert!(table.is_read_only(), "unchecked, a table that may be read-only is");
-    let reader = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
+    let reader = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     assert!(reader.is_read_only());
     assert!(reader.to_schema().read_only);
-    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert!(!admin.is_read_only());
     assert!(!Table::<Post>::new().is_read_only());
 }
@@ -774,7 +779,7 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::TITLE),))
         .record_click(RecordClick::Select)
-        .record_color(|_: &Post| Some(Color::Danger))
+        .record_color_with(|_: &Post| Some(Color::Danger))
         .open_record_url_in_new_tab()
         .striped()
         .column_borders()

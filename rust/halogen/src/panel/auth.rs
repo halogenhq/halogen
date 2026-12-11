@@ -194,7 +194,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// policies let guests in with `?User`. A policy method that takes `&User` denies a guest without
     /// running, so the panel's other resources and pages stay for its users.
     ///
-    /// A guest sees what a policy method or a `visible_to` that takes `Option<&User>` allows them,
+    /// A guest sees what a policy method or a `visible_for` that takes `Option<&User>` allows them,
     /// the records of a resource's `query` or `#[filter]`, `#[search]`, `#[tab]` or `#[ternary]`
     /// method that takes `Option<&User>` too, and none through one that takes `&User`. A guest's
     /// sidebar lists the resources they may list and the links whose `visible` allows them. Their

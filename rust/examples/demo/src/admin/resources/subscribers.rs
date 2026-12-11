@@ -62,7 +62,7 @@ impl SubscriberResource {
                 .unique()
                 .placeholder("reader@example.com")
                 .suffix_icon(Icon::Mail)
-                .dehydrate_state(|email| match email {
+                .dehydrate_state_with(|email| match email {
                     Value::String(email) => Value::String(email.to_lowercase()),
                     other => other,
                 })
@@ -131,7 +131,7 @@ impl SubscriberResource {
                 .badge()
                 .labels(SubscriberStatus::options())
                 .colors(status_colors()),
-            TextEntry::state("editions", |subscriber: &Subscriber| {
+            TextEntry::computed("editions", |subscriber: &Subscriber| {
                 subscriber
                     .interests
                     .0
@@ -189,13 +189,13 @@ impl SubscriberResource {
                 SelectFilter::new(Subscriber::status)
                     .options(SubscriberStatus::options())
                     .default(SubscriberStatus::Subscribed)
-                    .always_on(),
+                    .always_visible(),
                 TernaryFilter::new(Subscriber::confirmed_at)
                     .label("Confirmed")
                     .default(true),
                 DateFilter::new(Subscriber::created_at).label("Subscribed"),
                 // The section heads the segment; the builder under it names what it holds.
-                QueryBuilder::new().label("Rules").always_on().constraints((
+                QueryBuilder::new().label("Rules").always_visible().constraints((
                     TextConstraint::new(Subscriber::email),
                     TextConstraint::new(Subscriber::first_name),
                     TextConstraint::new(Subscriber::last_name),

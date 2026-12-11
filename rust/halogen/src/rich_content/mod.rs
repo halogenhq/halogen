@@ -207,6 +207,12 @@ pub struct Mentions<R> {
     model: PhantomData<fn() -> R>,
 }
 
+impl<R> std::fmt::Debug for Mentions<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Mentions").finish_non_exhaustive()
+    }
+}
+
 impl<R> Mentions<R> {
     /// The first 50 records whose `title`, which labels each, contains what the user types after `@`.
     pub fn new<T>(title: T) -> Self
@@ -241,7 +247,7 @@ impl<R: HasQuery> Mentions<R> {
     /// Narrows the records with `modify`, which takes the query of `R`'s records, in its resource's
     /// query scope, and the panel's user, as in
     /// `modify_query(|query, _: &User| query.filter(User::role.ne(Role::Viewer)))`.
-    pub fn modify_query<U, F>(mut self, modify: F) -> Self
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
@@ -320,7 +326,7 @@ impl<T: RichContentSource + ?Sized> RichContentSource for &T {
 ///
 /// The content is sanitized with the editor's allow-list first, whatever wrote it. Each custom
 /// block that the renderer declares is replaced by its [`render`](CustomBlock::render), and any
-/// other dropped; each merge tag by its value from [`merge_tags`](RichContentRenderer::merge_tags);
+/// other dropped; each merge tag by its value from [`merge_tags_with`](RichContentRenderer::merge_tags_with);
 /// and each image without a URL, as a private disk's, takes a signed URL of the attachments' disk.
 /// A mention shows as the editor shows it: `@` and its label.
 pub fn render<S: RichContentSource + ?Sized>(content: &S) -> RichContentRenderer<'_> {
@@ -352,6 +358,12 @@ pub struct RichContentRenderer<'a> {
     storage: FileStorage,
 }
 
+impl<'a> std::fmt::Debug for RichContentRenderer<'a> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RichContentRenderer").finish_non_exhaustive()
+    }
+}
+
 impl<'a> RichContentRenderer<'a> {
     /// Renders the custom blocks of type `B`.
     pub fn custom_block<B: CustomBlock>(mut self) -> Self {
@@ -362,7 +374,7 @@ impl<'a> RichContentRenderer<'a> {
     /// Replaces each merge tag with `value` of the tag, a `T` decoded from the name the content
     /// stores, as in `merge_tags(|tag: SubscriberTag| subscriber.value_of(tag))`. The value is text,
     /// which the HTML escapes; a tag that doesn't decode into a `T` shows as `{{ name }}`.
-    pub fn merge_tags<T, S, F>(mut self, value: F) -> Self
+    pub fn merge_tags_with<T, S, F>(mut self, value: F) -> Self
     where
         T: DeserializeOwned,
         S: Into<String>,

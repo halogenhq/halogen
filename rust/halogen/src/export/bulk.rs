@@ -17,6 +17,7 @@ use crate::schema::BuiltinActionName;
 ///     actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()
 /// }
 /// ```
+#[derive(Debug)]
 pub struct ExportBulkAction;
 
 impl ActionName for ExportBulkAction {

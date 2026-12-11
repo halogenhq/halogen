@@ -93,7 +93,7 @@ error[E0277]: a date component can't show a column of type `String`
 | [`hours_step`](#hours_step), [`minutes_step`](#minutes_step), [`seconds_step`](#seconds_step) | `u8` | Allows only times on the step |
 | [`first_day_of_week`](#first_day_of_week) | `Weekday` | The day the calendar's weeks start on |
 | [`default_focused_date`](#default_focused_date) | `civil::Date` | The month an empty calendar opens on |
-| [`close_on_date_selection`](#close_on_date_selection) | `bool` | Keeps the calendar open after a pick |
+| [`without_closing_on_date_selection`](#without_closing_on_date_selection) | | Keeps the calendar open after a pick |
 | [`native`](#native) | | Uses the browser's own input |
 | [`prefix_icon`](#prefix_icon), [`suffix_icon`](#suffix_icon) | `Icon` | An icon before or after the input |
 
@@ -383,11 +383,11 @@ DateTimePicker::new(Order::shipped_at).first_day_of_week(Weekday::Monday)
 
 [`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_focused_date)
 
-### `close_on_date_selection`
+### `without_closing_on_date_selection`
 
-`DateTimePicker::close_on_date_selection` controls dismissal after choosing a day. The default is `true`; `false` keeps the calendar open.
+Picking a day closes the calendar, since the time has an input of its own beside the date's. `DateTimePicker::without_closing_on_date_selection` keeps the calendar open after a pick, for a form where people often correct the day they chose.
 
-[`close_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.close_on_date_selection)
+[`without_closing_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_closing_on_date_selection)
 
 ### `native`
 

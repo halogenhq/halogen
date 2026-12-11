@@ -41,7 +41,7 @@ impl Publish {
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
-            .visible(|post| !post.published)
+            .visible_with(|post| !post.published)
             .requires_version()
     }
 

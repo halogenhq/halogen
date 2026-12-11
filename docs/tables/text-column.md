@@ -47,7 +47,7 @@ impl OrderResource {
                 .badge()
                 .labels(OrderStatus::options())
                 .colors(OrderStatus::colors())
-                .icon_using(|order: &Order| Some(order.status.icon())),
+                .icon_with(|order: &Order| Some(order.status.icon())),
             TextColumn::new(Order::total).money("USD").sortable(),
             TextColumn::new(Order::placed_at)
                 .label("Placed")
@@ -130,10 +130,10 @@ error[E0277]: a date component can't show a column of type `String`
 | [`limit_list`](#limit_list), [`expandable_limited_list`](#expandable_limited_list) | `u32` | Shows a list's first items |
 | [`separator`](#separator) | `impl Into<String>` | Cuts text into a list's items |
 | [`markdown`](#markdown), [`html`](#html) | | Renders text as Markdown or HTML |
-| [`description_using`](#description_using) | `Fn(&M) -> Option<String>` | Each record's line under the value |
-| [`tooltip_using`](#tooltip_using) | `Fn(&M) -> Option<String>` | Each record's tooltip |
-| [`color_using`](#color_using) | `Fn(&M) -> Option<Color>` | Each record's color |
-| [`icon_using`](#icon_using) | `Fn(&M) -> Option<Icon>` | Each record's icon |
+| [`description_with`](#description_with) | `Fn(&M) -> Option<String>` | Each record's line under the value |
+| [`tooltip_with`](#tooltip_with) | `Fn(&M) -> Option<String>` | Each record's tooltip |
+| [`color_with`](#color_with) | `Fn(&M) -> Option<Color>` | Each record's color |
+| [`icon_with`](#icon_with) | `Fn(&M) -> Option<Icon>` | Each record's icon |
 | [`action`](#action) | an action type | Runs a record action from the cell |
 | [`without_click`](#without_click) | | Leaves clicks on the cell alone |
 
@@ -425,7 +425,7 @@ TextColumn::new(Product::sku).font_family(FontFamily::Mono)
 
 ### `icon`
 
-Places the same icon before each value. Use [`icon_using`](#icon_using) to choose it from each record.
+Places the same icon before each value. Use [`icon_with`](#icon_with) to choose it from each record.
 
 ```rust,standalone_crate {preview="A Shipping country column with a map pin before United States, United Kingdom and France."}
 # use app::*;
@@ -459,7 +459,7 @@ TextColumn::new(Product::sku).copyable()
 
 ### `tooltip`
 
-Adds an explanation shown on hover or keyboard focus. Use [`tooltip_using`](#tooltip_using) for record-specific text. A tooltip cell does not carry the row link.
+Adds an explanation shown on hover or keyboard focus. Use [`tooltip_with`](#tooltip_with) for record-specific text. A tooltip cell does not carry the row link.
 
 ```rust,standalone_crate
 # use app::*;
@@ -935,7 +935,7 @@ TextColumn::new(Product::description).html().line_clamp(3)
 
 These closures run on the server once per returned record. They can read model attributes absent from the table without sending those attributes as separate values. A `None` result retains the corresponding fixed option.
 
-### `description_using`
+### `description_with`
 
 Computes the text beneath the value from the record. It replaces a fixed [`description`](#description) when it returns text.
 
@@ -944,16 +944,16 @@ Computes the text beneath the value from the record. It replaces a fixed [`descr
 # use halogen::table::*;
 # use crate::models::*;
 # fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::number).description_using(|order: &Order| {
+TextColumn::new(Order::number).description_with(|order: &Order| {
     order.shipped_at.map(|_| format!("Shipped to {}", order.shipping_country))
 })
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description_with)
 
-### `tooltip_using`
+### `tooltip_with`
 
 Computes hover and focus text for each record.
 
@@ -962,14 +962,14 @@ Computes hover and focus text for each record.
 # use halogen::table::*;
 # use crate::models::*;
 # fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::number).tooltip_using(|order: &Order| order.notes.clone())
+TextColumn::new(Order::number).tooltip_with(|order: &Order| order.notes.clone())
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip_with)
 
-### `color_using`
+### `color_with`
 
 Overrides [`color`](#color) and [`colors`](#colors) when the closure returns a color.
 
@@ -980,7 +980,7 @@ Overrides [`color`](#color) and [`colors`](#colors) when the closure returns a c
 use halogen::Color;
 
 # fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::stock).numeric(0).color_using(|product: &Product| {
+TextColumn::new(Product::stock).numeric(0).color_with(|product: &Product| {
     match product.stock {
         0 => Some(Color::Danger),
         1..10 => Some(Color::Warning),
@@ -991,9 +991,9 @@ TextColumn::new(Product::stock).numeric(0).color_using(|product: &Product| {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color_with)
 
-### `icon_using`
+### `icon_with`
 
 Overrides the fixed [`icon`](#icon) when the closure returns an icon.
 
@@ -1004,12 +1004,12 @@ Overrides the fixed [`icon`](#icon) when the closure returns an icon.
 use halogen::{HasIcon, Icon};
 
 # fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::status).icon_using(|order: &Order| Some(order.status.icon()))
+TextColumn::new(Order::status).icon_with(|order: &Order| Some(order.status.icon()))
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon_with)
 
 ## Clicks
 

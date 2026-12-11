@@ -85,7 +85,7 @@ Field rules validate the submission; decoding failures become field errors. A fa
 
 ## Choose fields the modal supports [#know-what-a-modals-fields-can-do]
 
-Use form [conditions](../forms/conditions.md) and [live fields](../forms/live-fields.md) in modals. Live hooks call the action endpoint under its authorization. The following configurations fail boot:
+Use form [expressions](../forms/conditions.md) and [live fields](../forms/live-fields.md) in modals. Live hooks call the action endpoint under its authorization. The following configurations fail boot:
 
 | Configuration | Reason |
 |---|---|
@@ -160,7 +160,7 @@ impl Action<OrderResource> for ChangeCustomer {
             .label("Customer")
             .searchable()
             .required(),))
-            .fill(|order: &Order, _user: &User| ChangeCustomerInput {
+            .fill_with(|order: &Order, _user: &User| ChangeCustomerInput {
                 customer_id: order.customer_id,
             })
             .modal_heading_with(|order: &Order| format!("Move order #{}", order.number))

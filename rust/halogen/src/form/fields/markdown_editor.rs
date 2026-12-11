@@ -55,6 +55,12 @@ pub struct MarkdownEditor<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for MarkdownEditor<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("MarkdownEditor").finish_non_exhaustive()
+    }
+}
+
 impl<M> MarkdownEditor<M> {
     /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets
     /// another, whose attachments are images of up to 12 MB on the `public` disk, at its root.
@@ -119,7 +125,7 @@ impl<M> MarkdownEditor<M> {
     }
 
     /// Takes `tools` off the toolbar.
-    pub fn disable_toolbar_buttons(mut self, tools: &[MarkdownEditorTool]) -> Self {
+    pub fn without_toolbar_buttons(mut self, tools: &[MarkdownEditorTool]) -> Self {
         for group in &mut self.toolbar_buttons {
             group.retain(|tool| !tools.contains(tool));
         }
@@ -237,7 +243,7 @@ mod tests {
         let title = schema(
             MarkdownEditor::new(Post::TITLE)
                 .toolbar_buttons(&[&[MarkdownEditorTool::Bold], &[MarkdownEditorTool::Table]])
-                .disable_toolbar_buttons(&[MarkdownEditorTool::Table]),
+                .without_toolbar_buttons(&[MarkdownEditorTool::Table]),
         );
         assert!(title.get("nullable").is_none());
         assert_eq!(title["toolbarButtons"], json!([["bold"]]));
@@ -266,7 +272,7 @@ mod tests {
             (&json!("12rem"), &json!("24rem"))
         );
 
-        let plain = MarkdownEditor::new(Post::BODY).disable_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
+        let plain = MarkdownEditor::new(Post::BODY).without_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
         assert!(plain.field.upload().is_none(), "nothing uploads without the tool");
         assert!(schema(plain).get("fileAttachmentsAcceptedFileTypes").is_none());
     }

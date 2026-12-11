@@ -19,7 +19,7 @@ import {
     textValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
-import type { FieldBase } from './schema.gen';
+import type { FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 

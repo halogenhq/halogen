@@ -44,6 +44,12 @@ pub struct QueryFilter<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for QueryFilter<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("QueryFilter").finish_non_exhaustive()
+    }
+}
+
 impl<M> QueryFilter<M> {
     /// The filter that reads `filter[name]`, which the resource's `#[filter("name")]` method applies.
     pub fn new(name: &'static str) -> Self {
@@ -108,7 +114,7 @@ impl<M> QueryFilter<M> {
     /// ```ignore
     /// QueryFilter::new("reading_time")
     ///     .schema(|form: Form<ReadingTime>| form.components((..)))
-    ///     .indicators(|input: &ReadingTime| match input.min {
+    ///     .indicators_with(|input: &ReadingTime| match input.min {
     ///         Some(min) => vec![Indicator::new(format!("At least {min} min")).removing(ReadingTime::min)],
     ///         None => Vec::new(),
     ///     })
@@ -118,7 +124,7 @@ impl<M> QueryFilter<M> {
     ///
     /// Before [`schema`](Self::schema), or on another input than the form's.
     #[track_caller]
-    pub fn indicators<I: Input + Sync>(
+    pub fn indicators_with<I: Input + Sync>(
         mut self,
         indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static,
     ) -> Self {

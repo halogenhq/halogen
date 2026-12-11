@@ -20,7 +20,7 @@ error[E0277]: `IncompletePolicy` lacks a method that `#[halogen::resource]` auth
 26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
    |                                            ^^^^^^^^^^^^^^^^ this policy needs `view_any`, `create`, `update` and `delete`
    |
-help: the trait `ResourcePolicy` is not implemented for `IncompletePolicy`
+help: the trait `halogen::macro_support::ResourcePolicy` is not implemented for `IncompletePolicy`
   --> tests/ui/policy_without_the_needed_methods.rs:9:1
    |
  9 | pub struct IncompletePolicy;

@@ -7,10 +7,9 @@ use serde::Serialize;
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
-/// What the `{{ name }}` page component receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/{{ kebab }}.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{{ kebab }}.gen.ts")]
+/// What the `{{ name }}` page component receives as `props`, which
+/// `resources/js/halogen/{{ kebab }}.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct {{ name }}Props {}
 

@@ -2,8 +2,6 @@
 //! actions that the user may see, and each runs at the page's URL under the page's policy and its own
 //! `authorize`, with its modal's input, whether a custom element or a renderer's component draws the
 //! page's content.
-#![cfg(feature = "custom-components")]
-
 use std::future::Future;
 use std::sync::Mutex;
 
@@ -201,7 +199,7 @@ impl<P: PanelPage<User = User>> PageAction<P> for Retired {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Retired").visible(|_| false)
+        definition.label("Retired").visible_with(|_| false)
     }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
@@ -221,7 +219,7 @@ impl<P: PanelPage<User = User>> PageAction<P> for Locked {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Locked").disabled(|_| true)
+        definition.label("Locked").disabled_with(|_| true)
     }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

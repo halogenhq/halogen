@@ -243,21 +243,21 @@ impl PostResource {
                     Grid::new().schema((
                         Select::relationship(Post::category_id, Category::name)
                             .label("Category")
-                            .editable_by(CategoryPolicy::view_any),
+                            .editable_for(CategoryPolicy::view_any),
                         Select::new(Post::subcategory_id)
                             .label("Subcategory")
-                            .options_from(Post::category_id, subcategories)
-                            .editable_by(CategoryPolicy::view_any),
+                            .options_with(Post::category_id, subcategories)
+                            .editable_for(CategoryPolicy::view_any),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
                     // review, found by name or email, and the editor tells them apart by their portraits.
                     Select::relationship(Post::reviewer_id, User::name)
                         .label("Reviewer")
-                        .editable_by(PostPolicy::assign_reviewer)
-                        .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                        .editable_for(PostPolicy::assign_reviewer)
+                        .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
-                        .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
-                        .option_image(User::avatar_url)
+                        .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                        .option_image_with(User::avatar_url)
                         .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
                     Textarea::new(Post::excerpt)
                         .rows(3)
@@ -366,12 +366,12 @@ impl PostResource {
                         .money("VND")
                         .min_value(0)
                         .helper_text("What the magazine pays a freelance writer.")
-                        .visible_to(PostPolicy::view_fee),
+                        .visible_for(PostPolicy::view_fee),
                     TextEntry::new(Post::created_at)
                         .label("Created")
                         .date_time()
                         .hidden_on(Operation::Create),
-                    TextEntry::state("word_count", word_count)
+                    TextEntry::computed("word_count", word_count)
                         .label("Words")
                         .hidden_on(Operation::Create),
                 )),
@@ -389,11 +389,11 @@ impl PostResource {
                                 .on_icon(Icon::Eye)
                                 .off_icon(Icon::EyeOff)
                                 .on_color(Color::Success)
-                                .editable_by(PostPolicy::publish_posts),
+                                .editable_for(PostPolicy::publish_posts),
                             DateTimePicker::new(Post::published_at)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
-                                .editable_by(PostPolicy::publish_posts),
+                                .editable_for(PostPolicy::publish_posts),
                             DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
                             Radio::new(Post::visibility)
                                 .enum_options()
@@ -406,7 +406,7 @@ impl PostResource {
                                 .label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Pin the post to the top of the home page.")
-                                .visible_to(PostPolicy::feature),
+                                .visible_for(PostPolicy::feature),
                         )),
                     Section::new("Search engines")
                         .icon(Icon::Search)
@@ -494,7 +494,7 @@ impl PostResource {
             TextEntry::new(Post::fee)
                 .money("VND")
                 .placeholder("No fee")
-                .visible_to(PostPolicy::view_fee),
+                .visible_for(PostPolicy::view_fee),
             Section::new("Publishing").schema((
                 TextEntry::new(Post::published_at)
                     .since()
@@ -511,7 +511,7 @@ impl PostResource {
             Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),
                 TextEntry::new(Post::updated_at).label("Updated").date_time(),
-                TextEntry::state("word_count", word_count)
+                TextEntry::computed("word_count", word_count)
                     .label("Words")
                     .tooltip("Counted from the content"),
                 RepeatableEntry::relationship(Post::comments)
@@ -536,7 +536,7 @@ impl PostResource {
                 TextColumn::new(Post::title)
                     .description(Post::excerpt)
                     .weight(FontWeight::SemiBold)
-                    .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
+                    .icon_with(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
                     .searchable()
                     .card_title(),
@@ -583,7 +583,7 @@ impl PostResource {
                 TextColumn::new(Post::fee)
                     .money("VND")
                     .default(0)
-                    .visible_when(PostPolicy::view_fee),
+                    .visible_for(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
@@ -632,7 +632,7 @@ impl PostResource {
                                 .suffix("min"),
                         ))
                     })
-                    .indicators(|input: &ReadingTime| {
+                    .indicators_with(|input: &ReadingTime| {
                         let mut chips = Vec::new();
                         if let Some(min) = input.min {
                             chips
@@ -686,7 +686,7 @@ impl PostResource {
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
-            .read_only_when(PostPolicy::read_only)
+            .read_only_for(PostPolicy::read_only)
             .empty_state_action::<SyncPartnerFeed>()
     }
 
@@ -723,7 +723,7 @@ impl PostResource {
                     .example("Rust"),
                 ImportColumn::new(Post::expires_on)
                     .label("Licence ends")
-                    .cast(day_first)
+                    .cast_with(day_first)
                     .example("31/12/2026"),
             ])
             .resolve_record(Post::canonical_url)

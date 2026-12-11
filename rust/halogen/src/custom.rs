@@ -7,9 +7,8 @@
 //! `COMPONENT`, `registerHalogenPage('Reports', () => import('./reports'))` the page of a
 //! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
 //! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
-//! ([`CustomElements`](crate::CustomElements)). Each one's `Props` derives ts-rs's [`TS`], which
-//! `cargo test` exports next to the module, so that the component is typed by the same struct that
-//! the server serializes.
+//! ([`CustomElements`](crate::CustomElements)). Each one's `Props` are described by a
+//! `<name>.schema.json` beside its component, which the renderer's TypeScript is generated from.
 
 use std::any::{Any, TypeId};
 use std::future::Future;
@@ -25,7 +24,6 @@ use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use ts_rs::TS;
 
 use crate::Panel;
 use crate::action::PageActions;
@@ -51,8 +49,7 @@ use crate::{Admin, PanelId};
 /// the field's value, which it writes back as the JSON that the column decodes from.
 ///
 /// ```ignore
-/// #[derive(Serialize, halogen::TS)]
-/// #[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/map-picker.gen.ts")]
+/// #[derive(Serialize)]
 /// pub struct MapPickerProps {
 ///     pub zoom: u8,
 /// }
@@ -75,7 +72,7 @@ pub trait CustomField: 'static {
     const COMPONENT: &'static str;
 
     /// What the component receives besides the field's own props.
-    type Props: Serialize + TS;
+    type Props: Serialize;
 
     /// The field of `column`, with `props` for its component.
     ///
@@ -108,7 +105,7 @@ pub trait CustomColumn: 'static {
     const COMPONENT: &'static str;
 
     /// What the component receives besides the column's own props.
-    type Props: Serialize + TS;
+    type Props: Serialize;
 
     /// The column of `column`, with `props` for its component.
     ///
@@ -137,7 +134,7 @@ pub trait CustomEntry: 'static {
     const COMPONENT: &'static str;
 
     /// What the component receives besides the entry's own props.
-    type Props: Serialize + TS;
+    type Props: Serialize;
 
     /// The entry of `column`, with `props` for its component.
     ///
@@ -164,6 +161,15 @@ pub struct HostField<M, V> {
     component: &'static str,
     props: Value,
     model: PhantomData<fn() -> (M, V)>,
+}
+
+impl<M, V> std::fmt::Debug for HostField<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostField")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M, V> HostField<M, V> {
@@ -204,6 +210,15 @@ pub struct HostColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for HostColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostColumn")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> HostColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
@@ -239,6 +254,15 @@ pub struct HostEntry<M> {
     entry: EntryBase<M>,
     component: &'static str,
     props: Value,
+}
+
+impl<M> std::fmt::Debug for HostEntry<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostEntry")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static> EntryKind<M> for HostEntry<M> {
@@ -311,7 +335,7 @@ pub trait CustomPage: Send + Sync + 'static {
     type User: PanelUser;
 
     /// What the page component receives as `props`.
-    type Props: Serialize + TS + Send;
+    type Props: Serialize + Send;
 
     /// The page's parameters in the query string, which [`props`](Self::props) receives: `()` for
     /// none, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, whose fields with a
@@ -469,7 +493,7 @@ impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
 ///     pub day: String,
 /// }
 ///
-/// #[derive(Serialize, TS)]
+/// #[derive(Serialize)]
 /// pub struct MovedMeetup { pub message: String }
 ///
 /// pub struct MoveMeetup;
@@ -490,8 +514,8 @@ impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
 /// The request carries the input as JSON, which its rules validate, as `Valid<Input>` does: invalid
 /// input is a `422` with the fields' errors. The handler runs under the page's policy and its own
 /// `authorize`, whose denial is a `403` with its message, in the page's
-/// [`transaction`](CustomPage::transaction), and answers its output as JSON, which `Output`'s
-/// TypeScript types for the component. [`url`](Self::url) is its typed URL.
+/// [`transaction`](CustomPage::transaction), and answers its output as JSON, which the
+/// component's schema describes. [`url`](Self::url) is its typed URL.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a handler of the page `{P}`",
     label = "no `impl halogen::custom::PageHandler<{P}>` for this type",
@@ -505,7 +529,7 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     type Input: DeserializeOwned + ValidatesRequest + Send;
 
     /// What the handler answers, as JSON.
-    type Output: Serialize + TS + Send;
+    type Output: Serialize + Send;
 
     /// Whether `user`, who may open the page, may call the handler. Everyone who may open the page
     /// may by default.
@@ -554,6 +578,12 @@ type Run<U> = for<'a> fn(&'a U, &'a Request, bool) -> BoxFuture<'a, Response>;
 /// [`handlers`](CustomPage::handlers) lists.
 pub struct PageHandlers<P: CustomPage> {
     handlers: Vec<(&'static str, Run<P::User>)>,
+}
+
+impl<P: CustomPage> std::fmt::Debug for PageHandlers<P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageHandlers").finish_non_exhaustive()
+    }
 }
 
 impl<P: CustomPage> PageHandlers<P> {
@@ -805,7 +835,7 @@ mod tests {
     use crate::form::{FormComponent, Operation};
     use crate::model_column::fixtures::Post;
 
-    #[derive(Serialize, TS)]
+    #[derive(Serialize)]
     struct PickerProps {
         zoom: u8,
     }

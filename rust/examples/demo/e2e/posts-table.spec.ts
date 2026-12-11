@@ -224,7 +224,7 @@ test('the posts table', async ({ page, browser, run }) => {
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // A viewer reads the posts, and the table is read-only for them (`read_only_when(PostPolicy::read_only)`): no
+    // A viewer reads the posts, and the table is read-only for them (`read_only_for(PostPolicy::read_only)`): no
     // selection, no row actions and no column actions.
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');

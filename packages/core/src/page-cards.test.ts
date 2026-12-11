@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyComponent, FieldComponent } from './components';
 import { pageCards } from './page-cards';
-import type { FieldBase } from './schema.gen';
+import type { FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 

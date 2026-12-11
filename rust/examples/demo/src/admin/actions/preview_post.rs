@@ -10,6 +10,6 @@ use crate::models::Post;
 pub fn preview_post() -> UrlAction<Post> {
     UrlAction::new("Preview")
         .icon(Icon::Eye)
-        .url(|post: &Post| laravel::url::temporary_signed_route(posts::preview, 1.days(), post.id).ok())
+        .url_with(|post: &Post| laravel::url::temporary_signed_route(posts::preview, 1.days(), post.id).ok())
         .open_url_in_new_tab()
 }

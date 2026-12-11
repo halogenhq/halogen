@@ -77,7 +77,7 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
     let version = version(&app, &owner).await;
     let reload = posts.reload(&version).acting_as_staff(&owner).await;
     reload.assert_ok();
-    let reload = reload.assert_halogen();
+    let reload = reload.assert_halogen_partial_reload();
     reload
         .missing("record")
         .missing("relationManager:reviewed_posts")

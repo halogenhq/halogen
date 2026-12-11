@@ -326,7 +326,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let project = Project { base };
     let file = format!("src/admin/components/{snake}.rs");
     let component = module.file("components", &kebab);
-    for file in [&file, &component] {
+    let schema = format!("resources/js/halogen/{kebab}.schema.json");
+    for file in [&file, &component, &schema] {
         project.refuse_existing(file, force)?;
     }
 
@@ -337,7 +338,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         _ => format!("{studly}Props"),
     };
     let tag = app_tag(&kebab);
-    let types = format!("../../../resources/js/halogen/{kebab}.gen");
+    let types = format!("../../../resources/js/halogen/{kebab}.schema");
     let title = studly.headline();
     let values = [
         ("name", studly.as_str()),
@@ -357,6 +358,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     };
     project.write(&file, &render(&project.stub(rust_stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
+    project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+    notes.push(Note::Done(format!("Created {schema}.")));
     let components = "src/admin/components/mod.rs";
     let source = project.read(components).unwrap_or_default();
     let exported = match kind {
@@ -396,8 +399,9 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         _ => format!("as `{studly}::new(Model::column, {props} {{}})`, with `{trait_name}` in scope"),
     };
     notes.push(Note::Warn(format!(
-        "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts{built}, and use the component \
-         {using}. {entry} registers it."
+        "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+         'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript{built}, and use the \
+         component {using}. {entry} registers it."
     )));
     Ok(notes)
 }
@@ -507,7 +511,11 @@ mod tests {
         assert!(rust.contains("use halogen::custom::CustomField;\n"), "{rust}");
         assert!(rust.contains("impl CustomField for MapPicker {"), "{rust}");
         assert!(rust.contains(r#"const COMPONENT: &'static str = "MapPicker";"#));
-        assert!(rust.contains(r#"export_to = "../resources/js/halogen/map-picker.gen.ts""#));
+        assert!(
+            project
+                .read("resources/js/halogen/map-picker.schema.json")
+                .contains(r#""title": "MapPickerProps""#)
+        );
         assert_eq!(
             project.read("src/admin/components/mod.rs"),
             "mod map_picker;\n\npub use map_picker::{MapPicker, MapPickerProps};\n"
@@ -612,6 +620,25 @@ mod tests {
     }
 
     #[test]
+    fn a_component_keeps_the_props_schema_of_a_page_of_its_name() {
+        let project = Scratch::new("schema-collision");
+        project.write(
+            "resources/js/halogen/reports.schema.json",
+            r#"{ "title": "ReportsProps" }"#,
+        );
+
+        assert_eq!(
+            make(&project.0, &Module::Elements, "Reports", Kind::Field, false).unwrap_err(),
+            "resources/js/halogen/reports.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/components/reports.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/reports.schema.json"),
+            r#"{ "title": "ReportsProps" }"#
+        );
+    }
+
+    #[test]
     fn the_packages_of_a_build_are_what_its_configuration_imports() {
         let config = "// Builds it.\nimport legacy from '@vitejs/plugin-legacy';\nimport { defineConfig } from \"vite\";\n\
                       import { join } from 'node:path';\nimport tokens from './tokens';\nimport x from '@scope/kit/sub';\n";
@@ -670,7 +697,7 @@ mod tests {
         let element = project.read("public/halogen/components/map-picker.js");
         assert!(element.contains("class MapPicker extends HTMLElement {"), "{element}");
         assert!(
-            element.contains("import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.gen').MapPickerProps>"),
+            element.contains("import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.schema').MapPickerProps>"),
             "{element}"
         );
         assert!(element.contains("new CustomEvent('halogen-change', { bubbles: true, detail: this.#input.value })"));
@@ -745,7 +772,7 @@ mod tests {
         assert!(
             project
                 .read("public/halogen/components/sales-map.js")
-                .contains("halogen/sales-map.gen').SalesMap>")
+                .contains("halogen/sales-map.schema').SalesMap>")
         );
         assert!(
             project

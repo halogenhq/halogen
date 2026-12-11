@@ -1,16 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, EntryBase, FieldBase};
 use crate::{Column, Component};
 
 /// What a component that the host renders is: a field, an entry or a column. The renderer tells a
 /// host's field, which the form store holds a value of, from its entry, which shows the record's.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Custom {
     /// A form field, whose value the form store holds.
@@ -25,7 +21,6 @@ pub enum Custom {
 /// A form field that a component of the host's asset module renders, by the name it registers,
 /// with the field's props and the host's own, typed by the field's `Props`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomField {
     /// The name that the host's asset module registers the component under.
@@ -34,7 +29,6 @@ pub struct CustomField {
     #[serde(flatten)]
     pub field: FieldBase,
     /// Always [`Custom::Field`].
-    #[cfg_attr(test, ts(type = "\"field\""))]
     pub custom: Custom,
     /// The host's own props, as the field's `Props` serializes them.
     pub props: Value,
@@ -42,7 +36,6 @@ pub struct CustomField {
 
 /// An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomEntry {
     /// The name that the host's asset module registers the component under.
@@ -51,7 +44,6 @@ pub struct CustomEntry {
     #[serde(flatten)]
     pub entry: EntryBase,
     /// Always [`Custom::Entry`].
-    #[cfg_attr(test, ts(type = "\"entry\""))]
     pub custom: Custom,
     /// The host's own props, as the entry's `Props` serializes them.
     pub props: Value,
@@ -60,7 +52,6 @@ pub struct CustomEntry {
 /// A table column whose cells a component of the host's asset module renders, as [`CustomField`]
 /// is a field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomColumn {
     /// The name that the host's asset module registers the component under.
@@ -69,7 +60,6 @@ pub struct CustomColumn {
     #[serde(flatten)]
     pub column: ColumnBase,
     /// Always [`Custom::Column`].
-    #[cfg_attr(test, ts(type = "\"column\""))]
     pub custom: Custom,
     /// The host's own props, as the column's `Props` serializes them.
     pub props: Value,

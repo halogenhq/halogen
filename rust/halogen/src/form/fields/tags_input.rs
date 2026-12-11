@@ -34,6 +34,22 @@ pub struct TagsInput<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TagsInput<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TagsInput")
+            .field("separator", &self.separator)
+            .field("suggestions", &self.suggestions)
+            .field("tag_prefix", &self.tag_prefix)
+            .field("tag_suffix", &self.tag_suffix)
+            .field("min_items", &self.min_items)
+            .field("max_items", &self.max_items)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> TagsInput<M> {
     /// Writes a list column, such as `Json<Vec<String>>`, a tag per item. It starts without any tag.
     pub fn new<C>(column: C) -> Self

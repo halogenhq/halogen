@@ -180,7 +180,9 @@ async fn item_entry<U: PanelUser>(
     user: Option<&U>,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<Entry>> {
-    if (user.is_none() && matches!(item.target, Target::Using(_))) || !is_visible(item.visible.as_ref(), user).await? {
+    if (user.is_none() && matches!(item.target, Target::Callback(_)))
+        || !is_visible(item.visible.as_ref(), user).await?
+    {
         return Ok(None);
     }
     let entry = match item.registered() {
@@ -223,7 +225,7 @@ async fn item_entry<U: PanelUser>(
 
 /// The navigation as `user` may see it, or a guest when `user` is `None`, empty in a panel
 /// `without_navigation`, and in a panel with tenants on a page outside any tenant, whose items would
-/// lead into none: the one that the panel's [`navigation_using`](Panel::navigation_using)
+/// lead into none: the one that the panel's [`navigation_with`](Panel::navigation_with)
 /// builds for a user, or else, and for a guest, the panel's own,
 /// where the items of the resources and pages come in the panel's order, each in place of the item
 /// that the panel adds for it, then the panel's other items. The items without a group lead, in a
@@ -238,7 +240,7 @@ pub(crate) async fn navigation<U: PanelUser>(
     if panel.shell.without_navigation || panel.is_outside_tenant() {
         return Ok(Vec::new());
     }
-    if let (Some(build), Some(user)) = (&panel.navigation_using, user) {
+    if let (Some(build), Some(user)) = (&panel.navigation_with, user) {
         let builder = build(NavigationBuilder::new(), user);
         let mut entries = Vec::new();
         for (group, item) in &builder.items {

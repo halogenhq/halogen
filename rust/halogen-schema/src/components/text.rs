@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Color;
 
 /// A line of text among a form's components, which writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS), ts(rename = "TextPrime"))]
 #[serde(rename_all = "camelCase")]
 pub struct Text {
     /// The words.

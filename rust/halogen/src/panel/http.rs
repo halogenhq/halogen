@@ -48,16 +48,16 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// the application's startup:
     ///
     /// ```ignore
-    /// panel.boot_using(|_panel| Box::pin(async {
+    /// panel.on_boot(|_panel| Box::pin(async {
     ///     tracing::info!("The admin panel is up");
     ///     Ok(())
     /// }))
     /// ```
-    pub fn boot_using<F>(mut self, boot: F) -> Self
+    pub fn on_boot<F>(mut self, boot: F) -> Self
     where
         F: for<'a> Fn(&'a Panel<U, I>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
     {
-        self.boot_using.push(Arc::new(boot));
+        self.on_boot.push(Arc::new(boot));
         self
     }
 

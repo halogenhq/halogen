@@ -37,13 +37,19 @@ pub(super) struct Fill<M, I> {
 /// A value that an action reads from a record.
 type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
 
-/// The values that a record's row shows at once as an [`optimistic`](ActionDefinition::optimistic)
+/// The values that a record's row shows at once as an [`optimistic_with`](ActionDefinition::optimistic_with)
 /// action runs on it, by column, before the server answers: what the action writes, as
 /// `RowPatch::new().set(Comment::status, CommentStatus::Approved)`. Each value is the column's
 /// Rust type, which the row holds as the record's JSON does.
 pub struct RowPatch<M> {
     values: Map<String, Value>,
     model: PhantomData<fn(&M)>,
+}
+
+impl<M> std::fmt::Debug for RowPatch<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RowPatch").finish_non_exhaustive()
+    }
 }
 
 impl<M> RowPatch<M> {
@@ -101,7 +107,7 @@ impl<M> Default for PerRecord<M> {
 }
 
 impl<M> PerRecord<M> {
-    /// Whether the row shows the run's outcome at once (see [`ActionDefinition::optimistic`]).
+    /// Whether the row shows the run's outcome at once (see [`ActionDefinition::optimistic_with`]).
     pub(super) fn is_optimistic(&self) -> bool {
         self.optimistic.is_some()
     }
@@ -188,7 +194,7 @@ pub(super) struct FooterEntry {
 ///     .icon(Icon::Send)
 ///     .requires_confirmation()
 ///     .modal_description("Readers see the post at once.")
-///     .visible(|post: &Post| !post.published)
+///     .visible_with(|post: &Post| !post.published)
 /// ```
 pub struct ActionDefinition<M, I = ()> {
     trigger: Trigger,
@@ -218,8 +224,30 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) requires_version: bool,
     pub(super) undoable: bool,
     pub(super) queued: bool,
-    /// The write that `EditAction::using` or `DeleteAction::using` puts in place of the model's.
+    /// The write that `EditAction::save_with` or `DeleteAction::delete_with` puts in place of the model's.
     pub(super) write: Option<Box<dyn Any + Send + Sync>>,
+}
+
+impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ActionDefinition")
+            .field("requires_confirmation", &self.requires_confirmation)
+            .field("requires_password_confirmation", &self.requires_password_confirmation)
+            .field("has_steps", &self.has_steps)
+            .field(
+                "deselect_records_after_completion",
+                &self.deselect_records_after_completion,
+            )
+            .field("selected_records", &self.selected_records)
+            .field("in_modal", &self.in_modal)
+            .field("downloads", &self.downloads)
+            .field("atomic", &self.atomic)
+            .field("requires_version", &self.requires_version)
+            .field("undoable", &self.undoable)
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -352,18 +380,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Opens the modal of a record action with the input that `fill` gives for the record and the
+    /// Opens the modal of a record action with the input that `fill_with` gives for the record and the
     /// user, such as the post's current author, in place of its fields' defaults. The page loads it
     /// when the modal opens, under the run's authorization, without the fields that the user may not
     /// see.
     ///
     /// ```ignore
-    /// definition.fill(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
+    /// definition.fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
     /// ```
     ///
     /// The panel fails to boot when `U` isn't the resource's user, or when the action isn't a record
     /// action, since a bulk action has no one record to fill from.
-    pub fn fill<U: 'static>(mut self, fill: impl Fn(&M, &U) -> I + Send + Sync + 'static) -> Self {
+    pub fn fill_with<U: 'static>(mut self, fill: impl Fn(&M, &U) -> I + Send + Sync + 'static) -> Self {
         self.fill = Some(Fill {
             user: TypeId::of::<U>(),
             user_type: std::any::type_name::<U>(),
@@ -406,16 +434,16 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Shows the action only on the records for which `visible` is true. A request that runs it on
+    /// Shows the action only on the records for which `visible_with` is true. A request that runs it on
     /// another record is a `403`.
-    pub fn visible(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+    pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
         self.visible = Some(Box::new(visible));
         self
     }
 
-    /// Disables the action on the records for which `disabled` is true. A request that runs it on
+    /// Disables the action on the records for which `disabled_with` is true. A request that runs it on
     /// one is a `403`.
-    pub fn disabled(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
         self.disabled = Some(Box::new(disabled));
         self
     }
@@ -486,21 +514,11 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Lets each user run the action `attempts` times a minute, on each record for a record action,
-    /// counted by the framework's rate limiter in the default cache store. A run over the limit is a
-    /// `429`, with a toast that tells when to try again, and the action doesn't run.
-    ///
-    /// # Panics
-    ///
-    /// When `attempts` is zero.
-    #[track_caller]
-    pub fn rate_limit(self, attempts: u32) -> Self {
-        self.rate_limit_with(Limit::per_minute(attempts))
-    }
-
-    /// Lets each user run the action as often as `limit` allows, such as `Limit::per_day(3)`, on
-    /// each record for a record action, as [`rate_limit`](Self::rate_limit) counts it.
-    pub fn rate_limit_with(mut self, limit: Limit) -> Self {
+    /// Lets each user run the action as often as `limit` allows, such as `Limit::per_minute(5)` or
+    /// `Limit::per_day(3)`, on each record for a record action, counted by the framework's rate
+    /// limiter in the default cache store. A run over the limit is a `429`, with a toast that tells
+    /// when to try again, and the action doesn't run.
+    pub fn rate_limit(mut self, limit: Limit) -> Self {
         let notification = self.rate_limit.take().and_then(|rate_limit| rate_limit.notification);
         self.rate_limit = Some(RateLimit { limit, notification });
         self
@@ -510,7 +528,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// attempts", from how long the user waits before the next run, with the status it sets:
     ///
     /// ```ignore
-    /// definition.rate_limit_with(Limit::per_day(3)).rate_limited_notification(|wait| {
+    /// definition.rate_limit(Limit::per_day(3)).rate_limited_notification_with(|wait| {
     ///     Notification::new("Three test emails a day")
     ///         .body(format!("Send the next one in {} hours.", wait.as_secs().div_ceil(3600)))
     ///         .status(Status::Warning)
@@ -520,14 +538,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the action has no rate limit to go over.
-    pub fn rate_limited_notification(
+    pub fn rate_limited_notification_with(
         mut self,
         notification: impl Fn(ExactDuration) -> Notification + Send + Sync + 'static,
     ) -> Self {
         let rate_limit = self
             .rate_limit
             .as_mut()
-            .expect("`rate_limited_notification` follows `rate_limit` or `rate_limit_with`");
+            .expect("`rate_limited_notification_with` follows `rate_limit`");
         rate_limit.notification = Some(Arc::new(notification));
         self
     }
@@ -610,7 +628,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     /// Leaves the `columns`'s values out of the copy that the built-in
     /// [`ReplicateAction`](super::ReplicateAction) makes, so that the form's defaults, or
-    /// [`mutate_record_data_using`](Self::mutate_record_data_using), fill them, as in
+    /// [`mutate_record_data_with`](Self::mutate_record_data_with), fill them, as in
     /// `excluded_attributes((Meetup::slides,))`.
     pub fn excluded_attributes(mut self, columns: impl IntoModelColumns<M>) -> Self {
         self.replica.excluded.extend(columns.into_names());
@@ -622,18 +640,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// of this one:
     ///
     /// ```ignore
-    /// definition.mutate_record_data_using(|data, meetup: &Meetup| {
+    /// definition.mutate_record_data_with(|data, meetup: &Meetup| {
     ///     data.set(Meetup::starts_at, meetup.starts_at.add_months(1));
     /// })
     /// ```
-    pub fn mutate_record_data_using(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {
+    pub fn mutate_record_data_with(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {
         self.replica.mutate = Some(Box::new(mutate));
         self
     }
 
     /// Opens `url`'s page for a record instead of running the action, as the built-in `EditAction`
     /// opens the edit page. A request that runs the action anyway still runs its `handle`.
-    pub(super) fn url(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
+    pub(super) fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
         self.url = Some(Box::new(url));
         self
     }
@@ -652,9 +670,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
                 && self.footers.is_empty()
                 && !self.per_record.is_set()
                 && self.selected_records.is_none(),
-            "the action `{name}` has no one record for `fill`, `content`, `modal_heading_with`, \
+            "the action `{name}` has no one record for `fill_with`, `content`, `modal_heading_with`, \
              `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with`, \
-             `badge_with`, `optimistic` or `access_selected_records`: only a record action has one",
+             `badge_with`, `optimistic_with` or `access_selected_records`: only a record action has one",
         );
         let mut action = schema::Action {
             name: name.to_owned(),
@@ -696,14 +714,14 @@ impl<M: 'static> ActionDefinition<M, ()> {
     /// toast; a run that goes through shows the record as saved.
     ///
     /// ```ignore
-    /// definition.optimistic(|_comment| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+    /// definition.optimistic_with(|_comment| RowPatch::new().set(Comment::status, CommentStatus::Approved))
     /// ```
     ///
     /// The run carries the row's version, as [`requires_version`](Self::requires_version) has it,
     /// so a patch never stands for a record that someone else changed. An action with input has
     /// fields whose errors keep its modal open, so only an action without input shows its outcome
     /// at once, and only a record action has a row.
-    pub fn optimistic(mut self, patch: impl Fn(&M) -> RowPatch<M> + Send + Sync + 'static) -> Self {
+    pub fn optimistic_with(mut self, patch: impl Fn(&M) -> RowPatch<M> + Send + Sync + 'static) -> Self {
         self.per_record.optimistic = Some(Box::new(patch));
         self.requires_version = true;
         self
@@ -762,12 +780,6 @@ mod tests {
                 "modalWidth": "md",
             })
         );
-    }
-
-    #[test]
-    #[should_panic(expected = "a rate limit must allow at least one attempt")]
-    fn a_rate_limit_allows_an_attempt() {
-        let _ = ActionDefinition::<(), ()>::new().rate_limit(0);
     }
 
     #[test]
@@ -833,7 +845,8 @@ mod tests {
 
     #[test]
     fn an_optimistic_action_patches_its_row_and_carries_the_version() {
-        let definition = ActionDefinition::<(), ()>::new().optimistic(|()| RowPatch::new().set(Status, "approved"));
+        let definition =
+            ActionDefinition::<(), ()>::new().optimistic_with(|()| RowPatch::new().set(Status, "approved"));
         assert!(definition.requires_version);
         let mut state = schema::RecordActionState::default();
         definition.per_record.apply(&(), &mut state);
@@ -847,7 +860,7 @@ mod tests {
     #[should_panic(expected = "only a record action has one")]
     fn only_a_record_action_shows_its_outcome_at_once() {
         let _ = ActionDefinition::<(), ()>::new()
-            .optimistic(|()| RowPatch::new().set(Status, "spam"))
+            .optimistic_with(|()| RowPatch::new().set(Status, "spam"))
             .to_schema("mark-as-spam");
     }
 
@@ -855,9 +868,9 @@ mod tests {
     fn a_rate_limit_takes_any_limit_and_keeps_its_toast() {
         let toast = |_| Notification::new("Three a day");
         let definition = ActionDefinition::<(), ()>::new()
-            .rate_limit(5)
-            .rate_limited_notification(toast)
-            .rate_limit_with(Limit::per_day(3));
+            .rate_limit(Limit::per_minute(5))
+            .rate_limited_notification_with(toast)
+            .rate_limit(Limit::per_day(3));
         let rate_limit = definition.rate_limit.unwrap();
         assert_eq!(rate_limit.limit, Limit::per_day(3));
         let wait = ExactDuration::from(std::time::Duration::from_secs(60));
@@ -868,9 +881,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "`rate_limited_notification` follows `rate_limit` or `rate_limit_with`")]
+    #[should_panic(expected = "`rate_limited_notification_with` follows `rate_limit`")]
     fn a_rate_limited_toast_needs_a_rate_limit() {
-        let _ = ActionDefinition::<(), ()>::new().rate_limited_notification(|_| Notification::new("Slow down"));
+        let _ = ActionDefinition::<(), ()>::new().rate_limited_notification_with(|_| Notification::new("Slow down"));
     }
 
     #[test]

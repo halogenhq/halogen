@@ -3,10 +3,7 @@ use std::cmp::Ordering;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-#[cfg(test)]
-use ts_rs::TS;
-
-/// A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
+/// An expression on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
 /// `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
 /// server evaluates it again on the submitted values.
 ///
@@ -14,7 +11,6 @@ use ts_rs::TS;
 /// or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
 /// with the cases in `fixtures/expr-cases.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Expr {
     /// The value is `true`.
@@ -99,19 +95,19 @@ pub enum Expr {
         /// The number of items that the list must exceed.
         count: u32,
     },
-    /// Every condition holds. With none, it holds.
+    /// Every expression holds. With none, it holds.
     And {
-        /// The conditions.
+        /// The expressions.
         exprs: Vec<Expr>,
     },
-    /// At least one condition holds. With none, it doesn't.
+    /// At least one expression holds. With none, it doesn't.
     Or {
-        /// The conditions.
+        /// The expressions.
         exprs: Vec<Expr>,
     },
-    /// The condition doesn't hold.
+    /// The expression doesn't hold.
     Not {
-        /// The condition.
+        /// The expression.
         expr: Box<Expr>,
     },
 }
@@ -119,7 +115,6 @@ pub enum Expr {
 /// What an [`Expr`] compares a field's value with: a value, `{ "value": 3 }`, or the value of another
 /// field, `{ "field": "capacity" }`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Operand {
     /// A value.
@@ -129,7 +124,7 @@ pub enum Operand {
 }
 
 impl Expr {
-    /// Whether the condition holds over `values`, the form's values by field name.
+    /// Whether the expression holds over `values`, the form's values by field name.
     pub fn evaluate(&self, values: &Map<String, Value>) -> bool {
         let read = |field: &str| values.get(field).unwrap_or(&Value::Null);
         let compare = |field: &str, than: &Operand| match than {

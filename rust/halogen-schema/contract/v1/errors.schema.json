@@ -1,0 +1,74 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, errors",
+    "description": "Validation errors, Precognition's statuses and headers, and the errors of a JSON request.",
+    "$defs": {
+        "ErrorResponse": {
+            "title": "ErrorResponse",
+            "description": "The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "message"
+            ],
+            "additionalProperties": false
+        },
+        "PrecognitionHeaders": {
+            "title": "PrecognitionHeaders",
+            "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`.",
+            "type": "object",
+            "properties": {
+                "precognition": {
+                    "const": "true"
+                },
+                "precognition-validate-only": {
+                    "type": "string"
+                },
+                "precognition-success": {
+                    "const": "true"
+                }
+            },
+            "required": [
+                "precognition"
+            ],
+            "additionalProperties": false
+        },
+        "ValidationErrorResponse": {
+            "title": "ValidationErrorResponse",
+            "description": "The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "errors": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1
+                    }
+                }
+            },
+            "required": [
+                "message",
+                "errors"
+            ],
+            "additionalProperties": false
+        },
+        "ValidationErrors": {
+            "title": "ValidationErrors",
+            "description": "The `errors` prop of a page after a save that failed validation: the first message of each field, by its path, such as `title` or a repeater item's `speakers.0.name`.",
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            }
+        }
+    }
+}

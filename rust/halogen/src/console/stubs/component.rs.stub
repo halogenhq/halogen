@@ -1,10 +1,9 @@
 use {{ trait_path }};
 use serde::Serialize;
 
-/// What the `{{ name }}` component receives besides its own schema's props, which `cargo test` exports
-/// to `resources/js/halogen/{{ kebab }}.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{{ kebab }}.gen.ts")]
+/// What the `{{ name }}` component receives besides its own schema's props, which
+/// `resources/js/halogen/{{ kebab }}.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct {{ name }}Props {}
 

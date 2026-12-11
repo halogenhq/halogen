@@ -59,6 +59,18 @@ pub struct TestPanel<'a, U, T = ()> {
     types: PhantomData<fn() -> (U, T)>,
 }
 
+impl<'a, U, T> std::fmt::Debug for TestPanel<'a, U, T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestPanel")
+            .field("panel", &self.panel)
+            .field("path", &self.path)
+            .field("query", &self.query)
+            .field("parent", &self.parent)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A tenant that a [`TestPanel`] keeps, as the panel's slug attribute identifies it.
 type KeptTenant = Arc<dyn Fn(Option<&str>) -> laravel::Result<Identified> + Send + Sync>;
 
@@ -79,6 +91,12 @@ impl<U, T> Clone for TestPanel<'_, U, T> {
 
 /// The model `M` whose table a [`TestPanel`]'s query string sorts and filters.
 pub struct Of<M>(PhantomData<fn() -> M>);
+
+impl<M> std::fmt::Debug for Of<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Of").finish_non_exhaustive()
+    }
+}
 
 /// The table that a [`TestPanel`]'s query string may sort and filter: any, until the query names a
 /// column or a relation of a model, and then that model's.
@@ -963,6 +981,18 @@ pub struct TestRelationManager<'a, U, M> {
     types: PhantomData<fn() -> (U, M)>,
 }
 
+impl<'a, U, M> std::fmt::Debug for TestRelationManager<'a, U, M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestRelationManager")
+            .field("relation", &self.relation)
+            .field("record", &self.record)
+            .field("is_page", &self.is_page)
+            .field("query", &self.query)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U, M> Clone for TestRelationManager<'_, U, M> {
     fn clone(&self) -> Self {
         Self {
@@ -1036,7 +1066,8 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
 
     /// Reloads the manager's table alone, as its page does: an Inertia partial reload of the page,
     /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which a
-    /// page's `page().version` holds.
+    /// page's `page().version` holds. Read its response with
+    /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
         let component = match self.is_page {

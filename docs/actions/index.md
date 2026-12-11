@@ -42,7 +42,7 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(
         definition: ActionDefinition<Order, ()>,
     ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck).optimistic(|_order: &Order| {
+        definition.icon(Icon::Truck).optimistic_with(|_order: &Order| {
             RowPatch::new().set(Order::status, OrderStatus::Shipped)
         })
     }

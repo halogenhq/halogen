@@ -25,8 +25,8 @@ impl Action<IssueResource> for SendIssue {
             .requires_confirmation()
             .modal_description_with(|issue| format!("Every subscribed reader receives #{} now.", issue.number))
             .queued()
-            .visible(|issue| issue.status != IssueStatus::Sent)
-            .disabled(|issue| issue.sections.0.is_empty())
+            .visible_with(|issue| issue.status != IssueStatus::Sent)
+            .disabled_with(|issue| issue.sections.0.is_empty())
     }
 
     async fn authorize(user: &User, issue: &Issue) -> laravel::Result<Access> {

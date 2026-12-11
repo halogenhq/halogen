@@ -94,7 +94,7 @@ The page stores the open label's slug in `?step=`. In the example, **Items** con
 | [`submit_label`](#submit_label) | `impl Into<String>` | Words the last step's submit button |
 | [`completed_icon`](#completed_icon) | `Icon` | Marks completed steps |
 | `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its parent's grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
 
 ## Steps
 
@@ -110,7 +110,7 @@ The page stores the open label's slug in `?step=`. In the example, **Items** con
 | [`icon`](#stepicon) | `Icon` | Replaces the step's number |
 | [`columns`](#stepcolumns) | `impl Into<Columns>` | Lays its components out in columns of its own |
 | [`after_validation`](#stepafter_validation) | a hook | Runs once the step's fields pass |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows, hides or skips the step |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows, hides or skips the step |
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.step)
 
@@ -150,7 +150,7 @@ The page stores the open label's slug in `?step=`. In the example, **Items** con
 
 ### Skipped steps
 
-Empty steps and steps hidden by conditions are skipped. A policy-hidden step and its values are omitted for denied users. Apply [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods to the wizard as needed.
+Empty steps and steps hidden by expressions are skipped. A policy-hidden step and its values are omitted for denied users. Apply [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods to the wizard as needed.
 
 [`Step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html)
 

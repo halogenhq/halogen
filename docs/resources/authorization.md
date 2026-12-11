@@ -122,9 +122,9 @@ The boot check rejects a rule whose column has no writable form field. To set a 
 
 ## Guard more than the resource's pages
 
-An [action](../actions/write-an-action.md) runs its own `authorize`; it can also require [password confirmation](../users-and-access/password-confirmation.md). Field and entry access belongs in `visible_to` and `editable_by`, described in [Control who sees and changes a field](../forms/field-authorization.md).
+An [action](../actions/write-an-action.md) runs its own `authorize`; it can also require [password confirmation](../users-and-access/password-confirmation.md). Field and entry access belongs in `visible_for` and `editable_for`, described in [Control who sees and changes a field](../forms/field-authorization.md).
 
-`Table::read_only_when` removes actions and selection for matching users and refuses their action requests. A record-specific state lock belongs in [`form_locked`](create-and-edit-pages.md#lock-a-records-form).
+`Table::read_only_for` removes actions and selection for matching users and refuses their action requests. A record-specific state lock belongs in [`form_locked`](create-and-edit-pages.md#lock-a-records-form).
 
 Creating through a [relationship select](../forms/relationship-select.md) still uses the related resource's `view_any`, `create`, validation, hooks and events.
 

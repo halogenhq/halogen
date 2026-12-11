@@ -146,6 +146,12 @@ pub trait OwnedBy<M> {
 /// [`ManagesRelation::bind`] binds a manager to.
 pub struct Owner(Box<dyn Any + Send + Sync>);
 
+impl std::fmt::Debug for Owner {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Owner").finish_non_exhaustive()
+    }
+}
+
 impl Owner {
     /// The owner record `record`.
     pub fn new<M: Send + Sync + 'static>(record: M) -> Self {
@@ -167,6 +173,12 @@ impl Owner {
 /// [`ResourceAuthorization::scope`](crate::ResourceAuthorization::scope) narrows to the resource's
 /// query scope.
 pub struct ModelQuery(Box<dyn Any + Send>);
+
+impl std::fmt::Debug for ModelQuery {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ModelQuery").finish_non_exhaustive()
+    }
+}
 
 impl ModelQuery {
     /// The query `query`.
@@ -213,6 +225,17 @@ pub struct RelationManager<U> {
     group: Option<Arc<Group>>,
     combined: bool,
     page: bool,
+}
+
+impl<U> std::fmt::Debug for RelationManager<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RelationManager")
+            .field("eager", &self.eager)
+            .field("combined", &self.combined)
+            .field("page", &self.page)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The tab of a [`RelationGroup`], which its managers share.
@@ -324,6 +347,15 @@ pub struct RelationManagers<R: ModelResource> {
     resource: PhantomData<fn() -> R>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for RelationManagers<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RelationManagers")
+            .field("combined", &self.combined)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<R: ModelResource> RelationManagers<R> {
     /// No relation managers.
     pub fn new() -> Self {
@@ -405,6 +437,12 @@ impl<R: ModelResource> Default for RelationManagers<R> {
 pub struct RelationGroup<R: ModelResource> {
     group: Arc<Group>,
     managers: Vec<RelationManager<R::User>>,
+}
+
+impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RelationGroup").finish_non_exhaustive()
+    }
 }
 
 impl<R: ModelResource> RelationGroup<R> {
@@ -501,6 +539,12 @@ pub struct ManagerModal<N> {
     model: PhantomData<fn() -> N>,
 }
 
+impl<N> std::fmt::Debug for ManagerModal<N> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ManagerModal").finish_non_exhaustive()
+    }
+}
+
 /// What a [`ManagerModal`] sets, without its model.
 #[derive(Clone, Default)]
 struct Modal {
@@ -510,7 +554,7 @@ struct Modal {
     allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
-    /// The create that [`CreateAction::using`] puts in place of the relation's insert.
+    /// The create that [`CreateAction::create_with`] puts in place of the relation's insert.
     write: Option<Arc<dyn Any + Send + Sync>>,
 }
 
@@ -524,7 +568,7 @@ impl fmt::Debug for Modal {
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
             .field("options_scope", &self.scope.is_some())
-            .field("replaces_write", &self.write.is_some())
+            .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
 }
@@ -565,7 +609,7 @@ impl<N> ManagerModal<N> {
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
     /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
-    pub fn options_scope<U, F>(mut self, scope: F) -> Self
+    pub fn query_with<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
         U: Send + Sync + 'static,
@@ -584,7 +628,7 @@ impl<N> ManagerModal<N> {
         self
     }
 
-    /// Puts `write`, a [`CreateUsing`](crate::CreateUsing), in place of the relation's insert.
+    /// Puts `write`, a [`ReplacedCreate`](crate::ReplacedCreate), in place of the relation's insert.
     pub(crate) fn replace_write(mut self, write: Arc<dyn Any + Send + Sync>) -> Self {
         self.modal.write = Some(write);
         self
@@ -604,15 +648,15 @@ impl HeaderAction {
         self.action
     }
 
-    /// The create that [`CreateAction::using`] puts in place of the relation's insert: none without
+    /// The create that [`CreateAction::create_with`] puts in place of the relation's insert: none without
     /// one, or when it takes another model than `M` or another user than `U`, which
-    /// [`replaces_write`](Self::replaces_write) tells apart.
-    pub fn create_using<M: 'static, U: 'static>(&self) -> Option<&crate::CreateUsing<M, U>> {
+    /// [`has_replaced_write`](Self::has_replaced_write) tells apart.
+    pub fn replaced_create<M: 'static, U: 'static>(&self) -> Option<&crate::ReplacedCreate<M, U>> {
         self.modal.write.as_deref()?.downcast_ref()
     }
 
-    /// Whether [`CreateAction::using`] replaces the action's write.
-    pub fn replaces_write(&self) -> bool {
+    /// Whether [`CreateAction::create_with`] replaces the action's write.
+    pub fn has_replaced_write(&self) -> bool {
         self.modal.write.is_some()
     }
 
@@ -683,6 +727,7 @@ pub trait ManagerHeaderAction {
 /// Creates a related record from a relation manager's header, in a modal of the manager's form, with
 /// the owner's key filled in, for the users whom the related policy's `create` allows. A record
 /// created through a `#[belongs_to_many]` relation is attached to the owner.
+#[derive(Debug)]
 pub struct CreateAction;
 
 /// Attaches existing records to the owner from a relation manager's header, through its
@@ -690,31 +735,37 @@ pub struct CreateAction;
 /// allows on each record. A modal picks them among the related resource's records that the owner has
 /// none of yet, searched by the manager's `record_title_attribute` unless
 /// [`ManagerModal::search_columns`] says otherwise.
+#[derive(Debug)]
 pub struct AttachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their
 /// foreign key, which the manager names as `foreign_key = Post::user_id`, for the users whom the
 /// related policy's `update` allows on each record. A modal picks them among the related resource's
 /// records that the owner has none of yet, as [`AttachAction`]'s does.
+#[derive(Debug)]
 pub struct AssociateAction;
 
 /// Detaches a record from the owner, in a relation manager's rows, after the user confirms, by
 /// deleting its row of the `#[belongs_to_many]` relation's join table, for the users whom the related
 /// policy's `update` allows. The record itself stays.
+#[derive(Debug)]
 pub struct DetachAction;
 
 /// Dissociates a record from the owner, in a relation manager's rows, after the user confirms, by
 /// clearing its foreign key, which must be nullable, for the users whom the related policy's `update`
 /// allows. The record itself stays.
+#[derive(Debug)]
 pub struct DissociateAction;
 
 /// Detaches the selected records from the owner, as [`DetachAction`] detaches one, each under the
 /// related policy's `update`. It is named `detach` among a relation manager's toolbar actions.
+#[derive(Debug)]
 pub struct DetachBulkAction;
 
 /// Dissociates the selected records from the owner, as [`DissociateAction`] dissociates one, each
 /// under the related policy's `update`. It is named `dissociate` among a relation manager's toolbar
 /// actions.
+#[derive(Debug)]
 pub struct DissociateBulkAction;
 
 impl ManagerHeaderAction for CreateAction {
@@ -794,7 +845,7 @@ impl<M: ModelResource> HeaderActions<M> {
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
-            "the action `{}` creates nothing, so it takes no `using`: only `CreateAction` does",
+            "the action `{}` creates nothing, so it takes no `create_with`: only `CreateAction` does",
             action.name()
         );
         assert!(

@@ -125,6 +125,12 @@ pub struct LoginFields<D> {
     pub remember: Checkbox<D>,
 }
 
+impl<D> std::fmt::Debug for LoginFields<D> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("LoginFields").finish_non_exhaustive()
+    }
+}
+
 impl<D: 'static> LoginFields<D> {
     pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         Self {
@@ -149,6 +155,14 @@ pub struct RequestPasswordResetFields<D> {
     pub login: TextInput<D, String>,
 }
 
+impl<D> std::fmt::Debug for RequestPasswordResetFields<D> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RequestPasswordResetFields")
+            .finish_non_exhaustive()
+    }
+}
+
 impl<D: 'static> RequestPasswordResetFields<D> {
     pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         Self {
@@ -171,6 +185,12 @@ pub struct ResetPasswordFields<D> {
     pub password: TextInput<D, String, Masked>,
     /// The new password again.
     pub password_confirmation: TextInput<D, String, Masked>,
+}
+
+impl<D> std::fmt::Debug for ResetPasswordFields<D> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ResetPasswordFields").finish_non_exhaustive()
+    }
 }
 
 impl<D: 'static> ResetPasswordFields<D> {
@@ -201,6 +221,12 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for ResetPasswordFields<D>
 /// another.
 pub struct PanelLogin<U>(PhantomData<fn() -> U>);
 
+impl<U> std::fmt::Debug for PanelLogin<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PanelLogin").finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> Login for PanelLogin<U> {
     type User = U;
     type Data = ();
@@ -209,6 +235,14 @@ impl<U: PanelUser> Login for PanelLogin<U> {
 /// The panel's own page that asks for a reset link.
 pub struct PanelRequestPasswordReset<U>(PhantomData<fn() -> U>);
 
+impl<U> std::fmt::Debug for PanelRequestPasswordReset<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PanelRequestPasswordReset")
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> RequestPasswordReset for PanelRequestPasswordReset<U> {
     type User = U;
     type Data = ();
@@ -216,6 +250,12 @@ impl<U: PanelUser> RequestPasswordReset for PanelRequestPasswordReset<U> {
 
 /// The panel's own page that sets a new password.
 pub struct PanelResetPassword<U>(PhantomData<fn() -> U>);
+
+impl<U> std::fmt::Debug for PanelResetPassword<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PanelResetPassword").finish_non_exhaustive()
+    }
+}
 
 impl<U: PanelUser> ResetPassword for PanelResetPassword<U> {
     type User = U;

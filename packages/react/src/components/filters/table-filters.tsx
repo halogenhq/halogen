@@ -1,5 +1,5 @@
 import {
-    type Responsive,
+    type ResponsiveCount,
     type Filter,
     type FiltersFormSection,
     type FiltersLayout,
@@ -150,7 +150,7 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
         >
             <div className={cn('flex flex-col gap-4', maxHeight && 'overflow-y-auto')} style={{ maxHeight }}>
                 {filtersFormParts(shown, table.filtersFormSchema).map(({ part, filters }, index) => {
-                    const grid = (columns: Responsive<number>) => (
+                    const grid = (columns: ResponsiveCount) => (
                         <GridLayout columns={gridColumns(columns)} className="gap-x-4 gap-y-3">
                             {filters.map(control)}
                         </GridLayout>

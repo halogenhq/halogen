@@ -4,7 +4,7 @@ error[E0277]: `PostPolicy` lacks a method that `#[halogen::resource]` authorizes
 30 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, soft_deletes = Post::published_at)]
    |                                            ^^^^^^^^^^ this policy needs `view_any`, `create`, `update` and `delete`
    |
-help: the trait `ResourcePolicy` is not implemented for `PostPolicy`
+help: the trait `halogen::macro_support::ResourcePolicy` is not implemented for `PostPolicy`
   --> tests/ui/soft_deletes_without_restore.rs:9:1
    |
  9 | pub struct PostPolicy;

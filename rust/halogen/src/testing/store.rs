@@ -39,6 +39,17 @@ pub struct StoreFixtures<'a, U, R> {
     update: Option<(String, FormData<R>)>,
 }
 
+impl<'a, U, R> std::fmt::Debug for StoreFixtures<'a, U, R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreFixtures")
+            .field("keys", &self.keys)
+            .field("sort", &self.sort)
+            .field("outside", &self.outside)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a, U, R> StoreFixtures<'a, U, R> {
     /// The store as `user` sees it, holding the records whose keys are `keys`, and no others.
     pub fn new(user: &'a U, keys: impl IntoIterator<Item = impl Display>) -> Self {

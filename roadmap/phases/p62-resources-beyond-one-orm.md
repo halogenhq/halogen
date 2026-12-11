@@ -16,8 +16,8 @@
 | T62.3 | **Test kit, docs and demo (D35).** `halogen::testing::assert_store_conforms::<S>(&app, fixtures)` runs a store through list, search, sort, find, create, update with a stale version and delete, and checks its stable order with equal sort values and its not-found for a key outside its scope; the guide page `resources.md` gains a section on stores and replaced writes. Demo: see the notes below. | `rust/halogen/src/testing/store.rs` (new), `rust/halogen/src/testing.rs`, `rust/halogen/docs/resources.md`, `rust/examples/demo/src/admin/{mod,resources/media}.rs` (`media` new), `rust/examples/demo/src/stores/media.rs` (new), `rust/examples/demo/tests/{staff,media}/**`, `rust/examples/demo/README.md` | done |
 
 **T62.1 notes**
-- **Replace the write, keep the rest.** A resource may define `create_using(data, user)`, `save_using(record, data, user)` and `delete_using(record, user)`, each returning the saved record or an error. The generated path still authorizes, validates the input, runs `mutate_before_*` (preparing), opens the transaction unless `database_transactions = false`, calls the replacement in place of the model write, then runs the after hooks (following up), the write events and the log. A replacement can't skip any of them.
-- **Per action.** `CreateAction::using(..)`, `EditAction::using(..)` and `DeleteAction::using(..)` replace the write for one action, a relation manager's or a modal's, without changing the resource's pages.
+- **Replace the write, keep the rest.** A resource may define `create_record(data, user)`, `save_record(record, data, user)` and `delete_record(record, user)`, each returning the saved record or an error. The generated path still authorizes, validates the input, runs `mutate_before_*` (preparing), opens the transaction unless `database_transactions = false`, calls the replacement in place of the model write, then runs the after hooks (following up), the write events and the log. A replacement can't skip any of them.
+- **Per action.** `CreateAction::create_with(..)`, `EditAction::save_with(..)` and `DeleteAction::delete_with(..)` replace the write for one action, a relation manager's or a modal's, without changing the resource's pages.
 - **Demo.** Creating a staff member from Staff's Create page calls the invitation service that Settings' `InviteStaff` uses, so a new staff member set up either way gets the same account and invitation mail and no password typed by someone else.
 
 **T62.2 notes**
@@ -38,7 +38,7 @@
 
 **Acceptance**
 - A staff member created from Staff's Create page gets the invitation mail and no password, and a failure in the invitation leaves no account (feature test with the mail fake).
-- `CreateAction::using(..)` on one relation manager leaves the resource's own Create page on the model write (feature test).
+- `CreateAction::create_with(..)` on one relation manager leaves the resource's own Create page on the model write (feature test).
 - `assert_store_conforms::<MediaStore>` passes, and an editor renames and deletes an image from the Media library while a writer gets a `403` (feature tests).
 - A store-backed resource with an Edit page whose store has no `update` fails at boot, naming both (unit test).
 

@@ -135,7 +135,7 @@ async fn an_unverified_staff_member_gets_no_notifications(app: Application) -> l
         .await;
     forced
         .assert_ok()
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .component("Halogen/Auth/EmailVerificationPrompt")
         .missing("databaseNotifications")
         .missing("unreadDatabaseNotificationsCount")

@@ -101,8 +101,8 @@ Other shared options are grouped by task:
 |---|---|---|
 | Check the value | `unique`, `confirmed`, `required_if`, `rule`, `validation_message`, `live_validation`… | [Validate input](validation.md) |
 | Follow the form's values | `visible_when`, `hidden_when`, `required_when`, `disabled_when`, `dehydrated_when_hidden` | [Show, hide and disable fields](conditions.md) |
-| Decide who sees and changes it | `visible_to`, `editable_by` | [Control who sees and changes a field](field-authorization.md) |
-| Shape the value | `format_state`, `dehydrate_state`, `after_state_hydrated`, `mutate_dehydrated_state` | [Transform values on the way in and out](transforming-values.md) |
+| Decide who sees and changes it | `visible_for`, `editable_for` | [Control who sees and changes a field](field-authorization.md) |
+| Shape the value | `format_state_with`, `dehydrate_state_with`, `after_state_hydrated`, `mutate_dehydrated_state_with` | [Transform values on the way in and out](transforming-values.md) |
 | Run code as the user types | `after_state_updated`, `live`, `live_on_blur`, `live_debounced` | [React to input on the server](live-fields.md) |
 
 Field-specific methods belong to each component's reference, starting with [`TextInput`](text-input.md).
@@ -266,7 +266,7 @@ TextInput::new(Order::number)
 
 ### `after_label`
 
-`after_label` places a `Slot` between the label and hint. Text slots accept plain text or Markdown, `color` and `with_icon`; icon slots accept `color`. A character count belongs in `below_content`; passing it here panics during form construction and stops boot.
+`after_label` places a `Slot` between the label and hint. Text slots accept plain text or Markdown, `color` and `prefix_icon`; icon slots accept `color`. A character count belongs in `below_content`; passing it here panics during form construction and stops boot.
 
 ```rust,standalone_crate {preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."}
 # use app::*;
@@ -276,7 +276,7 @@ use halogen::{Color, Icon};
 fn form(form: Form<Product>) -> Form<Product> {
     form.components((TextInput::new(Product::name).after_label(
         Slot::text("Public")
-            .with_icon(Icon::Globe)
+            .prefix_icon(Icon::Globe)
             .color(Color::Gray),
     ),))
 }
@@ -302,7 +302,7 @@ TextInput::new(Product::sku).max_length(32).below_content(Slot::character_count(
 
 ## The required mark
 
-A required label shows an asterisk and an accessible required description. The control also exposes its required state. [Conditions](conditions.md#require-a-field-under-a-condition) and [live patches](live-fields.md) update the mark; server rules validate the value.
+A required label shows an asterisk and an accessible required description. The control also exposes its required state. [Expressions](conditions.md#require-a-field-while-an-expression-holds) and [live patches](live-fields.md) update the mark; server rules validate the value.
 
 ### `required`
 
@@ -358,7 +358,7 @@ A Create form starts with field defaults unless [URL prefill](../resources/linki
 Required model columns exclude nullable columns, model defaults, keys and timestamps. At boot, their fields need a create requirement, field default or [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses) assignment. A field that can be hidden or locked does not count as an unconditional requirement. Missing coverage produces an error naming the column:
 
 ```text
-a create could leave out `sku`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+a create could leave out `sku`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
 ### `default`
@@ -403,7 +403,7 @@ A wrong user type or incompatible result causes a server error. Use server assig
 
 Page-hidden, disabled and read-only fields skip validation and writes. Edit retains their stored values. A Create default does not fill an excluded field; use model defaults, resource hooks or server assignments.
 
-Use [`visible_to`](field-authorization.md#show-a-field-to-some-users) for access restrictions and [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value) for form-value conditions.
+Use [`visible_for`](field-authorization.md#show-a-field-to-some-users) for access restrictions and [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value) for form-value expressions.
 
 ### `hidden_on`
 

@@ -82,7 +82,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// panel's user, as in
     /// `modify_query(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`. The
     /// options keep their order by title after any order that `modify` gives.
-    pub fn modify_query<U, F>(mut self, modify: F) -> Self
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
@@ -105,7 +105,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
 
     /// Labels each option with `label` of its record, as in
     /// `option_label(|user: &User| format!("{} ({})", user.name, user.email))`, in place of its title.
-    pub fn option_label<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
+    pub fn option_label_with<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
         self.options_mut()
             .set_option_label(move |record: &R| label(record).into());
         self
@@ -113,14 +113,14 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
 
     /// Describes each option with `describe` of its record, in a line under its label, as in
     /// `option_description(|user: &User| Some(user.email.clone()))`.
-    pub fn option_description(mut self, describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
+    pub fn option_description_with(mut self, describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
         self.options_mut().set_option_description(describe);
         self
     }
 
     /// Shows the image at the URL that `image` gives each option's record before its label, such as
     /// a person's avatar: `option_image(User::avatar_url)`.
-    pub fn option_image(mut self, image: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
+    pub fn option_image_with(mut self, image: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
         self.options_mut().set_option_image(image);
         self
     }
@@ -343,11 +343,11 @@ mod tests {
     fn a_relationship_reads_its_options_as_its_modifiers_say() {
         let select = Select::relationship(Post::ID, User::NAME)
             .searchable_columns([User::NAME, User::EMAIL])
-            .modify_query(|mut query, user: &String| {
+            .query_with(|mut query, user: &String| {
                 query.push(format!("team of {user}"));
                 query
             })
-            .option_label(|_: &User| "Ann (ann@example.com)")
+            .option_label_with(|_: &User| "Ann (ann@example.com)")
             .preload();
         assert_eq!(
             schema(&select)["relationship"],
@@ -395,8 +395,8 @@ mod tests {
     #[test]
     fn an_option_carries_the_description_and_the_image_of_its_record() {
         let select = Select::relationship(Post::ID, User::NAME)
-            .option_description(|_: &User| Some("Section editor".into()))
-            .option_image(|_: &User| Some("/storage/avatars/ann.png".into()))
+            .option_description_with(|_: &User| Some("Section editor".into()))
+            .option_image_with(|_: &User| Some("/storage/avatars/ann.png".into()))
             .options_limit(10);
         let options = select.field.relationship().unwrap();
         assert_eq!(options.limit(), 10);

@@ -1,5 +1,5 @@
 import { http } from '@inertiajs/core';
-import type { Notification } from './schema.gen';
+import type { Notification } from './contract.gen';
 import { afterWrites } from './writes';
 
 /** The name of the action under the toast of an undoable run that undoes it (`ActionDefinition::undoable`). */

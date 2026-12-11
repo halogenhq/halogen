@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placement, unreachable } from './components';
-import type { BuiltinComponent } from './schema.gen';
+import type { BuiltinComponent } from './contract.gen';
 
 describe('placement', () => {
     it("places a built-in in its parent's grid, but a tab or a step, which has no place of its own", () => {

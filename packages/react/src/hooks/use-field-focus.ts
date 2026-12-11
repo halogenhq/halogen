@@ -1,13 +1,17 @@
 // Who else has a record open in its edit form, and the field each of them is in (S-CA-03), on the record's presence
 // channel, which the panel authorizes as the record's own. The focus travels as a client event between browsers,
 // through Reverb alone, and carries a field's path, never its value.
-import { fieldFocus, type Broadcasting, type FieldFocus, type FormField, type PresenceMember } from '@halogenhq/core';
+import {
+    FIELD_FOCUS,
+    fieldFocus,
+    type Broadcasting,
+    type FieldFocus,
+    type FormField,
+    type PresenceMember,
+} from '@halogenhq/core';
 import type { PresenceChannel } from 'pusher-js';
 import { useEffect, useRef, useState } from 'react';
 import { connectRealtime } from '@/lib/realtime';
-
-/** The client event that tells the others the field a user is in. */
-const FOCUS = 'client-focus';
 
 /** How long a focus shows without word from its user, who tells it again while they stay in the field. */
 const FOCUS_TIMEOUT = 30_000;
@@ -99,13 +103,13 @@ export function useFieldFocus(
             presence.bind('pusher:subscription_succeeded', joined);
             presence.bind('pusher:member_added', joined);
             presence.bind('pusher:member_removed', gone);
-            presence.bind(FOCUS, focus);
+            presence.bind(FIELD_FOCUS, focus);
             client.connection.bind('error', refused);
             cleanup = () => {
                 presence.unbind('pusher:subscription_succeeded', joined);
                 presence.unbind('pusher:member_added', joined);
                 presence.unbind('pusher:member_removed', gone);
-                presence.unbind(FOCUS, focus);
+                presence.unbind(FIELD_FOCUS, focus);
                 client.connection.unbind('error', refused);
                 client.unsubscribe(name);
             };
@@ -124,7 +128,7 @@ export function useFieldFocus(
 
     const tell = (payload: FieldFocus) => {
         if (!allowed.current || !subscription.current?.subscribed) return;
-        subscription.current.trigger(FOCUS, payload);
+        subscription.current.trigger(FIELD_FOCUS, payload);
         sent.current = payload.path;
     };
 

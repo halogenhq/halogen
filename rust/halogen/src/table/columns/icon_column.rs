@@ -31,6 +31,12 @@ pub struct IconColumn<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for IconColumn<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("IconColumn").finish_non_exhaustive()
+    }
+}
+
 /// An [`IconColumn`] of a list, which shows an icon for each of its items: `V` is then the items'
 /// type, which [`icons`](IconColumn::icons) and [`colors`](IconColumn::colors) are keyed by.
 #[derive(Debug)]
@@ -125,21 +131,21 @@ impl<M, V, S> IconColumn<M, V, S> {
 
     /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
     /// `None`. The list runs it on the server, for each row.
-    pub fn tooltip_using<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
         self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
         self
     }
 
     /// Colors each record's icons with the color that `color` gives it, in place of the colors by
     /// value. The list runs it on the server, for each row.
-    pub fn color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
         self.cells.color = Some(Box::new(color));
         self
     }
 
     /// Shows the icon that `icon` gives each record, in place of the icons by value. The list runs it
     /// on the server, for each row.
-    pub fn icon_using(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
         self.cells.icon = Some(Box::new(icon));
         self
     }
@@ -326,9 +332,9 @@ mod tests {
     fn closures_give_each_cell_its_own_icon_color_and_tooltip() {
         let column = IconColumn::new(Post::PUBLISHED)
             .boolean()
-            .icon_using(|_: &Post| Some(Icon::Eye))
-            .color_using(|_| None)
-            .tooltip_using(|_| "Live".to_owned());
+            .icon_with(|_: &Post| Some(Icon::Eye))
+            .color_with(|_| None)
+            .tooltip_with(|_| "Live".to_owned());
         assert_eq!(
             serde_json::to_value(column.cell_state(&Post)).unwrap(),
             json!({ "icon": "eye", "tooltip": "Live" })

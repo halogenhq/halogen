@@ -226,7 +226,7 @@ impl SupplierResource {
 |---|---|
 | `preload()` | Fetch options on opening |
 | `search_columns([Product::sku, Product::name])` | Replace the title-column search |
-| `options_scope(\|query, user\| ..)` | Narrow choices within the related resource's scope |
+| `query_with(\|query, user\| ..)` | Narrow choices within the related resource's scope |
 | `allow_duplicates()` | Permit repeated join pairs for Attach |
 | `pick_from_table()` | Choose through the resource's table |
 | `slide_over()`, `modal_width(Width::Large)` | Set modal presentation |

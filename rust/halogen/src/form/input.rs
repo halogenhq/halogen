@@ -61,7 +61,7 @@ pub trait FormValue: Send + 'static {
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
 /// `Option` of one. A multiple select, a checkbox list and a file upload of many files write it,
 /// `TextColumn::list` shows its items one per line, `ImageColumn::stacked` overlaps its images and
-/// a condition's `count_gt` counts its items.
+/// an expression's `count_gt` counts its items.
 #[diagnostic::on_unimplemented(
     message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
@@ -518,12 +518,12 @@ impl FormInput {
 
     /// Validates `user`'s `input` and keeps what `operation` writes.
     ///
-    /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
+    /// The fields' expressions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
     /// its value in `record`, the JSON of the record being edited. A field that the page shows
     /// disabled or read-only, that `user` may not see or change (see [`Form::access`]), or that a
-    /// condition hides or disables, submits nothing: it is neither validated nor written, whatever
-    /// the input holds, and the other fields' conditions read it as `null`. `required_when`
+    /// expression hides or disables, submits nothing: it is neither validated nor written, whatever
+    /// the input holds, and the other fields' expressions read it as `null`. `required_when`
     /// requires a value. A blank
     /// value of a field that is only written when filled, such as a password, isn't written, and
     /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
@@ -538,7 +538,7 @@ impl FormInput {
     /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
     /// pages pass none. Once they
     /// pass, a select whose options depend on other fields must choose among those of their
-    /// values (see [`Select::options_from`](crate::form::Select::options_from)). The errors
+    /// values (see [`Select::options_with`](crate::form::Select::options_with)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
     ///
@@ -797,7 +797,7 @@ impl FormInput {
 
     /// Decodes the validated values of the resource's extra inputs into its input `I`, which the
     /// generated write path hands to its hooks. An extra input that the form didn't submit, such as
-    /// one that a condition hid, is missing, which `#[serde(default)]` on its field fills in.
+    /// one that an expression hid, is missing, which `#[serde(default)]` on its field fills in.
     ///
     /// # Errors
     ///
@@ -979,8 +979,8 @@ mod tests {
     #[test]
     fn only_the_validated_fields_go_through_their_typed_mutations() {
         let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).mutate_dehydrated_state(|title: String| title.to_uppercase()),
-            TextInput::new(Post::VIEWS).mutate_dehydrated_state(|views: i32| views + 1),
+            TextInput::new(Post::TITLE).mutate_dehydrated_state_with(|title: String| title.to_uppercase()),
+            TextInput::new(Post::VIEWS).mutate_dehydrated_state_with(|views: i32| views + 1),
         ));
         let Value::Object(mut values) = json!({ "title": "rust", "views": "not yet a number" }) else {
             unreachable!()

@@ -3,14 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-#[cfg(test)]
-use ts_rs::TS;
 
 /// What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
 /// the discussion answers, and the newest message, which a new message changes. In a panel that
 /// broadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Discussion {
     /// The discussion's URL: `{panel}/{resource}/{key}/discussion`, or `{panel}/{page}/discussion`.
@@ -31,11 +28,9 @@ pub struct Discussion {
 /// A user as a discussion shows them, its messages' authors and the people that the mention picker
 /// offers: what the panel shows of them, never their email address.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DiscussionUser {
     /// The ID that the session stores.
-    #[cfg_attr(test, ts(type = "number | string"))]
     pub id: Value,
     /// The user's name.
     pub name: String,
@@ -46,7 +41,6 @@ pub struct DiscussionUser {
 
 /// A message of a discussion, as a reader sees it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DiscussionMessage {
     /// The message's ID, a ULID.
@@ -85,7 +79,6 @@ pub struct DiscussionMessage {
 /// A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
 /// the newest, or up to the message before which the request asked.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DiscussionThread {
     /// The page's messages, oldest first.
@@ -105,13 +98,11 @@ pub struct DiscussionThread {
 /// mentioned and who weren't notified, since they may not read the discussion, or don't exist, by the
 /// IDs that the request sent.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DiscussionPosted {
     /// The message.
     pub message: DiscussionMessage,
     /// The mentioned users who weren't notified.
-    #[cfg_attr(test, ts(type = "Array<number | string>"))]
     pub unnotified: Vec<Value>,
 }
 

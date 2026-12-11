@@ -25,6 +25,16 @@ pub struct OneTimeCodeInput<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for OneTimeCodeInput<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("OneTimeCodeInput")
+            .field("length", &self.length)
+            .field("submit_on_completion", &self.submit_on_completion)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> OneTimeCodeInput<M> {
     /// A six-digit code that writes `column`, labelled from the column's name unless `label` sets
     /// another.

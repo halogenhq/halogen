@@ -6,9 +6,9 @@ error[E0277]: a `String` column can't hold the related model's key, a `i64`
   |                                                 |
   |                                                 required by a bound introduced by this call
   |
-  = help: the trait `KeyOf<i64>` is not implemented for `String`
+  = help: the trait `halogen::macro_support::KeyOf<i64>` is not implemented for `String`
   = note: a relationship select writes the related record's key, as `Select::relationship(Post::user_id, User::name)` does
-help: the trait `KeyOf<K>` is implemented for `Option<K>`
+help: the trait `halogen::macro_support::KeyOf<K>` is implemented for `Option<K>`
  --> src/model_column.rs
   |
   | impl<K> KeyOf<K> for Option<K> {}

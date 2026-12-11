@@ -60,6 +60,7 @@ Creates the admin panel in a Laravel for Rust application; [Installation](../get
 - `AdminPolicy` in `src/policies/admin.rs`, allowing `local` and `testing`, with email verification when the model has `email_verified_at`;
 - module declarations in `src/lib.rs` and panel registration in `src/app.rs`;
 - `tests/panel_boots.rs` for the [boot check](boot-errors.md);
+- Halogen in the dev-dependencies of `Cargo.toml` with the `contract-checks` feature, which [checks every page](../testing/set-up.md#check-every-page-against-the-contract) that a test reads;
 - the application's `make:halogen-user` command.
 
 Existing files are kept. The installer prints edits it can't make safely.

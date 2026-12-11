@@ -2,7 +2,7 @@
 // a Markdown editor holds its attached images. Only the editors import it, so it is an entry of its own, which the
 // panel's shell leaves out.
 import { http, HttpResponseError } from '@inertiajs/core';
-import type { RichEditorBlockForm, RichEditorBlockPreview, SelectOption } from './schema.gen';
+import type { RichEditorBlockForm, RichEditorBlockPreview, SelectOption } from './contract.gen';
 import { afterWrites } from './writes';
 
 /** The URL of an editor's own routes: `{resource}/fields/{name}`, under the URL of the resource whose form holds it. */

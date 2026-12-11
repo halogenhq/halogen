@@ -173,6 +173,12 @@ pub struct ListUrl<R> {
     resource: PhantomData<fn() -> R>,
 }
 
+impl<R> std::fmt::Debug for ListUrl<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ListUrl").finish_non_exhaustive()
+    }
+}
+
 impl<R: ModelResource> ListUrl<R> {
     /// The list, as it opens by default.
     pub fn new() -> Self {

@@ -77,7 +77,7 @@ error[E0277]: a date component can't show a column of type `i32`
 |---|---|---|
 | [`time`](#time) | | Adds a time of day to each end, to the minute |
 
-`DateFilter` also accepts the shared [filter options](filter-basics.md): `label`, `name` and `always_on`.
+`DateFilter` also accepts the shared [filter options](filter-basics.md): `label`, `name` and `always_visible`.
 
 ## The span in the URL
 

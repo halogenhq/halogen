@@ -634,7 +634,7 @@ TextInput::new(Customer::country).autocomplete(Autocomplete::CountryName)
 
 ## Cleaning the value
 
-Character removal and trimming precede `dehydrate_state` and validation. [Transform values on the way in and out](transforming-values.md) explains the full sequence.
+Character removal and trimming precede `dehydrate_state_with` and validation. [Transform values on the way in and out](transforming-values.md) explains the full sequence.
 
 ### `trim`
 

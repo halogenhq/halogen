@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, InputMode, TextInputType, is_false};
 use crate::{Color, Icon};
 
@@ -11,7 +8,6 @@ use crate::{Color, Icon};
 /// column-update endpoint, as the input is left or Enter is pressed. A number input's value is a
 /// JSON number, or `null` for an empty input.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextInputColumn {
     /// The props every column has.
@@ -25,7 +21,6 @@ pub struct TextInputColumn {
     pub input_mode: Option<InputMode>,
     /// The interval a number input's arrows step by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "number"))]
     pub step: Option<Number>,
     /// Whether the column takes `null`, which the cell sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]

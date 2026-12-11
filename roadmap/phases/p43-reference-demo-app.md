@@ -80,7 +80,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | `user_name`, `user_avatar` | The panel | The name with the role's label; the avatar from `User::avatar` on the `public` disk. |
 | `unsaved_changes_alerts()` | The panel | Posts and issues are long forms. |
 | `middleware`, `auth_middleware` | `CacheHeaders` as today | Revalidate panel pages; never store a logged-in user's. |
-| `translations("vi", ..)`, `locale_using` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. |
+| `translations("vi", ..)`, `locale_with` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. |
 | `resource`, `page`, `custom_page`, `asset_module` | The panel | Every resource and page below; the asset module `/build/halogen-extensions.js`. |
 | `path`, `locale`, `without_login` | P16's second panel, the contributors' portal at `/write`, Vietnamese only, through the host's own login page | One panel can't show a second path, a fixed locale and its own login at once. |
 
@@ -137,7 +137,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | `boolean` | Meetup `paid` ("Entry") | |
 | `options_from` | Post `subcategory_id`, from `category_id` | A subcategory is a child of the chosen category. |
 | `Select::relationship`, `hidden_on(Operation::Edit)` | Post `user_id` ("Author") | The author is set once. |
-| `modify_query`, `searchable_columns`, `option_label`, `editable_by` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. |
+| `modify_query`, `searchable_columns`, `option_label`, `editable_for` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. |
 | `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. |
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. |
 | `searchable` on a relationship | Comment `post_id` | Thousands of posts. |
@@ -150,7 +150,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | `Radio::boolean` | Post `comments_enabled` | |
 | `Toggle`, `on_icon`, `off_icon`, `on_color` | Post `published` | |
 | `Toggle::inline`, `default` | Meetup `online`, `inline(false)`, `default(false)` | Its conditions read the default on the create page. |
-| `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Editors feature. |
+| `Checkbox`, `visible_for` | Post `featured`, `visible_for(PostPolicy::feature)` | Editors feature. |
 | `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Nobody uploads a cover without the rights to it. |
 | `DateTimePicker`, `min_date` | Post `published_at`, `min_date(FOUNDED_ON)` | Back-dated imports can't predate the magazine. |
 | `timezone`, `without_seconds`, `prefix_icon` | Meetup `starts_at`, `timezone("Asia/Ho_Chi_Minh")` | Meetups run on Hanoi time, whatever the organiser's own zone. |
@@ -163,10 +163,10 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | `visibility(FileVisibility::Public)` | Staff `avatar` | Avatars show on the website. |
 | `FileUpload` on a list, `reorderable` | Venue `photos` | The first photo leads. |
 | `accepted_file_types(["application/pdf"])` | Meetup `slides` | Speakers' decks after the meetup. |
-| `RichEditor` on HTML, `disable_toolbar_buttons([RichEditorTool::H1])`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` | Post `content` | The title is the page's `h1`; images stay on the private disk. |
+| `RichEditor` on HTML, `without_toolbar_buttons([RichEditorTool::H1])`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` | Post `content` | The title is the page's `h1`; images stay on the private disk. |
 | `RichEditor` on TipTap JSON, `toolbar_buttons`, `file_attachments_visibility` | Meetup `description` | A short public blurb with a small toolbar. |
 | `MarkdownEditor`, `toolbar_buttons` | Comment `body` | Readers write Markdown with code blocks. |
-| `MarkdownEditor`, `disable_toolbar_buttons([MarkdownEditorTool::Table])`, `max_length` | Issue `intro` | Email clients mangle tables. |
+| `MarkdownEditor`, `without_toolbar_buttons([MarkdownEditorTool::Table])`, `max_length` | Issue `intro` | Email clients mangle tables. |
 | `ColorPicker` | Category `color` | A section's accent on the website. |
 | `TagsInput::suggestions` | Meetup `topics` | |
 | `TagsInput::separated(",")` | Meetup `keywords` | The event page's meta keywords. |
@@ -338,7 +338,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | Feature | Place | Why there |
 |---|---|---|
 | `StatsOverviewWidget`, `.eager()` | Dashboard: subscribers with their 30-day trend, pending comments, upcoming meetups | The editor-in-chief's morning. |
-| `Stat::sum(Post::fee)`, `.can_view(..)` | Dashboard, "Writer fees this month", admins only | Pay is private. |
+| `Stat::sum(Post::fee)`, `.visible_for(..)` | Dashboard, "Writer fees this month", admins only | Pay is private. |
 | `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. |
 | Doughnut chart | Dashboard: published posts by category | |
 | `TableWidget` (`comments[page]`), `.poll(..)` | Dashboard: pending comments | |
@@ -489,7 +489,7 @@ Wave 1 is T43.1. Wave 2 is T43.2–T43.6, one lane each. Wave 3 is T43.7 ‖ T43
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T43.1 | **Domain foundation.** The models, enums and policies of the role matrix; factories with role states; squashed migrations; the deterministic seed and its media; the panel definition (groups, branding, `theme_stylesheet`, `locale_using`, user menu, navigation item) with a minimal resource per model, so the panel boots; the asset module's registrations; `tests/support`. Deletes the old models, resources, actions, pages, components, migrations, `tests/admin*.rs` and `e2e/*.sql`; wave 2 ports the tests from `main`. | `rust/examples/demo/src/{models,policies}/**`, `src/listeners.rs`, `src/jobs.rs`, `src/admin/mod.rs`, `database/**`, `public/{css,avatars}/**`, `public/logo*.svg`, `public/build/halogen-extensions.js`, `tests/support/**` | done |
+| T43.1 | **Domain foundation.** The models, enums and policies of the role matrix; factories with role states; squashed migrations; the deterministic seed and its media; the panel definition (groups, branding, `theme_stylesheet`, `locale_with`, user menu, navigation item) with a minimal resource per model, so the panel boots; the asset module's registrations; `tests/support`. Deletes the old models, resources, actions, pages, components, migrations, `tests/admin*.rs` and `e2e/*.sql`; wave 2 ports the tests from `main`. | `rust/examples/demo/src/{models,policies}/**`, `src/listeners.rs`, `src/jobs.rs`, `src/admin/mod.rs`, `database/**`, `public/{css,avatars}/**`, `public/logo*.svg`, `public/build/halogen-extensions.js`, `tests/support/**` | done |
 | T43.2 | **Staff and the panel.** The Staff resource (vertical tabs, password confirmation, avatar, beats, role), the Posts and Reviews managers, `RegenerateApiToken`, the shell and panel tests, the misuse fixtures, P13's bell and P14's profile, reset and verification on the demo. | `src/admin/resources/staff.rs`, `src/admin/relation_managers/{posts,reviews}.rs`, `src/admin/actions/regenerate_api_token.rs`, `resources/lang/**`, `tests/{staff,panel}/**` | done |
 | T43.3 | **Posts.** The post resource, its infolist, `Publish`, `ChangeAuthor`, `PublishSelected`, `open_original`, the Tags manager, the posts header widget and the review notifications, with their tests. | `src/admin/resources/posts.rs`, `src/admin/actions/{publish,change_author,publish_selected,open_original}.rs`, `src/admin/relation_managers/tags.rs`, `tests/posts/**` | done |
 | T43.4 | **Taxonomy and comments.** Categories, Tags and the Comments moderation queue (tabs, poll, filters, empty states, `Approve`, `MarkAsSpam` and their bulk group), with their tests. | `src/admin/resources/{categories,tags,comments}.rs`, `src/admin/actions/{approve,mark_as_spam}.rs`, `tests/{taxonomy,comments}/**` | done |

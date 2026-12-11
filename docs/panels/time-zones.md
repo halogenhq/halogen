@@ -55,7 +55,7 @@ Resolve a zone from the logged-in user:
 Panel::new(AdminPolicy::view_panel)
     .renderer::<React>()
     .timezone("America/New_York")
-    .timezone_using(|user: &User| user.timezone.clone())
+    .timezone_with(|user: &User| user.timezone.clone())
 # }
 # fn main() {}
 ```
@@ -146,14 +146,14 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .formatting_locale("es-ES")
-        .formatting_locale_using(|_request: &laravel::http::Request, user: Option<&User>| {
+        .formatting_locale_with(|_request: &laravel::http::Request, user: Option<&User>| {
             user.and_then(|user| user.locale.clone())
         })
 }
 # fn main() {}
 ```
 
-The request language supplies formatting by default. `formatting_locale` sets a panel override; `formatting_locale_using` resolves one per request, like [`locale_using`](languages.md#choose-the-locale-per-request). Malformed defaults fail boot; malformed resolver results fall back to the configured formatting default or request language.
+The request language supplies formatting by default. `formatting_locale` sets a panel override; `formatting_locale_with` resolves one per request, like [`locale_with`](languages.md#choose-the-locale-per-request). Malformed defaults fail boot; malformed resolver results fall back to the configured formatting default or request language.
 
 Columns, entries, stats, summaries, chart axes, pickers and notification timestamps use this locale. A value can override it with `locale`, including a `TextColumn`, entry, stat or chart. Read it through `halogen::i18n::formatting_locale()` in Rust or `useFormattingLocale()` in a component. Outside a request the Rust helper returns `en`.
 

@@ -23,7 +23,7 @@
 //!             .label("Publish")
 //!             .requires_confirmation()
 //!             .schema((DateTimePicker::new(PublishInput::published_at),))
-//!             .visible(|post| !post.published)
+//!             .visible_with(|post| !post.published)
 //!     }
 //!
 //!     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -47,7 +47,7 @@
 //! actions.add::<Publish>().group(
 //!     ActionGroup::new()
 //!         .add::<ChangeAuthor>()
-//!         .add_url(UrlAction::new("View on blog").url(|post: &Post| format!("/blog/{}", post.slug))),
+//!         .add_url(UrlAction::new("View on blog").url_with(|post: &Post| format!("/blog/{}", post.slug))),
 //! )
 //! ```
 //!

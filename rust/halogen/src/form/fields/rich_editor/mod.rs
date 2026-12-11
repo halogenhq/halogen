@@ -623,6 +623,16 @@ pub struct RichEditor<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for RichEditor<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RichEditor")
+            .field("sticky_toolbar", &self.sticky_toolbar)
+            .field("resizable_images", &self.resizable_images)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> RichEditor<M, V> {
     /// An editor whose attachments are images of up to 12 MB, stored on the default disk, which is
     /// private, at its root.
@@ -699,7 +709,7 @@ impl<M, V> RichEditor<M, V> {
     }
 
     /// Takes `tools` off the toolbar and out of its dropdowns.
-    pub fn disable_toolbar_buttons(mut self, tools: &[RichEditorTool]) -> Self {
+    pub fn without_toolbar_buttons(mut self, tools: &[RichEditorTool]) -> Self {
         for group in &mut self.toolbar_buttons {
             for item in group.iter_mut() {
                 if let ToolbarItem::Group(dropdown) = item {
@@ -816,7 +826,7 @@ impl<M, V> RichEditor<M, V> {
     /// ([`RichEditorTool::MergeTags`]), each a value of a type whose serde form is its name, with its
     /// label, as `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its
     /// name, and keeps only these; the renderer replaces each with its value (see
-    /// [`RichContentRenderer::merge_tags`](crate::rich_content::RichContentRenderer::merge_tags)).
+    /// [`RichContentRenderer::merge_tags_with`](crate::rich_content::RichContentRenderer::merge_tags_with)).
     ///
     /// # Panics
     ///
@@ -836,7 +846,7 @@ impl<M, V> RichEditor<M, V> {
     /// record and field, each seeing the others' carets and selections. A user joins the document
     /// only when the resource's policy lets them `update` the record, and the field is theirs to
     /// write on the edit page as it opens on the record's saved values: not hidden from them by
-    /// `visible_to`, read-only for them, disabled there, or hidden or disabled by a condition such as
+    /// `visible_for`, read-only for them, disabled there, or hidden or disabled by an expression such as
     /// `disabled_when`. A user whom the server refuses edits the field alone, as a plain editor.
     ///
     /// Syncing never publishes: the document is a draft, kept in the table of the panel's

@@ -1,4 +1,4 @@
-import type { Paginator, PaginatorLink, Records, ResourceRecord, Table } from '@halogenhq/core';
+import type { Paginator, PaginatorLink, Records, Table } from '@halogenhq/core';
 import {
     cappedTotal,
     extremePages,
@@ -75,7 +75,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
 
     let previous: PaginationChanges | null;
     let next: PaginationChanges | null;
-    let numbered: Paginator<ResourceRecord> | null = null;
+    let numbered: Paginator | null = null;
     if (isCursorPaginator(records)) {
         previous = records.prev_cursor ? { cursor: records.prev_cursor } : null;
         next = records.next_cursor ? { cursor: records.next_cursor } : null;
@@ -197,13 +197,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
  * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, once the
  * footer is `5xl` wide. The first and last links are the previous and next pages, which have their own buttons.
  */
-function PageLinks({
-    records,
-    onChange,
-}: {
-    records: Paginator<ResourceRecord>;
-    onChange: (changes: PaginationChanges) => void;
-}) {
+function PageLinks({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
     return (
         <ul className="hidden items-center gap-1 @5xl:flex">
@@ -238,13 +232,7 @@ function PageLinks({
  * A field to type the number of a page in, once the footer is `6xl` wide, which the pager offers when its numbered
  * pages leave some out: Enter goes to that page, when the list has it.
  */
-function PageJump({
-    records,
-    onChange,
-}: {
-    records: Paginator<ResourceRecord>;
-    onChange: (changes: PaginationChanges) => void;
-}) {
+function PageJump({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
     const [text, setText] = useState('');
     const lastPage = records.last_page;

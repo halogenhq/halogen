@@ -67,7 +67,7 @@ impl Dashboard for AdminDashboard {
             Select::relationship(DashboardFilters::category_id, Category::name)
                 .label("Section")
                 .placeholder("Every section")
-                .visible_to(CategoryPolicy::view_any),
+                .visible_for(CategoryPolicy::view_any),
         ))
     }
 
@@ -76,11 +76,11 @@ impl Dashboard for AdminDashboard {
             // The morning's figures show with the page, rather than right after it.
             // The pending comments' count follows the moderators' work as they approve and file comments.
             .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full().live::<Comment>())
-            .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
+            .add_with::<WriterFees>(|widget| widget.visible_for(PostPolicy::view_fee))
             // Counting the subscribers by day is expensive, and changes slowly.
             .add_with::<NewSubscribers>(|widget| {
                 widget
-                    .can_view(SubscriberPolicy::view_any)
+                    .visible_for(SubscriberPolicy::view_any)
                     .cache(10.minutes(), 1.hour())
             })
             .add::<PostsByCategory>()

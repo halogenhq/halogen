@@ -78,7 +78,7 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
             let mut capped = false;
             if let ::core::option::Option::Some(search) = &query.search {
                 let searchable = table.searchable_columns();
-                builder = match (table.search_method(), table.searches_with()) {
+                builder = match (table.search_method(), ::halogen::macro_support::search_mode(&table)) {
                     (::core::option::Option::Some(method), _) => {
                         let builder = search_method(builder, method, user, search);
                         searched(builder, table, &searchable, search, SearchMode::Contains).await?
@@ -96,7 +96,7 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
             }
             // A column's own search matches the text that it contains, through a trigram index
             // in `Trigram` mode.
-            let mode = match table.searches_with() {
+            let mode = match ::halogen::macro_support::search_mode(&table) {
                 SearchMode::Trigram => SearchMode::Trigram,
                 _ => SearchMode::Contains,
             };

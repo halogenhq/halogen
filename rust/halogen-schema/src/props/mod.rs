@@ -1,60 +1,14 @@
 //! The props of the panel's pages: what every page shares, [`SharedProps`], and what each
 //! [`PageComponent`](crate::PageComponent) receives besides, such as [`ResourcesIndexProps`].
 //!
-//! They are the wire's contract, from one source: the TypeScript that a renderer reads is generated
-//! from them, and `halogen::testing` reads every page that a test receives into its page's type, so
-//! that a key renamed on either side fails a build or a test. Each page type flattens
-//! [`SharedProps`] and names each of its own props, those that the server computes lazily included;
-//! its TypeScript holds its own props alone, since Inertia adds the shared ones that
-//! `sharedPageProps` types. A prop that a visit leaves out reads as its default: a partial reload
-//! sends the props it asks for, a deferred or optional prop comes with a later request, and the
-//! browser keeps a `once` prop it has. Record attributes are a JSON map ([`ResourceRecord`]), and a
-//! table's records are the framework's paginator as it emits it, which the TypeScript names
-//! `Records`.
-
-/// The TypeScript of a map of props keyed by name, `$map`, which a page flattens by its name.
-#[cfg(test)]
-macro_rules! keyed_props_ts {
-    ($map:ident, $key:ty, $value:ty, $docs:literal) => {
-        impl ts_rs::TS for $map {
-            type WithoutGenerics = Self;
-            type OptionInnerType = Self;
-
-            fn docs() -> Option<String> {
-                Some(concat!("/**\n * ", $docs, "\n */\n").into())
-            }
-
-            fn name(_: &ts_rs::Config) -> String {
-                stringify!($map).into()
-            }
-
-            fn inline(cfg: &ts_rs::Config) -> String {
-                <std::collections::BTreeMap<$key, $value> as ts_rs::TS>::name(cfg)
-            }
-
-            fn inline_flattened(cfg: &ts_rs::Config) -> String {
-                Self::name(cfg)
-            }
-
-            fn decl(cfg: &ts_rs::Config) -> String {
-                format!("type {} = {};", Self::name(cfg), Self::inline(cfg))
-            }
-
-            fn decl_concrete(cfg: &ts_rs::Config) -> String {
-                Self::decl(cfg)
-            }
-
-            fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor) {
-                visitor.visit::<$key>();
-                visitor.visit::<$value>();
-            }
-
-            fn output_path() -> Option<std::path::PathBuf> {
-                Some(concat!(stringify!($map), ".ts").into())
-            }
-        }
-    };
-}
+//! The contract's `pages.schema.json` and `shared.schema.json` describe them, and
+//! `halogen::testing` reads every page that a test receives into its page's type, so that a key
+//! renamed on the server fails the test that reads the page. Each page type flattens
+//! [`SharedProps`] and names each of its own props, those that the server computes lazily included.
+//! A prop that a visit leaves out reads as its default: a partial reload sends the props it asks
+//! for, a deferred or optional prop comes with a later request, and the browser keeps a `once` prop
+//! it has. Record attributes are a JSON map ([`ResourceRecord`]), and a table's records are the
+//! framework's paginator as it emits it, which the contract names `Records`.
 
 mod ai_access;
 mod auth;
@@ -67,8 +21,6 @@ use std::fmt;
 use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-#[cfg(test)]
-use ts_rs::TS;
 
 pub use ai_access::{
     AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, CreatedAccessToken,
@@ -94,7 +46,6 @@ use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};
 
 /// The props that every page of the panel shares.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SharedProps {
     /// The panel, with the sidebar and the user menu of a member.
@@ -102,42 +53,65 @@ pub struct SharedProps {
     pub panel: Panel,
     /// The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
     /// translations.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub translations: BTreeMap<String, String>,
     /// The logged-in user.
     #[serde(default)]
     pub auth: Auth,
     /// The badges of the sidebar's items, by URL, once they load after the page: only a panel with
     /// badges has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub navigation_badges: Option<Option<BTreeMap<String, NavigationBadge>>>,
     /// How many of the user's notifications are unread, which every page of a panel that keeps them
     /// carries: `null` when the store failed to count them, which the server reported, and which
     /// hides the bell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unread_database_notifications_count: Option<u64>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub unread_database_notifications_count: Option<Option<u64>>,
     /// The user's notifications, newest first, once the drawer asks for them: the pages it has
     /// scrolled through.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub database_notifications: Option<DatabaseNotificationPage>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub database_notifications: Option<Option<DatabaseNotificationPage>>,
     /// The props of the render hooks' components that each visit computes for the user, by their
     /// `propsKey`, once a page that shows one of them asks for them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub render_hook_props: Option<BTreeMap<String, Value>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub render_hook_props: Option<Option<BTreeMap<String, Value>>>,
     /// The user's runs of queued actions that go on, with their progress, and those that finished
     /// since the last visit, once: only a user who ran one has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub queued_runs: Option<Vec<QueuedRun>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub queued_runs: Option<Option<Vec<QueuedRun>>>,
     /// The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never
     /// reads the user's memberships: only a panel with a tenant switcher has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tenants: Option<Vec<TenantItem>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub tenants: Option<Option<Vec<TenantItem>>>,
 }
 
 /// One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
 /// tenant.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TenantItem {
     /// The tenant's name.
@@ -152,7 +126,6 @@ pub struct TenantItem {
 
 /// A run of a queued action that the user started, as the pages show its progress.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct QueuedRun {
     /// The run's batch.
@@ -175,7 +148,6 @@ pub struct QueuedRun {
 /// protocol: the application's key, never its secret, the server's host and port, and the panel's
 /// route that authorizes the private channels.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Broadcasting {
     /// The application's key, `REVERB_APP_KEY`.
@@ -194,11 +166,9 @@ pub struct Broadcasting {
 /// A user on a record's presence channel, as the others who have the record open see them: what the
 /// panel shows of them, never their email address.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresenceMember {
     /// The ID that the session stores.
-    #[cfg_attr(test, ts(type = "number | string"))]
     pub id: Value,
     /// The user's name.
     pub name: String,
@@ -209,7 +179,6 @@ pub struct PresenceMember {
 /// What a form tells the others on its record's presence channel as the user moves between its
 /// fields: the path of the field they are in, or none once they leave it, and never its value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct FieldFocus {
     /// The field's path, such as `title`.
@@ -218,7 +187,6 @@ pub struct FieldFocus {
 
 /// The logged-in user, as every page shares them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct Auth {
     /// The user, or none for a guest.
@@ -230,7 +198,6 @@ pub struct Auth {
 
 /// Another user's acting as the logged-in user, which every page's banner shows with a way to stop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Impersonation {
     /// Where "Stop impersonating" sends its `DELETE`.
@@ -239,7 +206,6 @@ pub struct Impersonation {
 
 /// A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct DatabaseNotificationPage {
     /// The page's notifications, newest first.
@@ -248,35 +214,22 @@ pub struct DatabaseNotificationPage {
 
 /// A record's attributes, by column name, as the record's pages and tables receive them (D11).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ResourceRecord(pub Map<String, Value>);
 
 /// The name of the prop that holds a widget's data, `widget:{name}`, such as
 /// `widget:posts-overview`. Each widget's data is a prop of its own, which loads apart from the page.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[cfg_attr(test, derive(TS))]
-#[cfg_attr(test, ts(type = "`widget:${string}`"))]
 pub struct WidgetProp(String);
 
 /// The name of the prop that holds a relation manager's table, `relationManager:{relation}`, such
 /// as `relationManager:posts`. Each manager's table is a prop of its own, so that a partial reload
 /// of one replaces it whole.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[cfg_attr(test, derive(TS))]
-#[cfg_attr(test, ts(type = "`relationManager:${string}`"))]
 pub struct RelationManagerProp(String);
 
 /// The data of a page's widgets, each under its prop, which loads apart from the page.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WidgetData(pub BTreeMap<WidgetProp, Value>);
-
-#[cfg(test)]
-keyed_props_ts!(
-    WidgetData,
-    WidgetProp,
-    Value,
-    "The data of a page's widgets, each under its prop, which loads apart from the page."
-);
 
 macro_rules! keyed_prop {
     ($prop:ident, $prefix:literal, $placeholder:literal, $what:literal) => {
@@ -364,7 +317,7 @@ mod tests {
         let login: AuthLoginProps = serde_json::from_value(props.clone()).unwrap();
         assert_eq!(login.shared.panel.brand_name, "The Forge");
         assert_eq!(
-            login.request_password_reset_url.as_deref(),
+            login.request_password_reset_url.flatten().as_deref(),
             Some("/admin/forgot-password")
         );
         let mut renamed = props;

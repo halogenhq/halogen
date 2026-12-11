@@ -19,7 +19,7 @@ Before you start: [Authorization](../core-concepts/authorization.md) explains po
 
 ## Let only some users change a field
 
-Attach `editable_by` to leave a field visible but read-only for denied users. Shop can reserve manual status and ship-date edits for admins:
+Attach `editable_for` to leave a field visible but read-only for denied users. Shop can reserve manual status and ship-date edits for admins:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -48,8 +48,8 @@ impl OrderResource {
                 .colors(OrderStatus::colors())
                 .icons(OrderStatus::icons())
                 .default(OrderStatus::Pending)
-                .editable_by(sets_status),
-            DateTimePicker::new(Order::shipped_at).visible_to(sets_status),
+                .editable_for(sets_status),
+            DateTimePicker::new(Order::shipped_at).visible_for(sets_status),
         ))
     }
 
@@ -66,7 +66,7 @@ Denied fields are excluded from validation and writes, including create defaults
 
 ## Show a field to some users
 
-`visible_to` removes both the field and its value for denied users:
+`visible_for` removes both the field and its value for denied users:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -74,7 +74,7 @@ use halogen::form::DateTimePicker;
 use crate::models::{Order, User};
 # fn sets_status(user: &User) -> bool { user.is_admin() }
 # fn main() { let _ =
-DateTimePicker::new(Order::shipped_at).visible_to(sets_status)
+DateTimePicker::new(Order::shipped_at).visible_for(sets_status)
 # ; }
 ```
 
@@ -84,7 +84,7 @@ For a required column, pair the restricted field with a [server assignment](#set
 
 ## Hide a group of fields from some users
 
-Put `visible_to` on a layout to remove all of its children together:
+Put `visible_for` on a layout to remove all of its children together:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -93,7 +93,7 @@ use halogen::HasOptions;
 use crate::models::{Order, OrderStatus, User};
 # fn sets_status(user: &User) -> bool { user.is_admin() }
 # fn main() { let _ =
-Section::new("Status").visible_to(sets_status).schema((
+Section::new("Status").visible_for(sets_status).schema((
     ToggleButtons::new(Order::status)
         .options(OrderStatus::options())
         .default(OrderStatus::Pending),
@@ -169,11 +169,11 @@ These restrictions apply even to requests constructed outside the panel interfac
 
 | A field that | Is shown | Submits | Is validated and written |
 |---|---|---|---|
-| `visible_to` denies | Nowhere: neither the field nor its value reaches the browser | Nothing | No |
-| `editable_by` denies | Read-only | Nothing | No |
+| `visible_for` denies | Nowhere: neither the field nor its value reaches the browser | Nothing | No |
+| `editable_for` denies | Read-only | Nothing | No |
 | Its page hides, disables or shows read-only | As the page says | Nothing | No |
-| A condition hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
-| A condition disables | Disabled | Nothing | No |
+| An expression hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
+| An expression disables | Disabled | Nothing | No |
 
 Repeater items and builder blocks enforce field restrictions within every item. [Live hooks](live-fields.md) read visible fields and patch editable ones. [Form actions](form-actions.md) require the same authorization as the page's save.
 

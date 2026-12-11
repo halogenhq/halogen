@@ -19,12 +19,12 @@ use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 /// ```
 ///
 /// Its fields are hidden wherever it is: on the pages of its [`hidden_on`](Self::hidden_on), while
-/// its conditions hide it, and from the users its [`visible_to`](Self::visible_to) denies. A field
+/// its expressions hide it, and from the users its [`visible_for`](Self::visible_for) denies. A field
 /// it hides submits nothing, so the server neither validates nor writes it.
 ///
 /// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
-/// where the group is. Only a form's group has conditions, which read the form's live values.
+/// where the group is. Only a form's group has expressions, which read the form's live values.
 pub struct Group<C: ?Sized> {
     columns: Responsive<u8>,
     column_span: Responsive<ColumnSpan>,
@@ -34,6 +34,16 @@ pub struct Group<C: ?Sized> {
     grow: Option<bool>,
     shown: Shown,
     components: Vec<Box<C>>,
+}
+
+impl<C: ?Sized> std::fmt::Debug for Group<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Group")
+            .field("inline_label", &self.inline_label)
+            .field("grow", &self.grow)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<C: ?Sized> Group<C> {
@@ -288,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn a_group_adds_its_conditions_to_its_nested_fields() {
+    fn a_group_adds_its_expressions_to_its_nested_fields() {
         let form = Form::<Post>::new().components((
             Toggle::new(Post::PUBLISHED),
             Group::new()

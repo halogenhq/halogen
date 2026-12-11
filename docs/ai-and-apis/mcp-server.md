@@ -97,7 +97,7 @@ Products and categories can retain the read default. The server offers only tool
 
 ## Keep fields out
 
-List results use the table's projection; record reads use the View page's projection. Both respect `visible_to`. Password hashes, encrypted values, hidden fields and undeclared columns stay on the server.
+List results use the table's projection; record reads use the View page's projection. Both respect `visible_for`. Password hashes, encrypted values, hidden fields and undeclared columns stay on the server.
 
 Use `without_fields` for fields that panel users may see but AI clients must not receive. It applies even to admin credentials. Excluded fields cannot be searched, filtered, sorted or aggregated through MCP, because those operations could reveal their values.
 

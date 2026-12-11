@@ -2,7 +2,7 @@ import { router } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draftKey, isSecret, rememberDraft, restoreDraft } from './remember';
 import type { AnyComponent, FieldComponent } from './components';
-import type { FieldBase } from './schema.gen';
+import type { FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 

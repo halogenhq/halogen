@@ -69,8 +69,8 @@ impl Filter {
         self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
-    /// Whether the filter shows whatever the user chose, which `always_on` says.
-    pub fn is_always_on(&self) -> bool {
+    /// Whether the filter shows whatever the user chose, which `always_visible` says.
+    pub fn is_always_visible(&self) -> bool {
         self.props.get("alwaysOn") == Some(&Value::Bool(true))
     }
 
@@ -344,7 +344,7 @@ macro_rules! filter_modifiers {
         /// Shows the filter whatever the user chooses. Once one of a table's filters is always on,
         /// each of the others shows as the user adds it from an "Add filter" menu, or while it
         /// filters the list.
-        pub fn always_on(mut self) -> Self {
+        pub fn always_visible(mut self) -> Self {
             self.filter.prop("alwaysOn", true);
             self
         }

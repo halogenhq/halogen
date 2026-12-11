@@ -118,7 +118,7 @@ error[E0277]: a file component can't take a column of type `i32`
 | [`without_previews`](#without_previews), [`without_deleting`](#without_deleting), [`without_pasting`](#without_pasting) | | Turns off previews, removal or pasting |
 | [`panel_layout`](#panel_layout) | `PanelLayout` | Lays the files out as a list or a grid |
 | [`store_file_names_in`](#store_file_names_in) | a column | Keeps the files' original names |
-| [`file_name_using`](#file_name_using) | `Fn(&str) -> String` | Stores each file under a name of your own |
+| [`file_name_with`](#file_name_with) | `Fn(&str) -> String` | Stores each file under a name of your own |
 
 Use the shared [field options](field-basics.md) for labels, visibility and access restrictions.
 
@@ -385,9 +385,9 @@ The boot check refuses shapes that don't match, such as "`images` holds a list o
 
 [`store_file_names_in` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.store_file_names_in)
 
-### `file_name_using`
+### `file_name_with`
 
-`FileUpload::file_name_using` derives each file's stored name from the last segment of its original name, and keeps only the last segment of what you return. Each file goes into a random directory of its own, so two files of one name don't collide:
+`FileUpload::file_name_with` derives each file's stored name from the last segment of its original name, and keeps only the last segment of what you return. Each file goes into a random directory of its own, so two files of one name don't collide:
 
 ```rust,standalone_crate
 # use app::*;
@@ -397,13 +397,13 @@ The boot check refuses shapes that don't match, such as "`images` holds a list o
 #     form.components((
 // "Aria Headphones Manual.PDF" is stored as ".../aria-headphones-manual.pdf".
 FileUpload::new(Product::manual)
-    .file_name_using(|name: &str| name.to_lowercase().replace(' ', "-"))
+    .file_name_with(|name: &str| name.to_lowercase().replace(' ', "-"))
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`file_name_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.file_name_using)
+[`file_name_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.file_name_with)
 
 ## Testing
 

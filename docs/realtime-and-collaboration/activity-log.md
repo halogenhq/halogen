@@ -153,7 +153,7 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Each read narrows changes to the form fields visible to that reader. Fields hidden by [`visible_to`](../forms/field-authorization.md) or operation settings contribute no values, including values recorded before a policy restriction. The timeline links to the Activity page filtered by the record when the reader can open that page.
+Each read narrows changes to the form fields visible to that reader. Fields hidden by [`visible_for`](../forms/field-authorization.md) or operation settings contribute no values, including values recorded before a policy restriction. The timeline links to the Activity page filtered by the record when the reader can open that page.
 
 ## List the whole log
 
@@ -182,7 +182,7 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-The supplied item replaces the default item. For navigation built with `navigation_using`, include it in a group's items. The page's ability still determines who sees it.
+The supplied item replaces the default item. For navigation built with `navigation_with`, include it in a group's items. The page's ability still determines who sees it.
 
 ## Record writes made outside the panel
 

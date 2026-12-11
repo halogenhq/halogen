@@ -68,7 +68,7 @@ impl<M: 'static> RecordModal<M> {
     }
 
     /// The heading, description and content's entries that the modal shows `user` of `record`, whose
-    /// `attributes` are the record as its model serializes it. An entry that its `visible_to` or
+    /// `attributes` are the record as its model serializes it. An entry that its `visible_for` or
     /// `visible` hides sends no value.
     pub(super) async fn apply<U: Send + Sync + 'static>(
         &self,

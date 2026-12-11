@@ -37,7 +37,7 @@ pub(crate) struct FormStateUpdate {
 /// `POST {panel}/{resource}/form-state`, and answers with what it changed in the form (see
 /// [`FormState`](crate::form::FormState)). It is authorized as the page's save is, and writes
 /// nothing: the policy's `create`, or its `update` of the record whose route key is `key`, within
-/// the resource's query scope, and the fields' `visible_to` and `editable_by`. A key outside the
+/// the resource's query scope, and the fields' `visible_for` and `editable_for`. A key outside the
 /// scope is a `404`, as is a field that the page doesn't show or that has no `after_state_updated`,
 /// and a field that the user may not change is a `403`.
 ///

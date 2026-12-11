@@ -1,0 +1,237 @@
+{
+    "description": "The props of `ResourcesIndexProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/ResourcesIndexProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "resource": {
+            "v": 1,
+            "slug": "",
+            "modelLabel": "",
+            "pluralModelLabel": "",
+            "navigationLabel": "",
+            "recordRouteKeyName": "",
+            "form": {
+                "columns": {},
+                "components": []
+            },
+            "table": {
+                "columns": [],
+                "filters": [],
+                "recordActions": [],
+                "toolbarActions": [],
+                "headerActions": [],
+                "paginationPageOptions": [],
+                "defaultPaginationPageOption": 0,
+                "maxSelectableRecords": 0,
+                "filtersLayout": "dropdown",
+                "filtersFormColumns": {}
+            }
+        },
+        "records": {
+            "current_page": 1,
+            "data": [],
+            "first_page_url": "",
+            "from": 0,
+            "last_page": 1,
+            "last_page_url": "",
+            "links": [],
+            "next_page_url": "",
+            "path": "",
+            "per_page": 0,
+            "prev_page_url": "",
+            "to": 0,
+            "total": 0
+        },
+        "can": {},
+        "query": {
+            "search": "",
+            "searchColumns": {},
+            "sort": [],
+            "group": {
+                "name": "",
+                "descending": false
+            },
+            "page": 0,
+            "cursor": "",
+            "perPage": 0,
+            "filters": {}
+        },
+        "canCreate": false,
+        "headerActions": [],
+        "actionStates": {},
+        "headerWidgets": [],
+        "footerWidgets": []
+    },
+    "cases": [
+        {
+            "field": "actionModal",
+            "state": "absent"
+        },
+        {
+            "field": "actionModal",
+            "state": "null"
+        },
+        {
+            "field": "actionModal",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "bulkActions",
+            "state": "absent"
+        },
+        {
+            "field": "bulkActions",
+            "state": "null"
+        },
+        {
+            "field": "bulkActions",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "expansion",
+            "state": "absent"
+        },
+        {
+            "field": "expansion",
+            "state": "null"
+        },
+        {
+            "field": "expansion",
+            "state": "value",
+            "value": {
+                "values": {},
+                "urls": {}
+            }
+        },
+        {
+            "field": "filters",
+            "state": "absent"
+        },
+        {
+            "field": "filters",
+            "state": "null"
+        },
+        {
+            "field": "filters",
+            "state": "value",
+            "value": []
+        },
+        {
+            "field": "groups",
+            "state": "absent"
+        },
+        {
+            "field": "groups",
+            "state": "null"
+        },
+        {
+            "field": "groups",
+            "state": "value",
+            "value": []
+        },
+        {
+            "field": "recordActions",
+            "state": "absent"
+        },
+        {
+            "field": "recordActions",
+            "state": "null"
+        },
+        {
+            "field": "recordActions",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "recordModal",
+            "state": "absent"
+        },
+        {
+            "field": "recordModal",
+            "state": "null"
+        },
+        {
+            "field": "recordModal",
+            "state": "value",
+            "value": {
+                "optionLabels": {},
+                "fileUrls": {}
+            }
+        },
+        {
+            "field": "recordUrls",
+            "state": "absent"
+        },
+        {
+            "field": "recordUrls",
+            "state": "null"
+        },
+        {
+            "field": "recordUrls",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "recordVersions",
+            "state": "absent"
+        },
+        {
+            "field": "recordVersions",
+            "state": "null"
+        },
+        {
+            "field": "recordVersions",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "savedViews",
+            "state": "absent"
+        },
+        {
+            "field": "savedViews",
+            "state": "null"
+        },
+        {
+            "field": "savedViews",
+            "state": "value",
+            "value": {
+                "views": [],
+                "canShare": false
+            }
+        },
+        {
+            "field": "tabCounts",
+            "state": "absent"
+        },
+        {
+            "field": "tabCounts",
+            "state": "null"
+        },
+        {
+            "field": "tabCounts",
+            "state": "value",
+            "value": {}
+        }
+    ]
+}

@@ -1,13 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::EntryBase;
 
 /// An entry that shows a JSON object of text as a table, one row per key.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValueEntry {
     /// The props every entry has.

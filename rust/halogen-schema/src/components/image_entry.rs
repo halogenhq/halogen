@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{EntryBase, is_false};
 
 /// An entry that shows the image at its value's URL, or the images of a list of URLs, as an
 /// [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
 /// `decorative` and has none.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImageEntry {
     /// The props every entry has.

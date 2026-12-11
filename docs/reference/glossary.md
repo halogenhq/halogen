@@ -8,7 +8,7 @@ related:
   - getting-started/coming-from-filament
 ---
 
-This glossary defines the terms used in Halogen's documentation and their closest Filament 6 equivalents.
+This glossary defines the terms used in Halogen's documentation and their closest Filament 6 equivalents. Each term has one meaning, in the docs, the Rust API and the schema alike.
 
 | Term | Meaning | Filament |
 |---|---|---|
@@ -20,12 +20,14 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | assistant | The panel's AI conversation interface, using your provider and the signed-in user's access | none |
 | boot check | The checks that reject inconsistent panel declarations when the application starts | none |
 | bulk action | An operation on selected records, handled individually by `BulkAction` or together by `BulkCollectionAction` | `BulkAction` |
+| callback | A closure that the server alone runs, which a setter ending in `_with` takes, such as `label_with` | closure argument |
 | catalog | Messages identified by keys, supplied by Halogen's English JSON or an application enum deriving `Catalog` | translation files |
 | cluster | A group of resources and pages sharing a navigation item, route prefix and sub-navigation | cluster |
 | column | A displayed table value, declared by a builder such as `TextColumn` | column |
 | column kind | A trait, such as `Boolean`, constraining builders to compatible value types | none |
 | command palette | The searchable dialog for pages, actions, recent records and global search | none |
 | conformance suite | The `@halogenhq/conformance` tests of a renderer's built-in components and custom-element support | none |
+| contract | The JSON Schema files that describe the schema and everything else a renderer receives | none |
 | custom element | A standard web component hosted through the same property and event contract by every renderer | none |
 | custom page | A page rendered by an application component receiving typed Rust props | custom page with a view |
 | dashboard | A widget page at the panel root or a separate slug | dashboard |
@@ -34,6 +36,7 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | doctor | The `halogen:doctor` command for inspecting database structure and deployment configuration | none |
 | editable column | A cell control that saves through the matching resource form field and its rules | editable column |
 | entry | A read-only value component used in an infolist or form | entry |
+| expression | An `Expression` over a form's values that the browser and the server both evaluate, which a setter ending in `_when` takes, such as `visible_when` | closure given to `visible()` |
 | field | An input bound to a typed model column or input-struct member | field |
 | filter | A table control that restricts the matching records | filter |
 | form action | A server operation on unsaved form state, triggered by a field or layout component | action on a schema component |
@@ -44,6 +47,7 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | MCP server | The Model Context Protocol endpoint exposing authorized resource operations to AI clients | none |
 | model | An application data type declared with Laravel for Rust's `#[model]` | Eloquent model |
 | nested resource | A resource routed and scoped beneath a parent record | nested resource |
+| operation | What a form does with its record, `Operation::Create`, `Edit` or `View`, which a setter ending in `_on` takes | operation |
 | page component | An Inertia component name identifying the page a renderer draws | Livewire page component |
 | panel | An application area with its own path, access rule, renderer, resources and pages | panel |
 | panel ID | A `PanelId` type distinguishing panels, such as `Admin` or `Wholesale` | panel ID string |
@@ -70,6 +74,7 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | smoke test | An `assert_resource_smoke` check of resource pages and writes for allowed and denied users | none |
 | soft delete | A reversible deletion that moves a record to the trash | soft delete |
 | stale save | A submission based on a record version changed by another write | none |
+| state | What a field holds in the browser and submits as JSON: its value, encoded | state |
 | sub-navigation | Navigation among the pages of a record or cluster | sub-navigation |
 | table source | A `TableSource` implementation providing rows and query behavior independently of a resource | custom table records |
 | tenant | The store, team or account within which a user accesses the panel | tenant |
@@ -77,7 +82,8 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | theme | An application stylesheet compiled with Tailwind from the renderer's stylesheet | theme |
 | toast | A transient notification displayed at the window edge | notification |
 | undo | An action that reverses a completed operation through its toast | none |
+| value | The typed Rust value of a column or an input member, which a field's state decodes to | state |
 | widget | A stats, chart, table or custom block displayed on a dashboard or resource page | widget |
 | write event | A panel event reporting a record create, update, delete or successful action run | none; model events |
 
-[Core concepts](../core-concepts/index.md) explains how these parts fit together. [Filament to Halogen](filament-map.md) maps API names, and [Halogen for Filament developers](../getting-started/coming-from-filament.md) introduces the design differences.
+A builder's setter is named by what it takes: a fixed value, an `operation` (`_on`), an `expression` (`_when`), a `callback` (`_with`), a policy `ability` (`_for`) or a container size (`_from`), and `without_` turns off what is on by default. [Core concepts](../core-concepts/index.md) explains how these parts fit together. [Filament to Halogen](filament-map.md) maps API names, and [Halogen for Filament developers](../getting-started/coming-from-filament.md) introduces the design differences.

@@ -79,9 +79,9 @@ error[E0277]: a boolean component can't show a column of type `i32`
 | [`boolean`](#boolean) | | Draws `true` as a check and `false` as a cross |
 | [`true_icon`](#true_icon), [`false_icon`](#false_icon) | `Icon` | Restyles either side of a boolean |
 | [`true_color`](#true_color), [`false_color`](#false_color) | `Color` | Recolors either side of a boolean |
-| [`icon_using`](#icon_using) | `Fn(&Order) -> Option<Icon>` | Picks each record's icon |
-| [`color_using`](#color_using) | `Fn(&Order) -> Option<Color>` | Picks each record's color |
-| [`tooltip_using`](#tooltip_using) | `Fn(&Order) -> impl Into<Option<String>>` | Gives each record's icon a tooltip |
+| [`icon_with`](#icon_with) | `Fn(&Order) -> Option<Icon>` | Picks each record's icon |
+| [`color_with`](#color_with) | `Fn(&Order) -> Option<Color>` | Picks each record's color |
+| [`tooltip_with`](#tooltip_with) | `Fn(&Order) -> impl Into<Option<String>>` | Gives each record's icon a tooltip |
 | [`sortable`](#sortable) | | Lets users sort by the column |
 | [`IconColumn::list`](#iconcolumnlist) | a list column | One icon per item of a list |
 | [`wrap`](#wrap) | | Wraps a list's icons onto more lines |
@@ -225,7 +225,7 @@ IconColumn::new(Product::featured).false_color(Color::Gray);
 
 The server runs these closures for each returned row. A scalar override replaces its value mapping; `None` keeps the mapping. Closures can read attributes outside the table. List items keep their value mappings.
 
-### `icon_using`
+### `icon_with`
 
 Choose a scalar cell’s icon from its record.
 
@@ -237,16 +237,16 @@ Choose a scalar cell’s icon from its record.
 // An order that waits on a note from the customer shows a speech bubble.
 IconColumn::new(Order::status)
     .icons(OrderStatus::icons())
-    .icon_using(|order: &Order| {
+    .icon_with(|order: &Order| {
         (order.status.is_open() && order.notes.is_some())
             .then_some(Icon::MessageSquare)
     });
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_with)
 
-### `color_using`
+### `color_with`
 
 Choose a scalar cell’s color from its record.
 
@@ -260,16 +260,16 @@ Choose a scalar cell’s color from its record.
 IconColumn::new(Order::status)
     .icons(OrderStatus::icons())
     .colors(OrderStatus::colors())
-    .color_using(|order: &Order| {
+    .color_with(|order: &Order| {
         let overdue = (laravel::now() - 48.hours()).timestamp();
         (order.status.is_open() && order.placed_at < overdue).then_some(Color::Danger)
     });
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_with)
 
-### `tooltip_using`
+### `tooltip_with`
 
 Return a `String` or `Option<String>` for the scalar icon’s hover and focus text.
 
@@ -280,11 +280,11 @@ Return a `String` or `Option<String>` for the scalar icon’s hover and focus te
 # fn main() {
 IconColumn::new(Order::status)
     .icons(OrderStatus::icons())
-    .tooltip_using(|order: &Order| order.status.label());
+    .tooltip_with(|order: &Order| order.status.label());
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_with)
 
 ## Sorting
 

@@ -255,7 +255,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     export: ::halogen::export::QueuedExport,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
                     let scope = self.current_scope();
-                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let sort = Sort::of(&table, &request.query)?;
@@ -287,7 +287,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown: ::std::vec::Vec<::std::string::String> =
                         sheet.names().into_iter().map(::std::string::String::from).collect();
@@ -351,7 +351,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
                     let mut request = request;
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
@@ -382,7 +382,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             }
 
             fn has_queued_export(&self) -> bool {
-                self.export.as_ref().is_some_and(::halogen::export::ExportAction::may_queue)
+                self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
             }
 
             fn queue_export<'a>(

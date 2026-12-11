@@ -42,7 +42,7 @@ use crate::{Icon, schema};
 /// compile. The browser sends the blocks as a JSON array of `{ "type": "heading", "data": { .. } }`
 /// objects, as serde's adjacently tagged enum reads them. Builders share the runtime of a
 /// [`Repeater`](crate::form::Repeater): the server validates each block's `data` with its type's
-/// form, whose conditions read the block's own values, and reports its errors under its path, such
+/// form, whose expressions read the block's own values, and reports its errors under its path, such
 /// as `content.0.data.content`. A block of a type that the builder doesn't declare fails as
 /// `content.0`, and one of a type past its [`Block::max_items`] fails as `content`. A list of more
 /// than [`MAX_ITEMS_FOR_PROCESSING`] blocks fails with a `413` before any is validated.
@@ -81,6 +81,32 @@ pub struct Builder<M, E> {
     block_icons: bool,
     block_previews: bool,
     types: PhantomData<fn() -> (M, E)>,
+}
+
+impl<M, E> std::fmt::Debug for Builder<M, E> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Builder")
+            .field("max_items_for_processing", &self.max_items_for_processing)
+            .field("min_items", &self.min_items)
+            .field("max_items", &self.max_items)
+            .field("add_action_label", &self.add_action_label)
+            .field("add_between", &self.add_between)
+            .field("addable", &self.addable)
+            .field("deletable", &self.deletable)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .field("requires_delete_confirmation", &self.requires_delete_confirmation)
+            .field("cloneable", &self.cloneable)
+            .field("collapsible", &self.collapsible)
+            .field("collapsed", &self.collapsed)
+            .field("searchable", &self.searchable)
+            .field("block_numbers", &self.block_numbers)
+            .field("truncate_block_label", &self.truncate_block_label)
+            .field("block_icons", &self.block_icons)
+            .field("block_previews", &self.block_previews)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M, E: Blocks> Builder<M, E> {
@@ -364,6 +390,18 @@ pub struct Block<E, B> {
     group: Option<&'static str>,
     max_items: Option<u32>,
     types: PhantomData<fn() -> (E, B)>,
+}
+
+impl<E, B> std::fmt::Debug for Block<E, B> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Block")
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .field("group", &self.group)
+            .field("max_items", &self.max_items)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<E, B> Block<E, B> {
@@ -919,7 +957,7 @@ mod tests {
             ContentBlock::SPACER,
             |block| {
                 block.components((TextInput::new(Spacer::HEIGHT)
-                    .format_state(|height| json!(height.as_i64().map(|height| height * 10))),))
+                    .format_state_with(|height| json!(height.as_i64().map(|height| height * 10))),))
             },
         ),));
         assert_eq!(

@@ -26,6 +26,15 @@ pub struct CodeEditor<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for CodeEditor<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CodeEditor")
+            .field("json", &self.json)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> CodeEditor<M> {
     /// A code editor that writes `column`, labelled from the column's name unless `label` sets
     /// another.

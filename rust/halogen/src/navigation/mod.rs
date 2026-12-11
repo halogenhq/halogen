@@ -92,7 +92,7 @@ impl Shell {
     }
 }
 
-/// The navigation that [`Panel::navigation_using`] builds for a user.
+/// The navigation that [`Panel::navigation_with`] builds for a user.
 pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync>;
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
@@ -145,7 +145,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// browser keeps what it built from page to page.
     ///
     /// ```ignore
-    /// Panel::new(AdminPolicy::view_panel).navigation_using(|builder, user: &User| {
+    /// Panel::new(AdminPolicy::view_panel).navigation_with(|builder, user: &User| {
     ///     let builder = builder.items([NavigationItem::resource::<PostResource>()]);
     ///     match user.role {
     ///         Role::Admin => builder.group(
@@ -158,22 +158,28 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// An item of a resource or a page still shows only to the users whom its policy lets open it,
-    /// and an item's [`visible`](NavigationItem::visible) still applies. An item that names a
+    /// and an item's [`visible`](NavigationItem::visible_for) still applies. An item that names a
     /// resource or a page that the panel doesn't register fails the request that builds it.
-    pub fn navigation_using<F>(mut self, build: F) -> Self
+    pub fn navigation_with<F>(mut self, build: F) -> Self
     where
         F: Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync + 'static,
     {
-        self.navigation_using = Some(Arc::new(build));
+        self.navigation_with = Some(Arc::new(build));
         self
     }
 }
 
-/// The navigation that [`Panel::navigation_using`] builds for a user: the items without a group,
+/// The navigation that [`Panel::navigation_with`] builds for a user: the items without a group,
 /// then the groups, each with its items, in the order the builder adds them.
 pub struct NavigationBuilder<U> {
     groups: Vec<NavigationGroup>,
     items: Vec<(Option<String>, NavigationItem<U>)>,
+}
+
+impl<U> std::fmt::Debug for NavigationBuilder<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("NavigationBuilder").finish_non_exhaustive()
+    }
 }
 
 impl<U: PanelUser> NavigationBuilder<U> {

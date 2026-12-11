@@ -15,6 +15,18 @@ pub struct Textarea<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Textarea<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Textarea")
+            .field("rows", &self.rows)
+            .field("autosize", &self.autosize)
+            .field("cols", &self.cols)
+            .field("disable_grammarly", &self.disable_grammarly)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> Textarea<M> {
     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
@@ -76,7 +88,7 @@ impl<M> Textarea<M> {
 
     /// Asks Grammarly's browser extension to leave the input alone, as for code or a log, whose
     /// text it would mark up.
-    pub fn disable_grammarly(mut self) -> Self {
+    pub fn without_grammarly(mut self) -> Self {
         self.disable_grammarly = true;
         self
     }
@@ -149,7 +161,7 @@ mod tests {
     #[test]
     fn a_textarea_sends_its_width_and_whether_grammarly_reads_it() {
         let log = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &Textarea::new(Post::BODY).cols(60).disable_grammarly(),
+            &Textarea::new(Post::BODY).cols(60).without_grammarly(),
         ))
         .unwrap();
         assert_eq!((&log["cols"], &log["disableGrammarly"]), (&json!(60), &json!(true)));

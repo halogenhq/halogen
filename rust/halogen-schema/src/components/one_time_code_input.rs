@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 
 /// A one-time code of digits, one box per digit, which takes a pasted or autofilled code whole: a
 /// sign-in code from an authenticator app or an email.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct OneTimeCodeInput {
     /// The props every field has.

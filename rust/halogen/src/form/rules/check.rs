@@ -3,13 +3,13 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::form::expr::condition_cycle;
+use crate::form::expr::expression_cycle;
 use crate::form::{Field, Form, Operation};
 
 impl<M: 'static> Form<M> {
     /// Checks that the form can be submitted, when the panel boots:
     ///
-    /// - The conditions that hide or disable its fields don't read one another in a cycle, as in
+    /// - The expressions that hide or disable its fields don't read one another in a cycle, as in
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
     /// - Each field's `regex` pattern compiles.
@@ -19,12 +19,12 @@ impl<M: 'static> Form<M> {
     ///   or have a `default` or `default_with`, so that the create page asks for a value that the INSERT would otherwise
     ///   fail without, unless another field of the column, such as a
     ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
-    ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
+    ///   neither is one that an expression or a policy method can hide or lock, so its `default` only
     ///   states that a `creating` hook gives the column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<&Field> = self.fields().collect();
-        if let Some(cycle) = condition_cycle(&fields) {
-            return Err(SchemaError::ConditionCycle(cycle));
+        if let Some(cycle) = expression_cycle(&fields) {
+            return Err(SchemaError::ExpressionCycle(cycle));
         }
         for field in &fields {
             if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
@@ -70,9 +70,9 @@ impl<M: 'static> Form<M> {
 pub enum SchemaError {
     /// A create could submit the form without these fields, whose columns have to have a value.
     RequiredColumns(Vec<&'static str>),
-    /// The conditions that hide or disable these fields read one another in a cycle: each field's
+    /// The expressions that hide or disable these fields read one another in a cycle: each field's
     /// read the next one's value, and the last one's the first's.
-    ConditionCycle(Vec<&'static str>),
+    ExpressionCycle(Vec<&'static str>),
     /// The field's `regex` pattern doesn't compile.
     InvalidRegex {
         /// The field.
@@ -95,7 +95,7 @@ impl SchemaError {
     /// The fields at fault.
     pub fn fields(&self) -> &[&'static str] {
         match self {
-            Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
+            Self::RequiredColumns(fields) | Self::ExpressionCycle(fields) => fields,
             Self::InvalidRegex { field, .. } | Self::MissingFileNames { field, .. } => field,
         }
     }
@@ -114,16 +114,16 @@ impl fmt::Display for SchemaError {
             Self::RequiredColumns(fields) => write!(
                 f,
                 "a create could leave out {}, whose column the model requires: show the field on create, with no \
-                 condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
+                 expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
                  give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or \
                  `#[default]`",
                 names(fields, ", ")
             ),
-            Self::ConditionCycle(fields) => write!(
+            Self::ExpressionCycle(fields) => write!(
                 f,
-                "the conditions that hide or disable {} read one another in a cycle ({} → `{}`), so the form could \
+                "the expressions that hide or disable {} read one another in a cycle ({} → `{}`), so the form could \
                  never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` \
-                 can't read the field itself, nor a field whose own conditions read it",
+                 can't read the field itself, nor a field whose own expressions read it",
                 names(fields, ", "),
                 names(fields, " → "),
                 fields[0]

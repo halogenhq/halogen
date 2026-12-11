@@ -213,7 +213,7 @@ impl Action<ActedResource> for ChangeAuthor {
                 TextInput::new(ChangeAuthorInput::user_id).required(),
                 TextInput::new(ChangeAuthorInput::r#type),
             ))
-            .visible(|post| !post.published)
+            .visible_with(|post| !post.published)
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

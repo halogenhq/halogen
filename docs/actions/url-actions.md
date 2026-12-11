@@ -32,13 +32,13 @@ use crate::models::{Customer, Order};
 fn email() -> UrlAction<Customer> {
     UrlAction::new("Email")
         .icon(Icon::Mail)
-        .url(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+        .url_with(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 }
 
 fn new_order() -> UrlAction<Customer> {
     UrlAction::new("New order")
         .icon(Icon::ShoppingCart)
-        .url(|customer: &Customer| {
+        .url_with(|customer: &Customer| {
             OrderResource::create_url_with(|data| {
                 data.set(Order::customer_id, customer.id);
                 data.set(Order::shipping_country, customer.country.clone());
@@ -81,7 +81,7 @@ Use `add_url` in record actions or edit and View headers, either directly or ins
 # use halogen::action::UrlAction;
 # use crate::models::Customer;
 # fn email() -> UrlAction<Customer> {
-#     UrlAction::new("Email").url(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+#     UrlAction::new("Email").url_with(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 # }
 use halogen::entries::TextEntry;
 
@@ -95,7 +95,7 @@ This entry uses `suffix_url_action`. A [link to an action modal](linking.md) ser
 
 ## Show it only to users who may follow it
 
-Use `visible_to` with a policy ability when the link should appear only for users allowed to follow it. For example, **Add product** belongs on category rows only for users allowed to create products:
+Use `visible_for` with a policy ability when the link should appear only for users allowed to follow it. For example, **Add product** belongs on category rows only for users allowed to create products:
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 use halogen::Icon;
@@ -107,13 +107,13 @@ use crate::models::{Category, Product, ProductPolicy};
 fn add_product() -> UrlAction<Category> {
     UrlAction::new("Add product")
         .icon(Icon::Plus)
-        .url(|category: &Category| {
+        .url_with(|category: &Category| {
             ProductResource::create_url_with(|data| {
                 data.set(Product::category_id, category.id);
             })
             .ok()
         })
-        .visible_to(ProductPolicy::create)
+        .visible_for(ProductPolicy::create)
 }
 ```
 

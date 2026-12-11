@@ -23,13 +23,13 @@ Saving an order follows this sequence:
 3. **Validate and prepare.** Decode fields as their column types, apply field and resource rules, check related choices and store uploads.
 4. **Mutate the data.** `mutate_before_create` or `mutate_before_save` adjusts the typed `FormData`.
 5. **Run the before hook.** `before_create(user)` or `before_save(record, user)` can refuse the operation.
-6. **Write.** Apply the model setters, or the resource's `create_using` or `save_using` replacement. Enforce tenant ownership on what is written.
+6. **Write.** Apply the model setters, or the resource's `create_record` or `save_record` replacement. Enforce tenant ownership on what is written.
 7. **Write relationships.** Sync many-to-many values and save related records handled by the form.
 8. **Dispatch the event.** Emit `RecordCreated`, or `RecordUpdated` when values changed.
 9. **Run the after hook.** Pass the saved record to `after_create` or `after_save`.
 10. **Respond.** Return the selected redirect and user feedback.
 
-A delete authorizes the record, runs `before_delete`, performs the model deletion, soft deletion or `delete_using` replacement, dispatches `RecordDeleted`, and runs `after_delete`. Bulk deletion repeats the operation per record and skips denials.
+A delete authorizes the record, runs `before_delete`, performs the model deletion, soft deletion or `delete_record` replacement, dispatches `RecordDeleted`, and runs `after_delete`. Bulk deletion repeats the operation per record and skips denials.
 
 Actions have their own typed input and `authorize` method. They validate that input, execute `handle` and dispatch an action event. Sharing the resource boundary does not make an action handler a form save: the handler determines the action's work.
 

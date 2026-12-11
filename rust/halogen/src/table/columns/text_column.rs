@@ -59,6 +59,12 @@ pub struct TextColumn<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for TextColumn<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextColumn").finish_non_exhaustive()
+    }
+}
+
 /// How the server renders a column's text before the row carries it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {
@@ -582,26 +588,26 @@ impl<M, V, S> TextColumn<M, V, S> {
 
     /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
     /// `None`, in place of [`tooltip`](Self::tooltip)'s, as in
-    /// `tooltip_using(|comment: &Comment| Some(comment.author_email.clone()))`. The list runs it on
+    /// `tooltip_with(|comment: &Comment| Some(comment.author_email.clone()))`. The list runs it on
     /// the server, for each row.
-    pub fn tooltip_using<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
         self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
         self
     }
 
     /// Colors each record's value with the color that `color` gives it, in place of
     /// [`colors`](Self::colors) and [`color`](Self::color), as in
-    /// `color_using(|meetup: &Meetup| meetup.is_full().then_some(Color::Danger))`. The list runs it on
+    /// `color_with(|meetup: &Meetup| meetup.is_full().then_some(Color::Danger))`. The list runs it on
     /// the server, for each row.
-    pub fn color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
         self.cells.color = Some(Box::new(color));
         self
     }
 
     /// Shows the icon that `icon` gives each record before its value, in place of
-    /// [`icon`](Self::icon)'s, as in `icon_using(|post: &Post| post.featured.then_some(Icon::Pin))`.
+    /// [`icon`](Self::icon)'s, as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
     /// The list runs it on the server, for each row.
-    pub fn icon_using(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
         self.cells.icon = Some(Box::new(icon));
         self
     }
@@ -609,7 +615,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// Shows the text that `description` gives each record below its value, smaller and muted, in
     /// place of [`description`](Self::description)'s column. The list runs it on the server, for
     /// each row.
-    pub fn description_using<R: Into<Option<String>>>(
+    pub fn description_with<R: Into<Option<String>>>(
         mut self,
         description: impl Fn(&M) -> R + Send + Sync + 'static,
     ) -> Self {
@@ -1242,17 +1248,17 @@ mod tests {
     #[test]
     fn closures_give_each_cell_its_own_state() {
         let column = TextColumn::new(Post::TITLE)
-            .tooltip_using(|_: &Post| Some("Pinned".to_owned()))
-            .color_using(|_: &Post| Some(Color::Warning))
-            .icon_using(|_: &Post| None)
-            .description_using(|_: &Post| "Read 3 times".to_owned());
+            .tooltip_with(|_: &Post| Some("Pinned".to_owned()))
+            .color_with(|_: &Post| Some(Color::Warning))
+            .icon_with(|_: &Post| None)
+            .description_with(|_: &Post| "Read 3 times".to_owned());
         assert_eq!(
             serde_json::to_value(column.cell_state(&Post)).unwrap(),
             json!({ "tooltip": "Pinned", "color": "warning", "description": "Read 3 times" })
         );
         assert!(
             TextColumn::new(Post::TITLE)
-                .icon_using(|_: &Post| None)
+                .icon_with(|_: &Post| None)
                 .cell_state(&Post)
                 .is_none()
         );

@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 
 /// A slider over a number, or with `range`, over a pair of numbers from a low end to a high end,
 /// whose thumbs move from `minValue` to `maxValue` by `step`. The wire carries the number, or the pair
 /// as a JSON array.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Slider {
     /// The props every field has.

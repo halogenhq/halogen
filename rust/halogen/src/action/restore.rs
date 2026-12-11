@@ -17,10 +17,12 @@ use crate::schema::BuiltinActionName;
 /// ```ignore
 /// actions.add::<EditAction>().add::<DeleteAction>().add::<RestoreAction>().add::<ForceDeleteAction>()
 /// ```
+#[derive(Debug)]
 pub struct RestoreAction;
 
 /// Takes the selected records out of the trash, each under the policy's `restore`. It is named
 /// `restore` among the bulk actions, and refuses a record that isn't in the trash.
+#[derive(Debug)]
 pub struct RestoreBulkAction;
 
 impl ActionName for RestoreAction {
@@ -35,7 +37,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for RestoreAction {
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
-        definition.icon(Icon::RotateCcw).visible(R::is_trashed)
+        definition.icon(Icon::RotateCcw).visible_with(R::is_trashed)
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {

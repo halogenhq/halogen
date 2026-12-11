@@ -29,6 +29,12 @@ pub struct Group<M, V> {
     value: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for Group<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Group").finish_non_exhaustive()
+    }
+}
+
 /// A [`Group`] without the types of its model and column, as a table keeps it.
 #[derive(Debug, Clone)]
 pub struct GroupSpec {

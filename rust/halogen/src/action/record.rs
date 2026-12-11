@@ -19,7 +19,7 @@ use crate::auth::confirmation;
 use crate::form::StoredFiles;
 use crate::http::PanelUser;
 use crate::i18n::Label;
-use crate::resource::{BoxFuture, DeleteUsing, ModelResource, SaveUsing};
+use crate::resource::{BoxFuture, ModelResource, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
@@ -50,8 +50,21 @@ pub struct RecordAction<R: ModelResource> {
     undoable: bool,
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
     queued: bool,
-    /// The write that [`EditAction::using`] or [`DeleteAction::using`] puts in place of the model's.
+    /// The write that [`EditAction::save_with`] or [`DeleteAction::delete_with`] puts in place of the model's.
     write: Option<super::builtin::ReplacedWrite<R>>,
+}
+
+impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RecordAction")
+            .field("selected_records", &self.selected_records)
+            .field("downloads", &self.downloads)
+            .field("requires_version", &self.requires_version)
+            .field("undoable", &self.undoable)
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -172,7 +185,7 @@ impl<R: ModelResource> RecordAction<R> {
         let label = action.trigger_label();
         let url = action.url.unwrap_or_else(|| {
             panic!(
-                "the URL action `{}` has no URL: give it one with `.url(|record| ..)`",
+                "the URL action `{}` has no URL: give it one with `.url_with(|record| ..)`",
                 action.name
             )
         });
@@ -262,7 +275,7 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// What the action's modal shows of `record` to `user`, starting from `fill` when it is given, or
-    /// else from the action's own [`fill`](ActionDefinition::fill) (see [`Actions::modal`]). The
+    /// else from the action's own [`fill`](ActionDefinition::fill_with) (see [`Actions::modal`]). The
     /// fill's values are those its fields show, without the fields that `user` may not see.
     pub(super) async fn modal(
         &self,
@@ -459,22 +472,22 @@ impl<R: ModelResource> RecordAction<R> {
         self.replica.as_ref()
     }
 
-    /// The update that [`EditAction::using`] puts in place of the model's, which the resource's
+    /// The update that [`EditAction::save_with`] puts in place of the model's, which the resource's
     /// write path calls when the action edits in a modal.
     ///
-    /// [`EditAction::using`]: super::EditAction::using
-    pub fn save_using(&self) -> Option<&SaveUsing<R::Model, R::User>> {
+    /// [`EditAction::save_with`]: super::EditAction::save_with
+    pub fn replaced_save(&self) -> Option<&ReplacedSave<R::Model, R::User>> {
         match &self.write {
             Some(super::builtin::ReplacedWrite::Save(using)) => Some(using),
             _ => None,
         }
     }
 
-    /// The delete that [`DeleteAction::using`] puts in place of the model's, which the resource's
+    /// The delete that [`DeleteAction::delete_with`] puts in place of the model's, which the resource's
     /// write path calls rather than [`run`](Self::run).
     ///
-    /// [`DeleteAction::using`]: super::DeleteAction::using
-    pub fn delete_using(&self) -> Option<&DeleteUsing<R::Model, R::User>> {
+    /// [`DeleteAction::delete_with`]: super::DeleteAction::delete_with
+    pub fn replaced_delete(&self) -> Option<&ReplacedDelete<R::Model, R::User>> {
         match &self.write {
             Some(super::builtin::ReplacedWrite::Delete(using)) => Some(using),
             _ => None,

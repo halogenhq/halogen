@@ -197,7 +197,7 @@ impl CustomerResource {
     fn global_search_result_actions() -> Vec<UrlAction<Customer>> {
         vec![
             UrlAction::new("Email")
-                .url(|customer: &Customer| format!("mailto:{}", customer.email)),
+                .url_with(|customer: &Customer| format!("mailto:{}", customer.email)),
         ]
     }
 
@@ -259,7 +259,7 @@ The palette neither counts nor pages the results. These arguments need searchabl
 
 A denied `view_any` skips the resource without a query. The search starts inside the resource's scope and the request's [tenant](../panels/tenancy.md), and leaves the trash out. Each matching record then needs the user's view or update ability.
 
-A searchable column that `visible_when` or `visible_to` withholds from a user isn't searched for that user. The browser receives titles, details and links, never the serialized models.
+A searchable column that `visible_for` withholds from a user isn't searched for that user. The browser receives titles, details and links, never the serialized models.
 
 The terms split as the table splits them, quoted phrases included. Each term must match one of the columns the user may search. More than 50 terms count as one. Full-text and engine searches read their indexes when the global columns are the ones those indexes cover. Other text columns use the table's [search mode](../tables/search.md), with Contains standing in for FullText and Engine.
 

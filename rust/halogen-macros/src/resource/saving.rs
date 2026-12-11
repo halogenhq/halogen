@@ -1,7 +1,7 @@
 //! A record's create and update: the model's typed writes or the resource's replacements of them,
 //! the relating of a relation manager's created record to its owner, the writes that an action's
-//! `using` replaces, and `store_input` and `update_input`, which run them with the form's
-//! validation, files, related records, hooks and events.
+//! `create_with` or `save_with` replaces, and `store_input` and `update_input`, which run them with
+//! the form's validation, files, related records, hooks and events.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -18,21 +18,21 @@ use crate::relation_manager::Manager;
 
 /// The writes of a create and an update.
 pub(super) struct Saving {
-    /// The body of `create_record`: the model's create, or the resource's `create_using`.
+    /// The body of the generated `create_record`: the model's create, or the resource's own `create_record`.
     pub(super) model_create: TokenStream,
-    /// The body of `update_record`: the model's update, or the resource's `save_using`.
+    /// The body of `update_record`: the model's update, or the resource's `save_record`.
     pub(super) model_update: TokenStream,
     /// Puts the owner's key into a replaced create's data, for a relation manager's `foreign_key`.
     pub(super) relate_data: TokenStream,
     /// Attaches the record that a replaced create returns to a relation manager's owner.
     pub(super) relate_created: TokenStream,
-    /// The `using` of a relation manager header's `CreateAction`, which replaces the create.
-    pub(super) create_action_using: TokenStream,
-    /// The `using` of an `EditAction` that edits in a modal, which replaces the update.
-    pub(super) edit_action_using: TokenStream,
+    /// The `create_with` of a relation manager header's `CreateAction`, which replaces the create.
+    pub(super) create_action_write: TokenStream,
+    /// The `save_with` of an `EditAction` that edits in a modal, which replaces the update.
+    pub(super) edit_action_write: TokenStream,
     /// The constructor's checks of the replaced writes.
     pub(super) write_checks: TokenStream,
-    /// Whether the resource's `create_using` inserts, so that a create sets no column itself.
+    /// Whether the resource's `create_record` inserts, so that a create sets no column itself.
     pub(super) creates_itself: bool,
 }
 
@@ -53,7 +53,7 @@ impl Saving {
             ..
         } = *declaration;
         let function = |name: &str| declaration.function(name);
-        let (create_using, save_using) = (&lifecycle.create_using, &lifecycle.save_using);
+        let (replaced_create, replaced_save) = (&lifecycle.replaced_create, &lifecycle.replaced_save);
         let (increment_saved, increment_version) = (&version.increment_saved, &version.increment);
         // A relation manager creates through its relation, which fills the owner's key in, and for a
         // `#[belongs_to_many]` relation, attaches the record to the owner. A nested resource creates under
@@ -115,65 +115,65 @@ impl Saving {
                 ),
             },
         };
-        if let (Some(write), Some(_)) = (function("create_using"), &args.parent_relationship) {
+        if let (Some(write), Some(_)) = (function("create_record"), &args.parent_relationship) {
             return Err(syn::Error::new_spanned(
                 &write.sig.ident,
                 "a nested resource creates its records under the parent record that binds them, so it takes no \
-                 `create_using`",
+                 `create_record`",
             ));
         }
-        // An action's `using` replaces the write where the action writes: a manager header's
+        // An action's `create_with` or `save_with` replaces the write where the action writes: a manager header's
         // `CreateAction`, and the `EditAction` of a manager's rows or a simple resource's list, which edit
         // in a modal. A resource's `EditAction` opens its edit page, whose save is the resource's own.
         let edits_in_modal = manager.is_some() || args.simple;
-        let create_action_using = match &manager {
+        let create_action_write = match &manager {
             Some(_) => quote! {
                 self.header_actions
                     .iter()
                     .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
-                    .and_then(|entry| entry.create_using::<ResourceModel, #user>())
+                    .and_then(|entry| entry.replaced_create::<ResourceModel, #user>())
             },
             None => quote!(::core::option::Option::None),
         };
-        let edit_action_using = match edits_in_modal {
+        let edit_action_write = match edits_in_modal {
             true => quote! {
                 self.record_actions
                     .find(::halogen::schema::BuiltinActionName::Edit.as_str())
                     .ok()
-                    .and_then(|action| action.save_using())
+                    .and_then(|action| action.replaced_save())
             },
             false => quote!(::core::option::Option::None),
         };
-        let edit_using_check = (!edits_in_modal).then(|| {
+        let edit_write_check = (!edits_in_modal).then(|| {
             quote! {
                 let edit = ::halogen::schema::BuiltinActionName::Edit.as_str();
                 let replaced = [&record_actions, &edit_actions, &view_actions]
                     .into_iter()
-                    .any(|actions| actions.find(edit).is_ok_and(|action| action.save_using().is_some()));
+                    .any(|actions| actions.find(edit).is_ok_and(|action| action.replaced_save().is_some()));
                 if replaced {
                     problems.push(::std::format!(
-                        "{}'s `EditAction::using` replaces nothing: its `EditAction` opens the edit page, whose save \
-                         the resource's `save_using` replaces",
+                        "{}'s `EditAction::save_with` replaces nothing: its `EditAction` opens the edit page, whose save \
+                         the resource's `save_record` replaces",
                         ::core::stringify!(#resource),
                     ));
                 }
             }
         });
-        let create_using_checks = manager.as_ref().map(|_| {
-            let replaces = create_using.is_some();
+        let create_write_checks = manager.as_ref().map(|_| {
+            let replaces = replaced_create.is_some();
             quote! {
                 let create = header_actions
                     .iter()
                     .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create);
-                if create.is_some_and(|entry| entry.replaces_write() && entry.create_using::<ResourceModel, #user>().is_none()) {
+                if create.is_some_and(|entry| entry.has_replaced_write() && entry.replaced_create::<ResourceModel, #user>().is_none()) {
                     problems.push(::std::format!(
-                        "{}'s `CreateAction::using` takes a `{}` and a `{}`, the related model and the panel's user",
+                        "{}'s `CreateAction::create_with` takes a `{}` and a `{}`, the related model and the panel's user",
                         ::core::stringify!(#resource),
                         ::core::stringify!(#model_name),
                         ::core::stringify!(#user),
                     ));
                 }
-                if !#relates_created && (#replaces || create.is_some_and(|entry| entry.replaces_write())) {
+                if !#relates_created && (#replaces || create.is_some_and(|entry| entry.has_replaced_write())) {
                     problems.push(::std::format!(
                         "{} can't relate the record that its replaced create returns to the owner: offer \
                          `AttachAction` for a `#[belongs_to_many]` relation, or name the relation's `foreign_key`",
@@ -182,9 +182,9 @@ impl Saving {
                 }
             }
         });
-        let write_checks = quote!(#edit_using_check #create_using_checks);
-        let creates_itself = create_using.is_some();
-        let model_create = match &create_using {
+        let write_checks = quote!(#edit_write_check #create_write_checks);
+        let creates_itself = replaced_create.is_some();
+        let model_create = match &replaced_create {
             Some(call) => quote! {
                 let mut form = form;
                 let data = form.take_data::<ResourceModel>();
@@ -200,7 +200,7 @@ impl Saving {
                 create.await
             },
         };
-        let model_update = match &save_using {
+        let model_update = match &replaced_save {
             Some(call) => quote! {
                 let mut form = form;
                 let data = form.take_data::<ResourceModel>();
@@ -221,8 +221,8 @@ impl Saving {
             model_update,
             relate_data,
             relate_created,
-            create_action_using,
-            edit_action_using,
+            create_action_write,
+            edit_action_write,
             write_checks,
             creates_itself,
         })
@@ -293,7 +293,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
         ..
     } = transactions;
     let take_version = &version.take;
-    let edit_action_using = &saving.edit_action_using;
+    let edit_action_write = &saving.edit_action_write;
     quote! {
         impl #write_target {
             /// Creates a record from `input`, as the create page writes it, or an import's row with
@@ -309,7 +309,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 database_transactions: bool,
                 imported: ::core::option::Option<&'a [&'a str]>,
-                using: ::core::option::Option<&'a ::halogen::CreateUsing<ResourceModel, #user>>,
+                using: ::core::option::Option<&'a ::halogen::ReplacedCreate<ResourceModel, #user>>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
                 ::std::boxed::Box::pin(async move {
                     let scope = self.current_scope();
@@ -378,7 +378,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                     // An import writes through the model, whatever the Edit action replaces.
                     let using = match imported {
                         ::core::option::Option::Some(_) => ::core::option::Option::None,
-                        ::core::option::Option::None => #edit_action_using,
+                        ::core::option::Option::None => #edit_action_write,
                     };
                     #take_version
                     let scope = self.current_scope();
@@ -480,7 +480,7 @@ mod tests {
         );
         let replaced = quote!(
             impl PostResource {
-                fn create_using(data: FormData<Post>, user: &User) -> laravel::Result<Post> {
+                fn create_record(data: FormData<Post>, user: &User) -> laravel::Result<Post> {
                     todo!()
                 }
             }
@@ -498,7 +498,7 @@ mod tests {
                 saving
                     .model_create
                     .to_string()
-                    .contains("PostResource :: create_using (data , user) ?")
+                    .contains("PostResource :: create_record (data , user) ?")
             );
         });
     }
@@ -507,7 +507,7 @@ mod tests {
     fn a_nested_resource_creates_under_its_parent_record() {
         let replaced = quote!(
             impl AgendaItemResource {
-                fn create_using(data: FormData<AgendaItem>, user: &User) -> laravel::Result<AgendaItem> {
+                fn create_record(data: FormData<AgendaItem>, user: &User) -> laravel::Result<AgendaItem> {
                     todo!()
                 }
             }
@@ -526,7 +526,7 @@ mod tests {
                 &Version::of(declaration, false),
             );
             let error = saving.err().unwrap().to_string();
-            assert!(error.contains("so it takes no `create_using`"), "{error}");
+            assert!(error.contains("so it takes no `create_record`"), "{error}");
         });
     }
 }

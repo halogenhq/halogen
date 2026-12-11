@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{
     DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, TextSize, ValueColor, ValueLabel, is_false,
 };
@@ -14,7 +11,6 @@ use crate::{Color, Icon, IconPosition};
 /// as a date, as a [`TextColumn`](super::TextColumn) does. A list shows its items, separated by
 /// commas or one per line.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextEntry {
     /// The props every entry has.

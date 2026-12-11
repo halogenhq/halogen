@@ -2,12 +2,13 @@
 //! `@halogenhq/react` builds, embedded in the crate, which a panel chooses with
 //! `.renderer::<halogen_react::React>()`.
 
-#![warn(missing_docs)]
+#![warn(missing_docs, missing_debug_implementations)]
 
 use halogen::Renderer;
 use laravel::embed::Embedded;
 
 /// Draws a panel's pages with React 19, Inertia's React adapter and shadcn's components on UI SDK.
+#[derive(Debug)]
 pub struct React;
 
 impl Renderer for React {

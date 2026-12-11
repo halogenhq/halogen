@@ -140,7 +140,7 @@ pub(crate) struct Upload {
     pub(super) content: Option<Content>,
     /// The field that holds the names the files had on the user's computer.
     pub(super) names: Option<&'static str>,
-    pub(super) name_using: Option<FileNameFn>,
+    pub(super) file_name: Option<FileNameFn>,
 }
 
 impl Upload {
@@ -220,16 +220,16 @@ impl Upload {
 
     /// Where a save stores the upload named `name` on the user's computer, which waits at
     /// `temporary`: in the field's directory, under a random name of its own with the upload's
-    /// extension, or with `file_name_using`, under the name it gives in a random directory of its
+    /// extension, or with `file_name_with`, under the name it gives in a random directory of its
     /// own. Each save that takes the upload stores its own copy, so that two saves that take one
     /// token, side by side, never share a file, which replacing one record's file or rolling back
     /// the other save would delete.
     fn destination(&self, name: &str, temporary: &str) -> String {
-        let file = match &self.name_using {
-            Some(FileNameFn(name_using)) => format!(
+        let file = match &self.file_name {
+            Some(FileNameFn(file_name)) => format!(
                 "{}/{}",
                 laravel::str::random(40),
-                safe_name(&name_using(&safe_name(name)))
+                safe_name(&file_name(&safe_name(name)))
             ),
             None => {
                 let stored = temporary.rsplit('/').next().unwrap_or(temporary);
@@ -480,6 +480,17 @@ pub struct FileUpload<M, V> {
     reorderable_with_buttons: bool,
     display: Display,
     model: PhantomData<fn() -> (M, V)>,
+}
+
+impl<M, V> std::fmt::Debug for FileUpload<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FileUpload")
+            .field("multiple", &self.multiple)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M, V> FileUpload<M, V> {
@@ -738,8 +749,8 @@ impl<M, V> FileUpload<M, V> {
     /// computer, rather than a random name, in a random directory of its own within
     /// [`directory`](Self::directory), so that two files of one name never meet. `name` receives the last segment of
     /// the file's name, without any directory, and only the last segment of what it gives counts.
-    pub fn file_name_using(mut self, name: impl Fn(&str) -> String + Send + Sync + 'static) -> Self {
-        self.upload_mut().name_using = Some(FileNameFn(Arc::new(name)));
+    pub fn file_name_with(mut self, name: impl Fn(&str) -> String + Send + Sync + 'static) -> Self {
+        self.upload_mut().file_name = Some(FileNameFn(Arc::new(name)));
         self
     }
 
@@ -1539,12 +1550,12 @@ mod tests {
             directory: "slides".into(),
             ..Upload::default()
         };
-        upload.name_using = Some(FileNameFn(Arc::new(|name: &str| format!("deck-{name}"))));
+        upload.file_name = Some(FileNameFn(Arc::new(|name: &str| format!("deck-{name}"))));
         let stored = upload.destination("../../etc/Talk.pdf", "halogen-tmp/abc.pdf");
         let segments: Vec<&str> = stored.split('/').collect();
         assert_eq!(segments.len(), 3, "{stored}");
         assert_eq!((segments[0], segments[2]), ("slides", "deck-Talk.pdf"));
-        upload.name_using = Some(FileNameFn(Arc::new(|_: &str| "..".into())));
+        upload.file_name = Some(FileNameFn(Arc::new(|_: &str| "..".into())));
         assert!(!upload.destination("x", "halogen-tmp/abc").ends_with(".."));
     }
 

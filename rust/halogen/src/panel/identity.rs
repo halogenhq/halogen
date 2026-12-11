@@ -33,7 +33,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         let Self {
             mut any,
             plugins,
-            boot_using,
+            on_boot,
             ..
         } = self;
         let panel = Arc::make_mut(&mut any);
@@ -41,8 +41,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         if !plugins.is_empty() {
             bound.push("its plugins".to_owned());
         }
-        if !boot_using.is_empty() {
-            bound.push("its `boot_using` callbacks".to_owned());
+        if !on_boot.is_empty() {
+            bound.push("its `on_boot` callbacks".to_owned());
         }
         if !bound.is_empty() {
             panel.checks.problem(format!(
@@ -62,7 +62,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             any,
             plugins: Vec::new(),
             registered_plugins: Vec::new(),
-            boot_using: Vec::new(),
+            on_boot: Vec::new(),
         }
     }
 

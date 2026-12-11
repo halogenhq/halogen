@@ -102,8 +102,8 @@ The record-dependent `label_with`, `icon_with`, `color_with` and `badge_with` op
 | `undoable` | None | Offer automatic [Undo](undo.md); record and bulk actions |
 | `queued` | None | [Queue](queued-actions.md) record, bulk or collection work |
 | `rate_limit` | `u32` | Limit attempts per minute |
-| `rate_limit_with` | `Limit` | Use another framework rate limit |
-| `rate_limited_notification` | `Fn(ExactDuration) -> Notification` | Customize refusal after setting a limit; see [Rate limits](rate-limits.md) |
+| `rate_limit` | `Limit` | Use another framework rate limit |
+| `rate_limited_notification_with` | `Fn(ExactDuration) -> Notification` | Customize refusal after setting a limit; see [Rate limits](rate-limits.md) |
 | `downloads` | None | Enable [file results](results.md#hand-the-user-a-file) on record actions |
 | `atomic` | None | Roll back bulk work on failure; see [Atomic runs](bulk-actions.md#run-on-all-or-none) |
 | `success_notification_title`, `failure_notification_title` | `impl Into<Label>` | Title complete or incomplete bulk outcomes |
@@ -111,7 +111,7 @@ The record-dependent `label_with`, `icon_with`, `color_with` and `badge_with` op
 | `access_selected_records` | Input field of `Vec<RouteKey>` | Pass [selected keys](bulk-actions.md#read-the-selection-from-a-record-action) to a record action |
 | `in_modal` | None | Open `ViewAction` in a read-only modal |
 | `excluded_attributes` | Tuple of model columns | Omit values when [replicating](built-in-actions.md#copy-a-record) |
-| `mutate_record_data_using` | `Fn(&mut FormData<M>, &M)` | Adjust replicated values |
+| `mutate_record_data_with` | `Fn(&mut FormData<M>, &M)` | Adjust replicated values |
 
 Invalid option combinations panic during registration. Queued actions cannot download, patch rows optimistically or offer automatic Undo. Copy options require `ReplicateAction`.
 
@@ -153,7 +153,7 @@ Both traits authorize each selected record and share one validated input. `BulkA
 | `url` | `Fn(&M) -> impl Into<Option<String>>` | Supply a URL or hide the link with `None` |
 | `open_url_in_new_tab` | None | Open separately |
 | `visible` | `Fn(&M) -> bool` | Restrict visible records |
-| `visible_to` | User policy ability | Restrict visible users |
+| `visible_for` | User policy ability | Restrict visible users |
 
 URL actions accept the shared [trigger styling](#triggers), including icons, badges and responsive labels. [Link out with an action](url-actions.md) covers safe URLs and placement.
 

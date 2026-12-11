@@ -2,31 +2,19 @@
 // list's records live on its resource's channel and the user's unread count live on their own; Inertia subscribes to
 // the channels of the page shown and reloads the props that an event feeds. pusher-js loads only in a panel that
 // broadcasts, once its first page has painted.
-import { afterWrites, isWriting, type Broadcasting, type Notification, type SharedProps } from '@halogenhq/core';
+import {
+    afterWrites,
+    isWriting,
+    NOTIFICATION,
+    type Broadcasting,
+    type Notification,
+    type SharedProps,
+} from '@halogenhq/core';
 import { configureLive, http } from '@inertiajs/core';
 import { pusher } from '@inertiajs/core/pusher';
 import { router } from '@inertiajs/react';
 import type Pusher from 'pusher-js';
 import { toast } from '@/lib/toast';
-
-/** The event of a write of a resource's records, `halogen::broadcast::RecordsChanged`. */
-export const RECORDS_CHANGED = 'RecordsChanged';
-
-/** The event of a notification sent to the user with `Notification::broadcast`, on their own channel. */
-const NOTIFICATION = 'halogen.notification';
-
-/**
- * What a `RecordsChanged` carries: the IDs of the record and of the user who wrote it alone, which the reload reads
- * under the user's policy, and whether the write deleted the record.
- */
-export type RecordsChanged = {
-    panel: string;
-    tenant: string | null;
-    resource: string;
-    key: string | number;
-    actor: string | number;
-    deleted: boolean;
-};
 
 let connected: Promise<Pusher> | undefined;
 

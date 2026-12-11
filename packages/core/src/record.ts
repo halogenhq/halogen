@@ -1,4 +1,4 @@
-import type { Breadcrumb, CellState, Resource, ResourceRecord } from './schema.gen';
+import type { Breadcrumb, CellState, Resource, ResourceRecord } from './contract.gen';
 import type { BreadcrumbItem } from './types';
 
 /** The record's route key, which its URLs and the list page's `can` props use. */
@@ -36,7 +36,7 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
 }
 
 /**
- * The key of a list's row under which it carries what its columns' closures, such as `TextColumn::tooltip_using`, give
+ * The key of a list's row under which it carries what its columns' closures, such as `TextColumn::tooltip_with`, give
  * its cells, by column name: the server's `CELL_STATES`.
  */
 export const CELL_STATES = '$cells';

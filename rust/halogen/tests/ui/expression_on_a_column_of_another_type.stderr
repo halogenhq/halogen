@@ -1,5 +1,5 @@
-error[E0277]: a condition can't compare the values of a column of type `String`
- --> tests/ui/condition_on_a_column_of_another_type.rs:9:63
+error[E0277]: an expression can't compare the values of a column of type `String`
+ --> tests/ui/expression_on_a_column_of_another_type.rs:9:63
   |
 9 |         Callout::new("Big").visible_when(field(Meetup::title).gt(100)),
   |                                                               ^^ this column isn't a number or a date
@@ -22,13 +22,13 @@ note: required by a bound in `FieldRef::<M, T>::gt`
   |
   | impl<M, T> FieldRef<M, T> {
 ...
-  |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+  |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
   |     where
   |         T: Ordered,
   |            ^^^^^^^ required by this bound in `FieldRef::<M, T>::gt`
 
-error[E0277]: a condition can't compare a field whose values compare as `f64` with `&str`
-  --> tests/ui/condition_on_a_column_of_another_type.rs:10:69
+error[E0277]: an expression can't compare a field whose values compare as `f64` with `&str`
+  --> tests/ui/expression_on_a_column_of_another_type.rs:10:69
    |
 10 |         Callout::new("Big").visible_when(field(Meetup::capacity).gt("100")),
    |                                                                  -- ^^^^^ this isn't a value or a field of the same kind
@@ -52,34 +52,34 @@ note: required by a bound in `FieldRef::<M, T>::gt`
    |
    | impl<M, T> FieldRef<M, T> {
 ...
-   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
    |                                ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `FieldRef::<M, T>::gt`
 
-error[E0277]: a text condition can't read a column of type `Option<i32>`
-  --> tests/ui/condition_on_a_column_of_another_type.rs:11:69
+error[E0277]: a text expression can't read a column of type `Option<i32>`
+  --> tests/ui/expression_on_a_column_of_another_type.rs:11:69
    |
 11 |         Callout::new("Online").visible_when(field(Meetup::capacity).contains("0")),
    |                                                                     ^^^^^^^^ this column isn't text
    |
-   = help: the trait `TextCondition` is not implemented for `Option<i32>`
+   = help: the trait `TextOperand` is not implemented for `Option<i32>`
    = note: `contains` and `starts_with` take a `String` or `Option<String>` column; on a list, `is_in([item])` holds when the list holds the item
-help: the trait `TextCondition` is implemented for `Option<String>`
+help: the trait `TextOperand` is implemented for `Option<String>`
   --> src/form/expr.rs
    |
-   | impl TextCondition for Option<String> {}
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | impl TextOperand for Option<String> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `FieldRef::<M, T>::contains`
   --> src/form/expr.rs
    |
    | impl<M, T> FieldRef<M, T> {
 ...
-   |     pub fn contains(self, text: impl Into<String>) -> Condition<M>
+   |     pub fn contains(self, text: impl Into<String>) -> Expression<M>
    |     where
-   |         T: TextCondition,
-   |            ^^^^^^^^^^^^^ required by this bound in `FieldRef::<M, T>::contains`
+   |         T: TextOperand,
+   |            ^^^^^^^^^^^ required by this bound in `FieldRef::<M, T>::contains`
 
 error[E0277]: a list modifier can't take a column of type `String`
-  --> tests/ui/condition_on_a_column_of_another_type.rs:12:64
+  --> tests/ui/expression_on_a_column_of_another_type.rs:12:64
    |
 12 |         Callout::new("Busy").visible_when(field(Meetup::title).count_gt(2)),
    |                                                                ^^^^^^^^ this column isn't a list
@@ -87,12 +87,7 @@ error[E0277]: a list modifier can't take a column of type `String`
    = help: the trait `halogen::form::List` is not implemented for `String`
    = note: `Select::multiple`, `CheckboxList::new`, `FileUpload::reorderable`, `TextColumn::list`, `ImageColumn::stacked` and `count_gt` take a list column, such as `Json<Vec<String>>`; drop them to show one value
 help: the following other types implement trait `halogen::form::List`
-  --> src/form/fields/relation.rs
-   |
-   | impl List for RelatedKeys {}
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `RelatedKeys`
-   |
-  ::: src/form/input.rs
+  --> src/form/input.rs
    |
    | impl<T: FormValue> List for Vec<T> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
@@ -105,7 +100,7 @@ note: required by a bound in `FieldRef::<M, T>::count_gt`
    |
    | impl<M, T> FieldRef<M, T> {
 ...
-   |     pub fn count_gt(self, count: u32) -> Condition<M>
+   |     pub fn count_gt(self, count: u32) -> Expression<M>
    |     where
    |         T: List,
    |            ^^^^ required by this bound in `FieldRef::<M, T>::count_gt`

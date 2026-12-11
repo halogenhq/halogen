@@ -39,7 +39,7 @@ export type SceneProps = {
     query?: Partial<TableQuery>;
     groups?: RecordGroup[];
     tabCounts?: Record<string, number>;
-    paginator?: Omit<Paginator<ResourceRecord>, 'data'>;
+    paginator?: Omit<Paginator, 'data'>;
     searchCapped?: boolean;
     savedViews?: SavedViews;
 };

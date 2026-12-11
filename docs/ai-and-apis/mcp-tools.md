@@ -87,7 +87,7 @@ Reads the resource's scoped table query with its declared filters, sorts and sea
 | `per_page` | Integer | Page size, at most 50 |
 | `parent` | Key | Required for a nested resource |
 
-Rows use the table's projection, narrowed by `visible_to` and `without_fields`. The result includes the table's count mode and a `next` cursor. Requested groups include boundaries; summaries include their scope. Cursors are signed handles bound to the user, rather than credentials, and another user cannot use them.
+Rows use the table's projection, narrowed by `visible_for` and `without_fields`. The result includes the table's count mode and a `next` cursor. Requested groups include boundaries; summaries include their scope. Cursors are signed handles bound to the user, rather than credentials, and another user cannot use them.
 
 ## `get-record`
 

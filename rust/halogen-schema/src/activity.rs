@@ -2,14 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-#[cfg(test)]
-use ts_rs::TS;
 
 use crate::{Component, PanelUser};
 
 /// What an entry of the activity log records.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ActivityKind {
     /// A record was created.
@@ -30,7 +27,6 @@ pub enum ActivityKind {
 
 /// A field that an entry changed, as the viewer may see it now.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityChange {
     /// The field's name.
@@ -38,10 +34,8 @@ pub struct ActivityChange {
     /// The field's label.
     pub label: String,
     /// The value before the write, `null` for a create.
-    #[cfg_attr(test, ts(type = "unknown"))]
     pub old: Value,
     /// The value after the write, `null` for a delete.
-    #[cfg_attr(test, ts(type = "unknown"))]
     pub new: Value,
     /// Whether the model keeps the value secret, so that the change shows that it changed alone.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
@@ -53,7 +47,6 @@ pub struct ActivityChange {
 
 /// An entry of the activity log, as a viewer sees it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityEntry {
     /// The entry's ID, a ULID.
@@ -93,7 +86,6 @@ pub struct ActivityEntry {
 /// A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
 /// from it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct ActivityPage {
     /// The page's entries, newest first.

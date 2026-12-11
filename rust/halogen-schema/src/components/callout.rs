@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, FormAction, Responsive, Visibility};
 use crate::{Color, Icon, Status};
 
 /// A notice among a form's components, such as a warning about what saving does, with actions of
 /// its own. It writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Callout {
     /// The callout's heading.

@@ -29,7 +29,7 @@ pub(super) struct ResourceImpl<'a> {
     /// The methods of the capabilities that the resource has: its export and import, saved views,
     /// AI access, activity log, discussions, queued actions and global search.
     pub(super) capabilities: &'a TokenStream,
-    pub(super) create_action_using: &'a TokenStream,
+    pub(super) create_action_write: &'a TokenStream,
     /// The methods of the parts of the resource's pages (see `page_methods`).
     pub(super) page_methods: &'a TokenStream,
 }
@@ -179,7 +179,7 @@ const CAPABILITIES: [Capability; 13] = [
             "store",
             "update",
             "delete_model",
-            "soft_deletes",
+            "has_soft_deletes",
             "restorable",
             "restore",
         ],
@@ -645,7 +645,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::Resource> {
             ::std::boxed::Box::pin(async move {
-                let table = self.table.visible_to(user).await?;
+                let table = self.table.for_user(user).await?;
                 // A guest runs no action.
                 let actions = match user {
                     ::core::option::Option::Some(user) => ::halogen::ResourceSchema::<#user>::table_actions_for(self, user).await?,
@@ -676,7 +676,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
-                let table = self.table.visible_to(user).await?;
+                let table = self.table.for_user(user).await?;
                 let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
                 let (matching, _) = filtered(&table, &query, user, scope).await?;
                 trace.query(matching.count()).await
@@ -695,7 +695,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
+                let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                 let query = ::halogen::macro_support::validate_filters(&table, query).await?;
                 let query = client_query(&table, query);
                 let (matching, _) = filtered(&table, &query, user, scope).await?;
@@ -774,7 +774,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 // The expansion belongs to the list, so it shows what the list may.
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
-                let table = self.table.visible_to(user).await?;
+                let table = self.table.for_user(user).await?;
                 let model = trace.query(find(user, key, scope)).await?;
                 let Value::Object(attributes) = to_json(&model)? else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -785,7 +785,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
 
         fn is_table_read_only<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
             ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(self.table.visible_to(::core::option::Option::Some(user)).await?.is_read_only())
+                ::core::result::Result::Ok(self.table.for_user(::core::option::Option::Some(user)).await?.is_read_only())
             })
         }
 
@@ -836,7 +836,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
         mode,
-        create_action_using,
+        create_action_write,
         page_methods,
         ..
     } = parts;
@@ -858,7 +858,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
             database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(user, input, related, database_transactions, ::core::option::Option::None, #create_action_using)
+            self.store_input(user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
         }
 
         fn update<'a>(
@@ -972,7 +972,7 @@ mod tests {
             labels: &value,
             database_transactions: &value,
             navigation_icon: &value,
-            delete_using: None,
+            replaced_delete: None,
         };
         let mode = resource_mode(&args, &context, &none);
         let navigation = Navigation {
@@ -998,7 +998,7 @@ mod tests {
                     None
                 }
             ),
-            create_action_using: &value,
+            create_action_write: &value,
             page_methods: &none,
         };
         let code = resource_impl(

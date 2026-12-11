@@ -28,6 +28,7 @@ laravel make:halogen-plugin StockAlerts --element
 | `src/admin/plugins/stock_alerts.rs` | The plugin, its config section and a notice for the end of the sidebar |
 | `src/admin/plugins/stock_alerts/dist/stock-alerts.js` | The plugin's asset module, which registers the notice's element |
 | `src/admin/plugins/stock_alerts/dist/stock-alerts-notice.js` | The notice, a custom element |
+| `resources/js/halogen/stock-alerts-notice.schema.json` | The JSON Schema of the notice's props, from which its TypeScript types are generated |
 | `tests/stock_alerts_plugin.rs` | The test that the plugin conforms to the panel's contract |
 
 The command exports `StockAlerts` from `src/admin/plugins/mod.rs` and adds `.plugin::<plugins::StockAlerts>()` to the panel. `--element` supplies a notice that works with every renderer. Without the flag, the plugin starts with an empty module for the panel's renderer.
@@ -80,12 +81,7 @@ impl Plugin<User> for StockAlerts {
     }
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-alerts-notice.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockAlertsNoticeProps {}
 
@@ -141,15 +137,15 @@ impl Plugin<User> for StockAlerts {
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
         panel
-            .render_hook_using::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_using(move |_admin: User| async move {
+            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_with(move |_admin: User| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
                         url: laravel::url::route(download, ())?,
                     })
                 })
-                .visible(ProductPolicy::create)
+                .visible_for(ProductPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);
@@ -183,16 +179,10 @@ impl Plugin<User> for StockAlerts {
     }
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-alerts-notice.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockAlertsNoticeProps {
     /// How many active products run low.
-    #[ts(type = "number")]
     pub count: u64,
     /// The number of units that they have fewer of.
     pub threshold: i32,
@@ -252,18 +242,56 @@ fn field(text: &str) -> String {
 
 `StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD`, which defaults to 10. The application's config discovery finds this section, and `register`, `boot` and the route handler receive its configured value.
 
-The hook counts the active products below the threshold. `visible(ProductPolicy::create)` limits both the notice and its props to admins. The renderer requests the computed count through `renderHookProps` once the hook comes into view; [Compute the props for each user](render-hooks.md#compute-the-props-for-each-user) explains that request.
+The hook counts the active products below the threshold. `visible_for(ProductPolicy::create)` limits both the notice and its props to the users whose policy allows that ability, Shop's admins. The renderer requests the computed count through `renderHookProps` once the hook comes into view; [Compute the props for each user](render-hooks.md#compute-the-props-for-each-user) explains that request.
 
 The download route runs behind the panel's authentication, and the handler then authorizes `ProductPolicy::create`. Staff receive `403`; admins receive the active products ordered by stock. The CSV helper quotes fields that contain commas, quotes or line breaks.
 
 `boot` rejects a threshold of zero or less once the panel's checks pass, and its error stops the application from starting.
+
+## Describe the notice's props
+
+The props that the Rust struct serializes are described for the browser by `resources/js/halogen/stock-alerts-notice.schema.json`, which the generator wrote with no properties. Give it one property per field, under the names that serde writes:
+
+```json {title="resources/js/halogen/stock-alerts-notice.schema.json"}
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockAlertsNoticeProps",
+    "description": "What `StockAlertsNotice` receives as `props`.",
+    "type": "object",
+    "properties": {
+        "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many active products run low."
+        },
+        "threshold": {
+            "type": "integer",
+            "description": "The number of units that they have fewer of."
+        },
+        "url": {
+            "type": "string",
+            "description": "Where their list downloads, as a CSV file."
+        }
+    },
+    "required": ["count", "threshold", "url"],
+    "additionalProperties": false
+}
+```
+
+Generate its TypeScript with json-schema-to-typescript's `json2ts`, which writes `stock-alerts-notice.schema.d.ts` beside it:
+
+```shell
+npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
+```
+
+Run it again whenever the props change, so the element's types follow the struct.
 
 ## Write the notice
 
 The element receives `count`, `threshold` and `url` as hook props, and leaves its content empty when no product runs low:
 
 ```js {title="src/admin/plugins/stock_alerts/dist/stock-alerts-notice.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.gen').StockAlertsNoticeProps>} Notice */
+/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.schema').StockAlertsNoticeProps>} Notice */
 class StockAlertsNotice extends HTMLElement {
     /** @type {Notice['props'] | undefined} */
     #props;
@@ -296,7 +324,7 @@ class StockAlertsNotice extends HTMLElement {
 customElements.define('stock-alerts-notice', StockAlertsNotice);
 ```
 
-Register the element under the same name as `StockAlertsNotice::COMPONENT`:
+The JSDoc type imports `StockAlertsNoticeProps` from the generated `stock-alerts-notice.schema.d.ts`. Register the element under the same name as `StockAlertsNotice::COMPONENT`:
 
 ```js {title="src/admin/plugins/stock_alerts/dist/stock-alerts.js"}
 import { registerHalogenElement } from '@halogenhq/core/registry';
@@ -304,7 +332,7 @@ import { registerHalogenElement } from '@halogenhq/core/registry';
 registerHalogenElement('StockAlertsNotice', 'stock-alerts-notice', () => import('./stock-alerts-notice.js'));
 ```
 
-Run `cargo test` to export `StockAlertsNoticeProps` for the JSDoc type. The embedded module is served from `/vendor/stock-alerts/`, and relative imports keep its files together.
+The embedded module is served from `/vendor/stock-alerts/`, and relative imports keep its files together.
 
 ## Style the notice
 
@@ -429,7 +457,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 registerHalogenComponent('StockAlertsNotice', () => import('./stock-alerts-notice'));
 ```
 
-Commit `dist`, which the crate embeds at compile time. A plugin that supports several renderers can ship a module for each, and the panel loads the modules for its renderer along with every custom-element module. [Publish a plugin](publish-a-plugin.md) covers distributing the crate.
+The components type their props from the same generated `.schema.d.ts` files as the element does. Commit `dist`, which the crate embeds at compile time. A plugin that supports several renderers can ship a module for each, and the panel loads the modules for its renderer along with every custom-element module. [Publish a plugin](publish-a-plugin.md) covers distributing the crate.
 
 ## Troubleshooting
 

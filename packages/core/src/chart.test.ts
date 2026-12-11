@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { comparisonChange, formatBucket, isChartEmpty, isPartialBucket } from './chart';
-import type { Chart } from './schema.gen';
+import type { Chart } from './contract.gen';
 
 const chart = (overrides: Partial<Chart>): Chart => ({ type: 'bar', labels: [], datasets: [], ...overrides });
 

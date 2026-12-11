@@ -20,6 +20,6 @@ impl Widget for PendingComments {
         Ok(TableWidget::new()
             .filter(TAB, "pending")
             .default_sort(Comment::created_at, SortDirection::Desc)
-            .with_actions())
+            .record_actions())
     }
 }

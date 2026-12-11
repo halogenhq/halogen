@@ -85,7 +85,7 @@ Binding a list stops boot with "the `newsletters` radio chooses one value, but i
 | [`boolean`](#boolean) | | Offers **Yes** and **No** on a `bool` column |
 | [`default`](#default), [`default_with`](#default_with) | a value, or `Fn(&User) -> value` | The option a create form starts with |
 | [`descriptions`](#descriptions) | `(value, text)` pairs | A line of text under an option's label |
-| [`disable_option_when`](#disable_option_when) | `Fn(&str) -> bool` | Shows some options without letting anyone choose them |
+| [`disabled_options_with`](#disabled_options_with) | `Fn(&str) -> bool` | Shows some options without letting anyone choose them |
 | [`inline`](#inline) | | Sets the options in a row |
 | [`columns`](#columns) | a number, or `Responsive` | Lays the options out in columns |
 | [`grid_direction`](#grid_direction) | `GridDirection` | Fills the columns across or down |
@@ -210,9 +210,9 @@ Radio::new(Order::shipping_method)
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.descriptions)
 
-### `disable_option_when`
+### `disabled_options_with`
 
-`Radio::disable_option_when` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
+`Radio::disabled_options_with` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
 
 ```rust,standalone_crate {preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."}
 # use app::*;
@@ -223,13 +223,13 @@ Radio::new(Order::shipping_method)
 // The counter is closed while the shop moves, so no order is collected.
 Radio::new(Order::shipping_method)
     .enum_options()
-    .disable_option_when(|method: &str| method == "pickup")
+    .disabled_options_with(|method: &str| method == "pickup")
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.disable_option_when)
+[`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.disabled_options_with)
 
 ## Layout
 

@@ -8,7 +8,7 @@ const TIMEZONE: &str = "halogen.timezone";
 pub(crate) const UTC: &str = "UTC";
 
 /// The time zone of the current panel request, which [`Panel::timezone`](crate::Panel::timezone) or
-/// [`Panel::timezone_using`](crate::Panel::timezone_using) chose: the zone that the panel shows and
+/// [`Panel::timezone_with`](crate::Panel::timezone_with) chose: the zone that the panel shows and
 /// reads dates in. A job that the request dispatches, such as a queued export, inherits it. Outside a
 /// panel's request, as in a console command, it is UTC.
 ///

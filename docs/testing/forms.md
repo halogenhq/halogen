@@ -59,7 +59,7 @@ Use the state assertion that matches what you need to prove:
 
 The state assertions evaluate operation rules and conditions over the form's initial values. Edit and View pages use the record; create pages use defaults. A list uses the create operation unless a simple resource's edit modal is open. The assertions treat hidden, disabled and read-only fields as absent when evaluating other fields' conditions. For hidden fields configured to retain submitted values, also test the resulting submission.
 
-A field excluded by [`visible_to`](../forms/field-authorization.md) is absent, so assert that it does not exist. It cannot pass a hidden-field assertion, which requires the field to be present. Test every role whose field access differs.
+A field excluded by [`visible_for`](../forms/field-authorization.md) is absent, so assert that it does not exist. It cannot pass a hidden-field assertion, which requires the field to be present. Test every role whose field access differs.
 
 ## Change a live field
 

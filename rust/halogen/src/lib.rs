@@ -3,7 +3,7 @@
 //! Read the versioned guide at halogenhq.dev, starting with
 //! [Installation](https://halogenhq.dev/docs/getting-started/installation).
 
-#![warn(missing_docs)]
+#![warn(missing_docs, missing_debug_implementations)]
 
 pub mod action;
 pub mod activity_log;
@@ -16,7 +16,6 @@ pub mod cluster;
 pub mod collaboration;
 mod console;
 pub mod csp;
-#[cfg(feature = "custom-components")]
 pub mod custom;
 mod custom_elements;
 mod dashboard;
@@ -31,6 +30,7 @@ pub mod global_search;
 mod http;
 pub mod i18n;
 pub mod import;
+#[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
 mod model_column;
@@ -91,20 +91,17 @@ pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::RenderHook;
-#[cfg(feature = "custom-components")]
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility,
-    Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions,
-    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, SaveUsing, SaveWrite, SoftDeletes,
+    CreateWrite, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility, ReplacedCreate, ReplacedDelete,
+    ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAuthorization,
+    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 pub use tenancy::{BillingProvider, HasTenants, Tenant};
-#[cfg(feature = "custom-components")]
-pub use ts_rs::{self, TS};
 
 /// The JSON types in the signatures of a [`Resource`]'s capabilities, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.

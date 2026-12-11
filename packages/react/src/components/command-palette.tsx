@@ -205,7 +205,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 <Title>{t('pages.dashboard.title')}</Title>
                             </CommandItem>
                         )}
-                        {panel.navigation.flatMap((group) =>
+                        {(panel.navigation ?? []).flatMap((group) =>
                             group.items.map((item) => (
                                 <CommandItem
                                     key={item.url}

@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, is_false};
 use crate::{Color, Icon};
 
 /// A column whose cell is an on/off switch that writes the record's boolean column, through the
 /// column-update endpoint, as it is flipped.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleColumn {
     /// The props every column has.

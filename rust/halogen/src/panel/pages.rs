@@ -11,7 +11,6 @@ use serde::Serialize;
 use super::{HomeUrl, Panel, Profile};
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
-#[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::page::{Page, PageOptions, Registered};
@@ -168,7 +167,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
     /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
     /// such as `login` or `verify-email`.
-    #[cfg(feature = "custom-components")]
     pub fn custom_page<P: CustomPage<User = U>>(self) -> Self {
         self.custom_page_with::<P>(|page| page)
     }
@@ -184,7 +182,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///     .id::<Write>()
     ///     .custom_page_with::<CalendarPage>(|page| page.navigation_label("Meetups").navigation_sort(1))
     /// ```
-    #[cfg(feature = "custom-components")]
     pub fn custom_page_with<P: CustomPage<User = U>>(
         mut self,
         configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,
@@ -224,7 +221,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Sends the user who opens the panel's own path to `url`, such as another site's address, and
     /// makes the panel's logo lead there, as Filament's `homeUrl`, for a panel without a home
     /// dashboard: the sidebar has no Dashboard item then. A page of the panel's own is a typed URL,
-    /// which [`home_url_using`](Self::home_url_using) takes. The panel fails to boot when a dashboard
+    /// which [`home_url_with`](Self::home_url_with) takes. The panel fails to boot when a dashboard
     /// is its home page.
     pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.home_url = Some(HomeUrl::Url(url.into()));
@@ -240,13 +237,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Panel::new(PortalPolicy::view_portal)
     ///     .id::<Write>()
     ///     .tenant::<Publication>()
-    ///     .home_url_using(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
+    ///     .home_url_with(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
     /// ```
-    pub fn home_url_using<F>(mut self, url: F) -> Self
+    pub fn home_url_with<F>(mut self, url: F) -> Self
     where
         F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
     {
-        self.home_url = Some(HomeUrl::Using(Arc::new(url)));
+        self.home_url = Some(HomeUrl::Callback(Arc::new(url)));
         self
     }
 }

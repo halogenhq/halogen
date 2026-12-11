@@ -30,6 +30,12 @@ pub struct Actions<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Actions<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Actions").finish_non_exhaustive()
+    }
+}
+
 impl<M: Send + Sync + 'static> Actions<M> {
     /// An empty row.
     pub fn new() -> Self {

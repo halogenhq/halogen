@@ -85,7 +85,7 @@ These layouts carry no stored value; their fields use ordinary validation and wr
 | [`without_grow`](#without_grow) | ✓ | | ✓ | Keeps an aside's width in a `Flex` row |
 | [`inline_label`](#inline_label) | ✓ | ✓ | ✓ | Sets the labels beside the inputs |
 | [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | ✓ | ✓ | ✓ | Its place in its parent's grid |
-| [`hidden_on`](#hidden_on), [`visible_when`](#visible_when), [`hidden_when`](#hidden_when), [`visible_to`](#visible_to) | ✓ | ✓ | ✓ | Shows and hides it with its components |
+| [`hidden_on`](#hidden_on), [`visible_when`](#visible_when), [`hidden_when`](#hidden_when), [`visible_for`](#visible_for) | ✓ | ✓ | ✓ | Shows and hides it with its components |
 | [`Group::belongs_to`](#groupbelongs_to), [`Fieldset::has_one`](#fieldsethas_one) | | ✓ | ✓ | Edits a related record in place |
 
 ## Building them
@@ -302,7 +302,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 ## Group
 
-`Group` has no visible frame and starts with one child column. Use it for shared conditions, a child grid or sections in a [`Flex`](grid-and-flex.md#flex) aside. Include the field its condition reads:
+`Group` has no visible frame and starts with one child column. Use it for shared expressions, a child grid or sections in a [`Flex`](grid-and-flex.md#flex) aside. Include the field its expression reads:
 
 ```rust,standalone_crate {preview="A Shipped status select above a required Shipped at picker."}
 # use app::*;
@@ -397,21 +397,21 @@ Layout visibility restrictions apply to their children too. A layout with no vis
 
 ### `visible_when`
 
-`visible_when` displays the children when a [form-value condition](conditions.md) is true.
+`visible_when` displays the children when an [expression](conditions.md) is true.
 
 [`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_when)
 
 ### `hidden_when`
 
-`hidden_when` hides the children when its form-value condition is true.
+`hidden_when` hides the children when its expression is true.
 
 [`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.hidden_when)
 
-### `visible_to`
+### `visible_for`
 
-`visible_to` excludes the layout and field values for users denied by its ability. Submissions from those users cannot validate or write the excluded fields. [Control who sees and changes a field](field-authorization.md) explains field access.
+`visible_for` excludes the layout and field values for users denied by its ability. Submissions from those users cannot validate or write the excluded fields. [Control who sees and changes a field](field-authorization.md) explains field access.
 
-[`visible_to` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_to)
+[`visible_for` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for)
 
 ## Save a section alone
 

@@ -90,6 +90,12 @@ pub struct PasskeyAuthentication<U> {
     user: PhantomData<fn() -> U>,
 }
 
+impl<U> std::fmt::Debug for PasskeyAuthentication<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PasskeyAuthentication").finish_non_exhaustive()
+    }
+}
+
 impl<U: HasPasskeys> Default for PasskeyAuthentication<U> {
     fn default() -> Self {
         Self::new()

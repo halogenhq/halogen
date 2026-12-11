@@ -73,7 +73,7 @@ Defaults apply when the URL sets none of the table's filters. Explicitly removin
 
 ## Filters follow authorization
 
-Withholding a model column through `visible_when` or `hidden` removes filters on that attribute unless another visible declaration exposes it. Query builders remove constraints on withheld columns. Relationship choices come from the related resource's authorized scope.
+Withholding a model column through `visible_for` or `hidden` removes filters on that attribute unless another visible declaration exposes it. Query builders remove constraints on withheld columns. Relationship choices come from the related resource's authorized scope.
 
 ## Why it works this way
 

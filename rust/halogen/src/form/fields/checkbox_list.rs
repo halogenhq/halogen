@@ -45,6 +45,18 @@ pub struct CheckboxList<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for CheckboxList<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CheckboxList")
+            .field("bulk_toggleable", &self.bulk_toggleable)
+            .field("searchable", &self.searchable)
+            .field("min_items", &self.min_items)
+            .field("max_items", &self.max_items)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue> CheckboxList<M, V> {
     /// A list of checkboxes that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
@@ -217,14 +229,14 @@ impl<M, V> CheckboxList<M, V> {
     }
 
     /// Shows the options whose value `disabled` holds for, given as text, but lets no one check them,
-    /// which the server refuses too, as in `disable_option_when(|value| value == "students")`.
+    /// which the server refuses too, as in `disabled_options_with(|value| value == "students")`.
     ///
     /// # Panics
     ///
     /// When the list is a relationship's, whose options load as the user asks for them, so that the
     /// panel fails to boot.
     #[track_caller]
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         let name = self.field.name();
         assert!(
             self.field.relationship().is_none(),
@@ -254,7 +266,7 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// The values that `disable_option_when` disables.
+    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self
@@ -428,7 +440,7 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let list = || tags().disable_option_when(|value| value == "php");
+        let list = || tags().disabled_options_with(|value| value == "php");
         assert_eq!(schema(list())["disabledOptions"], json!(["php"]));
         assert!(errors(list(), json!(["rust", "go"])).is_empty());
         assert_eq!(

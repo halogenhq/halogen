@@ -24,6 +24,8 @@ laravel-rust.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+# The feature tests validate every page, flash and JSON response against Halogen's contract.
+halogen = { path = "../../halogen", features = ["contract-checks"] }
 serde_json.workspace = true
 
 # `build.rs` reads the docs' pages and the samples of those with a preview (`tests/docs_previews.rs`).

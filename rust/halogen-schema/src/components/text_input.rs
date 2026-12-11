@@ -1,16 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::Icon;
 
 /// A single-line input of text or a number. A number input's value is a JSON number, or `null` for
 /// an empty input.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextInput {
     /// The props every field has.
@@ -60,16 +56,13 @@ pub struct TextInput {
     pub input_mode: Option<InputMode>,
     /// The smallest number a number input takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "number"))]
     pub min_value: Option<Number>,
     /// The largest number a number input takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "number"))]
     pub max_value: Option<Number>,
     /// The interval a number input's arrows step by. Without it, an integer steps by 1 and a decimal
     /// takes any value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "number"))]
     pub step: Option<Number>,
     /// Text shown before the input, such as a URL's start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,7 +82,6 @@ builtin!(TextInput);
 
 /// A text input's `type`, when it isn't `text`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum TextInputType {
     /// An email address, which the browser checks and offers a keyboard for.
@@ -103,7 +95,6 @@ pub enum TextInputType {
 /// The mask that a text input shows its value through. The value that the form holds and sends is
 /// the unmasked one, which the server validates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Mask {
     /// A fixed shape: `9` takes a digit, `a` a letter and `*` either, and any other character is
@@ -127,7 +118,6 @@ pub enum Mask {
 /// A token of the HTML `autocomplete` attribute, which tells the browser what it may fill an input
 /// with (WHATWG HTML, Autofill).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 #[allow(missing_docs)]
 pub enum Autocomplete {
@@ -175,7 +165,6 @@ pub enum Autocomplete {
 
 /// How a phone's keyboard capitalizes what is typed, the HTML `autocapitalize` attribute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Autocapitalize {
     /// Nothing is capitalized, as for a code or a handle.
@@ -190,7 +179,6 @@ pub enum Autocapitalize {
 
 /// A text input's `inputMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum InputMode {
     /// Digits and a decimal separator.

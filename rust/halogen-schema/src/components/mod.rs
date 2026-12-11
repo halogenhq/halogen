@@ -5,9 +5,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 #[cfg(doc)]
 use crate::Form;
 use crate::{Column, Component};
@@ -195,7 +192,6 @@ pub(crate) use field::field;
 /// A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
 /// [`Form`] carries, and the renderer tells built-ins apart by their `component`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "component")]
 pub enum BuiltinComponent {
     /// A [`TextInput`].
@@ -313,7 +309,6 @@ impl From<BuiltinComponent> for Component {
 /// A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
 /// carries, and the renderer tells built-ins apart by their `component`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "component")]
 #[expect(
     clippy::large_enum_variant,

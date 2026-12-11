@@ -220,7 +220,7 @@ pub trait Page: PanelPage {
     }
 
     /// The page's absolute URL, which follows the panel's path, for a link such as a sidebar item's
-    /// [`url_using`](crate::NavigationItem::url_using) or a notification's.
+    /// [`url_with`](crate::NavigationItem::url_with) or a notification's.
     ///
     /// # Errors
     ///
@@ -285,6 +285,12 @@ pub trait PanelPage: Send + Sync + 'static {
 /// `table[page]=2`, and its visits reload it alone.
 pub struct PageTable<U> {
     content: TableContent<U>,
+}
+
+impl<U> std::fmt::Debug for PageTable<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageTable").finish_non_exhaustive()
+    }
 }
 
 enum TableContent<U> {
@@ -518,6 +524,16 @@ pub struct PageOptions<U> {
     badge: Option<BoxBadge<U>>,
 }
 
+impl<U> std::fmt::Debug for PageOptions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PageOptions")
+            .field("slug", &self.slug)
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U> PageOptions<U> {
     pub(crate) fn new() -> Self {
         Self {
@@ -563,9 +579,9 @@ impl<U> PageOptions<U> {
     /// The badge of its sidebar item in this panel, for each user, in place of the page's own:
     ///
     /// ```ignore
-    /// page.navigation_badge(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
+    /// page.navigation_badge_with(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
     /// ```
-    pub fn navigation_badge<F>(mut self, badge: F) -> Self
+    pub fn navigation_badge_with<F>(mut self, badge: F) -> Self
     where
         F: for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync + 'static,
     {
@@ -1218,9 +1234,21 @@ pub struct SubNavigation<R: ModelResource> {
     resource: PhantomData<fn() -> R>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for SubNavigation<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SubNavigation").finish_non_exhaustive()
+    }
+}
+
 /// A page of a record's [`SubNavigation`], with its type erased.
 pub struct SubNavigationPage<U> {
     kind: SubPage<U>,
+}
+
+impl<U> std::fmt::Debug for SubNavigationPage<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SubNavigationPage").finish_non_exhaustive()
+    }
 }
 
 pub(crate) enum SubPage<U> {

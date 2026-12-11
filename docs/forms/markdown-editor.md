@@ -83,7 +83,7 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | Method | Takes | Does |
 |---|---|---|
 | [`toolbar_buttons`](#toolbar_buttons) | groups of `MarkdownEditorTool` | Sets the toolbar's buttons |
-| [`disable_toolbar_buttons`](#disable_toolbar_buttons) | `&[MarkdownEditorTool]` | Takes buttons off the toolbar |
+| [`without_toolbar_buttons`](#without_toolbar_buttons) | `&[MarkdownEditorTool]` | Takes buttons off the toolbar |
 | [`min_height`](#min_height), [`max_height`](#max_height) | a CSS length | Sizes the editor |
 | [`file_attachments_disk`](#file_attachments_disk) | a disk's name | Where attached images go, `public` unless set |
 | [`file_attachments_directory`](#file_attachments_directory) | `&str` | The directory on that disk |
@@ -115,9 +115,9 @@ Supply groups of `MarkdownEditorTool` values as the opening sample does. Each to
 
 [`toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.toolbar_buttons)
 
-### `disable_toolbar_buttons`
+### `without_toolbar_buttons`
 
-`MarkdownEditor::disable_toolbar_buttons` removes tools from either the default toolbar or the groups you supply:
+`MarkdownEditor::without_toolbar_buttons` removes tools from either the default toolbar or the groups you supply:
 
 ```rust,standalone_crate {preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."}
 # use app::*;
@@ -125,12 +125,12 @@ Supply groups of `MarkdownEditorTool` values as the opening sample does. Each to
 # use crate::models::Order;
 # fn form(form: Form<Order>) -> Form<Order> { form.components((
 MarkdownEditor::new(Order::notes)
-    .disable_toolbar_buttons(&[MarkdownEditorTool::Table, MarkdownEditorTool::CodeBlock])
+    .without_toolbar_buttons(&[MarkdownEditorTool::Table, MarkdownEditorTool::CodeBlock])
 # ,)) }
 # fn main() {}
 ```
 
-[`disable_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.disable_toolbar_buttons)
+[`without_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.without_toolbar_buttons)
 
 ## Size
 

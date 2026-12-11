@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_defaults_of_default_with_are_redacted() {
+    fn only_the_defaults_of_default_using_are_redacted() {
         let mut form = json!({
             "components": [
                 { "name": "user_id", "default": "60" },

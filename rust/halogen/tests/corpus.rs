@@ -732,7 +732,7 @@ fn select() -> Vec<Value> {
                     ("Engineering", [("rust", "Rust"), ("web", "Web")]),
                     ("Community", [("events", "Events"), ("jobs", "Jobs")]),
                 ])
-                .disable_option_when(|category| category == "jobs"),)),
+                .disabled_options_with(|category| category == "jobs"),)),
             json!({}),
             vec![role("combobox", "Category")],
         ),
@@ -764,7 +764,7 @@ fn select() -> Vec<Value> {
             Form::<Post>::new().components((
                 Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
                 Select::new(Post::category)
-                    .options_from(Post::status, |_status: String| async { Ok([("rust", "Rust")]) }),
+                    .options_with(Post::status, |_status: String| async { Ok([("rust", "Rust")]) }),
             )),
             json!({}),
             vec![role("combobox", "Status"), role("combobox", "Category")],
@@ -783,7 +783,7 @@ fn toggle() -> Vec<Value> {
                 .off_icon(Icon::EyeOff)
                 .on_color(Color::Success)
                 .off_color(Color::Danger),
-            Toggle::new(Post::sponsored).inline(false),
+            Toggle::new(Post::sponsored).without_inline(),
         )),
         json!({}),
         vec![role("switch", "Published"), role("switch", "Sponsored")],
@@ -895,7 +895,7 @@ fn select_parents() -> Vec<Value> {
         Form::<Post>::new().components((
             Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
             TextInput::new(Post::reading_time),
-            Select::new(Post::category).options_from((Post::status, Post::reading_time), |_: (String, i32)| async {
+            Select::new(Post::category).options_with((Post::status, Post::reading_time), |_: (String, i32)| async {
                 Ok([("rust", "Rust")])
             }),
         )),
@@ -1084,7 +1084,7 @@ fn text_details() -> Vec<Value> {
             Operation::Create,
             Form::<Post>::new().components((
                 Toggle::new(Post::sponsored).accepted(),
-                Textarea::new(Post::excerpt).cols(40).disable_grammarly(),
+                Textarea::new(Post::excerpt).cols(40).without_grammarly(),
             )),
             json!({}),
             vec![role("switch", "Sponsored"), role("textbox", "Excerpt")],
@@ -1123,7 +1123,7 @@ fn choice_details() -> Vec<Value> {
             Form::<Post>::new().components((CheckboxList::new(Post::channels)
                 .options([("web", "Website"), ("newsletter", "Newsletter"), ("print", "Print")])
                 .descriptions([("print", "The quarterly issue.")])
-                .disable_option_when(|value| value == "print")
+                .disabled_options_with(|value| value == "print")
                 .searchable()
                 .columns(2)
                 .grid_direction(GridDirection::Column)
@@ -1141,7 +1141,7 @@ fn choice_details() -> Vec<Value> {
             Form::<Post>::new().components((
                 Radio::new(Post::status)
                     .options([("draft", "Draft"), ("published", "Published"), ("sent", "Sent")])
-                    .disable_option_when(|value| value == "sent")
+                    .disabled_options_with(|value| value == "sent")
                     .columns(3),
                 ToggleButtons::new(Post::channels)
                     .options([("web", "Website"), ("newsletter", "Newsletter")])
@@ -1202,7 +1202,7 @@ fn date_time_picker_calendar() -> Vec<Value> {
                     .first_day_of_week(Weekday::Monday)
                     .disabled_dates([civil::date(2026, 12, 25)])
                     .default_focused_date(civil::date(2026, 12, 1))
-                    .close_on_date_selection(false),
+                    .without_closing_on_date_selection(),
                 DateTimePicker::new(Post::created_at).native().disabled(),
             )),
             json!({ "published_at": "2026-11-02T09:30:00Z", "embargo_on": null, "created_at": "2026-10-30T12:00:00Z" }),
@@ -1364,7 +1364,7 @@ fn rich_editor() -> Vec<Value> {
                     &[RichEditorTool::Bold, RichEditorTool::Italic],
                     &[RichEditorTool::BulletList],
                 ])
-                .disable_toolbar_buttons(&[RichEditorTool::Italic]),)),
+                .without_toolbar_buttons(&[RichEditorTool::Italic]),)),
             json!({}),
             vec![
                 role("textbox", "Excerpt"),
@@ -1477,7 +1477,7 @@ fn markdown_editor() -> Vec<Value> {
             Form::<Comment>::new().components((MarkdownEditor::new(Comment::body)
                 .default("Thanks!")
                 .toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::Link]])
-                .disable_toolbar_buttons(&[MarkdownEditorTool::Link]),)),
+                .without_toolbar_buttons(&[MarkdownEditorTool::Link]),)),
             json!({}),
             vec![
                 role("textbox", "Body"),
@@ -1837,7 +1837,7 @@ fn field_presentation() -> Vec<Value> {
                 TextInput::new(Post::slug)
                     .required()
                     .without_required_mark()
-                    .after_label(Slot::text("Public").with_icon(Icon::Globe).color(Color::Info)),
+                    .after_label(Slot::text("Public").prefix_icon(Icon::Globe).color(Color::Info)),
                 TextInput::new(Post::excerpt)
                     .max_length(160)
                     .below_content(Slot::character_count()),
@@ -2282,7 +2282,7 @@ fn text_entry() -> Vec<Value> {
                 Infolist::<Post>::new().columns(2).components((
                     TextEntry::new(Post::title)
                         .copyable()
-                        .url(|_| Some("/blog/rust-in-production".to_owned()))
+                        .url_with(|_| Some("/blog/rust-in-production".to_owned()))
                         .open_url_in_new_tab(),
                     TextEntry::new(Post::status)
                         .badge()
@@ -2364,7 +2364,7 @@ fn text_entry() -> Vec<Value> {
             Infolist::with_relations([EntryRelation::column(author, Staff::name, "author__name", no_author)])
                 .components((
                     TextEntry::relationship(author, Staff::name).label("Author"),
-                    TextEntry::state("words", |_: &Post| 1200).label("Words").numeric(0),
+                    TextEntry::computed("words", |_: &Post| 1200).label("Words").numeric(0),
                 )),
             json!({ "author__name": "Ada Lovelace", "words": 1200 }),
             vec![text("Author"), text("Ada Lovelace"), text("Words")],
@@ -2581,7 +2581,7 @@ fn infolist_layouts() -> Vec<Value> {
             Section::new("Details").schema((TextEntry::new(Post::title),)),
             Section::new("Activity")
                 .lazy()
-                .schema((TextEntry::state("comments", |_: &Post| 3).label("Comments"),)),
+                .schema((TextEntry::computed("comments", |_: &Post| 3).label("Comments"),)),
             halogen::form::Fieldset::new("Money").schema((TextEntry::new(Post::fee).money("USD"),)),
             Grid::new()
                 .columns(2)
@@ -3021,7 +3021,7 @@ fn filter_forms() -> Vec<Value> {
     let status = || {
         SelectFilter::new(Post::status)
             .options([("draft", "Draft"), ("published", "Published")])
-            .always_on()
+            .always_visible()
     };
     vec![
         list(
@@ -3031,7 +3031,7 @@ fn filter_forms() -> Vec<Value> {
                 .filters((
                     status(),
                     TernaryFilter::new(Post::featured),
-                    QueryBuilder::new().label("Segment").always_on().constraints((
+                    QueryBuilder::new().label("Segment").always_visible().constraints((
                         TextConstraint::new(Post::title),
                         SelectConstraint::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
                     )),
@@ -3219,7 +3219,7 @@ fn record_actions() -> Vec<Value> {
                 table(
                     Actions::new().add::<Feature>().add::<Pin>().add::<Archive>().add_url(
                         UrlAction::new("View on the blog")
-                            .url(|_: &Post| Some("https://forge.example/rust".to_owned()))
+                            .url_with(|_: &Post| Some("https://forge.example/rust".to_owned()))
                             .open_url_in_new_tab(),
                     ),
                 ),
@@ -3263,7 +3263,7 @@ fn record_actions() -> Vec<Value> {
                         ActionGroup::new()
                             .add::<Unpublish>()
                             .add::<Duplicate>()
-                            .add_url(UrlAction::new("Preview").url(|_: &Post| Some("/preview/1".to_owned()))),
+                            .add_url(UrlAction::new("Preview").url_with(|_: &Post| Some("/preview/1".to_owned()))),
                     ),
                 ),
                 first(),
@@ -3543,7 +3543,7 @@ fn editable_columns() -> Vec<Value> {
             CheckboxColumn::new(Post::published).without_optimistic(),
             SelectColumn::new(Post::status)
                 .options([("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
-                .disable_option_when(|value| value == "archived")
+                .disabled_options_with(|value| value == "archived")
                 .placeholder("No status"),
             SelectColumn::new(Post::author_id)
                 .label("Author")
@@ -3972,7 +3972,7 @@ fn select_choices() -> Vec<Value> {
                 Operation::Edit,
                 Form::<Post>::new().components((Select::relationship(Post::author_id, Staff::name)
                     .label("Author")
-                    .option_image(|_: &Staff| Some("/storage/avatars/ada.png".to_owned()))
+                    .option_image_with(|_: &Staff| Some("/storage/avatars/ada.png".to_owned()))
                     .search_debounce(Duration::from_millis(500))
                     .create_option_form()
                     .edit_option_form(),)),

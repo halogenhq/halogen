@@ -1,7 +1,7 @@
 import { formatDate, type CustomWidgetProps } from '@halogenhq/core';
 import { DescriptionList, StatusBadge, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
-import type { NextMeetupData } from '../next-meetup.gen';
+import type { NextMeetupData } from '../next-meetup.schema';
 import { PlaceLink } from './location';
 
 /**

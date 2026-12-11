@@ -36,12 +36,7 @@ use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
 /// What the `ScanToShip` component receives as `props`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/scan-to-ship.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanToShipProps {
     /// The orders shipped in the last 12 hours, the latest first.
@@ -50,12 +45,7 @@ pub struct ScanToShipProps {
     pub ship_url: String,
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/scan-to-ship.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShippedOrder {
     pub number: String,
@@ -117,24 +107,13 @@ impl CustomPage for ScanToShipPage {
 /// The order number that the scanner reads off a packing slip.
 #[laravel::input]
 #[validate(authenticated)]
-#[derive(halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/scan-to-ship.gen.ts"
-)]
 pub struct ScanInput {
     #[validate(required)]
     pub number: String,
 }
 
 /// What the station tells the packer once the order shipped.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/scan-to-ship.gen.ts"
-)]
+#[derive(Serialize)]
 pub struct Shipped {
     pub message: String,
 }
@@ -170,7 +149,7 @@ impl PageHandler<ScanToShipPage> for ShipScanned {
 
 Register it with `.custom_page::<ScanToShipPage>()`. The page appears under Sales at `/admin/scan-to-ship`. Each visit computes `props` for the user. Reading through `OrderResource::scoped_query(user)` applies the orders list's scope to the shipment list.
 
-`ScanToShipPage::url()` builds the page's URL. The `halogen::TS` derives export component types during `cargo test`, so changes to Rust fields reach TypeScript checking.
+`ScanToShipPage::url()` builds the page's URL. `resources/js/halogen/scan-to-ship.schema.json`, which `make:halogen-page` writes, describes the props, the input and the output as JSON Schema, and json2ts generates the component's types from it, so a field changed in Rust and in the schema reaches TypeScript checking.
 
 | Item | Purpose | Default |
 |---|---|---|
@@ -201,7 +180,7 @@ import { EmptyState, Input, Label, Section, toast } from '@halogenhq/react';
 import { HttpResponseError } from '@inertiajs/core';
 import { router, useHttp } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import type { ScanInput, ScanToShipProps, Shipped } from '../scan-to-ship.gen';
+import type { ScanInput, ScanToShipProps, Shipped } from '../scan-to-ship.schema';
 
 /** A field that a barcode scanner types each order number into, and what shipped. */
 export default function ScanToShip({ props }: CustomPageProps<ScanToShipProps>) {
@@ -305,8 +284,7 @@ use laravel::time::ToSpan;
 # use crate::admin::resources::OrderResource;
 # use crate::models::{Order, OrderPolicy, OrderStatus, User};
 #
-# #[derive(Serialize, halogen::TS)]
-# #[ts(crate = "halogen::ts_rs")]
+# #[derive(Serialize)]
 # pub struct ScanToShipProps {
 #     pub shipped: Vec<String>,
 # }

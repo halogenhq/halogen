@@ -81,7 +81,7 @@ The browser sends form state to the server, which returns a patch. The async hoo
 | `set_hidden(column, true)`, `set_required`, `set_disabled` | Hides, requires or disables the field on the page, or undoes that |
 | `operation()` | Returns the page the form is on: `Operation::Create` or `Operation::Edit` |
 
-Patches affect the interface; save validation still uses the declared fields, rules and conditions. `set_options` can narrow choices but cannot make an otherwise invalid choice save. `set_required` changes the mark, while server requirements come from rules. Hidden or disabled controls omit their values from submission.
+Patches affect the interface; save validation still uses the declared fields, rules and expressions. `set_options` can narrow choices but cannot make an otherwise invalid choice save. `set_required` changes the mark, while server requirements come from rules. Hidden or disabled controls omit their values from submission.
 
 For requirements and write exclusions the server must enforce, declare [`visible_when`, `disabled_when` or `required_when`](conditions.md) and have the hook fill their source values.
 
@@ -189,7 +189,7 @@ Hooks read only fields the user can see and change only fields they can edit. [F
 
 The browser preserves edits made while a request runs and discards answers overtaken by another change or a save. Saving first flushes pending debounced changes and waits for their answers. Live changes also wait for an active save.
 
-Use a [condition](conditions.md) when form values alone determine the result; it evaluates without a server request.
+Use an [expression](conditions.md) when form values alone determine the result; it evaluates without a server request.
 
 ## Test a live field
 
@@ -222,11 +222,11 @@ The helper starts in Create. Add `.record(order.number)` for Edit. [Test forms](
 
 ### The hook runs but a field doesn't change
 
-Check `editable_by`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
+Check `editable_for`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
 
 ### `get` returns `None` for a field that has a value
 
-Check whether page restrictions or `visible_to` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
+Check whether page restrictions or `visible_for` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
 
 ## See also
 

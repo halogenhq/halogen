@@ -15,7 +15,7 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
         definition
             .icon(Icon::Truck)
-            .optimistic(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
+            .optimistic_with(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {

@@ -1,5 +1,5 @@
 import type catalog from '../../../rust/halogen/resources/lang/en.json';
-import type { SharedProps } from './schema.gen';
+import type { SharedProps } from './contract.gen';
 
 type PluralCategory = Exclude<Intl.LDMLPluralRule, 'other'>;
 type CatalogKey = keyof typeof catalog;

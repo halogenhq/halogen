@@ -1,0 +1,46 @@
+{
+    "description": "The fields of `Panel` that a page may leave out, send as `null` or send with a value.",
+    "ref": "shared.schema.json#/$defs/Panel",
+    "document": {
+        "path": "",
+        "brandName": "",
+        "loginField": "",
+        "locale": "",
+        "timezone": "",
+        "formattingLocale": "",
+        "navigation": [],
+        "sidebar": {},
+        "density": "comfortable"
+    },
+    "cases": [
+        {
+            "field": "homeUrl",
+            "state": "absent"
+        },
+        {
+            "field": "homeUrl",
+            "state": "null"
+        },
+        {
+            "field": "homeUrl",
+            "state": "value",
+            "value": "/admin/reports"
+        },
+        {
+            "field": "tenant",
+            "state": "absent"
+        },
+        {
+            "field": "tenant",
+            "state": "null"
+        },
+        {
+            "field": "tenant",
+            "state": "value",
+            "value": {
+                "name": "The Forge",
+                "url": "/admin/forge"
+            }
+        }
+    ]
+}

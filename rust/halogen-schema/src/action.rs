@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use crate::components::is_false;
 use crate::{
     Alignment, Color, Component, ContainerSize, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width,
@@ -13,7 +10,6 @@ use crate::{
 /// ID, which the server derives from the action's type, such as `publish-selected` for
 /// `PublishSelected`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Action {
     /// The action's wire ID.
@@ -156,7 +152,6 @@ pub struct Action {
         skip_serializing_if = "Vec::is_empty",
         with = "crate::components::key_binding::spaced"
     )]
-    #[cfg_attr(test, ts(type = "string"))]
     pub key_bindings: Vec<KeyBinding>,
     /// Whether a run carries the version of the record as the page or the row showed it, which the
     /// server compares with the record's current one before the action runs: a record action's in
@@ -186,7 +181,6 @@ impl Action {
 /// The side of the page that a slide-over enters from: its start, the left in a left-to-right
 /// language, or its end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SlideOverPosition {
     /// The start of the page.
@@ -198,7 +192,6 @@ pub enum SlideOverPosition {
 /// What an action's modal shows of one record, which the page loads as its `actionModal` prop when
 /// the modal opens, under the run's authorization.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ActionModal {
     /// The input that the modal's fields start from, by field, in place of their defaults.
@@ -228,7 +221,6 @@ pub struct ActionModal {
 /// deletes them for good (`ForceDeleteAction`, `ForceDeleteBulkAction`). Any
 /// other action's name is the host's, which the renderer can't know, and which can't be one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum BuiltinActionName {
     /// Opens a record's edit page.
@@ -299,7 +291,6 @@ impl BuiltinActionName {
 /// How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
 /// set it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ActionView {
     /// A button with the label, and the icon before it.
@@ -314,7 +305,6 @@ pub enum ActionView {
 
 /// The size of an action's trigger, as Filament's `Size` sets it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum ActionSize {
     /// Smaller than a table row's controls.
     #[serde(rename = "xs")]
@@ -332,7 +322,6 @@ pub enum ActionSize {
 
 /// Where an icon sits beside its label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum IconPosition {
     /// Before the label.
@@ -344,7 +333,6 @@ pub enum IconPosition {
 /// Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
 /// center or end, as in `bottom-end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum DropdownPlacement {
     /// Above the trigger, centered.
@@ -378,7 +366,6 @@ pub enum DropdownPlacement {
 /// apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
 /// buttons instead of a menu.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ActionGroup {
     /// The actions in the menu, and its sections, in order.
@@ -431,7 +418,6 @@ pub struct ActionGroup {
 
 /// An entry of a list of actions: an action, or a group of them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum ActionItem {
     /// An action of its own.
@@ -467,7 +453,6 @@ impl ActionItem {
 /// What an action is on one record, which the page receives per record beside the schema. A record
 /// that hides an action has no state for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecordActionState {
     /// Whether the record shows the action disabled.
@@ -498,7 +483,6 @@ pub struct RecordActionState {
     /// The record's version as the page or the row shows it, which the run of an action that
     /// requires one sends back as `?version=`: an integer, or text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "number | string"))]
     pub version: Option<Value>,
     /// The values that the record's row shows at once, by column name, as the action runs, until the
     /// server answers: what the action writes, for an optimistic action. A refused run puts the row
@@ -510,7 +494,6 @@ pub struct RecordActionState {
 /// How a bulk action's run went on each selected record, which the page receives in the run's
 /// flash as `bulkOutcome`, each selected route key once, in the order of the selection.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct BulkOutcome {
     /// The outcome of each selected record.
@@ -519,7 +502,6 @@ pub struct BulkOutcome {
 
 /// How a bulk action's run went on one selected record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecordOutcome {
     /// The record's route key, as the selection sent it.
@@ -536,7 +518,6 @@ pub struct RecordOutcome {
 
 /// What a bulk action's run did with one selected record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
     /// The action ran on the record, and its writes stay.

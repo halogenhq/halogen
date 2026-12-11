@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Alignment, ContainerSize, is_false};
 
 /// The key under which a list's row carries the [`Color`](crate::Color) that its table's
@@ -13,7 +10,6 @@ pub const RECORD_COLOR: &str = "$color";
 /// A part of a table's columns layout, which lays each record out as a card of its columns rather
 /// than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ColumnLayout {
     /// The table's column of this name.
@@ -53,7 +49,6 @@ pub enum ColumnLayout {
 
 /// A heading over some of a table's columns, which shows above their own headers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnGroup {
     /// The heading's text.
@@ -70,7 +65,6 @@ pub struct ColumnGroup {
 
 /// Where a cell's content sits within the height of its row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum VerticalAlignment {
     /// At the top of the row.
@@ -83,7 +77,6 @@ pub enum VerticalAlignment {
 
 /// What a click on a table's row does. A table whose rows do nothing is `without_record_url`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RecordClick {
     /// Opens the row's URL: the record's edit page, its View page, or the table's `record_url`.
@@ -99,7 +92,6 @@ pub enum RecordClick {
 /// A host's component in the place of a table's empty state, by the name that its asset module
 /// registers it under, as a render hook's component.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyStateComponent {
     /// The name that the asset module registers the component under.

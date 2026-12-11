@@ -55,7 +55,7 @@ async fn item_badge<U: PanelUser>(
 }
 
 /// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
-/// the panel's own, or those of the items that [`navigation_using`](Panel::navigation_using) builds.
+/// the panel's own, or those of the items that [`navigation_with`](Panel::navigation_with) builds.
 pub(crate) async fn badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -64,7 +64,7 @@ pub(crate) async fn badges<U: PanelUser>(
     if panel.shell.without_navigation {
         return Ok(badges);
     }
-    if let Some(build) = &panel.navigation_using {
+    if let Some(build) = &panel.navigation_with {
         let builder = build(NavigationBuilder::new(), user);
         for (_, item) in &builder.items {
             badges.extend(item_badge(panel, user, item).await?);
@@ -156,7 +156,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant:
                 None => false,
             }
     };
-    if let Some(build) = &panel.navigation_using {
+    if let Some(build) = &panel.navigation_with {
         return build(NavigationBuilder::new(), user)
             .items
             .iter()

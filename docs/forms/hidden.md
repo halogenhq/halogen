@@ -63,7 +63,7 @@ This form attributes an order to the user creating it. The request cannot choose
 | [`default`](#default) | a value | The value a create writes |
 | [`default_with`](#default_with) | `Fn(&User) -> value` | The value a create page starts with, per user |
 
-[Field options](field-basics.md) such as conditions and rules apply to hidden inputs. Labels and helper text have no visible control to accompany.
+[Field options](field-basics.md) such as expressions and rules apply to hidden inputs. Labels and helper text have no visible control to accompany.
 
 ## Hidden::new
 

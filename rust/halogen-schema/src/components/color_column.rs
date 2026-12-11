@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, is_false};
 
 /// A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
 /// list shows a swatch per color.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ColorColumn {
     /// The props every column has.

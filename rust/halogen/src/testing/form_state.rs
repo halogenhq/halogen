@@ -7,6 +7,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
+use super::contract::{Wire, assert_contract};
 use super::{FormData, IntoInput};
 use crate::ModelColumn;
 use crate::form::FormValue;
@@ -33,6 +34,16 @@ pub struct TestFormState<M> {
     field: Option<&'static str>,
     state: Map<String, Value>,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for TestFormState<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestFormState")
+            .field("key", &self.key)
+            .field("field", &self.field)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> TestFormState<M> {
@@ -100,6 +111,12 @@ pub struct FormStateResponse<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for FormStateResponse<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("FormStateResponse").finish_non_exhaustive()
+    }
+}
+
 impl<M> FormStateResponse<M> {
     pub(super) fn new(response: TestResponse) -> Self {
         Self {
@@ -121,7 +138,9 @@ impl<M> FormStateResponse<M> {
             "expected the form's new state, but the request failed with {status}: {}",
             self.response.text()
         );
-        serde_json::from_value(self.response.json())
+        let json = self.response.json();
+        assert_contract(Wire::FormStatePatch, "the form's new state", &json);
+        serde_json::from_value(json)
             .unwrap_or_else(|error| panic!("expected the form's new state, which doesn't parse: {error}"))
     }
 

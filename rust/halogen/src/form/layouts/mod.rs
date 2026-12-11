@@ -2,9 +2,9 @@
 //! something among them. Neither writes a column itself: a layout's fields are validated and written
 //! as the form's.
 //!
-//! Every layout shows and hides the same way: on its pages and by its conditions, which the
+//! Every layout shows and hides the same way: on its pages and by its expressions, which the
 //! components it holds take on as well, so that a field it hides submits nothing, and to the users
-//! that its `visible_to` allows, so that a page leaves it out for anyone else and the server neither
+//! that its `visible_for` allows, so that a page leaves it out for anyone else and the server neither
 //! validates nor writes its fields.
 
 pub(super) mod ai_access;
@@ -71,7 +71,7 @@ fn hide_children<C: LayoutChild + ?Sized>(components: &mut [Box<C>], layout: &Vi
 
 /// Adds `layout`, the visibility of a layout, to that of a component it holds, given as its
 /// `hidden_on`, `visible_when` and `hidden_when`: the component is hidden on the layout's pages too,
-/// and while the layout's conditions hide it.
+/// and while the layout's expressions hide it.
 pub(crate) fn hide_within(
     hidden_on: &mut Vec<Operation>,
     visible_when: &mut Option<Expr>,
@@ -105,11 +105,11 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
     }
 }
 
-/// Where a layout is shown: its pages and conditions, and the users that its `visible_to` allows.
+/// Where a layout is shown: its pages and expressions, and the users that its `visible_for` allows.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shown {
     pub(crate) visibility: Visibility,
-    visible_to: Option<FieldAbility>,
+    visible_for: Option<FieldAbility>,
 }
 
 impl Shown {
@@ -124,16 +124,16 @@ impl Shown {
         );
     }
 
-    /// Whether `access`, a user's, leaves the layout out, because its `visible_to` denies them.
+    /// Whether `access`, a user's, leaves the layout out, because its `visible_for` denies them.
     fn is_denied(&self, access: &FieldAccess) -> bool {
-        self.visible_to
+        self.visible_for
             .as_ref()
             .is_some_and(|ability| access.is_denied(ability))
     }
 
-    /// The layout's `visible_to`, with the fields that it hides from a user it denies.
+    /// The layout's `visible_for`, with the fields that it hides from a user it denies.
     fn restriction<'a>(&'a self, fields: Vec<&'a Field>) -> Option<Restriction<'a>> {
-        self.visible_to.as_ref().map(|ability| Restriction { ability, fields })
+        self.visible_for.as_ref().map(|ability| Restriction { ability, fields })
     }
 }
 
@@ -153,7 +153,7 @@ trait Layout {
 }
 
 /// Gives a layout `$ty<C>` that implements [`Layout`] the modifiers that show and hide it:
-/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_to` in a
+/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_for` in a
 /// form.
 macro_rules! visibility {
     ($ty:ident, $what:literal) => {
@@ -172,27 +172,27 @@ macro_rules! visibility {
         }
 
         impl<M: 'static> $ty<dyn $crate::form::FormComponent<M>> {
-            #[doc = concat!("Shows the ", $what, " and its components only while `condition` holds over the form's live")]
+            #[doc = concat!("Shows the ", $what, " and its components only while `expression` holds over the form's live")]
             /// values, as a field's [`visible_when`](crate::form::TextInput::visible_when) does. Each
-            /// call adds a condition that must hold.
-            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+            /// call adds an expression that must hold.
+            pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 $crate::form::layouts::Layout::hide(
                     &mut self,
                     &$crate::schema::Visibility {
-                        visible_when: Some(condition.into()),
+                        visible_when: Some(expression.into()),
                         ..$crate::schema::Visibility::default()
                     },
                 );
                 self
             }
 
-            #[doc = concat!("Hides the ", $what, " and its components while `condition` holds. Each call adds a")]
-            /// condition that hides them.
-            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+            #[doc = concat!("Hides the ", $what, " and its components while `expression` holds. Each call adds a")]
+            /// expression that hides them.
+            pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 $crate::form::layouts::Layout::hide(
                     &mut self,
                     &$crate::schema::Visibility {
-                        hidden_when: Some(condition.into()),
+                        hidden_when: Some(expression.into()),
                         ..$crate::schema::Visibility::default()
                     },
                 );
@@ -201,14 +201,14 @@ macro_rules! visibility {
 
             #[doc = concat!("Shows the ", $what, " only to the users that `ability` allows, a `#[policy]` method")]
             /// without a record such as `UserPolicy::manage_api_tokens`, as a field's
-            /// [`visible_to`](crate::form::TextInput::visible_to) does. For any other user, the
+            /// [`visible_for`](crate::form::TextInput::visible_for) does. For any other user, the
             /// pages leave it out with its components, and the server neither validates nor writes
             /// its fields.
-            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
             where
                 U: Send + Sync + 'static,
             {
-                $crate::form::layouts::Layout::shown(&mut self).visible_to =
+                $crate::form::layouts::Layout::shown(&mut self).visible_for =
                     Some($crate::form::field::FieldAbility::new(ability));
                 self
             }
@@ -275,21 +275,21 @@ macro_rules! content {
                 self
             }
 
-            #[doc = concat!("Shows the ", $what, " only while `condition` holds over the form's live values, as a")]
+            #[doc = concat!("Shows the ", $what, " only while `expression` holds over the form's live values, as a")]
             /// field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
-            /// condition that must hold.
-            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+            /// expression that must hold.
+            pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 self.add_visibility(&$crate::schema::Visibility {
-                    visible_when: Some(condition.into()),
+                    visible_when: Some(expression.into()),
                     ..$crate::schema::Visibility::default()
                 });
                 self
             }
 
-            #[doc = concat!("Hides the ", $what, " while `condition` holds. Each call adds a condition that hides it.")]
-            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+            #[doc = concat!("Hides the ", $what, " while `expression` holds. Each call adds an expression that hides it.")]
+            pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 self.add_visibility(&$crate::schema::Visibility {
-                    hidden_when: Some(condition.into()),
+                    hidden_when: Some(expression.into()),
                     ..$crate::schema::Visibility::default()
                 });
                 self

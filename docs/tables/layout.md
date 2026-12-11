@@ -205,7 +205,7 @@ The browser remembers layouts per user, panel and resource, and clears them on l
 
 `heading` gives the list a title and accessible name, and `description` supplies supporting text. `striped()` shades alternate rows; `column_borders()` draws vertical borders.
 
-`record_color` runs a typed closure for each returned record and tints its row or card. This product list highlights stock below 30 units:
+`record_color_with` runs a typed closure for each returned record and tints its row or card. This product list highlights stock below 30 units:
 
 ```rust,standalone_crate
 # use app::*;
@@ -220,14 +220,14 @@ fn table(table: Table<Product>) -> Table<Product> {
             TextColumn::new(Product::stock),
         ))
         .striped()
-        .record_color(|product: &Product| (product.stock < 30).then_some(Color::Danger))
+        .record_color_with(|product: &Product| (product.stock < 30).then_some(Color::Danger))
 }
 # fn main() {}
 ```
 
 ## Make a table read-only for some users
 
-Give `read_only_when` a record-free policy ability:
+Give `read_only_for` a record-free policy ability:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -260,7 +260,7 @@ impl ProductResource {
     fn table(table: Table<Product>) -> Table<Product> {
         table
             .columns((TextColumn::new(Product::name).searchable(),))
-            .read_only_when(CatalogPolicy::reads_only)
+            .read_only_for(CatalogPolicy::reads_only)
     }
 }
 # fn main() {}

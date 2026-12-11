@@ -57,7 +57,7 @@ A [grouped](grouping.md) table also displays summaries beneath each group's reco
 
 ## Who sees a summary
 
-A summary follows its column's visibility. When [`visible_when`](column-basics.md#visible_when) withholds the column, the server omits its summaries and their queries. The AI client's `list-records` tool and the [HTTP API](../ai-and-apis/http-api.md) return the same authorized figures for the same scopes.
+A summary follows its column's visibility. When [`visible_for`](column-basics.md#visible_for) withholds the column, the server omits its summaries and their queries. The AI client's `list-records` tool and the [HTTP API](../ai-and-apis/http-api.md) return the same authorized figures for the same scopes.
 
 ## See also
 

@@ -7,6 +7,6 @@ use crate::models::Post;
 pub fn open_original() -> UrlAction<Post> {
     UrlAction::new("Open original")
         .icon(Icon::ExternalLink)
-        .url(|post: &Post| post.canonical_url.clone())
+        .url_with(|post: &Post| post.canonical_url.clone())
         .open_url_in_new_tab()
 }

@@ -2,16 +2,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
 use crate::{ActionSize, Color, Icon};
 
 /// A choice among options shown as buttons, each with its own color and icon. On a list column it
 /// chooses several.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleButtons {
     /// The props every field has.

@@ -24,7 +24,7 @@ use crate::table::{Computed, Related, Stored};
 /// TextEntry::new(Post::created_at).since().hidden_on(Operation::Create)
 /// TextEntry::new(Post::status).badge().labels(STATUSES).colors([("published", Color::Success)])
 /// TextEntry::new(Post::cost).money("USD")
-/// TextEntry::state("words", |post: &Post| post.body.as_deref().unwrap_or("").split_whitespace().count())
+/// TextEntry::computed("words", |post: &Post| post.body.as_deref().unwrap_or("").split_whitespace().count())
 /// TextEntry::relationship(Post::user, User::name).label("Author")
 /// TextEntry::relationship(Post::tags, Tag::name).badge().limit_list(3).expandable_limited_list()
 /// TextEntry::new(Post::content).html().column_span_full()
@@ -45,6 +45,12 @@ pub struct TextEntry<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextEntry").finish_non_exhaustive()
+    }
+}
+
 /// How the server renders an entry's text before the page receives it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {
@@ -60,9 +66,9 @@ impl<M, V> TextEntry<M, V> {
 }
 
 impl<M, V> TextEntry<M, V, Computed> {
-    /// Shows what `state` computes from the record, under `name`, which also gives the default label.
+    /// Shows what `computed` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
-    pub fn state(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
+    pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
     where
         V: Serialize,
     {
@@ -590,7 +596,7 @@ mod tests {
                 "columnStart": { "default": 2 },
             })
         );
-        let words = TextEntry::state("word_count", |_: &Post| 3).label("Words");
+        let words = TextEntry::computed("word_count", |_: &Post| 3).label("Words");
         assert_eq!(schema(&words)["label"], json!("Words"));
     }
 
@@ -602,7 +608,7 @@ mod tests {
             .helper_text("As readers see it.")
             .tooltip("The post's title")
             .alignment(Alignment::Center)
-            .url(|_| "https://example.com".to_owned())
+            .url_with(|_| "https://example.com".to_owned())
             .open_url_in_new_tab()
             .visible_on(Operation::View)
             .visible_on(Operation::Edit);
@@ -696,7 +702,8 @@ mod tests {
 
     #[test]
     fn an_entry_links_only_to_a_relative_url_or_an_allowed_scheme() {
-        let link = |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url(move |_| url.to_owned()), &Post);
+        let link =
+            |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url_with(move |_| url.to_owned()), &Post);
         assert_eq!(link("/posts/1").as_deref(), Some("/posts/1"));
         assert_eq!(
             link("mailto:ann@example.com").as_deref(),
@@ -704,7 +711,7 @@ mod tests {
         );
         assert_eq!(link("javascript:alert(1)"), None);
         assert_eq!(link("data:text/html,x"), None);
-        let none = TextEntry::new(Post::TITLE).url(|_| None::<String>);
+        let none = TextEntry::new(Post::TITLE).url_with(|_| None::<String>);
         assert_eq!(Entry::url(&none, &Post), None);
         assert_eq!(Entry::url(&TextEntry::new(Post::TITLE), &Post), None);
     }
@@ -714,10 +721,10 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextEntry::new(Post::CREATED_AT),
             TextInput::new(Post::TITLE),
-            TextEntry::state("greeting", |_: &Post| "Hello").url(|_: &Post| "/hello".to_owned()),
-            TextEntry::state("hidden", |_: &Post| 1)
+            TextEntry::computed("greeting", |_: &Post| "Hello").url_with(|_: &Post| "/hello".to_owned()),
+            TextEntry::computed("hidden", |_: &Post| 1)
                 .hidden_on(Operation::Edit)
-                .url(|_: &Post| "/hidden".to_owned()),
+                .url_with(|_: &Post| "/hidden".to_owned()),
         ));
         assert_eq!(form.writable(Operation::Edit), ["title"]);
         let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {

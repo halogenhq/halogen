@@ -35,6 +35,12 @@ pub struct ExportColumn<M, V = Value> {
     value: PhantomData<fn() -> V>,
 }
 
+impl<M, V> std::fmt::Debug for ExportColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ExportColumn").finish_non_exhaustive()
+    }
+}
+
 /// An export column without the type of its value.
 pub(super) struct Column<M> {
     pub(super) name: &'static str,
@@ -168,9 +174,9 @@ impl<M, V> ExportColumn<M, V> {
         self
     }
 
-    /// Writes what `state` computes from the record, rather than the column's value, as in
-    /// `.state(|post: &Post| post.word_count())`.
-    pub fn state<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S> {
+    /// Writes what `state_with` computes from the record, rather than the column's value, as in
+    /// `.state_with(|post: &Post| post.word_count())`.
+    pub fn state_with<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S> {
         let mut column = self.column;
         // A state that doesn't serialize, such as a map with non-string keys, writes nothing.
         column.state = Some(Arc::new(move |record| {
@@ -179,9 +185,9 @@ impl<M, V> ExportColumn<M, V> {
         ExportColumn::of(column)
     }
 
-    /// Writes each value as `format` gives it, rather than as the table shows it, as in
-    /// `.format(|stage: Stage| stage.to_string())`. A list's items are formatted one by one.
-    pub fn format(mut self, format: impl Fn(V) -> String + Send + Sync + 'static) -> Self
+    /// Writes each value as `format_with` gives it, rather than as the table shows it, as in
+    /// `.format_with(|stage: Stage| stage.to_string())`. A list's items are formatted one by one.
+    pub fn format_with(mut self, format: impl Fn(V) -> String + Send + Sync + 'static) -> Self
     where
         V: DeserializeOwned + 'static,
     {
@@ -271,6 +277,12 @@ crate::form::tuples!(tuple_export_columns);
 /// The columns that an export writes for one user, with what each needs to write its cells.
 pub struct Sheet<M> {
     columns: Vec<SheetColumn<M>>,
+}
+
+impl<M> std::fmt::Debug for Sheet<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Sheet").finish_non_exhaustive()
+    }
 }
 
 struct SheetColumn<M> {
@@ -449,7 +461,7 @@ impl<M: 'static> Sheet<M> {
 }
 
 impl<M> SheetColumn<M> {
-    /// The cell's text of `value`: as `format` gives it, or else as the table shows it, cut to the
+    /// The cell's text of `value`: as `format_with` gives it, or else as the table shows it, cut to the
     /// column's limit, between its prefix and suffix.
     fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
@@ -737,9 +749,9 @@ mod tests {
     fn a_column_writes_its_state_format_affixes_limit_and_separator() {
         let mut columns = (
             ExportColumn::new(Post::TITLE)
-                .state(|_: &Post| "A long headline")
+                .state_with(|_: &Post| "A long headline")
                 .limit(6),
-            ExportColumn::new(Post::VIEWS).format(|views: i32| format!("{} k", views / 1000)),
+            ExportColumn::new(Post::VIEWS).format_with(|views: i32| format!("{} k", views / 1000)),
             ExportColumn::relationship(Post::tags, Tag::NAME)
                 .separator("; ")
                 .prefix("#"),

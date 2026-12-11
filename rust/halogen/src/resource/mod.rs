@@ -67,6 +67,15 @@ pub struct ParentRecord {
     pub breadcrumbs: Vec<schema::Breadcrumb>,
 }
 
+impl std::fmt::Debug for ParentRecord {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ParentRecord")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The prefix of the keys of the request's context under which a nested resource's parent record is
 /// kept, by the nested resource's slug.
 const NESTED_PARENT: &str = "halogen.nested_parent.";
@@ -602,7 +611,7 @@ pub struct FormRecord {
     /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
     pub locked_form: Option<(schema::Form, FieldAccess)>,
     /// The View page's infolist as the user may see it on the record, without the entries that their
-    /// `visible_to` or `visible` hide, and with the states of the entries' suffix actions.
+    /// `visible_for` or `visible` hide, and with the states of the entries' suffix actions.
     pub infolist: Option<schema::Infolist>,
 }
 
@@ -875,7 +884,7 @@ impl TableQuery {
     }
 }
 
-/// A create that one action makes in place of the model's insert, as `CreateAction::using(..)` gives
+/// A create that one action makes in place of the model's insert, as `CreateAction::create_with(..)` gives
 /// it: an `async fn` or an async closure that takes the form's valid values and the user and
 /// returns the saved record, whose future is `Send`.
 #[diagnostic::on_unimplemented(
@@ -897,7 +906,7 @@ where
     type Future = Fut;
 }
 
-/// An update that one action makes in place of the model's, as `EditAction::using(..)` gives it: an
+/// An update that one action makes in place of the model's, as `EditAction::save_with(..)` gives it: an
 /// `async fn` or an async closure that takes the record as it is stored, the form's valid values and
 /// the user, and returns the saved record.
 #[diagnostic::on_unimplemented(
@@ -919,7 +928,7 @@ where
     type Future = Fut;
 }
 
-/// A delete that one action makes in place of the model's, as `DeleteAction::using(..)` gives it:
+/// A delete that one action makes in place of the model's, as `DeleteAction::delete_with(..)` gives it:
 /// an `async fn` or an async closure that takes the record and the user.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` doesn't delete a `{M}` for a `{U}`",
@@ -947,18 +956,18 @@ type DeleteFn<M, U> = dyn for<'a> Fn(M, &'a U) -> BoxFuture<'a, ()> + Send + Syn
 /// (S-AC-27). The generated write path still authorizes, validates, runs `mutate_before_create`,
 /// opens the transaction, then calls it in place of the insert, and runs the after hooks, the write
 /// events and the log as for the insert.
-pub struct CreateUsing<M, U>(Arc<CreateFn<M, U>>);
+pub struct ReplacedCreate<M, U>(Arc<CreateFn<M, U>>);
 
 /// The update of a record of the model `M` by a `U` that replaces the model's for one action, inside
-/// the generated write path, as [`CreateUsing`] replaces an insert.
-pub struct SaveUsing<M, U>(Arc<SaveFn<M, U>>);
+/// the generated write path, as [`ReplacedCreate`] replaces an insert.
+pub struct ReplacedSave<M, U>(Arc<SaveFn<M, U>>);
 
 /// The delete of a record of the model `M` by a `U` that replaces the model's for one action, between
-/// the `before_delete` and `after_delete` hooks and before `RecordDeleted`, as [`CreateUsing`] replaces
+/// the `before_delete` and `after_delete` hooks and before `RecordDeleted`, as [`ReplacedCreate`] replaces
 /// an insert.
-pub struct DeleteUsing<M, U>(Arc<DeleteFn<M, U>>);
+pub struct ReplacedDelete<M, U>(Arc<DeleteFn<M, U>>);
 
-impl<M: Send + 'static, U: Sync + 'static> CreateUsing<M, U> {
+impl<M: Send + 'static, U: Sync + 'static> ReplacedCreate<M, U> {
     /// The create that `write` makes.
     pub fn new<F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
         Self(Arc::new(move |data, user| Box::pin(write(data, user))))
@@ -970,7 +979,7 @@ impl<M: Send + 'static, U: Sync + 'static> CreateUsing<M, U> {
     }
 }
 
-impl<M: Send + 'static, U: Sync + 'static> SaveUsing<M, U> {
+impl<M: Send + 'static, U: Sync + 'static> ReplacedSave<M, U> {
     /// The update that `write` makes.
     pub fn new<F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
         Self(Arc::new(move |record, data, user| Box::pin(write(record, data, user))))
@@ -982,7 +991,7 @@ impl<M: Send + 'static, U: Sync + 'static> SaveUsing<M, U> {
     }
 }
 
-impl<M: Send + 'static, U: Sync + 'static> DeleteUsing<M, U> {
+impl<M: Send + 'static, U: Sync + 'static> ReplacedDelete<M, U> {
     /// The delete that `write` makes.
     pub fn new<F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
         Self(Arc::new(move |record, user| Box::pin(write(record, user))))
@@ -994,7 +1003,7 @@ impl<M: Send + 'static, U: Sync + 'static> DeleteUsing<M, U> {
     }
 }
 
-macro_rules! clone_using {
+macro_rules! clone_replaced {
     ($($using:ident),*) => {
         $(
             impl<M, U> Clone for $using<M, U> {
@@ -1012,7 +1021,7 @@ macro_rules! clone_using {
     };
 }
 
-clone_using!(CreateUsing, SaveUsing, DeleteUsing);
+clone_replaced!(ReplacedCreate, ReplacedSave, ReplacedDelete);
 
 type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send + Sync;
 
@@ -1137,7 +1146,7 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
-            TextEntry::state("notice", |_| "Shown as it is."),
+            TextEntry::computed("notice", |_| "Shown as it is."),
         ));
         let table = Table::<Post>::new().columns((
             TextColumn::new(Post::TITLE).description(Post::BODY),

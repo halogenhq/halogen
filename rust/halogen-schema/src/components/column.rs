@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Alignment, ContainerSize, VerticalAlignment, is_false};
 use crate::{Color, Icon};
 
 /// The props every built-in column has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnBase {
     /// The column the cell shows, which is also the record's key.
@@ -59,7 +55,6 @@ pub struct ColumnBase {
 /// The place a column takes on a record's card, which shows the few values that tell records apart,
 /// so that a phone shows five to seven of them at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum CardRole {
     /// The card's heading, which opens the record.
@@ -76,10 +71,9 @@ pub enum CardRole {
 /// column can be named so.
 pub const CELL_STATES: &str = "$cells";
 
-/// What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+/// What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
 /// it under [`CELL_STATES`], and it wins over the column's own props.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CellState {
     /// The text shown on hover or focus of the cell.
@@ -105,7 +99,6 @@ impl CellState {
 
 /// The color of the cells whose value is `value`, the column's value as the record carries it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ValueColor {
     /// The value, as the record carries it.
     pub value: Value,
@@ -115,7 +108,6 @@ pub struct ValueColor {
 
 /// The text shown for the cells whose value is `value`, the column's value as the record carries it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ValueLabel {
     /// The value, as the record carries it.
     pub value: Value,

@@ -77,7 +77,7 @@ fn main() {
 | [`rows`](#rows) | `u32` | How many lines show |
 | [`autosize`](#autosize) | | Grows the box with its text |
 | [`cols`](#cols) | `u32` | How many characters wide the box is |
-| [`disable_grammarly`](#disable_grammarly) | | Keeps the Grammarly extension away from the text |
+| [`without_grammarly`](#without_grammarly) | | Keeps the Grammarly extension away from the text |
 | [`trim`](#trim), [`without_trim`](#without_trim) | | Turns trimming on or off for this field |
 | [`strip_characters`](#strip_characters) | characters | Removes characters before the rules run |
 | [`derive_from`](#derive_from), [`derive_from_template`](#derive_from_template) | columns and a `Derive` or a template | Fills the box from other fields as the user types |
@@ -134,7 +134,7 @@ Textarea::new(Order::notes).cols(60)
 
 ## Typing
 
-### `disable_grammarly`
+### `without_grammarly`
 
 Adds attributes asking the Grammarly browser extension to leave the input alone, such as for code or templates.
 
@@ -148,11 +148,11 @@ struct EmailTemplate {
     body: String,
 }
 # fn main() { let _ =
-Textarea::new(EmailTemplate::body).rows(12).disable_grammarly()
+Textarea::new(EmailTemplate::body).rows(12).without_grammarly()
 # ; }
 ```
 
-[`disable_grammarly` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.disable_grammarly)
+[`without_grammarly` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.without_grammarly)
 
 ## Cleaning the value
 

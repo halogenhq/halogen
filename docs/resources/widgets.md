@@ -191,14 +191,14 @@ fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
     widgets.add_with::<StockLevels>(|widget| {
         widget
             .on(WidgetPage::Index)
-            .can_view(ProductPolicy::create)
+            .visible_for(ProductPolicy::create)
             .poll(Duration::from_secs(60))
     })
 }
 # fn main() {}
 ```
 
-Dashboard options also apply here: `can_view`, `poll`, `live`, `cache`, `eager`, `visible_from` and `column_span`. A user who can't view a widget receives neither its display nor its computed data.
+Dashboard options also apply here: `visible_for`, `poll`, `live`, `cache`, `eager`, `visible_from` and `column_span`. A user who can't view a widget receives neither its display nor its computed data.
 
 ## What the boot checks
 

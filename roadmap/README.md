@@ -44,13 +44,25 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 
 ## Releases
 
+Every release carries one version for the npm packages and the crates, and from the release that completes Go parity for the Go module, tagged `go/vX.Y.Z` beside `vX.Y.Z`. Craft releases them (D8): the release workflow's `prepare` stage cuts `release/X.Y.Z` from `main` once `CHANGELOG.md`'s section for the version is written, and its `publish` stage, once that branch's CI is green, publishes the npm packages and the crates, tags the commit, writes the GitHub release and merges the branch into `main`.
+
 | Release | What it is | Status |
 |---|---|---|
 | 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
 | 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`, PR #93, tag `v0.2.0`) | published 2026-12-10 |
+| 0.3.0 | The first release through the release workflow, with P67, P68 and P69: the capability traits, the setter grammar's renames and the contract (`upgrade/0-3.md`) | next |
 | 1.0 | Every v1 phase complete and verified (P21) | after wave Z and the gate |
 
-**0.2** is cut from `main` once wave S has merged and the tasks below are done, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needs:
+**0.3** is cut once wave U3 (P69) has merged and the tasks below are done:
+
+| Task | Where | Status |
+|---|---|---|
+| The release tool chosen on evidence, with its configuration and workflow | P69 T69.11, D8 | done |
+| A GitHub App that may push to `main` and `release/**`, its client ID in the repository variable `RELEASE_APP_CLIENT_ID` and its key in the secret `RELEASE_APP_PRIVATE_KEY`, and a `release` environment that only the maintainer may approve | the repository's settings | todo |
+| Trusted publishing for `@halogenhq/core` and `@halogenhq/react` on npm, and for the four crates on crates.io, each naming `release.yml` and the `release` environment | npm and crates.io, by the maintainer | todo |
+| `CHANGELOG.md`'s Unreleased becomes `[0.3.0]`, and `upgrade/0-3.md` covers every breaking change | the release's preparation pull request | todo |
+
+**0.2** was cut from `main` once wave S had merged, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needed:
 
 | Task | Where | Status |
 |---|---|---|

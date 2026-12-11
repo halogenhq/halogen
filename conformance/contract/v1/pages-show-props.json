@@ -1,0 +1,185 @@
+{
+    "description": "The props of `PagesShowProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/PagesShowProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "page": {
+            "v": 1,
+            "slug": "",
+            "title": "",
+            "form": {
+                "columns": {},
+                "components": []
+            }
+        },
+        "fileUrls": {},
+        "entryUrls": {},
+        "formActions": {},
+        "isProfile": false,
+        "headerWidgets": [],
+        "footerWidgets": []
+    },
+    "cases": [
+        {
+            "field": "aiAccess",
+            "state": "absent"
+        },
+        {
+            "field": "aiAccess",
+            "state": "null"
+        },
+        {
+            "field": "aiAccess",
+            "state": "value",
+            "value": {
+                "tokens": [],
+                "clients": [],
+                "isOwn": false,
+                "mcpUrl": ""
+            }
+        },
+        {
+            "field": "discussion",
+            "state": "absent"
+        },
+        {
+            "field": "discussion",
+            "state": "null"
+        },
+        {
+            "field": "discussion",
+            "state": "value",
+            "value": {
+                "url": ""
+            }
+        },
+        {
+            "field": "multiFactorAuthentication",
+            "state": "absent"
+        },
+        {
+            "field": "multiFactorAuthentication",
+            "state": "null"
+        },
+        {
+            "field": "multiFactorAuthentication",
+            "state": "value",
+            "value": {
+                "isRequired": false
+            }
+        },
+        {
+            "field": "optionLabels",
+            "state": "absent"
+        },
+        {
+            "field": "optionLabels",
+            "state": "null"
+        },
+        {
+            "field": "optionLabels",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "record",
+            "state": "absent"
+        },
+        {
+            "field": "record",
+            "state": "null"
+        },
+        {
+            "field": "record",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "table",
+            "state": "absent"
+        },
+        {
+            "field": "table",
+            "state": "null"
+        },
+        {
+            "field": "table",
+            "state": "value",
+            "value": {
+                "resource": {
+                    "v": 1,
+                    "slug": "",
+                    "modelLabel": "",
+                    "pluralModelLabel": "",
+                    "navigationLabel": "",
+                    "recordRouteKeyName": "",
+                    "form": {
+                        "columns": {},
+                        "components": []
+                    },
+                    "table": {
+                        "columns": [],
+                        "filters": [],
+                        "recordActions": [],
+                        "toolbarActions": [],
+                        "headerActions": [],
+                        "paginationPageOptions": [],
+                        "defaultPaginationPageOption": 0,
+                        "maxSelectableRecords": 0,
+                        "filtersLayout": "dropdown",
+                        "filtersFormColumns": {}
+                    }
+                },
+                "records": {
+                    "current_page": 1,
+                    "data": [],
+                    "first_page_url": "",
+                    "from": 0,
+                    "last_page": 1,
+                    "last_page_url": "",
+                    "links": [],
+                    "next_page_url": "",
+                    "path": "",
+                    "per_page": 0,
+                    "prev_page_url": "",
+                    "to": 0,
+                    "total": 0
+                },
+                "can": {},
+                "recordActions": {},
+                "query": {
+                    "search": "",
+                    "searchColumns": {},
+                    "sort": [],
+                    "group": {
+                        "name": "",
+                        "descending": false
+                    },
+                    "page": 0,
+                    "cursor": "",
+                    "perPage": 0,
+                    "filters": {}
+                },
+                "paginated": false
+            }
+        }
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "description": "The fields of `OptionForm` that an option form may leave out, send as `null` or send with a value.",
+    "ref": "schema.schema.json#/$defs/OptionForm",
+    "document": {
+        "heading": "Create tag",
+        "resource": "tags",
+        "resourceUrl": "/admin/tags",
+        "form": {
+            "columns": {
+                "default": 1
+            },
+            "components": []
+        },
+        "optionLabels": {},
+        "fileUrls": {}
+    },
+    "cases": [
+        {
+            "field": "record",
+            "state": "absent"
+        },
+        {
+            "field": "record",
+            "state": "null"
+        },
+        {
+            "field": "record",
+            "state": "value",
+            "value": {
+                "name": "Rust"
+            }
+        }
+    ]
+}

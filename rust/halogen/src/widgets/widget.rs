@@ -11,8 +11,6 @@ use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
 use serde_json::Value;
-#[cfg(feature = "custom-components")]
-use ts_rs::TS;
 
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
@@ -125,11 +123,10 @@ pub(crate) mod sealed {
 /// module registers under [`COMPONENT`](Self::COMPONENT) with
 /// `registerHalogenComponent('SalesMap', lazy(() => import('./sales-map')))`, as a
 /// [`CustomField`](crate::custom::CustomField)'s. The component receives them as `data`, beside its
-/// `widget`, typed by the same struct through ts-rs.
+/// `widget`, typed by the TypeScript generated from the `<name>.schema.json` that describes them.
 ///
 /// ```ignore
-/// #[derive(Serialize, halogen::TS)]
-/// #[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/sales-map.gen.ts")]
+/// #[derive(Serialize)]
 /// pub struct SalesMap {
 ///     pub regions: Vec<Region>,
 /// }
@@ -145,18 +142,15 @@ pub(crate) mod sealed {
 ///     // ..
 /// }
 /// ```
-#[cfg(feature = "custom-components")]
-pub trait CustomWidget: Serialize + TS + Send + 'static {
+pub trait CustomWidget: Serialize + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 }
 
-#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> sealed::Sealed for P {
     const CUSTOM: bool = true;
 }
 
-#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
 
@@ -168,6 +162,12 @@ impl<P: CustomWidget> WidgetContent for P {
 /// What a page receives of a widget's content: its JSON, or the records of a resource's table,
 /// which the panel reads for the user.
 pub struct Data(pub(crate) DataKind);
+
+impl std::fmt::Debug for Data {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Data").finish_non_exhaustive()
+    }
+}
 
 pub(crate) enum DataKind {
     Json(Value),
@@ -235,6 +235,12 @@ pub struct Context<'a, W: Widget + ?Sized> {
     query: &'a str,
 }
 
+impl<'a, W: Widget + ?Sized> std::fmt::Debug for Context<'a, W> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Context").finish_non_exhaustive()
+    }
+}
+
 impl<W: Widget + ?Sized> Context<'_, W> {
     /// The option of the chart's filter `F` that the viewer picked, which the query string carries
     /// as `{widget}[filter]=value`, or `F`'s default when they picked none, or one that `F` doesn't
@@ -299,7 +305,7 @@ impl<W: Widget + ?Sized> Context<'_, W> {
 
 /// How a widget shows on a page, which [`Widgets::add_with`] configures.
 pub struct WidgetOptions<U> {
-    can_view: Option<BoxAbility<U>>,
+    visible_for: Option<BoxAbility<U>>,
     poll: Option<Duration>,
     live: Vec<TypeId>,
     cache: Option<(Span, Span)>,
@@ -308,6 +314,16 @@ pub struct WidgetOptions<U> {
     placeholder_height: Option<u32>,
     pages: Vec<WidgetPage>,
     visible_from: Option<ContainerSize>,
+}
+
+impl<U> std::fmt::Debug for WidgetOptions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WidgetOptions")
+            .field("eager", &self.eager)
+            .field("placeholder_height", &self.placeholder_height)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<U: Send + Sync + 'static> WidgetOptions<U> {
@@ -340,12 +356,12 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     /// Shows the widget only to the users whom `ability`, a policy method such as
     /// `AdminPolicy::view_revenue`, allows. A user it denies neither sees the widget nor receives its
     /// data, and its content never runs for them, which every reload of its data checks again.
-    pub fn can_view<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
-        self.can_view = Some(BoxAbility::new(ability));
+        self.visible_for = Some(BoxAbility::new(ability));
         self
     }
 
@@ -417,6 +433,20 @@ pub struct WidgetConfiguration<U, F = ()> {
     content: ContentFn<U, F>,
 }
 
+impl<U, F> std::fmt::Debug for WidgetConfiguration<U, F> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WidgetConfiguration")
+            .field("name", &self.name)
+            .field("type_name", &self.type_name)
+            .field("component", &self.component)
+            .field("when_visible", &self.when_visible)
+            .field("custom", &self.custom)
+            .field("description", &self.description)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U, F> Clone for WidgetConfiguration<U, F> {
     fn clone(&self) -> Self {
         Self {
@@ -437,7 +467,7 @@ impl<U, F> Clone for WidgetConfiguration<U, F> {
 impl<U> Clone for WidgetOptions<U> {
     fn clone(&self) -> Self {
         Self {
-            can_view: self.can_view.clone(),
+            visible_for: self.visible_for.clone(),
             poll: self.poll,
             live: self.live.clone(),
             cache: self.cache,
@@ -455,6 +485,12 @@ impl<U> Clone for WidgetOptions<U> {
 pub struct Widgets<U, F = ()> {
     widgets: Vec<WidgetConfiguration<U, F>>,
     owner: PhantomData<fn() -> (U, F)>,
+}
+
+impl<U, F> std::fmt::Debug for Widgets<U, F> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Widgets").finish_non_exhaustive()
+    }
 }
 
 impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
@@ -476,7 +512,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     }
 
     /// Adds the widget `W` as `configure` sets its options:
-    /// `widgets.add_with::<RevenueChart>(|widget| widget.can_view(AdminPolicy::view_revenue).poll(Duration::from_secs(30)))`.
+    /// `widgets.add_with::<RevenueChart>(|widget| widget.visible_for(AdminPolicy::view_revenue).poll(Duration::from_secs(30)))`.
     ///
     /// # Panics
     ///
@@ -496,7 +532,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             "the widget `{name}`'s component is empty: give its `CustomWidget` the name that the asset module registers"
         );
         let options = configure(WidgetOptions {
-            can_view: None,
+            visible_for: None,
             poll: None,
             live: Vec::new(),
             cache: None,
@@ -597,10 +633,10 @@ impl<U, F> WidgetConfiguration<U, F> {
 }
 
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
-    /// Whether `user` may see the widget: its `can_view` allows them, and a table's resource lets them
+    /// Whether `user` may see the widget: the ability of its `visible_for` allows them, and a table's resource lets them
     /// list its records.
     async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
-        if let Some(ability) = &self.options.can_view
+        if let Some(ability) = &self.options.visible_for
             && !ability.check(user).await?.allowed()
         {
             return Ok(false);

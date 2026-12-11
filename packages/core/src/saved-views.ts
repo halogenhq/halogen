@@ -1,4 +1,4 @@
-import type { SavedView, TableLayout } from './schema.gen';
+import type { SavedView, TableLayout } from './contract.gen';
 
 /** The query parameters that page through a list, which a view doesn't keep. */
 const PAGING = new Set(['page', 'cursor']);

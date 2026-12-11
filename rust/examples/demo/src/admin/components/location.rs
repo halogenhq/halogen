@@ -2,13 +2,8 @@ use halogen::custom::{CustomColumn, CustomEntry};
 use serde::Serialize;
 
 /// What the `LocationColumn` and `LocationEntry` components receive besides their own props, which
-/// `cargo test` exports to `resources/js/halogen/location.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/location.gen.ts"
-)]
+/// `resources/js/halogen/location.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocationProps {
     /// How close the map that the location links to is.

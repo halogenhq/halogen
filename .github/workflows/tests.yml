@@ -3,7 +3,8 @@ name: tests
 on:
   pull_request:
   push:
-    branches: [main]
+    # A release branch's commit is checked before `craft publish` releases it (release.yml).
+    branches: [main, 'release/**']
   schedule:
     - cron: '0 6 * * *'
 
@@ -71,6 +72,9 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # halogen-schema embeds the contract from a copy inside the crate, which a published crate carries.
+      - name: Check that halogen-schema's copy of the contract is the contract
+        run: diff -r ../contract/v1 halogen-schema/contract/v1
       - name: Replace the committed build output with this commit's
         run: rm -rf halogen-react/dist examples/demo/public/build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -1,17 +1,13 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Component;
 
 /// A range of dates, or of dates and times, that one calendar picks from its start to its end: one
 /// control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
-/// of which writes its own column as a picker does. Its fields carry its conditions too, so that a
+/// of which writes its own column as a picker does. Its fields carry its expressions too, so that a
 /// range it hides submits neither of them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DateRangePicker {
     /// The label of the range, which names its group of inputs.

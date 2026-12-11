@@ -81,7 +81,7 @@ pub struct Address {
 # fn main() {}
 ```
 
-An unconfigured list starts empty and submits objects in an array. Validation evaluates each item's fields and conditions. Item errors use paths such as `addresses.1.city`; list errors use `addresses`. Decoding receives only declared writable fields, so other struct members need serde defaults.
+An unconfigured list starts empty and submits objects in an array. Validation evaluates each item's fields and expressions. Item errors use paths such as `addresses.1.city`; list errors use `addresses`. Decoding receives only declared writable fields, so other struct members need serde defaults.
 
 **Binds to:** `Json<Vec<T>>` and nullable equivalents with `T: Input`. Use the relationship constructor for a has-many relation.
 
@@ -155,15 +155,15 @@ Labels, field access and shared rules use [field options](field-basics.md) and [
 
 ### `schema`
 
-`Repeater::schema` starts an empty, one-column `Form<T>` for each item. It supports layouts, nested JSON lists and conditions evaluated against that item's values.
+`Repeater::schema` starts an empty, one-column `Form<T>` for each item. It supports layouts, nested JSON lists and expressions evaluated against that item's values.
 
 [Uploads](file-upload.md) belong to a list and field path. Each item can keep a path already stored under that field in the record's items or use a matching upload token. Other paths produce an error at the item's field path.
 
-[Relationship selects](relationship-select.md) use the related resource; input structs need no `#[belongs_to]` declaration. [Dependent options](dependent-options.md) resolve parents inside the same item. Item fields retain their `visible_to` and `editable_by` restrictions. Since saving replaces the JSON list, denial on any item field makes the list read-only and omits hidden values.
+[Relationship selects](relationship-select.md) use the related resource; input structs need no `#[belongs_to]` declaration. [Dependent options](dependent-options.md) resolve parents inside the same item. Item fields retain their `visible_for` and `editable_for` restrictions. Since saving replaces the JSON list, denial on any item field makes the list read-only and omits hidden values.
 
 `distinct()` rejects a nonempty value already present in an earlier item. It ignores blank text, `null` and `false`, so only one primary-address toggle can be checked. It performs no check outside item forms. A select can also disable values chosen in sibling items.
 
-Item forms cannot use `unique`, server [form actions](form-actions.md), [live hooks](live-fields.md), option-form selects or nested has-many repeaters. Boot also rejects condition cycles. Errors name the unsupported field:
+Item forms cannot use `unique`, server [form actions](form-actions.md), [live hooks](live-fields.md), option-form selects or nested has-many repeaters. Boot also rejects expression cycles. Errors name the unsupported field:
 
 ```text
 the `label` field of the `addresses` repeater's items can't be `unique`, which only a model's column can be

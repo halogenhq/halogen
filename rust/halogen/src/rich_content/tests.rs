@@ -50,7 +50,7 @@ async fn blocks_and_merge_tags_render_as_the_application_writes_them() {
     .to_owned();
     let html = render(&content)
         .custom_block::<Quote>()
-        .merge_tags(|tag: Tag| match tag {
+        .merge_tags_with(|tag: Tag| match tag {
             Tag::FirstName => "Bao & co",
         })
         .to_html()

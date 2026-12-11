@@ -228,7 +228,7 @@ pub(crate) async fn offer_restore<U: PanelUser>(
     slug: &str,
     deleted: &[String],
 ) -> laravel::Result<Option<NotificationAction>> {
-    let Some(writes) = resource.writes().filter(|writes| writes.soft_deletes()) else {
+    let Some(writes) = resource.writes().filter(|writes| writes.has_soft_deletes()) else {
         return Ok(None);
     };
     let restores = writes.restorable(user, deleted).await?;

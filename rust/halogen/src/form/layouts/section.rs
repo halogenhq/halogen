@@ -50,6 +50,25 @@ pub struct Section<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Section<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Section")
+            .field("heading", &self.heading)
+            .field("description", &self.description)
+            .field("aside", &self.aside)
+            .field("compact", &self.compact)
+            .field("secondary", &self.secondary)
+            .field("collapsible", &self.collapsible)
+            .field("collapsed", &self.collapsed)
+            .field("persist_collapsed", &self.persist_collapsed)
+            .field("inline_label", &self.inline_label)
+            .field("grow", &self.grow)
+            .field("lazy", &self.lazy)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An action in a section's footer.
 enum Footer {
     SaveSection,
@@ -221,6 +240,12 @@ pub trait SectionFooter<M> {
 
 /// One action of a section's footer, which [`SectionFooter`] makes.
 pub struct FooterAction(Footer);
+
+impl std::fmt::Debug for FooterAction {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("FooterAction").finish_non_exhaustive()
+    }
+}
 
 impl<M: Send + Sync + 'static> SectionFooter<M> for Actions<M> {
     fn into_footer(self) -> Vec<FooterAction> {

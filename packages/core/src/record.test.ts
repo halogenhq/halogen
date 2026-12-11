@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { RECORD_TITLE, breadcrumbItems, recordTitle } from './record';
-import type { Resource } from './schema.gen';
+import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
     it('links each page that the user may open', () => {
         expect(
             breadcrumbItems([
                 { title: 'Meetups', url: 'https://forge.test/admin/meetups' },
-                { title: 'Rust Hanoi #12', url: null },
+                { title: 'Rust Hanoi #12' },
                 { title: 'Agenda' },
             ]),
         ).toEqual([
@@ -33,6 +33,6 @@ describe('recordTitle', () => {
 
     it('falls back to the title attribute, then the route key', () => {
         expect(recordTitle(resource, { id: 7, title: 'Hello' })).toBe('Hello');
-        expect(recordTitle({ ...resource, recordTitleAttribute: null }, { id: 7 })).toBe('7');
+        expect(recordTitle({ ...resource, recordTitleAttribute: undefined }, { id: 7 })).toBe('7');
     });
 });

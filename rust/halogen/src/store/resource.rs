@@ -135,6 +135,15 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub pages: StorePages,
 }
 
+impl<R: StoreResource> std::fmt::Debug for StoreDeclaration<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreDeclaration")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A store-backed resource as its `new` built it: its declaration with its action lists, its names,
 /// and what keeps it from booting.
 pub struct StoreParts<R: StoreResource> {
@@ -145,6 +154,15 @@ pub struct StoreParts<R: StoreResource> {
     edit_actions: Actions<R>,
     view_actions: Actions<R>,
     problems: Vec<String>,
+}
+
+impl<R: StoreResource> std::fmt::Debug for StoreParts<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreParts")
+            .field("problems", &self.problems)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<R: StoreResource> StoreParts<R> {
@@ -473,7 +491,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: TableQuery,
         limit: Option<u64>,
     ) -> laravel::Result<IndexRecords> {
-        let table = self.table().visible_to(Some(user)).await?;
+        let table = self.table().for_user(Some(user)).await?;
         let query = client_query(&table, query);
         let mut asked = SourceQuery::new(&table, &query);
         if let Some(limit) = limit {
@@ -570,7 +588,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: &TableQuery,
         mut keep: impl FnMut(String) -> bool,
     ) -> laravel::Result<()> {
-        let table = self.table().visible_to(Some(user)).await?;
+        let table = self.table().for_user(Some(user)).await?;
         let mut asked = SourceQuery::new(&table, query);
         asked.sort = vec![(<R::Model as Row>::KEY, SortDirection::Asc)];
         asked.per_page = READ_PAGE;
@@ -809,7 +827,7 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         let _ = related;
         Box::pin(async move {
             let parts = self.parts();
-            let table = parts.table().visible_to(user).await?;
+            let table = parts.table().for_user(user).await?;
             let actions = match user {
                 Some(user) => self.table_actions_for(user).await?,
                 None => TableActions::default(),
@@ -828,7 +846,7 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
     }
 
     fn is_table_read_only<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().table().visible_to(Some(user)).await?.is_read_only()) })
+        Box::pin(async move { Ok(self.parts().table().for_user(Some(user)).await?.is_read_only()) })
     }
 
     fn relation_managers(&self) -> &[RelationManager<R::User>] {
@@ -935,7 +953,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().visible_to(Some(user)).await?;
+            let table = parts.table().for_user(Some(user)).await?;
             let query = crate::macro_support::validate_filters(&table, client_query(&table, query)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let mut asked = SourceQuery::new(&table, &query);
@@ -965,7 +983,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().visible_to(Some(user)).await?;
+            let table = parts.table().for_user(Some(user)).await?;
             let query = client_query(&table, crate::macro_support::validate_filters(&table, query).await?);
             let store = laravel::resolve::<R::Store>().await?;
             let mut keys = Vec::new();
@@ -1039,7 +1057,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             // The expansion belongs to the list, so it shows what the list may.
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
-            let table = self.parts().table().visible_to(Some(user)).await?;
+            let table = self.parts().table().for_user(Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
             let Value::Object(attributes) = to_json(&record)? else {
@@ -1320,7 +1338,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 }
                 input.insert(field.to_owned(), Value::Array(keys));
             }
-            if let Some(using) = action.delete_using() {
+            if let Some(using) = action.replaced_delete() {
                 delete_record::<R>(user, record, Some(using)).await?;
                 return DeleteAction::deleted::<R>().await;
             }
@@ -1407,7 +1425,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let run = bulk_action
                 .prepare(user, input, &relationships)
                 .await?
-                .with_versions(versions);
+                .versions(versions);
             if run.is_atomic() {
                 return Err(laravel::Error::msg(format!(
                     "{} can't run the atomic bulk action `{}`: a store has no transaction to write every record or \
@@ -1422,7 +1440,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let mut allowed = Vec::new();
             let budget = TimeBudget::start::<R::User>().await?;
             for (index, key) in keys.iter().enumerate() {
-                if !run.handles_all() && budget.is_spent() {
+                if !run.is_all_records() && budget.is_spent() {
                     for key in &keys[index..] {
                         outcome.set(key, None, budget.not_attempted());
                     }
@@ -1448,7 +1466,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                         continue;
                     }
                 }
-                if run.handles_all() {
+                if run.is_all_records() {
                     outcome.set(key, title, RecordOutcome::NotAttempted(None));
                     allowed.push(record);
                     continue;
@@ -1616,13 +1634,13 @@ async fn bulk_action_ran<R: StoreResource>(
     .await
 }
 
-/// Deletes `record` of the store-backed resource `R` for `user`, through `using` when an action
+/// Deletes `record` of the store-backed resource `R` for `user`, through the replaced write when an action
 /// replaces the delete, or else the store, and dispatches `RecordDeleted` with the values that the
 /// fields had, as `R`'s [`ModelResource::delete`] does.
 pub async fn delete_record<R: StoreResource>(
     user: &R::User,
     record: R::Model,
-    using: Option<&crate::DeleteUsing<R::Model, R::User>>,
+    using: Option<&crate::ReplacedDelete<R::Model, R::User>>,
 ) -> laravel::Result<()> {
     let labels = R::labels();
     let trace = Trace::new(&labels.slug, "delete");

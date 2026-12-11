@@ -10,8 +10,6 @@ use std::sync::{Mutex, PoisonError};
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
-#[cfg(test)]
-use ts_rs::TS;
 
 /// A [lucide](https://lucide.dev/icons) icon, such as `Icon::Users`, which serializes as its name,
 /// `users`, or an icon that the host's asset module registers, such as `Icon::custom("forge-anvil")`,
@@ -131,48 +129,9 @@ impl<'de> Deserialize<'de> for Icon {
     }
 }
 
-#[cfg(test)]
-impl ts_rs::TS for Icon {
-    type WithoutGenerics = Self;
-    type OptionInnerType = Self;
-
-    fn docs() -> Option<String> {
-        Some(
-            "/**\n * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>`.\n */\n"
-                .into(),
-        )
-    }
-
-    fn name(_: &ts_rs::Config) -> String {
-        "Icon".into()
-    }
-
-    fn inline(_: &ts_rs::Config) -> String {
-        NAMES
-            .iter()
-            .map(|name| format!("{name:?}"))
-            .chain([format!("`{CUSTOM}${{string}}`")])
-            .collect::<Vec<_>>()
-            .join(" | ")
-    }
-
-    fn decl(cfg: &ts_rs::Config) -> String {
-        format!("type Icon = {};", Self::inline(cfg))
-    }
-
-    fn decl_concrete(cfg: &ts_rs::Config) -> String {
-        Self::decl(cfg)
-    }
-
-    fn output_path() -> Option<std::path::PathBuf> {
-        Some("Icon.ts".into())
-    }
-}
-
 /// A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
 /// Filament's icon aliases are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum IconAlias {
     /// The dashboard's item in the sidebar.

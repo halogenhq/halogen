@@ -1,6 +1,6 @@
 import { isBuiltin, isLayout, type AnyComponent } from './components';
 import { shownComponents } from './form-store';
-import type { Operation } from './schema.gen';
+import type { Operation } from './contract.gen';
 
 /** A run of a page's components: one that draws its own card, or components that share a card of their own. */
 export type PageCard = { framed: boolean; components: AnyComponent[] };

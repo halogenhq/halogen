@@ -48,6 +48,12 @@ pub struct Relationships<'a, U> {
     uploads: Option<UploadTarget>,
 }
 
+impl<'a, U> std::fmt::Debug for Relationships<'a, U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Relationships").finish_non_exhaustive()
+    }
+}
+
 impl<'a, U: 'static> Relationships<'a, U> {
     /// The relationships of `resource`'s actions, whose related resources `related` lists by column.
     pub fn new(resource: &'a dyn Resource<U>, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Self {

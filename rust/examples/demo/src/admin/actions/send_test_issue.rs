@@ -19,7 +19,7 @@ impl Action<IssueResource> for SendTestIssue {
             .label("Send test")
             .icon(Icon::MailCheck)
             .button()
-            .disabled(|issue| issue.sections.0.is_empty())
+            .disabled_with(|issue| issue.sections.0.is_empty())
     }
 
     async fn authorize(user: &User, issue: &Issue) -> laravel::Result<Access> {
@@ -47,7 +47,7 @@ pub(super) async fn email<'a>(
     tag: impl Fn(SubscriberTag) -> &'a str + Send + Sync,
 ) -> laravel::Result<Message> {
     let intro = halogen::rich_content::render(&issue.intro)
-        .merge_tags(|name| tag(name).to_owned())
+        .merge_tags_with(|name| tag(name).to_owned())
         .to_html()
         .await?;
     let sections = &issue.sections.0;

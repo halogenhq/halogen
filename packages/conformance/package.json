@@ -27,7 +27,8 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings"
+        "check": "oxfmt --check && oxlint --deny-warnings",
+        "test": "vitest run"
     },
     "dependencies": {
         "@halogenhq/core": "0.2.0"
@@ -36,6 +37,8 @@
         "@inertiajs/core": "^3.11.0",
         "@testing-library/dom": "^10.4.2",
         "@types/node": "^24.19.4",
+        "ajv": "^8.20.0",
+        "ajv-formats": "^3.0.1",
         "axe-core": "^4.14.1",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",

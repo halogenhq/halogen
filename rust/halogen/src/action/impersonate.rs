@@ -29,6 +29,7 @@ const LINK_SECONDS: i64 = 60;
 /// records that [`can_be_impersonated`](HasImpersonation::can_be_impersonated) allows and the panel's
 /// access rule lets in, but never on the user's own record. Its run leads the browser to a signed
 /// link of a minute, for the user who ran it, where the switch happens.
+#[derive(Debug)]
 pub struct ImpersonateAction;
 
 impl ActionName for ImpersonateAction {

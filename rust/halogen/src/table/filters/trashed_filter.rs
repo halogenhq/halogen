@@ -26,6 +26,12 @@ pub struct TrashedFilter<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TrashedFilter<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TrashedFilter").finish_non_exhaustive()
+    }
+}
+
 impl<M> TrashedFilter<M> {
     /// The filter of the records in the trash.
     pub fn new() -> Self {

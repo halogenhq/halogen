@@ -13,6 +13,12 @@ pub struct KeyValueEntry<M> {
     builtin: schema::KeyValueEntry,
 }
 
+impl<M> std::fmt::Debug for KeyValueEntry<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("KeyValueEntry").finish_non_exhaustive()
+    }
+}
+
 impl<M> KeyValueEntry<M> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

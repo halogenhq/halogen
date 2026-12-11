@@ -110,7 +110,7 @@ error[E0277]: a date component can't show a column of type `String`
 | [`separator`](#separator) | `impl Into<String>` | Splits text into items |
 | [`markdown`](#markdown), [`html`](#html) | — | Renders sanitized rich text |
 
-`TextEntry` accepts the shared [entry options](entry-basics.md). Other value sources are [`TextEntry::relationship`](#textentryrelationship), [`TextEntry::state`](#textentrystate) and [aggregates](#aggregates).
+`TextEntry` accepts the shared [entry options](entry-basics.md). Other value sources are [`TextEntry::relationship`](#textentryrelationship), [`TextEntry::computed`](#textentrycomputed) and [aggregates](#aggregates).
 
 ## Text
 
@@ -726,7 +726,7 @@ an infolist can't name the relationship entry of `name`: write its relation as a
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.relationship)
 
-## TextEntry::state
+## TextEntry::computed
 
 Compute a value from a record and give the entry an explicit name. Use a name distinct from editable fields when placing the entry in a form. This product infolist computes the margin and restricts it to admins:
 
@@ -735,7 +735,7 @@ Compute a value from a record and give the entry an explicit name. Use a name di
 # use halogen::entries::*;
 # use crate::models::*;
 # fn infolist(infolist: Infolist<Product>) -> Infolist<Product> { infolist.components((
-TextEntry::state("margin", |product: &Product| {
+TextEntry::computed("margin", |product: &Product| {
     product
         .cost
         .as_ref()
@@ -743,7 +743,7 @@ TextEntry::state("margin", |product: &Product| {
 })
 .money("USD")
 .placeholder("No cost set")
-.visible_to(ProductPolicy::view_cost)
+.visible_for(ProductPolicy::view_cost)
 # ,)) }
 # fn main() {}
 ```

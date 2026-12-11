@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiscussionMessage } from '../schema.gen';
+import type { DiscussionMessage } from '../contract.gen';
 import {
     draftKey,
     fetchLoaded,

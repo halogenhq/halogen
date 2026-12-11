@@ -10,6 +10,7 @@ on:
   push:
     branches: [main]
     paths:
+      - contract/**
       - packages/core/**
       - packages/react/**
       - rust/examples/demo/resources/css/**

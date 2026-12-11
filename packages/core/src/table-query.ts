@@ -1,4 +1,4 @@
-import type { FilterValue, Table, TableQuery } from './schema.gen';
+import type { FilterValue, Table, TableQuery } from './contract.gen';
 import { groupParam } from './table-group';
 import { sortParam } from './table-sort';
 

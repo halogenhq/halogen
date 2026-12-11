@@ -37,7 +37,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
                 .max_length(500)
                 .rows(4),))
             .modal_submit_action_label("Cancel meetup")
-            .visible(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
+            .visible_with(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {

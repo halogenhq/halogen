@@ -29,6 +29,16 @@ pub struct Tab<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Tab<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Tab")
+            .field("name", &self.name)
+            .field("badge_count", &self.badge_count)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What [`Tab::constraint`] keeps of a column's values `V`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Is<V> {

@@ -1,5 +1,5 @@
 import type { CustomEntryProps } from '@halogenhq/core';
-import type { {{ name }}Props } from '../{{ kebab }}.gen';
+import type { {{ name }}Props } from '../{{ kebab }}.schema';
 
 /** The value of the `{{ name }}` entry, which the panel shows under the entry's label. */
 export default function {{ name }}({ value }: CustomEntryProps<{{ name }}Props>) {

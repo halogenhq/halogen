@@ -97,13 +97,13 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         let trace = ::halogen::macro_support::Trace::new(slug, bulk_action.name());
         bulk_action.throttle(user, slug).await?;
         let relationships = ::halogen::action::Relationships::new(self, related);
-        let run = bulk_action.prepare(user, input, &relationships).await?.with_versions(versions);
+        let run = bulk_action.prepare(user, input, &relationships).await?.versions(versions);
         let enabled = #database_transactions;
         let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
         let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together,
         // in one transaction, once the selection is read.
-        let together = run.is_atomic() || run.handles_all();
+        let together = run.is_atomic() || run.is_all_records();
         let mut allowed = ::std::vec::Vec::new();
         // A run during the request stops between two records once it has spent its time, rather
         // than meet the request's timeout halfway, and the toast tells what it didn't get to.
@@ -148,7 +148,7 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         if allowed.is_empty() {
             return ::core::result::Result::Ok(outcome);
         }
-        if run.handles_all() {
+        if run.is_all_records() {
             let ran = transaction(enabled, async || {
                 let mut records = ::std::vec::Vec::with_capacity(allowed.len());
                 let mut ran_on = ::std::vec::Vec::with_capacity(allowed.len());

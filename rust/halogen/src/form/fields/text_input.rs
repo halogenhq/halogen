@@ -51,6 +51,21 @@ pub struct TextInput<M, V, S = Unmasked> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for TextInput<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TextInput")
+            .field("masked", &self.masked)
+            .field("is_revealable", &self.is_revealable)
+            .field("datalist", &self.datalist)
+            .field("currency", &self.currency)
+            .field("is_copyable", &self.is_copyable)
+            .field("prefix", &self.prefix)
+            .field("suffix", &self.suffix)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A [`TextInput`] that shows what is typed.
 #[derive(Debug)]
 pub enum Unmasked {}

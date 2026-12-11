@@ -1,13 +1,13 @@
 ---
 name: testing-halogen
-description: Verify Halogen with unit and compile-fail tests, renderer contracts, generated schema and conformance, Shop doctests and docs preview scenes, typed Forge feature tests across database engines, and browser accessibility and visual checks. Covers tenant and panel scope, asynchronous fakes, export planning and failures, generated artifacts, screenshot sizing, selectors and safe local environments. Use for test changes, lane verification and diagnosing failures.
+description: Verify Halogen with unit and compile-fail tests, the contract and its presence cases, renderer contracts and conformance, Shop doctests and docs preview scenes, typed Forge feature tests across database engines, and browser accessibility and visual checks. Covers the contract checks of every page a test reads, full visits and partial reloads, tenant and panel scope, asynchronous fakes, export planning and failures, generated artifacts, screenshot sizing, selectors and safe local environments. Use for test changes, lane verification and diagnosing failures.
 ---
 
 # Verifying Halogen
 
 Choose tests by the behavior's owner and the magazine record that uses it. `AGENTS.md` defines where coverage belongs and when a test is warranted. Read the implementation and `docs/testing/index.md` for Halogen's typed test kit. For framework APIs, load the installed `testing-laravel-rust-apps` skill: it covers `#[laravel::test]`, acting_as, factories, fakes, app.job/app.callback and freeze_time.
 
-The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its manifest, `Cargo.lock`, the crates (`rust/halogen`, `rust/halogen-schema`, `rust/halogen-macros`, `rust/halogen-react`) and the apps (`rust/examples/demo`, The Forge, and `rust/examples/shop`, Shop). Every `cargo` command below runs in `rust/`. The npm workspace's root is the repository's root, where every `npm` command runs unless a section names another directory.
+The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its manifest, `Cargo.lock`, the crates (`rust/halogen`, `rust/halogen-schema`, `rust/halogen-macros`, `rust/halogen-react`) and the apps (`rust/examples/demo`, The Forge, and `rust/examples/shop`, Shop). Every `cargo` command below runs in `rust/`. The npm workspace's root is the repository's root, where every `npm` command runs unless a section names another directory. The contract, the JSON Schema files that describe the wire, is `contract/v1`, and its presence cases are `conformance/contract/v1`. halogen-schema embeds its own copy of the contract, `rust/halogen-schema/contract/v1`, because a published crate carries only its own directory.
 
 ## Select the test layer
 
@@ -16,9 +16,10 @@ The repository keeps one root per toolchain. The Cargo workspace is `rust/`: its
 | Pure logic | Crate `#[cfg(test)]` modules; a module split into a directory keeps its tests in its `tests.rs` | `cargo test -p <crate> --lib <name>` |
 | Rejected programs | halogen/halogen-macros trybuild fixtures under tests/ui | `cargo test -p halogen -p halogen-macros --test ui` |
 | Macro output | Each resource-macro emitter under `rust/halogen-macros/src/resource/`, with unit tests of the tokens it emits | `cargo test -p halogen-macros --lib resource::` |
-| Renderer contract | halogen tests/renderer, custom_page_actions under custom-components, dashboards and support fixture; real bundle in halogen-react | `cargo test -p halogen --test renderer`; `cargo test -p halogen-react --test conforms` |
+| Renderer contract | halogen tests/renderer, custom_page_actions, dashboards and support fixture; real bundle in halogen-react | `cargo test -p halogen --test renderer`; `cargo test -p halogen-react --test conforms` |
 | Package fixtures | Panel/tenant rules and features with no honest Forge placement, including guest_access, accounts, schema_pages/TableSource and store_resources | `cargo test -p halogen --test <file>` |
-| Generated wire types | halogen-schema/src/typescript.rs writes core schema.gen.ts and page props | `cargo test -p halogen-schema` |
+| The contract | Ajv 8 in strict mode over contract/v1, the corpus with its scene props and the presence cases; the `jsonschema` crate over halogen-schema's copy of the same files, with each one read into its Rust type and written back as equal JSON | `npm test --workspace @halogenhq/conformance`; `cargo test -p halogen-schema --test contract` |
+| Generated wire types | json2ts writes core's contract.gen.ts from contract/v1, and core's `check` fails when it differs | `npm run contract:types --workspace @halogenhq/core`; root `npm run check` |
 | Corpus | Real-builder cases in halogen/tests/corpus.rs, frozen checksums/query rules in schema, rendering through every supported version | `cargo test -p halogen --test corpus`; `npm test --workspace @halogenhq/react -- corpus` |
 | Custom elements | Framework-free conformance/elements through runElements | `npm test --workspace @halogenhq/react -- corpus` |
 | Docs structure | halogen/tests/docs.rs: navigation, metadata, links, fences/previews, attachment and coverage map | `cargo test -p halogen --test docs` |
@@ -36,7 +37,12 @@ cargo-machete is the crates' unused-dependency gate, installed once with `cargo 
 
 ### Review generated output
 
-Wire types, corpus cases, role snapshots (`rust/examples/demo/tests/snapshots/<slug>.<role>.json`) and docs scenes have generating tests. When stale, a test writes the result and fails. Review that diff, rerun the test and commit these generated sources with the change that produced them.
+Corpus cases, role snapshots (`rust/examples/demo/tests/snapshots/<slug>.<role>.json`) and docs scenes have generating tests. When stale, a test writes the result and fails. Review that diff, rerun the test and commit these generated sources with the change that produced them.
+
+Two files follow the contract and are committed in the same commit as any change to `contract/v1`:
+
+- Core's `contract.gen.ts` is generated from the contract, never edited: run `contract:types` and commit it.
+- halogen-schema's copy, `rust/halogen-schema/contract/v1`, is copied from the contract, never edited: run `rm -rf rust/halogen-schema/contract/v1 && cp -R contract/v1 rust/halogen-schema/contract/v1` at the repository's root and commit it. The Rust suite reads this copy, so copy before running `cargo test -p halogen-schema --test contract`. The `rust` job of `.github/workflows/tests.yml` fails when the copy differs from the contract. The copy is a source the change commits, not build output.
 
 Keep released corpus checksums intact. A mismatch can signal a broken released contract. Extend a frozen version with separate case files and appended checksum entries. The v1 additions include chart-widgets, file-upload-handling, filter-forms/layouts, list-items/modes, saved-views and table-pagination/query.
 
@@ -44,7 +50,7 @@ Bless trybuild stderr with `TRYBUILD=overwrite` only on the minimum CI leg's too
 
 ### Build output
 
-CI alone commits the repository's two build outputs. `rust/halogen-react/dist` contains the bundle that halogen-react embeds and ships on crates.io. The Forge's `rust/examples/demo/public/build` contains only its theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. Agent branches and pull requests contain no build output.
+The repository's build output is `rust/halogen-react/dist` and The Forge's `rust/examples/demo/public/build`, and CI alone commits it. `rust/halogen-react/dist` contains the bundle that halogen-react embeds and ships on crates.io. `rust/examples/demo/public/build` contains only The Forge's theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. Agent branches and pull requests contain no build output.
 
 Build locally to test core, renderer or demo frontend changes, at the repository's root:
 
@@ -68,7 +74,7 @@ The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/benc
 
 The assets workflow runs `npm run build` before `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare committed output with sources. The bench runs for pull requests touching the crates or the demo under `rust/`, the workspace's `rust/Cargo.toml` or `rust/Cargo.lock`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version` or its own workflow.
 
-After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears the demo's public/build before the demo builds and commits as `github-actions[bot]`. Its source paths are `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
+After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears the demo's public/build before the demo builds and commits the dist and the demo's build as `github-actions[bot]`. Its source paths are `contract/**`, `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
 
 ### Design tokens
 
@@ -104,7 +110,7 @@ cargo test -p halogen-shop --test docs_previews
 
 Scene comparison is semantic JSON comparison. The test writes missing/changed scenes under rust/examples/shop/previews, removes obsolete files and fails on drift. Its `missing` check walks named fields, columns and entries through layouts against top-level record keys, using the Edit/View record or first list record. Named containers own nested values: inspect their items and later list rows yourself. Empty lists/Create forms, action inputs, widgets and notification toasts skip this value check. Add missing values to the model's Sample; don't alter the docs builder to conceal them.
 
-Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization can't prove appearance, callbacks or server interaction. Record-dependent state/default_with/icon_using callbacks don't execute. An Edit default can't illustrate Create behavior, and conditions need their referenced fields in the form. Omit a preview marker when its option can't appear. A different illustrative sample requires a complete page rewrite.
+Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization can't prove appearance, callbacks or server interaction. Record-dependent `computed`, `default_with` and `icon_with` closures don't run. An Edit default can't illustrate Create behavior, and expressions need the fields they read in the form. Omit a preview marker when its option can't appear. A different illustrative sample requires a complete page rewrite.
 
 ### Renderer checks and screenshots
 
@@ -125,6 +131,15 @@ Wait for `{ halogenPreview: { ready: true } }` before capture. When opened alone
 Treat a post-ready height change without input as a scene defect: the website has reserved the resting height. Investigate with `vite preview --config vite.preview.config.ts --outDir <folder>` on a free port. Use Playwright `page.route` to delay chunks/fonts such as `notification-actions-*.js` and `*.woff2`, and record protocol messages. At `ready`, the scene must be drawn and send no later height message without input.
 
 Check alt text against rendered labels, values, icons, colours, disabled states, density and nesting. Toast previews persist at the default bottom-end placement and can't show expiry. An option requiring a 48rem/56rem container or the `md` viewport appears at best in the widest docs columns, never the 286/433/661px posters; give it no preview marker. The docs skill owns authoring; the frontend skill owns frame protocol.
+
+## The contract
+
+`contract/README.md` states the contract's rules. Two suites test it, over the same files, offline:
+
+- `packages/conformance/src/contract.test.ts` compiles every file of `contract/v1` with Ajv 8 (`ajv/dist/2020`) and `ajv-formats` in strict mode, then validates every corpus case's parts, its scene props and every presence case.
+- `rust/halogen-schema/tests/contract.rs` registers the files that halogen-schema embeds from its copy (`halogen_schema::contract`) with the `jsonschema` crate, validates the same documents, and reads each into its Rust type and writes it back. A corpus case's scene props are checked against the prop of the page props that holds them, through that page's Rust props type; a scene prop that no page holds fails the suite. A difference names the JSON pointer that is dropped, added or changed.
+
+A presence case file names a definition (`ref`), a valid `document` of it and its `cases`: each field that may be absent or `null`, in the states `absent`, `null` and `value`. The files cover the page props and the shared props, and the nested definitions that hold such a field, such as `Panel` and `OptionForm`. Rust keeps the three apart with `Option<Option<T>>` and serde_with's `double_option`, so a prop that a backend leaves out stays out and a `null` stays `null`. A field that gains a state gains its cases, its file when its definition has none, and its type in the same change; the Rust suite's `presence_round_trip` names each definition's type.
 
 ## Renderer contracts and conformance
 
@@ -195,11 +210,11 @@ Use typed requests: `tenant(&forge).index::<PostResource>()`, `FormData::new().s
 
 Typed sort/filter requests use sort, filter, sort_relationship and filter_relationship. Renamed/query filters use filter_named; computed columns use sort_computed. Multi-sort, groups, tabs, column searches and cursors use query pairs. Custom form/query-builder filters encode nested JSON constraint/operator/value keys and .inverse. Encode Or positions as keyed objects to prevent arrays collapsing into []. Assert cursor scroll/merge metadata and client props containing all records. Matching bulk helpers take all-match or except keys.
 
-save_view takes SavedViewChoice with name/default/shared/layout; update_view takes SavedViewChanges; delete_view takes an id. Writes redirect back to lists, and another owner's view returns 404. Partial default-view tests need full X-Inertia/version/component/data headers. Request form/filter/page options through their helpers and assert tenant scope. Live-state helpers set typed fields and assert_set/assert_not_set, with Edit record context.
+save_view takes SavedViewChoice with name/default/shared/layout; update_view takes SavedViewChanges; delete_view takes an id. Writes redirect back to lists, and another owner's view returns 404. A partial reload that a test sends itself, such as a default view's, a widget's deferred load or a forced reload, carries the X-Inertia, version, partial component and partial data headers. Request form/filter/page options through their helpers and assert tenant scope. Live-state helpers set typed fields and assert_set/assert_not_set, with Edit record context.
 
 Send staff multipart uploads to /admin/forge/uploads with JSON accepted, resource+field and optional record/action or page. Fake images and local/public storage, carry cookies, then save returned tokens, including nested paths. Pending files reside in halogen-tmp. Export helpers choose columns/format/keys; import helpers take text, bytes or workbooks and mappings. Row helpers test transforms without queues/files. submitted_from gives redirect error bags; other errors are 422 JSON. Denials derive from roles, membership and records, never emails.
 
-assert_halogen decodes known PageComponent props into Rust types and rejects unknown fields; custom payloads stay unchecked. Its assertions live in `rust/halogen/src/testing/page/`, a file for each part of a page they read: tables, forms, entries, actions, toasts and widgets, with the shared ones in its `mod.rs`. Prefer resource-typed assertions, action visibility/disabled/label/halt checks, widget visibility/data and saved_views/saved_view/missing. Use equals/has_count/missing for unsupported custom/shared/query/group/filter/scroll props. Role snapshots pin forms/tables. Diagnose status, message, component and URL before props: a 404 often means nonmembership or a foreign-title row.
+assert_halogen reads a full visit's page, and assert_halogen_partial_reload the response to a partial reload that the test sent with the partial headers, as a relation manager's `reload(version)` and the hand-built widget, dashboard and View reloads are. Both decode known PageComponent props into Rust types and reject unknown fields. With halogen's `contract-checks` feature, which The Forge and Shop enable in their dev-dependencies and `halogen:install` writes into a host's, they also validate the page against the contract: a full visit's props against its component's whole definition (a host's page against `HostPageProps`), a partial reload's props one at a time against it, its validation errors and its flash, and the JSON that the global search and form-state helpers read. A page's own reload_only and widget_data reload over the page they reload, checking the merged props as that page was read. A failure names the test, the page, how it was read, each error's JSON pointer and the contract's rule, so a full visit that fails on its missing shared props points at assert_halogen_partial_reload. A unit test of the kit that reads a partial page builds it unchecked. Its assertions live in `rust/halogen/src/testing/page/`, a file for each part of a page they read: tables, forms, entries, actions, toasts and widgets, with the shared ones in its `mod.rs`. Prefer resource-typed assertions, action visibility/disabled/label/halt checks, widget visibility/data and saved_views/saved_view/missing. Use equals/has_count/missing for unsupported custom/shared/query/group/filter/scroll props. Role snapshots pin forms/tables. Diagnose status, message, component and URL before props: a 404 often means nonmembership or a foreign-title row.
 
 ### Asynchronous work
 
@@ -250,6 +265,6 @@ Stop only your own processes. Never modify or serve ~/Workspaces/laravel-rust, u
 
 Match checks to behavior: pure-logic units, compile-fail cases for introduced bounds, Forge behavior/denial/invalid-input tests under the correct title/panel, and crate fixtures for contracts/unplaced rules. Owned resources need isolation/ownership/smoke coverage; shared opt-outs need map explanations. Async features need fake assertions and preserved origin, and page features need typed helpers.
 
-Run relevant conformance/renderer and semantic browser checks and inspect appearance changes. Documentation requires structural tests and affected Shop doctests. Previews also require reviewed generation, a clean docs_previews rerun and previews.test.tsx. Commit generated types/corpus/snapshots/scenes and applicable baselines with their sources. Rewrite affected documentation and maps whole under AGENTS.md. Build dist/theme/asset module for local tests and restore them after E2E, immediately before committing.
+Run the contract's suites when the wire changes, relevant conformance/renderer and semantic browser checks, and inspect appearance changes. Documentation requires structural tests and affected Shop doctests. Previews also require reviewed generation, a clean docs_previews rerun and previews.test.tsx. Commit the contract with its generated types and halogen-schema's copy, and corpus/snapshots/scenes and applicable baselines, with their sources. Rewrite affected documentation and maps whole under AGENTS.md. Build dist/theme/asset module for local tests and restore them after E2E, immediately before committing.
 
 Full lane verification includes, in `rust/`, cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace and cargo machete, and at the root npm run build/check/types:check/test, with applicable budgets/browser checks, followed by output restoration. A targeted prose-only task needs its documentation checks, without unrelated builds or database work.

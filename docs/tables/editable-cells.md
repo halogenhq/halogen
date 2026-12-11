@@ -65,7 +65,7 @@ Switches and checkboxes save on change; selects save on selection. Inputs save c
 Each cell sends `PATCH /admin/products/{product}/columns/{column}` through the form field with the same name. The write checks:
 
 - the record policy's `update` ability;
-- the field's rules, `visible_to` and `editable_by`, described in [Control who sees and changes a field](../forms/field-authorization.md);
+- the field's rules, `visible_for` and `editable_for`, described in [Control who sees and changes a field](../forms/field-authorization.md);
 - the save's [hooks](../resources/lifecycle-hooks.md) and write events;
 - the row version loaded with the list, described in [Handle concurrent edits](../resources/stale-saves.md).
 

@@ -40,7 +40,7 @@ impl<U> Clone for MenuTarget<U> {
 /// ```ignore
 /// Panel::new(AdminPolicy::view_panel)
 ///     .user_menu_items([
-///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible(AdminPolicy::view_billing),
+///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible_for(AdminPolicy::view_billing),
 ///         MenuItem::new("Help").url("https://help.example.com").open_url_in_new_tab(),
 ///     ])
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
@@ -51,6 +51,12 @@ pub struct MenuItem<U> {
     icon: Option<Icon>,
     color: Option<Color>,
     visible: Option<BoxAbility<U>>,
+}
+
+impl<U> std::fmt::Debug for MenuItem<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("MenuItem").finish_non_exhaustive()
+    }
 }
 
 impl<U: PanelUser> MenuItem<U> {
@@ -109,7 +115,7 @@ impl<U: PanelUser> MenuItem<U> {
 
     /// Shows the item only to the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_billing`, allows.
-    pub fn visible<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,

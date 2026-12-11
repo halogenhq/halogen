@@ -49,6 +49,7 @@ mod batches;
 mod boot;
 mod broadcast;
 mod collaboration;
+mod contract;
 mod database_notifications;
 mod discussions;
 mod email_change;
@@ -163,21 +164,40 @@ pub trait AssertsHalogenPages {
     /// Panics when the response doesn't contain an Inertia page, such as a redirect that the request
     /// didn't follow, naming its status and where it leads.
     fn assert_halogen(&self) -> AssertableHalogenPage;
+
+    /// Reads the response to a partial reload, a request with the `X-Inertia-Partial-Component`
+    /// and `X-Inertia-Partial-Data` headers, as [`assert_halogen`](Self::assert_halogen) reads a
+    /// full visit's: its page holds the props that the reload asked for, without the shared ones.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`assert_halogen`](Self::assert_halogen) does.
+    fn assert_halogen_partial_reload(&self) -> AssertableHalogenPage;
 }
 
 impl AssertsHalogenPages for TestResponse {
     #[track_caller]
     fn assert_halogen(&self) -> AssertableHalogenPage {
-        let status = self.status();
-        if status.is_redirection() {
-            panic!(
-                "expected a Halogen page, but the response is a {status} redirect to {}: send the request with \
-                 `follow_redirects()`",
-                self.header("location").unwrap_or_default()
-            );
-        }
-        AssertableHalogenPage::new(self.assert_inertia(), status)
+        halogen_page(self, false)
     }
+
+    #[track_caller]
+    fn assert_halogen_partial_reload(&self) -> AssertableHalogenPage {
+        halogen_page(self, true)
+    }
+}
+
+#[track_caller]
+fn halogen_page(response: &TestResponse, is_partial: bool) -> AssertableHalogenPage {
+    let status = response.status();
+    if status.is_redirection() {
+        panic!(
+            "expected a Halogen page, but the response is a {status} redirect to {}: send the request with \
+             `follow_redirects()`",
+            response.header("location").unwrap_or_default()
+        );
+    }
+    AssertableHalogenPage::new(response.assert_inertia(), status, is_partial)
 }
 
 /// Sends a write as the panel's forms do.

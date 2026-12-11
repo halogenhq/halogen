@@ -54,10 +54,29 @@ pub struct DateTimePicker<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DateTimePicker")
+            .field("without_time", &self.without_time)
+            .field("without_timezone", &self.without_timezone)
+            .field("seconds", &self.seconds)
+            .field("native", &self.native)
+            .field("close_on_date_selection", &self.close_on_date_selection)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A date picker: [`DateTimePicker::new(column).without_time()`](DateTimePicker::without_time), as
 /// Filament names it. It has no builder of its own, so a date picker takes every modifier of a
 /// date and time picker.
 pub enum DatePicker {}
+
+impl std::fmt::Debug for DatePicker {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("DatePicker").finish_non_exhaustive()
+    }
+}
 
 impl DatePicker {
     #[expect(
@@ -324,10 +343,10 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
-    /// Whether picking a date closes the calendar, which it does unless `close` is `false`: the
+    /// Keeps the calendar open once a date is picked, where picking a date closes it by default: the
     /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
-    pub fn close_on_date_selection(mut self, close: bool) -> Self {
-        self.close_on_date_selection = Some(close);
+    pub fn without_closing_on_date_selection(mut self) -> Self {
+        self.close_on_date_selection = Some(false);
         self
     }
 
@@ -1031,7 +1050,7 @@ mod tests {
             DateTimePicker::new(Post::PUBLISHED_AT)
                 .native()
                 .first_day_of_week(Weekday::Monday)
-                .close_on_date_selection(false)
+                .without_closing_on_date_selection()
                 .default_focused_date(civil::date(2026, 9, 1)),
         );
         assert_eq!(

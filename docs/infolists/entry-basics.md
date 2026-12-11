@@ -34,14 +34,14 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         TextEntry::new(Product::slug)
             .label("Store page")
             .column_span(1)
-            .url(|product: &Product| {
+            .url_with(|product: &Product| {
                 format!("https://shop.example.com/products/{}", product.slug)
             })
             .open_url_in_new_tab()
             .suffix_url_action(
                 UrlAction::new("Preview")
                     .icon(Icon::ExternalLink)
-                    .url(|product: &Product| {
+                    .url_with(|product: &Product| {
                         format!(
                             "https://shop.example.com/products/{}?preview=1",
                             product.slug,
@@ -55,7 +55,7 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
             .inline_label()
             .placeholder("Not set")
             .helper_text("What the supplier charges for one.")
-            .visible_to(ProductPolicy::view_cost)
+            .visible_for(ProductPolicy::view_cost)
             .column_span(1),
         TextEntry::new(Product::stock)
             .numeric(0)
@@ -85,11 +85,11 @@ These options are shared by [`TextEntry`](text-entry.md), [`IconEntry`](icon-ent
 | [`column_span`](#column_span) | number or `Responsive` | Sets grid span |
 | [`column_span_full`](#column_span_full) | — | Spans the full grid |
 | [`column_start`](#column_start), [`column_order`](#column_order) | number or `Responsive` | Sets grid position or order |
-| [`url`](#url) | `Fn(&M) -> impl Into<Option<String>>` | Links the value |
+| [`url_with`](#url_with) | `Fn(&M) -> impl Into<Option<String>>` | Links the value |
 | [`open_url_in_new_tab`](#open_url_in_new_tab) | — | Opens the entry link in another tab |
 | [`hidden_on`](#hidden_on), [`visible_on`](#visible_on) | `Operation` | Controls visibility by page operation |
-| [`visible_to`](#visible_to) | policy ability without a record | Controls visibility by user |
-| [`visible`](#visible) | `Fn(&M) -> bool` | Controls visibility by record |
+| [`visible_for`](#visible_for) | policy ability without a record | Controls visibility by user |
+| [`visible_with`](#visible_with) | `Fn(&M) -> bool` | Controls visibility by record |
 | [`suffix_action`](#suffix_action) | action type parameter | Adds a record action |
 | [`suffix_url_action`](#suffix_url_action) | `UrlAction<M>` | Adds a URL action |
 
@@ -232,7 +232,7 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 
 ## Links
 
-### `url`
+### `url_with`
 
 Return a URL for the record, or `None` to leave the value unlinked. Panel URLs use Inertia visits; other URLs use ordinary links. The server accepts only `http`, `https`, `mailto` and `tel` schemes. Link a customer’s email address:
 
@@ -242,12 +242,12 @@ Return a URL for the record, or `None` to leave the value unlinked. Panel URLs u
 # use crate::models::*;
 # fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> { infolist.components((
 TextEntry::new(Customer::email)
-    .url(|customer: &Customer| format!("mailto:{}", customer.email))
+    .url_with(|customer: &Customer| format!("mailto:{}", customer.email))
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.url)
+[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.url_with)
 
 ### `open_url_in_new_tab`
 
@@ -284,7 +284,7 @@ Show the entry only on the specified operation. Calls add allowed operations and
 
 Visibility runs on the server before the response is built. A denied entry and its state are absent from View pages and action modal infolists. Route keys and record titles travel independently, so choose nonsensitive columns for both.
 
-### `visible_to`
+### `visible_for`
 
 Pass a policy ability that accepts a user without a record. Shop admits admins to the cost entry while letting staff read the product without receiving its cost:
 
@@ -310,20 +310,20 @@ impl ProductPolicy {
 # use halogen::entries::*;
 # use crate::models::*;
 # fn infolist(infolist: Infolist<Product>) -> Infolist<Product> { infolist.components((
-TextEntry::new(Product::cost).money("USD").visible_to(ProductPolicy::view_cost)
+TextEntry::new(Product::cost).money("USD").visible_for(ProductPolicy::view_cost)
 # ,)) }
 # fn main() {}
 ```
 
-Forms reject entry `visible_to`, `visible` and suffix actions at boot. Use those options in an infolist, or control a form entry with layout visibility. The error is:
+Forms reject entry `visible_for`, `visible_with` and suffix actions at boot. Use those options in an infolist, or control a form entry with layout visibility. The error is:
 
 ```text
-the `cost` entry's `visible_to`, `visible` and suffix action apply on the View page: put it in the resource's `infolist()`, or hide it from a form with a layout's `visible_to`
+the `cost` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the resource's `infolist()`, or hide it from a form with a layout's `visible_for`
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_to)
+[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_for)
 
-### `visible`
+### `visible_with`
 
 Use a typed record predicate to control whether the entry appears. Display shipment time only for orders with that value:
 
@@ -334,12 +334,12 @@ Use a typed record predicate to control whether the entry appears. Display shipm
 # fn infolist(infolist: Infolist<Order>) -> Infolist<Order> { infolist.components((
 TextEntry::new(Order::shipped_at)
     .date_time()
-    .visible(|order: &Order| order.shipped_at.is_some())
+    .visible_with(|order: &Order| order.shipped_at.is_some())
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible)
+[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_with)
 
 ## Actions beside a value
 
@@ -377,12 +377,12 @@ the `status` entry's suffix action `mark-as-shipped` isn't one of the resource's
 
 ### `suffix_url_action`
 
-Place a [URL action](../actions/url-actions.md) after the value. It appears when the record supplies an allowed URL and follows the scheme checks for [`url`](#url). The [usage sample](#usage) links to a product preview.
+Place a [URL action](../actions/url-actions.md) after the value. It appears when the record supplies an allowed URL and follows the scheme checks for [`url_with`](#url_with). The [usage sample](#usage) links to a product preview.
 
 An action without a URL panics while building the entry:
 
 ```text
-the `slug` entry's suffix action `preview` has no URL: give it one with `url`
+the `slug` entry's suffix action `preview` has no URL: give it one with `url_with`
 ```
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix_url_action)
@@ -438,11 +438,11 @@ Action modal infolists and repeatable entries load all their contents together. 
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.lazy)
 
-### `Section::visible_to`
+### `Section::visible_for`
 
 Admit an infolist layout through a policy ability. Denial removes the layout, its entries and their values from the response.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_to)
+[docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for)
 
 ### `Section::visible`
 
@@ -455,10 +455,10 @@ use halogen::form::Section;
 use crate::models::{Product, ProductPolicy};
 
 Section::new("Purchasing")
-    .visible_to(ProductPolicy::view_cost)
+    .visible_for(ProductPolicy::view_cost)
     .schema((
         TextEntry::new(Product::cost).money("USD"),
-        TextEntry::state("margin", |product: &Product| {
+        TextEntry::computed("margin", |product: &Product| {
             product.cost.as_ref().map(|cost| product.price.clone() - cost.clone())
         })
         .money("USD"),

@@ -36,15 +36,15 @@ impl Plugin<User> for StockAlerts {
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
         panel
-            .render_hook_using::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_using(move |_admin: User| async move {
+            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_with(move |_admin: User| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
                         url: laravel::url::route(download, ())?,
                     })
                 })
-                .visible(ProductPolicy::create)
+                .visible_for(ProductPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);
@@ -69,18 +69,12 @@ impl Plugin<User> for StockAlerts {
     }
 }
 
-/// What `StockAlertsNotice` receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/stock-alerts-notice.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-alerts-notice.gen.ts"
-)]
+/// What `StockAlertsNotice` receives as `props`, which
+/// `resources/js/halogen/stock-alerts-notice.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockAlertsNoticeProps {
     /// How many active products run low.
-    #[ts(type = "number")]
     pub count: u64,
     /// The number of units that they have fewer of.
     pub threshold: i32,

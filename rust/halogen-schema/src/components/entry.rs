@@ -3,16 +3,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Alignment, ColumnSpan, Responsive, is_false};
 use crate::{Action, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
 /// record carries the value under its `name`, and [`EntryStates`] its URL.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct EntryBase {
     /// The key of the entry's value in the record.
@@ -60,7 +56,6 @@ pub struct EntryBase {
 /// An action that an entry shows beside its value, with what it is on the record that the page shows.
 /// The View page receives its state; anywhere else, it has none, and the action doesn't show.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct EntryAction {
     /// The action, as the user may see it.
     pub action: Action,
@@ -72,7 +67,6 @@ pub struct EntryAction {
 /// What a record's entries show: their values, and the URLs that those with one link to, by entry
 /// name. A lazy section of an infolist loads its entries' states as one prop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct EntryStates {
     /// The entries' values, by entry name.
     pub values: Map<String, Value>,

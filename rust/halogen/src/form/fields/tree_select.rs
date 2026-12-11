@@ -29,6 +29,15 @@ pub struct TreeSelect<M, V, R> {
     related: PhantomData<fn() -> R>,
 }
 
+impl<M, V, R> std::fmt::Debug for TreeSelect<M, V, R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TreeSelect")
+            .field("expanded", &self.expanded)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue, R> Select<M, V, R> {
     /// A tree of the records of a related model, `R`, whose records nest: `key` is this model's
     /// foreign key column, which holds a key of `R`, `title` the related model's text column that
@@ -97,8 +106,8 @@ impl<M, V, R> TreeSelect<M, V, R> {
 
 impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
     /// Narrows the records that the tree offers, and that a write may choose, as
-    /// [`Select::modify_query`] does.
-    pub fn modify_query<U, F>(mut self, modify: F) -> Self
+    /// [`Select::query_with`] does.
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,

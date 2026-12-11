@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::Icon;
 
@@ -10,7 +7,6 @@ use crate::Icon;
 /// popup, and an input of the time, or with `native`, the browser's own input. The wire carries an
 /// instant as an RFC 3339 string, or without a time, a calendar date as `YYYY-MM-DD`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DateTimePicker {
     /// The props every field has.

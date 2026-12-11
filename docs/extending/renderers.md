@@ -17,7 +17,7 @@ A renderer turns Halogen's versioned schema and Inertia props into an interactiv
 
 The Rust builders describe the panel without a UI framework. `halogen-schema` defines its wire types and generates the corresponding TypeScript types in `@halogenhq/core`.
 
-Core also holds behavior that renderers share: form state and conditions, validation decoding, drafts, uploads, writes in flight, toasts, translations, formatting and table state. Its registry connects application asset modules to custom components. Its CSS supplies tokens, patterns, the color map and fonts.
+Core also holds behavior that renderers share: form state and expressions, validation decoding, drafts, uploads, writes in flight, toasts, translations, formatting and table state. Its registry connects application asset modules to custom components. Its CSS supplies tokens, patterns, the color map and fonts.
 
 Renderer code binds that behavior to its framework and draws the controls. The repository's neutrality checks keep framework dependencies inside renderer packages and crates. This gives each renderer the same rules for values, requests and schema interpretation.
 

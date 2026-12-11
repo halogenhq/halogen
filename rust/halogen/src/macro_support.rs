@@ -92,6 +92,11 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
+/// How `table`'s search matches its searchable columns, as its `search_mode` set it.
+pub fn search_mode<M>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
+    table.search_mode
+}
+
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
 pub fn milliseconds(delay: std::time::Duration) -> u32 {
     u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)

@@ -2,7 +2,7 @@ import type { CustomFieldProps } from '@halogenhq/core';
 import { Button, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@halogenhq/react';
 import { circleMarker, map as leafletMap, tileLayer, type CircleMarker, type Map as LeafletMap } from 'leaflet';
 import { useEffect, useRef } from 'react';
-import type { MapPickerProps } from '../map-picker.gen';
+import type { MapPickerProps } from '../map-picker.schema';
 
 /** A point on the map, as the venue's `location` column holds it. */
 type Point = { lat: number | null; lng: number | null };

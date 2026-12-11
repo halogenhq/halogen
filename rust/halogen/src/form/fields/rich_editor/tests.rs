@@ -44,7 +44,7 @@ fn an_editor_describes_its_toolbar_and_attachments() {
     let content = schema(
         RichEditor::new(Post::CONTENT)
             .toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Link], &[RichEditorTool::Undo]])
-            .disable_toolbar_buttons(&[RichEditorTool::Undo])
+            .without_toolbar_buttons(&[RichEditorTool::Undo])
             .file_attachments_accepted_file_types(["image/png"])
             .file_attachments_max_size_kb(512),
     );
@@ -264,7 +264,7 @@ fn an_editor_describes_its_dropdowns_floating_toolbars_heights_and_colors() {
                     .textual_buttons()
                     .into()],
             ])
-            .disable_toolbar_buttons(&[H4])
+            .without_toolbar_buttons(&[H4])
             .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDelete][..])])
             .min_height("12rem")
             .max_height("40rem")

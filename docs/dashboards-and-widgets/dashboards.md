@@ -393,7 +393,7 @@ Actions run at `POST /admin/reports/actions/{action}` under both the dashboard's
 
 ## Send the panel's home elsewhere
 
-For a panel that opens on the orders list, omit a home dashboard and supply `home_url_using`:
+For a panel that opens on the orders list, omit a home dashboard and supply `home_url_with`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -405,7 +405,7 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-        .home_url_using(|_user: &User| OrderResource::url(ResourcePage::Index))
+        .home_url_with(|_user: &User| OrderResource::url(ResourcePage::Index))
 }
 # fn main() {}
 ```
@@ -429,7 +429,7 @@ A nonempty slug requires a title. Set `const TITLE: Option<&'static str> = Some(
 - it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard a slug, or drop the `home_url`
 ```
 
-Choose one home destination. Give the dashboard a slug, or remove `home_url` or `home_url_using`.
+Choose one home destination. Give the dashboard a slug, or remove `home_url` or `home_url_with`.
 
 ### The panel fails to boot: "placed on a resource's page with `on`"
 

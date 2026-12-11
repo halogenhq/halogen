@@ -21,7 +21,7 @@ impl Action<PostResource> for Feature {
             .color_with(|post| if post.featured { Color::Gray } else { Color::Primary })
             .authorization_notification()
             .authorization_message("An editor features posts on the home page.")
-            .visible(|post| post.published || post.featured)
+            .visible_with(|post| post.published || post.featured)
     }
 
     async fn authorize(user: &User, _post: &Post) -> laravel::Result<Access> {

@@ -147,7 +147,7 @@ impl IssueResource {
                         // issue ends up, but can't choose it.
                         Radio::new(Issue::status)
                             .enum_options()
-                            .disable_option_when(|status| status == "sent")
+                            .disabled_options_with(|status| status == "sent")
                             .inline()
                             .required()
                             .default(IssueStatus::Draft),

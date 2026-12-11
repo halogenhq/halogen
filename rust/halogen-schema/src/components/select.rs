@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::Icon;
 
 /// A choice among options, or among the records of a related model.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Select {
     /// The props every field has.
@@ -116,7 +112,6 @@ builtin!(Select);
 
 /// The side that the list of a [`Select`] opens on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SelectPosition {
     /// Above the select.
@@ -129,7 +124,6 @@ pub enum SelectPosition {
 /// field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
 /// order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum OptionsFrom {
     /// The name of the one field.
@@ -140,7 +134,6 @@ pub enum OptionsFrom {
 
 /// Options of a [`Select`] shown under a heading.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct OptionGroup {
     /// The group's heading in the list of options.
     pub label: String,
@@ -150,7 +143,6 @@ pub struct OptionGroup {
 
 /// One option of a [`Select`]. The value is the text the browser sends for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct SelectOption {
     /// The value that the field submits.
     pub value: String,
@@ -183,7 +175,6 @@ impl SelectOption {
 
 /// The related model that a [`Select`] chooses a record of.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Relationship {
     /// The related model's column that labels each option.
@@ -201,7 +192,6 @@ pub struct Relationship {
 /// to choose, or edits the chosen one, as the user may see it, which the field's option-form
 /// endpoint serves.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct OptionForm {
     /// The modal's heading, such as "Create tag".
@@ -214,9 +204,12 @@ pub struct OptionForm {
     pub form: crate::Form,
     /// The record that the form edits, by field, without the fields that the user may not see, or
     /// none for a create.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
-    pub record: Option<serde_json::Value>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record: Option<Option<serde_json::Value>>,
     /// The route key of the record that the form edits, which its file fields upload for, or none
     /// for a create.
     #[serde(default, skip_serializing_if = "Option::is_none")]

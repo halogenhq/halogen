@@ -3,15 +3,11 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Responsive, is_false};
 use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FieldBase {
     /// The column the field writes, which is also the input's key.
@@ -29,7 +25,7 @@ pub struct FieldBase {
     /// The pages that leave the field out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
-    /// Whether the field keeps its value while a condition hides it: the form submits it, and the
+    /// Whether the field keeps its value while an expression hides it: the form submits it, and the
     /// server validates and writes it, as it does a shown field's.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dehydrated_when_hidden: bool,
@@ -97,20 +93,20 @@ pub struct FieldBase {
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    /// Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+    /// Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
     /// about it, such as by the focus that a user shows on it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub visible_to: bool,
-    /// Shows the field only while the condition holds.
+    /// Shows the field only while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,
-    /// Hides the field while the condition holds.
+    /// Hides the field while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<Expr>,
-    /// Requires a value while the condition holds, on top of `required` and `requiredOn`.
+    /// Requires a value while the expression holds, on top of `required` and `requiredOn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required_when: Option<Expr>,
-    /// Disables the field while the condition holds. A disabled field submits nothing.
+    /// Disables the field while the expression holds. A disabled field submits nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_when: Option<Expr>,
     /// Fills the field from another field's value as the user types it, until the user edits this one.
@@ -137,7 +133,6 @@ pub struct FieldBase {
 
 /// What a field shows in one of its slots: after its label, or under its input.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum FieldSlot {
     /// A short text, an icon, or both.
@@ -165,7 +160,6 @@ pub enum FieldSlot {
 /// on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
 /// answers with what it changed. With one, the browser runs the transform alone, without a request.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FormAction {
     /// The action's trigger and its confirmation.
     #[serde(flatten)]
@@ -177,7 +171,6 @@ pub struct FormAction {
 
 /// What an action that runs in the browser alone does with the form's state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum FormTransform {
     /// Sets `field` to the value of `from`, as `using` turns it into the field's, as if the user had
@@ -200,7 +193,6 @@ pub enum FormTransform {
 /// When a live field sends the form's state: as its value changes, unless it waits for the user to
 /// leave it or to stop typing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LiveField {
     /// Whether it waits for the user to leave the field.
@@ -214,7 +206,6 @@ pub struct LiveField {
 /// Where a field takes its value from while the user hasn't edited it: another field's value, as
 /// `using` turns it into this one's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct DeriveFrom {
     /// The field whose value this one follows.
     pub field: String,
@@ -224,7 +215,6 @@ pub struct DeriveFrom {
 
 /// How a field's value follows another's, in the browser.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Derive {
     /// The value as a URL slug, as `laravel::str::Str::slug` writes it: "Hello, World!" is `hello-world`.
@@ -244,7 +234,6 @@ pub enum Derive {
 
 /// How many grid columns a component spans: a number, or `"full"` for every column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
 pub enum ColumnSpan {
     /// That many of the grid's columns.
     Columns(u8),

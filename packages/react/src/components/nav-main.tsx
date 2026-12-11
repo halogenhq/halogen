@@ -115,8 +115,8 @@ export function useNavLinks() {
         path,
         link,
         home: homeUrl ? [] : [dashboard],
-        ungrouped: navigation.filter((group) => !group.label),
-        grouped: navigation.filter((group) => group.label),
+        ungrouped: (navigation ?? []).filter((group) => !group.label),
+        grouped: (navigation ?? []).filter((group) => group.label),
     };
 }
 

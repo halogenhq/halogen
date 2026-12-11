@@ -36,6 +36,21 @@ pub struct NotificationAction {
     close: bool,
 }
 
+impl std::fmt::Debug for NotificationAction {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NotificationAction")
+            .field("name", &self.name)
+            .field("url", &self.url)
+            .field("run_url", &self.run_url)
+            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
+            .field("mark_as_read", &self.mark_as_read)
+            .field("mark_as_unread", &self.mark_as_unread)
+            .field("close", &self.close)
+            .finish_non_exhaustive()
+    }
+}
+
 impl NotificationAction {
     /// An action labelled `label`, which `url` points somewhere or `run` runs on the server.
     pub fn new(label: impl Into<String>) -> Self {

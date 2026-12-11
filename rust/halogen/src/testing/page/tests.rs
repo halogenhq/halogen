@@ -107,7 +107,7 @@ fn post_form() -> Value {
 }
 
 #[test]
-fn fields_are_hidden_by_operation_and_by_conditions_over_the_defaults() {
+fn fields_are_hidden_by_operation_and_by_expressions_over_the_defaults() {
     let create = page_of("Halogen/Resources/Create", json!({ "resource": post_form() }));
     create
         .assert_form_field_hidden("canonical_url")
@@ -186,9 +186,9 @@ fn a_hidden_field_must_be_in_the_form() {
     page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("featured");
 }
 
-/// The cases that every resolver of the conditions shares (`FieldStates::resolve` and `resolveFields`).
+/// The cases that every resolver of the expressions shares (`FieldStates::resolve` and `resolveFields`).
 #[test]
-fn conditions_settle_as_the_shared_cases_do() {
+fn expressions_settle_as_the_shared_cases_do() {
     #[derive(serde::Deserialize)]
     struct Case {
         name: String,
@@ -329,9 +329,12 @@ fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared
     }
 }
 
+/// The page, read as its props type, without the contract's checks that its partial props would fail.
 fn read(component: &str, props: Value) -> AssertableHalogenPage {
     let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
-    AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+    let page = AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK);
+    page.assert_props();
+    page
 }
 
 #[test]
@@ -484,4 +487,27 @@ fn a_missing_entry_names_the_entries_there_are() {
         { "component": "TextEntry", "name": "title" },
     ] });
     page_of("Halogen/Resources/Edit", json!({ "resource": { "form": form } })).assert_infolist_entry_exists("views");
+}
+
+/// The page that a full visit, or a partial reload when `is_partial`, gives, read with the
+/// contract's checks.
+#[cfg(feature = "contract-checks")]
+fn visit(component: &str, props: Value, is_partial: bool) -> AssertableHalogenPage {
+    let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
+    AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK, is_partial)
+}
+
+#[test]
+#[cfg(feature = "contract-checks")]
+#[should_panic(
+    expected = "the props of the page `Halogen/Dashboard` (a full visit: read a partial reload's response with"
+)]
+fn a_full_visit_without_the_shared_props_fails_the_contract() {
+    visit("Halogen/Dashboard", json!({}), false);
+}
+
+#[test]
+#[cfg(feature = "contract-checks")]
+fn a_partial_reload_carries_the_props_it_asked_for() {
+    visit("Halogen/Dashboard", json!({ "filterErrors": {} }), true);
 }

@@ -89,8 +89,8 @@ impl Action<Notes> for Publish {
         definition
             .requires_confirmation()
             .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
-            .visible(|note| note.title != "hidden")
-            .disabled(|note| note.title == "locked")
+            .visible_with(|note| note.title != "hidden")
+            .disabled_with(|note| note.title == "locked")
     }
 
     async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
@@ -358,7 +358,7 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
 
 fn view() -> UrlAction<Note> {
     UrlAction::new("View on blog")
-        .url(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
+        .url_with(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
         .open_url_in_new_tab()
 }
 
@@ -461,7 +461,7 @@ fn an_action_does_not_take_a_builtin_name() {
 #[test]
 #[should_panic(expected = "the action `view` takes the name of a built-in action")]
 fn a_url_action_does_not_take_a_builtin_name() {
-    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url(|_: &Note| None::<String>));
+    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url_with(|_: &Note| None::<String>));
 }
 
 #[test]
@@ -494,7 +494,7 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
         false
     }
     let hidden = Actions::<Notes>::new()
-        .add_with::<Publish>(|definition| definition.schema((TextInput::new(PublishInput::NOTE).visible_to(nobody),)));
+        .add_with::<Publish>(|definition| definition.schema((TextInput::new(PublishInput::NOTE).visible_for(nobody),)));
     assert_eq!(
         serde_json::to_value(hidden.to_schema()).unwrap()[0]["schema"][0]["name"],
         json!("note")
@@ -503,7 +503,7 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
     assert_eq!(schema[0]["schema"], json!([]));
 
     let locked = Actions::<Notes>::new().group(ActionGroup::new().add_with::<Publish>(|definition| {
-        definition.schema((TextInput::new(PublishInput::NOTE).editable_by(nobody),))
+        definition.schema((TextInput::new(PublishInput::NOTE).editable_for(nobody),))
     }));
     let schema = serde_json::to_value(ready(locked.to_schema_for(&())).unwrap()).unwrap();
     assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
@@ -511,8 +511,8 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
 
 #[test]
 fn a_disabled_page_action_has_no_url() {
-    let actions =
-        Actions::<Notes>::new().add_with::<EditAction>(|definition| definition.disabled(|note| note.title == "locked"));
+    let actions = Actions::<Notes>::new()
+        .add_with::<EditAction>(|definition| definition.disabled_with(|note| note.title == "locked"));
     let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
     assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
     assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
@@ -561,7 +561,7 @@ impl BulkAction<Notes> for RenameSelected {
     fn definition(definition: ActionDefinition<Note, RenameInput>) -> ActionDefinition<Note, RenameInput> {
         definition
             .schema((TextInput::new(RenameInput::TITLE).required(),))
-            .visible(|note| note.title != "hidden")
+            .visible_with(|note| note.title != "hidden")
             .deselect_records_after_completion()
     }
 
@@ -675,7 +675,7 @@ impl Action<Notes> for Rename {
     fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
         definition
             .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
-            .fill(|note: &Note, _: &()| PublishInput {
+            .fill_with(|note: &Note, _: &()| PublishInput {
                 note: note.title.clone(),
             })
             .modal_heading_with(|note| format!("Rename {}", note.title))
@@ -882,7 +882,7 @@ fn a_fill_takes_the_resources_user() {
         fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
             definition
                 .schema((TextInput::new(PublishInput::NOTE),))
-                .fill(|note: &Note, _: &u8| PublishInput {
+                .fill_with(|note: &Note, _: &u8| PublishInput {
                     note: note.title.clone(),
                 })
         }

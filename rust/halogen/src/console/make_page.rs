@@ -179,9 +179,15 @@ pub(crate) fn make(
         Kind::Custom | Kind::Profile | Kind::Registration | Kind::TenantRegistration | Kind::TenantProfile => None,
     };
     let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
-    for file in [Some(&file), custom.then_some(&component), test.as_ref()]
-        .into_iter()
-        .flatten()
+    let schema = format!("resources/js/halogen/{kebab}.schema.json");
+    for file in [
+        Some(&file),
+        custom.then_some(&component),
+        custom.then_some(&schema),
+        test.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
     {
         project.refuse_existing(file, force)?;
     }
@@ -190,7 +196,7 @@ pub(crate) fn make(
     let title = base_name.headline();
     let tag = app_tag(&format!("{kebab}-page"));
     let (types, props) = (
-        format!("../../../resources/js/halogen/{kebab}.gen"),
+        format!("../../../resources/js/halogen/{kebab}.schema"),
         format!("{base_name}Props"),
     );
     let tenant = tenant.unwrap_or_default();
@@ -288,6 +294,8 @@ pub(crate) fn make(
         };
         project.write(&component, &render(&template, &values))?;
         notes.push(Note::Done(format!("Created {component}.")));
+        project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+        notes.push(Note::Done(format!("Created {schema}.")));
         module.register(
             &project,
             &admin,
@@ -299,11 +307,14 @@ pub(crate) fn make(
         )?;
         notes.push(Note::Warn(match module {
             Module::Extensions(_) => format!(
-                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts, and `npm run build:halogen` to build {EXTENSIONS}."
+                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript, and run \
+                 `npm run build:halogen` to build {EXTENSIONS}."
             ),
             Module::Elements => format!(
-                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts. {ELEMENTS} registers \
-                 the page."
+                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript. {ELEMENTS} \
+                 registers the page."
             ),
         }));
     }
@@ -371,7 +382,11 @@ mod tests {
         assert!(page.contains(r#"const COMPONENT: &'static str = "SalesReports";"#));
         assert!(page.contains(r#"const SLUG: &'static str = "sales-reports";"#));
         assert!(page.contains(r#"const TITLE: &'static str = "Sales Reports";"#));
-        assert!(page.contains(r#"export_to = "../resources/js/halogen/sales-reports.gen.ts""#));
+        assert!(
+            project
+                .read("resources/js/halogen/sales-reports.schema.json")
+                .contains(r#""title": "SalesReportsProps""#)
+        );
         assert_eq!(
             project.read("src/admin/pages/mod.rs"),
             "mod sales_reports;\n\npub use sales_reports::SalesReportsPage;\n"
@@ -415,6 +430,25 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_page_keeps_the_props_schema_of_a_component_of_its_name() {
+        let project = Scratch::new("schema-collision");
+        project.write(
+            "resources/js/halogen/rating.schema.json",
+            r#"{ "title": "RatingProps" }"#,
+        );
+
+        assert_eq!(
+            make(&project.0, &Module::Elements, "Rating", Kind::Custom, None, None, false).unwrap_err(),
+            "resources/js/halogen/rating.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/pages/rating.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/rating.schema.json"),
+            r#"{ "title": "RatingProps" }"#
+        );
+    }
+
+    #[test]
     fn a_custom_pages_element_is_registered_for_every_renderer() {
         let project = Scratch::new("element");
 
@@ -438,7 +472,7 @@ mod tests {
         );
         assert!(
             element.contains(
-                "import('@halogenhq/core').HalogenPageElement<import('../../../resources/js/halogen/sales-reports.gen').SalesReportsProps>"
+                "import('@halogenhq/core').HalogenPageElement<import('../../../resources/js/halogen/sales-reports.schema').SalesReportsProps>"
             ),
             "{element}"
         );
