@@ -20,6 +20,12 @@
                 "email": "",
                 "avatarUrl": ""
             }
+        },
+        "actionStates": {
+            "publish": {
+                "disabled": true,
+                "tooltip": "Only editors publish."
+            }
         }
     },
     "cases": [

@@ -172,6 +172,10 @@ type ActionModal struct {
 	Description *string `json:"description,omitzero"`
 	// Fill is the input that the modal's fields start from, by field, in place of their defaults.
 	Fill map[string]jsontext.Value `json:"fill,omitzero"`
+	// FooterActions is what each of the action's `extraFooterActions` is on the record for the user, by
+	// name: the modal hides a footer action without a state, shows a disabled one with its tooltip, and
+	// toasts a denied one's `authorizationNotification` when it is chosen.
+	FooterActions map[string]RecordActionState `json:"footerActions,omitzero"`
 	// Heading is the heading, in place of the action's `modalHeading`.
 	Heading *string `json:"heading,omitzero"`
 	// OptionLabels is the labels of the related records that the fill's relationship selects choose,
