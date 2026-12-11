@@ -132,6 +132,10 @@ pub struct Panel {
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
+    /// The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's
+    /// order, each named in its own language. A panel with one locale offers none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locales: Vec<String>,
     /// The IANA name of the time zone that the page shows dates in and its pickers read them in,
     /// such as `Asia/Ho_Chi_Minh`, whatever the browser's.
     pub timezone: String,

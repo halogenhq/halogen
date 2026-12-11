@@ -1,10 +1,11 @@
 import { isBuiltin } from './components';
+import { isBuiltinFilter } from './filters';
 import type { Translator } from './i18n';
 
 /**
  * The host's own components, pages and icons, which the host's asset modules (`Panel::asset_module`) register by the
- * names that the server's `CustomField`, `CustomColumn`, `CustomEntry`, `CustomWidget`, `HookComponent`, `CustomPage`
- * and `Icon::custom` give them. The renderer looks a component up here before it falls back to `UnknownComponent`. An
+ * names that the server's `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter`, `CustomLayout`, `CustomWidget`,
+ * `HookComponent`, `CustomPage` and `Icon::custom` give them. The renderer looks a component up here before it falls back to `UnknownComponent`. An
  * asset module imports the register functions from `@halogenhq/core/registry`, which the page's import map resolves to
  * the panel's own copy of this module, so that it fills the panel's registry. Its registrations import nothing of a
  * framework, so that they read the same whatever renders the panel.
@@ -37,13 +38,13 @@ function isRegistered(name: string): boolean {
 }
 
 /**
- * Registers the loader of the component that renders the server's custom field, column, entry, widget or render hook
- * whose `COMPONENT` is `name`. The renderer loads it the first time a page shows it.
+ * Registers the loader of the component that renders the server's custom field, column, entry, filter, layout, widget or
+ * render hook whose `COMPONENT` is `name`. The renderer loads it the first time a page shows it.
  *
  * @throws when `name` is a built-in's, or is registered already.
  */
 export function registerHalogenComponent<C>(name: string, load: Loader<C>): void {
-    if (isBuiltin({ component: name }) || isRegistered(name)) {
+    if (isBuiltin({ component: name }) || isBuiltinFilter(name) || isRegistered(name)) {
         throw new Error(`The Halogen component ${name} is registered already`);
     }
     components.set(name, load);
@@ -78,7 +79,7 @@ export function registerHalogenElement(name: string, tag: string, load: () => Pr
     if (tag.startsWith('halogen-')) {
         throw new Error(`The custom element ${tag} of ${name} is under Halogen's own halogen- prefix`);
     }
-    if (isBuiltin({ component: name }) || name.startsWith('Halogen/') || isRegistered(name)) {
+    if (isBuiltin({ component: name }) || isBuiltinFilter(name) || name.startsWith('Halogen/') || isRegistered(name)) {
         throw new Error(`The Halogen component ${name} is registered already`);
     }
     elements.set(name, { tag, load });

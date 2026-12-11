@@ -1,6 +1,6 @@
 ---
 title: "Draw custom fields, columns, entries and hook content"
-description: Draw typed application fields, columns, entries, widgets and hook content, then register and load them in the panel.
+description: Draw typed application fields, columns, entries, filters, layouts, widgets and hook content, then register and load them in the panel.
 type: how-to
 related:
   - shared/javascript-core
@@ -10,13 +10,13 @@ prerequisites:
   - shared/schema
 ---
 
-A custom component draws application-specific content while the panel keeps the surrounding field, table or layout behavior.
+A custom component draws what is particular to your application, while the panel keeps the field, the table, the filter or the layout around it working as it does for its built-ins.
 
-Start with the [edition component guide](../rust/extending/custom-components.md): declare its server props, generate its `.schema.json` and `.schema.d.ts`, bind it to the form or table and list its registry name in an asset module. This guide implements the browser half for React.
+Start with the [edition's component guide](../rust/extending/custom-components.md): declare the component's props on the server, generate its `.schema.json` and `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
 
 ## Draw the control
 
-A stock field can use the panel's `Input` primitive. Its generated `StockStepperProps` supplies `step`. The panel supplies the outer label, helper text and error.
+A stock field draws the panel's `Input` primitive. The generated `StockStepperProps` gives it `step`, and the panel draws the label, the helper text and the error around it.
 
 ```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
 import type { CustomFieldProps } from '@halogenhq/core';
@@ -46,24 +46,26 @@ export default function StockStepper({
 }
 ```
 
-Forward `onBlur` so live-on-blur fields can make their round trip. Use `onChange` to write the form state; a local component state alone won't submit. An empty number input emits null rather than a non-JSON numeric value.
+`onBlur` runs a field's live update on blur, and `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. An empty number input writes `null`, since `NaN` isn't JSON.
 
-The server's declared type and validation still decide whether a submitted value is valid. A custom control doesn't grant write access to hidden or disabled fields.
+The server's declared type and validation decide whether a value is valid, and a custom control writes nothing to a field that is hidden or disabled for the user.
 
 ## Register the loader
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 
-registerHalogenComponent('StockStepper',
-    () => import('./halogen/components/stock-stepper'));
+registerHalogenComponent('StockStepper', () => import('./halogen/components/stock-stepper'));
+registerHalogenComponent('StockLevel', () => import('./halogen/components/stock-level'));
+registerHalogenComponent('StockSlider', () => import('./halogen/components/stock-slider'));
+registerHalogenComponent('ShelfTag', () => import('./halogen/components/shelf-tag'));
 ```
 
-The registry name must exactly match the server declaration and its asset-module manifest. The loader returns a module with a default export. Don't register under a built-in component name or reuse another component, page or element's name.
+Each name matches the server's declaration and the asset module's list exactly, and its loader returns a module with a default export. A name is never a built-in component's or filter's, nor another component's, page's or element's.
 
 ## Draw a column or entry
 
-A column receives the record as well as its cell value. Keep formatting local and avoid fetching a hidden record attribute.
+A column receives the record beside its cell's value. Format the value in the component, and fetch no attribute that the record leaves out.
 
 ```tsx {title="resources/js/halogen/components/stock-level.tsx"}
 import type { CustomColumnProps } from '@halogenhq/core';
@@ -73,29 +75,103 @@ export default function StockLevel({ value }: CustomColumnProps) {
 }
 ```
 
-An entry uses `CustomEntryProps<P>` and reads `component.props` and `value`. The panel supplies its label. A widget uses `CustomWidgetProps<P>` with data under `data`; a hook component uses `RenderHookProps<P>` with data under `props`.
+The panel draws a column's tooltip and its description around the component, so the component draws only the value. An entry takes `CustomEntryProps<P>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
 
-Choose a custom element when the same browser implementation must work across renderers. [Build a custom element](custom-elements.md) uses the shared lifecycle instead of React props.
+## Draw a filter
+
+A filter's component receives `CustomFilterProps<P>`: its schema as `filter`, with your props in `filter.props`, its `value` in the list's query string, the `onChange` that writes it, and `labelId`, the id of the filter's label above it. `onChange` takes an object of the fields that the server's input reads, or `undefined` to turn the filter off, and the list visits itself with the value. The query string's values are strings.
+
+```tsx {title="resources/js/halogen/components/stock-slider.tsx"}
+import type { CustomFilterProps, FilterValue } from '@halogenhq/core';
+import { useRef } from 'react';
+import type { StockSliderProps } from '../stock-slider.schema';
+
+export default function StockSlider({ filter, value, onChange, labelId }: CustomFilterProps<StockSliderProps>) {
+    const min = useRef<HTMLInputElement>(null);
+    const max = useRef<HTMLInputElement>(null);
+    const bounds: Record<string, FilterValue> = typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const most = String(filter.props.most);
+    const commit = () => onChange({ min: min.current?.value ?? '0', max: max.current?.value ?? most });
+
+    return (
+        <div key={JSON.stringify(bounds)} className="grid gap-2">
+            <input
+                ref={min}
+                type="range"
+                min="0"
+                max={most}
+                defaultValue={typeof bounds.min === 'string' ? bounds.min : '0'}
+                aria-labelledby={labelId}
+                className="accent-primary"
+                onPointerUp={commit}
+                onKeyUp={commit}
+            />
+            <input
+                ref={max}
+                type="range"
+                min="0"
+                max={most}
+                defaultValue={typeof bounds.max === 'string' ? bounds.max : most}
+                aria-labelledby={labelId}
+                className="accent-primary"
+                onPointerUp={commit}
+                onKeyUp={commit}
+            />
+        </div>
+    );
+}
+```
+
+The thumbs write the bounds when they come to rest rather than on every step, so the list visits once a move. The `key` draws them afresh when the applied value changes, as when the filter's chip or **Reset** turns the filter off. The server reads the value once it decodes as the filter's input and ignores one that doesn't; the panel draws the filter's chips from the server's indicators.
+
+## Draw a layout
+
+A layout's component receives `CustomLayoutProps<P, ReactNode>`: its schema as `component`, with your props in `component.props`, and `slots`, the components it holds, which the panel renders, in their order. It places each in its own markup.
+
+```tsx {title="resources/js/halogen/components/shelf-tag.tsx"}
+import type { CustomLayoutProps } from '@halogenhq/core';
+import type { ReactNode } from 'react';
+import type { ShelfTagProps } from '../shelf-tag.schema';
+
+export default function ShelfTag({ component, slots }: CustomLayoutProps<ShelfTagProps, ReactNode>) {
+    return (
+        <section
+            aria-label={`Prices in ${component.props.currency}`}
+            className="grid gap-3 rounded-lg border border-dashed p-4"
+        >
+            {slots.map((slot, index) => (
+                <div key={index} className="min-w-0">
+                    {slot}
+                </div>
+            ))}
+        </section>
+    );
+}
+```
+
+Each slot is a field or an entry the panel draws in full, with its label, its errors and its live updates, and the form validates and saves it with the rest. The panel places the layout in its parent's grid and hides it, and the fields it holds, by its schema's visibility, so the component draws only its markup.
+
+Choose a custom element when one implementation serves every renderer: [Build a custom element](custom-elements.md) uses the shared lifecycle in place of React's props.
 
 ## Build and load the module
 
-Use the generated Vite configuration, whose external imports match the panel import map:
+The generated Vite configuration keeps the imports that the panel's import map provides external:
 
 ```shell
 npm run build:halogen
 ```
 
-Deploy its entry, chunks and any stylesheets together. The panel loads the entry before page resolution, then loads the component chunk on first use. Keep application utility classes within the theme's source scan; an asset-module build doesn't make those classes appear in the main stylesheet.
+Deploy its entry, its chunks and its stylesheets together. The panel loads the entry before it resolves a page, then each component's chunk on its first use. Keep your components' utility classes in your theme's source scan: the asset module's build doesn't add them to the panel's stylesheet.
 
 ## Verify the component
 
-Check label activation, typing, clearing, blur, disabled state and a server validation error. Check that focus and caret survive updates. Test a field inside a narrow modal as well as on a full page. A column or entry needs empty and null values as well as a populated record.
+For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check an empty and a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot and the layout hidden on a page.
 
-A missing entry, missing registration and failed component chunk have different notices. Use the [asset-module failure reference](asset-module-contract.md#failure-behavior) to identify which boundary failed.
+A module missing from the list, a name without a registration and a chunk that fails to load each show their own notice. The [asset module contract's failures](asset-module-contract.md#failure-behavior) tell which of them failed.
 
 ## See also
 
 - Reference: [Component props](javascript-core.md#contract-and-component-types)
 - Reference: [React primitives](javascript-react.md)
-- Reference: [Asset modules](asset-module-contract.md)
+- Reference: [Asset module contract](asset-module-contract.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

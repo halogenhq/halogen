@@ -3,6 +3,7 @@ import {
     isBuiltin,
     isContent,
     isCustomField,
+    isCustomLayout,
     isEntry,
     isLayout,
     type AnyComponent,
@@ -636,6 +637,7 @@ export function shownComponents(components: AnyComponent[], operation?: Operatio
 export function shownFields(components: AnyComponent[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (isCustomField(component)) return [component];
+        if (isCustomLayout(component)) return shownFields(component.children, operation);
         if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];
     });

@@ -227,6 +227,7 @@ pub struct AnyPanel<U> {
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) locale_changed: Option<locale::BoxLocaleChanged<U>>,
     pub(crate) translator: Arc<Translator>,
     /// The checks of the application's catalogs that [`catalog`](Panel::catalog) registers, each given
     /// the panel's locales.
@@ -401,6 +402,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             content_security_policy: Arc::default(),
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
+            locale_changed: None,
             translator: Arc::default(),
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),

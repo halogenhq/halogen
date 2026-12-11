@@ -161,6 +161,11 @@ pub(crate) mod sealed {
 pub trait CustomWidget: Serialize + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
+
+    /// Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+    /// after the page, unless the widget is [`eager`](WidgetOptions::eager): for a map or a chart of the
+    /// host's, whose data costs as much as a built-in chart's.
+    const WHEN_VISIBLE: bool = false;
 }
 
 impl<P: CustomWidget> sealed::Sealed for P {
@@ -169,6 +174,7 @@ impl<P: CustomWidget> sealed::Sealed for P {
 
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
+    const WHEN_VISIBLE: bool = P::WHEN_VISIBLE;
 
     fn into_data(self) -> laravel::Result<Data> {
         Data::json(self)

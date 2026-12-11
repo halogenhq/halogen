@@ -59,6 +59,7 @@ pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::ai_access::AiAccess;
 pub(crate) use layouts::ai_access::places_ai_access;
 pub use layouts::callout::Callout;
+pub use layouts::custom::HostLayout;
 pub use layouts::empty_state::EmptyState;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::flex::Flex;

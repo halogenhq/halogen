@@ -8085,9 +8085,17 @@ export type CustomColumn = ColumnBase & {
      */
     custom: 'column';
     /**
+     * The record's attribute whose value shows below each cell's, smaller and muted.
+     */
+    description?: string;
+    /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;
+    /**
+     * The text shown on hover or focus of each cell.
+     */
+    tooltip?: string;
 };
 /**
  * A part of a table's columns layout, which lays each record out as a card of its columns rather
@@ -8156,12 +8164,12 @@ export type ColumnManagerLayout = 'dropdown' | 'modal';
  */
 export type ColumnSpan = number | 'full';
 /**
- * A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field or entry, or a plugin's component, the open branch.
+ * A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field, entry or layout, or a plugin's component, the open branch.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Component".
  */
-export type Component = BuiltinComponent | CustomField | CustomEntry | OpenComponent;
+export type Component = BuiltinComponent | CustomField | CustomEntry | CustomLayout | OpenComponent;
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,
  * with the field's props and the host's own, typed by the field's `Props`.
@@ -8204,6 +8212,44 @@ export type CustomEntry = EntryBase & {
     props: unknown;
 };
 /**
+ * A layout that a component of the host's asset module renders around its children, each of which
+ * the panel draws in a slot that the component places, as [`CustomField`] is a field.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomLayout".
+ */
+export type CustomLayout = Visibility & {
+    /**
+     * The fields, entries and layouts inside it, one slot each.
+     */
+    children: Component[];
+    /**
+     * Where the layout sits in its parent's grid's order: before the others below zero, after them
+     * above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the layout spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the layout starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Layout`].
+     */
+    custom: 'layout';
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+};
+/**
  * One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
  * component's container gives it, whatever the window's width: a section in a modal and the same
  * section on a page each lay out by their own width.
@@ -8220,13 +8266,14 @@ export type ContainerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '
  */
 export type Curve = 'linear' | 'smooth' | 'step';
 /**
- * What a component that the host renders is: a field, an entry or a column. The renderer tells a
- * host's field, which the form store holds a value of, from its entry, which shows the record's.
+ * What a component that the host renders is: a field, an entry, a column, a filter or a layout. The
+ * renderer tells a host's field, which the form store holds a value of, from its entry, which shows
+ * the record's, and from its layout, which holds other components.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Custom".
  */
-export type Custom = 'field' | 'entry' | 'column';
+export type Custom = 'field' | 'entry' | 'column' | 'filter' | 'layout';
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
  *
@@ -10085,7 +10132,7 @@ export interface BuilderBlock {
     name: string;
 }
 /**
- * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field or entry has.
+ * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field, entry or layout has.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OpenComponent".
@@ -10621,6 +10668,40 @@ export interface ColumnGroup {
      * Whether the heading wraps onto more lines rather than widen its columns.
      */
     wrapHeader?: boolean;
+}
+/**
+ * A table filter whose control a component of the host's asset module renders, as [`CustomField`]
+ * is a field. The component writes the filter's value, an object of the fields of the filter's
+ * typed input, which the list's query string carries as `filter[name][key]=value`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomFilter".
+ */
+export interface CustomFilter {
+    /**
+     * Whether the filter shows whatever the user chose.
+     */
+    alwaysOn?: boolean;
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Filter`].
+     */
+    custom: 'filter';
+    /**
+     * The filter's label, which names the component's control.
+     */
+    label: string;
+    /**
+     * The filter's key in `filter[name]`.
+     */
+    name: string;
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
 }
 /**
  * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
@@ -12351,6 +12432,11 @@ export interface Panel {
      * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
      */
     locale: string;
+    /**
+     * The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's
+     * order, each named in its own language. A panel with one locale offers none.
+     */
+    locales?: string[];
     /**
      * The user attribute that the login form asks for, such as `email`.
      */

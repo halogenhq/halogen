@@ -3,6 +3,9 @@ import {
     HALOGEN_LAYOUT,
     type CustomColumn,
     type CustomEntry,
+    type CustomFilter,
+    type CustomLayout,
+    type FilterValue,
     type HalogenLayoutDetail,
     type ResourceRecord,
     type Widget,
@@ -47,6 +50,71 @@ class ConformanceField extends HTMLElement {
 
     connectedCallback() {
         if (!this.contains(this.#input)) this.append(this.#input);
+    }
+}
+
+/**
+ * A filter's control: a text input of the filter's `min`, which the filter's label names through `labelId`, and which
+ * announces each change as the filter's value, `{ min }`, or `undefined` once it is empty.
+ */
+class ConformanceFilter extends HTMLElement {
+    #input = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'numeric' });
+    #filter?: CustomFilter;
+
+    constructor() {
+        super();
+        this.#input.addEventListener('input', () => {
+            const detail: FilterValue | undefined = this.#input.value ? { min: this.#input.value } : undefined;
+            this.dispatchEvent(new CustomEvent(HALOGEN_CHANGE, { detail, bubbles: true }));
+        });
+    }
+
+    set filter(filter: CustomFilter) {
+        this.#filter = filter;
+        this.#input.name = `filter[${filter.name}][min]`;
+    }
+
+    set labelId(id: string) {
+        this.#input.setAttribute('aria-labelledby', id);
+    }
+
+    set value(value: FilterValue | undefined) {
+        const min = value && typeof value === 'object' && !Array.isArray(value) ? value.min : undefined;
+        this.#input.value = typeof min === 'string' ? min : '';
+    }
+
+    connectedCallback() {
+        if (this.#filter && !this.contains(this.#input)) this.append(this.#input);
+    }
+}
+
+/**
+ * A layout: a card in its shadow root, headed by the `stamp` of its props, that places each of its children, which the
+ * panel renders in its light DOM, with a slot of the names that `slotNames` lists.
+ */
+class ConformanceLayout extends HTMLElement {
+    #root = this.attachShadow({ mode: 'open' });
+    #component?: CustomLayout;
+    #slotNames: string[] = [];
+
+    set component(component: CustomLayout) {
+        this.#component = component;
+        this.render();
+    }
+
+    set slotNames(names: string[]) {
+        this.#slotNames = names;
+        this.render();
+    }
+
+    private render() {
+        const stamp = (this.#component?.props as { stamp?: string } | null)?.stamp ?? '';
+        const heading = Object.assign(document.createElement('p'), { textContent: stamp });
+        const slots = this.#slotNames.map((name) => Object.assign(document.createElement('slot'), { name }));
+        const card = document.createElement('section');
+        card.setAttribute('aria-label', stamp);
+        card.append(heading, ...slots);
+        this.#root.replaceChildren(card);
     }
 }
 
@@ -179,6 +247,8 @@ export const tags = {
     widget: 'conformance-widget',
     hook: 'conformance-hook',
     page: 'conformance-page',
+    filter: 'conformance-filter',
+    layout: 'conformance-layout',
 } as const;
 
 const elements: Record<keyof typeof tags, CustomElementConstructor> = {
@@ -188,6 +258,8 @@ const elements: Record<keyof typeof tags, CustomElementConstructor> = {
     widget: ConformanceWidget,
     hook: ConformanceHook,
     page: ConformancePage,
+    filter: ConformanceFilter,
+    layout: ConformanceLayout,
 };
 
 for (const [kind, tag] of Object.entries(tags) as [keyof typeof tags, string][]) {

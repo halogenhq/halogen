@@ -2,6 +2,8 @@ import type {
     CustomColumnProps,
     CustomEntryProps,
     CustomFieldProps,
+    CustomFilterProps,
+    CustomLayoutProps,
     CustomPageProps,
     CustomWidgetProps,
     RenderHookProps,
@@ -40,6 +42,25 @@ export type HalogenColumnElement<P = unknown> = HTMLElement & CustomColumnProps<
 
 /** An entry: its schema and the record's value. The panel renders its label around it. */
 export type HalogenEntryElement<P = unknown> = HTMLElement & CustomEntryProps<P>;
+
+/**
+ * A filter's control: its filter's schema, its value and the id of its label, as `labelId`. It dispatches
+ * `halogen-change` with the filter's next value, an object of its fields, or `undefined` to clear it.
+ */
+export type HalogenFilterElement<P = unknown> = HTMLElement & Omit<CustomFilterProps<P>, 'onChange'>;
+
+/**
+ * A layout: its schema, and the names of its children's slots, as `slotNames`, in their order. The panel renders each
+ * child in the element's light DOM with its `slot` attribute, where the theme's utilities style it, and the element
+ * places them with a `<slot name>` each in its shadow root, as the platform's slots do.
+ */
+export type HalogenLayoutElement<P = unknown> = HTMLElement &
+    Omit<CustomLayoutProps<P>, 'slots'> & { slotNames: string[] };
+
+/** The name of the slot of a layout element's child at `index`, as its `slotNames` lists it. */
+export function layoutSlot(index: number): string {
+    return `child-${index}`;
+}
 
 /** A widget: its schema, and its `CustomWidget`'s props as `data`. */
 export type HalogenWidgetElement<P = unknown> = HTMLElement & CustomWidgetProps<P>;

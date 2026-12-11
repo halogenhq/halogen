@@ -1,23 +1,22 @@
 ---
 title: "Translate a panel"
-description: Load translated interface messages and typed application labels, then choose a locale for each request.
+description: Load translated interface messages and typed application labels, offer a choice of languages and pick a locale for each request.
 type: how-to
 related:
-  - panels/languages
+  - panels/user-menu
   - panels/time-zones
   - forms/field-basics
   - panels/multiple-panels
-  - forms/field-basics
 prerequisites:
   - panels
 filament: Localization
 ---
 
-Serve the store's panel in the user's language while keeping interface messages and application labels checked. Configure a [panel](index.md) before registering translations.
+Serve the store's panel in its staff's languages, with Halogen's interface messages and Shop's own labels checked as the app starts. Configure a [panel](index.md) before you register its translations.
 
 ## Load an interface catalog
 
-`Panel::translations` accepts a flat JSON object of keys and strings:
+`Panel::translations` takes a locale's BCP 47 tag and a flat JSON object from keys of Halogen's catalog to messages:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -43,9 +42,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-English lives in `packages/core/lang/en.json`; CI copies it into `rust/halogen/resources/lang/en.json` for the published crate. A missing translated key falls back to English. To translate every message, copy the core catalog and translate its values. [Catalog reference](../../shared/catalog.md) describes placeholders and plural categories.
+Halogen's English catalog is `packages/core/lang/en.json`, which the published crate embeds. A key that a locale leaves out shows its English message, so you can translate the messages your staff meet first. To translate every message, copy the English catalog and translate its values. The [catalog reference](../../shared/catalog.md) describes placeholders and plural categories.
 
-Invalid locale tags, non-string values and unknown keys fail boot:
+An invalid locale tag, a value that isn't a string and a key that Halogen has no message for each fail the boot:
 
 ```text
 the `es` translations name messages that Halogen doesn't have: `resources.creado`
@@ -53,12 +52,13 @@ the `es` translations name messages that Halogen doesn't have: `resources.creado
 
 ## Set the reading direction
 
-Use the `layout.direction` message for right-to-left layout:
+The `layout.direction` message sets the panel's direction, `ltr` or `rtl`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
 use halogen_react::React;
+
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
@@ -71,11 +71,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The example changes direction while other messages retain English fallbacks. Each request sets the document's language and direction. Custom components should use logical spacing and start/end alignment so they follow the same layout.
+This panel reads right to left while its other messages fall back to English. Each page sets `<html lang dir>` from its request's locale. Your own components follow the same layout when they use logical spacing and start and end alignment.
 
 ## Reword English messages
 
-Register an English override for selected messages:
+Register `en` messages to replace some of Halogen's:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -91,15 +91,15 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-Unmentioned entries retain their defaults. A fixed default locale needs registered messages; otherwise boot reports:
+The messages you leave out keep their defaults. A panel's fixed locale needs messages of its own, or the boot reports:
 
 ```text
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-## Select the request’s language
+## Select the request's language
 
-Resolve a stored preference or request header with `locale_with`:
+`locale_with` picks each request's locale, such as from the user's stored preference or the browser's `Accept-Language` header:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -125,11 +125,60 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The resolver takes `&Request` and `Option<&User>` and returns `Option<String>`. Missing or unsupported values use the panel default. Regional tags can use a language catalog, such as `es-MX` reading `es`. The locale follows request context into dispatched jobs.
+The closure takes `&Request` and `Option<&User>` and returns `Option<String>`. `None`, or a locale without messages, gives the panel's own [`locale`](https://docs.rs/halogen/latest/halogen/struct.Panel.html#method.locale). A regional tag takes its language's messages, as `es-MX` reads `es`. The locale follows the request into the jobs it dispatches.
+
+## Offer a choice of languages
+
+`Panel::locales` lists the languages that the [user menu](user-menu.md) offers, in their order, each named in its own language, as **English** and **Español**. Choosing one switches the page in place: the visit keeps the page, its scroll position and a form's unsaved input. The browser keeps the choice for 400 days in the `halogen_locale` cookie, scoped to the panel's path, and a logged-in user's choice goes to `on_locale_changed`, which saves it with their settings:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::Panel;
+use halogen::i18n::chosen_locale;
+use halogen_react::React;
+use laravel::http::Request;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .translations("es", r#"{ "resources.created": "Creado." }"#)
+        .locales(["en", "es"])
+        // The user's saved choice, or else the one this browser keeps.
+        .locale_with(|request: &Request, user: Option<&User>| {
+            user.and_then(|user| user.locale.clone())
+                .or_else(|| chosen_locale(request))
+        })
+        .on_locale_changed(|user: &User, locale| {
+            Box::pin(async move {
+                User::query()
+                    .filter(User::id.eq(user.id))
+                    .update()
+                    .locale(locale.to_owned())
+                    .await?;
+                Ok(())
+            })
+        })
+}
+# fn main() {}
+```
+
+The choice is read back through `locale_with`, so your closure decides which wins: the user's saved setting, which follows them to another browser, or the browser's, which [`halogen::i18n::chosen_locale`](https://docs.rs/halogen/latest/halogen/i18n/fn.chosen_locale.html) reads. A panel without `locale_with` reads the cookie, then falls back to its own locale.
+
+The menu sends `PUT {panel}/locale` with `{ "locale": "es" }`, and the panel answers with a redirect back to the page. A locale that the panel doesn't offer is invalid input on `locale`, and saves nothing. A panel with one locale, or none listed, shows no choice and has no such route.
+
+Each listed locale is a BCP 47 tag with messages, and the list holds the panel's own locale, so that the menu always marks one. The boot reports a locale without messages and a list that leaves out the panel's own:
+
+```text
+the user menu's locale `fr` has no messages: add them with `Panel::translations("fr", ..)`
+the panel's locales ["en", "fr"] leave out its own locale `es`: add it to `Panel::locales`
+```
 
 ## Declare application labels [#label-your-own-fields-from-a-catalog]
 
-Derive `Catalog` for typed application keys:
+Derive `Catalog` for the keys of your own labels:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -156,7 +205,7 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-Keys follow the contract's word-splitting rule and snake-case spelling; `LowStock` gives `low_stock`. `#[key("in_stock")]` declares a different key. Labels resolve in the request's locale. Use interpolation for a dynamic value:
+A variant's key follows the contract's word-splitting rule in snake case, so `LowStock` gives `low_stock`, and `#[key("in_stock")]` declares another. Labels resolve in the request's locale. A message with a value takes it as a placeholder:
 
 ```rust,standalone_crate {title="src/admin/widgets/low_stock.rs"}
 # use app::*;
@@ -178,7 +227,7 @@ pub fn low_stock(units: i32) -> String {
 
 ## Register every used catalog
 
-Each panel using these labels registers the enum:
+Each panel that shows these labels registers the enum:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -205,17 +254,18 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-Boot requires every declared key in English and each panel locale, and rejects messages for undeclared keys. Missing messages name the catalog, locale and key:
+The boot requires a message for every declared key in English and in each of the panel's locales, and refuses messages for keys the enum doesn't declare. A missing message names the catalog, the locale and the key:
 
 ```text
 the `ShopText` catalog's `es` messages lack `low_stock`
 ```
 
-Interface partial translations have English fallbacks; an application's registered catalog must be complete for its declared keys. Keep that distinction when adding a locale.
-
+Halogen's interface messages fall back to English key by key, while your registered catalog is complete for every key it declares. So a locale you add to `locales` may have partial interface messages, and needs every catalog message.
 
 ## See also
 
+- Reference: [User menu](user-menu.md)
 - How-to: [Configure time zones and formatting](time-zones.md)
+- Reference: [Catalog](../../shared/catalog.md)
 - Explanation: [The schema and renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

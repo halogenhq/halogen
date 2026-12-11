@@ -83,6 +83,9 @@ pub struct User {
     /// The language the panel speaks to them, `en` or `vi`.
     #[default]
     pub locale: String,
+    /// The language the contributors' portal speaks to them, which they choose in its user menu, or none
+    /// for the portal's Vietnamese, whatever they chose for the staff's panel.
+    pub portal_locale: Option<String>,
     /// The IANA time zone that the panel shows them times in, for staff who work away from the
     /// newsroom, or none for the newsroom's own, Hanoi's.
     pub timezone: Option<String>,
