@@ -1,6 +1,6 @@
 [package]
 name = "halogen"
-description = "Type-safe admin panel framework for Laravel for Rust."
+description = "Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

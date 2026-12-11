@@ -1,4 +1,4 @@
-//! Versioned UI schema types shared by Halogen and its frontend renderers.
+//! The schema and page props that Halogen's contract describes, as Rust types.
 //!
 //! The builders in `halogen` produce these types, and they travel to the browser as the props of the
 //! panel's pages, which [`PageComponent`] names and [`props`] types. Halogen's contract, the JSON
