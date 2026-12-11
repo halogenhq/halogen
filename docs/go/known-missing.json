@@ -174,8 +174,7 @@
     },
     {
       "page": "forms/color-picker",
-      "phase": "P70",
-      "reason": "the usage sample's table has a ColorColumn (T70.13)"
+      "phase": "P70"
     },
     {
       "page": "forms/date-time-picker",
@@ -286,7 +285,7 @@
     {
       "page": "forms/validation-rules",
       "phase": "P70",
-      "reason": "fields have no MultipleOf, GT, GTE, LT, LTE or CurrentPassword setters, file rules (T70.13) or OneTimeCodeInput (T70.34)"
+      "reason": "fields have no MultipleOf, GT, GTE, LT, LTE or CurrentPassword setters, or OneTimeCodeInput (T70.34)"
     },
     {
       "page": "getting-started/alternatives",
@@ -382,8 +381,7 @@
     },
     {
       "page": "layouts/compose",
-      "phase": "P70",
-      "reason": "its samples need FileUpload (T70.13)"
+      "phase": "P70"
     },
     {
       "page": "layouts/content",
@@ -669,7 +667,7 @@
     {
       "page": "resources/lifecycle-hooks",
       "phase": "P70",
-      "reason": "its follow-up sample deletes a product's images, which need FileUpload (T70.13), and resources have no extra input for their hooks"
+      "reason": "resources have no extra input for their hooks"
     },
     {
       "page": "resources/linking",
@@ -741,7 +739,7 @@
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "columns have no card setters, Grow, WrapHeader, URLFunc, URLToRelated, vertical alignment or nulls ordering (T70.10)"
+      "reason": "columns have no URLFunc or URLToRelated, which the halogen crate lacks too"
     },
     {
       "page": "tables/custom-data",
@@ -759,12 +757,11 @@
     {
       "page": "tables/empty-state",
       "phase": "P70",
-      "reason": "tables have no EmptyStateAction and no custom empty state (T70.10, render hooks with T70.15)"
+      "reason": "tables have no EmptyStateAction, which waits on the list page's header actions (T70.9), and no custom empty state (render hooks with T70.15)"
     },
     {
       "page": "tables/filter-basics",
-      "phase": "P70",
-      "reason": "filters have no Name or AlwaysVisible setter, and a hidden column doesn't take its filters (T70.10)"
+      "phase": "P70"
     },
     {
       "page": "tables/filter-layout",
@@ -776,8 +773,7 @@
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70",
-      "reason": "IconColumn has no ColorFunc, IconFunc, TooltipFunc or icon sizes (T70.10)"
+      "phase": "P70"
     },
     {
       "page": "tables/image-column",
@@ -827,7 +823,7 @@
     {
       "page": "tables/select-filter",
       "phase": "P70",
-      "reason": "SelectFilter has no EnumOptions, QueryFunc for relationship choices or OptionLabelFunc (T70.10)"
+      "reason": "SelectFilter has no QueryFunc for relationship choices or OptionLabelFunc, which the halogen crate lacks too"
     },
     {
       "page": "tables/sort",
@@ -844,12 +840,11 @@
     {
       "page": "tables/text-column",
       "phase": "P70",
-      "reason": "TextColumn has no Action, ColorFunc, DescriptionFunc, IconFunc, TooltipFunc, SearchableIndividually, WithoutGlobalSearch, WithoutSearchFolding, WithoutClick, collation or TextSize (T70.10)"
+      "reason": "TextColumn has no SearchableIndividually, WithoutGlobalSearch, WithoutSearchFolding or collation (T70.27)"
     },
     {
       "page": "tables/text-formatting",
-      "phase": "P70",
-      "reason": "TextColumn has no Bulleted, Separator, ExpandableLimitedList, HTML, DivideBy, date styles or date tooltips (T70.10)"
+      "phase": "P70"
     },
     {
       "page": "tables/text-input-column",
