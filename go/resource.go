@@ -645,8 +645,8 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 // Declared returns the resource's schema as the user on ctx sees it:
 // without the fields and the layouts that their VisibleFor hides, with the
 // fields that their EditableFor locks read-only, and with the texts and the
-// settings that the request gives the form, such as its labels in the
-// request's locale.
+// settings that the request gives the form and the table, such as their
+// labels in the request's locale.
 func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
@@ -654,6 +654,9 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 	}
 	declared := r.declared
 	if err := r.declareActions(ctx, &declared); err != nil {
+		return schema.Resource{}, err
+	}
+	if declared.Table, err = bind.AdjustTable(ctx, r.list.Adjustments, declared.Table); err != nil {
 		return schema.Resource{}, err
 	}
 	declared.Form, err = r.formFor(ctx, access)

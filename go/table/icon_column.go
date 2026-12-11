@@ -147,5 +147,5 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 		icon.Boolean = new(true)
 	}
 
-	return bound{base: &icon.ColumnBase, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
 }

@@ -47,8 +47,9 @@ func (d *DateRangePicker) pickers() []*DateTimePicker {
 	return []*DateTimePicker{d.start, d.end}
 }
 
-// Label sets the range's label, which names its group of inputs: words, or
-// a catalog's label, which reads in the request's locale.
+// Label sets the range's label, which names its group of inputs, in place
+// of the start's: words, or a catalog's label, which reads in the request's
+// locale.
 func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
 	d.label, d.labelKey = wordsOf(label)
 
@@ -278,9 +279,6 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	if len(columns) == 2 && valueType(columns[0].Type) != valueType(columns[1].Type) {
 		problems = append(problems, fmt.Errorf("the %s and %s columns of a range hold different kinds of moments", columns[0].Column, columns[1].Column))
 	}
-	if d.label == "" {
-		problems = append(problems, errors.New("a date range needs a Label, which names its group of inputs"))
-	}
 	for _, picker := range d.pickers() {
 		component, bound, err := picker.bind(probe)
 		if err != nil {
@@ -302,6 +300,10 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		}
 	}
 	first := inputs[0]
+	label := d.label
+	if label == "" {
+		label = columns[0].Label()
+	}
 	rangePicker := &schema.DateRangePicker{
 		Children:    children,
 		ColumnOrder: d.columnOrder,
@@ -309,7 +311,7 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		ColumnStart: d.columnStart,
 		HiddenOn:    d.start.hiddenOn,
 		HiddenWhen:  first.Conditions.HiddenWhen,
-		Label:       d.label,
+		Label:       label,
 		VisibleWhen: first.Conditions.VisibleWhen,
 	}
 	if d.helperText != "" {

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -29,14 +30,23 @@ type Filter interface {
 	// bind resolves the filter's column over probe and returns its schema and
 	// what it keeps the list to.
 	bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
+	// adjustment returns what the bound filter changes for each request.
+	adjustment() bind.TableAdjustment
 }
 
-// filter is what every filter shares: its column, its label and the props
-// that its renderer reads.
+// filter is what every filter shares: its column, its label, from a
+// catalog or not, and the props that its renderer reads.
 type filter struct {
-	ptr   any
-	label string
-	props []prop
+	ptr      any
+	label    string
+	labelKey *i18n.Label
+	props    []prop
+}
+
+// adjustment returns the filter's label from a catalog, which reads in each
+// request's locale.
+func (f *filter) adjustment() bind.TableAdjustment {
+	return bind.TableAdjustment{Part: bind.TableFilter, Label: messageOf(f.labelKey)}
 }
 
 // prop is a prop of a filter's schema, in the order its setter set it.
@@ -109,9 +119,10 @@ func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder
 	return f
 }
 
-// Label sets the filter's label in place of the one its column's name gives.
-func (f *TernaryFilter) Label(label string) *TernaryFilter {
-	f.label = label
+// Label sets the filter's label in place of the one its column's name
+// gives: words, or a catalog's label, which reads in the request's locale.
+func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
+	f.label, f.labelKey = wordsOf(label)
 
 	return f
 }
@@ -288,9 +299,10 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 	return f
 }
 
-// Label sets the filter's label in place of the one its column's name gives.
-func (f *SelectFilter) Label(label string) *SelectFilter {
-	f.label = label
+// Label sets the filter's label in place of the one its column's name
+// gives: words, or a catalog's label, which reads in the request's locale.
+func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
+	f.label, f.labelKey = wordsOf(label)
 
 	return f
 }

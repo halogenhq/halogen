@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -79,6 +80,84 @@ func Adjust(ctx context.Context, adjustments []Adjustment, form schema.Form) (sc
 	form.Components = components
 
 	return form, err
+}
+
+// TablePart is a kind of a table's parts that a [TableAdjustment] changes.
+type TablePart int
+
+// The parts of a table.
+const (
+	TableColumn TablePart = iota
+	TableFilter
+	TableTab
+)
+
+// TableAdjustment is what one of a table's columns, filters or tabs, the
+// one at Index among the table's of its Part, changes for each request: its
+// label from a catalog in the request's locale, and a filter's form's
+// adjustments, as a resource's form takes its own.
+type TableAdjustment struct {
+	Part  TablePart
+	Index int
+	// Label, when set, returns the label for the request on ctx.
+	Label func(ctx context.Context) string
+	// Form are what the components of the filter's form change.
+	Form []Adjustment
+}
+
+// AdjustTable returns table with the adjustments of its columns, filters
+// and tabs for the request on ctx. It copies what it changes, so the table
+// as it was bound stays the same for every request.
+func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schema.Table) (schema.Table, error) {
+	if len(adjustments) == 0 {
+		return table, nil
+	}
+	table.Columns = slices.Clone(table.Columns)
+	table.Filters = slices.Clone(table.Filters)
+	table.Tabs = slices.Clone(table.Tabs)
+	for _, adjustment := range adjustments {
+		switch adjustment.Part {
+		case TableColumn:
+			if adjustment.Label == nil {
+				continue
+			}
+			label, err := json.Marshal(adjustment.Label(ctx))
+			if err != nil {
+				return schema.Table{}, err
+			}
+			column := &table.Columns[adjustment.Index]
+			column.Props = maps.Clone(column.Props)
+			column.Props["label"] = label
+		case TableFilter:
+			filter := &table.Filters[adjustment.Index]
+			if adjustment.Label != nil {
+				filter.Label = adjustment.Label(ctx)
+			}
+			if len(adjustment.Form) == 0 {
+				continue
+			}
+			var form schema.Form
+			if err := json.Unmarshal(filter.Props["form"], &form); err != nil {
+				return schema.Table{}, fmt.Errorf("the %s filter's form: %w", filter.Name, err)
+			}
+			form, err := Adjust(ctx, adjustment.Form, form)
+			if err != nil {
+				return schema.Table{}, err
+			}
+			encoded, err := json.Marshal(form)
+			if err != nil {
+				return schema.Table{}, err
+			}
+			filter.Props = maps.Clone(filter.Props)
+			filter.Props["form"] = encoded
+		case TableTab:
+			if adjustment.Label != nil {
+				table.Tabs[adjustment.Index].Label = adjustment.Label(ctx)
+			}
+		}
+	}
+
+	return table, nil
 }
 
 // adjusted returns components, at path in the form, without the dropped ones

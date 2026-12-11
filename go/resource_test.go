@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -232,5 +233,28 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 	}
 	if record.Title != "Ledger" {
 		t.Errorf("the hook changed the record's title to %q", record.Title)
+	}
+}
+
+func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
+	ledger := i18n.NewCatalog("ledger", "entry").
+		Messages("en", []byte(`{"entry": "Entry"}`)).
+		Messages("vi", []byte(`{"entry": "Bút toán"}`))
+	resource := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table {
+			return table.New(table.NewTextColumn(&e.Title).Label(ledger.Label("entry")))
+		})
+	if err := resource.Boot(); err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string]string{"en": `"Entry"`, "vi": `"Bút toán"`} {
+		declared, err := resource.Declared(i18n.WithLocale(t.Context(), locale))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(declared.Table.Columns[0].Props["label"]); got != want {
+			t.Errorf("the list's header in %s is %s, not %s", locale, got, want)
+		}
 	}
 }

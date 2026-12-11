@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -18,6 +19,7 @@ import (
 type Tab struct {
 	name        string
 	label       string
+	labelKey    *i18n.Label
 	icon        schema.Icon
 	badgeCount  bool
 	badgeColor  schema.Color
@@ -74,9 +76,10 @@ func NewTab(name string) *Tab {
 	return t
 }
 
-// Label sets the tab's label.
-func (t *Tab) Label(label string) *Tab {
-	t.label = label
+// Label sets the tab's label: words, or a catalog's label, which reads in
+// the request's locale.
+func (t *Tab) Label[T i18n.Words](label T) *Tab {
+	t.label, t.labelKey = wordsOf(label)
 
 	return t
 }
