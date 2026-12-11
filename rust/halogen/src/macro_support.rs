@@ -44,6 +44,12 @@ use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
 
+/// Whether one of `places`, a resource's rows and record pages' headers, shows
+/// [`ImpersonateAction`](crate::action::ImpersonateAction).
+pub fn offers_impersonation<R: crate::ModelResource>(places: &[&crate::action::Actions<R>]) -> bool {
+    places.iter().any(|actions| actions.offers_impersonation())
+}
+
 /// The panel and the actor of a write by `user`, which the write events that the generated code
 /// dispatches carry.
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {

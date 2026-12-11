@@ -135,6 +135,14 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 }
             }
 
+            fn offers_impersonation(&self) -> bool {
+                ::halogen::macro_support::offers_impersonation(&[
+                    &self.record_actions,
+                    &self.edit_actions,
+                    &self.view_actions,
+                ])
+            }
+
             fn run_record_less_action<'a>(
                 &'a self,
                 user: &'a #user,

@@ -116,6 +116,7 @@ const CAPABILITIES: [Capability; 13] = [
             "is_table_read_only",
             "page_header_for",
             "page_headers",
+            "offers_impersonation",
             "relation_managers",
             "header_widgets",
             "footer_widgets",

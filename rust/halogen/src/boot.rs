@@ -1000,23 +1000,9 @@ fn module_owner(module: &AssetModule) -> String {
 /// Whether `resource`, a resource of the panel's users `U`, offers
 /// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
 /// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
-/// resource can offer it.
+/// resource can offer it, and it is found by its type, so a host's own action of its name passes.
 fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
-    use crate::action::{ActionName, ImpersonateAction};
-
-    if resource.identity().model() != std::any::TypeId::of::<U>() {
-        return false;
-    }
-    let headers = resource.schema().page_headers();
-    [
-        &resource.schema().declared().table.record_actions,
-        &headers.edit,
-        &headers.view,
-    ]
-    .into_iter()
-    .flatten()
-    .flat_map(ActionItem::actions)
-    .any(|action| action.name == ImpersonateAction::NAME)
+    resource.identity().model() == std::any::TypeId::of::<U>() && resource.schema().offers_impersonation()
 }
 
 /// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked

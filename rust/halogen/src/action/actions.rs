@@ -390,6 +390,12 @@ impl<R: ModelResource> Actions<R> {
         self.record_less().map(RecordLessAction::name).collect()
     }
 
+    /// Whether the place shows [`ImpersonateAction`](super::ImpersonateAction), in a group or not,
+    /// whose run needs the panel's impersonation.
+    pub(crate) fn offers_impersonation(&self) -> bool {
+        self.actions().any(RecordAction::impersonates)
+    }
+
     /// Whether the place shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
         self.shown()

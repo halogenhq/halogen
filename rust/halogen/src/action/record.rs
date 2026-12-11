@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
 use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, RecordFn};
+use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
 use super::relationships::Relationships;
@@ -56,6 +57,9 @@ pub struct RecordAction<R: ModelResource> {
     queued: bool,
     /// The write that [`EditAction::save_with`] or [`DeleteAction::delete_with`] puts in place of the model's.
     write: Option<super::builtin::ReplacedWrite<R>>,
+    /// Whether the action is [`ImpersonateAction`], which the panel's boot checks against its
+    /// impersonation.
+    impersonates: bool,
 }
 
 impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
@@ -182,6 +186,7 @@ impl<R: ModelResource> RecordAction<R> {
             undoable: definition.undoable,
             queued: definition.queued,
             write,
+            impersonates: TypeId::of::<A>() == TypeId::of::<ImpersonateAction>(),
         }
     }
 
@@ -226,6 +231,7 @@ impl<R: ModelResource> RecordAction<R> {
             undoable: false,
             queued: false,
             write: None,
+            impersonates: false,
         }
     }
 
@@ -534,6 +540,11 @@ impl<R: ModelResource> RecordAction<R> {
             Some(super::builtin::ReplacedWrite::Delete(using)) => Some(using),
             _ => None,
         }
+    }
+
+    /// Whether the action is [`ImpersonateAction`], whose run needs the panel's impersonation.
+    pub(super) fn impersonates(&self) -> bool {
+        self.impersonates
     }
 
     fn is_visible(&self, record: &R::Model) -> bool {
