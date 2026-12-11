@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"hash/fnv"
 	"maps"
@@ -21,10 +20,10 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -439,7 +438,7 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 // choose one of the options of their values. A precognitive request
 // validates the fields that it names alone.
 func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record *M) (written, error) {
-	r.clean(req, operation)
+	validate.Clean(req, r.inputs, operation, "")
 	input, err := req.Bind[map[string]any]()
 	if err != nil {
 		return written{}, err
@@ -485,7 +484,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		return written{}, &web.InputError{Fields: invalid}
 	}
 
-	wire := wireOf(r.inputs, operation)
+	wire := validate.Wire(r.inputs, operation)
 	var rules []validation.FieldRules
 	var inputs, defaulted []int
 	var validated []bind.Input
@@ -521,7 +520,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			}
 			own = append(own, rules...)
 		}
-		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: withMessages(own, field.Messages), label: field.AttributeIn(req)})
+		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.Messages), Label: field.AttributeIn(req)})
 		if sent || operation == OperationCreate {
 			inputs = append(inputs, i)
 		}
@@ -601,50 +600,6 @@ func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[stri
 	}
 
 	return &web.InputError{Fields: invalid}
-}
-
-// wireOf returns a scratch value that a request's input binds to: a struct
-// of a field per input, of the type that the input's value binds to, under
-// its column's name, or under none for an input that operation doesn't
-// write, since another input of its column may write it there.
-func wireOf(inputs []bind.Input, operation Operation) reflect.Value {
-	fields := make([]reflect.StructField, len(inputs))
-	for i, input := range inputs {
-		name := "-"
-		if input.Writes(operation) {
-			name = input.Field.Column
-		}
-		fields[i] = reflect.StructField{
-			Name: "F" + strconv.Itoa(i),
-			Type: input.WireType(),
-			Tag:  reflect.StructTag(`json:"` + name + `"`),
-		}
-	}
-
-	return reflect.New(reflect.StructOf(fields))
-}
-
-// clean has req clean the values of the fields that operation's page
-// writes, as each field cleans its text, before anything reads them: a
-// field's value, or each item of a list's, as a tags input's.
-func (r *Resource[M, U]) clean(req *web.Request, operation Operation) {
-	cleaners := map[string]func(context.Context, any) any{}
-	for _, input := range r.inputs {
-		if input.Clean != nil && input.Writes(operation) {
-			cleaners[input.Field.Column] = input.Clean
-		}
-	}
-	if len(cleaners) == 0 {
-		return
-	}
-	req.Transform(func(key string, value any) any {
-		column, _, _ := strings.Cut(key, ".")
-		if clean, ok := cleaners[column]; ok {
-			return clean(req, value)
-		}
-
-		return value
-	})
 }
 
 // input returns the form's field of column that operation writes, or else
@@ -766,78 +721,6 @@ func optionText(value any) string {
 	default:
 		return fmt.Sprint(value)
 	}
-}
-
-// withMessages returns rules with the messages that replace those of their
-// failures, by the rule's name, or rules as they are without any.
-func withMessages(rules []validation.Rule, messages map[string]string) []validation.Rule {
-	if len(messages) == 0 {
-		return rules
-	}
-	wrapped := make([]validation.Rule, len(rules))
-	for i, inner := range rules {
-		switch inner := inner.(type) {
-		case rule.EachRule:
-			// The messages are the field's own, not its items'.
-			wrapped[i] = inner
-		case interface{ UnwrapRules() []validation.Rule }:
-			wrapped[i] = rule.When(true, withMessages(inner.UnwrapRules(), messages)...)
-		default:
-			wrapped[i] = messageRule{inner: inner, messages: messages}
-		}
-	}
-
-	return wrapped
-}
-
-// messageRule is a rule whose failure takes the message that messages give
-// its rule's name, keeping what the validator reads of the rule itself.
-type messageRule struct {
-	inner    validation.Rule
-	messages map[string]string
-}
-
-// Validate runs the inner rule and replaces its failure's message.
-func (m messageRule) Validate(ctx context.Context, field validation.Field) error {
-	err := m.inner.Validate(ctx, field)
-	failure, ok := errors.AsType[*validation.Failure](err)
-	if !ok {
-		return err
-	}
-	message, ok := m.messages[failure.Rule]
-	if !ok {
-		return err
-	}
-	replaced := *failure
-	replaced.Message = message
-
-	return &replaced
-}
-
-// ResolveField resolves the fields that the inner rule names by pointer.
-func (m messageRule) ResolveField(resolve func(ptr any) string) validation.Rule {
-	if resolver, ok := m.inner.(interface {
-		ResolveField(resolve func(any) string) validation.Rule
-	}); ok {
-		m.inner = resolver.ResolveField(resolve)
-	}
-
-	return m
-}
-
-// Implicit reports whether the inner rule runs on an absent or empty value.
-func (m messageRule) Implicit() bool {
-	implicit, ok := m.inner.(interface{ Implicit() bool })
-
-	return ok && implicit.Implicit()
-}
-
-// Bail reports whether the inner rule stops the field's other rules when it
-// fails.
-func (m messageRule) Bail() bool {
-	bail, ok := m.inner.(interface{ Bail() bool })
-
-	return ok && bail.Bail()
 }
 
 // unique returns the rule that no other record of the resource's holds the
@@ -1247,19 +1130,6 @@ func setField(field reflect.Value, value any) error {
 	field.Set(converted)
 
 	return nil
-}
-
-// fieldRules are a form field's validation rules, as Laravel's validator
-// takes them.
-type fieldRules struct {
-	field any
-	rules []validation.Rule
-	label string
-}
-
-// FieldSpec returns the field's pointer, rules and label.
-func (f fieldRules) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
-	return f.field, f.rules, f.label, ""
 }
 
 // panelOf returns the path of the panel that ctx's request is for.

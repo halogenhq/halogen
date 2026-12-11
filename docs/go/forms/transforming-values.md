@@ -52,9 +52,13 @@ Use `MutateDehydratedStateFunc` after validation to change the valid value as a 
 
 ::include[../../../go/examples/shop/docs/forms/transforming-values/admin/sku.go#forms/transforming-values/6]{meta='title="admin/sku.go"'}
 
+A parcel's weight reads in kilograms while its input holds grams, which the rules check and the modal's handler receives:
+
+::include[../../../go/examples/shop/docs/forms/transforming-values/admin/parcel.go#forms/transforming-values/7]{meta='title="admin/parcel.go"'}
+
 ## The order of the steps
 
-On load, typed hydration comes before JSON formatting. On submit, character removal comes before trimming, then JSON dehydration, then validation; typed mutation follows validation. Repeated calls of a hook run in the order you declare them. [Form values and their lifecycle](form-state.md) places those stages in the whole resource write. An action's modal runs none of the server's steps: it validates its input as the request sends it.
+On load, typed hydration comes before JSON formatting. On submit, character removal comes before trimming, then JSON dehydration, then validation; typed mutation follows validation. Repeated calls of a hook run in the order you declare them. [Form values and their lifecycle](form-state.md) places those stages in the whole resource write. An action's modal takes the same steps on its input before its handler runs.
 
 ## Change several values at once
 

@@ -15,7 +15,7 @@ filament: Field lifecycle
 
 A form value passes through several representations before it becomes a stored column. A price can appear as formatted input, travel as decimal text and reach a `numeric.Decimal` field of the model. Choosing the right stage of that lifecycle keeps presentation apart from the value that your validation rules check.
 
-A resource's form binds fields to the model's columns, through pointers into the probe that its form function receives. An action's modal binds the same field builders to the fields of an input struct, through the action's `Definition.Schema`. Only a resource's write persists columns; an action's handler receives its input and decides what to do with it. A modal checks its input with the fields' rules alone, with none of the cleaning, hooks or password check of a resource's write below.
+A resource's form binds fields to the model's columns, through pointers into the probe that its form function receives. An action's modal binds the same field builders to the fields of an input struct, through the action's `Definition.Schema`. Only a resource's write persists columns; an action's handler receives its input and decides what to do with it. A modal's input takes the stages below as a create's form does, from its defaults and the fields' access to cleaning, validation and typed mutation, and stops there: it checks no current password and runs none of the resource's write hooks.
 
 ## Initial and loaded values
 
@@ -43,13 +43,13 @@ The page drops an answer that a later change overtook, and keeps what the user t
 
 ## Submitted and validated input
 
-The server authorizes the operation and works out which values take part. The fields' abilities, the pages they're hidden or disabled on, `ReadOnly` and expressions apply to a direct request too: a value of a hidden or disabled field never becomes writable because the client sends it.
+The server authorizes the operation and works out which values take part. The fields' abilities, the pages they're hidden or disabled on, `ReadOnly` and expressions apply to a direct request too: a value of a hidden or disabled field never becomes writable because the client sends it, and a member that no field declares never reaches the model or the modal's input.
 
 `StripCharacters` runs before trimming, and both before the `DehydrateStateFunc` hooks. Laravel for Go's validator then binds each value into a value of its column's type and checks it with the field's rules, and the resource's `RulesFunc` adds its rules to the field's. A relationship's choice is checked against the records the user may choose, and a dependent choice against its parent's value. A failure writes nothing and returns each field's errors.
 
 Conditional requirements add up. A field that an expression hides takes no part unless `DehydratedWhenHidden` keeps it, which overrides neither a policy's denial, nor disabling, nor a page that hides the field.
 
-Precognition validates without the write. It validates the fields that the request names, and a current password is checked on the submit alone, so a check as the user leaves a field never spends a guess.
+Precognition validates without the write. It validates the fields that the request names, and a current password is checked on the submit alone, so a check as the user leaves a field never spends a guess. A precognitive run of an action validates its modal and runs nothing.
 
 ## Typed values and persistence
 

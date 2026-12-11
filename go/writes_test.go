@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -575,7 +576,7 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 		}
 	})
 	request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
-	resource.clean(request, OperationCreate)
+	validate.Clean(request, resource.inputs, OperationCreate, "")
 	input, err := request.Bind[map[string]any]()
 	if err != nil {
 		t.Fatal(err)
@@ -585,7 +586,7 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 	}
 	request = submit(http.MethodPost, `{"title":" Rust "}`)
 	request = request.WithContext(bind.WithFormDefaults(request.Context(), bind.FormDefaults{WithoutTrim: true}))
-	resource.clean(request, OperationCreate)
+	validate.Clean(request, resource.inputs, OperationCreate, "")
 	if input, err = request.Bind[map[string]any](); err != nil || input["title"] != " Rust " {
 		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
 	}

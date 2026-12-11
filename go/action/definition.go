@@ -180,13 +180,11 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Disabled = func(_ context.Context, record any) bool { return disabled(record.(*M)) }
 	}
 	action.Prepare = func(r *web.Request) (any, error) {
-		input := new(I)
 		if len(inputs) == 0 {
-			return *input, nil
+			return *new(I), nil
 		}
-		err := validate.Into(r, input, input, inputs, schema.OperationCreate)
 
-		return *input, err
+		return validate.Input[I](r, "", inputs)
 	}
 	d.inputs = inputs
 

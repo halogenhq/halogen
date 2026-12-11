@@ -329,7 +329,7 @@ These setters help the user type; the server's validation decides whether it acc
 
 ## Cleaning the value
 
-Cleaning runs before a resource's form validates its input; an action's modal doesn't clean its input. [Form values and their lifecycle](form-state.md) separates cleaning, binding and persistence.
+Cleaning runs before a form validates its input, a resource's form and an action's modal alike. [Form values and their lifecycle](form-state.md) separates cleaning, binding and persistence.
 
 ### Whitespace removal [#trim]
 

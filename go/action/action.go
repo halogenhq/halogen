@@ -142,15 +142,11 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	bound.Kind = bind.ActionBulk
 	// A bulk run's body holds the modal's input beside the selection.
 	bound.Prepare = func(r *web.Request) (any, error) {
-		var body struct {
-			Input I `json:"input"`
-		}
 		if len(definition.inputs) == 0 {
-			return body.Input, nil
+			return *new(I), nil
 		}
-		err := validate.Into(r, &body, &body.Input, definition.inputs, schema.OperationCreate)
 
-		return body.Input, err
+		return validate.Input[I](r, "input", definition.inputs)
 	}
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
