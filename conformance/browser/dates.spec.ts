@@ -83,14 +83,24 @@ test("the dates' rings and ranges", async ({ page }) => {
     expect(new Set(twelve).size, "the form's times share one clock").toBe(1);
 
     await page.goto('/admin/forge/meetups/create');
+    const saved = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'POST' && new URL(response.url()).pathname === '/admin/forge/meetups',
+    );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await saved;
     const offset = page.getByRole('group', { name: 'When' }).getByText(/^GMT/);
     const time = page.getByRole('group', { name: 'When' }).getByRole('combobox', { name: 'Time of Ends at' });
-    const [note, control] = [await box(offset), await box(time)];
-    expect(
-        Math.abs(note.y + note.height / 2 - (control.y + control.height / 2)),
-        'the zone note stays on the row',
-    ).toBeLessThan(4);
+    // The browser shows the required fields' errors at once, and the server's answer renders the form again.
+    await expect
+        .poll(
+            async () => {
+                const [note, control] = [await box(offset), await box(time)];
+                return Math.abs(note.y + note.height / 2 - (control.y + control.height / 2));
+            },
+            { message: 'the zone note stays on the row' },
+        )
+        .toBeLessThan(4);
 });
 
 test("the date filter's ends", async ({ page }) => {
