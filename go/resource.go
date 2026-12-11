@@ -551,8 +551,9 @@ func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
 // Index returns the page of records that query asks for, within the
 // resource's scope: those whose searchable columns contain each word of the
 // search, that its filters and its open tab keep, in the sort's order and
-// then the ID's, so that a page holds the same records each time, each with
-// its route key and the table's columns alone.
+// then the ID's, in the direction of the sort's last level, so that a page
+// holds the same records each time, each with its route key and the table's
+// columns alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
 	builder := r.scoped(req)
 	if query.Search != nil {
@@ -568,7 +569,14 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = bind.Constrain(builder, tab.Constraints)
 		}
 	}
+	var sorted []string
+	descending := false
 	for _, level := range query.Sort {
+		if slices.Contains(sorted, level.Name) {
+			continue
+		}
+		sorted = append(sorted, level.Name)
+		descending = level.Descending
 		switch {
 		case !r.cursor:
 			builder = bind.OrderBy(req, builder, level.Name, level.Descending)
@@ -580,7 +588,13 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = builder.OrderBy(level.Name)
 		}
 	}
-	builder = builder.OrderBy(r.keyColumn)
+	switch {
+	case slices.Contains(sorted, r.keyColumn):
+	case descending:
+		builder = builder.OrderByDesc(r.keyColumn)
+	default:
+		builder = builder.OrderBy(r.keyColumn)
+	}
 
 	page := req.Page(int(*query.PerPage))
 	if r.cursor {
