@@ -13,9 +13,12 @@ import (
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
-// that runs a record's action, form-state for the one that runs a live
-// field's AfterStateUpdated, and fields.options and filters.options for the
-// endpoints of the options that a form's select or a table's filter loads.
+// that runs a record's action, bulk-actions for the one that runs a toolbar
+// action on the selected records, form-actions for the one that runs a
+// form's action on the server, form-state for the one that runs a live
+// field's AfterStateUpdated, fields.options and filters.options for the
+// endpoints of the options that a form's select or a table's filter loads,
+// and relations.<verb> for a record's relation managers' endpoints.
 // In a panel with tenants, the dashboard and the resources' routes move
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
@@ -50,12 +53,24 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/create", pages.create).Name("create")
 			route.Post("/", pages.store).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
+			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
+			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")
 			route.Patch("/{record}", pages.update).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Post("/{record}/actions/{action}", pages.action).Name("actions")
+			route.Post("/{record}/actions/{action}", pages.action).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
+				route.Post("/", pages.relationStore).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+				route.Get("/{related}", pages.relationEdit).Name("edit")
+				route.Patch("/{related}", pages.relationUpdate).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+				route.Post("/{related}/actions/{action}", pages.relationAction).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+				route.Post("/bulk-actions/{action}", pages.relationBulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+				route.Post("/actions/{action}", pages.relationLink).Name("links")
+				route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
+				route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
+			})
 		})
 	}
 }

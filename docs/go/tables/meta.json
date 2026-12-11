@@ -1,0 +1,8 @@
+{
+  "title": "Tables",
+  "pages": [
+    "---Filters---",
+    "ternary-filter",
+    "query-filter"
+  ]
+}

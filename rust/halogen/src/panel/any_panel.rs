@@ -120,7 +120,7 @@ impl<U> AnyPanel<U> {
     }
 
     /// The ID of the renderer that draws the panel's pages, as its [`Renderer::ID`](crate::Renderer::ID),
-    /// such as `react`, if the panel has one.
+    /// if the panel has one.
     pub fn renderer(&self) -> Option<&'static str> {
         self.renderer.map(|renderer| renderer.id())
     }

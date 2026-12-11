@@ -122,8 +122,8 @@ func formLayouts(t testing.TB) []any {
 }
 
 // layoutOptions builds the cases of forms/layout-options but the two whose
-// section and callout show form actions, which wait for the actions
-// (T70.9), so the declaration stays in known-missing.json until then.
+// section and callout show form actions, which layoutOptionsWithActions
+// places among them.
 func layoutOptions(t testing.TB) []any {
 	return []any{
 		formCase("a section beside its heading, with columns of its own", halogen.OperationCreate,
@@ -188,8 +188,7 @@ func layoutOptions(t testing.TB) []any {
 // declaration joins declarations.
 func TestTheLayoutsBuildTheCasesOfTheirFiles(t *testing.T) {
 	for file, build := range map[string]func(testing.TB) []any{
-		"form-layouts.json":   formLayouts,
-		"layout-options.json": layoutOptions,
+		"form-layouts.json": formLayouts,
 	} {
 		data, err := os.ReadFile(filepath.Join(conformance, "corpus", "v1", file))
 		if err != nil {

@@ -1,10 +1,17 @@
 {
   "title": "Forms",
   "pages": [
+    "form-state",
+    "---Guides---",
+    "transforming-values",
     "---Fields---",
+    "text-input",
     "checkbox-list",
+    "toggle",
+    "date-range-picker",
     "slider",
     "code-editor",
+    "tags-input",
     "key-value"
   ]
 }

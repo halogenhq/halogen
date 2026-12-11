@@ -938,6 +938,18 @@ type FormStatePatch struct {
 	State map[string]jsontext.Value `json:"state,omitzero"`
 }
 
+// FormActionResult is what a form action that ran on the server answers: what it changed in the
+// form, which the form merges as a live field's patch, and the toast it shows and the page it leads
+// to, if any.
+type FormActionResult struct {
+	FormStatePatch
+
+	// Notification is the toast to show.
+	Notification *Notification `json:"notification,omitzero"`
+	// Redirect is the page to go to, which the form leaves as an unsaved form is left.
+	Redirect *string `json:"redirect,omitzero"`
+}
+
 // FormTransform is what an action that runs in the browser alone does with the form's state.
 //
 // Its branches share one struct, told apart by type.

@@ -17,6 +17,7 @@
     "layout.user_menu.language": "Ngôn ngữ",
     "layout.user_menu.unknown_locale": "Hãy chọn một trong các ngôn ngữ của trang.",
     "layout.user_menu.logout": "Đăng xuất",
+    "layout.user_menu.login": "Đăng nhập",
 
     "tenancy.menu.label": "Chuyển ấn phẩm",
     "tenancy.menu.switch": "Chuyển sang",
@@ -319,6 +320,7 @@
     "errors.forbidden": "Không có quyền truy cập",
     "errors.not_found": "Không tìm thấy",
     "errors.gone": "Đã hết hạn",
+    "errors.locked": "Vẫn đang bận",
     "errors.too_many_requests": "Quá nhiều yêu cầu",
     "errors.server_error": "Lỗi máy chủ",
     "errors.service_unavailable": "Dịch vụ không khả dụng",
@@ -329,6 +331,7 @@
     "errors.descriptions.forbidden": "Bạn không có quyền mở trang này.",
     "errors.descriptions.not_found": "Trang này không tồn tại, hoặc nội dung của nó đã bị xóa.",
     "errors.descriptions.gone": "Nội dung mà liên kết này dẫn tới đã hết hạn.",
+    "errors.descriptions.locked": "Một yêu cầu khác của bạn vẫn đang chạy nên yêu cầu này đã chờ quá lâu. Hãy thử lại sau giây lát.",
     "errors.descriptions.method_not_allowed": "Máy chủ không nhận yêu cầu này ở đây. Hãy tải lại trang và thử lại.",
     "errors.descriptions.content_too_large": "Nội dung bạn gửi quá lớn. Hãy gửi ít hơn, hoặc tệp nhỏ hơn.",
     "errors.descriptions.too_many_requests": "Bạn đã gửi quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại.",

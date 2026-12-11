@@ -68,11 +68,21 @@ func TestADateRangeTakesTwoMomentsOfOneKind(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "different kinds of moments") {
 		t.Errorf("the error is %v", err)
 	}
-	_, err = bindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt))
-	})
-	if err == nil || !strings.Contains(err.Error(), "needs a Label") {
-		t.Errorf("the error is %v", err)
+}
+
+func TestADateRangeIsLabelledFromItsStartUnlessLabelSaysOtherwise(t *testing.T) {
+	for label, build := range map[string]func(i *issue) *form.Form{
+		"Starts at": func(i *issue) *form.Form {
+			return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt))
+		},
+		"When": func(i *issue) *form.Form {
+			return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).Label("When"))
+		},
+	} {
+		bound := mustBindIssue(t, build)
+		if got := string(bound.Schema.Components[0].Props["label"]); got != `"`+label+`"` {
+			t.Errorf("the range is labelled %s, not %q", got, label)
+		}
 	}
 }
 

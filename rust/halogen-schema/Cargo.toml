@@ -1,13 +1,13 @@
 [package]
 name = "halogen-schema"
-description = "Versioned UI schema types for the Halogen admin panel."
+description = "Schema types for Halogen, open-source admin panels for Laravel Rust and Laravel Go."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-keywords.workspace = true
+keywords = ["admin-panel", "laravel", "schema", "serde", "inertia"]
 categories.workspace = true
 
 [dependencies]

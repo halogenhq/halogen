@@ -12,9 +12,12 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -394,5 +397,197 @@ func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 	}
 	if len(written.links) != 1 || !slices.Equal(written.links[0].keys, []string{"3", "5"}) {
 		t.Errorf("the save links %+v, not the records 3 and 5", written.links)
+	}
+}
+
+func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6"}`), OperationEdit, &story{ID: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data := resource.formData(&written, OperationEdit)
+	record := data.Record()
+	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
+		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
+	}
+	if _, ok := data.Get(&record.Note); ok {
+		t.Error("the hook reads the note, which the save leaves out, as written")
+	}
+	data.Set(&record.Note, "Keep it short")
+	data.Set(&record.ID, 9)
+	if got := columns(written); !slices.Equal(got, []string{"title"}) {
+		t.Errorf("the hook changes the write's own fields to %v", got)
+	}
+	written.inputs = data.written
+	if got := columns(written); !slices.Equal(got, []string{"title", "note"}) {
+		t.Errorf("the save writes %v, not the title and the note that the hook set", got)
+	}
+	if data.err != nil {
+		t.Fatal(data.err)
+	}
+
+	outside := ""
+	data.Set(&outside, "Keep it short")
+	if data.err == nil {
+		t.Error("a hook that sets a string outside the record fails nothing")
+	}
+}
+
+func TestTheRulesOfAColumnRunOnItsFieldWithTheRecord(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	var checked *story
+	resource.columnRules = map[string][]func(ctx context.Context, record *story) ([]validation.Rule, error){
+		"title": {func(_ context.Context, record *story) ([]validation.Rule, error) {
+			checked = record
+			return []validation.Rule{rule.In(record.Title)}, nil
+		}},
+	}
+	record := &story{ID: 5, Title: "TypeScript 6"}
+
+	_, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 7"}`), OperationEdit, record)
+	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields.Messages("title")) == 0 {
+		t.Errorf("a title that the column's rules refuse saves with %v", err)
+	}
+	if checked != record {
+		t.Errorf("the rules check %v, not the record being saved", checked)
+	}
+}
+
+func TestASaveOfALockedFormFailsBeforeItValidates(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].RequiredOn = []schema.Operation{OperationEdit}
+	})
+	resource.formLocked = func(_ context.Context, record *story) (string, error) {
+		if record.Published {
+			return "This story is out, so it can't change.", nil
+		}
+		return "", nil
+	}
+
+	err := resource.Update(submit(http.MethodPatch, `{"title":""}`), &story{ID: 5, Title: "TypeScript 6", Published: true})
+	failed, ok := errors.AsType[*web.Error](err)
+	if !ok || failed.Status != http.StatusConflict || failed.Message != "This story is out, so it can't change." {
+		t.Errorf("the save of a locked form fails with %v, not a 409 with its reason", err)
+	}
+}
+
+func TestATreeRefusesAParentUnderTheRecordAtAnyDepth(t *testing.T) {
+	// Each key's parent: 2 under 1, 3 under 2, and 7 and 8 under each other.
+	parents := map[int64]any{1: nil, 2: int64(1), 3: int64(2), 4: nil, 7: int64(8), 8: int64(7)}
+	node := func(_ context.Context, key any) (any, bool, error) {
+		parent, ok := parents[key.(int64)]
+		return parent, ok, nil
+	}
+
+	for _, test := range []struct {
+		key    int64
+		nested bool
+	}{{1, true}, {2, true}, {3, true}, {4, false}, {7, false}, {9, false}} {
+		nested, err := nestsUnder(t.Context(), node, test.key, "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if nested != test.nested {
+			t.Errorf("the record 1 under %d nests under itself: %v", test.key, nested)
+		}
+	}
+}
+
+func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	resource.disabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+	body := `{"title":"TypeScript 6 in practice","published":false}`
+
+	written, err := resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); len(got) > 0 {
+		t.Errorf("a save of a published story writes %v", got)
+	}
+	written, err = resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Equal(got, []string{"title", "published"}) {
+		t.Errorf("a save of a draft writes %v", got)
+	}
+
+	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked == nil || locked.Locked == nil || !*locked.Locked || string(locked.Components[0].Props["readOnly"]) != "true" {
+		t.Errorf("a published story's form is %+v", locked)
+	}
+	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
+	}
+}
+
+func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	resource.formLocked = func(_ context.Context, record *story) (string, error) {
+		if record.Published {
+			return "This story is out, so it can't change.", nil
+		}
+		return "", nil
+	}
+	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+
+	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked == nil || locked.Locked == nil || !*locked.Locked || len(locked.Components) != 2 {
+		t.Fatalf("a published story's form is %+v", locked)
+	}
+	notice, title := locked.Components[0], locked.Components[1]
+	if notice.Component != "Callout" || string(notice.Props["heading"]) != `"This story is out, so it can't change."` || string(notice.Props["status"]) != `"warning"` {
+		t.Errorf("the form opens with %+v, not a warning with the reason", notice)
+	}
+	if string(title.Props["readOnly"]) != "true" {
+		t.Errorf("the title of a locked form is %+v", title)
+	}
+	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
+	}
+}
+
+func TestACurrentPasswordIsCheckedOnlyOnceTheInputIsValidAndNeverOnAPrecognitiveRequest(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].CurrentPassword = true
+	})
+	if _, err := resource.validate(validating(`{"note":"secret"}`, "note"), OperationEdit, &story{ID: 5}); !errors.Is(err, errPrecognitionValid) {
+		t.Errorf("a precognitive request answers %v", err)
+	}
+}
+
+func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["title"].Clean = func(ctx context.Context, value any) any {
+			if text, ok := value.(string); ok && !bind.FormDefaultsOf(ctx).WithoutTrim {
+				return strings.TrimSpace(text)
+			}
+			return value
+		}
+	})
+	request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
+	validate.Clean(request, resource.inputs, OperationCreate, "")
+	input, err := request.Bind[map[string]any]()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input["title"] != "Rust" || input["note"] != " kept " {
+		t.Errorf("the request holds %v", input)
+	}
+	request = submit(http.MethodPost, `{"title":" Rust "}`)
+	request = request.WithContext(bind.WithFormDefaults(request.Context(), bind.FormDefaults{WithoutTrim: true}))
+	validate.Clean(request, resource.inputs, OperationCreate, "")
+	if input, err = request.Bind[map[string]any](); err != nil || input["title"] != " Rust " {
+		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
 	}
 }

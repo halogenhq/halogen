@@ -23,6 +23,21 @@ const (
 	OrderStatusCancelled  OrderStatus = "cancelled"
 )
 
+// OrderStatuses are the statuses of an order, in the order the panel lists
+// them.
+var OrderStatuses = []OrderStatus{
+	OrderStatusPending,
+	OrderStatusProcessing,
+	OrderStatusShipped,
+	OrderStatusDelivered,
+	OrderStatusCancelled,
+}
+
+// IsOpen reports whether the order still waits to leave the warehouse.
+func (s OrderStatus) IsOpen() bool {
+	return s == OrderStatusPending || s == OrderStatusProcessing
+}
+
 // Label returns the status as the panel shows it.
 func (s OrderStatus) Label() string {
 	switch s {
@@ -150,6 +165,8 @@ type Order struct {
 	Customer *Customer   `json:"customer,omitzero" model:"belongs_to"`
 	Items    []OrderItem `json:"items,omitzero" model:"has_many"`
 	User     *User       `json:"user,omitzero" model:"belongs_to"`
+	// ItemsCount is how many lines the order has, which the list loads.
+	ItemsCount *int64 `json:"items_count,omitzero" model:"count"`
 }
 
 // RouteKeyName names an order in its URLs by its number.

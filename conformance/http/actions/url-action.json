@@ -1,0 +1,22 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor opens a syndicated post, which the posts import gave the address where it first ran: its Open original action leads there, and a post with no such address doesn't offer it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/8/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "actionStates": { "open-original": { "url": "https://blog.example.org/accessible-forms-in-practice" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/posts/8/actions/open-original", "inertia": true, "from": "/admin/forge/posts/8/edit", "json": {} },
+            "response": { "status": 404 }
+        }
+    ]
+}

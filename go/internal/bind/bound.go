@@ -17,6 +17,14 @@ import (
 type Form struct {
 	Schema schema.Form
 	Inputs []Input
+	// Adjustments are what the form's components change for each request.
+	Adjustments []Adjustment
+	// DisabledWhen, when set, locks the edit page's form while it holds over
+	// the stored record: every field read-only, and none written.
+	DisabledWhen *schema.Expr
+	// Actions is the form's actions, beside its fields, in its sections and
+	// among its components.
+	Actions []FormAction
 }
 
 // Input is a form field that writes its column from the request's value
@@ -28,9 +36,13 @@ type Input struct {
 	// Attribute is what the validation messages name the field by: its
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
+	// AttributeFunc, when set, gives Attribute for the request on ctx, as a
+	// label from a catalog reads in the request's locale.
+	AttributeFunc func(ctx context.Context) string
 	// Clean, when set, is what the field makes of its submitted value before
-	// it is validated, such as a text without the whitespace at its ends.
-	Clean func(value any) any
+	// it is validated, for the request on ctx, such as a text without the
+	// whitespace at its ends.
+	Clean func(ctx context.Context, value any) any
 	// Rules are the field's validation rules, which run on the value that the
 	// request sends for it.
 	Rules []validation.Rule
@@ -80,6 +92,14 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// NarrowsFor is the user type that a relationship select's function
+	// over the related model's query takes, which the resource checks when
+	// it boots.
+	NarrowsFor reflect.Type
+	// Holds, for a relationship select that narrows its options, reports
+	// whether each of keys is a record of base, the related resource's
+	// scope or nil, that the select's function keeps for the user on ctx.
+	Holds func(ctx context.Context, base any, keys []any) (bool, error)
 	// Parents are the columns of the fields whose values a select's options
 	// follow, in order, which a write checks its choice against.
 	Parents []string
@@ -103,6 +123,15 @@ type Input struct {
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
+	// TreeNode, when set, makes a tree select of the form's own model leave
+	// the record being edited out: it reads the record whose key is key, as
+	// [TreeNode] returns it, so that a save refuses a parent that is the
+	// record or sits under it.
+	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// CurrentPassword is whether the field takes the user's current
+	// password, which a write checks against their hash once the input is
+	// valid.
+	CurrentPassword bool
 }
 
 // Link is a belongs-to-many relationship whose related records a field
@@ -141,13 +170,17 @@ func (i Input) RulesOn(operation schema.Operation, required bool) []validation.R
 }
 
 // Table is a resource's table once its columns are resolved: the schema it
-// sends and the columns that its query string may sort and search.
+// sends and what its query string may ask of the list.
 type Table struct {
 	Schema schema.Table
+	// Model is the model whose records the table lists.
+	Model reflect.Type
 	// Sortable are the columns that ?sort= may name.
 	Sortable []string
-	// Searchable are the columns that ?search= looks in.
+	// Searchable are the model's columns that ?search= looks in.
 	Searchable []string
+	// SearchRelated are the related records' columns that ?search= looks in.
+	SearchRelated []RelatedColumn
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
@@ -156,10 +189,57 @@ type Table struct {
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
+	// Simple is whether the list pages by number without counting its
+	// records.
+	Simple bool
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
 	Counts map[string]string
+	// Aggregates are the columns that aggregate each record's related
+	// records other than by counting them, which the list loads.
+	Aggregates []Aggregate
+	// Related are the columns of the record that a belongs-to relationship
+	// relates to each record, by their names, which the list loads, and
+	// sorts by when they are sortable.
+	Related map[string]RelatedColumn
+	// Computed are the columns whose values a function computes from each
+	// record.
+	Computed []Computed
+	// SortBy are the model's columns that a computed column sorts by, by
+	// its name.
+	SortBy map[string][]string
 	// Tabs are the tabs that ?tab= chooses, the first being the default.
 	Tabs []Tab
+	// Adjustments are what the table's columns, filters and tabs change for
+	// each request.
+	Adjustments []TableAdjustment
+}
+
+// Aggregate is a column that aggregates the records that a relationship
+// relates to each record: Fn, exists, sum or avg, of the related model's
+// Column, which sum and avg name.
+type Aggregate struct {
+	Fn, Relation, Column string
+}
+
+// Computed is a column whose value State computes from each record, a
+// pointer to the model's struct.
+type Computed struct {
+	Name  string
+	State func(record any) any
+}
+
+// Relations returns the relationships whose related records the list loads
+// for its columns.
+func (t *Table) Relations() []string {
+	var relations []string
+	for _, column := range t.Related {
+		if !slices.Contains(relations, column.Relation) {
+			relations = append(relations, column.Relation)
+		}
+	}
+	slices.Sort(relations)
+
+	return relations
 }

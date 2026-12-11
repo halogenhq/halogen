@@ -274,8 +274,8 @@ struct PluginReport {
 struct ModuleReport {
     /// Its URL, or its namespace and path, such as `redirects/redirects.js`.
     module: String,
-    /// The ID of the renderer that it is written for, such as `react`, or none for custom elements,
-    /// which every renderer hosts.
+    /// The [`Renderer::ID`](crate::Renderer::ID) of the renderer that it is written for, or none for
+    /// custom elements, which every renderer hosts.
     renderer: Option<&'static str>,
 }
 

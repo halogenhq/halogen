@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 // languages is the panel's locale, translations, time zone and formatting
@@ -197,8 +198,8 @@ func (l *languages[U]) boot() []error {
 }
 
 // localize puts the request's locale, time zone and formatting locale on
-// its context, which the shared props, the handlers and the jobs that it
-// dispatches read. It runs after the user's guard and before Inertia, which
+// its context, with the panel's FormDefaults, which the shared props, the
+// handlers and the jobs that it dispatches read. It runs after the user's guard and before Inertia, which
 // computes the shared props before the handler runs.
 func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 	ctx, err := p.languages.resolve(r, auth.User[U](r))
@@ -206,7 +207,7 @@ func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	return next(r.WithContext(ctx))
+	return next(r.WithContext(bind.WithFormDefaults(ctx, p.formDefaults)))
 }
 
 // resolve returns r's context with the locale, the time zone and the

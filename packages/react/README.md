@@ -1,18 +1,15 @@
 # @halogenhq/react
 
-The React renderer of [Halogen](https://github.com/halogenhq/halogen), the admin panel framework for Laravel for Rust and Laravel for Go. It draws the panel that a Halogen backend describes: Inertia pages, forms, tables, actions and widgets, built on shadcn's ui-sdk base.
+Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-The `halogen-react` crate and the Go module's `halogenhq.dev/halogen/react` package embed this package's prebuilt bundle, so a panel needs no Node to run. Install the package only for frontend code of your own, which imports it:
+This package draws Halogen panels with React: Inertia pages, forms, tables, actions and widgets. The Rust and Go renderer packages embed its prebuilt bundle, so serving a panel doesn't need Node.
+
+Install it when building your own theme or frontend components:
 
 ```shell
 npm install --save-dev @halogenhq/react
 ```
 
-- **A theme.** `@halogenhq/react/app.css` is the renderer's whole stylesheet, which a theme imports first and then overrides. See [Build and style a theme](https://halogenhq.dev/docs/0.x/shared/themes).
-- **Components and pages of your own.** They take their props' types from `@halogenhq/core` and register through `@halogenhq/core/registry`. See [Draw custom fields, columns, entries and hook content](https://halogenhq.dev/docs/0.x/shared/custom-components).
+Keep it on the same Halogen release as your backend. Read the [theme guide](https://halogenhq.dev/docs/main/shared/themes), [custom component guide](https://halogenhq.dev/docs/main/shared/custom-components) and [package reference](https://halogenhq.dev/docs/main/shared/javascript-react) for the APIs your frontend can use.
 
-Keep this package on the same version as the backend's Halogen release. 0.x releases may change the public API between minor versions.
-
-## License
-
-MIT
+License: MIT.

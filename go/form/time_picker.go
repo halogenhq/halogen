@@ -20,11 +20,11 @@ import (
 type TimePicker struct {
 	field[*TimePicker]
 
-	withoutSeconds bool
-	native         bool
-	minTime        string
-	maxTime        string
-	steps          steps
+	seconds *bool
+	native  bool
+	minTime string
+	maxTime string
+	steps   steps
 }
 
 // NewTimePicker returns a picker of the time of day that the column of
@@ -41,9 +41,24 @@ func NewTimePicker[V ~string | ~*string](field *V) *TimePicker {
 
 // WithoutSeconds picks hours and minutes alone.
 func (t *TimePicker) WithoutSeconds() *TimePicker {
-	t.withoutSeconds = true
+	t.seconds = new(false)
 
 	return t
+}
+
+// Seconds picks the seconds too, even when the panel's FormDefaults leave
+// them out, which they don't unless set.
+func (t *TimePicker) Seconds() *TimePicker {
+	t.seconds = new(true)
+
+	return t
+}
+
+// followsSeconds reports whether the panel's FormDefaults decide whether the
+// picker shows its seconds, as they do when neither the picker nor its
+// steps say.
+func (t *TimePicker) followsSeconds() bool {
+	return t.seconds == nil && !t.steps.isSet()
 }
 
 // Native shows the browser's own time input.
@@ -124,7 +139,7 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if t.steps.minutes > 0 {
 		picker.MinutesStep = new(t.steps.minutes)
 	}
-	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: !t.steps.showsSeconds(t.withoutSeconds)})
+	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: !t.steps.showsSeconds(t.seconds != nil && !*t.seconds)})
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TimePicker: picker})
 
 	return component, []bind.Input{resolved.input}, errors.Join(err, kindOf(resolved.field.Column, resolved.field.Type, reflect.String, "a time picker writes text"))

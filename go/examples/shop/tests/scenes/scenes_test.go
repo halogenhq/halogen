@@ -1,6 +1,7 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: each previewed sample's form, built by Go's builders, is the form
-// of the Rust scene of the same ID, which stands for both editions.
+// scenes: what each previewed sample builds with Go's builders, a form, a
+// table or a record action, is that part of the Rust scene of the same ID,
+// which stands for both editions.
 package scenes
 
 import (
@@ -11,38 +12,83 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
+	daterangepicker "shop/docs/forms/date-range-picker/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
+	tagsinput "shop/docs/forms/tags-input/admin"
+	textinput "shop/docs/forms/text-input/admin"
+	toggle "shop/docs/forms/toggle/admin"
+	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	queryfilter "shop/docs/tables/query-filter/admin"
 	"shop/models"
+	"shop/policies"
 )
 
 // previews is the directory of Rust Shop's scenes, read where it lives.
 var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "shop", "previews")
 
-// scenes builds the resource of each previewed Go sample, by its ID.
+// scenes builds the resource of each previewed Go sample, by its ID: the
+// resource whose form a forms/ or layouts/ sample declares, whose table a
+// tables/ sample declares, or that lists an actions/ sample's action on its
+// records.
 var scenes = map[string]func() resource{
-	"forms/checkbox-list/1":  func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":  customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":  customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":  customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":  customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":  customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":  customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10": product(checkboxlist.TagsForm),
-	"forms/code-editor/1":    func() resource { return codeeditor.Products() },
-	"forms/key-value/1":      func() resource { return keyvalue.Products() },
-	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":         func() resource { return slider.Customers() },
-	"forms/slider/4":         product(slider.StockLevelsForm),
+	"actions/write-an-action/2":  orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"forms/checkbox-list/1":      func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":      customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":      customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":      customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":      customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":      customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":      customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":     product(checkboxlist.TagsForm),
+	"forms/code-editor/1":        func() resource { return codeeditor.Products() },
+	"forms/date-range-picker/1":  func() resource { return daterangepicker.Products() },
+	"forms/date-range-picker/3":  product(daterangepicker.SaleWindowForm),
+	"forms/date-range-picker/4":  product(daterangepicker.SaleForm),
+	"forms/date-range-picker/5":  product(daterangepicker.RequiredSaleForm),
+	"forms/date-range-picker/6":  product(daterangepicker.SaleDaysForm),
+	"forms/date-range-picker/7":  product(daterangepicker.SaleMinutesForm),
+	"forms/date-range-picker/9":  product(daterangepicker.NewYorkSaleForm),
+	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
+	"forms/key-value/1":          func() resource { return keyvalue.Products() },
+	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
+	"forms/slider/1":             func() resource { return slider.Customers() },
+	"forms/slider/4":             product(slider.StockLevelsForm),
+	"forms/tags-input/1":         func() resource { return tagsinput.Customers() },
+	"forms/tags-input/3":         product(tagsinput.KeywordsForm),
+	"forms/tags-input/5":         customer(tagsinput.HashTagsForm),
+	"forms/tags-input/6":         customer(tagsinput.CustomerTagsForm),
+	"forms/tags-input/7":         customer(tagsinput.ColoredTagsForm),
+	"forms/tags-input/9":         customer(tagsinput.OrderedTagsForm),
+	"forms/tags-input/10":        customer(tagsinput.MovableTagsForm),
+	"forms/text-input/1":         func() resource { return textinput.Customers() },
+	"forms/text-input/17":        order(textinput.NumberForm),
+	"forms/text-input/18":        product(textinput.UnitsForm),
+	"forms/text-input/19":        customer(textinput.EmailIconForm),
+	"forms/text-input/20":        customer(textinput.CountryIconForm),
+	"forms/text-input/23":        product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":        product(textinput.DollarsForm),
+	"forms/toggle/1":             func() resource { return toggle.Products() },
+	"forms/toggle/5":             product(toggle.StarredForm),
+	"forms/toggle/6":             product(toggle.ColoredForm),
+	"forms/toggle/7":             product(toggle.LabelAboveForm),
+	"layouts/grid-and-flex/1":    func() resource { return gridandflex.Products() },
+	"layouts/grid-and-flex/2":    product(gridandflex.NameAndSKUForm),
+	"layouts/grid-and-flex/3":    customer(gridandflex.CustomerForm),
+	"layouts/grid-and-flex/4":    product(gridandflex.DetailsBesideStatusForm),
+	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -62,21 +108,32 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := json.Marshal(declared.Form)
+			var scene struct {
+				Form     any `json:"form"`
+				Actions  any `json:"actions"`
+				Resource struct {
+					Table any `json:"table"`
+				} `json:"resource"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			part, built, want := "form", any(declared.Form), scene.Form
+			switch {
+			case strings.HasPrefix(id, "actions/"):
+				part, built, want = "actions", declared.Table.RecordActions, scene.Actions
+			case strings.HasPrefix(id, "tables/"):
+				part, built, want = "table", declared.Table, scene.Resource.Table
+			}
+			got, err := json.Marshal(built)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var scene struct {
-				Form any `json:"form"`
-			}
-			read(t, filepath.Join(previews, id+".json"), &scene)
-			var form any
-			if err := json.Unmarshal(got, &form); err != nil {
+			var drawn any
+			if err := json.Unmarshal(got, &drawn); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(form, scene.Form) {
-				want, _ := json.Marshal(scene.Form)
-				t.Errorf("the Go sample's form isn't the Rust scene's\n got: %s\nwant: %s", got, want)
+			if !reflect.DeepEqual(drawn, want) {
+				wanted, _ := json.Marshal(want)
+				t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
 			}
 		})
 	}
@@ -126,6 +183,12 @@ func read(t *testing.T, path string, value any) {
 func customer(build func(c *models.Customer) *form.Form) func() resource {
 	return func() resource {
 		return halogen.NewResource[models.Customer, models.User]().
+			Policy(halogen.Policy[models.Customer, models.User]{
+				ViewAny: policies.ViewAnyCustomers,
+				Create:  policies.CreateCustomer,
+				Update:  policies.UpdateCustomer,
+				Delete:  policies.DeleteCustomer,
+			}).
 			Form(build).
 			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	}
@@ -135,7 +198,54 @@ func customer(build func(c *models.Customer) *form.Form) func() resource {
 func product(build func(p *models.Product) *form.Form) func() resource {
 	return func() resource {
 		return halogen.NewResource[models.Product, models.User]().
+			Policy(halogen.Policy[models.Product, models.User]{
+				ViewAny: policies.ViewAnyProducts,
+				Create:  policies.CreateProduct,
+				Update:  policies.UpdateProduct,
+				Delete:  policies.DeleteProduct,
+			}).
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+}
+
+// orders returns the resource of orders, under the shop's policies, that a
+// sample completes.
+func orders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		})
+}
+
+// orderTable returns the resource of a sample's table of orders.
+func orderTable(build func(o *models.Order) *table.Table) func() resource {
+	return func() resource {
+		return orders().
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(build)
+	}
+}
+
+// orderActions returns the resource that lists a sample's actions on each
+// order.
+func orderActions(actions ...halogen.ActionItem) func() resource {
+	return func() resource {
+		return orders().
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
+			RecordActions(actions...)
+	}
+}
+
+// order returns the resource of a sample's form of an order.
+func order(build func(o *models.Order) *form.Form) func() resource {
+	return func() resource {
+		return orders().
+			Form(build).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 	}
 }

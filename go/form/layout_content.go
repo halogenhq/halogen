@@ -15,11 +15,13 @@ import (
 type Callout struct {
 	placed[*Callout]
 
-	heading     string
-	description string
-	status      halogen.Status
-	icon        schema.Icon
-	color       schema.Color
+	heading        string
+	description    string
+	status         halogen.Status
+	icon           schema.Icon
+	color          schema.Color
+	controlActions []Action
+	footerActions  []Action
 }
 
 // NewCallout returns a notice headed by heading:
@@ -62,20 +64,45 @@ func (c *Callout) Color(color schema.Color) *Callout {
 	return c
 }
 
+// ControlActions adds actions at the end of the callout's heading's row.
+func (c *Callout) ControlActions(actions ...Action) *Callout {
+	c.controlActions = append(c.controlActions, actions...)
+
+	return c
+}
+
+// FooterActions adds actions under the callout's description.
+func (c *Callout) FooterActions(actions ...Action) *Callout {
+	c.footerActions = append(c.footerActions, actions...)
+
+	return c
+}
+
 func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
-	shown, err := c.visibility(probe, outer, fmt.Sprintf("the %q callout", c.heading))
+	what := fmt.Sprintf("the %q callout", c.heading)
+	shown, err := c.visibility(probe, outer, what)
+	controlActions, controlErr := bindActions(probe, "", c.controlActions)
+	if controlErr != nil {
+		controlErr = fmt.Errorf("%s's control actions: %w", what, controlErr)
+	}
+	footerActions, footerErr := bindActions(probe, "", c.footerActions)
+	if footerErr != nil {
+		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
+	}
 
 	return builtin(schema.BuiltinComponent{Callout: &schema.Callout{
-		Visibility:  shown.schema(),
-		Color:       c.color,
-		ColumnOrder: c.columnOrder,
-		ColumnSpan:  c.columnSpan,
-		ColumnStart: c.columnStart,
-		Description: textOrNil(c.description),
-		Heading:     c.heading,
-		Icon:        c.icon,
-		Status:      c.status,
-	}}, nil, err)
+		Visibility:     shown.schema(),
+		Color:          c.color,
+		ColumnOrder:    c.columnOrder,
+		ColumnSpan:     c.columnSpan,
+		ColumnStart:    c.columnStart,
+		Description:    textOrNil(c.description),
+		Heading:        c.heading,
+		Icon:           c.icon,
+		Status:         c.status,
+		ControlActions: controlActions,
+		FooterActions:  footerActions,
+	}}, nil, err, controlErr, footerErr)
 }
 
 // EmptyState is a placeholder among a form's components for something that

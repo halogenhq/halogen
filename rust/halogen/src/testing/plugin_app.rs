@@ -94,7 +94,7 @@ impl UserProvider for FixtureUsers {
 ///
 /// fn configure() -> ApplicationBuilder {
 ///     let panel = Panel::new(any_user::<FixtureUser>)
-///         .renderer::<halogen_react::React>()
+///         .renderer::<my_renderer::MyRenderer>()
 ///         .plugin::<announcements::Announcements>();
 ///     plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
 /// }

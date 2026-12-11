@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relation manager links only the records of its related resource's scope: an admin at The Forge associates The Anvil's unpublished post with the section editor's Reviews, a post that The Forge's posts never reach, and goes back to the page with the records' error, linking nothing, so The Anvil still offers the post to the section editor's Reviews.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/2/edit", "query": { "relation": "reviewed_posts" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/2/relations/reviewed_posts/actions/associate",
+                "inertia": true,
+                "from": "/admin/forge/staff/2/edit?relation=reviewed_posts",
+                "json": { "records": ["65"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/2/edit?relation=reviewed_posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/2/edit", "query": { "relation": "reviewed_posts" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": { "records": "The selected record is invalid." },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/staff/2/relations/reviewed_posts/actions/associate/fields/records/options",
+                "query": { "search": "Embassy" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "65", "label": "Async firmware with Embassy in practice" }] }
+        }
+    ]
+}

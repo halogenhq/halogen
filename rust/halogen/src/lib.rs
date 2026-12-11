@@ -1,4 +1,4 @@
-//! Halogen: a type-safe admin panel framework for Laravel for Rust.
+//! Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 //!
 //! Read the versioned guide at halogenhq.dev, starting with
 //! [Install Halogen](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).

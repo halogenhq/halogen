@@ -1,6 +1,7 @@
 package table_test
 
 import (
+	"context"
 	"encoding/json/v2"
 	"reflect"
 	"strings"
@@ -163,7 +164,7 @@ func TestFiltersKeepTheRecordsOfTheirValue(t *testing.T) {
 		{author, schema.FilterValue{Value: "4"}, []bind.Constraint{{Column: "writer_id", Op: bind.ConstraintEq, Values: []any{"4"}}}},
 	}
 	for _, test := range tests {
-		if got := test.filter.Constrain(test.value); !reflect.DeepEqual(got, test.want) {
+		if got, err := test.filter.Constrain(context.Background(), test.value); err != nil || !reflect.DeepEqual(got, test.want) {
 			t.Errorf("the %s filter keeps %+v for %+v, not %+v", test.filter.Name, got, test.value, test.want)
 		}
 	}
@@ -195,8 +196,8 @@ func TestATableSendsItsTabsSortPollAndEmptyState(t *testing.T) {
 			Tabs(table.NewTab("all"), table.NewTab("drafts").Icon("pencil").Filter(&s.Status, "draft").BadgeCount()).
 			DefaultSort(&s.Title, table.SortDirectionDesc).
 			Poll(30*time.Second).
-			PageSizes(20, 50).
-			CursorPagination().
+			Paginated(20, 50).
+			CursorPaginate().
 			EmptyStateHeading("No stories yet")
 	})
 	if err != nil {
@@ -266,13 +267,13 @@ func TestACountColumnRefusesWhatItCantShow(t *testing.T) {
 	for name, build := range map[string]*table.Table{
 		"a column": table.New(table.NewCountTextColumn(&d.Name)),
 		"a search": table.New(table.NewCountTextColumn(&d.Stories).Searchable()),
-		"a cursor": table.New(table.NewCountTextColumn(&d.Stories).Sortable()).CursorPagination(),
+		"a cursor": table.New(table.NewCountTextColumn(&d.Stories).Sortable()).CursorPaginate(),
 	} {
 		if _, err := build.BindTable(probe, ""); err == nil {
 			t.Errorf("a count with %s binds", name)
 		}
 	}
-	if _, err := table.New(table.NewCountTextColumn(&d.Stories)).CursorPagination().BindTable(probe, ""); err != nil {
+	if _, err := table.New(table.NewCountTextColumn(&d.Stories)).CursorPaginate().BindTable(probe, ""); err != nil {
 		t.Errorf("an unsortable count under a cursor fails with %v", err)
 	}
 }

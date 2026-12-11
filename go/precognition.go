@@ -112,3 +112,16 @@ func precognitive(err error) *web.Response {
 		return web.Fail(err)
 	}
 }
+
+// prepared answers a precognitive run of an action once its modal's input
+// was prepared with err: the run never starts, so a valid input is the 204
+// of a write that stopped, and an invalid one the failures of the fields
+// that the request validates.
+func prepared(r *web.Request, err error) *web.Response {
+	request, _ := precognitionOf(r)
+	if err = request.failuresOf(err); err == nil {
+		err = errPrecognitionValid
+	}
+
+	return precognitive(err)
+}

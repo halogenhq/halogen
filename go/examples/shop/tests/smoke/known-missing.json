@@ -1,8 +1,0 @@
-{
-    "description": "Shop's smoke cases, conformance/http/smoke, that Go Shop doesn't pass yet, by their names under conformance/http, each with the phase that will: Go Shop has the catalog's resources, products, categories and tags, and the resources of these cases come with the builders they need.",
-    "missing": [
-        { "case": "smoke/customers", "phase": "P70" },
-        { "case": "smoke/order-items", "phase": "P70" },
-        { "case": "smoke/orders", "phase": "P70" }
-    ]
-}

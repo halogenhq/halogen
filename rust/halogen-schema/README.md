@@ -1,11 +1,11 @@
 # halogen-schema
 
-The versioned UI schema of [Halogen](https://crates.io/crates/halogen), an admin panel framework for [Laravel for Rust](https://laravel.com/rust).
+Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-Halogen's builders describe a panel in these serde types. The panel's pages carry them to the browser as Inertia props, beside the props that every page shares and each page's own. Halogen's contract, a set of JSON Schema files, describes the same wire for every language: `@halogenhq/core`, the framework-free package that every renderer of the panel is written against, generates its TypeScript types from it, and this crate's tests check that the types read and write exactly what it describes. Applications reach the types through `halogen::schema` and don't depend on this crate directly.
+This crate holds the Rust types for Halogen's schema and page props. Builders produce these types, and Inertia carries them to the browser. Tests check them against the JSON Schema contract shared by both editions.
 
-Every resource and page carries the schema's version as `v`, which is `1`. The version changes only when the shape of the schema breaks, and this crate refuses to read any other. Components are open: a built-in component is a typed struct that converts into `{ component, ...props }`, so a plugin can add components of its own beside Halogen's.
+Applications use the types through `halogen::schema`; you don't need a direct dependency on this crate.
 
-## License
+Read the [schema reference](https://halogenhq.dev/docs/main/shared/schema) for the wire format and its versioning rules.
 
-Halogen is open-source software licensed under the [MIT license](LICENSE.md).
+[MIT license](LICENSE.md).

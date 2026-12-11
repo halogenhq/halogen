@@ -25,10 +25,12 @@ var All = []db.Migration{
 	{Name: "2026_12_10_004001_add_lock_version_to_orders_table", Run: addLockVersionToOrdersTable},
 	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 	{Name: "2026_12_10_006001_create_product_tag_table", Run: createProductTagTable},
+	{Name: "2026_12_10_006003_add_sale_and_manual_to_products_table", Run: addSaleAndManualToProductsTable},
 	{Name: "2026_12_10_006004_add_preferences_to_customers_table", Run: addPreferencesToCustomersTable},
 	{Name: "2026_12_10_006005_add_delivery_to_orders_table", Run: addDeliveryToOrdersTable},
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
+	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 }
 
@@ -171,6 +173,19 @@ func createProductTagTable(ctx context.Context) error {
 	})
 }
 
+// addSaleAndManualToProductsTable adds a product's sale, its price and the
+// times it runs between, and its manual's file and the name it was uploaded
+// under.
+func addSaleAndManualToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Decimal("sale_price", 10, 2).Nullable()
+		table.Timestamp("sale_starts_at").Nullable()
+		table.Timestamp("sale_ends_at").Nullable()
+		table.String("manual").Nullable()
+		table.String("manual_name").Nullable()
+	})
+}
+
 func addPreferencesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.Date("birthday").Nullable()
@@ -202,6 +217,15 @@ func addListingDetailsToProductsTable(ctx context.Context) error {
 		table.Text("keywords").Nullable()
 		table.JSON("specifications").Nullable()
 		table.Text("structured_data").Nullable()
+	})
+}
+
+// addTagsAndAddressesToCustomersTable adds the labels the team gives a
+// customer and the addresses they ship to, as JSON lists.
+func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
+		table.JSON("tags").Nullable()
+		table.JSON("addresses").Nullable()
 	})
 }
 
