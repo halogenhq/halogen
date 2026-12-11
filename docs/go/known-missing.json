@@ -412,38 +412,42 @@
     {
       "page": "layouts/compose",
       "phase": "P70",
-      "reason": "its samples need Go Shop's orders (T70.12)"
+      "reason": "its samples need FileUpload (T70.13), a layout's VisibleFor (T70.7) and Go Shop's orders (T70.12)"
     },
     {
       "page": "layouts/content",
       "phase": "P70",
-      "reason": "its samples need Go Shop's orders (T70.12)"
+      "reason": "callouts have no actions and content no client actions (T70.9), and its samples need Repeater (T70.14) and Go Shop's orders (T70.12)"
     },
     {
       "page": "layouts/fused-group",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its samples use Repeater (T70.14)"
     },
     {
       "page": "layouts/grid-and-flex",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a field's column span takes no value by container size, as Rust's does (T70.7)"
     },
     {
       "page": "layouts/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "it describes sections' header and footer actions (T70.9) and infolists' layouts (T70.15)"
     },
     {
       "page": "layouts/section-and-fieldset",
       "phase": "P70",
-      "reason": "its samples need Go Shop's orders (T70.12)"
+      "reason": "sections have no header or footer actions (T70.9), related record (T70.14), lazy loading (T70.16) or VisibleFor (T70.7), and its samples need Go Shop's orders (T70.12)"
     },
     {
       "page": "layouts/tabs",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its samples need RichEditor and Repeater (T70.14), and a tab has no VisibleFor (T70.7)"
     },
     {
       "page": "layouts/wizard",
       "phase": "P70",
-      "reason": "its samples need Go Shop's orders (T70.12)"
+      "reason": "its samples need Repeater (T70.14), a step's callback once it validates (T70.7) and Go Shop's orders (T70.12)"
     },
     {
       "page": "notifications/broadcast",
@@ -515,7 +519,8 @@
     },
     {
       "page": "panels/languages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a sample words a column's label from an application's catalog key, and Go's builders take labels as words alone (T70.7)"
     },
     {
       "page": "panels/layout",
