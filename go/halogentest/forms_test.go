@@ -33,24 +33,32 @@ type story struct {
 func storyForm(t *testing.T) []any {
 	t.Helper()
 	probe, s := bind.NewProbe[story]()
-	bound, err := form.New(
-		form.NewTextInput(&s.Title).DisabledOn(schema.OperationEdit),
-		form.NewToggle(&s.Published),
-		form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
-		form.NewTextInput(&s.Words).DisabledWhen(form.Field(&s.Published).IsTrue()).Default(0),
-		form.NewToggle(&s.Pinned).HiddenWhen(form.Field(&s.Featured).IsTrue()),
-		form.NewToggle(&s.Featured).HiddenWhen(form.Field(&s.Pinned).IsTrue()),
-	).BindForm(probe)
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(bound.Schema.Components)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var components []any
-	if err := json.Unmarshal(encoded, &components); err != nil {
-		t.Fatal(err)
+	for _, built := range []*form.Form{
+		form.New(
+			form.NewTextInput(&s.Title).DisabledOn(schema.OperationEdit),
+			form.NewToggle(&s.Published),
+			form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
+			form.NewTextInput(&s.Words).DisabledWhen(form.Field(&s.Published).IsTrue()).Default(0),
+		),
+		// A form refuses two fields that hide each other, so each binds
+		// alone, and the kit reads the page they make as a browser would.
+		form.New(form.NewToggle(&s.Pinned).HiddenWhen(form.Field(&s.Featured).IsTrue())),
+		form.New(form.NewToggle(&s.Featured).HiddenWhen(form.Field(&s.Pinned).IsTrue())),
+	} {
+		bound, err := built.BindForm(probe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(bound.Schema.Components)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded []any
+		if err := json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		components = append(components, decoded...)
 	}
 
 	return components

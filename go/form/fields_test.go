@@ -280,7 +280,7 @@ func TestExpressionsFlattenTheirOperandsAndUnwrapADoubleNot(t *testing.T) {
 		published := form.Field(&s.Published).IsTrue()
 		return form.New(
 			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).Gt(10)).And(form.Field(&s.Status).Eq("draft"))),
-			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.Title).Blank().Not()),
+			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.PublishedAt).Blank().Not()),
 		)
 	})
 	if err != nil {
@@ -331,5 +331,46 @@ func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
 		if _, err := bindForm(t, build); err == nil {
 			t.Error("a default that isn't the column's, or a second one, binds")
 		}
+	}
+}
+
+func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.Form{
+		"(title → title)": func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Title).DisabledWhen(form.Field(&s.Title).Filled()))
+		},
+		"(title → status → words → title)": func(s *story) *form.Form {
+			return form.New(
+				form.NewToggle(&s.Published),
+				form.NewTextInput(&s.Title).HiddenWhen(form.Field(&s.Published).IsTrue().And(form.Field(&s.Status).Filled())),
+				form.NewTextInput(&s.Words).VisibleWhen(form.Field(&s.Title).Filled()),
+				form.NewTextInput(&s.Status).DisabledWhen(form.Field(&s.Words).Eq(0).Not()),
+			)
+		},
+		// The author isn't a field, so only the words it compares with close
+		// the cycle.
+		"(words → author_id → words)": func(s *story) *form.Form {
+			return form.New(
+				form.NewTextInput(&s.Words).HiddenWhen(form.Field(&s.ID).GtField(form.Field(&s.AuthorID))),
+				form.NewTextInput(&s.AuthorID).DisabledWhen(form.Field(&s.ID).LteField(form.Field(&s.Words))),
+			)
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %s: %v", want, err)
+		}
+	}
+
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published).DisabledWhen(form.Field(&s.Title).Eq("locked")),
+			form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
+			form.NewTextInput(&s.Title).
+				RequiredWhen(form.Field(&s.Title).Filled().Or(form.Field(&s.PublishedAt).Filled())).
+				VisibleWhen(form.Field(&s.Status).Filled()),
+		)
+	})
+	if err != nil {
+		t.Errorf("RequiredWhen doesn't change a value, and a name that isn't a field reads as null: %v", err)
 	}
 }
