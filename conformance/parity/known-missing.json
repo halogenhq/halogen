@@ -3,17 +3,7 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/live-fields",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/conditions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/select-parents",
             "phase": "P70"
         },
         {
