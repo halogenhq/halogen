@@ -15,7 +15,7 @@ export function SheetContent({
 }: ComponentProps<typeof RegistrySheetContent>) {
     const t = useTranslator();
     return (
-        <RegistrySheetContent showCloseButton={false} {...props}>
+        <RegistrySheetContent data-halogen-sheet="" showCloseButton={false} {...props}>
             {children}
             {showCloseButton && (
                 <SheetClose

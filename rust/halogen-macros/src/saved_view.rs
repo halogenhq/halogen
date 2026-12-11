@@ -182,7 +182,7 @@ pub(crate) fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStre
             fn pick<'a>(self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
         }
 
-        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickShareViews<M> for A {
+        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickShareViews<(M,)> for A {
             fn pick<'a>(self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
                 check(self, user)
             }

@@ -60,7 +60,11 @@ export function Toaster() {
                 const { status, icon, iconColor, color, actions } = item.data as ToastData;
                 const StatusIcon = statuses[status];
                 return (
-                    <Toast className={cn(TOP, color && colorClass(color, 'surface'))}>
+                    <Toast
+                        data-halogen-toast={status}
+                        data-halogen-color={color ?? undefined}
+                        className={cn(TOP, color && colorClass(color, 'surface'))}
+                    >
                         <ToastContent className="items-start">
                             <span
                                 data-slot="toast-icon"

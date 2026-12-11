@@ -1,6 +1,7 @@
 //! The panel: [`Panel`], whose builder this module's files configure by concern, its state, and the
 //! defaults that a new panel starts from.
 
+mod abilities;
 mod any_panel;
 mod assets;
 mod auth;
@@ -28,6 +29,8 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde::Serialize;
 
+pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
+pub(crate) use self::abilities::{BoxAuthorizeWith, before};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
 pub use self::provider::HalogenServiceProvider;
 use crate::activity_log::ActivityLog;
@@ -45,13 +48,14 @@ use crate::dashboard::AnyDashboard;
 use crate::database_notifications::store::UserNotifications;
 use crate::errors::ErrorNotifications;
 use crate::form::FormDefaults;
+use crate::global_search::GlobalSearchProvider;
 use crate::http::handlers::auth as login;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::AnyPage;
 use crate::panel_id::{Admin, PanelId, PanelKey};
-use crate::plugin::{AnyPlugin, AssetModule, Stylesheet};
+use crate::plugin::{AnyPlugin, AssetModule, InstalledPlugin, Stylesheet};
 use crate::render_hook::RegisteredHook;
 use crate::renderer::PanelRenderer;
 use crate::resource::{BoxAbility, BoxFuture, Resource};
@@ -61,6 +65,7 @@ use crate::schema::{
     DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Width,
 };
 use crate::tenancy::Tenancy;
+use crate::widgets::WidgetConfiguration;
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -86,7 +91,7 @@ pub struct Panel<U, P: PanelId = Admin> {
     /// The plugins that the panel registered, which boot with it.
     pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
     /// What runs once the application boots, which [`on_boot`](Self::on_boot) adds.
-    pub(crate) on_boot: Vec<BoxBoot<U, P>>,
+    pub(crate) on_boot: Vec<BoxBoot<U>>,
 }
 
 impl<U, P: PanelId> std::fmt::Debug for Panel<U, P> {
@@ -152,12 +157,18 @@ pub struct AnyPanel<U> {
     pub(crate) access: BoxAbility<U>,
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
+    /// The hooks that run before the panel's policy checks, which [`authorize_with`](Panel::authorize_with) adds.
+    pub(crate) authorize_with: Vec<BoxAuthorizeWith<U>>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    /// What [`resources_with`](Panel::resources_with) adds to each resource, once the plugins registered.
+    pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
     /// The slug of each resource, by the resource's type, which a navigation item names it by.
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
+    /// The widgets that the home dashboard shows after its own, which [`widget`](Panel::widget) adds.
+    pub(crate) widgets: Vec<WidgetConfiguration<U>>,
     /// Where the panel's own path and its logo lead without a home dashboard, which
     /// [`home_url`](Panel::home_url) and [`home_url_with`](Panel::home_url_with) set.
     pub(crate) home_url: Option<HomeUrl<U>>,
@@ -166,6 +177,9 @@ pub struct AnyPanel<U> {
     /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Panel::stylesheet)
     /// adds.
     pub(crate) stylesheets: Vec<Stylesheet>,
+    /// The plugins that registered with the panel, in the order they did, which
+    /// [`plugin`](crate::plugin()) and [`has_plugin`](Self::has_plugin) find by type.
+    pub(crate) installed_plugins: Vec<InstalledPlugin>,
     /// Whether the panel broadcasts its writes, which [`broadcasting`](Panel::broadcasting) turns on.
     pub(crate) broadcasting: bool,
     /// The host's routes under the panel's middleware, which [`routes`](Panel::routes) adds, and those
@@ -184,8 +198,9 @@ pub struct AnyPanel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
-    /// How much room the controls, rows and sections take, which [`density`](Panel::density) sets.
-    pub(crate) density: Density,
+    /// How much room the controls, rows and sections take, which [`density`](Panel::density) sets, or
+    /// else a theme preset ([`AnyPanel::applied_density`]).
+    pub(crate) density: Option<Density>,
     /// The defaults of the fields of the panel's forms, which [`form_defaults`](Panel::form_defaults) sets.
     pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
@@ -206,7 +221,7 @@ pub struct AnyPanel<U> {
     pub(crate) discussions: Option<crate::discussions::Discussions<U>>,
     /// The palette's search of the resources' records, unless
     /// [`without_global_search`](Panel::without_global_search) turned it off.
-    pub(crate) global_search: Option<GlobalSearchOptions>,
+    pub(crate) global_search: Option<GlobalSearchOptions<U>>,
     /// Where the toasts show, which [`notifications_position`](Panel::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Panel::saved_views) chose.
@@ -224,6 +239,7 @@ pub struct AnyPanel<U> {
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) locale_changed: Option<locale::BoxLocaleChanged<U>>,
     pub(crate) translator: Arc<Translator>,
     /// The checks of the application's catalogs that [`catalog`](Panel::catalog) registers, each given
     /// the panel's locales.
@@ -265,17 +281,29 @@ impl<U> std::fmt::Debug for AnyPanel<U> {
 
 /// How the command palette searches the panel's records, which the panel's `global_search_*`
 /// methods set.
-#[derive(Debug, Clone)]
-pub(crate) struct GlobalSearchOptions {
+pub(crate) struct GlobalSearchOptions<U> {
     pub(crate) debounce: Duration,
     pub(crate) key_bindings: Vec<KeyBinding>,
+    /// The searches of the host and the plugins that run beside the resources'.
+    pub(crate) providers: Vec<Arc<dyn GlobalSearchProvider<U>>>,
 }
 
-impl Default for GlobalSearchOptions {
+impl<U> Clone for GlobalSearchOptions<U> {
+    fn clone(&self) -> Self {
+        Self {
+            debounce: self.debounce,
+            key_bindings: self.key_bindings.clone(),
+            providers: self.providers.clone(),
+        }
+    }
+}
+
+impl<U> Default for GlobalSearchOptions<U> {
     fn default() -> Self {
         Self {
             debounce: GLOBAL_SEARCH_DEBOUNCE,
             key_bindings: vec![KeyBinding::primary(Key::K)],
+            providers: Vec::new(),
         }
     }
 }
@@ -284,7 +312,7 @@ impl Default for GlobalSearchOptions {
 #[derive(Clone, Copy)]
 pub(crate) struct Profile {
     pub(crate) page: TypeId,
-    pub(crate) label: &'static str,
+    pub(crate) label: fn() -> crate::i18n::Label,
     pub(crate) icon: Icon,
 }
 
@@ -299,7 +327,7 @@ pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Syn
 /// Registers the host's routes inside the panel's route group.
 pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
 /// Runs once the application boots, with the panel.
-pub(crate) type BoxBoot<U, P> = Arc<dyn for<'a> Fn(&'a Panel<U, P>) -> BoxFuture<'a, ()> + Send + Sync>;
+pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a AnyPanel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
 
 /// Where the panel's own path and its logo lead without a home dashboard.
 pub(crate) enum HomeUrl<U> {
@@ -355,14 +383,18 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             edit_page_redirect: RedirectPage::Edit,
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
+            authorize_with: Vec::new(),
             resources: Vec::new(),
+            resources_with: Vec::new(),
             resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,
+            widgets: Vec::new(),
             home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
             stylesheets: Vec::new(),
+            installed_plugins: Vec::new(),
             broadcasting: false,
             routes: Vec::new(),
             authenticated_routes: Vec::new(),
@@ -374,7 +406,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
-            density: Density::Comfortable,
+            density: None,
             form_defaults: FormDefaults::new(),
             shell: Shell::default(),
             max_content_width: None,
@@ -397,6 +429,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             content_security_policy: Arc::default(),
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
+            locale_changed: None,
             translator: Arc::default(),
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
@@ -600,5 +633,108 @@ mod tests {
         assert!(panel.bound.is_empty());
         assert!(panel.login.is_some());
         assert!(panel.id.is::<Write>());
+    }
+
+    /// The sidebar groups of the panels' items.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Desk {
+        Staff,
+        Writers,
+    }
+
+    impl crate::HasLabel for Desk {
+        fn label(&self) -> String {
+            format!("{self:?}")
+        }
+    }
+
+    /// The groups of the plugins whose `config` ran, in the order it did.
+    #[derive(Clone, Default)]
+    struct Configured(Vec<Desk>);
+
+    /// A plugin of every panel, configured in code with the group that each panel files its items
+    /// under.
+    struct Grouped(Desk);
+
+    impl<P: PanelId> crate::Plugin<User, P> for Grouped {
+        const ID: &'static str = "grouped";
+        const SCHEMA: u32 = crate::schema::VERSION;
+        type Config = ();
+
+        fn config(&self, config: &mut laravel::config::Config, _env: &laravel::config::Env) {
+            if config.get::<Configured>().is_none() {
+                config.set(Configured::default());
+            }
+            config.section_mut::<Configured>().0.push(self.0);
+        }
+
+        fn register(&self, panel: Panel<User, P>, _config: &()) -> Panel<User, P> {
+            panel.navigation_item(NavigationItem::new("Reports").url("/reports").group(self.0))
+        }
+    }
+
+    /// A plugin that no panel adds.
+    #[derive(Default)]
+    struct Unused;
+
+    impl crate::Plugin<User> for Unused {
+        const ID: &'static str = "unused";
+        const SCHEMA: u32 = crate::schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+        }
+    }
+
+    #[test]
+    fn each_panel_reads_the_plugin_value_that_it_added() {
+        let staff = admin().plugin_with(Grouped(Desk::Staff)).with_plugins(None);
+        let writers = write().plugin_with(Grouped(Desk::Writers)).with_plugins(None);
+        let panels = Panels::default();
+        panels.mount(staff.erased()).unwrap();
+        panels.mount(writers.erased()).unwrap();
+        let group = |name: Option<&str>| panels.plugin::<Grouped>(name).map(|plugin| plugin.0);
+        assert_eq!(group(Some(&writers.name())), Some(Desk::Writers));
+        assert_eq!(group(Some(&staff.name())), Some(Desk::Staff));
+        assert_eq!(
+            group(None),
+            Some(Desk::Staff),
+            "outside a panel's request, the first panel's"
+        );
+        assert!(panels.plugin::<Unused>(None).is_none());
+    }
+
+    #[test]
+    fn a_plugins_boot_reads_the_panel_as_its_plugins_made_it() {
+        let panel = admin()
+            .path("/staff")
+            .domain("staff.example.com")
+            .plugin_with(Grouped(Desk::Staff))
+            .with_plugins(None);
+        let any: &AnyPanel<User> = &panel;
+        assert_eq!(any.id(), "admin");
+        assert_eq!(any.path(), "/staff");
+        assert_eq!(any.domain(), Some("staff.example.com"));
+        assert_eq!(any.renderer(), None);
+        assert_eq!(any.locale(), "en");
+        assert!(any.locales().contains(&"en"));
+        assert!(!any.has_tenancy());
+        assert_eq!(any.tenant_model(), None);
+        assert_eq!(any.resources().count(), 0);
+        assert_eq!(any.plugin_ids().collect::<Vec<_>>(), ["grouped"]);
+        assert!(any.has_plugin::<Grouped>());
+        assert!(!any.has_plugin::<Unused>());
+    }
+
+    #[test]
+    fn a_plugin_that_two_panels_add_installs_once_with_the_first_panels_value() {
+        let staff = admin().plugin_with(Grouped(Desk::Staff));
+        let writers = write().plugin_with(Grouped(Desk::Writers));
+        let mut config = laravel::config::Config::default();
+        let env = laravel::config::Env::from_process();
+        crate::plugin::PluginInstalls::config(&staff, &mut config, &env);
+        crate::plugin::PluginInstalls::config(&writers, &mut config, &env);
+        assert_eq!(config.section::<Configured>().0, [Desk::Staff]);
     }
 }

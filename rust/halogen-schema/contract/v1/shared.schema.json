@@ -510,6 +510,13 @@
                     "description": "The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.",
                     "type": "string"
                 },
+                "locales": {
+                    "description": "The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's\norder, each named in its own language. A panel with one locale offers none.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
                 "loginField": {
                     "description": "The user attribute that the login form asks for, such as `email`.",
                     "type": "string"
@@ -917,6 +924,66 @@
                 {
                     "const": "relationManagerAfter",
                     "description": "Below the relation managers."
+                },
+                {
+                    "const": "tableToolbarStart",
+                    "description": "The start of a table's toolbar, before its search."
+                },
+                {
+                    "const": "tableToolbarEnd",
+                    "description": "The end of a table's toolbar, after its Filters and View buttons."
+                },
+                {
+                    "const": "tableEmptyStateEnd",
+                    "description": "The end of a table's empty state, below its heading, its description and its actions, such as a link to import records."
+                },
+                {
+                    "const": "tableRecordActionsBefore",
+                    "description": "Before each row's actions, once per row: the component receives the row's record's route key as `recordKey` beside its props."
+                },
+                {
+                    "const": "tableRecordActionsAfter",
+                    "description": "After each row's actions, once per row, with the row's record's route key as `recordKey`."
+                },
+                {
+                    "const": "formStart",
+                    "description": "The start of the form of a resource's create or edit page or of a schema page, above its fields."
+                },
+                {
+                    "const": "formEnd",
+                    "description": "The end of the form, below its fields and above its buttons."
+                },
+                {
+                    "const": "actionModalContentBefore",
+                    "description": "Above an action modal's content and form, below its heading."
+                },
+                {
+                    "const": "actionModalContentAfter",
+                    "description": "Below an action modal's form, above its buttons."
+                },
+                {
+                    "const": "tableWidgetStart",
+                    "description": "The start of a table widget, above its heading and its table."
+                },
+                {
+                    "const": "tableWidgetEnd",
+                    "description": "The end of a table widget, below its table."
+                },
+                {
+                    "const": "userMenuItemsBefore",
+                    "description": "Inside the user menu, above its items, as a group of the menu of its own."
+                },
+                {
+                    "const": "userMenuItemsAfter",
+                    "description": "Inside the user menu, below its items and above its appearance and language choices, as a group of the menu of its own."
+                },
+                {
+                    "const": "tenantMenuItemsBefore",
+                    "description": "Inside the tenant menu, above its tenants."
+                },
+                {
+                    "const": "tenantMenuItemsAfter",
+                    "description": "Inside the tenant menu, below its items and above the registration of a tenant."
                 }
             ]
         },
@@ -948,7 +1015,7 @@
                     "tsType": "unknown"
                 },
                 "propsKey": {
-                    "description": "The key of the component's props in the optional shared prop `renderHookProps`, which the\npage asks for once the component shows, when each visit computes them for the user.",
+                    "description": "The key of the component's props in the optional shared prop `renderHookProps`, which the\npage asks for once the component shows, when each visit computes them for the user on the page.",
                     "type": "string"
                 },
                 "resources": {
@@ -1042,7 +1109,7 @@
                 },
                 "renderHookProps": {
                     "additionalProperties": true,
-                    "description": "The props of the render hooks' components that each visit computes for the user, by their\n`propsKey`, once a page that shows one of them asks for them.",
+                    "description": "The props of the render hooks' components that each visit computes for the user on the page,\nwith its resource and its record, by their `propsKey`, once a page that shows one of them asks\nfor them. A component scoped to resources has props on those resources' pages alone.",
                     "type": [
                         "object",
                         "null"

@@ -1,9 +1,15 @@
 //! `halogen:doctor` and the readiness route, which the deploy checks before a release takes
 //! traffic: The Forge's tables match its resources, each title's lists and checks read indexes after
-//! the title's column, and a migration that drops the index of the posts' writer, a title's unique
-//! slugs or the table of notifications is caught.
+//! the title's column, a migration that drops the index of the posts' writer, a title's unique slugs
+//! or the table of notifications is caught, and the report lists the panel's plugins, for a person
+//! and as JSON, with what a plugin's bug report asks for.
 
+use app::admin::resources::PostResource;
+use app::models::User;
+use halogen::Plugin;
+use halogen_redirects::Redirects;
 use laravel::testing::prelude::*;
+use serde_json::{Value, json};
 
 #[laravel::test]
 async fn the_forges_tables_match_its_resources(app: Application) -> laravel::Result<()> {
@@ -13,6 +19,45 @@ async fn the_forges_tables_match_its_resources(app: Application) -> laravel::Res
         .assert_output_contains("PostPolicy::view_any")
         .assert_error_output_contains("No problems found.");
     app.get("/admin/ready").await.assert_no_content();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Result<()> {
+    app.command("halogen:doctor")
+        .await
+        .assert_successful()
+        .assert_output_contains("redirects (Redirects)")
+        .assert_output_contains("redirects/redirects.js (custom elements)");
+
+    let command = app.command("halogen:doctor --json").await;
+    command.assert_successful();
+    let report: Value = serde_json::from_str(command.output())?;
+    assert_eq!(report["problems"], 0);
+    let admin = report["panels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|panel| panel["id"] == "admin")
+        .expect("the staff's panel");
+    assert_eq!(admin["findings"], json!([]));
+    assert_eq!(
+        admin["plugins"],
+        json!([{
+            "id": "redirects",
+            "name": "Redirects",
+            "version": <Redirects<PostResource> as Plugin<User>>::VERSION,
+            "schema": 1,
+            "assetModules": [{ "module": "redirects/redirects.js", "renderer": null }],
+            "configSection": "set",
+        }])
+    );
+    assert!(
+        admin["resources"]
+            .as_array()
+            .is_some_and(|resources| resources.iter().any(|resource| resource["slug"] == "redirects")),
+        "the plugin's resource is checked as the panel's own"
+    );
     Ok(())
 }
 

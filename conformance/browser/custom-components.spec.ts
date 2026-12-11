@@ -48,7 +48,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
         'the layout and its navigation',
     ).toHaveCount(1);
 
-    await page.goto('/admin/forge/website/redirects');
+    await page.goto('/admin/forge/redirects');
     await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Redirects');
     await expect(page.locator('[data-halogen-table]'), 'the table').toHaveCount(1);
     await expect(notice, 'the banner stays off the lists').toHaveCount(0);

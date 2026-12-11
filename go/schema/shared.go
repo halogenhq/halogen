@@ -423,6 +423,39 @@ const (
 	RenderHookRelationManagerBefore RenderHook = "relationManagerBefore"
 	// Below the relation managers.
 	RenderHookRelationManagerAfter RenderHook = "relationManagerAfter"
+	// The start of a table's toolbar, before its search.
+	RenderHookTableToolbarStart RenderHook = "tableToolbarStart"
+	// The end of a table's toolbar, after its Filters and View buttons.
+	RenderHookTableToolbarEnd RenderHook = "tableToolbarEnd"
+	// The end of a table's empty state, below its heading, its description and its actions, such as a
+	// link to import records.
+	RenderHookTableEmptyStateEnd RenderHook = "tableEmptyStateEnd"
+	// Before each row's actions, once per row: the component receives the row's record's route key as
+	// `recordKey` beside its props.
+	RenderHookTableRecordActionsBefore RenderHook = "tableRecordActionsBefore"
+	// After each row's actions, once per row, with the row's record's route key as `recordKey`.
+	RenderHookTableRecordActionsAfter RenderHook = "tableRecordActionsAfter"
+	// The start of the form of a resource's create or edit page or of a schema page, above its fields.
+	RenderHookFormStart RenderHook = "formStart"
+	// The end of the form, below its fields and above its buttons.
+	RenderHookFormEnd RenderHook = "formEnd"
+	// Above an action modal's content and form, below its heading.
+	RenderHookActionModalContentBefore RenderHook = "actionModalContentBefore"
+	// Below an action modal's form, above its buttons.
+	RenderHookActionModalContentAfter RenderHook = "actionModalContentAfter"
+	// The start of a table widget, above its heading and its table.
+	RenderHookTableWidgetStart RenderHook = "tableWidgetStart"
+	// The end of a table widget, below its table.
+	RenderHookTableWidgetEnd RenderHook = "tableWidgetEnd"
+	// Inside the user menu, above its items, as a group of the menu of its own.
+	RenderHookUserMenuItemsBefore RenderHook = "userMenuItemsBefore"
+	// Inside the user menu, below its items and above its appearance and language choices, as a group
+	// of the menu of its own.
+	RenderHookUserMenuItemsAfter RenderHook = "userMenuItemsAfter"
+	// Inside the tenant menu, above its tenants.
+	RenderHookTenantMenuItemsBefore RenderHook = "tenantMenuItemsBefore"
+	// Inside the tenant menu, below its items and above the registration of a tenant.
+	RenderHookTenantMenuItemsAfter RenderHook = "tenantMenuItemsAfter"
 )
 
 // RenderHookComponent is a component that a [RenderHook] renders, by the name its asset module
@@ -438,7 +471,8 @@ type RenderHookComponent struct {
 	// computes, which `propsKey` names.
 	Props jsontext.Value `json:"props"`
 	// PropsKey is the key of the component's props in the optional shared prop `renderHookProps`,
-	// which the page asks for once the component shows, when each visit computes them for the user.
+	// which the page asks for once the component shows, when each visit computes them for the user
+	// on the page.
 	PropsKey *string `json:"propsKey,omitzero"`
 	// Resources is the slugs of the resources on whose pages it renders, or every page's when empty.
 	Resources []string `json:"resources,omitzero"`
@@ -476,7 +510,9 @@ type SharedProps struct {
 	// finished since the last visit, once: only a user who ran one has them.
 	QueuedRuns Nullable[[]QueuedRun] `json:"queuedRuns,omitzero"`
 	// RenderHookProps is the props of the render hooks' components that each visit computes for the
-	// user, by their `propsKey`, once a page that shows one of them asks for them.
+	// user on the page, with its resource and its record, by their `propsKey`, once a page that shows
+	// one of them asks for them. A component scoped to resources has props on those resources' pages
+	// alone.
 	RenderHookProps Nullable[map[string]jsontext.Value] `json:"renderHookProps,omitzero"`
 	// Tenants is the user's other tenants, once the tenant menu asks for them as it opens, so that a
 	// visit never reads the user's memberships: only a panel with a tenant switcher has them.

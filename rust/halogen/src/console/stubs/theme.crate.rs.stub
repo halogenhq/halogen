@@ -1,0 +1,13 @@
+//! The {{ title }} theme of Halogen panels: a stylesheet of overrides of the design tokens, which a panel layers over
+//! its renderer's stylesheet with `Panel::theme_preset`.
+
+use halogen::Theme;
+use laravel::embed::Embedded;
+
+/// The {{ title }} theme: `.theme_preset::<{{ lib }}::{{ theme }}>()`.
+pub struct {{ theme }};
+
+impl Theme for {{ theme }} {
+    const ID: &'static str = "{{ id }}";
+    const ASSETS: Embedded = laravel::embed!("dist");
+}

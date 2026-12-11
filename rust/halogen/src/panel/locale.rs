@@ -11,6 +11,10 @@ use serde::Serialize;
 use super::Panel;
 use crate::i18n;
 use crate::panel_id::PanelId;
+use crate::resource::BoxFuture;
+
+/// Saves the locale that a logged-in user chose in the user menu with their own settings.
+pub(crate) type BoxLocaleChanged<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
@@ -18,6 +22,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
     /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
     pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("locale");
         self.locale = locale.into();
         self
     }
@@ -36,7 +41,59 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("locale_with");
         self.locale_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Offers `locales` in the user menu, in this order, each named in its own language, as "Tiếng
+    /// Việt" and "English": BCP 47 tags such as `vi` and `en`, the panel's own
+    /// [`locale`](Self::locale) among them. A panel with one locale offers no choice.
+    ///
+    /// The user's choice keeps the page and its unsaved input. The browser keeps it, in a cookie of the
+    /// panel's path, which the request's locale is read from when the panel has no
+    /// [`locale_with`](Self::locale_with); one that does reads it with
+    /// [`halogen::i18n::chosen_locale`](crate::i18n::chosen_locale), and saves a logged-in user's
+    /// choice with [`on_locale_changed`](Self::on_locale_changed).
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .locale("vi")
+    ///     .locales(["vi", "en"])
+    ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+    /// ```
+    ///
+    /// The panel fails to boot when a locale isn't a language tag or has no messages, or when the
+    /// locales leave out the panel's own.
+    pub fn locales<L: Into<String>>(mut self, locales: impl IntoIterator<Item = L>) -> Self {
+        let locales: Vec<String> = locales.into_iter().map(Into::into).collect();
+        for locale in &locales {
+            if let Some(problem) = i18n::tag_problem(locale) {
+                self.checks.problem(format!("the panel's locales: {problem}"));
+            }
+        }
+        Arc::make_mut(&mut self.translator).offer(locales);
+        self
+    }
+
+    /// Saves the locale that a logged-in user chooses in the user menu with their own settings, which
+    /// [`locale_with`](Self::locale_with) reads back, so that it follows them to another browser.
+    ///
+    /// ```ignore
+    /// .locale_with(|request, user: Option<&User>| user.map(|user| user.locale.clone()).or_else(|| chosen_locale(request)))
+    /// .on_locale_changed(|user: &User, locale| {
+    ///     Box::pin(async move {
+    ///         User::query().filter(User::id.eq(user.id)).update(User::locale.set(locale)).await?;
+    ///         Ok(())
+    ///     })
+    /// })
+    /// ```
+    pub fn on_locale_changed<F>(mut self, save: F) -> Self
+    where
+        F: for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+    {
+        self.checks.sets("on_locale_changed");
+        self.locale_changed = Some(Arc::new(save));
         self
     }
 
@@ -74,6 +131,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when `zone` isn't a zone of the IANA database.
     pub fn timezone(mut self, zone: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("timezone");
         let zone = zone.into();
         if let Some(problem) = i18n::zone_problem(&zone) {
             self.checks.problem(format!("the panel's time zone: {problem}"));
@@ -95,6 +153,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("timezone_with");
         self.timezone_resolver = Some(Arc::new(resolve));
         self
     }
@@ -110,6 +169,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when `locale` isn't a BCP 47 language tag, such as `vi_VN`.
     pub fn formatting_locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("formatting_locale");
         let locale = locale.into();
         if let Some(problem) = i18n::tag_problem(&locale) {
             self.checks.problem(format!("the panel's formatting locale: {problem}"));
@@ -130,6 +190,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("formatting_locale_with");
         self.formatting_locale_resolver = Some(Arc::new(resolve));
         self
     }

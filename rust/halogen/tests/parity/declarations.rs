@@ -41,10 +41,13 @@ use halogen::table::{
     RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
     TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
-use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
+use halogen::testing::dashboard_schema;
+use halogen::widgets::{
+    ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue, Widgets,
+};
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasLabel, HasOptions, HasRelation, Icon, ModelResource,
-    RecordAbility, SoftDeletes, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
+    ModelResource, PanelPage, RecordAbility, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -4160,6 +4163,124 @@ fn chart_widgets() -> Vec<Value> {
     ]
 }
 
+/// What a dashboard's widgets read: the section whose posts they count, every section unless set.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct NewsroomFilters {
+    pub section: Option<String>,
+}
+
+/// The sections that a dashboard's filter offers.
+fn section() -> Select<NewsroomFilters, Option<String>> {
+    Select::new(NewsroomFilters::section)
+        .label("Section")
+        .options([("news", "News"), ("tutorials", "Tutorials")])
+}
+
+/// The panel's home page, of three columns, whose filter sits above its widgets.
+struct Newsroom;
+
+impl PanelPage for Newsroom {
+    type User = Editor;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Newsroom {
+    type Filters = NewsroomFilters;
+
+    const TITLE: Option<&'static str> = Some("Newsroom");
+
+    fn columns() -> schema::Columns {
+        3.into()
+    }
+
+    fn filters(form: Form<NewsroomFilters>) -> Form<NewsroomFilters> {
+        form.components((section(),))
+    }
+
+    fn widgets(widgets: Widgets<Editor, NewsroomFilters>) -> Widgets<Editor, NewsroomFilters> {
+        widgets
+    }
+}
+
+/// A dashboard at a slug of its own, whose filter opens from its header and which the browser keeps.
+struct Desk;
+
+impl PanelPage for Desk {
+    type User = Editor;
+    const SLUG: &'static str = "desk";
+}
+
+impl Dashboard for Desk {
+    type Filters = NewsroomFilters;
+
+    const TITLE: Option<&'static str> = Some("Desk");
+    const SHOULD_PERSIST_FILTERS: bool = true;
+    const HAS_FILTERS_IN_MODAL: bool = true;
+
+    fn filters(form: Form<NewsroomFilters>) -> Form<NewsroomFilters> {
+        form.components((section(),))
+    }
+
+    fn widgets(widgets: Widgets<Editor, NewsroomFilters>) -> Widgets<Editor, NewsroomFilters> {
+        widgets
+    }
+}
+
+/// A case of a dashboard's page: the dashboard's schema as its builder gives it, at `url`, with the widgets that the
+/// page shows, each named, drawn and headed as `widgets` says, and their data.
+fn dashboard(
+    name: &str,
+    mut dashboard: schema::Dashboard,
+    url: &str,
+    shown: Vec<(&str, &str, &str, Value)>,
+    expect: Vec<Value>,
+) -> Value {
+    dashboard.url = url.into();
+    let mut page = widgets(name, shown, expect);
+    let mut dashboard = serde_json::to_value(dashboard).unwrap();
+    dashboard["widgets"] = page["widgets"].take();
+    json!({ "name": name, "dashboard": dashboard, "data": page["data"].take(), "expect": page["expect"].take() })
+}
+
+fn dashboards() -> Vec<Value> {
+    vec![
+        dashboard(
+            "A home dashboard of three columns, whose section filter sits above its widgets",
+            dashboard_schema::<Newsroom>(),
+            "/admin",
+            vec![(
+                "posts-overview",
+                "StatsOverviewWidget",
+                "Posts",
+                json!({ "stats": [Stat::new("Published", 112)] }),
+            )],
+            vec![
+                role("heading", "Newsroom"),
+                role("combobox", "Section"),
+                text("Published"),
+                text("112"),
+            ],
+        ),
+        dashboard(
+            "A dashboard at a slug of its own, whose filters open from its header and which keeps them",
+            dashboard_schema::<Desk>(),
+            "/admin/desk",
+            vec![(
+                "pending-comments",
+                "StatsOverviewWidget",
+                "Comments",
+                json!({ "stats": [Stat::new("Pending", 4)] }),
+            )],
+            vec![
+                role("heading", "Desk"),
+                role_named("button", "table.filters.label"),
+                text("Pending"),
+                text("4"),
+            ],
+        ),
+    ]
+}
+
 support::model!(HttpLogEntry { id: i64, path: String });
 
 /// A resource whose model's name has several words and an acronym, which Rust spells as one word (`HttpLogEntry`, the
@@ -4169,9 +4290,9 @@ fn resource_names() -> Vec<Value> {
     let labels = Labels::new("HttpLogEntry");
     let resource = schema::Resource {
         slug: labels.slug,
-        model_label: labels.model_label,
-        plural_model_label: labels.plural_model_label,
-        navigation_label: labels.navigation_label,
+        model_label: labels.model_label.text(),
+        plural_model_label: labels.plural_model_label.text(),
+        navigation_label: labels.navigation_label.text(),
         record_route_key_name: "id".into(),
         table: Table::<HttpLogEntry>::new()
             .columns((TextColumn::new(HttpLogEntry::path),))
@@ -4267,6 +4388,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("forms/select-choices", select_choices),
         ("forms/tree-select", tree_select),
         ("widgets/chart-widgets", chart_widgets),
+        ("widgets/dashboards", dashboards),
         ("tables/table-counts", table_counts),
         ("tables/editable-columns", editable_columns),
         ("forms/one-time-code-input", one_time_code_input),

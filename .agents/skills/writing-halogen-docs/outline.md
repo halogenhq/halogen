@@ -32,7 +32,7 @@ Evaluate Halogen, check the requirements, install it and reach a working resourc
 |---|---|---|---|---|---|---|
 | `index` | Introduction | explanation |  |  | `getting-started/index` | What Halogen is, a screenshot of Shop's panel, who the docs are for, the two editions and the shared section, and the doors: tutorial, quickstart, coming from Filament. |
 | `alternatives` | Choosing Halogen | explanation |  |  | `project/alternatives` | Against Filament 6 and other Rust admin crates, with sources, including where Filament leads. |
-| `compatibility` | Requirements and compatibility | reference |  | † | `getting-started/index`, `project/versions` | The language and framework versions, databases, browsers and operating systems a panel needs, with links to Databases and Optional capabilities. |
+| `compatibility` | Requirements and compatibility | reference |  | † | `getting-started/index`, `project/versions` | The language and framework versions, databases, browsers and operating systems a panel needs; product and schema versions, with links to Databases, Optional capabilities and the shared extension stability policy. |
 | `installation` | Install Halogen | how-to |  | † | `getting-started/installation` | Add Halogen and its renderer to a Laravel application, pick the database driver, run `halogen:install`, create a user and log in. |
 | `development` | Run and develop a panel | how-to |  | † | `getting-started/installation` | The development loop after installation: running the app, rebuilding the renderer's assets only when you change them, logs, the boot check, resetting the database. |
 | `quickstart` | Build your first resource | tutorial |  | † | `getting-started/quickstart` | In 15 minutes, a working Products resource with a form, a table, a policy and a passing smoke test. |
@@ -521,7 +521,7 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 | `http-api` | HTTP API requests and responses | reference | Client protocols |  | `ai-and-apis/http-api-reference` | Endpoints, query conventions, preconditions, problem details, the OpenAPI document. |
 | `connect-clients` | Connect an MCP client | how-to | Client protocols |  | `ai-and-apis/connect-clients` | Step by step per client. |
 | `glossary` | Glossary | reference | Project |  | `reference/glossary` | Every Halogen term in one line, with its Filament equivalent. |
-| `support-policy` | Release and support policy | reference | Project |  | `project/versions` | Which versions get fixes, one version for every package, the schema's promise and how the editions join the release train. |
+| `support-policy` | Release and support policy | reference | Project |  | `project/versions` | Supported release lines, synchronized packages, publication and tags; stable plugin and theme surfaces, release rules and extension risks; schema compatibility and why plugin schema versions must match the backend. |
 | `changelog` | Changelog | reference | Project |  | `project/changelog` | `CHANGELOG.md`, rendered. |
 | `contributing` | Contribute to Halogen | how-to | Project |  | `project/versions`, `project/contributing` | How to contribute: the repository's layout, the workflow, the docs' rules and who owns what. Each edition's toolchain is its Server reference page. |
 | `security-policy` | Report a vulnerability | reference | Project |  | `project/security-policy` |  |

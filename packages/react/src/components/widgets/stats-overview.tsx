@@ -66,14 +66,24 @@ function StatCard({ stat }: { stat: Stat }) {
             )}
         </CardContent>
     );
-    if (!stat.url) return <Card size="sm">{content}</Card>;
+    if (!stat.url)
+        return (
+            <Card size="sm" data-halogen-card="" data-halogen-stat="">
+                {content}
+            </Card>
+        );
     // The whole card leads to the records it counts, and shows so on hover and focus.
     return (
         <Link
             href={stat.url}
             className="group/stat rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-            <Card size="sm" className="h-full transition-colors group-hover/stat:bg-muted/50">
+            <Card
+                size="sm"
+                data-halogen-card=""
+                data-halogen-stat=""
+                className="h-full transition-colors group-hover/stat:bg-muted/50"
+            >
                 {content}
             </Card>
         </Link>
@@ -118,7 +128,7 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
  */
 export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetEmptyState; framed?: boolean }) {
     const body = (
-        <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+        <div data-halogen-empty-state="" className="flex flex-col items-center gap-2 px-4 py-8 text-center">
             <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 {state.icon ? (
                     <Icon name={state.icon} aria-hidden className="size-6" />
@@ -135,5 +145,11 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
             )}
         </div>
     );
-    return framed ? <Card size="sm">{body}</Card> : body;
+    return framed ? (
+        <Card size="sm" data-halogen-card="">
+            {body}
+        </Card>
+    ) : (
+        body
+    );
 }

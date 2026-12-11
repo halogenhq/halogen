@@ -30,6 +30,7 @@ import { Banner } from '@/components/patterns/banner';
 import { WizardActions } from '@/components/layouts/wizard';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
+import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
@@ -339,6 +340,7 @@ function DraftedForm({
                         {t('resources.form.draft_restored')}
                     </Banner>
                 )}
+                <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel }}>
                     <LiveFieldsContext value={liveFields}>
                         <FormRenderer
@@ -360,6 +362,7 @@ function DraftedForm({
                         />
                     </LiveFieldsContext>
                 </WizardActions>
+                <RenderHook hook="formEnd" />
                 {!wizard && (
                     <FormActionsBar
                         sticky={!!resource.formActionsAreSticky}

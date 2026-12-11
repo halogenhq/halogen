@@ -79,10 +79,23 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     setOpen(value);
                 }}
             >
-                <TabsList className="max-w-full justify-start overflow-x-auto">
-                    {content && <TabsTrigger value={CONTENT}>{content.label}</TabsTrigger>}
+                <TabsList data-halogen-tabs="" className="max-w-full justify-start overflow-x-auto">
+                    {content && (
+                        <TabsTrigger
+                            value={CONTENT}
+                            data-halogen-tab={CONTENT}
+                            data-halogen-state={open === CONTENT ? 'active' : 'inactive'}
+                        >
+                            {content.label}
+                        </TabsTrigger>
+                    )}
                     {tabs.map((tab) => (
-                        <TabsTrigger key={tab.name} value={tab.name}>
+                        <TabsTrigger
+                            key={tab.name}
+                            value={tab.name}
+                            data-halogen-tab={tab.name}
+                            data-halogen-state={open === tab.name ? 'active' : 'inactive'}
+                        >
                             {tab.icon && <Icon name={tab.icon} />}
                             {tab.label}
                             {badges?.[tab.name] && <TabBadge badge={badges[tab.name]} />}
@@ -162,6 +175,8 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
         <Badge
             variant="secondary"
+            data-halogen-badge=""
+            data-halogen-color={badge.color ?? undefined}
             className={cn('tabular-nums', badge.color && colorClass(badge.color, 'subtle'))}
             title={badge.tooltip ?? undefined}
         >

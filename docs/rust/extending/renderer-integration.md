@@ -1,6 +1,6 @@
 ---
 title: Package and register a renderer
-description: Build a renderer with a framework-specific frontend, embedded Rust assets, generator templates and the shared conformance suites.
+description: Package a renderer's frontend in a crate with its embedded assets and generator templates, register it on a panel, and check it with the server and frontend conformance suites.
 type: how-to
 related:
   - shared/renderer-contract
@@ -11,13 +11,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Package a renderer's built frontend in a crate and select it on a Rust panel. Build its browser implementation using Shared's [renderer guide](../../shared/write-a-renderer.md) and [renderer contract](../../shared/renderer-contract.md) first.
+Package a renderer's built frontend in a crate and choose it on a Rust panel. Build its browser half first, with Shared's [renderer guide](../../shared/write-a-renderer.md) and [renderer contract](../../shared/renderer-contract.md).
 
 ## Prepare the bundle
 
-The crate carries its prebuilt `dist` directory. Required files are `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, plus shared runtime entries and imported chunks. Commit the files a published crate must embed and include them in its Cargo package.
+The crate carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, with the shared runtime entries and the chunks they import. Commit the files that the published crate embeds, and include them in its Cargo package.
 
-The frontend build and page handling belong to Shared. The crate binds those files to Halogen's server, generators and import map.
+The frontend's build and its page handling are Shared's. The crate binds those files to Halogen's server, generators and import map.
 
 ## Declare the renderer
 
@@ -58,46 +58,47 @@ mod tests {
 # fn main() {}
 ```
 
-Replace the sample's bundle and template constants with `laravel::embed!("dist")` and the package's included stubs. The sample demonstrates the trait shape; embedding arbitrary public files isn't a conforming renderer.
+A real crate sets the bundle to `laravel::embed!("dist")` and the templates to its included stubs. The sample shows the trait's shape; embedding arbitrary public files doesn't make a conforming renderer.
 
 | Constant | Purpose |
 |---|---|
-| `ID` | Plain renderer name and vendor namespace suffix |
-| `PATH` | Rust path written by generators |
-| `PACKAGE` | Frontend package installed for themes |
-| `STYLESHEET` | Stylesheet inside that package |
-| `SCHEMA` | Contract version the crate implements |
-| `ASSETS`, `DIST` | Embedded files and development directory |
-| `SHARED_MODULES` | Import-map specifier and runtime-entry pairs |
-| `EXTENSION` | Component file extension |
-| `STUBS` | Generator templates by contract name |
+| `ID` | The renderer's plain name, the suffix of its vendor namespace |
+| `PATH` | The Rust path that the generators write |
+| `PACKAGE` | The frontend package that a theme installs |
+| `STYLESHEET` | The stylesheet inside that package |
+| `SCHEMA` | The schema version that the crate draws |
+| `ASSETS`, `DIST` | The embedded files and the development directory |
+| `SHARED_MODULES` | The import map's specifiers, each with its runtime entry |
+| `EXTENSION` | The file extension of a generated component |
+| `STUBS` | The generator templates, by the contract's names |
 
-Halogen serves the bundle under `/vendor/halogen-{ID}/`. In debug mode it reads the development directory while present, allowing a watching frontend build without rebuilding Rust.
+Halogen serves the bundle under `/vendor/halogen-{ID}/`. In debug mode it reads the development directory while it exists, so a watching frontend build needs no Rust rebuild.
 
 ## Supply shared entries
 
-The bundle must contain Halogen's core, registry and Inertia core entries as well as each renderer-specific shared module. Every shared file must also be an entry in the Vite manifest. Application asset modules import those specifiers externally so they share the renderer's runtime.
+The bundle contains Halogen's core, registry and Inertia core entries, and each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
 
-The shared [asset-module contract](../../shared/asset-module-contract.md) defines runtime loading and registration. Do not bundle a second registry into application extensions.
+The shared [asset-module contract](../../shared/asset-module-contract.md) defines how modules load and register. Never bundle a second registry into an application's extensions.
 
 ## Supply generator templates [#stubs]
 
-Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Their names are independent of frontend file extension. The extension constant determines generated component filenames.
+Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Their names don't depend on the frontend's file extension, which the `EXTENSION` constant gives the generated components.
 
-The templates must target the renderer's public package entries and build options. [Customize the generators](generators.md) explains application overrides.
+The templates target the renderer's public package entries and build options. [Customize the generators](generators.md) explains an application's overrides.
 
 ## Register the renderer on a panel
 
-The application adds the renderer crate as a dependency and selects its type with `Panel::renderer::<R>()`. Modules targeting that renderer use the same type as their `AssetModule` target. Each panel chooses one renderer; custom elements remain available across choices.
+The application adds the renderer's crate as a dependency and chooses its type with `Panel::renderer::<R>()`. Its asset modules for that renderer name the same type as their `AssetModule` target. Each panel has one renderer, and custom elements work under any of them.
 
 ## Check both packages
 
-`assert_renderer_conforms::<R>()` checks the crate's ID, schema version, required files, manifest entries, shared entries, stylesheet package path and six stubs. Run it against the actual packaged assets. The declaration sample includes the test call.
+`assert_renderer_conforms::<R>()` checks the crate's ID, its schema version, the required files, the manifest's entries, the shared entries, the stylesheet's package path and the six templates. Run it against the assets the crate packages; the declaration's sample includes the test.
 
-Server conformance doesn't render pages. Run `@halogenhq/conformance` against the browser implementation as described in [frontend conformance](../../shared/frontend-conformance.md), including the frozen corpus and custom-element cases.
+The server's check renders no page. The browser half passes `@halogenhq/conformance`, which npm publishes with `@halogenhq/core` at the same version: its frozen corpus of every schema version the renderer reads, its custom-element cases and its CSS hooks, as [frontend conformance](../../shared/frontend-conformance.md) describes. Run it in the renderer's CI at the version of the Halogen release the crate pins.
 
 ## See also
 
 - Reference: [Asset modules](asset-modules.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- Testing: [Frontend conformance](../../shared/frontend-conformance.md)
 - Testing: [Test server extensions](../testing/extensions.md)

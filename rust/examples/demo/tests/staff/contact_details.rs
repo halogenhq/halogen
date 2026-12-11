@@ -45,7 +45,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
         .iter()
         .filter_map(|item| item["label"].as_str())
         .collect();
-    assert_eq!(labels, ["View", "Edit", "Contact details"]);
+    assert_eq!(labels, ["View", "Edit", "Contact details", "Access"]);
 
     app.halogen()
         .tenant(&forge)

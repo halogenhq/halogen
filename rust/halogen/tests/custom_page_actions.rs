@@ -90,7 +90,9 @@ impl CustomPage for BoardPage {
 
     const COMPONENT: &'static str = "Board";
     const SLUG: &'static str = "board";
-    const TITLE: &'static str = "Board";
+    fn title() -> halogen::i18n::Label {
+        "Board".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -116,7 +118,9 @@ impl CustomPage for ReportsPage {
 
     const COMPONENT: &'static str = "Reports";
     const SLUG: &'static str = "reports";
-    const TITLE: &'static str = "Reports";
+    fn title() -> halogen::i18n::Label {
+        "Reports".into()
+    }
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let access = match user.is_editor {

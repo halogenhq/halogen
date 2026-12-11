@@ -1,6 +1,6 @@
 ---
 title: Integrate custom elements
-description: Write a custom field, column, entry, widget, render hook or page as a standard custom element, which every renderer hosts with no build step.
+description: Write a custom field, column, entry, filter, layout, widget, render hook or page as a standard custom element, which every renderer hosts with no build step.
 type: how-to
 related:
   - shared/element-contract
@@ -12,7 +12,7 @@ prerequisites:
 filament: JsField
 ---
 
-Declare a stock stepper that any renderer can host through the custom-element contract. Start with [extension boundaries](index.md) and use Shared's [custom-element guide](../../shared/custom-elements.md) for its browser implementation.
+Declare Shop's stock stepper once and draw it as a custom element, which any renderer hosts through the [element contract](../../shared/element-contract.md). Start with the [extension points](index.md); Shared's [Build a custom element](../../shared/custom-elements.md) writes the element itself.
 
 ## Generate the declaration
 
@@ -20,19 +20,21 @@ Declare a stock stepper that any renderer can host through the custom-element co
 laravel make:halogen-component StockStepper --element
 ```
 
-`--element` selects a custom-element implementation rather than the renderer's component template. It writes the Rust declaration, props schema, element file and registry loader.
+`--element` writes a custom element in place of the renderer's component: the Rust declaration, the props' schema, the element's file and its registration.
 
 ## Declare typed props
 
-The server declaration uses the ordinary custom field trait:
+An element's declaration is the custom kind's trait, as a renderer's component's is:
 
 ```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
 use halogen::custom::CustomField;
 use serde::Serialize;
 
+/// What the `StockStepper` element receives besides its field's props.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockStepperProps {
+    /// How many units one press of a button adds or takes away.
     pub step: i32,
 }
 
@@ -45,11 +47,11 @@ impl CustomField for StockStepper {
 # fn main() {}
 ```
 
-The declaration identifies a component name, not its HTML tag. Its props are serializable data sent with the field. Use the typed column constructor in the resource form, as with any custom field. Its saved values still pass resource validation and field authorization.
+The declaration names the component, not its HTML tag, and its props are data that travel with the field. Bind it to a column in the resource's form as you bind [any custom field](custom-components.md#bind-the-field-to-a-column): the values it writes pass the resource's validation and the field's authorization.
 
 ## Describe the props contract
 
-Keep the props schema beside the browser source:
+Keep the props' schema beside the element's source:
 
 ```json {title="resources/js/halogen/stock-stepper.schema.json"}
 {
@@ -65,17 +67,17 @@ Keep the props schema beside the browser source:
 }
 ```
 
-Generate the frontend declaration from it:
+Generate the frontend's type from it:
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
 ```
 
-The Rust props type and JSON Schema must describe the same serialization. `assert_custom_props` checks representative values, including optional and nullable states. JSON Schema remains the language-independent contract when another backend consumes the element.
+The Rust struct and the schema describe the same JSON. `assert_custom_props` checks representative values against the schema, their optional and nullable states among them, and the schema stays the contract when another backend serves the same element.
 
 ## Register the module on the panel
 
-Target `CustomElements` rather than a renderer:
+An element's module targets `CustomElements` rather than a renderer:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -96,23 +98,25 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The manifest name must match the Rust component and registry registration. The browser loader maps that name to a valid hyphenated custom-element tag. Shared's [element contract](../../shared/element-contract.md) defines property delivery, field events, focus and disabled behavior.
+The listed name matches the Rust constant and the module's registration, which maps it to the element's tag, lowercase with a hyphen. Shared's [element contract](../../shared/element-contract.md) gives each kind's properties, its events, its focus and its disabled state.
 
-Plain JavaScript elements can be served from `public` without a bundler. If building TypeScript or dependencies, deploy all emitted files with the entry. Keep core and registry imports external according to the asset-module contract.
+An element of plain JavaScript can be served from `public` without a bundler. One written in TypeScript or with dependencies is built, and every file the build emits is deployed with its entry, with core's and the registry's imports kept external as the [asset module contract](../../shared/asset-module-contract.md) says.
 
 ## Share an element beyond a field
 
-Custom columns, entries, widgets, hooks and pages can also use element implementations. Declare their server traits and typed props in the relevant area, then list component names under `components` and page names under `pages`.
+Every custom kind can be an element: a column, an entry, a filter, a layout, a widget, a render hook and a page. Each declares its trait and its typed props where its area does, as [Integrate custom fields, columns and entries](custom-components.md) shows for filters and layouts, and its module lists the components under `components` and the pages under `pages`.
 
-Use a plugin to distribute declarations and assets together. Its embedded module targets `CustomElements` and declares the schema version implemented by the bundle.
+A filter's element writes the value that the resource's `#[filter]` method reads, through the same `halogen-change` event as a field's. A layout's element places the components it holds, which the panel renders in its light DOM, each under a slot of its own, with a `<slot>` for each in its shadow root, so that the fields keep their labels and their theme.
+
+A [plugin](../plugins/build.md) ships the declarations and their elements together: its embedded module targets `CustomElements` and declares the schema version its elements implement.
 
 ## Test the integration
 
-Check Rust props against the schema and boot the configured panel. Browser element conformance verifies the properties and events the renderer relies on; a successful server boot alone doesn't exercise those interactions.
+Check the Rust props against their schema and boot the configured panel. The browser's [frontend conformance](../../shared/frontend-conformance.md) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
 
 ## See also
 
-- How-to: [Integrate custom components](custom-components.md)
+- How-to: [Build a custom element](../../shared/custom-elements.md)
+- How-to: [Integrate custom fields, columns and entries](custom-components.md)
 - How-to: [Package a plugin](../plugins/publish.md)
 - Reference: [Asset modules](asset-modules.md)
-- Testing: [Frontend conformance](../../shared/frontend-conformance.md)

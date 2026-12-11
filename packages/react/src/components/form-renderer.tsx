@@ -5,6 +5,7 @@ import {
     isContent,
     isCustomEntry,
     isCustomField,
+    isCustomLayout,
     isEntry,
     isLayout,
     placement,
@@ -15,6 +16,7 @@ import {
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
+    type CustomLayout,
     type Flex,
     type FormStore,
     type FormStoreValues,
@@ -46,6 +48,7 @@ import {
 import { UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
 import * as content from '@/components/layouts/content';
+import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
@@ -189,6 +192,8 @@ function Items({
                 <div
                     key={component.name}
                     hidden={state.hidden}
+                    data-halogen-field={component.component}
+                    data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                     className={cn('min-w-0', inlineLabel(component, context), span.className)}
                     style={span.style}
                 >
@@ -211,6 +216,23 @@ function Items({
                             url={context.entryUrls[component.name]}
                         />
                     </Suspense>
+                </div>
+            );
+        }
+        if (isCustomLayout(component)) {
+            const span = place(component);
+            // Each component it holds is a slot of its own, in a grid of one column.
+            const slots = shownComponents(component.children, operation).map((child) =>
+                renderItems([child], grid.gridColumns({}), context),
+            );
+            return (
+                <div
+                    key={`layout-${index}`}
+                    hidden={isHidden(component, context.store)}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style}
+                >
+                    <CustomLayoutView component={component} slots={slots} />
                 </div>
             );
         }
@@ -275,6 +297,8 @@ function Items({
             <div
                 key={component.name}
                 hidden={state.hidden}
+                data-halogen-field={component.component}
+                data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                 className={cn('min-w-0', inlineLabel(component, context), span.className)}
                 style={span.style}
             >
@@ -309,7 +333,7 @@ function Cards({ components, context }: { components: AnyComponent[]; context: F
                 hidden={card.components.every((component) => isHidden(component, context.store))}
                 className="col-span-full min-w-0"
             >
-                <div className="section-card">
+                <div data-halogen-card="" className="section-card">
                     <div className="section-body">
                         <grid.GridLayout columns={context.columns}>
                             <Items
@@ -501,7 +525,7 @@ function Content({ component }: { component: ContentComponent }) {
 type Shown = Pick<FormStore, 'states' | 'submitted' | 'operation'>;
 
 /** Whether the conditions of a layout or a content component hide it over the values that the form submits. */
-function isHiddenByConditions(component: LayoutComponent | ContentComponent, values: FormStoreValues) {
+function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormStoreValues) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
@@ -512,13 +536,13 @@ function isHiddenByConditions(component: LayoutComponent | ContentComponent, val
 function isHidden(component: AnyComponent, store: Shown): boolean {
     const { states, submitted, operation } = store;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
-    if (!isBuiltin(component) || isEntry(component)) return false;
-    if (isContent(component)) return isHiddenByConditions(component, submitted);
-    if (isLayout(component)) {
+    if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
         return component.children.length > 0 && children.every((child) => isHidden(child, store));
     }
+    if (!isBuiltin(component) || isEntry(component)) return false;
+    if (isContent(component)) return isHiddenByConditions(component, submitted);
     if (component.component === 'Hidden') return true;
     return states.get(component.name)?.hidden ?? false;
 }

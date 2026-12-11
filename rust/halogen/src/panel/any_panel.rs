@@ -36,15 +36,24 @@ impl<U> AnyPanel<U> {
         }
     }
 
-    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
-    pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
-        self.mcp
-            .as_ref()
-            .map_or_else(|| Cow::Owned(Mcp::default()), Cow::Borrowed)
+    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
+    /// modules, but a plugin's when the plugin has a module of the renderer, whose components it
+    /// stands in for. A plugin's module for another renderer is left out, and so is a host's, which
+    /// fails the boot.
+    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
+        let renderer = self.renderer.map(|renderer| renderer.id());
+        self.asset_modules.iter().filter(move |module| {
+            renderer.is_some_and(|renderer| {
+                let has_renderer_module = module.plugin.is_some_and(|plugin| {
+                    self.asset_modules
+                        .iter()
+                        .any(|other| other.plugin == Some(plugin) && other.target.is_of(renderer))
+                });
+                module.target.is_loaded_by(renderer, has_renderer_module)
+            })
+        })
     }
-}
 
-impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -57,15 +66,118 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         i18n::replace(message, &[("count", &count)])
     }
 
-    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, when it has
-    /// messages, or else the panel's.
+    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
+    /// tenant, or else the panel's own path.
+    pub(crate) fn base_path(&self) -> String {
+        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
+    }
+
+    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
+    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
+    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
+    fn tenant_path(&self) -> Option<String> {
+        if !self.tenancy.is_enabled() || !self.is_current() {
+            return None;
+        }
+        let current = tenancy::current()?;
+        Some(match self.tenancy.domain {
+            Some(_) => String::new(),
+            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
+        })
+    }
+
+    /// Whether the panel serves the current request, or served the request that dispatched the job.
+    pub(crate) fn is_current(&self) -> bool {
+        current_name().is_some_and(|current| current == self.name())
+    }
+
+    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
+    pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
+        self.mcp
+            .as_ref()
+            .map_or_else(|| Cow::Owned(Mcp::default()), Cow::Borrowed)
+    }
+}
+
+/// What a plugin's [`boot`](crate::Plugin::boot) and the panel's [`on_boot`](crate::Panel::on_boot)
+/// read of the panel, as its builder and its plugins made it, as Filament's `Panel::getPath` and
+/// `Panel::hasPlugin`.
+impl<U> AnyPanel<U> {
+    /// The panel's ID, its ID type's [`PanelId::ID`](crate::PanelId::ID), such as `admin`.
+    pub fn id(&self) -> &'static str {
+        self.id.id
+    }
+
+    /// The panel's path, such as `/admin`.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The host that the panel answers on alone, if it has one.
+    pub fn domain(&self) -> Option<&str> {
+        self.domain.as_deref()
+    }
+
+    /// The ID of the renderer that draws the panel's pages, as its [`Renderer::ID`](crate::Renderer::ID),
+    /// such as `react`, if the panel has one.
+    pub fn renderer(&self) -> Option<&'static str> {
+        self.renderer.map(|renderer| renderer.id())
+    }
+
+    /// The locale that the panel speaks unless a request's resolver picks another, such as `en`.
+    pub fn locale(&self) -> &str {
+        &self.locale
+    }
+
+    /// The tags of the locales that the panel has messages for, `en` among them.
+    pub fn locales(&self) -> Vec<&str> {
+        self.translator.locales()
+    }
+
+    /// Whether the panel's users work inside tenants ([`tenant`](crate::Panel::tenant)).
+    pub fn has_tenancy(&self) -> bool {
+        self.tenancy.is_enabled()
+    }
+
+    /// The type of the panel's tenants' model, when it has tenants: compare it with
+    /// `TypeId::of::<Team>()`.
+    pub fn tenant_model(&self) -> Option<TypeId> {
+        self.tenancy.model().map(|(model, _)| model)
+    }
+
+    /// The panel's resources, its plugins' among them, in the order they registered.
+    pub fn resources(&self) -> impl Iterator<Item = &dyn Resource<U>> {
+        self.resources.iter().map(|resource| &**resource)
+    }
+
+    /// Whether the panel registered the resource `R`.
+    pub fn has_resource<R: 'static>(&self) -> bool {
+        self.resource_slugs.contains_key(&TypeId::of::<R>())
+    }
+
+    /// The IDs of the panel's plugins, in the order they registered.
+    pub fn plugin_ids(&self) -> impl Iterator<Item = &'static str> {
+        self.installed_plugins.iter().map(|plugin| plugin.id)
+    }
+
+    /// Whether the panel added the plugin `P`, as a plugin that builds on another checks for it.
+    pub fn has_plugin<P: 'static>(&self) -> bool {
+        self.installed_plugins
+            .iter()
+            .any(|plugin| plugin.type_id == TypeId::of::<P>())
+    }
+}
+
+impl<U: Authenticatable + Serialize> AnyPanel<U> {
+    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
+    /// the one that the user chose in the user menu, when it has messages, or else the panel's.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
-        if let Some(resolve) = &self.locale_resolver {
-            let user = request.user::<U>().await?;
-            if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
-            {
-                return Ok(locale);
-            }
+        let chosen = match &self.locale_resolver {
+            Some(resolve) => resolve(request, request.user::<U>().await?.as_ref()),
+            None => i18n::chosen_locale(request).filter(|locale| self.translator.offered_locale(locale).is_some()),
+        };
+        if let Some(locale) = chosen.and_then(|locale| self.translator.negotiate(&locale)) {
+            return Ok(locale);
         }
         Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
     }
@@ -95,17 +207,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
     }
 
-    /// The panel's name, which its registration gives it.
-    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
-    /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
-    /// the boot.
-    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
-        self.asset_modules.iter().filter(|module| {
-            self.renderer
-                .is_some_and(|renderer| module.target.is_loaded_by(renderer.id()))
-        })
-    }
-
     /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
     /// the panel's, so that the host's rules win over its plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
@@ -115,17 +216,17 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .collect()
     }
 
-    /// The palette's search as the pages share it: none when the panel turned it off or none of its
-    /// resources is searchable, so that the endpoint has no route and the palette searches no records.
+    /// The palette's search as the pages share it: none when the panel turned it off, or none of its
+    /// resources is searchable and it has no global search provider, so that the endpoint has no route
+    /// and the palette searches no records.
     pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
         let search = self.global_search.as_ref()?;
-        self.resources
-            .iter()
-            .any(|resource| resource.global_search().is_some())
-            .then(|| schema::GlobalSearch {
+        (!search.providers.is_empty() || self.resources.iter().any(|resource| resource.global_search().is_some())).then(
+            || schema::GlobalSearch {
                 debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
                 key_bindings: search.key_bindings.clone(),
-            })
+            },
+        )
     }
 
     pub(crate) fn brand(&self) -> &str {
@@ -170,31 +271,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             (None, Some(_)) => format!("{}{}{path}", laravel::config().app.url.trim_end_matches('/'), self.path),
             (None, None) => laravel::url::to(&format!("{}{path}", self.path)),
         }
-    }
-
-    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
-    /// tenant, or else the panel's own path.
-    pub(crate) fn base_path(&self) -> String {
-        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
-    }
-
-    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
-    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
-    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
-    fn tenant_path(&self) -> Option<String> {
-        if !self.tenancy.is_enabled() || !self.is_current() {
-            return None;
-        }
-        let current = tenancy::current()?;
-        Some(match self.tenancy.domain {
-            Some(_) => String::new(),
-            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
-        })
-    }
-
-    /// Whether the panel serves the current request, or served the request that dispatched the job.
-    pub(crate) fn is_current(&self) -> bool {
-        current_name().is_some_and(|current| current == self.name())
     }
 
     /// Whether the panel has tenants and the request identified none, as on the page that registers a
@@ -246,13 +322,30 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// What keeps the panel's multi-factor authentication from working: a panel without a
-    /// [`profile`](Self::profile) has nowhere to turn a provider on.
-    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
-        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
-            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
-             `.profile::<EditProfile>()`"
-                .to_owned()
-        })
+    /// [`profile`](Self::profile) has nowhere to turn a provider on, and the challenge can't tell two
+    /// providers of one ID apart, the host's and a plugin's among them.
+    pub(crate) fn multi_factor_authentication_problems(&self) -> Vec<String> {
+        let Some(multi_factor_authentication) = &self.multi_factor_authentication else {
+            return Vec::new();
+        };
+        let mut problems: Vec<String> = multi_factor_authentication
+            .duplicate_ids()
+            .into_iter()
+            .map(|id| {
+                format!(
+                    "its multi-factor authentication has two providers with the ID `{id}`, which the challenge \
+                     can't tell apart: give each its own"
+                )
+            })
+            .collect();
+        if self.profile.is_none() {
+            problems.push(
+                "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+                 `.profile::<EditProfile>()`"
+                    .to_owned(),
+            );
+        }
+        problems
     }
 
     /// Whether `page` is the user's [`profile`](Self::profile).
@@ -400,14 +493,18 @@ impl<U> Clone for AnyPanel<U> {
             edit_page_redirect: self.edit_page_redirect,
             access: self.access.clone(),
             admits_any_user: self.admits_any_user,
+            authorize_with: self.authorize_with.clone(),
             resources: self.resources.clone(),
+            resources_with: self.resources_with.clone(),
             resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
+            widgets: self.widgets.clone(),
             home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
             stylesheets: self.stylesheets.clone(),
+            installed_plugins: self.installed_plugins.clone(),
             broadcasting: self.broadcasting,
             routes: self.routes.clone(),
             authenticated_routes: self.authenticated_routes.clone(),
@@ -442,6 +539,7 @@ impl<U> Clone for AnyPanel<U> {
             content_security_policy: Arc::clone(&self.content_security_policy),
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
+            locale_changed: self.locale_changed.clone(),
             translator: Arc::clone(&self.translator),
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),

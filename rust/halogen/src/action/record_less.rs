@@ -200,37 +200,46 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         if !self.is_visible() {
             return Ok(ActionState::Hidden);
         }
-        if let Some(runner) = &self.runner {
-            let access = runner.authorize(user).await?;
-            if !access.allowed() {
-                return Ok(match (self.authorization.denied, self.authorization.message(access)) {
-                    (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
-                    (Denied::Notification, Some(message)) => ActionState::Denied { message },
-                    _ => ActionState::Hidden,
-                });
-            }
+        let access = match &self.runner {
+            Some(runner) => runner.authorize(user).await?,
+            None => Access::allow(),
+        };
+        Ok(self.state_with(access))
+    }
+
+    /// Whether the page offers the action once `access` says whether the user may run it, as
+    /// [`state`](Self::state) tells it, for an action whose authorization runs beside it, as one that
+    /// [`Panel::resources_with`](crate::Panel::resources_with) adds to every resource does.
+    pub(super) fn state_with(&self, access: Access) -> ActionState {
+        if !self.is_visible() {
+            return ActionState::Hidden;
         }
-        Ok(match self.is_disabled() {
+        if !access.allowed() {
+            return match (self.authorization.denied, self.authorization.message(access)) {
+                (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
+                (Denied::Notification, Some(message)) => ActionState::Denied { message },
+                _ => ActionState::Hidden,
+            };
+        }
+        match self.is_disabled() {
             true => ActionState::Disabled { tooltip: None },
             false => ActionState::Enabled,
-        })
+        }
     }
 
     /// What the action is for `user`, as the page receives it: `None` when the page hides it.
     pub(super) async fn page_state(&self, user: &U) -> laravel::Result<Option<schema::RecordActionState>> {
-        Ok(match self.state(user).await? {
-            ActionState::Hidden => None,
-            ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
-                disabled: true,
-                tooltip,
-                ..schema::RecordActionState::default()
-            }),
-            ActionState::Denied { message } => Some(schema::RecordActionState {
-                authorization_notification: Some(message),
-                ..schema::RecordActionState::default()
-            }),
-            ActionState::Enabled => Some(schema::RecordActionState::default()),
-        })
+        Ok(page_state_of(self.state(user).await?))
+    }
+
+    /// Checks that the page offers the action once `access` says whether the user may run it, as
+    /// [`authorize`](Self::authorize) does: a `403` for an action that the page hides or disables, with
+    /// the message of `access`'s denial.
+    pub(super) fn authorize_with(&self, access: Access) -> laravel::Result<()> {
+        if !self.is_visible() || self.is_disabled() {
+            return Err(laravel::abort(403));
+        }
+        access.authorize()
     }
 
     /// Checks that the page offers the action to `user`. A request for an action that the page hides
@@ -271,6 +280,23 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     fn is_disabled(&self) -> bool {
         self.disabled.as_ref().is_some_and(|disabled| disabled(&()))
+    }
+}
+
+/// What an action is for a user as the page receives it: `None` when the page hides it.
+pub(super) fn page_state_of(state: ActionState) -> Option<schema::RecordActionState> {
+    match state {
+        ActionState::Hidden => None,
+        ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
+            disabled: true,
+            tooltip,
+            ..schema::RecordActionState::default()
+        }),
+        ActionState::Denied { message } => Some(schema::RecordActionState {
+            authorization_notification: Some(message),
+            ..schema::RecordActionState::default()
+        }),
+        ActionState::Enabled => Some(schema::RecordActionState::default()),
     }
 }
 

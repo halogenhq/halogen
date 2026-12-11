@@ -10,15 +10,15 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Cargo features select optional server capabilities; panel declarations enable their behavior.
+Cargo features select optional server capabilities; panel declarations turn their behavior on.
 
 ## Server capabilities
 
-The default set is `xlsx`, `generators` and `passkeys`. Add `search` in both Halogen and the framework when using model search engines. Keep `contract-checks` in development dependencies for [test validation](../testing/set-up.md).
+The default set is `xlsx`, `generators` and `passkeys`. Add `search` to both Halogen and the framework when you use model search engines. Keep `contract-checks` in development dependencies for [test validation](../testing/set-up.md).
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
-| `xlsx` | On | Excel workbook [exports](../resources/exports.md) through `ExportFormat::Xlsx`, and `.xlsx` [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
+| `xlsx` | On | `halogen::export::Xlsx`, the Excel workbook format of [exports](../resources/exports.md), and `.xlsx` [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` [command](commands.md) | `syn` |
 | `passkeys` | On | `halogen::auth::PasskeyAuthentication` for WebAuthn passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md) | `webauthn-rs`, `uuid` |
 | `contract-checks` | Off | `halogen::testing` validates every page, flash and JSON response that a feature test reads against Halogen's contract. `halogen:install` enables it in the application's dev-dependencies | `jsonschema` |
@@ -31,9 +31,11 @@ halogen-react = "0.2"
 laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 
+Without `xlsx`, exports offer `Csv` and any [format of your own](../resources/exports.md#write-a-format-of-your-own), and imports read CSV alone.
+
 ## Fewer dependencies
 
-Disable default features and select only the capabilities you use. Omitting generators removes installer and generator commands from the binary.
+Disable the default features and select only the capabilities you use. Leaving out `generators` removes the installer and generator commands from the binary.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -43,7 +45,7 @@ halogen-react = "0.2"
 
 ## Other package capabilities
 
-The renderer and schema crates expose no feature choices. Enable macro search support through `halogen`, rather than directly.
+The renderer and schema crates expose no feature choices. Enable macro search support through `halogen`, never directly.
 
 | Crate | Features |
 |---|---|
@@ -53,7 +55,7 @@ The renderer and schema crates expose no feature choices. Enable macro search su
 
 ## What Laravel for Rust needs beside them
 
-Halogen enables framework database support without a driver. Your application selects PostgreSQL, MySQL/MariaDB or SQLite. Shop’s `postgres`, `mysql` and `sqlite` features forward that choice and default to PostgreSQL.
+Halogen enables the framework's database support without a driver. Your application selects PostgreSQL, MySQL/MariaDB or SQLite. Shop’s `postgres`, `mysql` and `sqlite` features forward that choice and default to PostgreSQL.
 
 | Database | `laravel-rust` feature |
 |---|---|

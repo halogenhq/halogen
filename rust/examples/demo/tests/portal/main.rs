@@ -1,12 +1,14 @@
 //! The contributors' portal at `/write`, the second panel beside the staff's `/admin` (P16): its writers log in on
-//! the magazine's own login page and read it in Vietnamese under the title they write for, a new freelance writer
-//! signs up and verifies their address, a writer keeps their own pitches and drafts, `SubmitForReview` sends a
-//! writer's draft to the editors from either panel, and the publisher's titles list their staff.
+//! the magazine's own login page and read it in Vietnamese, or in the English they choose, under the title they write
+//! for, a new freelance writer signs up and verifies their address, a writer keeps their own pitches and drafts,
+//! `SubmitForReview` sends a writer's draft to the editors from either panel, and the publisher's titles list their
+//! staff.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 mod drafts;
+mod languages;
 mod login;
 mod publications;
 mod sign_up;

@@ -1,5 +1,5 @@
 //! Plugins (D32): a type that adds resources, pages, navigation items, render hooks and asset
-//! modules to a panel, checked at boot.
+//! modules to a panel, checked at boot, and installs what it brings to the application.
 //!
 //! ```ignore
 //! #[derive(Clone, laravel::config::Section)]
@@ -9,17 +9,38 @@
 //! }
 //!
 //! #[derive(Default)]
-//! pub struct Redirects;
+//! pub struct Redirects {
+//!     group: Option<&'static (dyn HasLabel + Sync)>,
+//! }
 //!
-//! impl Plugin<User> for Redirects {
+//! impl Redirects {
+//!     /// Files the plugin's items under the host's sidebar `group`.
+//!     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+//!         self.group = Some(group);
+//!         self
+//!     }
+//! }
+//!
+//! impl<U: PanelUser> Plugin<U> for Redirects {
 //!     const ID: &'static str = "redirects";
 //!     const SCHEMA: u32 = 1;
 //!     type Config = RedirectsConfig;
 //!
-//!     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
+//!     fn config(&self, config: &mut Config, env: &Env) {
+//!         config.discover(env!("CARGO_CRATE_NAME"), env);
+//!     }
+//!
+//!     fn services(&self, app: &mut Registrar) {
+//!         app.migrations().add(migrations());
+//!         app.discover(env!("CARGO_CRATE_NAME"));
+//!     }
+//!
+//!     fn register(&self, panel: Panel<U>, config: &RedirectsConfig) -> Panel<U> {
 //!         panel
-//!             .resource::<RedirectResource>()
-//!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
+//!             .page_with::<CheckLinkPage>(|page| match self.group {
+//!                 Some(group) => page.navigation_group(group),
+//!                 None => page,
+//!             })
 //!             .asset_module(
 //!                 AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
 //!                     .components(["RedirectsNotice"])
@@ -28,24 +49,28 @@
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin::<Redirects>()
+//! Panel::new(AdminPolicy::view_panel).plugin_with(Redirects::default().navigation_group(&Desk::Administration))
 //! ```
 //!
 //! The panel registers its plugins as it registers itself, once the application's configuration is
 //! final, so that each one receives its section. Its boot then fails, naming the plugin, when the
 //! plugin was built for another schema version, or one of its asset modules for another version
 //! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
-//! or page's, and when it renders a component that none of its asset modules lists.
+//! or page's, when it renders a component that none of its asset modules lists, and when it sets a
+//! setting of one value, such as the density, that the host or another plugin set.
 //! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
-//! test.
+//! test. Once booted, the plugin's pages, handlers, hooks and jobs read the value that the
+//! request's panel added with [`plugin`].
 
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
-use laravel::config::Config;
 use laravel::config::app::App;
+use laravel::config::{Config, Env};
+use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::view::Html;
 use serde_json::{Value, json};
@@ -53,19 +78,24 @@ use serde_json::{Value, json};
 use crate::boot::short_name;
 use crate::branding::attribute;
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::panel::{AnyPanel, Panels, current_name};
 use crate::renderer::PanelRenderer;
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId};
 
-/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
-/// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
-/// its config section rather than through fields set in code.
+/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID, and what it
+/// installs in the application. The panel adds it by type, built with `Default`, as
+/// `.plugin::<Redirects>()`, or as a value configured in code for that panel, as
+/// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
+/// plugin objects are configured per panel.
 ///
-/// `Config` is the plugin's config section, a struct that derives `laravel::config::Section`. A
-/// plugin in the application's crate has its section discovered with the application's; a plugin
-/// crate discovers its own from its service provider's `config`, which the host adds, with
-/// `config.discover(env!("CARGO_CRATE_NAME"), env)`. A panel whose plugin's section isn't set fails
-/// to boot, unless the plugin has no settings: `type Config = ()` needs no section.
+/// The value is the plugin's own builder: what the application decides in code, such as the group
+/// that files the plugin's items or the collections of a media library. `Config` is the plugin's
+/// config section, a struct that derives `laravel::config::Section`, with what the deployment
+/// decides in its environment. A plugin in the application's crate has its section discovered with
+/// the application's; a plugin crate discovers its own in [`config`](Self::config). A panel whose
+/// plugin's section isn't set fails to boot, unless the plugin has no settings: `type Config = ()`
+/// needs no section.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a plugin of the panel `{P}` whose users are `{U}`",
     label = "no `impl halogen::Plugin<{U}, {P}>` for this type",
@@ -75,7 +105,8 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// The plugin's ID, unique among the panel's plugins, such as `redirects`.
     const ID: &'static str;
 
-    /// The plugin's config section, which [`register`](Self::register) receives.
+    /// The plugin's config section, which [`register`](Self::register) and [`boot`](Self::boot)
+    /// receive.
     type Config: Default + Send + Sync + 'static;
 
     /// The version of the schema that the plugin's prebuilt bundle was built for, as a literal, such
@@ -85,16 +116,123 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// bundle predates a schema change never draws a page.
     const SCHEMA: u32;
 
-    /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
-    /// `panel`, with the panel's own builder methods.
+    /// The version of the plugin's crate, `Some(env!("CARGO_PKG_VERSION"))` in a plugin crate,
+    /// which `halogen:doctor` reports beside its ID. None by default, as for a plugin of the
+    /// application's own crate.
+    const VERSION: Option<&'static str> = None;
+
+    /// The directory of the plugin's crate, `Some(env!("CARGO_MANIFEST_DIR"))` in a plugin crate,
+    /// whose `resources/js/halogen/<name>.schema.json` describe the props of the components that its
+    /// asset modules list. [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) reads
+    /// them there in an application's tests as in the crate's own. None by default, as for a plugin
+    /// of the application's own crate, whose schemas are in the crate that the tests run in.
+    const MANIFEST_DIR: Option<&'static str> = None;
+
+    /// Sets the defaults of the plugin's config sections, as a service provider's `config` does,
+    /// before the application's config files run: a plugin crate discovers its sections with
+    /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. The panel's provider calls it once for each
+    /// plugin ID, whichever of the application's panels add the plugin, with the value of the first
+    /// panel that adds it. Nothing by default.
+    fn config(&self, config: &mut Config, env: &Env) {
+        let _ = (config, env);
+    }
+
+    /// Registers what the plugin brings to the application beyond its panels, as a service
+    /// provider's `register` does: its migrations with `app.migrations().add(..)`, its listeners,
+    /// commands and services with `app.discover(env!("CARGO_CRATE_NAME"))`, and its scheduled tasks,
+    /// so that the application installs the plugin by adding it to a panel, with no provider of its
+    /// own. The panel's provider calls it once for each plugin ID, as [`config`](Self::config), with
+    /// the application's final configuration. Nothing by default.
+    fn services(&self, app: &mut Registrar) {
+        let _ = app;
+    }
+
+    /// Adds the plugin's resources, pages, navigation items, render hooks, widgets and asset modules
+    /// to `panel`, with the panel's own builder methods, after the host's builder. A plugin adds to the
+    /// host's settings with the setters that add, such as
+    /// [`navigation_group`](Panel::navigation_group),
+    /// [`multi_factor_authentication_provider`](Panel::multi_factor_authentication_provider) and
+    /// [`content_security_policy`](Panel::content_security_policy), and sets a setting of one value,
+    /// such as [`density`](Panel::density), only where the host leaves it: the panel fails to boot,
+    /// naming the plugin, when the host or another plugin set it too.
+    ///
+    /// The provider's `config` runs it once before that, with the section as the plugin's own
+    /// [`config`](Self::config) set it from the environment, or else the default, to find the
+    /// plugins that it adds and install them: a plugin that adds another under a setting reads that
+    /// setting from the environment, since the application's config files run after.
     fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its
-    /// plugins made it, as Filament's `Plugin::boot`: such as warming a cache that the plugin's
-    /// pages read. An error stops the application's startup. Nothing by default.
-    fn boot(&self, panel: &Panel<U, P>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
+    /// plugins made it, as Filament's `Plugin::boot`: such as checking a setting against the panel's
+    /// [`path`](AnyPanel::path) or a plugin that it builds on with
+    /// [`has_plugin`](AnyPanel::has_plugin), or warming a cache that the plugin's pages read. An
+    /// error stops the application's startup. Nothing by default.
+    fn boot(&self, panel: &AnyPanel<U>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (panel, config);
         async { Ok(()) }
+    }
+}
+
+/// The plugin `P` as the panel of the request, or of the request that dispatched the job, added
+/// it: the value that [`Panel::plugin_with`] configured, or the default that [`Panel::plugin`]
+/// built, as Filament's `Plugin::get()`. A plugin's pages, handlers, render hooks and jobs read
+/// what the host set in code for their panel through it, while its config section, the
+/// deployment's, is the application's. Outside a panel's request, it is the plugin of the first
+/// panel that booted with one.
+///
+/// ```ignore
+/// async fn mount(_user: &User) -> laravel::Result<Board> {
+///     let announcements = halogen::plugin::<Announcements>().await?;
+///     Ok(Board { limit: announcements.limit() })
+/// }
+/// ```
+///
+/// # Errors
+///
+/// Fails when the request's panel, or without one every panel, has no plugin `P`.
+pub async fn plugin<P: Send + Sync + 'static>() -> laravel::Result<Arc<P>> {
+    let name = current_name();
+    let panels = laravel::resolve::<Panels>().await?;
+    panels.plugin::<P>(name.as_deref()).ok_or_else(|| {
+        laravel::Error::msg(match name {
+            Some(name) => format!("the panel `{name}` has no plugin `{}`", short_name::<P>()),
+            None => format!("no panel has the plugin `{}`", short_name::<P>()),
+        })
+    })
+}
+
+/// A plugin that a panel added, erased of its type: its ID, and its value, which [`plugin`] and
+/// [`AnyPanel::has_plugin`] find by its type, with what `halogen:doctor` reports of it.
+#[derive(Clone)]
+pub(crate) struct InstalledPlugin {
+    pub(crate) id: &'static str,
+    pub(crate) type_id: TypeId,
+    pub(crate) value: Arc<dyn Any + Send + Sync>,
+    /// The plugin's type, such as `Redirects`.
+    pub(crate) name: &'static str,
+    /// Its crate's [version](Plugin::VERSION), if it says.
+    pub(crate) version: Option<&'static str>,
+    /// The schema version that its bundle was built for ([`Plugin::SCHEMA`]).
+    pub(crate) schema: u32,
+    /// Its config section, as the panel registered it.
+    pub(crate) section: PluginSection,
+}
+
+/// A plugin's config section, as the panel that added it found it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PluginSection {
+    /// The application's configuration holds it.
+    Set,
+    /// The plugin has no settings, as `type Config = ()`.
+    NoSettings,
+    /// The panel registered the plugin with its default section, as a test does.
+    Default,
+}
+
+impl InstalledPlugin {
+    /// The value of the plugin `P`, when this is `P`.
+    pub(crate) fn value<P: Send + Sync + 'static>(&self) -> Option<Arc<P>> {
+        Arc::clone(&self.value).downcast().ok()
     }
 }
 
@@ -104,11 +242,14 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
 /// a plugin's prebuilt bundle, the schema version that it was built for.
 ///
 /// Its target, a [`Renderer`](crate::Renderer) or [`CustomElements`](crate::CustomElements), is what
-/// its components are written for: the panel loads the modules of its own renderer and every
-/// custom-element module. A host's module of another renderer fails the boot, while a plugin's is
-/// left out, since a plugin may ship one module per renderer it supports. The manifest is checked at
-/// boot: each component and page that the panel renders must be listed by a module that it loads,
-/// the host's by any of them and a plugin's by one of the plugin's own.
+/// its components are written for: the panel loads the modules of its own renderer and the
+/// custom-element modules. A host's module of another renderer fails the boot, while a plugin's is
+/// left out, since a plugin may ship one module per renderer it supports, and a plugin's
+/// custom-element module loads only on a panel whose renderer the plugin has no module of, so that a
+/// plugin ships its components for one renderer and the same components as elements for the others.
+/// The manifest is checked at boot: each component and page that the panel renders must be listed by
+/// a module that it loads, the host's by any of them and a plugin's by one of the plugin's own, and
+/// no two modules that it loads may list one name, which the page would register twice.
 ///
 /// The page loads the module at a URL that carries its version as `?id=`: a hash of its contents and
 /// of every file that it imports by a relative path, such as `./chunk.js`, and that those import in
@@ -154,7 +295,8 @@ pub(crate) struct Versioned {
 /// What an asset module's components are written for, which [`AssetModule::new`] and
 /// [`AssetModule::embedded`] take as their type parameter: a [`Renderer`](crate::Renderer), whose
 /// modules the panel loads when that renderer draws it, or [`CustomElements`](crate::CustomElements),
-/// whose modules it loads on every renderer.
+/// whose modules it loads on every renderer, but a plugin's on a renderer that the plugin has a
+/// module of.
 pub trait ModuleTarget: sealed::Sealed {}
 
 impl<R: crate::Renderer> ModuleTarget for R {}
@@ -199,12 +341,20 @@ mod sealed {
     }
 
     impl Target {
-        /// Whether a panel that the renderer `renderer` draws loads a module of this target.
-        pub(crate) fn is_loaded_by(self, renderer: &str) -> bool {
+        /// Whether a panel that the renderer `renderer` draws loads a module of this target, whose
+        /// owner, a plugin, has a module of that renderer when `has_renderer_module`: a module of the
+        /// renderer, and a custom-element module whose owner has none, since the two would register
+        /// the same names.
+        pub(crate) fn is_loaded_by(self, renderer: &str, has_renderer_module: bool) -> bool {
             match self {
-                Self::Renderer { id, .. } => id == renderer,
-                Self::CustomElements => true,
+                Self::Renderer { .. } => self.is_of(renderer),
+                Self::CustomElements => !has_renderer_module,
             }
+        }
+
+        /// Whether this is the renderer `renderer`.
+        pub(crate) fn is_of(self, renderer: &str) -> bool {
+            matches!(self, Self::Renderer { id, .. } if id == renderer)
         }
     }
 }
@@ -491,7 +641,7 @@ fn follows_import(code: &str) -> bool {
 
 /// The path that the relative `specifier` names from the file at `path`, or none when it leaves the
 /// directory that holds the module.
-fn resolve(path: &str, specifier: &str) -> Option<String> {
+pub(crate) fn resolve(path: &str, specifier: &str) -> Option<String> {
     let specifier = specifier.split(['?', '#']).next().unwrap_or_default();
     let mut segments: Vec<&str> = path.split('/').collect();
     segments.pop();
@@ -632,28 +782,47 @@ impl Stylesheet {
     }
 }
 
-/// The `<link>`s of `stylesheets`, in order.
-pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
-    stylesheets
-        .iter()
-        .map(|stylesheet| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&stylesheet.href())))
-        .collect()
-}
-
-/// A plugin that [`Panel::plugin`] added, erased of its type.
+/// A plugin that [`Panel::plugin_with`] added, erased of its type.
 pub(crate) trait AnyPlugin<U, I: PanelId>: Send + Sync {
+    /// The plugin's [ID](Plugin::ID).
+    fn id(&self) -> &'static str;
+
+    /// Sets the defaults of the plugin's config sections ([`Plugin::config`]).
+    fn config(&self, config: &mut Config, env: &Env);
+
+    /// Registers what the plugin brings to the application ([`Plugin::services`]).
+    fn services(&self, app: &mut Registrar);
+
     /// Registers the plugin with `panel`, with its section of `config`, or its default section
     /// without one, as in a test.
     fn register(&self, panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I>;
 
+    /// Registers the plugin with `panel`, with its section of `config` once the plugins' `config`
+    /// set it, or else its default section, as the provider's `config` finds the plugins that each
+    /// plugin adds, before the application's config files run.
+    fn discover(&self, panel: Panel<U, I>, config: &Config) -> Panel<U, I>;
+
     /// Boots the plugin with `panel`, with its section of `config`, or its default section without
     /// one.
-    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
+    fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
 }
 
-pub(crate) struct Registered<P>(pub(crate) P);
+/// The plugin value that a panel added, shared with what its pages read through [`plugin`].
+pub(crate) struct Registered<P>(pub(crate) Arc<P>);
 
 impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
+    fn id(&self) -> &'static str {
+        P::ID
+    }
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        self.0.config(config, env);
+    }
+
+    fn services(&self, app: &mut Registrar) {
+        self.0.services(app);
+    }
+
     fn register(&self, mut panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I> {
         let name = short_name::<P>();
         if !panel.checks.start_plugin(P::ID, name, P::SCHEMA) {
@@ -661,20 +830,20 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
         }
         let default;
         // A plugin without settings, whose section is `()` or another empty struct, needs none set.
-        let section = match config.map(Config::get::<P::Config>) {
+        let (section, state) = match config.map(Config::get::<P::Config>) {
             None => {
                 default = P::Config::default();
-                &default
+                (&default, PluginSection::Default)
             }
-            Some(Some(section)) => section,
+            Some(Some(section)) => (section, PluginSection::Set),
             Some(None) if size_of::<P::Config>() == 0 => {
                 default = P::Config::default();
-                &default
+                (&default, PluginSection::NoSettings)
             }
             Some(None) => {
                 panel.checks.problem(format!(
                     "its config section `{}` isn't set: derive `laravel::config::Section` for it, and discover \
-                         it from the plugin crate's service provider",
+                         it from the plugin's `config`",
                     short_name::<P::Config>(),
                 ));
                 let renderer = panel.renderer;
@@ -682,13 +851,26 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
                 return panel;
             }
         };
+        panel.installed_plugins.push(InstalledPlugin {
+            id: P::ID,
+            type_id: TypeId::of::<P>(),
+            value: Arc::clone(&self.0) as Arc<dyn Any + Send + Sync>,
+            name,
+            version: P::VERSION,
+            schema: P::SCHEMA,
+            section: state,
+        });
         panel = self.0.register(panel, section);
         let renderer = panel.renderer;
         panel.checks.end_plugin(renderer.as_ref());
         panel
     }
 
-    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
+    fn discover(&self, panel: Panel<U, I>, config: &Config) -> Panel<U, I> {
+        self.register(panel, config.get::<P::Config>().map(|_| config))
+    }
+
+    fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             match config.and_then(Config::get::<P::Config>) {
                 Some(section) => self.0.boot(panel, section).await,
@@ -698,15 +880,23 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
     }
 }
 
-impl<U, I: PanelId> Panel<U, I> {
+impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
     /// The panel with its plugins registered, in the order they were added, with their sections of
     /// `config`, or their default sections without one. A plugin may add another, which registers
-    /// after it.
+    /// after it. Then what [`resources_with`](Panel::resources_with) adds goes to every resource,
+    /// the plugins' among them.
     pub(crate) fn with_plugins(&self, config: Option<&Config>) -> Self {
         let mut panel = self.clone();
         loop {
             let plugins = std::mem::take(&mut panel.plugins);
             if plugins.is_empty() {
+                let hooks = std::mem::take(&mut panel.resources_with);
+                if !hooks.is_empty() {
+                    let any = &mut *panel;
+                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks) {
+                        any.checks.problem(problem);
+                    }
+                }
                 return panel;
             }
             for plugin in plugins {
@@ -715,6 +905,74 @@ impl<U, I: PanelId> Panel<U, I> {
             }
         }
     }
+}
+
+/// The panel that installs each plugin in the application, by the plugin's ID: the first of the
+/// application's panels to add it, whose provider's `config` runs first. It keeps a plugin that two
+/// panels add from registering its migrations and listeners twice.
+#[derive(Clone, Default)]
+pub(crate) struct PluginInstalls(Vec<(&'static str, String)>);
+
+impl PluginInstalls {
+    /// Records the plugins of `panel` that no panel before it added, and sets the defaults of their
+    /// sections in `config`. Each plugin then registers with its section as its `config` set it from
+    /// the environment, so that a plugin that it adds for a setting of the deployment is found too.
+    pub(crate) fn config<U: Send + Sync + 'static, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
+        let name = panel.name();
+        let mut panel = panel.clone();
+        loop {
+            let plugins = std::mem::take(&mut panel.plugins);
+            if plugins.is_empty() {
+                return;
+            }
+            for plugin in plugins {
+                if config.get_mut::<Self>().is_none() {
+                    config.set(Self::default());
+                }
+                let installs = config.section_mut::<Self>();
+                if !installs.0.iter().any(|(id, _)| *id == plugin.id()) {
+                    installs.0.push((plugin.id(), name.clone()));
+                    plugin.config(config, env);
+                }
+                panel = plugin.discover(panel, config);
+            }
+        }
+    }
+
+    /// Registers what the plugins that `panel` installs bring to the application. A plugin that no
+    /// panel's `config` found, which another adds only under a setting of the application's config
+    /// files, fails the boot: neither its `config` nor its `services` ran.
+    pub(crate) fn services<U, I: PanelId>(panel: &mut Panel<U, I>, app: &mut Registrar) {
+        let name = panel.name();
+        let installs = app.config().get::<Self>().cloned().unwrap_or_default();
+        let mut unfound = Vec::new();
+        for plugin in &panel.registered_plugins {
+            match installs.0.iter().find(|(id, _)| *id == plugin.id()) {
+                Some((_, owner)) if *owner == name => plugin.services(app),
+                Some(_) => {}
+                None => unfound.push(plugin.id()),
+            }
+        }
+        for id in unfound {
+            panel.checks.problem(format!(
+                "the plugin `{id}` is added under a setting of the application's config files, which run after the \
+                 plugins' `config`, so neither its `config` nor its `services` ran: add it under a setting that the \
+                 environment sets, or always"
+            ));
+        }
+    }
+}
+
+/// The `<link>`s of `stylesheets`, each URL once, in the order they first come: two plugins that
+/// ship one stylesheet, such as a shared kit's, link it once.
+pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
+    let mut seen = HashSet::new();
+    stylesheets
+        .iter()
+        .map(Stylesheet::href)
+        .filter(|href| seen.insert(href.clone()))
+        .map(|href| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&href)))
+        .collect()
 }
 
 /// Halogen's bare specifiers, which every renderer's bundle provides, and the bundle's entry that
@@ -821,7 +1079,9 @@ mod tests {
 
         const COMPONENT: &'static str = "Reports";
         const SLUG: &'static str = "reports";
-        const TITLE: &'static str = "Reports";
+        fn title() -> crate::i18n::Label {
+            "Reports".into()
+        }
 
         async fn authorize(_user: &User) -> laravel::Result<Access> {
             Ok(Access::allow())
@@ -939,6 +1199,32 @@ mod tests {
                 )
                 .asset_module(
                     AssetModule::new::<Fixture>("/build/fixture.js")
+                        .components(["Notice"])
+                        .schema(schema::VERSION),
+                )
+        }
+    }
+
+    /// A plugin that ships its notice for the fixture renderer, in the module that `M` lists, and as
+    /// a custom element for the other renderers.
+    #[derive(Default)]
+    struct Fallback<M = Full>(PhantomData<M>);
+
+    impl<M: Manifest> Plugin<User> for Fallback<M> {
+        const ID: &'static str = "fallback";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+                .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
+                .asset_module(
+                    AssetModule::new::<M::Target>("/build/fallback.js")
+                        .components(M::COMPONENTS.iter().copied())
+                        .schema(schema::VERSION),
+                )
+                .asset_module(
+                    AssetModule::new::<CustomElements>("/build/fallback-elements.js")
                         .components(["Notice"])
                         .schema(schema::VERSION),
                 )
@@ -1201,6 +1487,70 @@ mod tests {
     }
 
     #[test]
+    fn a_plugins_custom_elements_stand_in_only_on_a_renderer_that_it_has_no_module_of() {
+        let loaded = |panel: Panel<User>| -> Vec<String> {
+            let panel = panel.plugin::<Fallback>().with_plugins(None);
+            assert!(
+                panel.check().is_ok(),
+                "{:?}",
+                panel.check().err().map(|error| error.to_string())
+            );
+            panel.loaded_modules().map(AssetModule::name).collect()
+        };
+        assert_eq!(
+            loaded(Panel::new(any_user::<User>).renderer::<Fixture>()),
+            ["/build/fallback.js"]
+        );
+        assert_eq!(
+            loaded(Panel::new(any_user::<User>).renderer::<Other>()),
+            ["/build/fallback-elements.js"]
+        );
+        assert_plugin_conforms::<User, Fallback, Fixture>();
+        assert_plugin_conforms::<User, Fallback, Other>();
+    }
+
+    #[test]
+    fn a_component_that_a_plugins_module_for_the_renderer_leaves_to_its_elements_fails_the_boot() {
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Fallback<WithoutNotice>>());
+        assert!(
+            report.contains(
+                "the `fallback` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which its asset \
+                 modules for the renderer `fixture` don't list: list it there, as in \
+                 `AssetModule::new::<Fixture>(url).components([\"Notice\"])`"
+            ),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn two_loaded_modules_that_list_one_name_fail_the_boot() {
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .asset_module(AssetModule::new::<Fixture>("/build/fixture.js").components(["Rating"]))
+                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").components(["Rating"])),
+        );
+        assert!(
+            report.contains(
+                "the asset module `/build/fixture.js` and the asset module `/build/elements.js` both list `Rating`"
+            ),
+            "{report}"
+        );
+
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").pages(["Reports"]))
+                .plugin::<Reports>(),
+        );
+        assert!(
+            report.contains(
+                "the asset module `/build/elements.js` and the `reports` plugin's asset module `/build/reports.js` \
+                 both list `Reports`"
+            ),
+            "{report}"
+        );
+    }
+
+    #[test]
     fn a_hosts_module_of_another_renderer_fails_the_boot() {
         let report =
             boot_report(Panel::new(any_user::<User>).asset_module(AssetModule::new::<Other>("/build/other.js")));
@@ -1259,6 +1609,16 @@ mod tests {
             })
             .collect();
         assert_eq!(urls, ["/build/elements.css", "https://fonts.example.com/map.css"]);
+    }
+
+    #[test]
+    fn the_page_links_a_stylesheet_that_two_modules_ship_once() {
+        let kit = || Stylesheet::new("https://cdn.example.com/kit.css".into());
+        let links = stylesheet_links(&[kit(), Stylesheet::new("https://cdn.example.com/map.css".into()), kit()]);
+        assert_eq!(
+            links,
+            r#"<link rel="stylesheet" href="https://cdn.example.com/kit.css"><link rel="stylesheet" href="https://cdn.example.com/map.css">"#
+        );
     }
 
     #[test]
@@ -1326,6 +1686,71 @@ mod tests {
         // A plugin without settings needs no section.
         let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Reports>();
         assert!(panel.with_plugins(Some(&Config::default())).check().is_ok());
+    }
+
+    /// The deployment's settings of [`Suite`], which its `config` reads from the environment.
+    #[derive(Default)]
+    struct SuiteConfig {
+        audit: bool,
+    }
+
+    /// The plugins whose `config` ran, by ID.
+    #[derive(Clone, Default)]
+    struct ConfigRan(Vec<&'static str>);
+
+    /// A plugin that adds [`Audit`] when the deployment turns its audit on.
+    #[derive(Default)]
+    struct Suite;
+
+    impl Plugin<User> for Suite {
+        const ID: &'static str = "suite";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = SuiteConfig;
+
+        fn config(&self, config: &mut Config, _env: &Env) {
+            config.set(SuiteConfig { audit: true });
+        }
+
+        fn register(&self, panel: Panel<User>, config: &SuiteConfig) -> Panel<User> {
+            match config.audit {
+                true => panel.plugin::<Audit>(),
+                false => panel,
+            }
+        }
+    }
+
+    /// A plugin without settings that only [`Suite`] adds.
+    #[derive(Default)]
+    struct Audit;
+
+    impl Plugin<User> for Audit {
+        const ID: &'static str = "audit";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn config(&self, config: &mut Config, _env: &Env) {
+            if config.get::<ConfigRan>().is_none() {
+                config.set(ConfigRan::default());
+            }
+            config.section_mut::<ConfigRan>().0.push(Self::ID);
+        }
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+        }
+    }
+
+    #[test]
+    fn a_plugin_that_another_adds_for_a_setting_of_the_deployment_installs() {
+        let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Suite>();
+        let mut config = Config::default();
+        PluginInstalls::config(&panel, &mut config, &Env::from_process());
+        assert_eq!(config.section::<ConfigRan>().0, ["audit"]);
+        let installed: Vec<&str> = config.section::<PluginInstalls>().0.iter().map(|(id, _)| *id).collect();
+        assert_eq!(installed, ["suite", "audit"]);
+        let panel = panel.with_plugins(Some(&config));
+        assert!(panel.has_plugin::<Audit>());
+        assert!(panel.check().is_ok());
     }
 
     fn application() -> laravel::Application {

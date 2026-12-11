@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnBase, EntryBase, FieldBase};
-use crate::{Column, Component};
+use super::{ColumnBase, ColumnSpan, EntryBase, FieldBase, Responsive, Visibility, is_false};
+use crate::{Column, Component, Filter};
 
-/// What a component that the host renders is: a field, an entry or a column. The renderer tells a
-/// host's field, which the form store holds a value of, from its entry, which shows the record's.
+/// What a component that the host renders is: a field, an entry, a column, a filter or a layout. The
+/// renderer tells a host's field, which the form store holds a value of, from its entry, which shows
+/// the record's, and from its layout, which holds other components.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Custom {
@@ -16,6 +17,10 @@ pub enum Custom {
     Entry,
     /// A table column, which shows a value of each row.
     Column,
+    /// A table filter, which writes its value into the list's query string.
+    Filter,
+    /// A layout, which holds other components in its slots.
+    Layout,
 }
 
 /// A form field that a component of the host's asset module renders, by the name it registers,
@@ -59,10 +64,65 @@ pub struct CustomColumn {
     /// The props every column has.
     #[serde(flatten)]
     pub column: ColumnBase,
+    /// The text shown on hover or focus of each cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    /// The record's attribute whose value shows below each cell's, smaller and muted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Always [`Custom::Column`].
     pub custom: Custom,
     /// The host's own props, as the column's `Props` serializes them.
     pub props: Value,
+}
+
+/// A table filter whose control a component of the host's asset module renders, as [`CustomField`]
+/// is a field. The component writes the filter's value, an object of the fields of the filter's
+/// typed input, which the list's query string carries as `filter[name][key]=value`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomFilter {
+    /// The name that the host's asset module registers the component under.
+    pub component: String,
+    /// The filter's key in `filter[name]`.
+    pub name: String,
+    /// The filter's label, which names the component's control.
+    pub label: String,
+    /// Whether the filter shows whatever the user chose.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub always_on: bool,
+    /// Always [`Custom::Filter`].
+    pub custom: Custom,
+    /// The host's own props, as the filter's `Props` serializes them.
+    pub props: Value,
+}
+
+/// A layout that a component of the host's asset module renders around its children, each of which
+/// the panel draws in a slot that the component places, as [`CustomField`] is a field.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomLayout {
+    /// The name that the host's asset module registers the component under.
+    pub component: String,
+    /// How many of its parent's grid columns the layout spans. It defaults to all of them.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
+    /// The column of its parent's grid that the layout starts at.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the layout sits in its parent's grid's order: before the others below zero, after them
+    /// above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
+    /// When the layout is hidden.
+    #[serde(flatten)]
+    pub visibility: Visibility,
+    /// Always [`Custom::Layout`].
+    pub custom: Custom,
+    /// The host's own props, as the layout's `Props` serializes them.
+    pub props: Value,
+    /// The fields, entries and layouts inside it, one slot each.
+    pub children: Vec<Component>,
 }
 
 /// `value`'s keys besides `component`, which names the renderer.
@@ -87,6 +147,22 @@ impl From<CustomEntry> for Component {
     fn from(entry: CustomEntry) -> Self {
         let (component, props) = open(entry);
         Component { component, props }
+    }
+}
+
+impl From<CustomLayout> for Component {
+    fn from(layout: CustomLayout) -> Self {
+        let (component, props) = open(layout);
+        Component { component, props }
+    }
+}
+
+impl From<CustomFilter> for Filter {
+    fn from(filter: CustomFilter) -> Self {
+        let Ok(filter) = serde_json::to_value(filter).and_then(serde_json::from_value) else {
+            unreachable!("a custom filter serializes to an object with its component, name and label");
+        };
+        filter
     }
 }
 
@@ -137,6 +213,8 @@ mod tests {
         let column = Column::from(CustomColumn {
             component: "Sparkline".into(),
             column: column("views"),
+            tooltip: Some("Views this week".into()),
+            description: None,
             custom: Custom::Column,
             props: json!({ "points": 7 }),
         });
@@ -146,5 +224,51 @@ mod tests {
         );
         assert_eq!(column.props["custom"], json!("column"));
         assert_eq!(column.props["props"], json!({ "points": 7 }));
+        assert_eq!(column.props["tooltip"], json!("Views this week"));
+        assert!(!column.props.contains_key("description"));
+    }
+
+    #[test]
+    fn a_custom_filter_is_a_filter_with_its_kind_and_props() {
+        let filter = CustomFilter {
+            component: "VenueRadius".into(),
+            name: "near".into(),
+            label: "Near a venue".into(),
+            always_on: true,
+            custom: Custom::Filter,
+            props: json!({ "zoom": 12 }),
+        };
+        let json = round_trip(filter.clone());
+        assert_eq!((&json["custom"], &json["alwaysOn"]), (&json!("filter"), &json!(true)));
+        let filter = Filter::from(filter);
+        assert_eq!(
+            (filter.component.as_str(), filter.name.as_str()),
+            ("VenueRadius", "near")
+        );
+        assert_eq!(filter.props["props"], json!({ "zoom": 12 }));
+        assert_eq!(filter.props["custom"], json!("filter"));
+    }
+
+    #[test]
+    fn a_custom_layout_holds_its_children_beside_its_props() {
+        let layout = CustomLayout {
+            component: "Postcard".into(),
+            column_span: 1.into(),
+            custom: Custom::Layout,
+            props: json!({ "tone": "warm" }),
+            children: vec![Component::from(CustomField {
+                component: "MapPicker".into(),
+                field: field("location"),
+                props: json!(null),
+                ..CustomField::default()
+            })],
+            ..CustomLayout::default()
+        };
+        let json = round_trip(layout.clone());
+        assert_eq!(json["custom"], json!("layout"));
+        assert_eq!(json["columnSpan"], json!({ "default": 1 }));
+        assert!(json.get("hiddenOn").is_none());
+        let component = Component::from(layout);
+        assert_eq!(component.props["children"][0]["component"], json!("MapPicker"));
     }
 }

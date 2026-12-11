@@ -16,7 +16,7 @@ export function EmptyState({
     className?: string;
 }) {
     return (
-        <div className={cn('empty-state', className)}>
+        <div data-halogen-empty-state="" className={cn('empty-state', className)}>
             {icon && (
                 <div data-empty-state-icon="" aria-hidden="true">
                     {icon}

@@ -1,13 +1,16 @@
 use std::marker::PhantomData;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use laravel::stream::TryStreamExt;
+use laravel::storage::Bytes;
+use laravel::stream::{BoxStream, TryStreamExt, try_stream};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::TestPanel;
 use super::panel::TableOf;
-use crate::export::{ExportFormat, ExportRequest};
+use crate::export::{Csv, ExportFormat, ExportRequest, ExportedColumn};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::{ModelColumn, ModelResource, Resource};
@@ -57,13 +60,142 @@ impl<M> Default for ImportMapping<M> {
     }
 }
 
+/// An export format for a test of a panel whose export offers a host's or a plugin's
+/// [`ExportFormat`]: its file is a JSON line for each row, of the cells by column name, sent as it is
+/// written under `application/octet-stream`, and it records the columns and the rows of each file
+/// that it wrote. A clone shares what it records, so a test keeps one:
+///
+/// ```ignore
+/// let format = FakeExportFormat::new("json-lines", "jsonl");
+/// // The resource's `fn export` offers `action.formats((Csv, format.clone()))`.
+/// app.halogen()
+///     .export_with::<SubscriberResource>(ExportChoice::new().format(format.clone()))
+///     .acting_as(&admin)
+///     .follow_redirects()
+///     .await
+///     .assert_ok();
+/// format.assert_wrote(&["email", "name"], 3);
+/// ```
+pub struct FakeExportFormat {
+    id: &'static str,
+    extension: &'static str,
+    files: Arc<Mutex<Vec<WrittenFile>>>,
+}
+
+/// A file that a [`FakeExportFormat`] wrote: its columns' names and how many rows it holds.
+#[derive(Debug, Clone)]
+struct WrittenFile {
+    columns: Vec<String>,
+    rows: usize,
+}
+
+impl Clone for FakeExportFormat {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id,
+            extension: self.extension,
+            files: Arc::clone(&self.files),
+        }
+    }
+}
+
+impl std::fmt::Debug for FakeExportFormat {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FakeExportFormat")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FakeExportFormat {
+    /// A format whose ID is `id`, which the dialog names by it, and whose files end in `extension`.
+    pub fn new(id: &'static str, extension: &'static str) -> Self {
+        Self {
+            id,
+            extension,
+            files: Arc::default(),
+        }
+    }
+
+    /// Asserts that the format wrote a file of the columns named `columns`, in their order, and of
+    /// `rows` rows.
+    ///
+    /// # Panics
+    ///
+    /// When it wrote no such file.
+    #[track_caller]
+    pub fn assert_wrote(&self, columns: &[&str], rows: usize) {
+        let files = self.files.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        assert!(
+            files.iter().any(|file| file.columns == columns && file.rows == rows),
+            "the export format `{}` wrote no file of {rows} rows of the columns {columns:?}, but wrote {files:?}",
+            self.id,
+        );
+    }
+
+    /// Asserts that the format wrote no file.
+    ///
+    /// # Panics
+    ///
+    /// When it wrote one.
+    #[track_caller]
+    pub fn assert_nothing_written(&self) {
+        let files = self.files.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        assert!(files.is_empty(), "the export format `{}` wrote {files:?}", self.id);
+    }
+}
+
+impl ExportFormat for FakeExportFormat {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn label(&self) -> Option<Label> {
+        Some(self.id.into())
+    }
+
+    fn extension(&self) -> &'static str {
+        self.extension
+    }
+
+    fn content_type(&self) -> &'static str {
+        "application/octet-stream"
+    }
+
+    fn write(
+        &self,
+        columns: Vec<ExportedColumn>,
+        mut rows: BoxStream<'static, laravel::Result<Vec<Value>>>,
+    ) -> BoxStream<'static, laravel::Result<Bytes>> {
+        let files = Arc::clone(&self.files);
+        let names: Vec<String> = columns.iter().map(|column| column.name().to_owned()).collect();
+        Box::pin(try_stream! {
+            // A queued export prepares a body that it never reads, which writes no file.
+            let index = {
+                let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
+                files.push(WrittenFile {
+                    columns: names.clone(),
+                    rows: 0,
+                });
+                files.len() - 1
+            };
+            while let Some(cells) = rows.try_next().await? {
+                let line: Map<String, Value> = names.iter().cloned().zip(cells).collect();
+                files.lock().unwrap_or_else(PoisonError::into_inner)[index].rows += 1;
+                yield Bytes::from(format!("{}\n", Value::Object(line)));
+            }
+        })
+    }
+}
+
 /// What the user picks in an export's dialog: the columns of the file, by name, its kind, and the
 /// selected records, by key, which [`TestPanel::export_with`] and [`TestPanel::export_rows_with`]
 /// send. Each that it leaves out keeps the dialog's default.
 #[derive(Debug, Clone, Default)]
 pub struct ExportChoice {
     columns: Option<Vec<String>>,
-    format: Option<ExportFormat>,
+    format: Option<String>,
     keys: Option<Vec<String>>,
 }
 
@@ -80,9 +212,9 @@ impl ExportChoice {
         self
     }
 
-    /// Picks the kind of file.
-    pub fn format(mut self, format: ExportFormat) -> Self {
-        self.format = Some(format);
+    /// Picks the kind of file, as `Xlsx` or a plugin's format.
+    pub fn format(mut self, format: impl ExportFormat) -> Self {
+        self.format = Some(format.id().to_owned());
         self
     }
 
@@ -251,7 +383,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             let request = ExportRequest {
                 query: TableQuery::parse(query_string).with_defaults(&resource.schema().declared().table, query_string),
                 columns: choice.columns,
-                format: Some(ExportFormat::Csv),
+                format: Some(Csv.id().to_owned()),
                 keys: choice.keys,
                 ..ExportRequest::default()
             };
@@ -261,8 +393,8 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .export(user, request)
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;
-            let text: Vec<String> = export.into_body().try_collect().await?;
-            csv::read(text.concat().as_bytes(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
+            let chunks: Vec<Bytes> = export.into_body().try_collect().await?;
+            csv::read(&chunks.concat(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
         })
         .await
     }

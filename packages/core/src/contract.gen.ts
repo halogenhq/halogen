@@ -4003,6 +4003,11 @@ export interface MultiFactorAuthenticationState {
      * The user's passkeys.
      */
     passkeys?: RegisteredPasskey[];
+    /**
+     * The host's and the plugins' own providers, in the panel's order, each with the actions that
+     * manage it for the user.
+     */
+    providers?: MultiFactorAuthenticationProviderState[];
 }
 /**
  * The user's email authentication.
@@ -4043,6 +4048,31 @@ export interface RegisteredPasskey {
      * What the user called it.
      */
     name: string;
+}
+/**
+ * A provider of the host's or a plugin's own, such as codes by text message, as the user has it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "MultiFactorAuthenticationProviderState".
+ */
+export interface MultiFactorAuthenticationProviderState {
+    /**
+     * The actions that the user may run on the provider, such as setting it up or turning it off,
+     * which `POST {panel}/multi-factor-authentication/{id}/actions/{action}` runs.
+     */
+    actions?: Action[];
+    /**
+     * The provider's ID among the panel's providers, which its actions' URLs name.
+     */
+    id: string;
+    /**
+     * Whether the user turned the provider on.
+     */
+    isEnabled: boolean;
+    /**
+     * The provider's name, as the choice between providers shows it.
+     */
+    label: string;
 }
 /**
  * A resource that the consent page offers to narrow the scopes to.
@@ -4312,22 +4342,29 @@ export interface GlobalSearchResultDetail {
     value: string;
 }
 /**
- * The records of one resource that a global search found, under the resource's plural model label.
+ * The results of one place that a global search looked in: the records of a resource, under its
+ * navigation label, or the results of a global search provider, under its label. A group names the
+ * one or the other.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "GlobalSearchResultGroup".
  */
 export interface GlobalSearchResultGroup {
     /**
-     * The resource's navigation label, as its sidebar item names it, as "Blog Posts".
+     * The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
+     * provider's label.
      */
     label: string;
     /**
-     * The resource's slug.
+     * The provider's ID, for the results of a global search provider of the host or a plugin.
      */
-    resource: string;
+    provider?: string;
     /**
-     * The records found, in the order the resource's query returned them.
+     * The resource's slug, for the records of a resource.
+     */
+    resource?: string;
+    /**
+     * The results, in the order the resource's query or the provider returned them.
      */
     results: GlobalSearchResult[];
 }
@@ -8085,9 +8122,17 @@ export type CustomColumn = ColumnBase & {
      */
     custom: 'column';
     /**
+     * The record's attribute whose value shows below each cell's, smaller and muted.
+     */
+    description?: string;
+    /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;
+    /**
+     * The text shown on hover or focus of each cell.
+     */
+    tooltip?: string;
 };
 /**
  * A part of a table's columns layout, which lays each record out as a card of its columns rather
@@ -8156,12 +8201,12 @@ export type ColumnManagerLayout = 'dropdown' | 'modal';
  */
 export type ColumnSpan = number | 'full';
 /**
- * A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field or entry, or a plugin's component, the open branch.
+ * A form's or an infolist's component, such as a field, an entry or a layout: a built-in, by its `component`, a host's field, entry or layout, or a plugin's component, the open branch.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Component".
  */
-export type Component = BuiltinComponent | CustomField | CustomEntry | OpenComponent;
+export type Component = BuiltinComponent | CustomField | CustomEntry | CustomLayout | OpenComponent;
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,
  * with the field's props and the host's own, typed by the field's `Props`.
@@ -8204,6 +8249,44 @@ export type CustomEntry = EntryBase & {
     props: unknown;
 };
 /**
+ * A layout that a component of the host's asset module renders around its children, each of which
+ * the panel draws in a slot that the component places, as [`CustomField`] is a field.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomLayout".
+ */
+export type CustomLayout = Visibility & {
+    /**
+     * The fields, entries and layouts inside it, one slot each.
+     */
+    children: Component[];
+    /**
+     * Where the layout sits in its parent's grid's order: before the others below zero, after them
+     * above it.
+     */
+    columnOrder?: ResponsiveOrder;
+    /**
+     * How many of its parent's grid columns the layout spans. It defaults to all of them.
+     */
+    columnSpan?: ResponsiveColumnSpan;
+    /**
+     * The column of its parent's grid that the layout starts at.
+     */
+    columnStart?: ResponsiveCount;
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Layout`].
+     */
+    custom: 'layout';
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+};
+/**
  * One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
  * component's container gives it, whatever the window's width: a section in a modal and the same
  * section on a page each lay out by their own width.
@@ -8220,13 +8303,14 @@ export type ContainerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '
  */
 export type Curve = 'linear' | 'smooth' | 'step';
 /**
- * What a component that the host renders is: a field, an entry or a column. The renderer tells a
- * host's field, which the form store holds a value of, from its entry, which shows the record's.
+ * What a component that the host renders is: a field, an entry, a column, a filter or a layout. The
+ * renderer tells a host's field, which the form store holds a value of, from its entry, which shows
+ * the record's, and from its layout, which holds other components.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Custom".
  */
-export type Custom = 'field' | 'entry' | 'column';
+export type Custom = 'field' | 'entry' | 'column' | 'filter' | 'layout';
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
  *
@@ -8281,12 +8365,13 @@ export type DropdownPlacement =
     | 'right-start'
     | 'right-end';
 /**
- * A kind of file that an export writes.
+ * The ID of a kind of file that an export writes, in kebab case: `csv`, a CSV file, and `xlsx`, an Excel
+ * workbook, which the renderer names, or a host's or a plugin's own, which `formatLabels` names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ExportFormat".
  */
-export type ExportFormat = 'csv' | 'xlsx';
+export type ExportFormat = string;
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
  * `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
@@ -10085,7 +10170,7 @@ export interface BuilderBlock {
     name: string;
 }
 /**
- * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field or entry has.
+ * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field, entry or layout has.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OpenComponent".
@@ -10623,6 +10708,40 @@ export interface ColumnGroup {
     wrapHeader?: boolean;
 }
 /**
+ * A table filter whose control a component of the host's asset module renders, as [`CustomField`]
+ * is a field. The component writes the filter's value, an object of the fields of the filter's
+ * typed input, which the list's query string carries as `filter[name][key]=value`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomFilter".
+ */
+export interface CustomFilter {
+    /**
+     * Whether the filter shows whatever the user chose.
+     */
+    alwaysOn?: boolean;
+    /**
+     * The name that the host's asset module registers the component under.
+     */
+    component: string;
+    /**
+     * Always [`Custom::Filter`].
+     */
+    custom: 'filter';
+    /**
+     * The filter's label, which names the component's control.
+     */
+    label: string;
+    /**
+     * The filter's key in `filter[name]`.
+     */
+    name: string;
+    /**
+     * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
+     */
+    props: unknown;
+}
+/**
  * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
  * query string carries as `filters[name]`.
  *
@@ -10820,7 +10939,15 @@ export interface Exporter {
      */
     columns: ExportColumn[];
     /**
-     * The kinds of file that the dialog offers, the first chosen until the user picks another.
+     * The names of the kinds of file that the renderer doesn't name, by ID, as a plugin's
+     * `json-lines` is "JSON Lines".
+     */
+    formatLabels?: {
+        [k: string]: string;
+    };
+    /**
+     * The IDs of the kinds of file that the dialog offers, the first chosen until the user picks
+     * another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
      */
     formats: ExportFormat[];
 }
@@ -11938,7 +12065,22 @@ export type RenderHook =
     | 'listRecordsTableBefore'
     | 'listRecordsTableAfter'
     | 'relationManagerBefore'
-    | 'relationManagerAfter';
+    | 'relationManagerAfter'
+    | 'tableToolbarStart'
+    | 'tableToolbarEnd'
+    | 'tableEmptyStateEnd'
+    | 'tableRecordActionsBefore'
+    | 'tableRecordActionsAfter'
+    | 'formStart'
+    | 'formEnd'
+    | 'actionModalContentBefore'
+    | 'actionModalContentAfter'
+    | 'tableWidgetStart'
+    | 'tableWidgetEnd'
+    | 'userMenuItemsBefore'
+    | 'userMenuItemsAfter'
+    | 'tenantMenuItemsBefore'
+    | 'tenantMenuItemsAfter';
 /**
  * One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
  * the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
@@ -12352,6 +12494,11 @@ export interface Panel {
      */
     locale: string;
     /**
+     * The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's
+     * order, each named in its own language. A panel with one locale offers none.
+     */
+    locales?: string[];
+    /**
      * The user attribute that the login form asks for, such as `email`.
      */
     loginField: string;
@@ -12472,7 +12619,7 @@ export interface RenderHookComponent {
     props: unknown;
     /**
      * The key of the component's props in the optional shared prop `renderHookProps`, which the
-     * page asks for once the component shows, when each visit computes them for the user.
+     * page asks for once the component shows, when each visit computes them for the user on the page.
      */
     propsKey?: string;
     /**
@@ -12655,8 +12802,9 @@ export interface SharedProps {
      */
     queuedRuns?: QueuedRun[] | null;
     /**
-     * The props of the render hooks' components that each visit computes for the user, by their
-     * `propsKey`, once a page that shows one of them asks for them.
+     * The props of the render hooks' components that each visit computes for the user on the page,
+     * with its resource and its record, by their `propsKey`, once a page that shows one of them asks
+     * for them. A component scoped to resources has props on those resources' pages alone.
      */
     renderHookProps?: {
         [k: string]: unknown;

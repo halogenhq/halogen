@@ -1,14 +1,16 @@
-//! The panel's plugins: the Redirects plugin conforms to the plugin contract, its banner's props are
-//! what the banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its
-//! asset module and its Search Console link to the shell of the staff it shows to. Misuse that names
-//! the plugin fails at boot: the plugin added twice, a slug of the panel's that the
-//! plugin takes, and widgets whose component none of the plugin's asset modules lists, whose fixtures
-//! are a plugin and a resource of this test.
+//! The panel's plugins: the Redirects plugin, the crate `halogen-redirects` of the demo's workspace,
+//! conforms to the plugin contract, with its banner's props what `redirects-notice.schema.json` in
+//! the plugin's crate describes, and it adds its banner on the edit pages of posts, its asset module
+//! and its Search Console link to the shell of the staff it shows to, and its Check a link page,
+//! under the group that the magazine gives it in code. The plugin's code reads the value that
+//! the panel added. Misuse that names the plugin fails at boot: the plugin added twice, a slug of the
+//! panel's that the plugin takes, and widgets whose component none of the plugin's asset modules
+//! lists, whose fixtures are a plugin and a resource of this test. The crate's own tests cover the
+//! rest of the plugin, its boot among them.
 
 use app::admin::dashboard::AdminDashboard;
-use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
-use app::admin::plugins::Redirects;
+use app::admin::resources::PostResource;
 use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
@@ -24,18 +26,12 @@ use crate::boot_check::boot_report;
 use crate::support::ActingAsStaff;
 use crate::support::staff;
 
+/// The plugin as the magazine adds it, over its posts.
+type Redirects = halogen_redirects::Redirects<PostResource>;
+
 #[test]
 fn the_redirects_plugin_conforms() {
     assert_plugin_conforms::<User, Redirects, React>();
-}
-
-#[test]
-fn the_redirects_notice_receives_what_its_schema_describes() {
-    assert_custom_props(
-        &panel(),
-        "RedirectsNotice",
-        include_str!("../../resources/js/halogen/redirects-notice.schema.json"),
-    );
 }
 
 #[test]
@@ -47,15 +43,14 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
     );
 }
 
-/// Files categories under `website/redirects`, the Redirects plugin's path in the Website cluster.
+/// Files categories under `redirects`, the Redirects plugin's path.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     user = User,
-    slug = "redirects",
-    cluster = WebsiteCluster
+    slug = "redirects"
 )]
 impl CategoryRedirectResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -75,8 +70,8 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
     assert_eq!(
         boot_report(&panel().resource::<CategoryRedirectResource>()),
         "the panel at `/admin` can't boot:
-- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `website/redirects`, so only \
-         the first would be reachable: give each its own"
+- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
+         first would be reachable: give each its own"
     );
 }
 
@@ -167,7 +162,8 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
         json!([{
             "hook": "pageHeaderHeadingAfter",
             "component": "RedirectsNotice",
-            "props": { "postPath": "/posts/" },
+            "props": null,
+            "propsKey": "0",
             "resources": ["posts"],
             "pages": ["Halogen/Resources/Edit"],
         }]),
@@ -230,6 +226,47 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
     assert!(
         sidebar_item(&app, Role::Viewer, "Search Console").await?.is_none(),
         "viewers keep no links"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_plugins_page_and_link_file_under_the_group_that_the_magazine_gives_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&editor).await;
+    let groups = dashboard
+        .assert_halogen()
+        .prop("panel.navigation")
+        .cloned()
+        .expect("the panel shares its navigation");
+    for label in ["Check a link", "Search Console"] {
+        let group = groups
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|group| {
+                group["items"]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(|item| item["label"] == label))
+            })
+            .unwrap_or_else(|| panic!("editors find {label}"));
+        assert_eq!(group["label"], "Administration", "{label}");
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_plugins_code_reads_the_plugin_that_the_panel_added(_app: Application) -> laravel::Result<()> {
+    halogen::plugin::<Redirects>().await?;
+    let error = halogen::plugin::<Meetups>()
+        .await
+        .err()
+        .expect("no panel adds the meetups plugin");
+    assert!(
+        error.to_string().contains("no panel has the plugin `Meetups`"),
+        "{error}"
     );
     Ok(())
 }

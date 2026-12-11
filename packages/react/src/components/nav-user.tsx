@@ -1,9 +1,10 @@
-import { colorClass, forgetUserStorage, type MenuItem, type PanelUser } from '@halogenhq/core';
+import { colorClass, forgetUserStorage, localeName, type MenuItem, type PanelUser } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,9 +26,11 @@ import { useTranslator } from '@/lib/i18n';
 
 /**
  * The user menu, where the panel's `userMenu` places it: as the user's avatar at the end of the bar above the page, or
- * at the sidebar's foot. Its groups of links and actions come first, then the theme choice, unless the panel leaves it
- * out, then the logout. An action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has
- * one.
+ * at the sidebar's foot. Its groups of links and actions come first, between the `userMenuItemsBefore` and
+ * `userMenuItemsAfter` render hooks, each a group of the menu of its own, then the theme choice, unless the panel leaves
+ * it out, then the panel's languages, each named in its own, when it offers more than one, then the logout. Choosing a
+ * language visits `{panel}/locale`, which keeps the page and a form's unsaved input, as a visit that writes does. An
+ * action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
  */
 export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
@@ -137,12 +140,14 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                             <DropdownMenuSeparator />
                         </>
                     )}
+                    <MenuHook hook="userMenuItemsBefore" />
                     {groups.map((group, index) => (
                         <Fragment key={index}>
                             <DropdownMenuGroup>{group.map(item)}</DropdownMenuGroup>
                             <DropdownMenuSeparator />
                         </Fragment>
                     ))}
+                    <MenuHook hook="userMenuItemsAfter" />
                     {!panel.withoutThemeSwitcher && (
                         <>
                             <DropdownMenuGroup>
@@ -163,6 +168,31 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                                         <AliasedIcon alias="themeSwitcherSystemButton" fallback={MonitorIcon} />
                                         {t('layout.user_menu.theme.system')}
                                     </DropdownMenuRadioItem>
+                                </DropdownMenuRadioGroup>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
+                    {panel.locales && panel.locales.length > 1 && (
+                        <>
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>{t('layout.user_menu.language')}</DropdownMenuLabel>
+                                <DropdownMenuRadioGroup
+                                    value={panel.locale}
+                                    onValueChange={(locale) =>
+                                        // The prefetch cache holds pages in the language the user leaves.
+                                        router.put(
+                                            `${panel.path}/locale`,
+                                            { locale: locale as string },
+                                            { preserveScroll: true, onSuccess: () => router.flushAll() },
+                                        )
+                                    }
+                                >
+                                    {panel.locales.map((locale) => (
+                                        <DropdownMenuRadioItem key={locale} value={locale} lang={locale}>
+                                            {localeName(locale)}
+                                        </DropdownMenuRadioItem>
+                                    ))}
                                 </DropdownMenuRadioGroup>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
@@ -202,5 +232,21 @@ function UserAvatar({ user }: { user: PanelUser }) {
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
             <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
         </Avatar>
+    );
+}
+
+/**
+ * The components of a render hook inside the menu, as a group of the menu of their own, which holds what the host
+ * renders, followed by a separator. Nothing when the hook renders none.
+ */
+function MenuHook({ hook }: { hook: 'userMenuItemsBefore' | 'userMenuItemsAfter' }) {
+    if (useRenderHook(hook).length === 0) return null;
+    return (
+        <>
+            <DropdownMenuGroup>
+                <RenderHook hook={hook} />
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+        </>
     );
 }

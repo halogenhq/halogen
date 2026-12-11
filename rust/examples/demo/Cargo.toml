@@ -22,6 +22,8 @@ sqlite = ["laravel-rust/database-sqlite"]
 csv = "1.4.0"
 halogen = { path = "../../halogen" }
 halogen-react = { path = "../../halogen-react" }
+# The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
+halogen-redirects = { path = "plugins/redirects" }
 laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
 # The seed's ULID keys, made from the moments that order their rows.

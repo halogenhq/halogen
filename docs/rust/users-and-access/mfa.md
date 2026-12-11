@@ -1,6 +1,6 @@
 ---
 title: "Configure multi-factor authentication"
-description: Offer authenticator codes, emailed codes and passkeys, with optional enrollment requirements for selected users.
+description: Offer authenticator codes, emailed codes, passkeys or a factor of your own, with optional enrollment requirements for selected users.
 type: how-to
 related:
   - users-and-access/profile
@@ -13,7 +13,7 @@ prerequisites:
 filament: multiFactorAuthentication
 ---
 
-Require a second factor after credentials for users who enrolled one, and require enrollment where the role needs it. Register a [profile](profile.md) first so users can manage their factors.
+Ask a user who enrolled a second factor for it after their password, and require enrollment where their role needs it. Register a [profile](profile.md) first: users set up and remove their factors there.
 
 ## Configure providers and required enrollment
 
@@ -53,7 +53,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`required_for` takes a policy ability; `required()` covers everyone. Without either, enrollment is optional. Shop offers factors without requiring enrollment. Boot rejects MFA without a profile and provider IDs that repeat.
+`required_for` takes a policy ability; `required()` covers everyone. Without either, enrollment is optional, as it is in Shop. Boot rejects multi-factor authentication without a profile, and two providers with one ID.
 
 ## Add storage to the user model
 
@@ -114,7 +114,7 @@ pub struct User {
 | Email | `HasEmailAuthentication` | Enabled flag |
 | Passkeys | `HasPasskeys` | JSON passkey list |
 
-Keep secrets, recovery codes and passkeys out of serialization. Missing traits or incorrect field types fail compilation. Add the corresponding database columns:
+Keep secrets, recovery codes and passkeys out of serialization with `#[serde(skip)]`. A missing derive or a field of the wrong type fails compilation. Add the matching database columns:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"}
 # use app::*;
@@ -136,9 +136,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
 ## Complete challenges and enrollment
 
-An enabled factor leads credentials to `{panel}/multi-factor-authentication/challenge`. Pending login lasts ten minutes. The shared provider budget permits five attempts per minute per user, counted before verification. A valid answer completes login; expired state, changed password or removal of all factors returns to login.
+A user with an enabled factor goes from the login form to `{panel}/multi-factor-authentication/challenge`. The pending login lasts ten minutes. All providers share one budget of five attempts a minute per user, counted before the answer is checked. A valid answer completes the login; an expired challenge, a changed password or the removal of every factor sends the user back to the login form.
 
-A user signed in elsewhere still passes the panel challenge. JSON requests needing it receive `403`. Required users without an enabled provider go to the setup page. Challenge, setup and logout stay reachable.
+A user signed in elsewhere still passes the panel's challenge, and a JSON request that needs it gets `403`. A required user without an enabled provider goes to the set-up page. The challenge, the set-up page and logout stay reachable.
 
 ## Configure authenticator codes
 
@@ -157,27 +157,51 @@ pub fn app_codes() -> AppAuthentication<User> {
 # fn main() {}
 ```
 
-App codes use six-digit SHA-1 TOTP with 30-second periods and adjacent-period tolerance. Accepted steps are stored conditionally to prevent replay across concurrent requests. Secrets use encrypted storage.
+App codes are six-digit SHA-1 TOTP codes with 30-second periods and one period of tolerance either side. The accepted step is stored conditionally, so a code can't pass twice, even in concurrent requests. Secrets use encrypted storage.
 
-`recoverable()` supplies eight recovery codes by default; `recovery_code_count` changes the count. Each code works once. `without_recovery_code_regeneration()` removes replacement controls. `brand_name` overrides the authenticator issuer label. Display recovery codes once and ask users to retain them securely.
+`recoverable()` hands out eight recovery codes by default; `recovery_code_count` changes the count. Each code works once. `without_recovery_code_regeneration()` removes the control that replaces them. `brand_name` overrides the issuer the authenticator app shows. The profile shows recovery codes once, so ask users to store them somewhere safe.
 
 ## Configure emailed codes
 
-Email codes have six digits and expire after four minutes unless `code_expiry_minutes` overrides it. Cached hashes are bound to user, panel and browser session. Success spends the code. Requesting another replaces the earlier code and permits two sends a minute per user.
+Email codes have six digits and expire after four minutes unless `code_expiry_minutes` sets another time. Their cached hashes are bound to the user, the panel and the browser session, and a code that passes is spent. Asking for another code replaces the earlier one, at most twice a minute per user.
 
-Delivery queues `EmailAuthenticationCode` to the model's mail address. A worker must run. An enabled factor still requires the user to control that address.
+Delivery queues `EmailAuthenticationCode` to the model's mail address, so a queue worker must run. An enabled factor still requires the user to control that address.
 
 ## Offer passkeys
 
-Passkeys use WebAuthn through the user's authenticator. Enrollment, names and removal live on the profile. Use the same HTTPS origin or localhost for enrollment and authentication: the relying-party host and origin come from the URL generator.
+Passkeys use WebAuthn through the user's authenticator. Users register, name and remove them on the profile. Enrollment and sign-in need the same HTTPS origin, or localhost: the relying party's host and origin come from the URL generator.
 
-Ceremony state lasts five minutes, belongs to the initiating browser and works once. Assertions must match the user's registered credentials. The default-enabled `passkeys` feature supplies this provider.
+A ceremony lasts five minutes, belongs to the browser that started it and works once. An assertion must match one of the user's registered credentials. The default-enabled `passkeys` feature supplies this provider.
 
-## Add a provider or reset factors
+## Add a provider of your own
 
-`provider` accepts a `MultiFactorAuthenticationProvider` with a distinct ID, label, enrollment lookup, input shape, user lookup, preparation, verification and disable methods. Scope prepared state using the challenge's user, panel and session. Supply your own enrollment controls.
+`MultiFactorAuthentication::provider` offers a factor that Halogen doesn't ship, such as codes by text message, from your application or a plugin crate. It takes a [`MultiFactorAuthenticationProvider`](https://docs.rs/halogen/latest/halogen/auth/trait.MultiFactorAuthenticationProvider.html), and the challenge asks for it as it asks for the built-in providers:
 
-An authorized recovery action can clear lost factors through their storage traits:
+| Method | Does |
+|---|---|
+| `id` | Names the provider among the panel's, as `sms`; the challenge's request and the actions' URLs use it. |
+| `label` | Names it in the choice between providers and on the profile. |
+| `is_enabled` | Says whether the user turned it on, from the user model. |
+| `input` | Asks for a code of a given length, or a passkey assertion. |
+| `find_user` | Reads the user again while the challenge runs, as no one is logged in yet. |
+| `prepare` | Gets the challenge ready as it opens or as the user asks for another code, such as sending the text message. |
+| `verify` | Checks the answer and spends it. |
+| `disable` | Turns the factor off and deletes what it stored. |
+| `actions` | Adds the actions that set the factor up and turn it off. |
+
+Scope anything `prepare` keeps to the `Challenge`'s user, panel and session, so a code sent to one browser never passes another's challenge.
+
+### Setting it up from the profile
+
+The profile's section and the set-up page list your provider under its label, with whether the user turned it on. Its `actions` adds the controls that manage it, each a [user menu action](../panels/user-menu.md#add-links-and-actions), to the `ProviderActions` it receives, as `actions.add::<SetUpTextMessages>().add::<TurnOffTextMessages>()`. The buttons show in that order.
+
+Each action runs for the logged-in user on no record. Its `authorize` decides whether the user sees it, so the set-up shows while the factor is off and turning it off shows while it is on. A set-up's modal asks for the code your provider sent, as a `OneTimeCodeInput`, and its `handle` saves the factor once the code is right, or returns the field's error. The buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}`: an unknown provider or action answers `404`, a denied one `403` and invalid input `422`. After a run, the action's toast shows and the page reads the provider's state again.
+
+An action that takes a built-in action's name, or whose modal can't be submitted, panics at boot.
+
+## Reset a user's factors
+
+An authorized recovery action can clear the factors of a user who lost their device, through the storage traits:
 
 ```rust,standalone_crate {title="src/admin/actions/reset_second_factors.rs"}
 # use app::*;
@@ -204,11 +228,11 @@ pub async fn reset_second_factors(member: &mut User) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Authorize this helper before calling it. During impersonation the target's MFA is marked passed because the acting user already passed their own; recent password confirmation remains tied to its user.
+Authorize the caller before running it; a provider of your own resets through its `disable`. During impersonation the target's challenge counts as passed, because the acting user already passed their own; a recent password confirmation stays tied to its user.
 
 ## Test a challenge
 
-Use mail fakes to retrieve codes and preserve pending-login cookies:
+Use the mail fake to read the code, and carry the pending login's cookies:
 
 ```rust,no_run,test_harness {title="tests/multi_factor_authentication.rs"}
 use app::admin::resources::OrderResource;
@@ -254,8 +278,7 @@ async fn an_emailed_code_logs_the_admin_in(app: Application) -> laravel::Result<
 }
 ```
 
-Also test required enrollment, incorrect and replayed answers, expiry and removed factors. Account tests provide helpers for completed challenges when the test concerns another operation.
-
+Also test required enrollment, wrong and replayed answers, expiry and removed factors. A test of a provider of your own posts its actions like any user menu action, and a plugin's tests can stand in for a provider with `FakeMultiFactorAuthenticationProvider`, which accepts one fixed code for the users it's enabled for and records each challenge it prepared and each answer that passed. [Account tests](../testing/accounts.md) cover the helpers for a passed challenge when the test concerns another operation.
 
 ## See also
 

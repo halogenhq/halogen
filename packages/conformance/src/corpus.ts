@@ -1,13 +1,14 @@
 import { LUCIDE_VERSION, VERSION } from '@halogenhq/core';
-import { fireEvent } from '@testing-library/dom';
+import { fireEvent, waitFor } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
 import { find, stage, type Query, type RoleQuery } from './harness';
+import { hookProblems, missingHooks } from './hooks';
 import { layoutProblems } from './layout';
-import type { FormScene, InfolistScene, ListScene, Mount, WidgetsScene } from './scene';
+import type { DashboardScene, FormScene, InfolistScene, ListScene, Mount, WidgetsScene } from './scene';
 
 /**
- * A case of the schema corpus (D31): a form, an infolist, a list page or a dashboard's widgets that the builders
- * produced, what to click on it, and what it must then show.
+ * A case of the schema corpus (D31): a form, an infolist, a list page, a dashboard's widgets or a dashboard's page that
+ * the builders produced, what to click on it, and what it must then show.
  */
 export type CorpusCase = {
     name: string;
@@ -17,7 +18,7 @@ export type CorpusCase = {
      * row's menu and then its item.
      */
     click?: RoleQuery | RoleQuery[];
-} & (FormScene | InfolistScene | ListScene | WidgetsScene);
+} & (FormScene | InfolistScene | ListScene | WidgetsScene | DashboardScene);
 
 type Corpus = { description: string; cases: CorpusCase[] };
 
@@ -46,9 +47,12 @@ export type CorpusOptions = {
  * Registers a Vitest test for each case of the schema corpus of every version that the package holds, so that a
  * renderer keeps rendering schema N-1. Each test mounts the case's scene, clicks what the case clicks with Testing
  * Library's `fireEvent`, and fails when the page doesn't show what the case expects, as a renamed key does, when a
- * component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation. A case
- * whose layout steps at anything but a container size, or that leaves a form's columns or a table's filters layout to
- * the renderer, fails before it renders.
+ * component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation. It fails
+ * too when the page leaves out a frozen CSS hook that the case's kind draws (a form's fields, a list's header, rows and
+ * cells, its tabs and empty state, each widget and its stats), or sets a `data-halogen-*` attribute that isn't a frozen
+ * hook, or one with a value or a state that its hook doesn't take. A case whose layout steps at anything but a
+ * container size, or that leaves a form's columns or a table's filters layout to the renderer, fails before it
+ * renders.
  */
 export function runCorpus({ mount, lucide }: CorpusOptions): void {
     const versions = [...new Set(corpora.map(({ version }) => version))];
@@ -74,6 +78,8 @@ export function runCorpus({ mount, lucide }: CorpusOptions): void {
                         fireEvent.click(trigger);
                     }
                     for (const query of testCase.expect) await find(query);
+                    await waitFor(() => expect(missingHooks(testCase, document.body)).toEqual([]), { timeout: 5000 });
+                    expect(hookProblems(document.body)).toEqual([]);
                     await page.audit();
                 },
                 20_000,

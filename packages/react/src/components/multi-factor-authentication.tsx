@@ -1,6 +1,7 @@
 import {
     formatDate,
     type AppAuthenticationSecret,
+    type MultiFactorAuthenticationProviderState,
     type AppAuthenticationState,
     type EmailAuthenticationState,
     type MultiFactorAuthenticationState,
@@ -8,9 +9,11 @@ import {
     type RegisteredPasskey,
 } from '@halogenhq/core';
 import { Form, http, router, usePage } from '@inertiajs/react';
-import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, SmartphoneIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useActionRunner } from '@/components/actions/action-runner';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
+import { Icon } from '@/components/icon';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { RecoveryCodesDialog } from '@/components/recovery-codes-dialog';
 import { SubmitButton } from '@/components/submit-button';
@@ -76,6 +79,9 @@ export function MultiFactorAuthentication({ state }: { state: MultiFactorAuthent
                     {state.app && <AppAuthentication base={base} app={state.app} />}
                     {state.email && <EmailAuthentication base={base} email={state.email} />}
                     {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} />}
+                    {state.providers?.map((provider) => (
+                        <HostedProvider key={provider.id} base={base} provider={provider} />
+                    ))}
                 </div>
             </FieldSet>
             <RecoveryCodesDialog />
@@ -87,7 +93,7 @@ export function MultiFactorAuthentication({ state }: { state: MultiFactorAuthent
 function Factor(props: {
     icon: ReactNode;
     title: string;
-    description: string;
+    description?: string;
     isEnabled?: boolean;
     details?: ReactNode;
     children: ReactNode;
@@ -107,11 +113,45 @@ function Factor(props: {
                         </Badge>
                     )}
                 </div>
-                <p className="text-sm text-muted-foreground">{props.description}</p>
+                {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
                 {props.details}
             </div>
             <div className="flex flex-wrap gap-2">{props.children}</div>
         </div>
+    );
+}
+
+/**
+ * A provider of the host's or a plugin's own, such as codes by text message: whether it is on, and the actions that
+ * the server offers the user on it, such as setting it up or turning it off, each of which may open its modal.
+ */
+function HostedProvider({ base, provider }: { base: string; provider: MultiFactorAuthenticationProviderState }) {
+    const url = `${base}/${encodeURIComponent(provider.id)}`;
+    const runner = useActionRunner(provider.id, url);
+    const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
+    return (
+        <Factor icon={<ShieldCheckIcon className="size-4" />} title={provider.label} isEnabled={provider.isEnabled}>
+            {(provider.actions ?? []).map((action) => {
+                const endpoint = `${url}/actions/${encodeURIComponent(action.name)}`;
+                return (
+                    <Button
+                        key={action.name}
+                        ref={(element) => {
+                            triggers.current[action.name] = element;
+                        }}
+                        type="button"
+                        size="sm"
+                        variant={action.color === 'danger' ? 'destructive' : 'outline'}
+                        disabled={runner.running === endpoint}
+                        onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
+                    >
+                        {action.icon && <Icon name={action.icon} />}
+                        {action.label}
+                    </Button>
+                );
+            })}
+            {runner.modal}
+        </Factor>
     );
 }
 
@@ -364,7 +404,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
             <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
-                <AlertDialogContent>
+                <AlertDialogContent data-halogen-modal="">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('auth.multi_factor.passkey.remove_heading', { name: removing?.name ?? '' })}

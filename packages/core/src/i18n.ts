@@ -34,6 +34,16 @@ export function translator({ panel, translations }: Partial<Pick<SharedProps, 'p
     };
 }
 
+/**
+ * The name of the language of the BCP 47 tag `locale` in that language, as a language switcher lists it, such as
+ * "Tiếng Việt" for `vi`, with its first letter in capitals as a menu item starts, or the tag itself where the browser
+ * names no such language.
+ */
+export function localeName(locale: string): string {
+    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+}
+
 /** Replaces each `:name` with its value, in one pass, as the server does. An unknown `:name` stays as it is. */
 function replace(message: string, replacements: Replacements) {
     return message.replace(/:(\w+)/g, (placeholder, name: string) =>

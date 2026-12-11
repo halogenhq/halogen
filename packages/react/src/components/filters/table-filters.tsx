@@ -1,4 +1,5 @@
 import {
+    type CustomFilterProps,
     type ResponsiveCount,
     type Filter,
     type FiltersFormSection,
@@ -6,7 +7,14 @@ import {
     type FilterValue,
     type Table,
 } from '@halogenhq/core';
-import { changedFilters, defersFilters, filtersFormParts, isCollapsible, shownFilters } from '@halogenhq/core/filters';
+import {
+    changedFilters,
+    defersFilters,
+    filtersFormParts,
+    isCollapsible,
+    isCustomFilter,
+    shownFilters,
+} from '@halogenhq/core/filters';
 import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -16,6 +24,7 @@ import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';
 import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
+import { HostComponent } from '@/components/host-component';
 import { AliasedIcon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -273,6 +282,18 @@ function filterControl(props: FilterProps) {
                 </Suspense>
             );
         default:
-            return null;
+            if (!isCustomFilter(props.filter)) return null;
+            return (
+                <HostComponent<CustomFilterProps>
+                    name={props.filter.component}
+                    props={{
+                        filter: props.filter,
+                        value: props.value,
+                        onChange: props.onChange,
+                        labelId: props.labelId,
+                    }}
+                    fallback={<Skeleton aria-hidden="true" className="h-(--control-h) w-full" />}
+                />
+            );
     }
 }

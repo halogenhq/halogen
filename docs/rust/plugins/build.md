@@ -1,6 +1,6 @@
 ---
 title: Build a plugin
-description: Build stock alerts for Shop with a sidebar notice, an authorized CSV download, deployment settings and a conformance test.
+description: Build stock alerts for Shop with a sidebar notice that each panel places, an authorized CSV download, deployment settings and a conformance test.
 type: how-to
 related:
   - plugins/reference
@@ -13,7 +13,7 @@ prerequisites:
 filament: Plugins
 ---
 
-Build Stock alerts as one reusable panel registration: admins see low-stock counts and can download products to reorder. Start with [extension boundaries](../extending/index.md) and Shop's product policy.
+Build Stock alerts as one plugin: admins read in the sidebar how many products run low on stock, and download their list to reorder them. Each panel decides in code where the notice shows, and the deployment decides the threshold. The plugin builds on [extension points](../extending/index.md) and Shop's product policy.
 
 ## Generate the plugin
 
@@ -21,9 +21,9 @@ Build Stock alerts as one reusable panel registration: admins see low-stock coun
 laravel make:halogen-plugin StockAlerts --element
 ```
 
-The generator writes the application plugin, config and component declaration, embedded asset directory and conformance test. It prints the panel registration. `--element` selects a custom element; `--crate` creates a separate package.
+The generator writes the plugin with its config section and its notice, the embedded directory of its asset module and a conformance test, then prints the line that adds the plugin to the panel. `--element` draws the notice as a custom element, which every renderer hosts; `--crate` writes a library crate of its own under `packages/`.
 
-The generated declaration establishes its identity and schema:
+The generated declaration gives the plugin its ID and its schema version:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
@@ -84,15 +84,18 @@ impl HookComponent for StockAlertsNotice {
 # fn main() {}
 ```
 
-`Plugin<User>` targets the default panel ID and uses a default-constructible plugin instance. `SCHEMA` describes the bundle, rather than the crate's release number.
+`Plugin<User>` serves the panels of Shop's users under the default panel ID. `SCHEMA` is the schema version that the bundle was built for, which is apart from the crate's release number.
 
 ## Add stock alerts and a download
 
-Replace the generated declaration with the store feature:
+Replace the generated declaration with the store's feature:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
-use halogen::{AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook};
+use halogen::{
+    AnyPanel, AssetModule, CustomElements, HookComponent, HookPage, Panel, Plugin,
+    RenderHook,
+};
 use laravel::auth::Authenticated;
 use laravel::config::Section;
 use laravel::db::Builder;
@@ -112,8 +115,20 @@ pub struct StockAlertsConfig {
 
 const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
 
+/// Counts the products that run low on stock, at the end of the sidebar unless the panel
+/// places it elsewhere, for those who reorder them.
 #[derive(Default)]
-pub struct StockAlerts;
+pub struct StockAlerts {
+    place: Option<RenderHook>,
+}
+
+impl StockAlerts {
+    /// Shows the notice at `hook` rather than at the end of the sidebar's navigation.
+    pub fn render_hook(mut self, hook: RenderHook) -> Self {
+        self.place = Some(hook);
+        self
+    }
+}
 
 impl Plugin<User> for StockAlerts {
     const ID: &'static str = "stock-alerts";
@@ -122,9 +137,10 @@ impl Plugin<User> for StockAlerts {
 
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
+        let place = self.place.unwrap_or(RenderHook::SidebarNavEnd);
         panel
-            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_with(move |_admin: User| async move {
+            .render_hook_with::<StockAlertsNotice>(place, |hook| {
+                hook.props_with(move |_admin: User, _page: HookPage| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
@@ -151,7 +167,7 @@ impl Plugin<User> for StockAlerts {
     /// Refuses to start with a threshold that no product could run below.
     async fn boot(
         &self,
-        _panel: &Panel<User>,
+        _panel: &AnyPanel<User>,
         config: &StockAlertsConfig,
     ) -> laravel::Result<()> {
         match config.threshold > 0 {
@@ -226,13 +242,38 @@ fn field(text: &str) -> String {
 # fn main() {}
 ```
 
-The hook loads the count and download URL for users permitted to create products. The authenticated route separately enforces that ability before returning CSV. Hidden content alone cannot protect the endpoint.
+The hook computes the count and the download's URL on each visit, for the users who may create products. Its closure also receives the [`HookPage`](../extending/render-hooks.md#read-the-pages-record) that names the page's resource and record; the notice counts the whole catalog on every page, so it leaves the page aside. The route checks the same ability again before it answers with the CSV, since a hidden notice protects no endpoint. The query reads Shop's whole catalog under its catalog policy; a plugin for a catalog with tenants scopes it to the tenant.
 
-`register` adds the feature; `boot` rejects an invalid threshold after panel checks. The query deliberately reads Shop's catalog under its catalog policy. In a different application, use resource scope and tenant restrictions for restricted catalogs.
+## Let each panel place the notice
 
-## Describe the component props
+The plugin's fields hold what the application decides in code, and its setters build them, as Filament's fluent plugin objects do. `render_hook` takes the notice's place, and `register` reads it from `self`. A panel that wants the notice before its resources adds the plugin with its value:
 
-Commit a JSON Schema for the custom props:
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::{Panel, RenderHook};
+use halogen_react::React;
+
+use crate::admin::plugins::StockAlerts;
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .plugin_with(StockAlerts::default().render_hook(RenderHook::SidebarNavStart))
+}
+# fn main() {}
+```
+
+`.plugin::<StockAlerts>()` adds the default value, which shows the notice at the end of the sidebar's navigation. A field holds no secret and nothing that the deployment decides: those belong in the config section. A plugin's page, handler, hook or job reads the value of the request's panel with `halogen::plugin::<StockAlerts>().await?`, as [the reference](reference.md#reading-the-plugin) shows.
+
+## Refuse what the plugin can't run with
+
+`register` adds the feature to the panel, and `boot` runs once the panel's boot check has passed, on the panel as its plugins made it. Stock alerts refuses a threshold below one unit, which no product could run below. A boot that depends on the panel reads it through `AnyPanel`'s getters, such as its path, its renderer, its tenancy or another plugin with `has_plugin`; the [reference](reference.md#boot) lists them. An error stops the application's startup with its message.
+
+## Describe the notice's props
+
+Commit a JSON Schema of the notice's props:
 
 ```json {title="resources/js/halogen/stock-alerts-notice.schema.json"}
 {
@@ -260,27 +301,29 @@ Commit a JSON Schema for the custom props:
 }
 ```
 
-Generate the browser declaration from that schema:
+Generate the browser's type from it:
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
 ```
 
-Keep the Rust serialization and schema aligned. Use `assert_custom_props` for representative values, including the count, threshold and URL.
+The Rust struct and the schema describe the same JSON. With the `contract-checks` feature, the conformance check validates the props that the panel sets once with `props`, on each component of the plugin's asset modules, against the component's `resources/js/halogen/<name>.schema.json`. It reads the schemas in the plugin crate that the plugin's `MANIFEST_DIR` names, or else in the crate whose tests run, and leaves a component without a schema unchecked. The notice computes its props with `props_with` on each visit, so no boot sees them: a feature test reads them from the page's partial reload of `renderHookProps`, at the `propsKey` that the notice's registration carries.
 
-## Provide the browser implementation
+## Draw the notice in the browser
 
-The shared [custom-element guide](../../shared/custom-elements.md) owns the properties, events and rendering. The module registers `StockAlertsNotice`; the Rust manifest lists the same name. Ship the module, implementation and `stock-alerts.css` within the embedded `dist` directory.
+The shared [custom-element guide](../../shared/custom-elements.md) covers the element's properties, events and rendering. The module registers `StockAlertsNotice`, the name that the plugin's manifest lists. Ship the module, the element and `stock-alerts.css` in the embedded `dist` directory.
 
-Use [custom components](../../shared/custom-components.md) instead when building renderer-specific controls. Browser source belongs to that shared contract rather than a separate Rust-only interface.
+Style the element with the panel's own utilities: a stylesheet that imports `@halogenhq/core/plugin.css` and compiles with the Tailwind CLI gives it `bg-inset`, `text-muted-foreground` or `p-section`, which read the panel's tokens, below the panel's and the theme's utilities. [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows the files and the command.
 
-## Register and configure the plugin
+Draw a renderer's own controls with [custom components](../../shared/custom-components.md) instead, and build them as the last section describes.
 
-Add `.plugin::<StockAlerts>()` on the consuming panel. The local config section reads `STOCK_ALERTS_THRESHOLD`, defaulting to ten units. [Install and configure a plugin](install.md) covers package providers, panel identity and deployment checks.
+## Add it to the panel
 
-## Test the feature
+Add `.plugin::<StockAlerts>()`, or `plugin_with` with a value, to the panel. Shop's section reads `STOCK_ALERTS_THRESHOLD`, 10 units by default, and the application discovers it as it discovers its own sections. A plugin in a crate of its own discovers its section, and adds its migrations and listeners, from the plugin itself, as the [reference](reference.md#installation) shows, so an application installs it with `cargo add` and one line on the panel. [Install and configure a plugin](install.md) covers the application's side.
 
-The conformance helper and focused endpoint test cover different guarantees:
+## Test the plugin
+
+The conformance check and an endpoint test cover different guarantees:
 
 ```rust,no_run,test_harness {title="tests/stock_alerts_plugin.rs"}
 use app::admin::plugins::StockAlerts;
@@ -315,17 +358,17 @@ async fn admins_download_the_products_that_run_low(
 }
 ```
 
-Conformance checks the default registration and schema round trips. The endpoint test verifies staff refusal and the admin's CSV contents. Application startup also exercises async `boot`; the structural helper doesn't run it.
+Conformance boots the plugin's default value on a panel of its own, round-trips its schemas and, with `contract-checks`, validates the props it sets once against their schemas. The endpoint test checks that staff are refused and that an admin gets the CSV. The application's startup runs the async `boot`, which the conformance check doesn't.
 
 ## Build React components into the plugin
 
-When targeting React, use the standard Vite library build and write output to the embedded `dist` directory. Keep core, registry, Inertia and declared renderer runtime specifiers external according to the shared [asset-module contract](../../shared/asset-module-contract.md). Import the renderer's public primitives rather than bundling a separate runtime.
+A plugin that targets React builds its components with Vite's library mode into the embedded `dist` directory. Keep core, its registry, Inertia and the renderer's runtime specifiers external, as the shared [asset-module contract](../../shared/asset-module-contract.md) lists them, and import the renderer's public primitives rather than bundling a runtime of the plugin's own.
 
-Declare each compatible module's target and schema. A plugin can supply several renderer targets; the panel loads its match and custom elements.
+Declare each module's target and schema version. A plugin carries a module for each renderer it supports and custom elements for the others: a panel loads the plugin's modules for its renderer, and its custom-element modules only when the plugin has no module for that renderer. The notice can then ship as a React component and as a custom element under one name, as [Targets](../extending/asset-modules.md#targets) shows. Two modules that a page loads and that list one name fail the boot.
 
 ## See also
 
 - How-to: [Package and publish a plugin](publish.md)
 - Reference: [Plugin registration and lifecycle](reference.md)
-- Reference: [Asset modules](../extending/asset-modules.md)
-- Explanation: [Plugins](index.md)
+- Reference: [Register and serve asset modules](../extending/asset-modules.md)
+- Testing: [Test server extensions](../testing/extensions.md)

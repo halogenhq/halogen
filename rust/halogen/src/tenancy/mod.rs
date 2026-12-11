@@ -477,7 +477,7 @@ impl<'de, T: DeserializeOwned> Visitor<'de> for SegmentsVisitor<T> {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct TenantPage {
     pub(crate) page: TypeId,
-    pub(crate) label: &'static str,
+    pub(crate) label: fn() -> crate::i18n::Label,
     pub(crate) icon: Option<Icon>,
 }
 
@@ -485,7 +485,7 @@ impl TenantPage {
     pub(crate) fn of<P: Page>() -> Self {
         Self {
             page: TypeId::of::<P>(),
-            label: P::NAVIGATION_LABEL,
+            label: P::navigation_label,
             icon: P::NAVIGATION_ICON,
         }
     }

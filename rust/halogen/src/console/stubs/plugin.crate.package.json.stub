@@ -1,0 +1,8 @@
+{
+    "name": "{{ crate_name }}",
+    "private": true,
+    "type": "module",
+    "scripts": {
+{{ scripts }}
+    }
+}

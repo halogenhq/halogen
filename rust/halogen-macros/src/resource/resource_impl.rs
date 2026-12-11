@@ -80,6 +80,7 @@ const CAPABILITIES: [Capability; 13] = [
             "entry_relations",
             "route_key_of",
             "record_title",
+            "record_key",
             "transaction",
             "parent_model",
             "cluster",
@@ -154,9 +155,12 @@ const CAPABILITIES: [Capability; 13] = [
             "can_share_views",
             "owner",
             "locked_owner",
+            "record",
+            "locked_record",
             "scope",
             "access",
             "revoke_ai_access",
+            "abilities",
         ],
     ),
     Capability::of(
@@ -188,7 +192,13 @@ const CAPABILITIES: [Capability; 13] = [
     Capability::of(
         "exports",
         "ResourceExports",
-        &["export", "queue_export", "export_file_disk", "has_queued_export"],
+        &[
+            "export",
+            "queue_export",
+            "export_file_disk",
+            "export_content_type",
+            "has_queued_export",
+        ],
     )
     .optional(),
     Capability::of(
@@ -348,8 +358,8 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
     quote! {
         #simple_and_cluster
 
-        fn navigation_label(&self) -> &str {
-            &self.labels.navigation_label
+        fn navigation_label(&self) -> ::std::string::String {
+            self.labels.navigation_label.text()
         }
 
         fn navigation_icon(&self) -> ::core::option::Option<::halogen::Icon> {
@@ -845,6 +855,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
         run_action,
         relation_managers,
         owner,
+        record,
+        locked_record,
         scope,
         access,
         ..
@@ -926,6 +938,28 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 #owner
+            })
+        }
+
+        fn record<'a>(
+            &'a self,
+            user: &'a #user,
+            key: &'a str,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                #record
+            })
+        }
+
+        fn locked_record<'a>(
+            &'a self,
+            user: &'a #user,
+            key: &'a str,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                #locked_record
             })
         }
 

@@ -17,38 +17,44 @@ export function GlobalSearchResults({
     groups: GlobalSearchResultGroup[];
     visit: (url: string, newTab?: boolean) => void;
 }) {
-    return groups.map((group) => (
-        <CommandGroup key={group.resource} heading={group.label}>
-            {group.results.map((result) => {
-                const value = `${RECORD_VALUE}${group.resource}:${result.url}`;
-                const details = (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ');
-                return [
-                    <CommandItem key={value} value={value} label={result.title} onSelect={() => visit(result.url)}>
-                        <FileSearchIcon />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate">{result.title}</span>
-                            {details && <span className="truncate text-xs text-muted-foreground">{details}</span>}
-                        </span>
-                    </CommandItem>,
-                    ...(result.actions ?? []).map((action) => (
-                        <CommandItem
-                            key={`${value}:${action.name}`}
-                            value={`${value}:${action.name}`}
-                            label={`${action.label}: ${result.title}`}
-                            aria-label={`${action.label}: ${result.title}`}
-                            onSelect={() => visit(action.url, action.shouldOpenUrlInNewTab)}
-                            className="ps-8"
-                        >
-                            {action.shouldOpenUrlInNewTab ? (
-                                <ExternalLinkIcon />
-                            ) : (
-                                <CornerDownRightIcon className="rtl:rotate-180" />
-                            )}
-                            <span className="min-w-0 flex-1 truncate">{action.label}</span>
-                        </CommandItem>
-                    )),
-                ];
-            })}
-        </CommandGroup>
-    ));
+    return groups.map((group) => {
+        // A resource's group, or a global search provider's, which a resource's slug never matches.
+        const source = group.resource ?? `provider:${group.provider}`;
+        return (
+            <CommandGroup key={source} heading={group.label}>
+                {group.results.map((result) => {
+                    const value = `${RECORD_VALUE}${source}:${result.url}`;
+                    const details = (result.details ?? [])
+                        .map((detail) => `${detail.label}: ${detail.value}`)
+                        .join(' · ');
+                    return [
+                        <CommandItem key={value} value={value} label={result.title} onSelect={() => visit(result.url)}>
+                            <FileSearchIcon />
+                            <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="truncate">{result.title}</span>
+                                {details && <span className="truncate text-xs text-muted-foreground">{details}</span>}
+                            </span>
+                        </CommandItem>,
+                        ...(result.actions ?? []).map((action) => (
+                            <CommandItem
+                                key={`${value}:${action.name}`}
+                                value={`${value}:${action.name}`}
+                                label={`${action.label}: ${result.title}`}
+                                aria-label={`${action.label}: ${result.title}`}
+                                onSelect={() => visit(action.url, action.shouldOpenUrlInNewTab)}
+                                className="ps-8"
+                            >
+                                {action.shouldOpenUrlInNewTab ? (
+                                    <ExternalLinkIcon />
+                                ) : (
+                                    <CornerDownRightIcon className="rtl:rotate-180" />
+                                )}
+                                <span className="min-w-0 flex-1 truncate">{action.label}</span>
+                            </CommandItem>
+                        )),
+                    ];
+                })}
+            </CommandGroup>
+        );
+    });
 }

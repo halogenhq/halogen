@@ -1,0 +1,150 @@
+{
+    "description": "A dashboard's page: its title, its columns, its filters above its widgets or behind its header's button, whether the browser keeps them, and its widgets with their data.",
+    "cases": [
+        {
+            "name": "A home dashboard of three columns, whose section filter sits above its widgets",
+            "dashboard": {
+                "v": 1,
+                "title": "Newsroom",
+                "url": "/admin",
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3
+                },
+                "filters": {
+                    "columns": {
+                        "default": 1,
+                        "md": 2
+                    },
+                    "components": [
+                        {
+                            "component": "Select",
+                            "name": "section",
+                            "label": "Section",
+                            "required": false,
+                            "nullable": true,
+                            "options": [
+                                {
+                                    "value": "news",
+                                    "label": "News"
+                                },
+                                {
+                                    "value": "tutorials",
+                                    "label": "Tutorials"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "widgets": [
+                    {
+                        "name": "posts-overview",
+                        "component": "StatsOverviewWidget",
+                        "heading": "Posts"
+                    }
+                ]
+            },
+            "data": {
+                "posts-overview": {
+                    "stats": [
+                        {
+                            "label": "Published",
+                            "value": 112
+                        }
+                    ]
+                }
+            },
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Newsroom"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Section"
+                },
+                {
+                    "text": "Published"
+                },
+                {
+                    "text": "112"
+                }
+            ]
+        },
+        {
+            "name": "A dashboard at a slug of its own, whose filters open from its header and which keeps them",
+            "dashboard": {
+                "v": 1,
+                "title": "Desk",
+                "url": "/admin/desk",
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "filters": {
+                    "columns": {
+                        "default": 1,
+                        "md": 2
+                    },
+                    "components": [
+                        {
+                            "component": "Select",
+                            "name": "section",
+                            "label": "Section",
+                            "required": false,
+                            "nullable": true,
+                            "options": [
+                                {
+                                    "value": "news",
+                                    "label": "News"
+                                },
+                                {
+                                    "value": "tutorials",
+                                    "label": "Tutorials"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "persistFilters": true,
+                "filtersInModal": true,
+                "widgets": [
+                    {
+                        "name": "pending-comments",
+                        "component": "StatsOverviewWidget",
+                        "heading": "Comments"
+                    }
+                ]
+            },
+            "data": {
+                "pending-comments": {
+                    "stats": [
+                        {
+                            "label": "Pending",
+                            "value": 4
+                        }
+                    ]
+                }
+            },
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Desk"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.label"
+                    }
+                },
+                {
+                    "text": "Pending"
+                },
+                {
+                    "text": "4"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,3 @@
+/* A fixture theme of Halogen's tests, whose tokens are in the stylesheet that it imports. */
+
+@import url('tokens.css');

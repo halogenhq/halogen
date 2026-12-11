@@ -5,7 +5,7 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
-use super::make_component::{ELEMENTS, EXTENSIONS, Module, app_tag};
+use super::make_component::{ELEMENTS, EXTENSIONS, Listed, Module, Registration, app_tag};
 use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
 use crate::renderer::PanelRenderer;
@@ -296,15 +296,15 @@ pub(crate) fn make(
         notes.push(Note::Done(format!("Created {component}.")));
         project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
         notes.push(Note::Done(format!("Created {schema}.")));
-        module.register(
-            &project,
-            &admin,
-            "registerHalogenPage",
-            base_name,
-            &tag,
-            &component,
-            &mut notes,
-        )?;
+        let registration = Registration {
+            name: base_name,
+            tag: &tag,
+            file: &component,
+            listed: Listed::Page,
+            rust_type: format!("pages::{page}"),
+            trait_path: "halogen::custom::CustomPage",
+        };
+        module.register(&project, &admin, &registration, &mut notes)?;
         notes.push(Note::Warn(match module {
             Module::Extensions(_) => format!(
                 "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
@@ -326,6 +326,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
+    use super::super::make_component::without_layout;
     use super::*;
     use crate::renderer::fixture::Fixture;
 
@@ -381,7 +382,7 @@ mod tests {
         assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
         assert!(page.contains(r#"const COMPONENT: &'static str = "SalesReports";"#));
         assert!(page.contains(r#"const SLUG: &'static str = "sales-reports";"#));
-        assert!(page.contains(r#"const TITLE: &'static str = "Sales Reports";"#));
+        assert!(page.contains(r#""Sales Reports".into()"#), "{page}");
         assert!(
             project
                 .read("resources/js/halogen/sales-reports.schema.json")
@@ -393,14 +394,16 @@ mod tests {
         );
         let admin = project.read("src/admin/mod.rs");
         assert!(admin.contains("pub mod pages;"), "{admin}");
-        // The page, and the module that registers its component.
+        // The page, and the module that registers its component, whose manifest lists it.
         assert!(
-            admin.contains(
-                "        .resource::<resources::UserResource>()\n        .custom_page::<pages::SalesReportsPage>()\n        \
-                 .asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\n"
+            without_layout(&admin).contains(
+                ".resource::<resources::UserResource>().custom_page::<pages::SalesReportsPage>().asset_module(\
+                 halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\").pages([\
+                 pages::SalesReportsPage::COMPONENT]))}"
             ),
             "{admin}"
         );
+        assert!(admin.contains("use halogen::custom::CustomPage;"), "{admin}");
         // The renderer's template, in its extension.
         let component = project.read("resources/js/halogen/pages/sales-reports.js");
         assert!(component.contains("The `SalesReports` page."), "{component}");
@@ -425,8 +428,53 @@ mod tests {
             true,
         )
         .unwrap();
-        assert_eq!(project.read("src/admin/mod.rs").matches("SalesReportsPage").count(), 1);
+        let again = project.read("src/admin/mod.rs");
+        assert_eq!(
+            again.matches("custom_page::<pages::SalesReportsPage>").count(),
+            1,
+            "{again}"
+        );
+        assert_eq!(again.matches("SalesReportsPage::COMPONENT").count(), 1, "{again}");
         assert_eq!(project.read(EXTENSIONS).matches("'SalesReports'").count(), 1);
+    }
+
+    #[test]
+    fn a_custom_page_joins_the_manifest_of_a_module_that_lists_only_components() {
+        let project = Scratch::new("manifest");
+        project.write(
+            "src/admin/mod.rs",
+            "pub mod components;\npub mod pages;\n\nuse halogen::custom::CustomField;\nuse halogen::{AssetModule, Panel};\n\n\
+             pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
+             .asset_module(AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").components([\
+             components::Rating::COMPONENT]))\n}\n",
+        );
+        project.write(
+            ELEMENTS,
+            "registerHalogenElement('Rating', 'app-rating', () => import('./rating.js'));\n",
+        );
+
+        let notes = make(
+            &project.0,
+            &Module::Elements,
+            "Calendar",
+            Kind::Custom,
+            None,
+            None,
+            false,
+        )
+        .unwrap();
+
+        let admin = project.read("src/admin/mod.rs");
+        assert_eq!(admin.matches(".asset_module(").count(), 1, "{admin}");
+        assert!(
+            without_layout(&admin)
+                .contains(".components([components::Rating::COMPONENT]).pages([pages::CalendarPage::COMPONENT]))"),
+            "{admin}"
+        );
+        assert!(admin.contains("CustomPage"), "{admin}");
+        assert!(notes.contains(&Note::Done(
+            "Listed Calendar in the manifest of the module that the panel in src/admin/mod.rs loads.".into()
+        )));
     }
 
     #[test]
@@ -485,9 +533,9 @@ mod tests {
         assert!(!project.0.join(EXTENSIONS).exists());
         let admin = project.read("src/admin/mod.rs");
         assert!(
-            admin.contains(
-                "        .custom_page::<pages::SalesReportsPage>()\n        \
-                 .asset_module(halogen::AssetModule::new::<halogen::CustomElements>(\n"
+            without_layout(&admin).contains(
+                ".custom_page::<pages::SalesReportsPage>().asset_module(halogen::AssetModule::new::<\
+                 halogen::CustomElements>(\"/halogen/elements.js\").pages([pages::SalesReportsPage::COMPONENT]))"
             ),
             "{admin}"
         );
@@ -604,11 +652,10 @@ mod tests {
             false,
         )
         .unwrap();
-        assert!(
-            project
-                .read("src/write/mod.rs")
-                .contains(".asset_module(halogen::AssetModule::new::<halogen::CustomElements>(")
-        );
+        assert!(without_layout(&project.read("src/write/mod.rs")).contains(
+            ".asset_module(halogen::AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").pages([\
+                 pages::SchedulePage::COMPONENT]))"
+        ));
         assert!(!project.read("src/admin/mod.rs").contains("asset_module"));
     }
 

@@ -89,7 +89,7 @@ import { DataTablePagination } from '@/components/data-table-pagination';
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import { AliasedIcon } from '@/components/icon';
-import { RenderHook } from '@/components/render-hook';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -602,6 +602,9 @@ function ListTable({
         [resource.table.recordActions],
     );
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
+    // The render hooks of each row's actions, which share the actions' cell.
+    const hasRowHooks =
+        useRenderHook('tableRecordActionsBefore').length + useRenderHook('tableRecordActionsAfter').length > 0;
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
@@ -676,21 +679,31 @@ function ListTable({
                 </Suspense>
             );
         },
-        actions: (record) => (
-            <RowActions
-                items={rowItems}
-                states={recordActions[key(record)] ?? NO_STATES}
-                resource={resource}
-                record={record}
-                recordUrl={embedded?.recordUrl(record) ?? recordUrl(base, resource, record)}
-                runner={runnerFor(record)}
-                view="link"
-                slots={slots}
-                reserved={reserved}
-                selected={selected}
-                tableProp={embedded?.prop}
-            />
-        ),
+        actions: (record) => {
+            const actions = (
+                <RowActions
+                    items={rowItems}
+                    states={recordActions[key(record)] ?? NO_STATES}
+                    resource={resource}
+                    record={record}
+                    recordUrl={embedded?.recordUrl(record) ?? recordUrl(base, resource, record)}
+                    runner={runnerFor(record)}
+                    view="link"
+                    slots={slots}
+                    reserved={reserved}
+                    selected={selected}
+                    tableProp={embedded?.prop}
+                />
+            );
+            if (!hasRowHooks) return actions;
+            return (
+                <div className="flex items-center justify-end gap-3">
+                    <RenderHook hook="tableRecordActionsBefore" recordKey={key(record)} />
+                    {actions}
+                    <RenderHook hook="tableRecordActionsAfter" recordKey={key(record)} />
+                </div>
+            );
+        },
         expands,
         expansion: (record, rowKey) =>
             expanded[rowKey] &&
@@ -846,6 +859,7 @@ function ListTable({
              * height, one control high, so that nothing under it moves.
              */}
             <div className="flex min-h-(--control-h) min-w-0 items-center gap-2">
+                {!selecting && <RenderHook hook="tableToolbarStart" />}
                 {!selecting && resource.table.searchable && (
                     <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
                         <AliasedIcon
@@ -917,6 +931,7 @@ function ListTable({
                     )}
                     {hasView && view('wide', hasFilters ? 'hidden @md/list:flex' : undefined)}
                     {hasView && hasFilters && view('narrow', '@md/list:hidden')}
+                    <RenderHook hook="tableToolbarEnd" />
                 </div>
             </div>
 
@@ -1084,7 +1099,12 @@ function ListTable({
                     <Suspense
                         fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
                     >
-                        <DataTableTabs tabs={tabs} counts={tabCounts ?? undefined} label={resource.navigationLabel} />
+                        <DataTableTabs
+                            tabs={tabs}
+                            active={tab}
+                            counts={tabCounts ?? undefined}
+                            label={resource.navigationLabel}
+                        />
                     </Suspense>
                     {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                     <TabsContent value={tab} className="flex flex-col">

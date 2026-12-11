@@ -109,7 +109,11 @@ function WidgetCard({ widget }: { widget: Widget }) {
     );
     if (!framed) {
         return (
-            <section aria-label={widget.heading ?? undefined} className="flex flex-col gap-3">
+            <section
+                aria-label={widget.heading ?? undefined}
+                data-halogen-widget={widget.name}
+                className="flex flex-col gap-3"
+            >
                 {widget.heading && widget.component !== 'TableWidget' && (
                     <div>
                         <h2 className="section-title">{widget.heading}</h2>
@@ -121,8 +125,8 @@ function WidgetCard({ widget }: { widget: Widget }) {
         );
     }
     return (
-        <section aria-label={widget.heading ?? undefined} className="h-full">
-            <Card className="h-full">
+        <section aria-label={widget.heading ?? undefined} data-halogen-widget={widget.name} className="h-full">
+            <Card data-halogen-card="" className="h-full">
                 {widget.heading && (
                     <CardHeader>
                         <CardTitle>

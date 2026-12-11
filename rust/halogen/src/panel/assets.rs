@@ -33,8 +33,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
     ///
     /// The panel fails to boot when the module's file isn't in the public directory or the bundle,
-    /// and when the host's module is written for another renderer than the panel's. A plugin's module
-    /// for another renderer is left out.
+    /// when the host's module is written for another renderer than the panel's, and when two modules
+    /// that it loads list one name. A plugin's module for another renderer is left out, and so is its
+    /// custom-element module when it has a module of the panel's renderer.
     ///
     /// [`Plugin`]: crate::Plugin
     pub fn asset_module(mut self, mut module: AssetModule) -> Self {

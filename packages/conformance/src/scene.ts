@@ -1,6 +1,7 @@
 import type {
     ActionItem,
     AiAccessState,
+    Dashboard,
     Form,
     Infolist,
     LiveEndpoint,
@@ -27,7 +28,8 @@ import type {
  * page and the page size, the groups of its records, how many records each tab with a badge keeps, the numbered
  * page that its records are, as Laravel for Rust's `Paginator` sends it without its `data`, when they aren't all the
  * records on one page, whether its search engine found more records than the list reads, and the user's saved views
- * of it with whether they may share theirs; for a form that places the user's AI access, its state.
+ * of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render
+ * hooks' components that the panel shares, which render in the places of the parts that the scene draws.
  */
 export type SceneProps = {
     aiAccess?: AiAccessState;
@@ -42,6 +44,7 @@ export type SceneProps = {
     paginator?: Omit<Paginator, 'data'>;
     searchCapped?: boolean;
     savedViews?: SavedViews;
+    renderHooks?: RenderHookComponent[];
 };
 
 /** A resource's form, on the page of `operation`, over `record`. */
@@ -63,7 +66,14 @@ export type InfolistScene = { infolist: Infolist; record: ResourceRecord; props?
 export type ListScene = { resource: Resource; records: ResourceRecord[]; props?: SceneProps };
 
 /** A dashboard's widgets, with each one's data by its name, as the page's `widget:{name}` props carry it. */
-export type WidgetsScene = { widgets: Widget[]; data: Record<string, unknown> };
+export type WidgetsScene = { widgets: Widget[]; data: Record<string, unknown>; props?: SceneProps };
+
+/**
+ * A dashboard's whole page at its `url`, with no filter applied: its title, its filters above its widgets or behind
+ * its header's button, and its widgets in its columns, with each one's data by its name, as the page's
+ * `widget:{name}` props carry it.
+ */
+export type DashboardScene = { dashboard: Dashboard; data: Record<string, unknown> };
 
 /** The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them. */
 export type RenderHookScene = { hook: RenderHook; renderHooks: RenderHookComponent[] };
@@ -91,7 +101,19 @@ export type CustomPageScene = {
  * just after a click on the trigger of the action `open`: its modal or its confirmation shows when it has one. The
  * actions run on the record, or on no record from the list.
  */
-export type ActionScene = { actions: ActionItem[]; open: string; resource: Resource; record?: ResourceRecord };
+export type ActionScene = {
+    actions: ActionItem[];
+    open: string;
+    resource: Resource;
+    record?: ResourceRecord;
+    props?: SceneProps;
+};
+
+/**
+ * The user menu of a logged-in user, with a group of links, or the tenant menu of the user's tenant, with an item and
+ * no switcher, each where the top bar places it, closed until its trigger opens it.
+ */
+export type MenuScene = { menu: 'user' | 'tenant'; props?: SceneProps };
 
 /**
  * A resource's whole page, without the panel's navigation: its list over `records`, which creates and edits in a modal
@@ -116,19 +138,22 @@ export type NotificationScene = { toasts: Notification[] };
 
 /**
  * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
- * corpus renders forms, infolists, lists and widgets, and the element cases those, a render hook's components and a
- * custom page. The docs' previews render those, an action's modal, a resource's whole page and a notification's toast.
+ * corpus renders forms, infolists, lists, widgets and dashboards, and the element cases those, a render hook's
+ * components, alone or in the places of the parts that hold them, the user and tenant menus, and a custom page. The
+ * docs' previews render those, an action's modal, a resource's whole page and a notification's toast.
  */
 export type Scene =
     | FormScene
     | InfolistScene
     | ListScene
     | WidgetsScene
+    | DashboardScene
     | RenderHookScene
     | CustomPageScene
     | ActionScene
     | ResourcePageScene
-    | NotificationScene;
+    | NotificationScene
+    | MenuScene;
 
 /** Unmounts what a mount rendered. */
 export type Unmount = () => void | Promise<void>;

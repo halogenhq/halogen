@@ -5,6 +5,8 @@
 
 use std::path::Path;
 
+use laravel::storage::Bytes;
+use laravel::stream::Stream;
 use rust_xlsxwriter::{Format, Workbook, XlsxError};
 use serde_json::{Number, Value};
 
@@ -109,6 +111,22 @@ fn cut(text: &str) -> &str {
         Some((end, _)) => &text[..end],
         None => text,
     }
+}
+
+/// The bytes of `file`, 64 KiB at a time.
+pub(crate) fn read_file(mut file: std::fs::File) -> impl Stream<Item = std::io::Result<Bytes>> + Send + 'static {
+    use std::io::Read;
+    laravel::stream::iter(std::iter::from_fn(move || {
+        let mut buffer = vec![0; 1 << 16];
+        match file.read(&mut buffer) {
+            Ok(0) => None,
+            Ok(read) => {
+                buffer.truncate(read);
+                Some(Ok(Bytes::from(buffer)))
+            }
+            Err(error) => Some(Err(error)),
+        }
+    }))
 }
 
 #[cfg(test)]

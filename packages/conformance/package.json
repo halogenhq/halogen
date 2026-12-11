@@ -1,12 +1,19 @@
 {
     "name": "@halogenhq/conformance",
     "version": "0.2.0",
-    "private": true,
+    "description": "The conformance suites of the Halogen admin panel's frontend: the schema corpus and the custom-element cases that a renderer passes, and the cases that a plugin runs over its own custom elements.",
+    "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/conformance"
+    },
     "files": [
         "dist",
         "src",
-        "elements"
+        "elements",
+        "!src/**/*.test.ts"
     ],
     "type": "module",
     "exports": {
@@ -19,7 +26,15 @@
             "@halogenhq/source": "./elements/index.ts",
             "types": "./dist/elements/index.d.ts",
             "import": "./dist/elements.js"
+        },
+        "./plugin": {
+            "@halogenhq/source": "./src/plugin.ts",
+            "types": "./dist/src/plugin.d.ts",
+            "import": "./dist/plugin.js"
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "build": "vite build --config vite.lib.config.ts",

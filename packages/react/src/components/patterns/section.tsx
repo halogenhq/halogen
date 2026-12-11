@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 /** How a section is drawn: a card, a card with tighter padding, or its content alone under its title. */
@@ -33,6 +33,7 @@ export function Section({
     className,
     children,
 }: SectionProps) {
+    const [open, setOpen] = useState(defaultOpen);
     const heading = title && (
         <h2 className="section-title flex items-center gap-1.5">
             {collapsible ? (
@@ -73,11 +74,24 @@ export function Section({
     const classes = cn('section-card', className);
     const variantAttribute = variant === 'card' ? undefined : variant;
     return collapsible ? (
-        <Collapsible defaultOpen={defaultOpen} render={<section />} data-variant={variantAttribute} className={classes}>
+        <Collapsible
+            open={open}
+            onOpenChange={setOpen}
+            render={<section />}
+            data-halogen-section=""
+            data-halogen-state={open ? 'expanded' : 'collapsed'}
+            data-variant={variantAttribute}
+            className={classes}
+        >
             {layout}
         </Collapsible>
     ) : (
-        <section data-variant={variantAttribute} className={classes}>
+        <section
+            data-halogen-section=""
+            data-halogen-state="expanded"
+            data-variant={variantAttribute}
+            className={classes}
+        >
             {layout}
         </section>
     );

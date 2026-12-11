@@ -585,10 +585,12 @@ type ExportColumn struct {
 	Name string `json:"name"`
 }
 
-// ExportFormat is a kind of file that an export writes.
+// ExportFormat is the ID of a kind of file that an export writes, in kebab case: `csv`, a CSV file,
+// and `xlsx`, an Excel workbook, which the renderer names, or a host's or a plugin's own, which
+// `formatLabels` names.
 type ExportFormat string
 
-// The values of ExportFormat.
+// The IDs of the kinds of file that the renderer names.
 const (
 	// A CSV file.
 	ExportFormatCSV ExportFormat = "csv"
@@ -600,8 +602,12 @@ const (
 type Exporter struct {
 	// Columns is the columns that the file may have, in its order.
 	Columns []ExportColumn `json:"columns"`
-	// Formats is the kinds of file that the dialog offers, the first chosen until the user picks
-	// another.
+	// FormatLabels is the names of the kinds of file that the renderer doesn't name, by ID, as a
+	// plugin's `json-lines` is "JSON Lines".
+	FormatLabels map[string]string `json:"formatLabels,omitzero"`
+	// Formats is the IDs of the kinds of file that the dialog offers, the first chosen until the
+	// user picks another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's
+	// own.
 	Formats []ExportFormat `json:"formats"`
 }
 

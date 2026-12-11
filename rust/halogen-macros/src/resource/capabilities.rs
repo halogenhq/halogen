@@ -25,13 +25,17 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         args,
         resource,
         user,
+        user_parameter,
         manager,
         items,
         ..
     } = *declaration;
     let is_resource = manager.is_none();
-    let notify = is_resource.then(notify);
-    let (queued_items, queue_method) = match is_resource.then(|| queued(resource, user)) {
+    // A queue restores a job by its type, so a resource generic over the user queues no run: its
+    // queued actions answer as a relation manager's do.
+    let queues = is_resource && user_parameter.is_none();
+    let notify = queues.then(notify);
+    let (queued_items, queue_method) = match queues.then(|| queued(resource, user)) {
         Some(Queued { items, methods }) => (Some(items), Some(methods)),
         None => (None, None),
     };
@@ -58,7 +62,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
     let GlobalSearchCode {
         items: global_search_items,
         methods: global_search_methods,
-    } = global_search(args, resource, items, manager.is_some())?;
+    } = global_search(args, resource, user, items, manager.is_some())?;
     Ok(Capabilities {
         items: quote! {
             #notify

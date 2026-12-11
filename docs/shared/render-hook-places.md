@@ -1,6 +1,6 @@
 ---
 title: "Render hook places"
-description: All render-hook wire places, component props, resource and page scopes and guest visibility.
+description: All render-hook wire places, component props, resource and page scopes, computed props per page and guest visibility.
 type: reference
 related:
   - shared/asset-module-contract
@@ -8,9 +8,11 @@ related:
   - shared/custom-components
 ---
 
-Render hooks place application content inside the panel's layout without replacing its pages. The wire identifies each place by a camelCase string.
+Render hooks place application content inside the panel's layout without replacing its pages. The wire names each place by a camelCase string, and the server's registration chooses the component that renders there.
 
 ## Places
+
+The shell's and the pages' places:
 
 | Wire place | Position |
 |---|---|
@@ -26,10 +28,14 @@ Render hooks place application content inside the panel's layout without replaci
 | `sidebarNavEnd` | The end of the sidebar's navigation. |
 | `userMenuBefore` | Above the user menu, at the foot of the sidebar. |
 | `userMenuAfter` | Below the user menu. |
+| `userMenuItemsBefore` | Inside the user menu, above its items, as a group of the menu of its own. |
+| `userMenuItemsAfter` | Inside the user menu, below its items and above its appearance and language choices, as a group of the menu of its own. |
 | `topbarStart` | The start of the bar above each page, before its breadcrumbs. |
 | `topbarEnd` | The end of the bar above each page, after its search and its bell. |
 | `tenantMenuBefore` | Before the tenant menu, at the top of the sidebar of a panel with tenants. |
 | `tenantMenuAfter` | After the tenant menu. |
+| `tenantMenuItemsBefore` | Inside the tenant menu, above its tenants. |
+| `tenantMenuItemsAfter` | Inside the tenant menu, below its items and above the registration of a tenant. |
 | `globalSearchBefore` | Before the global search. |
 | `globalSearchAfter` | After the global search. |
 | `contentBefore` | Above each page's heading. |
@@ -51,41 +57,69 @@ Render hooks place application content inside the panel's layout without replaci
 | `relationManagerBefore` | Above the relation managers of a record's page. |
 | `relationManagerAfter` | Below the relation managers. |
 
-The renderer only draws places present in the page's layout. Sidebar places don't appear in top-navigation layouts. Widget-region hooks surround the region even when it contains no widget. List table hooks belong to resource lists; list tab hooks also serve the activity list. Relation manager hooks surround the manager region on Edit and View pages.
+The places of the parts that a page holds, wherever the part renders:
+
+| Wire place | Position |
+|---|---|
+| `tableToolbarStart` | The start of a table's toolbar, before its search. |
+| `tableToolbarEnd` | The end of a table's toolbar, after its Filters and View buttons. |
+| `tableEmptyStateEnd` | The end of a table's empty state, below its heading, its description and its actions, such as a link to import records. |
+| `tableRecordActionsBefore` | Before each row's actions, once per row: the component receives the row's record's route key as `recordKey` beside its props. |
+| `tableRecordActionsAfter` | After each row's actions, once per row, with the row's record's route key as `recordKey`. |
+| `formStart` | The start of the form of a resource's create or edit page or of a schema page, above its fields. |
+| `formEnd` | The end of the form, below its fields and above its buttons. |
+| `actionModalContentBefore` | Above an action modal's content and form, below its heading. |
+| `actionModalContentAfter` | Below an action modal's form, above its buttons. |
+| `tableWidgetStart` | The start of a table widget, above its heading and its table. |
+| `tableWidgetEnd` | The end of a table widget, below its table. |
+
+The renderer draws only the places that the page's layout has. Sidebar places don't appear in a layout with top navigation. Widget-region hooks surround the region even when it holds no widget. The list's table hooks belong to a resource's list, and its tab hooks to the activity list too. The relation manager hooks surround the managers on edit and View pages.
+
+A table's hooks render in every table of the page: a resource's list, a relation manager's table and a table widget's. The toolbar's hooks hide while records are selected, since the selection bar takes the toolbar's row. The menus' item hooks render once the menu opens; the user menu holds each hook's components in a group of the menu of its own, after which a separator follows.
 
 ## Registration shape
 
-`panel.renderHooks` contains entries with required `hook`, `component` and `props`. Optional `resources` and `pages` narrow where they render. Optional `propsKey` identifies computed props.
+`panel.renderHooks` holds entries with the required `hook`, `component` and `props`. The optional `resources` and `pages` narrow where they render, and the optional `propsKey` names computed props.
 
 ```json
 {
-  "hook": "sidebarNavEnd",
-  "component": "StockNotice",
-  "props": { "lowStockCount": 4 },
+  "hook": "pageHeaderHeadingAfter",
+  "component": "ProductSales",
+  "props": null,
+  "propsKey": "0",
   "resources": ["products"],
-  "pages": ["Halogen/Resources/Index"]
+  "pages": ["Halogen/Resources/Edit"]
 }
 ```
 
-The component receives `RenderHookProps<P>`, with the supplied value under `props`. It registers through the same component registry as a custom field or widget.
+The component receives `RenderHookProps<P>`: the value under `props`, and in a row's hook the row's record's route key as `recordKey`. It registers through the same component registry as a custom field or widget, and a custom element receives each as a property.
+
+```ts
+import type { RenderHookProps } from '@halogenhq/core';
+
+type OrderLinesProps = RenderHookProps<{ label: string }>;
+// { props: { label: 'Order lines' }, recordKey: '42' }
+```
 
 ## Scopes
 
-Empty resource and page filters match all. Multiple resources form a set; multiple page components form another set. When both sets are nonempty, both must match. Resource slugs refer to registered resources, and page filters use the [built-in component names](pages.md#page-components).
+Empty resource and page filters match every page. Several resources form a set, and several page components another; when both are set, both must match. Resource slugs name registered resources, and page filters use the [built-in component names](pages.md#page-components).
 
-Scopes control browser placement. They aren't authorization. The server computes every visible registration's requested props regardless of placement scopes, so sensitive data requires a visibility ability in the [server registration](../rust/extending/render-hooks.md).
+Scopes decide where the browser draws a component. They aren't authorization: give sensitive data a visibility ability in the server's registration ([Insert content with render hooks](../rust/extending/render-hooks.md)).
 
 ## Fixed and computed props
 
-Fixed props travel in the registration. A computed registration supplies `props: null` and `propsKey`; a page that displays it requests the optional shared `renderHookProps` map. Read the value at that key rather than treating the null placeholder as the computed result.
+Fixed props travel in the registration. A computed registration has `props: null` and a `propsKey`; a page that shows it asks for the optional shared prop `renderHookProps` once the component scrolls into view, and reads the value at that key. Don't treat the `null` placeholder as the computed result.
 
-The values in `renderHookProps` are an explicit application-data extension point. Their shape belongs to the hook component's own props contract.
+The server computes the props for the user on the page that asks for them. A resource's page names its resource's slug, and a record's edit, View, record and relation pages name the record's key, once the page read the record under its policy; the server's callback receives both. A registration scoped to resources has its props computed on those resources' pages alone, and `renderHookProps` leaves its key out elsewhere. Page filters apply in the browser.
+
+The values in `renderHookProps` are an extension point of the application's data: their shape belongs to the hook component's own props contract.
 
 ## Guests and document content
 
-Fixed content in document and guest-form places can render for guests. Computed props and ability-protected registrations render for signed-in users. Treat fixed guest props as public data.
+Fixed content in the document's places and the guest forms' places renders for guests. Computed props and registrations behind an ability render for logged-in users. Treat fixed guest props as public data.
 
-`headEnd` accepts document metadata, links and titles rather than arbitrary body content. Components creating styles or scripts must preserve the request's CSP nonce. Content in `bodyEnd`, such as a support widget, must release subscriptions when it unmounts.
+`headEnd` takes document metadata, links and titles rather than body content. A component that creates styles or scripts keeps the request's CSP nonce. Content in `bodyEnd`, such as a support widget, releases its subscriptions when it unmounts.
 
 ## See also
 

@@ -16,7 +16,8 @@ use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
     HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login, MultiFactorAuthentication,
-    PanelRequestPasswordReset, PanelResetPassword, Registration, RequestPasswordReset, ResetPassword,
+    MultiFactorAuthenticationProvider, PanelRequestPasswordReset, PanelResetPassword, Registration,
+    RequestPasswordReset, ResetPassword,
 };
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{
@@ -28,6 +29,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {
+        self.checks.sets("login");
         self.login = None;
         self
     }
@@ -35,6 +37,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Makes `P` the panel's login page, whose form and checks the host sets (see [`Login`]), such as
     /// a notice above the fields or a captcha.
     pub fn login<P: Login<User = U>>(mut self) -> Self {
+        self.checks.sets("login");
         self.login = Some(login::routes::<P, I>);
         self.bind(LOGIN_PAGE);
         self
@@ -43,6 +46,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The login page's path segment, `login` unless set, as in `login_route_slug("sign-in")` for
     /// `{panel}/sign-in`.
     pub fn login_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("login_route_slug");
         self.auth_slugs.login = self.auth_slug(slug.into());
         self
     }
@@ -71,6 +75,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         R: ResetPassword<User = U>,
         for<'a> &'a U: Into<Address>,
     {
+        self.checks.sets("password_reset");
         self.password_reset = Some(password_resets::routes::<Q, R, I>);
         self.bind("its password reset");
         self
@@ -78,6 +83,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// The path segment of the page that asks for a reset link, `forgot-password` unless set.
     pub fn request_password_reset_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("request_password_reset_route_slug");
         self.auth_slugs.request_password_reset = self.auth_slug(slug.into());
         self
     }
@@ -85,6 +91,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The path segment of the page that sets a new password, `reset-password` unless set: the link
     /// opens `{panel}/{slug}/{token}`.
     pub fn reset_password_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("reset_password_route_slug");
         self.auth_slugs.reset_password = self.auth_slug(slug.into());
         self
     }
@@ -97,6 +104,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// one address, and two for one login, are allowed, and each dispatches
     /// [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
+        self.checks.sets("registration");
         self.registration = Some(registrations::routes::<P, I>);
         self.bind("its registration");
         self
@@ -104,6 +112,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// The path segment of the sign-up page, `register` unless set.
     pub fn registration_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("registration_route_slug");
         self.auth_slugs.registration = self.auth_slug(slug.into());
         self
     }
@@ -148,6 +157,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         U: HasSocialLogin,
     {
+        self.checks.sets("social_login");
         let providers: Arc<[Provider]> = providers.into_iter().collect();
         if providers.is_empty() {
             self.checks.problem(
@@ -233,6 +243,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             seconds >= 1.0,
             "the password confirmation's timeout `{timeout}` isn't positive"
         );
+        self.checks.sets("password_confirmation");
         self.password_confirmation_timeout = seconds as i64;
         self
     }
@@ -293,15 +304,29 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// too, of a session that logged in anywhere else in the application, and a user whom
     /// [`required_for`](MultiFactorAuthentication::required_for) covers and who has no provider on
     /// sees `{panel}/multi-factor-authentication/set-up` until they turn one on. Users turn providers
-    /// on and off on their [`profile`](Self::profile), which the panel fails to boot without.
+    /// on and off on their [`profile`](Self::profile), which the panel fails to boot without, as it
+    /// does with two providers of one ID.
+    ///
+    /// It replaces the providers that [`multi_factor_authentication_provider`] added before it.
+    ///
+    /// [`multi_factor_authentication_provider`]: Self::multi_factor_authentication_provider
     pub fn multi_factor_authentication(mut self, multi_factor_authentication: MultiFactorAuthentication<U>) -> Self {
-        for id in multi_factor_authentication.duplicate_ids() {
-            self.checks.problem(format!(
-                "its multi-factor authentication has two providers with the ID `{id}`, which the challenge can't \
-                 tell apart: give each its own"
-            ));
-        }
+        self.checks.sets("multi_factor_authentication");
         self.multi_factor_authentication = Some(Arc::new(multi_factor_authentication));
+        self
+    }
+
+    /// Adds `provider` to the panel's [`multi_factor_authentication`], after the host's providers, or
+    /// turns it on with `provider` alone, as [`MultiFactorAuthentication::provider`] adds one: a
+    /// plugin's second factor, such as codes by text message, beside the host's own.
+    ///
+    /// [`multi_factor_authentication`]: Self::multi_factor_authentication
+    pub fn multi_factor_authentication_provider(mut self, provider: impl MultiFactorAuthenticationProvider<U>) -> Self {
+        let current = self
+            .multi_factor_authentication
+            .take()
+            .map_or_else(MultiFactorAuthentication::new, Arc::unwrap_or_clone);
+        self.multi_factor_authentication = Some(Arc::new(current.provider(provider)));
         self
     }
 

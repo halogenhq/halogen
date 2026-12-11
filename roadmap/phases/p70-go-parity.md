@@ -224,6 +224,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **P11:** package `widgets` with stats overviews and single stats (values, descriptions, trends, comparisons, colors, links), charts over typed aggregates (`Trend` and `Partition` over a model's columns), table widgets with a namespaced query, each widget's ability checked before its props and on every partial reload, deferred props with a placeholder and an eager opt-out, polling, dashboards with a typed filter input, and header and footer widgets on resource pages.
 - **Cases written for the area** in `conformance/http/widgets/`: a widget's deferred reload, and one that its ability refuses.
 - **Parity:** `widgets/chart-widgets`.
+- **Corpus:** `halogentest.CorpusParts` reads the `dashboard` part of `conformance/corpus/v1/dashboards.json`, which it skips today, so the `widgets/dashboards` parity case leaves `known-missing.json`.
 
 **T70.18 notes**
 - **P13:** database notifications on Laravel for Go's notifications with Halogen's channel, the bell's unread count as a live prop or a poll, mark read, unread and all, broadcast toasts on a private channel per user, notification actions under the URL allow-list, and `halogentest`'s fakes and assertions (`AssertDatabaseNotificationSent` and the rest).

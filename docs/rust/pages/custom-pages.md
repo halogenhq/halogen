@@ -24,6 +24,7 @@ Implement `CustomPage` with serializable props and register typed handlers:
 use std::future::Future;
 
 use halogen::custom::{BoxFuture, CustomPage, PageHandler, PageHandlers};
+use halogen::i18n::Label;
 use halogen::{HasLabel, Icon};
 use laravel::auth::{Ability, Access};
 use laravel::time::ToSpan;
@@ -59,10 +60,13 @@ impl CustomPage for ScanToShipPage {
 
     const COMPONENT: &'static str = "ScanToShip";
     const SLUG: &'static str = "scan-to-ship";
-    const TITLE: &'static str = "Scan to ship";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::ScanBarcode);
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
         Some(&Department::Sales);
+
+    fn title() -> Label {
+        "Scan to ship".into()
+    }
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(OrderPolicy::view_any, Some(user), ())
@@ -145,7 +149,9 @@ impl PageHandler<ScanToShipPage> for ShipScanned {
 # fn main() {}
 ```
 
-Register `.custom_page::<ScanToShipPage>()` on the panel. `COMPONENT` matches the frontend registry name. `SLUG` is a kebab-case route segment and `TITLE` supplies the heading. The panel checks duplicates and reserved paths at boot.
+Register `.custom_page::<ScanToShipPage>()` on the panel. `COMPONENT` matches the frontend registry name, and `SLUG` is a kebab-case route segment. The panel checks duplicates, reserved paths and an empty title at boot.
+
+`title` supplies the heading and the browser tab's title, and `navigation_label`, the sidebar item's text, defaults to it. Each returns a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): words, as here, or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), such as `ShopText::ScanToShip.into()`, which resolves in the request's locale on every visit.
 
 The example loads shipped orders through `OrderResource::scoped_query`, then checks the shipping ability again for a scanned order. `Order::query()` alone wouldn't apply the resource's restrictions. Initial props are data sent to the browser, so omit values the user cannot read.
 
@@ -164,6 +170,7 @@ Use a query type when the page has filters:
 # use std::future::Future;
 #
 # use halogen::custom::CustomPage;
+# use halogen::i18n::Label;
 # use laravel::auth::{Ability, Access};
 use laravel::http::Query;
 use laravel::time::ToSpan;
@@ -192,7 +199,10 @@ impl CustomPage for ScanToShipPage {
 #
 #     const COMPONENT: &'static str = "ScanToShip";
 #     const SLUG: &'static str = "scan-to-ship";
-#     const TITLE: &'static str = "Scan to ship";
+#
+#     fn title() -> Label {
+#         "Scan to ship".into()
+#     }
 #
 #     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
 #         Ability::check(OrderPolicy::view_any, Some(user), ())
@@ -243,12 +253,14 @@ The page's layout draws registered header actions. A custom component that draws
 laravel make:halogen-page ScanToShip --custom
 ```
 
-The generator writes the server declaration, component and registration, and a test. Navigation label, icon, group and sort are optional constants. `MAX_CONTENT_WIDTH` overrides panel width; `REQUIRES_TENANT_SUBSCRIPTION` overrides the panel subscription requirement. `custom_page_with` changes registration options per panel.
+The generator writes the server declaration with its `title`, the component and its registration, and a test. The navigation label is an optional function beside the title; the icon, group and sort are optional constants. `MAX_CONTENT_WIDTH` overrides the panel's width and `REQUIRES_TENANT_SUBSCRIPTION` the panel's subscription requirement.
 
+`custom_page_with` shows the page differently in one panel: its `PageOptions` set the slug, the title, the navigation label, group and sort, and the badge there, so a page that two panels share carries each panel's words. [Multiple panels](../panels/multiple-panels.md) shows a page registered in two.
 
 ## See also
 
 - Explanation: [Page kinds](index.md)
 - How-to: [Build a schema page](schema-pages.md)
+- How-to: [Translate the panel](../panels/languages.md)
 - Reference: [Custom page wire props](../../shared/pages.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

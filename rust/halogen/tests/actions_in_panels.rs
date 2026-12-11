@@ -281,7 +281,9 @@ impl PanelPage for Calendar {
 impl Page for Calendar {
     type Data = ();
 
-    const TITLE: &'static str = "Calendar";
+    fn title() -> halogen::i18n::Label {
+        "Calendar".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

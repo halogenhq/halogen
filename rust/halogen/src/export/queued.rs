@@ -13,12 +13,12 @@
 //! time, the files disk can't be written or the user may no longer export the list, it tells the user
 //! that the export failed and deletes the ranges that it wrote.
 //!
-//! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
-//! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
-//! streams: a CSV file is the header and the parts one after the other, and a workbook takes the
-//! rows one at a time through `rust_xlsxwriter`'s constant memory mode. Neither holds the rows in
-//! memory. Once every job has run, whether the batch finished, failed or timed out, the parts are
-//! deleted.
+//! Each job appends its rows to a part of the file on the export's files disk, as a JSON line of
+//! cells for each row, and the callback writes the file from the parts as a stream, through its
+//! [`ExportFormat`](super::ExportFormat): a CSV file is the header and the rows one after the other,
+//! and a workbook takes the rows one at a time through `rust_xlsxwriter`'s constant memory mode.
+//! Neither holds the rows in memory. Once every job has run, whether the batch finished, failed or
+//! timed out, the parts are deleted.
 //!
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the plan, the batch's job
 //! and its callback for each resource in the host crate. The plan and each job check the panel's
@@ -40,9 +40,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(feature = "xlsx")]
-use super::xlsx;
-use super::{ExportFormat, ExportRequest, Sheet, csv};
+use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
 use crate::form::disk;
 use crate::http::PanelUser;
 use crate::origin::Origin;
@@ -76,14 +74,6 @@ pub trait ExportJobs {
     type Finished: laravel::queue::Callback + Clone;
 }
 
-/// A column of a queued export, as its jobs and its callback agree on it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct QueuedColumn {
-    pub(crate) name: String,
-    pub(crate) label: String,
-    pub(crate) is_protected: bool,
-}
-
 /// An export on its way through a queue batch, which its jobs and its callback carry:
 /// `#[halogen::resource]` dispatches it through
 /// [`ResourceExports::queue_export`](crate::ResourceExports::queue_export).
@@ -93,8 +83,9 @@ pub struct QueuedExport {
     resource: String,
     owner: String,
     request: ExportRequest,
-    columns: Vec<QueuedColumn>,
-    format: ExportFormat,
+    columns: Vec<ExportedColumn>,
+    /// The ID of the export's format, which the callback finds among the action's formats.
+    format: String,
     /// How many ranges the plan froze the records in, one for each job.
     ranges: u64,
     /// The disk that holds the parts and the file, or the default disk.
@@ -110,8 +101,8 @@ impl QueuedExport {
         resource: &str,
         user: &U,
         request: ExportRequest,
-        columns: Vec<QueuedColumn>,
-        format: ExportFormat,
+        columns: Vec<ExportedColumn>,
+        format: &str,
         disk: Option<String>,
     ) -> Self {
         Self {
@@ -120,7 +111,7 @@ impl QueuedExport {
             owner: owner(user),
             request,
             columns,
-            format,
+            format: format.to_owned(),
             ranges: 0,
             disk,
             origin: Origin::current(),
@@ -213,25 +204,17 @@ impl QueuedExport {
         M: Send + Sync + 'static,
         F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
     {
-        if sheet.queued_columns() != self.columns {
+        if sheet.exported_columns() != self.columns {
             return Err(changed_columns());
         }
         let written = Arc::new(AtomicU64::new(0));
         let count = Arc::clone(&written);
-        let format = self.format;
         let part: BoxStream<'static, laravel::Result<Bytes>> = Box::pin(try_stream! {
             while let Some(page) = pages.try_next().await? {
                 let mut lines = String::new();
                 for model in &page {
-                    let record = record(model)?;
-                    match format {
-                        ExportFormat::Csv => lines.push_str(&sheet.row(model, &record)),
-                        #[cfg(feature = "xlsx")]
-                        ExportFormat::Xlsx => {
-                            lines.push_str(&serde_json::to_string(&sheet.cells(model, &record))?);
-                            lines.push('\n');
-                        }
-                    }
+                    lines.push_str(&serde_json::to_string(&sheet.cells(model, &record(model)?))?);
+                    lines.push('\n');
                 }
                 count.fetch_add(page.len() as u64, Ordering::Relaxed);
                 yield Bytes::from(lines);
@@ -243,9 +226,14 @@ impl QueuedExport {
             .await
     }
 
-    /// Writes the file from the jobs' parts, and returns the notification that links the user who
-    /// asked for the export to the file, under the panel and the tenant that they asked in.
-    pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
+    /// Writes the file from the jobs' parts in its format, which `action`, the resource's export,
+    /// offers, and returns the notification that links the user who asked for the export to the file,
+    /// under the panel and the tenant that they asked in. Fails when the action no longer offers the
+    /// format.
+    pub async fn finish<U: PanelUser, M: Send + Sync + 'static>(
+        &self,
+        action: &ExportAction<M>,
+    ) -> laravel::Result<Notification> {
         self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
@@ -257,13 +245,14 @@ impl QueuedExport {
                 .parse::<usize>()
                 .unwrap_or_default();
         }
-        let name = format!("{}.{}", self.id, self.format.extension());
+        let format = action
+            .format(&self.format)
+            .ok_or_else(|| laravel::Error::msg(format!("the export no longer offers the format `{}`", self.format)))?;
+        let name = format!("{}.{}", self.id, format.extension());
         let path = file_path(&self.directory(), &self.resource, &name);
-        match self.format {
-            ExportFormat::Csv => disk.write_stream(&path, self.csv(disk.clone())).await?,
-            #[cfg(feature = "xlsx")]
-            ExportFormat::Xlsx => self.workbook(&disk, &path).await?,
-        }
+        let rows = self.rows(disk.clone());
+        disk.write_stream(&path, format.write(self.columns.clone(), Box::pin(rows)))
+            .await?;
         let url = panel.url(&format!("/{}/exports/{name}", self.resource));
         // A new tab, since the panel's own links are Inertia visits, which can't save a file.
         Ok(Notification::new(panel.trans("exports.completed.title", &[]))
@@ -291,49 +280,22 @@ impl QueuedExport {
             .await
     }
 
-    /// The CSV file: its byte order mark and header, each cell protected unless its column opted
-    /// out, then each part as its job wrote it.
-    fn csv(&self, disk: Disk) -> impl Stream<Item = laravel::Result<Bytes>> + Send + 'static {
-        let header = self
-            .columns
-            .iter()
-            .map(|column| (column.label.as_str().into(), column.is_protected));
-        let header = format!("{}{}", csv::BOM, csv::line(header));
+    /// The rows of the parts, as their jobs wrote them, each a JSON line of cells.
+    fn rows(&self, disk: Disk) -> impl Stream<Item = laravel::Result<Vec<Value>>> + Send + 'static {
         let parts: Vec<String> = (0..self.chunks()).map(|chunk| self.part_path(chunk)).collect();
         try_stream! {
-            yield Bytes::from(header);
             for path in parts {
                 let mut part = disk.read_stream(&path).await?.stream;
+                let mut pending = Vec::new();
                 while let Some(bytes) = part.try_next().await? {
-                    yield bytes;
+                    pending.extend_from_slice(&bytes);
+                    while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+                        let line: Vec<u8> = pending.drain(..=end).collect();
+                        yield serde_json::from_slice::<Vec<Value>>(&line[..end])?;
+                    }
                 }
             }
         }
-    }
-
-    /// Writes the workbook of the parts' rows to `path`: through a temporary file, as a workbook is
-    /// a zip archive, which is written once its rows are.
-    #[cfg(feature = "xlsx")]
-    async fn workbook(&self, disk: &Disk, path: &str) -> laravel::Result<()> {
-        let headers = self.columns.iter().map(|column| column.label.clone()).collect();
-        let mut writer = xlsx::Writer::new(headers)?;
-        for chunk in 0..self.chunks() {
-            let mut part = disk.read_stream(&self.part_path(chunk)).await?.stream;
-            let mut pending = Vec::new();
-            while let Some(bytes) = part.try_next().await? {
-                pending.extend_from_slice(&bytes);
-                while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
-                    let line: Vec<u8> = pending.drain(..=end).collect();
-                    writer.push(serde_json::from_slice(&line[..end])?)?;
-                }
-            }
-        }
-        let file = tempfile::NamedTempFile::new()?.into_temp_path();
-        let saved = file.to_path_buf();
-        laravel::task::spawn_blocking(move || writer.save(&saved))
-            .await
-            .map_err(|error| laravel::Error::msg(error.to_string()))??;
-        disk.write_stream(path, read_file(std::fs::File::open(&file)?)).await
     }
 
     fn disk(&self) -> laravel::Result<Disk> {
@@ -360,23 +322,6 @@ impl QueuedExport {
             work_directory(&self.directory(), &self.resource, &self.id)
         )
     }
-}
-
-/// The bytes of `file`, 64 KiB at a time.
-#[cfg(feature = "xlsx")]
-fn read_file(mut file: std::fs::File) -> impl Stream<Item = std::io::Result<Bytes>> + Send + 'static {
-    use std::io::Read;
-    laravel::stream::iter(std::iter::from_fn(move || {
-        let mut buffer = vec![0; 1 << 16];
-        match file.read(&mut buffer) {
-            Ok(0) => None,
-            Ok(read) => {
-                buffer.truncate(read);
-                Some(Ok(Bytes::from(buffer)))
-            }
-            Err(error) => Some(Err(error)),
-        }
-    }))
 }
 
 /// The error of a job whose user sees other columns than when they asked for the export.
@@ -428,7 +373,7 @@ mod tests {
             owner: "3432".into(),
             request: ExportRequest::default(),
             columns: Vec::new(),
-            format: ExportFormat::Csv,
+            format: "csv".to_owned(),
             ranges: 3,
             disk: None,
             origin: Origin::default(),

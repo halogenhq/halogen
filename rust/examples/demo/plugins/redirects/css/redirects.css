@@ -1,0 +1,7 @@
+/*
+ * The Redirects plugin's stylesheet, which the crate's `npm run build` compiles with the Tailwind CLI into
+ * `dist/redirects.css`, the file that the plugin's asset module lists. It holds the Halogen utilities that the plugin's
+ * elements name and nothing else, so they read the panel's tokens and give way to the panel's and the theme's own.
+ */
+@import '@halogenhq/core/plugin.css';
+@source '../dist/*.js';
