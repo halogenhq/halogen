@@ -1,5 +1,3 @@
-use laravel::str::Str;
-
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
@@ -9,11 +7,11 @@ use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction, relation_name};
 use crate::model_column::HasRelation;
-use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility};
+use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// Tabs that show one tab's components at a time. The page keeps the open tab in the `tab` query
-/// string, by the slug of its label, and marks each tab that holds a field with an error, so that
-/// a failed save shows where its errors are.
+/// string, by its label's key, the label in kebab case by the contract's naming rule, and marks each
+/// tab that holds a field with an error, so that a failed save shows where its errors are.
 ///
 /// ```ignore
 /// Tabs::new()
@@ -207,7 +205,8 @@ impl<C: ?Sized> std::fmt::Debug for Tab<C> {
 }
 
 impl<C: ?Sized> Tab<C> {
-    /// A tab labelled `label`, whose key in the `tab` query string is the label's slug.
+    /// A tab labelled `label`, whose key in the `tab` query string is the label in kebab case,
+    /// as `Search engines` is `search-engines`.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -249,7 +248,7 @@ impl<C: ?Sized> Tab<C> {
 
     fn with_children(&self, children: Vec<schema::Component>) -> schema::Tab {
         schema::Tab {
-            key: self.label.slug(),
+            key: names::kebab(&self.label),
             label: self.label.clone(),
             icon: self.icon,
             badge: self.badge.clone(),
@@ -441,6 +440,12 @@ mod tests {
         assert_eq!(tabs["children"][0]["children"][1]["name"], json!("body"));
         assert_eq!(tabs["children"][1]["key"], json!("search-engines"));
         assert!(tabs["children"][1].get("icon").is_none());
+    }
+
+    #[test]
+    fn a_tabs_key_is_its_label_by_the_contracts_naming_rule() {
+        let tab = Tab::<dyn FormComponent<Post>>::new("Editor's notes on GitHub");
+        assert_eq!(tab.with_children(Vec::new()).key, "editor-s-notes-on-git-hub");
     }
 
     #[test]

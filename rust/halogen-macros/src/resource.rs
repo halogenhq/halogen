@@ -238,7 +238,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     // A save's changes and a conflict's record take those of the related records too.
     let extended_mut = (!many.is_empty() || !has_many.is_empty()).then(|| quote!(mut));
 
-    let labels = resource_labels(declaration);
+    let labels = resource_labels(declaration)?;
     let after_save = AfterSave::of(declaration, &labels)?;
     let navigation = Navigation::of(declaration)?;
     let record_title_attribute = record_title_attribute(args.record_title_attribute.as_ref());

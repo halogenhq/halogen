@@ -134,7 +134,6 @@ pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub(crate) use self::result::start_download;
 pub use self::result::{ActionResult, ActionStep};
 pub use self::url::UrlAction;
-pub(crate) use self::url::kebab_case;
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
 pub use crate::relation_manager::{

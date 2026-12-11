@@ -36,7 +36,7 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationP
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OAuthClient, PostPolicy,
+    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
     Publication, SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
@@ -180,7 +180,7 @@ pub fn panel() -> Panel<User> {
         // the consent page, and revoke a client from their account. A client that predates metadata documents
         // registers itself.
         .mcp(Mcp::new().oauth().dynamic_client_registration())
-        .oauth_store::<OAuthClient>()
+        .oauth_store::<OauthClient>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

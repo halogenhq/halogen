@@ -23,7 +23,7 @@ mod tokens;
 use laravel::time::{Span, ToSpan};
 
 pub use access::{AiAccess, Decision, Operation, can};
-pub use oauth::OAuth;
+pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};
 pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{

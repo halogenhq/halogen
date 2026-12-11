@@ -55,7 +55,7 @@ A table that isn't the page's own, such as a relation manager's or a widget's, n
 
 ## Wire IDs
 
-Every ID that Halogen derives comes from a name that the host declares, by one rule that each language implements as Halogen's own code. No language's type paths enter it, and neither do an edition's string helpers, which differ: Laravel for Rust's `Str::kebab` puts a dash before every capital, so `HTTPClient` would be `h-t-t-p-client`, while Laravel for Go's `str.Kebab` keeps the acronym whole. Rust spells an acronym as one word (`HttpLog`) and Go keeps an initialism in one case (`HTTPLog`), and the rule gives both `http-log`.
+Every ID and key that Halogen derives comes from a name or a label that the host declares, by one rule that each language implements as Halogen's own code. No language's type paths enter it, and neither do an edition's string helpers, which differ: Laravel for Rust's `Str::kebab` puts a dash before every capital, so `HTTPClient` would be `h-t-t-p-client`, while Laravel for Go's `str.Kebab` keeps the acronym whole. Rust spells an acronym as one word (`HttpLog`) and Go keeps an initialism in one case (`HTTPLog`), and the rule gives both `http-log`.
 
 **The words of a name.** A name splits into runs of letters and digits, at any other character. Within a run, a capital starts a new word when a lowercase letter or a digit comes before it, or when a capital comes before it and a lowercase letter after it: a run of capitals is one word, its last capital starting the next word when a lowercase letter follows. Each word is in lowercase. `BlogPost` is `blog post`; `HttpLog` and `HTTPLog` are both `http log`; `OAuthClient` is `o auth client`; `Top10Post` is `top10 post`; and a digit joins the word before it, so `ChangeAuthor2` is `change author2`.
 
@@ -74,11 +74,13 @@ A plural is that of the npm package `pluralize`'s English rules as `pluralizer` 
 
 **The declared name.** In Rust, it is the item's identifier: an action's and a widget's type, a schema page's type without `Page`, a cluster's without `Cluster`, a resource's model, and a page table's row type. In Go, it is the name that the declaration states, so a type's package path never enters.
 
-**Declared IDs and labels.** Each ID may be declared instead: a resource's `slug`, `model_label`, `plural_model_label` and `navigation_label`, an action's `id`, a widget's `name`, and a page's or a cluster's `slug` and `title`. A name with an acronym derives "http log" whichever way it is spelt, so it declares its labels to read "HTTP log".
+**Keys from labels.** A part of a page that the host declares by its label alone takes its key from the label's words, joined by `-`, as an ID does from a name's: a tab's key in the `tab` query string, a wizard step's key in the `step` query string, a lazy section's key in the `lazyEntries` prop, a relation group's name, and the name of a URL action, a client action or a notification action. "View on blog" is `view-on-blog`, "Dates, words and comments" is `dates-words-and-comments`, and "Open original URL" is `open-original-url`. A capital inside a word and any character but a letter or a digit start another word, so "GitHub" is `git-hub`, "SEOSettings" is `seo-settings` and "Editor's notes" is `editor-s-notes`. A key keeps letters outside ASCII, as "Bài viết" is `bài-viết`: it names a part of one page, not a path.
 
-**Valid IDs.** An ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes, such as `blog-posts` or `top10-posts`. A derived ID that isn't, from a name with letters outside ASCII, is declared. A backend refuses an ID that isn't kebab case, and one that repeats within its scope (the panel's slugs, a resource's actions, a page's widgets), before it serves a request.
+**Declared IDs and labels.** Each ID may be declared instead: a resource's `slug`, `model_label`, `plural_model_label` and `navigation_label`, an action's `id`, a widget's `name`, and a page's or a cluster's `slug` and `title`. A name with an acronym derives "http log" whichever way it is spelt, so it declares its labels to read "HTTP log". A key from a label changes with its label.
 
-`conformance/vectors/names.json` holds the cases: names with their ID, their title and the slug and labels of a resource whose model has the name, acronyms in both spellings, digits, irregular and uncountable words included. Every language passes it.
+**Valid IDs.** An ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes, such as `blog-posts` or `top10-posts`. A derived ID that isn't, from a name with letters outside ASCII, is declared. A backend refuses an ID that isn't kebab case before it serves a request, at compile time where its language lets it. It refuses an ID that repeats within its scope (the panel's slugs, a resource's actions, a page's widgets) too, and its error names both declarations that share it.
+
+`conformance/vectors/names.json` holds the cases: names with their ID, their title and the slug and labels of a resource whose model has the name, acronyms in both spellings, digits, irregular and uncountable words included, and labels with their key, punctuation, acronyms, digits and letters outside ASCII included. Every language passes it.
 
 ## Changing the contract
 
@@ -94,7 +96,7 @@ The corpus is frozen at release: a corpus file changes only through a reviewed c
 - `packages/conformance/src/contract.test.ts` compiles every file with Ajv 8 (`ajv/dist/2020`) and `ajv-formats` in strict mode, and validates every corpus file and presence case.
 - `rust/halogen-schema/tests/contract.rs` validates the same files with the `jsonschema` crate, deserializes each into its Rust type and serializes it back to equal JSON.
 - `halogen::testing`, with the `contract-checks` feature, validates every page that a host's feature tests read, partial reloads included, its flash and its errors, and the JSON of the endpoints that the test kit reads: the global search, a form's state, a relationship select's options and option form, an upload's token and the validation errors of a JSON request.
-- `halogen`'s unit tests derive every case of `conformance/vectors/names.json`.
+- `halogen`'s unit tests derive every case of `conformance/vectors/names.json`, the names' and the labels'.
 - `packages/core/src/contract.gen.ts` is generated from these files by `json2ts` (`npm run contract:types --workspace @halogenhq/core`), and `npm run check` fails when it differs.
 
 A presence case file names a definition (`ref`), a valid `document` of it, and `cases`: each names a `field` and a `state`, `absent`, `null` or `value` with its `value`. A case's document is the file's document with the field left out, set to `null` or set to the value.

@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 
 /// An OAuth access token and its refresh token, with which an AI client acts as a member of staff.
 #[model(table = "halogen_oauth_tokens")]
-pub struct OAuthToken {
+pub struct OauthToken {
     pub id: Ulid,
     pub user_id: i64,
     pub oauth_client_id: Ulid,

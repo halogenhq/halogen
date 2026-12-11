@@ -1,5 +1,3 @@
-use laravel::str::Str;
-
 use super::{
     Layout, LayoutChild, Shown, children_actions, children_entries, children_fields, children_restrictions,
     children_schema, hide_children, visibility,
@@ -7,15 +5,16 @@ use super::{
 use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Operation, Restriction};
-use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// A form filled in one step at a time, which submits on its last step.
 ///
 /// "Next" opens the next step only once the server has validated the step's fields against the
 /// form's rules, over the Precognition protocol on the form's own `store` or `update` route (D29):
 /// the request is authorized as a save is, and writes nothing. The page keeps the open step in the
-/// `step` query string, by the slug of its label, and a save whose errors are on an earlier step
-/// goes back to it. On the View page every step opens from the list of steps.
+/// `step` query string, by its label's key, the label in kebab case by the contract's naming rule,
+/// and a save whose errors are on an earlier step goes back to it. On the View page every step opens
+/// from the list of steps.
 ///
 /// ```ignore
 /// Wizard::new()
@@ -204,7 +203,8 @@ impl<C: ?Sized> std::fmt::Debug for Step<C> {
 }
 
 impl<C: ?Sized> Step<C> {
-    /// A step labelled `label`, whose key in the `step` query string is the label's slug.
+    /// A step labelled `label`, whose key in the `step` query string is the label in kebab
+    /// case, as `Event details` is `event-details`.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -268,7 +268,7 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
         }
         let children = children_schema(&self.components, access)?;
         Some(schema::Step {
-            key: self.label.slug(),
+            key: names::kebab(&self.label),
             label: self.label.clone(),
             description: self.description.clone(),
             icon: self.icon,
@@ -378,6 +378,9 @@ mod tests {
             })
         );
         assert_eq!(wizard["children"][1]["key"], json!("publish"));
+        let step = Step::<dyn FormComponent<Post>>::new("Link your GitHub").schema((Toggle::new(Post::PUBLISHED),));
+        let access = FieldAccess::default();
+        assert_eq!(step.to_schema_for(&access).unwrap().key, "link-your-git-hub");
         assert_eq!(
             serde_json::to_value(Wizard::<dyn FormComponent<Post>>::new().to_schema()).unwrap(),
             json!({ "component": "Wizard", "children": [] })

@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 
 /// What a member of staff, or their organization's identity provider, lets an AI client do as them.
 #[model(table = "halogen_oauth_consents")]
-pub struct OAuthConsent {
+pub struct OauthConsent {
     pub id: Ulid,
     pub user_id: i64,
     pub oauth_client_id: Ulid,

@@ -9,7 +9,7 @@ related:
   - getting-started/compatibility
 ---
 
-The schema defines the versioned JSON contract between Halogen's Rust builders and a renderer.
+The schema is the versioned JSON that a panel's backend sends its renderer: the resources and pages that the builders declare, and each page's props.
 
 ## The version
 
@@ -21,7 +21,7 @@ The schema defines the versioned JSON contract between Halogen's Rust builders a
 
 Version 1 covers resource and page schemas, Inertia props and [write-event payloads](../rust/reference/events.md#write-events). Its reserved keys include `live` on tables and navigation items, `queued` and `keyBindings` on actions, record `version` and flash `conflict`. Payloads omit these keys until used.
 
-Within a schema version, additions must be optional. A breaking shape change requires a major Halogen release. From 1.0, a renamed key accepts its earlier spelling for one minor release on both the server and renderer, with migration instructions in the upgrade guide. Renderers support the preceding schema version as well as their own.
+Within a schema version, every addition is optional. A change that breaks the shape takes a major release of Halogen. From 1.0, a renamed key keeps its earlier spelling for one minor release on both the server and the renderer, and the upgrade guide gives the steps. A renderer supports the schema version before its own as well as its own.
 
 ## Who checks the version
 
@@ -38,7 +38,7 @@ The frozen corpus in the repository's `conformance/corpus/v1` exercises built-in
 
 ## Page components
 
-`halogen::schema::PageComponent` names built-in Inertia pages. The React renderer uses the part after `Halogen/` as its page path: `Halogen/Resources/Index` resolves to `pages/Resources/Index.tsx`.
+A page component is the name that the server renders a built-in Inertia page under; in Rust, `halogen::schema::PageComponent` holds them. The React renderer takes the part after `Halogen/` as its page's path: `Halogen/Resources/Index` resolves to `pages/Resources/Index.tsx`.
 
 | Component | The page | Props type |
 |---|---|---|
@@ -59,10 +59,10 @@ The frozen corpus in the repository's `conformance/corpus/v1` exercises built-in
 | `Halogen/Resources/View` | A record's View page | `ResourcesViewProps` |
 | `Halogen/Resources/Related` | A record's page of one relation manager | `ResourcesRelatedProps` |
 | `Halogen/Activity/Index` | The activity log | `ActivityIndexProps` |
-| `Halogen/OAuth/Authorize` | Consent for an OAuth client | `OAuthAuthorizeProps` |
+| `Halogen/OAuth/Authorize` | Consent for an OAuth client | `OauthAuthorizeProps` |
 | `Halogen/Screens/Show` | A composed screen | |
 
-Rust page-props structs flatten `SharedProps`; their generated TypeScript names only page-specific props because Inertia's `sharedPageProps` supplies the shared type. Shared values include `panel`, `translations` and `auth`. Optional or deferred values include navigation badges, notifications, render-hook props, queued runs and tenants.
+Each page's props are the props that every page shares, `SharedProps`, with the page's own beside them; the generated types compose the two, as `SharedProps & { .. }`. The shared props include `panel`, `translations` and `auth`. Navigation badges, notifications, render-hook props, queued runs and tenants arrive when the page asks for them or after it loads.
 
 A [custom page](../rust/pages/custom-pages.md) registers its own component name outside `Halogen/` and receives the props its Rust type declares.
 
@@ -79,15 +79,15 @@ A [custom page](../rust/pages/custom-pages.md) registers its own component name 
 | `Widget` | A widget of a dashboard or a resource's page |
 | `Panel`, `NavigationItem`, `NavigationGroup` | The panel's shell and navigation |
 | `Notification`, `Flash` | A toast, and what a response flashes |
-| `Expr` | A field's condition, as `field(Product::featured).is_true()` sends it, which the browser evaluates |
+| `Expr` | An expression on a field, as `field(Product::featured).is_true()` sends it, which the browser evaluates |
 | `ResourceRecord` | A record as the page received it, its projected columns by name |
 | `Icon`, `Color` | The lucide icons and the schema's colors |
 
-[`halogen_schema`](https://docs.rs/halogen-schema/latest/halogen_schema/) lists schema fields. [`halogen_schema::props`](https://docs.rs/halogen-schema/latest/halogen_schema/props/) lists page-props types.
+In Rust, [`halogen_schema`](https://docs.rs/halogen-schema/latest/halogen_schema/) lists the schema's fields and [`halogen_schema::props`](https://docs.rs/halogen-schema/latest/halogen_schema/props/) the pages' props.
 
 ## The generated TypeScript
 
-Halogen's contract, the JSON Schema files in `contract/v1`, describes the wire, and json2ts generates `packages/core/src/contract.gen.ts` from it; `npm run check` fails when the committed file differs. Import its types through the package entry:
+Halogen's contract, the JSON Schema files in `contract/v1`, describes the wire. json2ts generates `packages/core/src/contract.gen.ts` from it, one type per definition of the contract under the definition's name, and `npm run check` fails when the committed file differs. Import the types from the package's entry:
 
 ```ts {title="resources/js/halogen/components/stock-gauge.tsx"}
 import type { CustomColumnProps, ResourcesIndexProps } from '@halogenhq/core';
@@ -99,6 +99,6 @@ The generated file declares the schema version:
 export type Version = 1;
 ```
 
-The contract's descriptions become TSDoc. Schema properties use camelCase; record attributes retain column names, such as `shipping_country`. Optional payload keys become optional properties, such as `recordTitleAttribute?: string | null`.
+The contract's descriptions become TSDoc. Schema properties are camelCase, and record attributes keep their column names, such as `shipping_country`. A key that a payload may leave out becomes an optional property, such as `recordTitleAttribute?: string | null`.
 
 A [custom component](../rust/extending/custom-components.md) describes its props in a `.schema.json` beside the component, from which json2ts generates its `.schema.d.ts`. [The schema](../rust/concepts/schema-and-renderers.md) explains this flow; the [JavaScript reference](javascript-core.md) lists imports and [Version support](../rust/getting-started/compatibility.md) describes release compatibility.
