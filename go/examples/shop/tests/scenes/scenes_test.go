@@ -1,6 +1,7 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: each previewed sample's form, built by Go's builders, is the form
-// of the Rust scene of the same ID, which stands for both editions.
+// scenes: each previewed sample's form or table, built by Go's builders, is
+// the form or the table of the Rust scene of the same ID, which stands for
+// both editions.
 package scenes
 
 import (
@@ -11,7 +12,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
+
+	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -22,6 +26,7 @@ import (
 	codeeditor "shop/docs/forms/code-editor/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
+	queryfilter "shop/docs/tables/query-filter/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -44,6 +49,7 @@ var scenes = map[string]func() resource{
 	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
 	"forms/slider/1":         func() resource { return slider.Customers() },
 	"forms/slider/4":         product(slider.StockLevelsForm),
+	"tables/query-filter/4":  order(queryfilter.OrdersTable),
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -63,21 +69,28 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := json.Marshal(declared.Form)
+			var scene struct {
+				Form     any `json:"form"`
+				Resource struct {
+					Table any `json:"table"`
+				} `json:"resource"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			part, built, want := "form", any(declared.Form), scene.Form
+			if strings.HasPrefix(id, "tables/") {
+				part, built, want = "table", declared.Table, scene.Resource.Table
+			}
+			got, err := json.Marshal(built)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var scene struct {
-				Form any `json:"form"`
-			}
-			read(t, filepath.Join(previews, id+".json"), &scene)
-			var form any
-			if err := json.Unmarshal(got, &form); err != nil {
+			var drawn any
+			if err := json.Unmarshal(got, &drawn); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(form, scene.Form) {
-				want, _ := json.Marshal(scene.Form)
-				t.Errorf("the Go sample's form isn't the Rust scene's\n got: %s\nwant: %s", got, want)
+			if !reflect.DeepEqual(drawn, want) {
+				wanted, _ := json.Marshal(want)
+				t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
 			}
 		})
 	}
@@ -151,4 +164,28 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	}
+}
+
+// order returns the resource of a sample's table of orders, named by their
+// numbers, which the whole team may list and change.
+func order(build func(o *models.Order) *table.Table) func() resource {
+	return func() resource {
+		return halogen.NewResource[models.Order, models.User]().
+			Policy(halogen.Policy[models.Order, models.User]{
+				ViewAny: everyone,
+				Create:  everyone,
+				Update:  func(*models.Order) auth.Ability[models.User] { return everyone() },
+				Delete:  func(*models.Order) auth.Ability[models.User] { return everyone() },
+			}).
+			RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+			Form(func(o *models.Order) *form.Form {
+				return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
+			}).
+			Table(build)
+	}
+}
+
+// everyone lets every member of the team.
+func everyone() auth.Ability[models.User] {
+	return func(context.Context, *models.User) error { return nil }
 }
