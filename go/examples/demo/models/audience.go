@@ -1,0 +1,171 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/db"
+)
+
+// Edition is one of the newsletter's editions, which a reader subscribes to.
+type Edition struct {
+	Key   string
+	Label string
+}
+
+// Editions are the newsletter's editions.
+var Editions = []Edition{
+	{"weekly", "The Weekly Forge"},
+	{"releases", "Release notes"},
+	{"events", "Meetups and events"},
+	{"careers", "Careers"},
+}
+
+// SubscriberStatus is where a reader is in the double opt-in, and after it.
+type SubscriberStatus string
+
+// The places of a reader in the double opt-in.
+const (
+	// SubscriberStatusPending hasn't opened the confirmation email yet.
+	SubscriberStatusPending      SubscriberStatus = "pending"
+	SubscriberStatusSubscribed   SubscriberStatus = "subscribed"
+	SubscriberStatusUnsubscribed SubscriberStatus = "unsubscribed"
+	// SubscriberStatusBounced is an address that no longer takes mail.
+	SubscriberStatusBounced SubscriberStatus = "bounced"
+)
+
+// SubscriberTag is what an issue's editor's note fills in for each reader it
+// greets.
+type SubscriberTag string
+
+// The merge tags of an editor's note.
+const (
+	SubscriberTagFirstName SubscriberTag = "first_name"
+	SubscriberTagEmail     SubscriberTag = "email"
+)
+
+// Subscriber is a reader of the newsletter.
+type Subscriber struct {
+	ID int64 `json:"id"`
+	// PublicationID is the title whose newsletter the reader subscribes to.
+	PublicationID int64            `json:"publication_id"`
+	Email         string           `json:"email"`
+	FirstName     string           `json:"first_name"`
+	LastName      *string          `json:"last_name"`
+	Status        SubscriberStatus `json:"status" db:",default"`
+	// Interests are the editions they read, keys of Editions.
+	Interests db.JSON[[]string] `json:"interests"`
+	// Locale is the language of their newsletter, en or vi.
+	Locale string `json:"locale" db:",default"`
+	// Source is where they subscribed: panel, import or website.
+	Source string `json:"source" db:",default"`
+	// ConfirmedAt is when they confirmed their address.
+	ConfirmedAt *time.Time `json:"confirmed_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+
+	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
+}
+
+// MergeTag returns what tag reads for this reader.
+func (s *Subscriber) MergeTag(tag SubscriberTag) string {
+	if tag == SubscriberTagEmail {
+		return s.Email
+	}
+
+	return s.FirstName
+}
+
+// IssueStatus is where an issue is on its way to the readers.
+type IssueStatus string
+
+// The places of an issue on its way to the readers.
+const (
+	IssueStatusDraft IssueStatus = "draft"
+	// IssueStatusScheduled goes out at its SendAt.
+	IssueStatusScheduled IssueStatus = "scheduled"
+	IssueStatusSent      IssueStatus = "sent"
+)
+
+// HeadingBlock is a heading that opens a part of an issue.
+type HeadingBlock struct {
+	Content string `json:"content"`
+}
+
+// StoryBlock is a story the issue links to, usually one of the magazine's
+// posts.
+type StoryBlock struct {
+	// PostID is the magazine's post that the story is, if it is one.
+	PostID  *int64 `json:"post_id"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
+	URL     string `json:"url"`
+}
+
+// SponsorBlock is a sponsor's message, which pays for the issue.
+type SponsorBlock struct {
+	Name  string `json:"name"`
+	URL   string `json:"url"`
+	Blurb string `json:"blurb"`
+	// Logo is the path of the sponsor's logo on the public disk.
+	Logo *string `json:"logo"`
+}
+
+// IssueSection is one of the blocks an issue is composed from, in order: a
+// heading, a story or a sponsor, which its type names and its data holds.
+type IssueSection struct {
+	Type string `json:"type"`
+	Data any    `json:"data"`
+}
+
+// The types of an issue's blocks.
+const (
+	IssueSectionHeading = "heading"
+	IssueSectionStory   = "story"
+	IssueSectionSponsor = "sponsor"
+)
+
+// Issue is an issue of the newsletter, composed in the panel and sent to the
+// subscribers.
+type Issue struct {
+	ID int64 `json:"id"`
+	// PublicationID is the title that the issue belongs to.
+	PublicationID int64 `json:"publication_id"`
+	// Number is the issue's number, which it keeps once created.
+	Number  int32  `json:"number"`
+	Subject string `json:"subject"`
+	// Preheader is the line that email clients show after the subject.
+	Preheader *string `json:"preheader"`
+	// Intro is the editor's note that opens the issue, in HTML, which greets
+	// each reader through its merge tags.
+	Intro    *string                 `json:"intro"`
+	Sections db.JSON[[]IssueSection] `json:"sections"`
+	// TrackOpens is whether the email reports when it's opened, which the
+	// database turns on for an issue that leaves it out.
+	TrackOpens *bool       `json:"track_opens" db:",default"`
+	Status     IssueStatus `json:"status" db:",default"`
+	// SendAt is when a scheduled issue goes out.
+	SendAt    *time.Time `json:"send_at"`
+	SentAt    *time.Time `json:"sent_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+
+	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
+}
+
+// Setting is the publication's settings: the one row that the Settings page
+// edits.
+type Setting struct {
+	ID       int64   `json:"id"`
+	SiteName string  `json:"site_name"`
+	Tagline  *string `json:"tagline"`
+	// ContactEmail is where readers write to the newsroom, and the sender of
+	// the magazine's mail.
+	ContactEmail string `json:"contact_email"`
+	// CommentsEnabledByDefault is whether a new post opens for comments.
+	CommentsEnabledByDefault *bool `json:"comments_enabled_by_default" db:",default"`
+	// StructuredData is the publisher's JSON-LD, which the website embeds in
+	// every page.
+	StructuredData *string   `json:"structured_data"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}

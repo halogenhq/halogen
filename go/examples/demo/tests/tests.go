@@ -1,0 +1,39 @@
+// Package tests starts The Forge for its tests, on its seed, in a database
+// of each test's own: PostgreSQL when DATABASE_URL names one, and SQLite in
+// memory otherwise.
+package tests
+
+import (
+	"os"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+
+	"demo/bootstrap"
+)
+
+// key is The Forge's application key in its tests, which encrypts the seed's
+// secrets the same in every run, so that a seeded copy of the database that
+// an earlier run left decrypts in this one, as The Forge's Rust edition's
+// tests do with the same key.
+const key = "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE="
+
+// New returns a client of The Forge, seeded.
+func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	env := map[string]string{
+		"APP_NAME": "The Forge",
+		"APP_ENV":  "testing",
+		"APP_URL":  "http://localhost",
+		"APP_KEY":  key,
+	}
+	if os.Getenv("DATABASE_URL") == "" {
+		env["DATABASE_URL"] = "sqlite::memory:"
+	}
+	with = append([]laraveltest.Option{
+		laraveltest.Env(env),
+		laraveltest.RefreshDatabase,
+		laraveltest.SeedOnce("database"),
+	}, with...)
+
+	return laraveltest.New(t, bootstrap.Options(), with...)
+}

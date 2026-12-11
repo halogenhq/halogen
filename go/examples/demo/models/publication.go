@@ -1,0 +1,28 @@
+package models
+
+import "time"
+
+// Publication is a title of the publisher: The Forge, and its sister title
+// The Anvil. Its staff belong to it through the publication_user table, and
+// the panels find it by its slug, as /admin/forge.
+type Publication struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Tagline is the line under the title on the website's masthead.
+	Tagline *string `json:"tagline"`
+	// Logo is the path of the title's logo on the public disk, which the
+	// tenant menu shows.
+	Logo *string `json:"logo"`
+	// Color is the title's accent, as #1447e6.
+	Color     *string   `json:"color"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Users []User `json:"users,omitzero" model:"belongs_to_many"`
+}
+
+// RouteKeyName names a title in its URLs by its slug.
+func (Publication) RouteKeyName() string {
+	return "slug"
+}

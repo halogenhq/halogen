@@ -1,0 +1,20 @@
+package models
+
+import "time"
+
+// Tag is a topic that posts are tagged with, through the post_tag join table,
+// curated by the editors from a post.
+type Tag struct {
+	ID int64 `json:"id"`
+	// PublicationID is the title that the tag belongs to.
+	PublicationID int64  `json:"publication_id"`
+	Name          string `json:"name"`
+	// Handle is the hashtag, lowercase and without dashes, that editors paste
+	// into social posts.
+	Handle    string    `json:"handle"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
+	Posts       []Post       `json:"posts,omitzero" model:"belongs_to_many"`
+}
