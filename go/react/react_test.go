@@ -62,6 +62,25 @@ func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 	}
 }
 
+func TestTheHashedChunksAreCachedForGoodWithNoID(t *testing.T) {
+	renderer := react.New()
+	chunks, err := fs.ReadDir(renderer.Assets(), "assets")
+	if err != nil || len(chunks) == 0 {
+		t.Fatalf("the bundle has no chunks: %v", err)
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
+	response := client.Get("/vendor/" + react.Namespace + "/assets/" + chunks[0].Name())
+	if response.Status != http.StatusOK {
+		t.Fatalf("the chunk %s is %d", chunks[0].Name(), response.Status)
+	}
+	if cache := response.Header.Get("Cache-Control"); cache != "public, max-age=31536000, immutable" {
+		t.Errorf("the chunk %s is cached as %q, not for good", chunks[0].Name(), cache)
+	}
+	if cache := client.Get("/vendor/" + react.Namespace + "/assets/missing.js").Header.Get("Cache-Control"); strings.Contains(cache, "immutable") {
+		t.Errorf("a chunk that the bundle doesn't hold is cached as %q", cache)
+	}
+}
+
 func TestTheStylesheetIsAFileOfThePackage(t *testing.T) {
 	renderer := react.New()
 	if file, ok := strings.CutPrefix(renderer.Stylesheet(), renderer.Package()+"/"); !ok || file == "" {

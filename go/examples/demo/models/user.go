@@ -1,0 +1,196 @@
+// Package models holds The Forge's models: the publisher's titles and their
+// staff, the newsroom's sections, tags, posts and comments, the events desk's
+// venues, meetups and their agendas, the audience desk's subscribers and
+// newsletter issues, the publication's settings, the website's redirects and
+// the lists' saved views, as The Forge's Rust edition declares them.
+package models
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"strconv"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+// Role is what a staff member does at the magazine, which decides what the
+// panel lets them do.
+type Role string
+
+// The magazine's roles.
+const (
+	// RoleAdmin is the editor-in-chief and the publisher: everything, and
+	// the only ones who see writers' fees and manage other staff.
+	RoleAdmin Role = "admin"
+	// RoleEditor is a section editor: every post, the taxonomy, issues and
+	// settings.
+	RoleEditor Role = "editor"
+	// RoleAuthor is a staff writer, who reaches only their own posts.
+	RoleAuthor Role = "author"
+	// RoleContributor is a freelance writer: as an author, but an editor
+	// publishes their posts and their licensed covers stay private.
+	RoleContributor Role = "contributor"
+	// RoleModerator is a community manager: comments, meetups, venues and
+	// subscribers.
+	RoleModerator Role = "moderator"
+	// RoleViewer is a board member or an analyst, who reads everything but
+	// subscribers and writes nothing.
+	RoleViewer Role = "viewer"
+)
+
+// Label returns the role's name, as the panel shows it beside the staff
+// member's.
+func (r Role) Label() string {
+	switch r {
+	case RoleAdmin:
+		return "Admin"
+	case RoleEditor:
+		return "Editor"
+	case RoleAuthor:
+		return "Author"
+	case RoleContributor:
+		return "Contributor"
+	case RoleModerator:
+		return "Moderator"
+	case RoleViewer:
+		return "Viewer"
+	}
+
+	return string(r)
+}
+
+// CanEdit reports whether the role runs the magazine's content: posts, the
+// taxonomy, issues, settings and the events' programme.
+func (r Role) CanEdit() bool {
+	return r == RoleAdmin || r == RoleEditor
+}
+
+// CanModerate reports whether the role runs the community: comments,
+// meetups, venues and subscribers.
+func (r Role) CanModerate() bool {
+	return r.CanEdit() || r == RoleModerator
+}
+
+// IsWriter reports whether the role writes posts of its own and reaches no
+// one else's.
+func (r Role) IsWriter() bool {
+	return r == RoleAuthor || r == RoleContributor
+}
+
+// User is a member of the magazine's staff, who logs in to the panel with
+// their password and a second factor: a code from their authenticator app,
+// with recovery codes for a lost phone, a code by email, or a passkey.
+type User struct {
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Email           string     `json:"email"`
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	Password        string     `json:"-"`
+	RememberToken   *string    `json:"-"`
+	Role            Role       `json:"role"`
+	// Bio is the few lines the website prints under the staff member's
+	// articles.
+	Bio *string `json:"bio"`
+	// Avatar is the path of the staff member's portrait on the public disk,
+	// which the website shows too.
+	Avatar *string `json:"avatar"`
+	// Locale is the language the panel speaks to them, en or vi.
+	Locale string `json:"locale" db:",default"`
+	// Timezone is the IANA time zone that the panel shows them times in, for
+	// staff who work away from the newsroom, or none for the newsroom's own,
+	// Hanoi's.
+	Timezone *string `json:"timezone"`
+	// APIToken is the token of the magazine's own API, which only admins see
+	// and rotate in the panel.
+	APIToken *string `json:"api_token" db:"api_token"`
+	// AppAuthenticationSecret is the secret of the staff member's
+	// authenticator app, encrypted, while app authentication is on.
+	AppAuthenticationSecret *crypt.Encrypted[string] `json:"-"`
+	// AppAuthenticationLastStep is the last time step whose code passed, so
+	// that a code passes once.
+	AppAuthenticationLastStep *int64 `json:"-"`
+	// AppAuthenticationRecoveryCodes are the hashes of the unused recovery
+	// codes, encrypted.
+	AppAuthenticationRecoveryCodes *crypt.Encrypted[[]string] `json:"-"`
+	// HasEmailAuthentication is whether the panel mails the staff member a
+	// code as they log in.
+	HasEmailAuthentication bool `json:"has_email_authentication" db:",default"`
+	// Passkeys are the passkeys that the staff member registered on their
+	// profile.
+	Passkeys  *db.JSON[[]jsontext.Value] `json:"-"`
+	CreatedAt time.Time                  `json:"created_at"`
+	UpdatedAt time.Time                  `json:"updated_at"`
+
+	Posts []Post `json:"posts,omitzero" model:"has_many"`
+	// ReviewedPosts are the posts the staff member reviews.
+	ReviewedPosts []Post `json:"reviewed_posts,omitzero" model:"has_many,foreign_key=reviewer_id"`
+	// Categories are the sections the staff member covers, their beats.
+	Categories []Category `json:"categories,omitzero" model:"belongs_to_many"`
+	// Publications are the titles the staff member works for. Admins run
+	// every title, whether or not it lists them.
+	Publications []Publication `json:"publications,omitzero" model:"belongs_to_many"`
+}
+
+var _ auth.Authenticatable = User{}
+
+// AuthIdentifier returns the staff member's ID, which the session keeps.
+func (u User) AuthIdentifier() string {
+	return strconv.FormatInt(u.ID, 10)
+}
+
+// AuthPassword returns the hash of the staff member's password.
+func (u User) AuthPassword() string {
+	return u.Password
+}
+
+// AuthRememberToken returns the token of the staff member's remembered
+// login, or "" for none.
+func (u User) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+
+	return *u.RememberToken
+}
+
+// IsAdmin reports whether the staff member is an admin.
+func (u *User) IsAdmin() bool {
+	return u.Role == RoleAdmin
+}
+
+// Tenants returns the titles that the staff member works for, by name,
+// which the panel lets them open.
+func (u *User) Tenants(ctx context.Context) ([]Publication, error) {
+	return u.publications().OrderBy("name").Get(ctx)
+}
+
+// DefaultTenant returns the title that the staff member joined first, which
+// the panel opens on, or nil for none.
+func (u *User) DefaultTenant(ctx context.Context) (*Publication, error) {
+	first, err := u.publications().OrderBy("created_at").OrderBy("id").Limit(1).Get(ctx)
+	if err != nil || len(first) == 0 {
+		return nil, err
+	}
+
+	return &first[0], nil
+}
+
+// CanAccessTenant reports whether the staff member works for publication:
+// any other title's pages are a 404 to them.
+func (u *User) CanAccessTenant(ctx context.Context, publication *Publication) (bool, error) {
+	return u.publications().Where("id", "=", publication.ID).Exists(ctx)
+}
+
+// publications returns the titles that the staff member works for: every
+// title for an admin, whether or not it lists them.
+func (u *User) publications() *model.Builder[Publication] {
+	if u.IsAdmin() {
+		return model.Query[Publication]()
+	}
+
+	return model.Related[Publication](u, "publications")
+}

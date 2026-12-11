@@ -3,37 +3,12 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/text-input",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/textarea",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/select",
             "phase": "P70"
         },
         {
             "language": "go",
-            "declaration": "forms/toggle",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/date-time-picker",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/date-time-picker-wall-time",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/checkbox",
             "phase": "P70"
         },
         {
@@ -59,11 +34,6 @@
         {
             "language": "go",
             "declaration": "forms/radio",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/hidden",
             "phase": "P70"
         },
         {
@@ -213,18 +183,13 @@
         },
         {
             "language": "go",
-            "declaration": "forms/field-state",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/field-presentation",
             "phase": "P70"
         },
         {
             "language": "go",
             "declaration": "forms/ai-access",
-            "phase": "P70"
+            "phase": "P54"
         },
         {
             "language": "go",
@@ -264,11 +229,6 @@
         {
             "language": "go",
             "declaration": "tables/text-column",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/icon-column",
             "phase": "P70"
         },
         {

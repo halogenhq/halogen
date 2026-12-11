@@ -1,15 +1,88 @@
+{{- $shell := halogenShell .Component .Props -}}
 <!DOCTYPE html>
-<html lang="{{.Data.locale}}">
+<html lang="{{$shell.Locale}}" dir="{{$shell.Direction}}" class="h-full">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta property="csp-nonce" nonce="{{cspNonce}}">
         <link rel="stylesheet" href="{{vendorAsset .Data.assets "fonts.css"}}">
         <link rel="stylesheet" href="{{vendorAsset .Data.assets "app.css"}}">
+        {{- if $shell.Kind}}
+        {{- /*
+            The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
+            the page already holds, with placeholders where the page will be, at the places the app draws them: the
+            sidebar's width, its brand row, the dashboard and the items without a group, then each group, folded as
+            the server starts it, an icon's place beside each item, the top bar's height and the page's padding. The
+            renderer draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every
+            renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
+        */}}
+        <style nonce="{{cspNonce}}">
+            #app:not(:empty) ~ [data-halogen-shell] { display: none; }
+            [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
+            [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--inset); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
+            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; flex: none; width: var(--shell-width, var(--sidebar-width-open)); border-inline-end: 1px solid var(--sidebar-border); background: var(--background); color: var(--sidebar-foreground); font-size: 0.875rem; }
+            [data-halogen-shell="app"] .head { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
+            [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; font-weight: 600; color: var(--foreground); }
+            [data-halogen-shell="app"] .group { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; }
+            [data-halogen-shell="app"] .label { display: flex; align-items: center; height: 2rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
+            [data-halogen-shell="app"] .item { display: flex; align-items: center; gap: 0.5rem; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            [data-halogen-shell="app"] .item::before { content: ""; flex: none; width: 1rem; height: 1rem; border-radius: 0.25rem; background: var(--inset); }
+            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, var(--sidebar-width-rail)); }
+            [data-halogen-shell="app"][data-collapsed] :is(.brand, .label, .item) { visibility: hidden; }
+            [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
+            [data-halogen-shell="app"] .header { height: var(--topbar-height); border-bottom: 1px solid var(--border); }
+            [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: var(--region-gap); max-width: var(--content-width); margin-inline: auto; padding: var(--page-padding); }
+            [data-halogen-shell="auth"] { align-items: center; justify-content: center; padding: 1.5rem; }
+            [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
+            @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
+            @media (min-width: 48rem) { [data-breakpoint="md"] .sidebar { display: flex; } }
+            @media (min-width: 64rem) { [data-breakpoint="lg"] .sidebar { display: flex; } }
+            @media (min-width: 80rem) { [data-breakpoint="xl"] .sidebar { display: flex; } }
+            @keyframes halogen-shell-pulse { 50% { opacity: 0.5; } }
+            @media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
+        </style>
+        {{- end}}
+        {{- range .Data.preloads}}
+        <link rel="modulepreload" href="{{.}}" nonce="{{cspNonce}}">
+        {{- end}}
         <script type="module" src="{{vendorAsset .Data.assets "app.js"}}" nonce="{{cspNonce}}"></script>
         {{.Head}}
     </head>
     <body class="h-full antialiased">
         {{.Body}}
+        {{- if eq $shell.Kind "app"}}
+        <div data-halogen-shell="app" data-breakpoint="{{$shell.Breakpoint}}" {{if $shell.Collapsed}}data-collapsed{{end}} aria-hidden="true" style="{{with $shell.Width}}--shell-width: {{.}};{{end}}{{with $shell.CollapsedWidth}}--shell-width-collapsed: {{.}};{{end}}">
+            {{- if $shell.WithNavigation}}
+            <div class="sidebar">
+                <div class="head">
+                    <div class="brand">{{$shell.BrandName}}</div>
+                </div>
+                {{- range $shell.Groups}}
+                <div class="group">
+                    {{- with .Label}}<div class="label">{{.}}</div>{{end}}
+                    {{- range .Items}}<div class="item">{{.}}</div>{{end}}
+                </div>
+                {{- end}}
+            </div>
+            {{- end}}
+            <div class="main">
+                {{- if $shell.WithTopbar}}<div class="header"></div>{{end}}
+                <div class="content">
+                    <div class="bar" style="width: 12rem; height: 2rem"></div>
+                    <div class="bar" style="height: 2rem; max-width: 24rem"></div>
+                    <div class="bar" style="height: 20rem"></div>
+                </div>
+            </div>
+        </div>
+        {{- else if eq $shell.Kind "auth"}}
+        <div data-halogen-shell="auth" aria-hidden="true">
+            <div class="card">
+                <div class="bar" style="height: 2rem; width: 60%; align-self: center"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+            </div>
+        </div>
+        {{- end}}
     </body>
 </html>

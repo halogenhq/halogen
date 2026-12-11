@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // Category is a shelf of the catalog, under another one or at its top.
@@ -21,10 +23,44 @@ type ProductStatus string
 
 // The statuses of a product.
 const (
-	ProductStatusDraft    ProductStatus = "draft"
-	ProductStatusActive   ProductStatus = "active"
+	// ProductStatusDraft is a product still being written up, which the
+	// store doesn't show.
+	ProductStatusDraft ProductStatus = "draft"
+	// ProductStatusActive is a product on sale.
+	ProductStatusActive ProductStatus = "active"
+	// ProductStatusArchived is a product no longer sold, kept for the orders
+	// that hold it.
 	ProductStatusArchived ProductStatus = "archived"
 )
+
+// ProductStatuses are the statuses of a product, in the order the panel
+// lists them.
+var ProductStatuses = []ProductStatus{ProductStatusDraft, ProductStatusActive, ProductStatusArchived}
+
+// Label returns the status as the panel shows it.
+func (s ProductStatus) Label() string {
+	switch s {
+	case ProductStatusActive:
+		return "Active"
+	case ProductStatusArchived:
+		return "Archived"
+	default:
+		return "Draft"
+	}
+}
+
+// Color returns the color the panel shows the status in: gray for a draft,
+// success for a product on sale and warning for an archived one.
+func (s ProductStatus) Color() schema.Color {
+	switch s {
+	case ProductStatusActive:
+		return schema.ColorSuccess
+	case ProductStatusArchived:
+		return schema.ColorWarning
+	default:
+		return schema.ColorGray
+	}
+}
 
 // Product is an item of the catalog, on one of its shelves. Its URLs name it
 // by its slug. A new product takes its stock, status and featured flag from
@@ -43,9 +79,22 @@ type Product struct {
 	Featured    bool            `json:"featured" db:",default"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+
+	Category *Category `json:"category,omitzero" model:"belongs_to"`
 }
 
 // RouteKeyName names a product in its URLs by its slug.
 func (Product) RouteKeyName() string {
 	return "slug"
+}
+
+// Tag is a label that the store's search and collections find products by,
+// such as Wireless or Gift idea, linked to its products through the
+// product_tag join table.
+type Tag struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }

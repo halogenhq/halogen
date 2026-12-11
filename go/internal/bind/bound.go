@@ -1,6 +1,9 @@
 package bind
 
 import (
+	"context"
+	"encoding/json/jsontext"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/validation"
@@ -25,13 +28,35 @@ type Input struct {
 	// Rules are the field's validation rules, which run on the value that the
 	// request sends for it.
 	Rules []validation.Rule
-	// RequiredOn lists the operations on which the field also requires a
-	// value.
+	// RequiredOn lists the operations on which the field requires a value.
 	RequiredOn []schema.Operation
 	// Unwritten lists the operations on which the field is hidden or
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.
 	Unwritten []schema.Operation
+	// Conditions are the expressions over the form's values that hide,
+	// disable or require the field, which the server evaluates on the
+	// submitted values as the browser does.
+	Conditions Conditions
+	// Default is the value that the create page starts with, as JSON, which
+	// a create also writes when the request leaves the field out, if any.
+	Default jsontext.Value
+	// Unique is whether no other record of the model may hold the value,
+	// which the resource checks against its table, leaving out the record
+	// that it updates.
+	Unique bool
+	// FillOnCreate, when set, gives the value that a create writes, whatever
+	// the request sends, for the user on ctx.
+	FillOnCreate func(ctx context.Context) (any, error)
+	// Related is the model whose records a relationship select chooses, or
+	// nil.
+	Related reflect.Type
+	// Options, when set, finds the options of a select that loads them from
+	// the field-options endpoint.
+	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// OptionLabels, when set, finds the labels of the options that a
+	// record's value chooses, which the edit and view pages preload.
+	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 }
 
 // Writes reports whether the input writes its column on operation.
@@ -39,7 +64,8 @@ func (i Input) Writes(operation schema.Operation) bool {
 	return !slices.Contains(i.Unwritten, operation)
 }
 
-// RulesOn returns the input's validation rules on operation.
+// RulesOn returns the input's validation rules on operation, starting with
+// the required rule when the field requires a value there.
 func (i Input) RulesOn(operation schema.Operation) []validation.Rule {
 	if slices.Contains(i.RequiredOn, operation) {
 		return append([]validation.Rule{rule.Required}, i.Rules...)
@@ -59,4 +85,11 @@ type Table struct {
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
+	// Filters are the filters that ?filter[name]= sets.
+	Filters []Filter
+	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
+	// page number.
+	Cursor bool
+	// Tabs are the tabs that ?tab= chooses, the first being the default.
+	Tabs []Tab
 }

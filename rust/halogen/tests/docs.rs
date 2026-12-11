@@ -6,7 +6,9 @@
 //! samples compile as doctests of Shop (`rust/examples/shop/src/docs/`) unless they wait on a phase that
 //! isn't done, each sample's live preview has its scene, and its prose holds none of the skill's rejected
 //! words. The Go edition mirrors the Rust one: the same slugs, sidebar order and H2 and H3 anchors, with
-//! every Rust page it lacks in `docs/go/known-missing.json`. Shared pages hold no Rust or Go.
+//! every Rust page it lacks in `docs/go/known-missing.json` unless the outline marks the page as the Rust
+//! edition's alone; its samples are regions of Go Shop (`go/examples/shop`) that it includes under the IDs
+//! of its Rust page's samples. Shared pages hold no Rust or Go.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -37,6 +39,11 @@ fn go_dir() -> PathBuf {
 /// The pages both editions share, `docs/shared/`.
 fn shared_dir() -> PathBuf {
     docs_dir().join("shared")
+}
+
+/// Go Shop, `go/examples/shop`, whose files hold the Go edition's samples.
+fn go_shop_dir() -> PathBuf {
+    repository().join("go/examples/shop")
 }
 
 fn skill_dir() -> PathBuf {
@@ -783,13 +790,17 @@ fn each_row_of_the_coverage_map_links_its_page() {
     assert!(unlinked.is_empty(), "link each row to its docs page: {unlinked:#?}");
 }
 
-/// A page of the skill's outline: its slug in its section, its type, and its sidebar group, empty for the
-/// pages listed before the first group.
+/// A page of the skill's outline: its slug in its section, its type, its sidebar group, empty for the
+/// pages listed before the first group, and whether its Go column marks it as the Rust edition's alone.
 struct OutlinePage {
     slug: String,
     kind: String,
     group: String,
+    rust_only: bool,
 }
+
+/// The mark of the outline's Go column for a page that has no Go edition, as a historic upgrade guide.
+const RUST_ONLY: &str = "Rust only";
 
 /// A section of the outline: its folder, its sidebar title, the band of the edition's sidebar it sits in,
 /// and its pages in order.
@@ -843,7 +854,7 @@ impl OutlineSection {
 
 /// The sections of the skill's `outline.md`. A band is a `## Band` heading, a section a `### Title ·
 /// \`folder\`` heading under it, and a page a row of the section's table, `| \`slug\` | Title | type |
-/// Group | … |`; any other `##` heading ends the bands' part.
+/// Group | Go | … |`; any other `##` heading ends the bands' part.
 fn outline() -> Vec<OutlineSection> {
     let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
     let (mut sections, mut band, mut in_section) = (Vec::<OutlineSection>::new(), String::new(), false);
@@ -868,6 +879,7 @@ fn outline() -> Vec<OutlineSection> {
                 slug: cells[0].trim_matches('`').to_owned(),
                 kind: cells[2].to_owned(),
                 group: cells[3].to_owned(),
+                rust_only: cells[4] == RUST_ONLY,
             });
         }
     }
@@ -954,17 +966,35 @@ struct KnownMissing {
 }
 
 /// Go's pages are Rust's: the same slugs in the same sections and sidebar order, each of the outline's
-/// type, and every Rust page without its Go page is in `docs/go/known-missing.json` with a phase that isn't
-/// done, which lists no other page.
+/// type. Every Rust page without its Go page is in `docs/go/known-missing.json` with a phase that isn't
+/// done, which lists no other page, unless the outline's Go column marks it as the Rust edition's alone,
+/// which no Go page and no entry names.
 #[test]
 fn go_pages_mirror_rust_pages() {
     let sections = outline();
     let mut problems = Vec::new();
     let go_pages = pages_in(&go_dir());
     let rust_pages = pages_in(&rust_dir());
+    let rust_only: BTreeSet<String> = sections
+        .iter()
+        .filter(|section| section.folder != "shared")
+        .flat_map(|section| {
+            section
+                .pages
+                .iter()
+                .filter(|page| page.rust_only)
+                .map(|page| format!("{}/{}", section.folder, page.slug))
+        })
+        .collect();
     for (name, page) in &go_pages {
         if !rust_pages.contains_key(name) {
             problems.push(format!("{}: the Rust edition has no `{name}`", relative(page)));
+        }
+        if rust_only.contains(name) {
+            problems.push(format!(
+                "{}: the outline marks `{name}` as the Rust edition's alone",
+                relative(page)
+            ));
         }
     }
     for section in sections.iter().filter(|section| section.folder != "shared") {
@@ -1011,6 +1041,12 @@ fn go_pages_mirror_rust_pages() {
                 entry.page
             ));
         }
+        if rust_only.contains(&entry.page) {
+            problems.push(format!(
+                "known-missing.json: the outline marks `{}` as the Rust edition's alone; take it off",
+                entry.page
+            ));
+        }
         match phases.get(&entry.phase) {
             None => problems.push(format!(
                 "known-missing.json: `{}` is no phase of roadmap/README.md",
@@ -1024,7 +1060,7 @@ fn go_pages_mirror_rust_pages() {
         }
     }
     for name in rust_pages.keys() {
-        if !go_pages.contains_key(name) && !listed.contains(name.as_str()) {
+        if !go_pages.contains_key(name) && !listed.contains(name.as_str()) && !rust_only.contains(name) {
             problems.push(format!(
                 "known-missing.json: list `{name}` with the phase that writes its Go page"
             ));
@@ -1061,6 +1097,167 @@ fn go_headings_match_rust_headings() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// The language a fence names, `rust` for `rust,standalone_crate {title="…"}`.
+fn fence_language(fence: &Fence) -> &str {
+    fence.info.split([',', ' ', '{']).next().unwrap_or_default()
+}
+
+/// The IDs of a Rust page's samples, `<page>/<n>`, `n` the sample's place among the page's fenced code
+/// blocks from 1, as `rust/examples/shop/build.rs` names a scene.
+fn rust_sample_ids(name: &str, markdown: &str) -> Vec<String> {
+    split_fences(markdown)
+        .1
+        .iter()
+        .enumerate()
+        .filter(|(_, fence)| fence_language(fence) == "rust")
+        .map(|(index, _)| format!("{name}/{}", index + 1))
+        .collect()
+}
+
+/// A Go page's include of a region of Go Shop, `::include[<path>#<id>]{meta='…'}`, Fumadocs' include
+/// directive: the line it's on, the path relative to the page, and the region's ID, empty when the
+/// directive includes the whole file.
+struct Include {
+    line: usize,
+    path: String,
+    region: String,
+}
+
+/// The include directives on the lines of a page outside its fenced code blocks. Fumadocs splits the
+/// specifier at its last `#`.
+fn includes(lines: &[(usize, &str)]) -> Vec<Include> {
+    lines
+        .iter()
+        .filter_map(|(line, text)| {
+            let specifier = text.trim().strip_prefix("::include[")?.split_once(']')?.0;
+            let (path, region) = specifier.rsplit_once('#').unwrap_or((specifier, ""));
+            Some(Include {
+                line: *line,
+                path: path.to_owned(),
+                region: region.to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// The IDs of a Go file's regions, each opened by a `//#region <id>` line and closed by `//#endregion <id>`.
+fn regions(source: &str) -> BTreeSet<String> {
+    let marked = |marker: &str| -> BTreeSet<String> {
+        source
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(marker))
+            .map(|id| id.trim().to_owned())
+            .collect()
+    };
+    let opened = marked("//#region ");
+    opened.intersection(&marked("//#endregion ")).cloned().collect()
+}
+
+/// The `.go` files under `dir`, at any depth.
+fn go_files(dir: &Path) -> Vec<PathBuf> {
+    let (mut folders, mut files) = (vec![dir.to_path_buf()], Vec::new());
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "go") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// A Go sample is a region of Go Shop that its page includes, never code typed into the page. Each region
+/// a Go page includes exists in Go Shop under its ID, and the ID is a Rust sample's of the same page, so
+/// the editions' samples line up; every region of Go Shop carries a Rust sample's ID, so a Rust page that
+/// renumbers its samples renames the regions too.
+#[test]
+fn go_samples_are_regions_of_go_shop() {
+    let rust_samples: BTreeSet<String> = pages_in(&rust_dir())
+        .iter()
+        .flat_map(|(name, page)| rust_sample_ids(name, &fs::read_to_string(page).unwrap()))
+        .collect();
+    let shop = go_shop_dir();
+    let mut problems = Vec::new();
+    let mut shop_regions = BTreeMap::new();
+    for file in go_files(&shop) {
+        let found = regions(&fs::read_to_string(&file).unwrap());
+        for id in found.iter().filter(|id| !rust_samples.contains(*id)) {
+            problems.push(format!(
+                "{}: the region `{id}` is no Rust sample's ID: name it after the sample it translates",
+                relative(&file)
+            ));
+        }
+        shop_regions.insert(file, found);
+    }
+    for (name, page) in pages_in(&go_dir()) {
+        let markdown = fs::read_to_string(&page).unwrap();
+        let (lines, fences) = split_fences(&markdown);
+        for fence in fences
+            .iter()
+            .filter(|fence| matches!(fence_language(fence), "rust" | "go"))
+        {
+            problems.push(format!(
+                "{}:{}: include the sample from Go Shop, `::include[<file>#<id>]`, rather than typing it",
+                relative(&page),
+                fence.line
+            ));
+        }
+        for include in includes(&lines) {
+            let at = format!("{}:{}", relative(&page), include.line);
+            let file = page
+                .parent()
+                .unwrap()
+                .join(&include.path)
+                .canonicalize()
+                .ok()
+                .filter(|file| file.starts_with(&shop));
+            let Some(file) = file else {
+                problems.push(format!("{at}: `{}` is no file of Go Shop", include.path));
+                continue;
+            };
+            if !include.region.starts_with(&format!("{name}/")) || !rust_samples.contains(&include.region) {
+                problems.push(format!(
+                    "{at}: `{}` is no sample of docs/rust/{name}.md: include a region by its Rust sample's ID",
+                    include.region
+                ));
+            }
+            if !shop_regions
+                .get(&file)
+                .is_some_and(|found| found.contains(&include.region))
+            {
+                problems.push(format!("{at}: {} has no region `{}`", relative(&file), include.region));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn includes_and_regions_are_read_as_fumadocs_reads_them() {
+    let page = "Intro\n::include[../../../go/examples/shop/admin/products.go#getting-started/quickstart/6]{meta='title=\"admin/products.go\"'}\n";
+    let lines: Vec<(usize, &str)> = page
+        .lines()
+        .enumerate()
+        .map(|(index, line)| (index + 1, line))
+        .collect();
+    let found = includes(&lines);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].line, 2);
+    assert_eq!(found[0].path, "../../../go/examples/shop/admin/products.go");
+    assert_eq!(found[0].region, "getting-started/quickstart/6");
+
+    let source = "//#region forms/select/1\nfunc A() {}\n//#endregion forms/select/1\n\t//#region forms/select/2\n";
+    assert_eq!(regions(source), BTreeSet::from(["forms/select/1".to_owned()]));
+    assert_eq!(
+        rust_sample_ids("forms/select", "```shell\nls\n```\n```rust,ignore\nx\n```\n"),
+        ["forms/select/2"]
+    );
+}
+
 /// A shared page holds no Rust or Go: both editions' readers read it, and a server's code is its edition's.
 #[test]
 fn shared_pages_hold_no_server_code() {
@@ -1068,7 +1265,7 @@ fn shared_pages_hold_no_server_code() {
     for page in pages_in(&shared_dir()).values() {
         let markdown = fs::read_to_string(page).unwrap();
         for fence in split_fences(&markdown).1 {
-            let language = fence.info.split([',', ' ', '{']).next().unwrap_or_default();
+            let language = fence_language(&fence);
             if matches!(language, "rust" | "go") {
                 problems.push(format!(
                     "{}:{}: a `{language}` sample belongs on the edition's page",

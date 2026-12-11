@@ -31,6 +31,14 @@ Use `assert_context_sent(..)` to check provider context. Records enter context o
 
 Script repeated tool replies to exercise the configured request rate and daily token budget. Check the user-facing stop result and verify no unapproved write ran. Include provider failures and denied tool calls, using the application’s configured limits rather than a live provider’s changing behavior.
 
+## Helpers
+
+The assistant's fake sits beside the [testing helpers and assertions](reference.md) of the rest of the panel.
+
+| Helper | Does |
+|---|---|
+| [`fake_assistant()`](#provider-replies) | Scripts the assistant's provider with no network |
+
 ## See also
 
 - Explanation: [The life of a write](../concepts/writes.md)
