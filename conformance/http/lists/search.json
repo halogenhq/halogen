@@ -1,0 +1,23 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list's search, `search`, keeps the records whose searchable columns contain the text, whatever its case.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "search": "RUST" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [{ "id": 1, "name": "Rust", "handle": "rust", "posts_count": 20 }],
+                        "current_page": 1,
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -3,7 +3,7 @@ import type { NavigationGroup } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import ErrorPage from '@/pages/Error';
 
 vi.mock('@inertiajs/react', async (original) => ({

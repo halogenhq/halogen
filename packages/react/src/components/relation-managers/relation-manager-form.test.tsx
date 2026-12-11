@@ -3,7 +3,7 @@ import type { AnyComponent, Form, Resource, ResourceRecord } from '@halogenhq/co
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 
 afterEach(cleanup);

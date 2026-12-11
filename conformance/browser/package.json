@@ -1,5 +1,5 @@
 {
-    "name": "halogen-demo-e2e",
+    "name": "halogen-browser",
     "private": true,
     "type": "module",
     "scripts": {

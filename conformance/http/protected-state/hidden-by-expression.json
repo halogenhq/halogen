@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A field that an expression hides isn't submitted: an editor's save of an unpublished post carries a publication date, which the form hides while the post isn't published, so the date isn't written.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practice", "published": false, "published_at": "2026-01-01T09:00:00Z", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "published": false, "published_at": null, "version": 1, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

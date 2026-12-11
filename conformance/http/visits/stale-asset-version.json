@@ -1,0 +1,11 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An Inertia visit from a page whose assets are out of date answers 409 with the URL to load in full, so the browser takes the new assets.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "version": "out-of-date" },
+            "response": { "status": 409, "headers": { "x-inertia-location": "http://localhost/admin/forge/tags" } }
+        }
+    ]
+}

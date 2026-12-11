@@ -31,9 +31,10 @@ Within a schema version, additions must be optional. A breaking shape change req
 | The boot | A plugin, or an asset module, whose bundle lists another version |
 | `assert_renderer_conforms::<R>()` | A renderer crate that declares another version, or whose bundle lacks a file of the contract |
 | `@halogenhq/conformance` | A renderer that draws a case of the corpus with an unknown component, a console error or an accessibility violation |
+| Builder parity | A builder whose output for a case of `conformance/parity/cases.json` differs from its frozen corpus file |
 | CI | A corpus file that changed without its checksum, `v1.sha256` |
 
-The frozen corpus in `packages/conformance/corpus/v1` exercises built-in components and their states. The [renderer contract](../extending/renderer-contract.md) describes the corpus, bundle checks and conformance suites.
+The frozen corpus in the repository's `conformance/corpus/v1` exercises built-in components and their states: every renderer draws it, and every language's builders reproduce it. The [renderer contract](../extending/renderer-contract.md) describes the corpus, bundle checks and conformance suites.
 
 ## Page components
 

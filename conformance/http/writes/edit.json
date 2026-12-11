@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin renames a tag from the list's modal: the update goes back to the list with a success toast, and the list holds the new name.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "query": { "search": "rust" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Tag saved", "$etc": true }] },
+                "props": {
+                    "records": {
+                        "data": [{ "id": 1, "name": "Rust language", "handle": "rust", "posts_count": 20 }],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

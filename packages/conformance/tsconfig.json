@@ -9,7 +9,7 @@
         "resolveJsonModule": true,
         "noEmit": true,
         "skipLibCheck": true,
-        "types": ["node"]
+        "types": ["node", "vite/client"]
     },
     "include": ["src", "elements", "vite.lib.config.ts"]
 }

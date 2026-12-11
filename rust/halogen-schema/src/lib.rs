@@ -18,9 +18,9 @@
 //! Within a version, a change only adds keys that a payload may leave out. From 1.0 on, a key that is
 //! renamed keeps its old name for one minor release: the field reads it as a `#[serde(alias)]`, the
 //! renderer reads both, and the upgrade guide says what to change. The renderer also renders the version before the
-//! current one: `packages/conformance/corpus/v{n}` holds a corpus of every built-in in each of its states,
-//! generated from the builders, which every renderer renders for each version through `@halogenhq/conformance`, and
-//! which CI keeps read-only once frozen.
+//! current one: `conformance/corpus/v{n}`, at the repository's root, holds a corpus of every built-in in each of its
+//! states, which every backend's builders reproduce and every renderer renders for each version through
+//! `@halogenhq/conformance`, and which CI keeps read-only once frozen.
 
 #![warn(missing_docs, missing_debug_implementations)]
 

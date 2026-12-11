@@ -46,6 +46,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The crates embed copies of the panel's bundle and the catalog (tests.yml).
+      - name: Copy the panel's bundle and the catalog into the crates
+        run: |
+          rm -rf rust/halogen-react/dist
+          cp -R packages/react/dist/panel rust/halogen-react/dist
+          cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
       # The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
       - run: rm -rf public/build && npm run build:theme && npm run build:halogen
@@ -55,6 +61,7 @@ jobs:
           name: frontend-build
           path: |
             rust/halogen-react/dist
+            rust/halogen/resources/lang/en.json
             rust/examples/demo/public/build
           if-no-files-found: error
           retention-days: 7

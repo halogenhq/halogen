@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 ///
 /// The values are the ones the form submits, so a field that submits nothing, because it is hidden
 /// or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
-/// with the cases in `fixtures/expr-cases.json`.
+/// with the cases in `conformance/vectors/expr-cases.json`, at the repository's root.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Expr {
@@ -268,7 +268,7 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
-        serde_json::from_str(include_str!("../fixtures/expr-cases.json")).unwrap()
+        serde_json::from_str(include_str!("../../../conformance/vectors/expr-cases.json")).unwrap()
     }
 
     /// The fixture that the Rust and the TypeScript evaluators share holds valid expressions.

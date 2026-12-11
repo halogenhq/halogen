@@ -1,10 +1,10 @@
-//! The rules of the schema corpus (D31), `packages/conformance/corpus/v{n}/*.json`, which
-//! `rust/halogen/tests/corpus.rs` generates from the builders and every renderer runs through the `runCorpus` of
-//! `@halogenhq/conformance`, and the `Expr` cases that proptest appends to `fixtures/expr-cases.json`.
+//! The rules of the schema corpus (D31), `conformance/corpus/v{n}/*.json` at the repository's root, which every
+//! backend's builders reproduce (builder parity, `conformance/parity`) and every renderer runs through the `runCorpus`
+//! of `@halogenhq/conformance`, and the `Expr` cases that proptest appends to `conformance/vectors/expr-cases.json`.
 //!
-//! A released schema version's corpus is frozen: `packages/conformance/corpus/v{n}.sha256` holds the checksum of each
-//! of its files, which never change, so that every later renderer is proved to render it. A feature added within the
-//! version adds its cases in a new file, with its checksum. To freeze a version, in `packages/conformance/corpus/v{n}`:
+//! A released schema version's corpus is frozen: `conformance/corpus/v{n}.sha256` holds the checksum of each of its
+//! files, which never change, so that every later renderer is proved to render it. A feature added within the version
+//! adds its cases in a new file, with its checksum. To freeze a version, in `conformance/corpus/v{n}`:
 //!
 //! ```text
 //! shasum -a 256 *.json > ../v{n}.sha256
@@ -31,13 +31,13 @@ const _: () = assert!(
     "the frozen schema version is the current one or the one before it"
 );
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
+/// The conformance tree at the repository's root, the neutral data that every language's tests read.
+fn conformance() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance")
 }
 
-/// The corpus, which the conformance package ships, since a published package holds no file outside its directory.
 fn corpus_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/conformance/corpus")
+    conformance().join("corpus")
 }
 
 fn corpus_dir(version: u32) -> PathBuf {
@@ -298,7 +298,7 @@ fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
     );
 }
 
-/// How many `Expr` cases proptest appends to `fixtures/expr-cases.json`.
+/// How many `Expr` cases proptest appends to `conformance/vectors/expr-cases.json`.
 const GENERATED_EXPR_CASES: usize = 64;
 
 /// The name of a generated `Expr` case, which marks where the generated cases start.
@@ -388,7 +388,7 @@ fn inline(value: &Value) -> String {
 
 #[test]
 fn expr_cases_end_with_the_generated_cases() {
-    let path = fixtures().join("expr-cases.json");
+    let path = conformance().join("vectors/expr-cases.json");
     let text = fs::read_to_string(&path).unwrap();
     let mut runner = TestRunner::new_with_rng(Config::default(), TestRng::deterministic_rng(RngAlgorithm::ChaCha));
     let strategy = (expr_strategy(), btree_map(field_strategy(), value_strategy(), 0..4));
@@ -414,6 +414,9 @@ fn expr_cases_end_with_the_generated_cases() {
     );
     if text != current {
         fs::write(&path, current).unwrap();
-        panic!("fixtures/expr-cases.json didn't end with the generated cases, and has been regenerated. Commit it");
+        panic!(
+            "{} didn't end with the generated cases, and has been regenerated. Commit it",
+            path.display()
+        );
     }
 }

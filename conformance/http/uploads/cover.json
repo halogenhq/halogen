@@ -1,0 +1,27 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A writer uploads a post's cover ahead of the save: an image that the field takes gets a token for the form to send, and one smaller than the field's minimum width is refused with the field's message.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "headers": { "accept": "application/json" },
+                "form": { "resource": "posts", "field": "cover" },
+                "files": { "file": { "name": "cover.png", "width": 640, "height": 360 } }
+            },
+            "response": { "status": 200, "json": { "token": "$any", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "headers": { "accept": "application/json" },
+                "form": { "resource": "posts", "field": "cover" },
+                "files": { "file": { "name": "thumbnail.png", "width": 320, "height": 180 } }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "file": ["$any"] } } }
+        }
+    ]
+}

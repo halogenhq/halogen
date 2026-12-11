@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from '@playwright/test';
+
+import { backend } from './backend';
 
 /**
  * The renderers that the panel runs on. Each has its projects, named by its ID, its server and its own screenshot
@@ -12,7 +13,7 @@ import { defineConfig } from '@playwright/test';
  */
 const renderers = ['react'];
 
-// The demo serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
+// The Forge serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
 // after. BASE_URL points the scenarios at a server already running instead, which must hold a fresh
 // `migrate:fresh --seed` and write its stderr to SERVER_LOG.
 const port = Number(process.env.E2E_PORT ?? 8001);
@@ -21,11 +22,10 @@ const server = process.env.BASE_URL;
 // party is the host the browser is on.
 const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
-process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
-const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
-const demo = join(target, 'debug/halogen-demo');
+process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
+const forge = backend.console;
 
-// The panel broadcasts its writes through a Reverb server of the run's own, which the demo starts with laravel-rust's
+// The panel broadcasts its writes through a Reverb server of the run's own, which the Forge starts with its console's
 // `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it; the lists that poll keep
 // polling beside it.
 const reverbPort = Number(process.env.REVERB_PORT ?? port + 2000);
@@ -41,14 +41,14 @@ const reverb = {
 
 // Rendering differs between operating systems, so the screenshots come from one browser wherever the suite runs:
 // Playwright's Linux image, of the release installed here, which `run-server` serves from Docker. The visual scenarios
-// connect to it, and it reaches the demo on the host through that connection. It listens 1000 ports above the demo, so
+// connect to it, and it reaches the Forge on the host through that connection. It listens 1000 ports above the Forge, so
 // that runs on different ports don't share it. The baselines are its arm64 build's, which an Apple silicon Mac and
 // CI's arm64 runner both run natively; rendering differs between CPUs too.
 const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 const browserPort = port + 1000;
 
 /**
- * The database that `migrate:fresh --seed` empties for the run, on the engine the demo was built for: Postgres by
+ * The database that `migrate:fresh --seed` empties for the run, on the engine the Forge was built for: Postgres by
  * default, MySQL and MariaDB with the `mysql` feature, SQLite with `sqlite` (README, "Runs on"). It comes from the
  * environment, never from `.env`, so that a run can't empty the database the developer works in.
  */
@@ -94,8 +94,8 @@ export default defineConfig({
             ? []
             : [
                   {
-                      command: `exec "${demo}" reverb:start`,
-                      cwd: '..',
+                      command: `exec "${forge}" reverb:start`,
+                      cwd: backend.app,
                       port: reverbPort,
                       env: {
                           ...reverb,
@@ -110,9 +110,8 @@ export default defineConfig({
         ...(server
             ? []
             : renderers.map((_, index) => ({
-                  command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
-                  // The demo's directory, for its `.env`.
-                  cwd: '..',
+                  command: `"${forge}" migrate:fresh --seed --force && exec "${forge}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
+                  cwd: backend.app,
                   url: `${baseURL(index)}/admin/login`,
                   // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
                   // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather

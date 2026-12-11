@@ -2,7 +2,7 @@
 
 Shop is an online store's admin panel. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and documentation samples compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, browser scenarios, benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
 
 ## The store
 
@@ -66,7 +66,7 @@ cargo test -p halogen-shop
 
 Set `DATABASE_URL` for your own PostgreSQL database. `refresh_database` gives each test a database copy; the database user needs permission to create databases. Choose MySQL or SQLite with `--no-default-features --features mysql` or `--features sqlite` and the corresponding URL.
 
-The boot test checks panel configuration. Smoke tests walk registered resources and policy denials. Shipping-action and schema-snapshot tests verify tutorial examples. Framework feature tests belong to The Forge.
+The boot test checks panel configuration. The smoke cases are HTTP cases in the repository's `conformance/http/smoke`, one file per resource, in the format that every language's runner reads: each walks its resource's pages and writes as the role that the policies let do them, and checks the staff member's denials. `tests/smoke.rs` runs each case as one test, through `halogen::testing::HttpCases`, on a database seeded once, acting as the first user with the case's role, and fails when a case file has no test. Shipping-action and schema-snapshot tests verify tutorial examples. Framework feature tests belong to The Forge.
 
 `src/docs.rs` attaches the pages of the repository's `docs/` to modules in `src/docs/`. The library is named `app`, letting doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup; test samples use `rust,no_run,test_harness`. Unbuilt API samples use `rust,ignore`, with their owning phases in `roadmap` front matter.
 
@@ -90,5 +90,6 @@ Paths are relative to `rust/examples/shop`:
 - `database/migrations/` and `database/seeders/` define schema and deterministic data.
 - `public/` holds light and dark logos and a favicon.
 - `src/testing.rs` configures tests.
+- `tests/smoke.rs` runs the smoke cases, whose files live in `conformance/http/smoke` at the repository's root.
 - `src/docs.rs` and `src/docs/` compile documentation samples.
 - `build.rs`, `tests/docs_previews.rs` and `previews/` make the docs' live previews.

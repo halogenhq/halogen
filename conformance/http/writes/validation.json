@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A create whose input fails the form's rules goes back to the page it came from with the first error of each field, and writes nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "", "handle": "rust" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "errors": { "name": "The name field is required.", "handle": "The handle has already been taken." },
+                "props": { "records": { "total": 12, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/tags", "json": { "name": "Rust", "handle": "rust 2" } },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "name": ["The name has already been taken."],
+                        "handle": ["The handle field must only contain letters and numbers."]
+                    }
+                }
+            }
+        }
+    ]
+}

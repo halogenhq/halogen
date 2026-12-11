@@ -1,12 +1,13 @@
 // Knip finds the unused files, exports and dependencies of the npm packages (`packages/*`), and the root's `npm run
-// check` runs it. The Forge and its E2E are the reference app, which ships nothing, so they are left out.
+// check` runs it. The Forge and the browser suite that runs against it ship nothing, so they are left out.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignoreWorkspaces": ["rust/examples/demo", "rust/examples/demo/e2e"],
+    "ignoreWorkspaces": ["rust/examples/demo", "conformance/browser"],
     // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all.
     "ignoreIssues": { "packages/react/src/components/ui/**": ["exports"] },
     "workspaces": {
-        // The root holds no code of its own: `lucide-static` is the icon list that `halogen-schema`'s tests read.
+        // The root holds no code of its own: `lucide-static` is the icon list that `halogen-schema`'s tests read, and
+        // `json-schema-to-typescript` generates the demo's and Shop's props types (`props:types`).
         ".": { "entry": [], "project": [], "ignoreDependencies": ["lucide-static"] },
         "packages/react": {
             // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
