@@ -1,8 +1,12 @@
-//! Checks Halogen's documentation in `docs/` at the repository's root, against the rules of the
-//! `writing-halogen-docs` skill: every page is in its folder's `meta.json` and the other way round, its
-//! front matter is whole, its relative links and anchors resolve, its Rust samples compile as doctests of
-//! Shop (`rust/examples/shop/src/docs/`) unless they wait on a phase that isn't done, each sample's live
-//! preview has its scene, and its prose holds none of the skill's rejected words.
+//! Checks Halogen's documentation in `docs/` at the repository's root against the rules of the
+//! `writing-halogen-docs` skill. The docs are three sets: the Rust edition (`docs/rust/`), the Go edition
+//! (`docs/go/`) and the pages both share (`docs/shared/`). The skill's outline names every page of the Rust
+//! edition and of the shared set, and each folder's `meta.json` lists the pages written so far in the
+//! outline's order; every page's front matter is whole, its relative links and anchors resolve, its Rust
+//! samples compile as doctests of Shop (`rust/examples/shop/src/docs/`) unless they wait on a phase that
+//! isn't done, each sample's live preview has its scene, and its prose holds none of the skill's rejected
+//! words. The Go edition mirrors the Rust one: the same slugs, sidebar order and H2 and H3 anchors, with
+//! every Rust page it lacks in `docs/go/known-missing.json`. Shared pages hold no Rust or Go.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -20,13 +24,32 @@ fn docs_dir() -> PathBuf {
     repository().join("docs")
 }
 
+/// The Rust edition's pages, `docs/rust/`.
+fn rust_dir() -> PathBuf {
+    docs_dir().join("rust")
+}
+
+/// The Go edition's pages, `docs/go/`: the Rust pages whose Go counterpart is written.
+fn go_dir() -> PathBuf {
+    docs_dir().join("go")
+}
+
+/// The pages both editions share, `docs/shared/`.
+fn shared_dir() -> PathBuf {
+    docs_dir().join("shared")
+}
+
+fn skill_dir() -> PathBuf {
+    repository().join(".agents/skills/writing-halogen-docs")
+}
+
 fn relative(path: &Path) -> String {
     path.strip_prefix(repository()).unwrap_or(path).display().to_string()
 }
 
-/// The folders under `docs/`, itself included, and the Markdown pages in them, each sorted.
+/// The folders of the three sets, their roots included, and the Markdown pages in them, each sorted.
 fn tree() -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let (mut folders, mut pages) = (vec![docs_dir()], Vec::new());
+    let (mut folders, mut pages) = (vec![rust_dir(), go_dir(), shared_dir()], Vec::new());
     let mut index = 0;
     while index < folders.len() {
         for entry in fs::read_dir(&folders[index]).unwrap() {
@@ -46,6 +69,17 @@ fn tree() -> (Vec<PathBuf>, Vec<PathBuf>) {
 
 fn pages() -> Vec<PathBuf> {
     tree().1
+}
+
+/// The pages under `dir`, by their path in it without `.md`, as `forms/text-input`.
+fn pages_in(dir: &Path) -> BTreeMap<String, PathBuf> {
+    pages()
+        .into_iter()
+        .filter_map(|page| {
+            let name = page.strip_prefix(dir).ok()?.with_extension("");
+            Some((name.to_string_lossy().replace('\\', "/"), page))
+        })
+        .collect()
 }
 
 /// A fenced code block: the line its fence opens on, from 1, and its info string.
@@ -149,29 +183,36 @@ fn slug(heading: &str) -> String {
         .collect()
 }
 
-/// The anchors of `markdown`'s headings: a custom ID written as `## Heading [#id]`, or the heading's slug,
-/// with `-1`, `-2`… after a repeat.
-fn anchors(markdown: &str) -> BTreeSet<String> {
+/// `markdown`'s headings in order, each as its level and its anchor: a custom ID written as
+/// `## Heading [#id]`, or the heading's slug, with `-1`, `-2`… after a repeat.
+fn headings(markdown: &str) -> Vec<(usize, String)> {
     let mut seen = BTreeMap::<String, usize>::new();
-    let mut anchors = BTreeSet::new();
+    let mut headings = Vec::new();
     for (_, line) in split_fences(markdown).0 {
         if !line.starts_with('#') {
             continue;
         }
+        let level = line.chars().take_while(|char| *char == '#').count();
         let heading = line.trim_start_matches('#').trim();
         if let Some((_, id)) = heading.strip_suffix(']').and_then(|heading| heading.rsplit_once(" [#")) {
-            anchors.insert(id.to_owned());
+            headings.push((level, id.to_owned()));
             continue;
         }
         let base = slug(heading);
         let count = seen.entry(base.clone()).or_default();
-        anchors.insert(match *count {
+        let anchor = match *count {
             0 => base.clone(),
             count => format!("{base}-{count}"),
-        });
+        };
+        headings.push((level, anchor));
         *count += 1;
     }
-    anchors
+    headings
+}
+
+/// The anchors of `markdown`'s headings.
+fn anchors(markdown: &str) -> BTreeSet<String> {
+    headings(markdown).into_iter().map(|(_, anchor)| anchor).collect()
 }
 
 /// Every link of the file at `path` that doesn't resolve, as `path: target`. A relative link must stay
@@ -227,13 +268,37 @@ fn front_matter(markdown: &str) -> Option<(BTreeMap<String, String>, &str)> {
     Some((keys, &rest[end.1..]))
 }
 
+/// A page's front-matter lists, `related` and `prerequisites`, each with its entries.
+fn front_matter_lists(markdown: &str) -> BTreeMap<String, Vec<String>> {
+    let mut lists = BTreeMap::<String, Vec<String>>::new();
+    let matter = markdown
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---"))
+        .map_or("", |(matter, _)| matter);
+    let mut key = None;
+    for line in matter.lines() {
+        if let Some(entry) = line.trim_start().strip_prefix("- ") {
+            if let Some(key) = &key {
+                lists
+                    .entry(String::clone(key))
+                    .or_default()
+                    .push(entry.trim().to_owned());
+            }
+        } else if !line.starts_with(' ') {
+            key = line.split_once(':').map(|(key, _)| key.trim().to_owned());
+        }
+    }
+    lists
+}
+
 fn read_page(page: &Path) -> (BTreeMap<String, String>, String) {
     let markdown = fs::read_to_string(page).unwrap();
     let (keys, body) = front_matter(&markdown).unwrap_or_else(|| panic!("{}: no front matter", relative(page)));
     (keys, body.to_owned())
 }
 
-/// The phases of `roadmap/README.md`'s Phases table, each with whether its status is `done`.
+/// The phases of `roadmap/README.md`'s Phases table, each with whether its status is `done`. A phase is linked
+/// to its spec, `[P55](…)`, or named alone, `P70`, until its spec is written.
 fn phases() -> BTreeMap<String, bool> {
     let roadmap = fs::read_to_string(repository().join("roadmap/README.md")).unwrap();
     let table = roadmap.split_once("\n## Phases\n").unwrap().1;
@@ -241,7 +306,13 @@ fn phases() -> BTreeMap<String, bool> {
     table
         .lines()
         .filter_map(|row| {
-            let id = row.strip_prefix("| [")?.split_once(']')?.0;
+            let cell = row.strip_prefix("| ")?.split_once(" |")?.0;
+            let id = cell
+                .strip_prefix('[')
+                .map_or(Some(cell), |linked| Some(linked.split_once(']')?.0))?;
+            if !id.starts_with('P') || !id[1..].chars().all(|char| char.is_ascii_digit()) {
+                return None;
+            }
             let status = row.trim_end().trim_end_matches('|').rsplit('|').next()?.trim();
             Some((id.to_owned(), status == "done"))
         })
@@ -258,6 +329,21 @@ fn roadmap_ids(value: &str) -> Vec<String> {
         .map(|id| id.trim().to_owned())
         .filter(|id| !id.is_empty())
         .collect()
+}
+
+/// The types of page, by what the reader comes for.
+const PAGE_TYPES: &[&str] = &["tutorial", "how-to", "explanation", "reference"];
+
+/// Whether a `related` or `prerequisites` entry names a page: `shared/glossary` a shared page, and any other
+/// entry, as `forms/validation` or the section `forms`, a page of the Rust edition, which holds every page a
+/// Go page may name.
+fn names_a_page(entry: &str) -> bool {
+    let (dir, entry) = match entry.strip_prefix("shared/") {
+        Some(entry) => (shared_dir(), entry),
+        None if entry == "shared" => (shared_dir(), "index"),
+        None => (rust_dir(), entry),
+    };
+    dir.join(format!("{entry}.md")).is_file() || dir.join(entry).join("index.md").is_file()
 }
 
 /// The keys of a page's front matter. A sample's live preview is asked for in its fence.
@@ -336,14 +422,16 @@ fn every_page_has_its_front_matter() {
             if keys.get("title").is_none_or(String::is_empty) {
                 problems.push(format!("{}: no title", relative(page)));
             }
-            if !keys
-                .get("type")
-                .is_some_and(|kind| ["tutorial", "how-to", "concept", "reference"].contains(&kind.as_str()))
-            {
+            if !keys.get("type").is_some_and(|kind| PAGE_TYPES.contains(&kind.as_str())) {
                 problems.push(format!(
-                    "{}: type is tutorial, how-to, concept or reference",
+                    "{}: type is tutorial, how-to, explanation or reference",
                     relative(page)
                 ));
+            }
+            for (key, entries) in front_matter_lists(&fs::read_to_string(page).unwrap()) {
+                for entry in entries.iter().filter(|entry| !names_a_page(entry)) {
+                    problems.push(format!("{}: `{key}` names `{entry}`, which is no page", relative(page)));
+                }
             }
             if body.trim().is_empty() {
                 problems.push(format!("{}: write the page body", relative(page)));
@@ -384,15 +472,18 @@ fn fence_attributes(meta: &str) -> Option<Vec<(&str, &str)>> {
 
 /// A sample's `preview` is the alt text of the live preview that the site draws under it, from the scene
 /// that `rust/examples/shop/tests/docs_previews.rs` writes as `<page>/<n>.json`, `n` the sample's place among
-/// its page's fences. Only a compiled `rust,standalone_crate` sample of a form's, a list's, an
-/// infolist's, an action's, a widget's, a resource's or a notification's page has one.
+/// its page's fences. Only a compiled `rust,standalone_crate` sample of the Rust edition's form, layout,
+/// list, infolist, action, widget, resource or notification pages has one.
 #[test]
 fn every_preview_has_its_scene() {
     let mut problems = Vec::new();
     for page in pages() {
         let markdown = fs::read_to_string(&page).unwrap();
-        let name = page.strip_prefix(docs_dir()).unwrap().with_extension("");
-        let section = name.iter().next().and_then(|section| section.to_str());
+        let name = page.strip_prefix(rust_dir()).unwrap_or(&page).with_extension("");
+        let section = page
+            .starts_with(rust_dir())
+            .then(|| name.iter().next().and_then(|section| section.to_str()))
+            .flatten();
         for (index, fence) in split_fences(&markdown).1.iter().enumerate() {
             let (language, meta) = fence.info.split_once(char::is_whitespace).unwrap_or((&fence.info, ""));
             let Some(alt) = fence_attributes(meta.trim())
@@ -420,17 +511,18 @@ fn every_preview_has_its_scene() {
                 section,
                 Some(
                     "forms"
+                        | "layouts"
                         | "tables"
                         | "infolists"
                         | "actions"
-                        | "dashboards-and-widgets"
+                        | "widgets"
                         | "resources"
                         | "notifications"
                 )
             ) {
                 problems.push(format!(
-                    "{at}: only a form's, a list's, an infolist's, an action's, a widget's, a resource's or a \
-                     notification's page has a preview"
+                    "{at}: only the Rust edition's form, layout, list, infolist, action, widget, resource and \
+                     notification pages have previews"
                 ));
             } else if !scene.is_file() {
                 problems.push(format!("{at}: run `cargo test -p halogen-shop --test docs_previews`"));
@@ -604,6 +696,7 @@ fn no_page_uses_a_rejected_word() {
     assert!(problems.is_empty(), "the skill rejects these words: {problems:#?}");
 }
 
+/// Each page of the Rust edition is attached to Shop, whose doctests compile its samples.
 #[test]
 fn every_page_compiles_its_samples_in_the_shop() {
     let modules = repository().join("rust/examples/shop/src/docs");
@@ -622,6 +715,7 @@ fn every_page_compiles_its_samples_in_the_shop() {
         .collect();
     let missing: Vec<_> = pages()
         .iter()
+        .filter(|page| page.starts_with(rust_dir()))
         .map(|page| relative(page))
         .filter(|page| !attached.contains(page))
         .collect();
@@ -687,4 +781,334 @@ fn each_row_of_the_coverage_map_links_its_page() {
         .map(str::to_owned)
         .collect();
     assert!(unlinked.is_empty(), "link each row to its docs page: {unlinked:#?}");
+}
+
+/// A page of the skill's outline: its slug in its section, its type, and its sidebar group, empty for the
+/// pages listed before the first group.
+struct OutlinePage {
+    slug: String,
+    kind: String,
+    group: String,
+}
+
+/// A section of the outline: its folder, its sidebar title, the band of the edition's sidebar it sits in,
+/// and its pages in order.
+struct OutlineSection {
+    folder: String,
+    title: String,
+    band: String,
+    pages: Vec<OutlinePage>,
+}
+
+impl OutlineSection {
+    /// The section's folder in the set it belongs to: `docs/shared/`, or the edition's `<folder>/`.
+    fn dir(&self, edition: &Path) -> PathBuf {
+        if self.folder == "shared" {
+            shared_dir()
+        } else {
+            edition.join(&self.folder)
+        }
+    }
+
+    /// The `pages` of the section's `meta.json`, with only the pages that `written` holds: the pages
+    /// before the first group, then each group as a separator and its pages, a group with none left out.
+    fn sidebar(&self, written: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut pages: Vec<String> = self
+            .pages
+            .iter()
+            .filter(|page| page.group.is_empty() && written(&page.slug))
+            .map(|page| page.slug.clone())
+            .collect();
+        let mut groups: Vec<&str> = Vec::new();
+        for page in self.pages.iter().filter(|page| !page.group.is_empty()) {
+            if !groups.contains(&page.group.as_str()) {
+                groups.push(&page.group);
+            }
+        }
+        for group in groups {
+            let members: Vec<String> = self
+                .pages
+                .iter()
+                .filter(|page| page.group == group && written(&page.slug))
+                .map(|page| page.slug.clone())
+                .collect();
+            if !members.is_empty() {
+                pages.push(format!("---{group}---"));
+                pages.extend(members);
+            }
+        }
+        pages
+    }
+}
+
+/// The sections of the skill's `outline.md`. A band is a `## Band` heading, a section a `### Title ·
+/// \`folder\`` heading under it, and a page a row of the section's table, `| \`slug\` | Title | type |
+/// Group | … |`; any other `##` heading ends the bands' part.
+fn outline() -> Vec<OutlineSection> {
+    let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
+    let (mut sections, mut band, mut in_section) = (Vec::<OutlineSection>::new(), String::new(), false);
+    for (_, line) in split_fences(&outline).0 {
+        if let Some(heading) = line.strip_prefix("## ") {
+            band = heading.trim().to_owned();
+            in_section = false;
+        } else if let Some(heading) = line.strip_prefix("### ") {
+            in_section = false;
+            if let Some((title, folder)) = heading.rsplit_once(" · `") {
+                sections.push(OutlineSection {
+                    folder: folder.trim_end_matches('`').to_owned(),
+                    title: title.trim().to_owned(),
+                    band: band.clone(),
+                    pages: Vec::new(),
+                });
+                in_section = true;
+            }
+        } else if in_section && line.starts_with("| `") {
+            let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
+            sections.last_mut().unwrap().pages.push(OutlinePage {
+                slug: cells[0].trim_matches('`').to_owned(),
+                kind: cells[2].to_owned(),
+                group: cells[3].to_owned(),
+            });
+        }
+    }
+    sections
+}
+
+/// The outline's pending pages, as `forms/form-state` or `shared/pages`: pages of the outline that aren't
+/// written yet, listed in the `text` block under its "Pending pages" heading.
+fn pending_pages() -> BTreeSet<String> {
+    let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
+    let section = outline.split_once("\n## Pending pages\n").unwrap().1;
+    let block = section
+        .split_once("```text\n")
+        .unwrap()
+        .1
+        .split_once("\n```")
+        .unwrap()
+        .0;
+    block
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn meta_json(folder: &Path) -> (String, Vec<String>) {
+    let meta = fs::read_to_string(folder.join("meta.json")).unwrap_or_default();
+    let meta: serde_json::Value = serde_json::from_str(&meta).unwrap_or_default();
+    let pages = meta["pages"]
+        .as_array()
+        .map(|pages| {
+            pages
+                .iter()
+                .filter_map(|page| page.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    (meta["title"].as_str().unwrap_or_default().to_owned(), pages)
+}
+
+/// The `pages` of an edition's own `meta.json`: each band as a separator and its sections that the edition
+/// has, a band with none left out. The shared section isn't the edition's: the site lists it in both.
+fn edition_sidebar(sections: &[OutlineSection], has: impl Fn(&OutlineSection) -> bool) -> Vec<String> {
+    let mut pages = Vec::new();
+    let mut band = "";
+    for section in sections
+        .iter()
+        .filter(|section| section.folder != "shared" && has(section))
+    {
+        if section.band != band {
+            band = &section.band;
+            pages.push(format!("---{band}---"));
+        }
+        pages.push(section.folder.clone());
+    }
+    pages
+}
+
+/// The Rust edition and the shared set are the outline's pages: each page is written or pending, each
+/// `meta.json` lists the written pages in the outline's order and groups, and each page's type is the
+/// outline's.
+#[test]
+fn the_outline_the_pages_and_the_sidebars_agree() {
+    let (sections, pending) = (outline(), pending_pages());
+    let mut problems = Vec::new();
+    let mut outlined = BTreeSet::new();
+    for section in &sections {
+        let dir = section.dir(&rust_dir());
+        for page in &section.pages {
+            let name = format!("{}/{}", section.folder, page.slug);
+            let file = dir.join(format!("{}.md", page.slug));
+            match (file.is_file(), pending.contains(&name)) {
+                (true, true) => problems.push(format!(
+                    "outline.md: `{name}` is written; take it off the pending pages"
+                )),
+                (false, false) => problems.push(format!("outline.md: write `{name}` or list it as pending")),
+                _ => {}
+            }
+            if file.is_file() && read_page(&file).0.get("type") != Some(&page.kind) {
+                problems.push(format!("{}: its type is the outline's, {}", relative(&file), page.kind));
+            }
+            outlined.insert(name);
+        }
+        let (title, listed) = meta_json(&dir);
+        if title != section.title {
+            problems.push(format!(
+                "{}: title it `{}`, as the outline does",
+                relative(&dir),
+                section.title
+            ));
+        }
+        let expected = section.sidebar(|slug| dir.join(format!("{slug}.md")).is_file());
+        if listed != expected {
+            problems.push(format!("{}/meta.json: list {expected:?}", relative(&dir)));
+        }
+    }
+    for name in pending.difference(&outlined) {
+        problems.push(format!(
+            "outline.md: the pending page `{name}` is no page of the outline"
+        ));
+    }
+    let (title, listed) = meta_json(&rust_dir());
+    let expected = edition_sidebar(&sections, |_| true);
+    if title != "Rust" || listed != expected {
+        problems.push(format!("docs/rust/meta.json: title it `Rust` and list {expected:?}"));
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A page of the Go edition that isn't written yet, with the phase that will write it.
+#[derive(serde::Deserialize)]
+struct KnownMissing {
+    page: String,
+    phase: String,
+}
+
+/// Go's pages are Rust's: the same slugs in the same sections and sidebar order, each of the outline's
+/// type, and every Rust page without its Go page is in `docs/go/known-missing.json` with a phase that isn't
+/// done, which lists no other page.
+#[test]
+fn go_pages_mirror_rust_pages() {
+    let sections = outline();
+    let mut problems = Vec::new();
+    let go_pages = pages_in(&go_dir());
+    let rust_pages = pages_in(&rust_dir());
+    for (name, page) in &go_pages {
+        if !rust_pages.contains_key(name) {
+            problems.push(format!("{}: the Rust edition has no `{name}`", relative(page)));
+        }
+    }
+    for section in sections.iter().filter(|section| section.folder != "shared") {
+        let dir = section.dir(&go_dir());
+        if !dir.is_dir() {
+            continue;
+        }
+        let expected = section.sidebar(|slug| dir.join(format!("{slug}.md")).is_file());
+        if meta_json(&dir) != (section.title.clone(), expected.clone()) {
+            problems.push(format!(
+                "{}/meta.json: title it `{}` and list {expected:?}",
+                relative(&dir),
+                section.title
+            ));
+        }
+        for page in &section.pages {
+            let file = dir.join(format!("{}.md", page.slug));
+            if file.is_file() && read_page(&file).0.get("type") != Some(&page.kind) {
+                problems.push(format!("{}: its type is the outline's, {}", relative(&file), page.kind));
+            }
+        }
+    }
+    let (title, listed) = meta_json(&go_dir());
+    let expected = edition_sidebar(&sections, |section| section.dir(&go_dir()).is_dir());
+    if title != "Go" || listed != expected {
+        problems.push(format!("docs/go/meta.json: title it `Go` and list {expected:?}"));
+    }
+
+    let known: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(go_dir().join("known-missing.json")).unwrap()).unwrap();
+    let known: Vec<KnownMissing> = serde_json::from_value(known["missing"].clone()).unwrap();
+    let phases = phases();
+    let mut listed = BTreeSet::new();
+    for entry in &known {
+        if !listed.insert(entry.page.as_str()) {
+            problems.push(format!("known-missing.json: `{}` twice", entry.page));
+        }
+        if !rust_pages.contains_key(&entry.page) {
+            problems.push(format!("known-missing.json: the Rust edition has no `{}`", entry.page));
+        }
+        if go_pages.contains_key(&entry.page) {
+            problems.push(format!(
+                "known-missing.json: `{}` is written in Go; take it off",
+                entry.page
+            ));
+        }
+        match phases.get(&entry.phase) {
+            None => problems.push(format!(
+                "known-missing.json: `{}` is no phase of roadmap/README.md",
+                entry.phase
+            )),
+            Some(true) => problems.push(format!(
+                "known-missing.json: `{}` waits on {}, which is done: write its Go page",
+                entry.page, entry.phase
+            )),
+            Some(false) => {}
+        }
+    }
+    for name in rust_pages.keys() {
+        if !go_pages.contains_key(name) && !listed.contains(name.as_str()) {
+            problems.push(format!(
+                "known-missing.json: list `{name}` with the phase that writes its Go page"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A Go page has its Rust page's H2 and H3 headings, in order, with the same anchors, so that the site's
+/// switch between the editions keeps the reader's place.
+#[test]
+fn go_headings_match_rust_headings() {
+    let rust_pages = pages_in(&rust_dir());
+    let sections = |page: &Path| -> Vec<(usize, String)> {
+        let (_, body) = read_page(page);
+        headings(&body)
+            .into_iter()
+            .filter(|(level, _)| matches!(level, 2 | 3))
+            .collect()
+    };
+    let problems: Vec<_> = pages_in(&go_dir())
+        .iter()
+        .filter_map(|(name, page)| {
+            let rust = rust_pages.get(name)?;
+            let (go, rust) = (sections(page), sections(rust));
+            (go != rust).then(|| {
+                format!(
+                    "{}: its H2 and H3 anchors are {rust:?}, as the Rust page's",
+                    relative(page)
+                )
+            })
+        })
+        .collect();
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A shared page holds no Rust or Go: both editions' readers read it, and a server's code is its edition's.
+#[test]
+fn shared_pages_hold_no_server_code() {
+    let mut problems = Vec::new();
+    for page in pages_in(&shared_dir()).values() {
+        let markdown = fs::read_to_string(page).unwrap();
+        for fence in split_fences(&markdown).1 {
+            let language = fence.info.split([',', ' ', '{']).next().unwrap_or_default();
+            if matches!(language, "rust" | "go") {
+                problems.push(format!(
+                    "{}:{}: a `{language}` sample belongs on the edition's page",
+                    relative(page),
+                    fence.line
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }

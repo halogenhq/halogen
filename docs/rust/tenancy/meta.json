@@ -1,0 +1,9 @@
+{
+  "title": "Tenancy",
+  "pages": [
+    "index",
+    "tenant-pages",
+    "domains",
+    "billing"
+  ]
+}

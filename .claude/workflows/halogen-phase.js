@@ -15,7 +15,9 @@ const ids = [].concat((args && args.phase) || [])
 if (!ids.length) throw new Error('Pass args: { "phase": "P8" } or { "phase": ["P6", "P7"] }')
 const P = ids.join('+')
 const p = ids.map((id) => id.toLowerCase()).join('-')
-const branch = `phase/${p}`
+// args.branch lets two runs of one phase work side by side on their own branches.
+const branch = (args && args.branch) || `phase/${p}`
+const slug = branch.replace(/\//g, '-')
 const only = (args && args.tasks) || null
 const base = (args && args.base) || 'main'
 // Fast mode leaves the E2E and the demo's suites on MySQL, MariaDB and SQLite to one batched run after several
@@ -23,6 +25,11 @@ const base = (args && args.base) || 'main'
 const fast = Boolean(args && args.fast)
 const fastFromWave = (args && args.fastFromWave) || 0
 const isFast = (w) => fast && w >= fastFromWave
+// Code-only mode runs no tests at all: lanes, integration and fixes check formatting, lints and types, and the
+// maintainer's batched verify (once or twice a day) runs every suite on main.
+const codeOnly = Boolean(args && args.codeOnly)
+const CODE_ONLY = `
+- Code-only mode: run no tests of any kind (no cargo test, doctests, trybuild, Vitest, npm test, Playwright or demo suites) and no builds of the bundle, the theme or the docs; this overrides every instruction in this prompt to run tests, targeted checks or the full checks. The only checks are \`cargo fmt --all --check\` and \`cargo clippy --workspace --all-targets -- -D warnings\` in rust/ (Go: go vet ./... in go/), plus \`npm run types:check\` at the root when files under packages/ changed. Still write every test a task asks for, so the batched verify runs them, and list them in notes. Report checksPassed on these checks.`
 const FAST = `
 - Fast mode: never run Playwright (no scenario, no visual project) and never regenerate screenshot baselines, and never run the demo's tests on MySQL, MariaDB or SQLite; this overrides any note that asks for them. They run later in one batched verify across several phases. Still write the E2E specs and tests a task asks for, so the batched run has them, and list in notes every one you wrote but did not run. Finish the code of every task first: completeness and speed come before polishing tests.`
 
@@ -30,14 +37,16 @@ const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 // Worktrees keep private target dirs under rust/ (trybuild deadlocks on a shared one) but start from an APFS
 // copy-on-write clone of a warm seed, so nothing compiles the dependency tree from scratch.
 const SEED = `${REPO}/.claude/target-seed`
-const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d rust/target ] || cp -c -R ${SEED} rust/target 2>/dev/null || true; }`
+const SETUP = `export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 && export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d rust/target ] || cp -c -R ${SEED} rust/target 2>/dev/null || true; }`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
 // Cargo runs in rust/, the workspace's root, and npm at the repository's root.
 const FULL_CHECKS = 'npm run build && npm --prefix rust/examples/demo run build:theme && npm --prefix rust/examples/demo run build:halogen; (cd rust && cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres); npm run check; npm run types:check; npm test'
+const CHECKS = codeOnly ? "(cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings); npm run types:check" : FULL_CHECKS
 const OUTPUT = 'rust/halogen-react/dist rust/examples/demo/public/build'
-const RULES = `
+const RULES_BASE = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
+- Keep the disk above 25 GB free (df -h /); never let rust/target grow past what a check needs, and run cargo clean in your worktree's rust/ when your last check is done.
 - Never commit to main, push or publish. Never modify ~/Workspaces/laravel-rust, use port 8000 or the 'laravel' database; E2E servers use a free port >= 8001.
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
 - rust/examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
@@ -46,6 +55,7 @@ Follow AGENTS.md. In particular:
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
 - If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}\`. CI builds and commits it after the merge to main.
 - Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`rust/target/\` (\`rm -rf rust/target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
+const RULES = RULES_BASE + (codeOnly ? CODE_ONLY : '')
 
 const LANE_PLAN = {
   type: 'object',
@@ -151,7 +161,7 @@ ${RULES}
    A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
    Don't let one heavy task run alone while it could run in parallel: when a task is far heavier than the rest of its wave, or a wave would hold a single lane of more than about a day, split that task across lanes by the files it owns. Until those lanes merge, type checks and tests may fail in files another lane owns; each lane fixes only its own files and lists the rest in its notes.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
-6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in its rust/ directory run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
+6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in its rust/ directory run ${codeOnly ? '' : 'CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and '}CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
   { label: `plan:${P}`, phase: 'Plan', schema: PLAN, effort: 'medium' },
 )
@@ -205,7 +215,7 @@ ${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 Merge the lane branches with --no-ff. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
-Run the full checks once, which build rust/halogen-react/dist and the demo's theme and asset module to test them: ${FULL_CHECKS}
+Run the full checks once, which build rust/halogen-react/dist and the demo's theme and asset module to test them: ${CHECKS}
 Keep that build in place while you test: the E2E below runs against it.
 ${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or rust/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Once the checks and the E2E are done, and immediately before you commit, restore the build output (git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}) and never commit it: CI builds and commits it after the merge to main. Commit on ${branch}.`,
@@ -241,7 +251,7 @@ ${RULES}
 You are in a fresh git worktree. Run: git switch ${branch}
 Fix only these failures, which no later lane fixes:
 ${triage.fixNow.map((f) => `- ${f}`).join('\n')}
-Then run the full checks once: ${FULL_CHECKS}
+Then run the full checks once: ${CHECKS}
 Set checksPassed when nothing fails but failures in files that these later lanes own and fix: ${later.map((lane) => `${lane.id} (${lane.owns.join(', ')})`).join('; ')}. Report e2e as skipped. Commit on ${branch}.`,
         { label: `repair:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
       )
@@ -264,7 +274,7 @@ const reviewBase = base === branch ? plan.baseSha : base
 const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
-1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
+1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${slug} ${branch}; cd into it.
 2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true; each command appends an exit marker:
    (node ${CODEX} review --wait --base ${reviewBase} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
    (node ${CODEX} adversarial-review --wait --base ${reviewBase} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
@@ -273,7 +283,7 @@ const review = await agent(
    A review takes 20 to 60 minutes. You can't wait for a notification: ending your turn makes you return at once, and returning kills the reviews. So wait in the FOREGROUND: run Bash with timeout 600000 and the command
    for i in $(seq 1 54); do grep -q '^exit-a' <out-a> && grep -q '^exit-b' <out-b> && break; sleep 10; done; tail -c 300 <out-a> <out-b>
    and repeat that same call until both markers are present. Never end your turn, write a status message or return while either review is still running.
-3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${p}
+3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${slug}
 4. Each output ends with a markdown report: a "Findings:" list of "- [severity] title (file:lines)" items, or a no-findings verdict. Convert every finding verbatim, dropping only exact duplicates:
    - severity: critical → blocker, high → major, medium or low → minor;
    - line = the first line number;
@@ -302,7 +312,7 @@ ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 ${gaps}
 3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
-4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
+4. Run the full checks once, after all fixes: ${CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
    - set each phase's status, in its spec header and in roadmap/README.md, to review when all its tasks are done, otherwise in progress.

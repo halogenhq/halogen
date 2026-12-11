@@ -1,6 +1,6 @@
 # Shop, the docs' app
 
-Shop is the small online store in `rust/examples/shop`, package `halogen-shop`, with library name `app`, a member of the Cargo workspace in `rust/`. The tutorial builds it, the documentation's Rust samples compile against it, and previews and screenshots come from its panel. Read the app's source for exact declarations. Application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
+Shop is the small online store that the docs are written against. The Rust edition's Shop is `rust/examples/shop`, package `halogen-shop`, with library name `app`, a member of the Cargo workspace in `rust/`: the tutorial builds it, the Rust edition's samples compile against it, and the previews and the website's screenshots come from its panel. The Go edition's Shop, `go/examples/shop`, has the same domain, models and seed (D59), and the Go edition's samples are regions of its files. This inventory describes the Rust app; read the app's source for exact declarations. Rust application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
 
 ## Panel and access
 
@@ -14,7 +14,7 @@ The running panel has no tenant configured. The tenancy guides declare panels us
 
 ## Models and columns
 
-The inventory lists stored fields and their Rust types, with source paths relative to `rust/examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
+The inventory lists each model's stored fields and their Rust types, with source paths relative to `rust/examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
 
 ### `AccessToken`
 
@@ -401,7 +401,7 @@ Source: `src/models/user.rs`.
 
 ## Enums and value types
 
-- `Role::{Admin, Staff}` controls policy behavior. Admins maintain the catalog and may delete orders and customers; staff read the catalog, take orders and look after customers. `User::factory()` creates an admin; `.staff()` creates staff.
+- `Role::{Admin, Staff}` controls policy behaviour. Admins maintain the catalog and may delete orders and customers; staff read the catalog, take orders and look after customers. `User::factory()` creates an admin; `.staff()` creates staff.
 - `ProductStatus::{Draft, Active, Archived}` pairs gray with a pencil, success with a circle check, and warning with an archive icon.
 - `OrderStatus::{Pending, Processing, Shipped, Delivered, Cancelled}` identifies an order's stage. `is_open()` accepts pending and processing orders.
 - `ShippingMethod::{Standard, Express, Pickup}` supplies delivery choices.
@@ -420,13 +420,13 @@ Source: `src/models/user.rs`.
 
 The deterministic seed creates Olivia Martin (`admin@example.com`, Admin) and Sam Rivera (`staff@example.com`, Staff), both with password `password`. It creates eight categories, eighteen products, sixty customers and 320 orders.
 
-`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` walks the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` contain the tutorial's focused assertions. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `src/docs.rs` and the modules under `src/docs/` compile the documentation and READMEs, which they read from the repository's root. Framework feature tests belong to The Forge.
+`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` runs Shop's smoke cases from `conformance/http/smoke`, which every language's Shop passes, walking the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` hold the tutorial's focused assertions, and `customer_view.rs` and `product_view.rs` the View pages' record loading and field visibility. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `docs_previews.rs` writes and checks the previews' scenes. `src/docs.rs` and the modules under `src/docs/`, one per section of the Rust edition, compile the Rust edition's pages and the READMEs, which they read from the repository's root. Framework feature tests belong to The Forge.
 
 ## Extending Shop
 
 Add what a page needs in its lane and change. First decide whether the sample can declare its own resource, action, widget or page over existing Shop models: each sample is a separate crate, so those declarations don't require extending the running app. Extend Shop for missing data, such as a model, column or enum. Add a resource, page or widget to the app when the tutorial reaches it or a preview or screenshot uses it.
 
-Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Don't introduce The Forge's domain or a model whose only purpose is demonstrating a feature. Documentation affected by the addition, including this inventory and Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
+Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Don't introduce The Forge's domain or a model whose only purpose is demonstrating a feature. An addition to Shop is an addition to Go Shop once it exists, with the same table, columns and seed, so both editions' samples read the same records. Documentation affected by the addition, including this inventory and Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
 
 ### Adding a model
 
@@ -448,5 +448,5 @@ Lane L*n* uses `2026_12_10_<n×1000 … n×1000+999>`, padded to six digits. L1 
 ### Verification and handoff
 
 - Keep `cargo run -- migrate:fresh --seed` working, run in `rust/examples/shop`. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
-- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings` in `rust/`; the panel must boot and smoke tests must pass.
+- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings` in `rust/`; the panel must boot and the smoke tests must pass.
 - In a multi-lane docs effort, report additions for the integrating writer, who rewrites Shop's README and this inventory whole with the combined facts. Don't make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.

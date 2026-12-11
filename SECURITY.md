@@ -1,6 +1,6 @@
 # Security policy
 
-Halogen has no release yet. Once it has one, the [version support policy](docs/project/versions.md) says which versions get security fixes. The [security guide](docs/production/security.md) says what the panel protects by default and what stays your application's job.
+Halogen has no release yet. Once it has one, the [version support policy](docs/rust/getting-started/compatibility.md) says which versions get security fixes. The [security guide](docs/rust/concepts/security.md) says what the panel protects by default and what stays your application's job.
 
 ## Reporting a vulnerability
 
