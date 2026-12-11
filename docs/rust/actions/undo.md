@@ -13,13 +13,11 @@ prerequisites:
 filament: Action
 ---
 
-Offer a way to reverse a completed action from its toast, either by restoring changed fields or running a separate reversal action.
-
-Before you start: [Write an action](write-an-action.md) introduces the action definition and result used here.
+Offer a reversal after a completed action, either by restoring form fields or by running another action. Start with an [authorized action](write-an-action.md) and decide which changes can safely be reversed.
 
 ## Make the run undoable
 
-Add `ActionDefinition::undoable()` to offer **Undo** after the run. A mistaken shipment can then be taken back from its toast:
+Add `undoable` to the action definition:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -58,36 +56,32 @@ impl BulkAction<OrderResource> for MarkSelectedAsShipped {
 # fn main() {}
 ```
 
-The panel adds Undo after the result's notification actions. If the result has no toast, it supplies “Done.”. Undo is offered only for changed form fields on records the user may still edit. Clicking it closes the toast and patches the rows [optimistically](optimistic.md); a refusal restores the preview.
+The result toast gains **Undo** after its other buttons. If the action returns no toast, the panel supplies **Done.** The offer covers changed form fields that the user can still update.
 
 ## Understand which values are restored [#know-what-an-undo-puts-back]
 
-The panel collects `ActionRan` and `BulkActionRan` events, which describe changes to the record's form fields. It caches the earlier values and the version left by the run, read inside the write transaction. Bulk runs retain only records whose outcome is `Succeeded`. The cache entry belongs to the user who ran the action.
+The panel's listeners collect `ActionRan` and `BulkActionRan` changes. They cache earlier form values with the version left by the run. Bulk Undo retains successful records only. The cached operation belongs to its initiating user and expires after ten minutes.
 
-Columns outside the form, files, related records and masked secrets are not restored. Use a [reversal action](#undo-with-another-action) for work beyond these field changes.
-
-Closing the toast sends `DELETE` to the undo URL and removes the cached operation. Entries expire after ten minutes if the renderer never sends that request.
+Files, masked secrets, columns outside the form and related records aren't restored. Closing the toast deletes the cached offer. Use an explicit reversal when the operation includes stock adjustments or external side effects.
 
 ## Restore the changed fields [#what-the-undo-does]
 
-Undo posts to `/admin/orders/undo/{id}`. The endpoint consumes the cached operation once and restores records in one transaction through the resource's field update path. The policy's `update`, field authorization, validation, hooks and `RecordUpdated` event all apply.
+Undo consumes its cached operation once and restores fields through the resource's update path in one transaction. Update policies, field access, validation, hooks and write events apply.
 
-| Condition | Result |
+| Situation | Result |
 |---|---|
-| Wrong user or resource, expired entry, or repeated request | `404` |
-| Record version differs from the completed run | Keep that record's values, as for a [stale save](../resources/stale-saves.md) |
-| Policy refuses the update | Keep that record's values |
-| Every record restored | “Undone.” success toast |
-| Some records kept | Warning counting changed and unauthorized records separately |
-| All records kept | “Nothing undone.” danger toast |
+| Wrong user or resource, expired or consumed offer | `404` |
+| Changed record version | Record kept |
+| Update policy refuses | Record kept |
+| Every record restored | **Undone.** |
+| Some records restored | Warning counting changed and unauthorized records |
+| Nothing restored | **Nothing undone.** |
 
-For example, undoing ten shipments restores nine if a colleague cancelled the tenth afterward. A resource using `without_version_check` has no version comparison to protect subsequent edits.
-
-Resource and relation manager record and bulk actions can offer Undo. Relation managers use the related resource's slug. [Nested resources](../resources/nested-resources.md) do not offer automatic Undo because its URL lacks the parent record. Recordless and [queued](queued-actions.md) actions cannot use `undoable()`; registration panics.
+The browser previews restored rows optimistically and rolls that preview back on refusal. Disabling resource version checks removes protection against overwriting later edits. Nested resources lack the parent context in the automatic Undo URL, so they don't offer it. Recordless and queued actions reject `undoable`.
 
 ## Undo with another action
 
-Use `ActionResult::undo::<A>()` when reversing the task requires application logic. Cancelling an order restocks its items; reopening must remove those units again:
+Return `undo::<A>()` when reversal has its own business rules:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -180,19 +174,17 @@ async fn restock(order: &Order, sign: i32) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Register `ReopenOrder` in the resource's record actions or edit or View header actions. Its toast button uses the action's label, **Reopen**, and the toast remains until dismissed. The button appears only if the completed record permits the action under `authorize`, `visible` and `disabled`.
+Register the reversal in record or record-header actions. Its button appears only when the completed record allows that action. The reversal must have no input and cannot open a modal or URL. Its endpoint repeats authorization.
 
-Clicking posts to the action's endpoint and closes the toast. The reversal must accept no input and cannot open a modal or URL; incompatible actions fail the run. An automatic `undoable()` offer takes precedence over the result's reversal.
-
-On [soft-deleting resources](../resources/soft-deletes.md), `DeleteAction` offers `RestoreAction` this way. `DeleteBulkAction` offers Restore for the records it trashed, restoring allowed records together in one transaction under the `restore` policy.
+Automatic Undo takes precedence when both forms are supplied. Soft-delete actions use a typed Restore reversal and its restore policy.
 
 ## Test an undo
 
-Read the offer with `undo_url()` from the page reached after the action. Post to it as the same user and assert on the records and resulting toast. If the test uses `event::fake()`, start the fake after the original run so its undo listener receives the write events. [Test actions](../testing/actions.md) includes examples.
+Obtain `undo_url()` from the resulting page and post as the same user. Assert on stored values and the outcome toast. If using an event fake, start it after the original action so the Undo listener can collect its changes. [Test actions](../testing/actions.md) gives endpoint examples.
 
 ## See also
 
 - How-to: [Show the outcome at once](optimistic.md)
 - How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
-- Reference: [`undoable` and `ActionResult::undo`](reference.md#how-the-run-behaves)
-- Concept: [The life of a write](../concepts/writes.md)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [The life of a write](../concepts/writes.md)

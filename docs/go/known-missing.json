@@ -558,6 +558,14 @@
       "phase": "P70"
     },
     {
+      "page": "plugins/index",
+      "phase": "P70"
+    },
+    {
+      "page": "plugins/install",
+      "phase": "P70"
+    },
+    {
       "page": "plugins/publish",
       "phase": "P70"
     },

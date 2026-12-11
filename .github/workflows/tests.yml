@@ -25,18 +25,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # The renderer builds into its own package and the catalog lives in core, while a published crate holds no file
-      # outside its directory: each backend embeds copies of them and of the contract, held here to their sources.
-      - name: Copy the panel's bundle and the catalog into the crates
+      # The renderer builds into its own package and the catalog lives in core, while a published crate or Go module
+      # holds no file outside its directory: each backend embeds copies of them and of the contract, held here to their
+      # sources.
+      - name: Copy the panel's bundle and the catalog into the crates and the Go module
         run: |
-          rm -rf rust/halogen-react/dist
+          rm -rf rust/halogen-react/dist go/react/dist
           cp -R packages/react/dist/panel rust/halogen-react/dist
+          cp -R packages/react/dist/panel go/react/dist
           cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+          cp packages/core/lang/en.json go/lang/en.json
       - name: Check that each backend's copies are their sources
         run: |
           diff -r packages/react/dist/panel rust/halogen-react/dist
+          diff -r packages/react/dist/panel go/react/dist
           diff packages/core/lang/en.json rust/halogen/resources/lang/en.json
+          diff packages/core/lang/en.json go/lang/en.json
           diff -r contract/v1 rust/halogen-schema/contract/v1
+          diff -r contract/v1 go/schema/contract/v1
       # The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
       - run: rm -rf public/build && npm run build:theme && npm run build:halogen
@@ -50,6 +56,82 @@ jobs:
             rust/examples/demo/public/build
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-copies
+          path: |
+            go/react/dist
+            go/lang/en.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The Go module, halogenhq.dev/halogen, and Shop's Go edition, on this commit's copies of the bundle and the catalog,
+  # with no Node: vet, golangci-lint and govulncheck at the versions that go/tools/go.mod pins, the contract's suite,
+  # builder parity and the renderer's test in go/, and Shop's smoke cases on SQLite and PostgreSQL. Each leg runs
+  # against one release of Laravel for Go: the minimum that go/go.mod requires, the latest tag and the 0.x branch.
+  go:
+    name: go (Laravel for Go ${{ matrix.laravel }})
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: [minimum, latest, 0.x]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_shop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Replace the committed copies with this commit's
+        run: rm -rf react/dist lang/en.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-copies
+          path: go
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/**/go.sum
+      # Shop requires the module from its directory, so each leg moves both to the same Laravel for Go.
+      - name: Use the latest Laravel for Go
+        if: matrix.laravel == 'latest'
+        run: |
+          for module in . examples/shop; do
+            (cd "$module" && go get go.laravel.com@latest && go mod tidy)
+          done
+      - name: Use Laravel for Go from the framework's 0.x branch
+        if: matrix.laravel == '0.x'
+        run: |
+          for module in . examples/shop; do
+            (cd "$module" && go get go.laravel.com@0.x && go mod tidy)
+          done
+      - run: go vet ./...
+      - run: go tool -modfile=tools/go.mod golangci-lint run ./...
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
+      - run: go test ./...
+      - name: Run Shop's smoke cases on SQLite
+        run: go vet ./... && go test ./...
+        working-directory: go/examples/shop
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+      - name: Run Shop's smoke cases on PostgreSQL
+        run: go test ./...
+        working-directory: go/examples/shop
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_shop
 
   rust:
     name: rust (laravel-rust ${{ matrix.laravel }})

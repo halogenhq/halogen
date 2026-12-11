@@ -531,8 +531,6 @@ These outline pages have no file yet: the landing pages that no old page fed, an
 ```text
 tables/client-side
 tables/text-formatting
-plugins/index
-plugins/install
 ```
 
 ## Old pages and where their content is

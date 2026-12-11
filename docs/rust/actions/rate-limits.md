@@ -12,13 +12,11 @@ prerequisites:
 filament: Action
 ---
 
-Limit repeated action runs to protect customers and services from tasks such as sending an order confirmation too often.
-
-Before you start: define the action with [Write an action](write-an-action.md).
+Cap repeated action attempts, such as resending an order confirmation. Define the [action](write-an-action.md) first, then choose the period and the scope that protect its work.
 
 ## Limit an action
 
-`ActionDefinition::rate_limit` takes a `laravel::rate_limit::Limit`, the framework's own limit type, so the period is part of the value: `Limit::per_minute(5)` permits five attempts a minute for each user within the action's scope, and `Limit::per_hour` and `Limit::per_day` choose a longer period:
+Pass the framework's `Limit` value to `ActionDefinition::rate_limit`:
 
 ```rust,standalone_crate {title="src/admin/actions/resend_confirmation.rs"}
 # use app::*;
@@ -87,29 +85,29 @@ impl Action<OrderResource> for ResendConfirmation {
 # fn main() {}
 ```
 
-The example permits three confirmation attempts per hour for each user and order. A fourth attempt on that order returns `429` and does not call `handle`.
+This declaration permits three attempts per hour for each user and order. A fourth returns `429` without calling the handler. `Limit::per_minute`, `per_hour` and `per_day` include the period in the value.
 
-`rate_limited_notification_with` receives the remaining `laravel::time::ExactDuration` and builds the refusal toast. Without it, the title is **Too many attempts** and the message gives the seconds to wait. The notification belongs to a limit, so call `rate_limit` first; the other order panics while the definition is built.
-
-Each `Limit` replenishes its attempts one at a time over its period, and the limiter uses the application's default cache store.
+`rate_limited_notification_with` receives the remaining `ExactDuration` and returns a notification. Without that callback, the panel shows **Too many attempts** and the seconds to wait. Set the limit before configuring its notification; reversing those calls panics during definition building.
 
 ## Count attempts in the right scope [#know-what-counts-as-a-run]
 
-| Action kind | Scope for each user's attempts |
+| Kind | Counter for each user |
 |---|---|
-| Record or [form action](../forms/form-actions.md) | The action and record |
-| Bulk action | The action, across selections |
-| Resource, page or user menu action | The action |
+| Record or form action | Action and record |
+| Bulk action | Action across selections |
+| Resource, page or user menu action | Action |
 
-A per-order limit lets a user send three confirmations for one order and three for another. A [toast button](results.md#run-an-action-from-a-toast) shares the record action's counter with its other triggers.
+An order-specific limit allows another order its own attempts. Toast buttons share the same record action counter as row and header triggers. The limiter uses the default application cache and replenishes attempts over the configured period.
 
-A download counts when the browser follows its download link, where `handle` runs. Precognition requests do not count. A request stopped for [password confirmation](confirmation.md#ask-for-the-password-first) also consumes no attempt.
+A download counts when following the link executes its handler. Precognition doesn't consume action attempts. A request stopped for password confirmation consumes none either. Apply separate application limits when an external service requires a global budget across all users.
 
-These limits apply per user. [Security](../concepts/security.md) describes the panel's request, login and upload throttles.
+## Test the refusal
+
+Exercise the endpoint repeatedly as one user and assert the throttled response and notification. Also check another user or record when isolation of counters matters. [Test actions](../testing/actions.md) describes the action request helpers.
 
 ## See also
 
 - How-to: [Confirm before running](confirmation.md)
-- Reference: [`rate_limit`](reference.md#how-the-run-behaves)
-- Concept: [Security](../concepts/security.md)
-- Testing: [Test actions](../testing/actions.md)
+- How-to: [Run long actions in the background](queued-actions.md)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [Security boundaries](../concepts/security.md)
