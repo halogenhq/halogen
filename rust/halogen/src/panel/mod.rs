@@ -38,7 +38,7 @@ use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::SocialLogin;
-use crate::auth::{AuthRoutes, AuthSlugs, MultiFactorAuthentication, PanelLogin, confirmation};
+use crate::auth::{AuthRoutes, AuthSlugs, MultiFactorAuthentication, PanelLogin, confirmation, timebox};
 use crate::boot::BootChecks;
 use crate::branding::Branding;
 use crate::collaboration::drafts::Drafts;
@@ -139,6 +139,8 @@ pub struct AnyPanel<U> {
     /// How many seconds a user's confirmation that it's them lasts, which
     /// [`password_confirmation`](Panel::password_confirmation) sets.
     pub(crate) password_confirmation_timeout: i64,
+    /// How long a guest's login or reset request takes at least, which [`timebox`](Panel::timebox) sets.
+    pub(crate) timebox: Duration,
     /// The path segments of the login pages.
     pub(crate) auth_slugs: AuthSlugs,
     /// Whether the password inputs of the panel's own forms show what was typed on demand.
@@ -377,6 +379,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             social_login: None,
             impersonation: None,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
+            timebox: timebox::DEFAULT_BUDGET,
             auth_slugs: AuthSlugs::default(),
             revealable_passwords: true,
             verification: None,

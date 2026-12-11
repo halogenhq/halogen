@@ -1,5 +1,8 @@
-//! Logging in to the panel: the password check, the intended page, the throttle, and the staff
-//! member that `make:halogen-user` creates.
+//! Logging in to the panel: the password check, the plain form that works before the bundle runs,
+//! the intended page, the throttle, the timebox around the password, and the staff member that
+//! `make:halogen-user` creates.
+
+use std::time::{Duration, Instant};
 
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
@@ -59,6 +62,110 @@ async fn the_login_form_shows_the_staff_notice_above_its_fields(app: Application
         .equals("form.components.2.revealable", true)
         .equals("form.components.2.autocomplete", "current-password")
         .equals("form.components.3.name", "remember");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_login_page_draws_a_plain_form_before_the_bundle_runs(app: Application) -> laravel::Result<()> {
+    app.get("/admin/login")
+        .await
+        .assert_ok()
+        .assert_see_html(
+            r#"<form class="card" method="post" action="http://localhost/admin/login" data-halogen-login>"#,
+        )
+        .assert_see_html(r#"<input type="hidden" name="_token""#)
+        .assert_see_html(r#"<label for="halogen-login-email">Email address</label>"#)
+        .assert_see_html(r#"name="email" type="email" autocomplete="username" required autofocus"#)
+        .assert_see_html(r#"name="password" type="password" autocomplete="current-password" required>"#)
+        .assert_see_html(r#"<input name="remember" type="checkbox" value="1">"#)
+        .assert_see_html(r#"<button type="submit">Log in</button>"#);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_plain_form_logs_in_and_leads_to_the_intended_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let guest = app.halogen().tenant(&forge).index::<StaffResource>().await;
+    guest.assert_redirect_to("/admin/login");
+
+    // A browser without the bundle posts the form as it is, with "Remember me" ticked.
+    let login = app
+        .post("/admin/login")
+        .with_cookies_from(&guest)
+        .from("/admin/login")
+        .form([
+            ("email", admin.email.as_str()),
+            ("password", "password"),
+            ("remember", "1"),
+        ])
+        .await;
+    pass_challenge(&app, &login, &admin)
+        .await
+        .assert_redirect_to("/admin/forge/staff")
+        .assert_authenticated_as(&admin);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refused_plain_form_comes_back_with_its_error_and_the_login(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let refused = app
+        .post("/admin/login")
+        .from("/admin/login")
+        .form([("email", editor.email.as_str()), ("password", "wrong")])
+        .await;
+    refused
+        .assert_redirect_back_with_errors(&["email"])
+        .assert_session_has_input("email", &editor.email)
+        .assert_session_missing_input("password")
+        .assert_guest();
+
+    // The page draws the form again with the error by its field and the login as typed.
+    app.get("/admin/login")
+        .with_cookies_from(&refused)
+        .await
+        .assert_see_html(r#"aria-invalid="true" aria-describedby="halogen-login-error""#)
+        .assert_see_html(r#"<p id="halogen-login-error" class="error">These credentials do not match our records.</p>"#)
+        .assert_see_html(&format!(r#"value="{}""#, editor.email));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_plain_form_from_another_site_without_its_token_is_refused(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    app.post("/admin/login")
+        .header("sec-fetch-site", "cross-site")
+        .form([("email", editor.email.as_str()), ("password", "password")])
+        .await
+        .assert_forbidden()
+        .assert_guest();
+    Ok(())
+}
+
+/// How long the password step takes at least: the panel's default timebox.
+const TIMEBOX: Duration = Duration::from_millis(500);
+
+// On the real clock: tokio's paused clock jumps to the next timer whenever the runtime waits for the
+// database, which is the request's own 30-second timeout, so it can't time a request that queries.
+#[laravel::test]
+async fn the_password_step_takes_the_timebox_whatever_it_finds(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let attempts = [
+        (editor.email.as_str(), "password", 302),
+        (editor.email.as_str(), "wrong", 422),
+        ("nobody@theforge.example", "password", 422),
+    ];
+    for (ip, (email, password, status)) in (1..).zip(attempts) {
+        let started = Instant::now();
+        app.post("/admin/login")
+            .json(json!({ "email": email, "password": password }))
+            .with_ip([10, 0, 5, ip])
+            .await
+            .assert_status(status);
+        let elapsed = started.elapsed();
+        assert!(elapsed >= TIMEBOX, "{email} with {password}: {elapsed:?}");
+    }
     Ok(())
 }
 

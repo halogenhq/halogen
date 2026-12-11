@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
-use crate::form::state::{live_fields, live_fields_problem};
+use crate::form::state::{after_validation_problem, live_fields, live_fields_problem};
 use crate::form::{
     FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, store_files, upload_rules,
 };
@@ -712,6 +712,7 @@ impl<P: Page> Registered<P> {
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
         }
+        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::problems::<P::User>(
             &format!("{name}'s form"),
             &self.form.actions().collect::<Vec<_>>(),
@@ -1184,6 +1185,7 @@ where
             problems.push(format!("{name}'s form: {error}"));
         }
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
+        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
         if has_uploads(&self.form) {
             problems.push(format!(

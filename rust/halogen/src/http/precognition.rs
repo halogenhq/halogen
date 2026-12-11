@@ -8,7 +8,8 @@
 //! their values decoded into their columns' types. It
 //! answers `204` with `Precognition-Success: true` when they are valid, and otherwise as the save
 //! would, such as `403`, or `422` with `{ message, errors }`. Every answer carries
-//! `Precognition: true`, which the client requires.
+//! `Precognition: true`, which the client requires. A wizard step's `after_validation` that changed
+//! the form's state sends it in `Halogen-Form-State`, since a `204` has no body.
 
 use std::error::Error;
 use std::fmt;
@@ -17,7 +18,14 @@ use laravel::http::middleware::Throttle;
 use laravel::http::{Middleware, Next, NoContent};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
+
+use crate::schema::FormStatePatch;
+
+/// The header of a `204` that carries what a wizard step's `after_validation` changed, a
+/// [`FormStatePatch`] as percent-encoded JSON.
+pub(crate) const FORM_STATE_HEADER: &str = "halogen-form-state";
 
 /// The key of the request's [`Precognition`] among the context's hidden values, and its throttle's
 /// bucket.
@@ -71,6 +79,11 @@ impl Precognition {
         laravel::context::get_hidden(KEY)
     }
 
+    /// The fields that `Precognition-Validate-Only` names, when it is sent.
+    pub(crate) fn only(&self) -> Option<&[String]> {
+        self.only.as_deref()
+    }
+
     /// Whether the request validates `field`.
     pub(crate) fn validates(&self, field: &str) -> bool {
         self.only
@@ -103,28 +116,48 @@ impl Precognition {
     /// Stops the save of a Precognition request, once its input is valid and before it writes, with
     /// the error that [`respond`] answers `204` to. Any other request goes on.
     pub(crate) fn stop() -> laravel::Result<()> {
+        Self::stop_with(None)
+    }
+
+    /// [`stop`](Self::stop), with what a wizard step's `after_validation` changed of the form's
+    /// state, which the `204` carries.
+    pub(crate) fn stop_with(patch: Option<FormStatePatch>) -> laravel::Result<()> {
         match Self::current() {
-            Some(_) => Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid)),
+            Some(_) => Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid(patch))),
             None => Ok(()),
         }
     }
 }
 
 /// The answer to a Precognition request whose save `result` is: `204` with
-/// `Precognition-Success: true` when the save stopped valid, and its error otherwise.
+/// `Precognition-Success: true` when the save stopped valid, with the state that a step's
+/// `after_validation` changed, and its error otherwise.
 pub(crate) fn respond<T>(result: laravel::Result<T>) -> laravel::Result<Response> {
     match result {
-        Err(error) if error.is::<Valid>() => Ok(NoContent.into_response().with_header("precognition-success", "true")),
-        Err(error) => Err(error),
+        Err(error) => match error.downcast_ref::<Valid>() {
+            Some(Valid(patch)) => {
+                let response = NoContent.into_response().with_header("precognition-success", "true");
+                match patch {
+                    Some(patch) => {
+                        let json = serde_json::to_string(patch)?;
+                        let encoded = utf8_percent_encode(&json, NON_ALPHANUMERIC).to_string();
+                        Ok(response.with_header(FORM_STATE_HEADER, encoded))
+                    }
+                    None => Ok(response),
+                }
+            }
+            None => Err(error),
+        },
         Ok(_) => Err(laravel::Error::msg(
             "a Precognition request's save wrote: the resource's write path must validate through `FormInput`",
         )),
     }
 }
 
-/// The input of a Precognition request is valid, so its save stops.
+/// The input of a Precognition request is valid, so its save stops, with what a wizard step's
+/// `after_validation` changed.
 #[derive(Debug)]
-struct Valid;
+struct Valid(Option<FormStatePatch>);
 
 impl fmt::Display for Valid {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -177,11 +210,28 @@ mod tests {
 
     #[test]
     fn a_save_that_stopped_valid_is_a_success() {
-        let valid: laravel::Result<()> = Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid));
+        let valid: laravel::Result<()> = Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid(None)));
         let response = respond(valid).unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert_eq!(response.headers()["precognition-success"], "true");
+        assert!(!response.headers().contains_key(FORM_STATE_HEADER));
         assert_eq!(respond::<()>(Err(laravel::abort(403))).unwrap_err().status(), 403);
         assert_eq!(respond(Ok(())).unwrap_err().status(), 500);
+    }
+
+    #[test]
+    fn a_steps_patch_travels_percent_encoded_in_its_header() {
+        let mut patch = FormStatePatch::default();
+        patch.state.insert("capacity".into(), serde_json::json!(120));
+        patch.state.insert("note".into(), serde_json::json!("Bài viết, 50%"));
+        let valid: laravel::Result<()> = Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid(Some(patch.clone()))));
+        let response = respond(valid).unwrap();
+        let header = response.headers()[FORM_STATE_HEADER].to_str().unwrap().to_owned();
+        assert!(
+            header.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'%'),
+            "{header}"
+        );
+        let decoded = percent_encoding::percent_decode_str(&header).decode_utf8().unwrap();
+        assert_eq!(serde_json::from_str::<FormStatePatch>(&decoded).unwrap(), patch);
     }
 }

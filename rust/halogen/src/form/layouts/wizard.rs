@@ -1,9 +1,12 @@
+use std::collections::BTreeSet;
+
 use super::{
     Layout, LayoutChild, Shown, children_actions, children_entries, children_fields, children_restrictions,
-    children_schema, hide_children, visibility,
+    children_schema, children_steps, hide_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
+use crate::form::state::{Reach, StateHook, StateUpdated};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Operation, Restriction};
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -11,7 +14,8 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 ///
 /// "Next" opens the next step only once the server has validated the step's fields against the
 /// form's rules, over the Precognition protocol on the form's own `store` or `update` route (D29):
-/// the request is authorized as a save is, and writes nothing. The page keeps the open step in the
+/// the request is authorized as a save is, and writes nothing, and a step's
+/// [`after_validation`](Step::after_validation) runs once it passes. The page keeps the open step in the
 /// `step` query string, by its label's key, the label in kebab case by the contract's naming rule,
 /// and a save whose errors are on an earlier step goes back to it. On the View page every step opens
 /// from the list of steps.
@@ -190,6 +194,7 @@ pub struct Step<C: ?Sized> {
     columns: Responsive<u8>,
     shown: Shown,
     components: Vec<Box<C>>,
+    after_validation: Option<StateHook>,
 }
 
 impl<C: ?Sized> std::fmt::Debug for Step<C> {
@@ -213,6 +218,7 @@ impl<C: ?Sized> Step<C> {
             columns: Responsive::default(),
             shown: Shown::default(),
             components: Vec::new(),
+            after_validation: None,
         }
     }
 
@@ -260,6 +266,63 @@ impl<C: LayoutChild + ?Sized> Layout for Step<C> {
 visibility!(Step, "step");
 
 impl<M: 'static> Step<dyn FormComponent<M>> {
+    /// Runs `hook` on the server once "Next" finds the step's fields valid, before the wizard opens
+    /// the next step, with the step's values as they validated and the user, without writing the
+    /// record. `hook` fails the step with an
+    /// [`InvalidInput`](laravel::validation::InvalidInput) on its fields, which the step shows as it
+    /// shows their rules' errors, or sets the values of the next steps' fields and changes how the
+    /// page shows them (see [`FormState`](crate::form::FormState)), which the page takes before it
+    /// opens the next step.
+    ///
+    /// ```ignore
+    /// Step::new("Venue")
+    ///     .schema((Select::relationship(Meetup::venue_id, Venue::name).required(),))
+    ///     .after_validation(async |state: &mut FormState<Meetup>, _: &User| {
+    ///         if let Some(venue) = state.get(Meetup::venue_id).flatten() {
+    ///             let venue = Venue::find_or_fail(venue).await?;
+    ///             state.set(Meetup::capacity, venue.capacity);
+    ///         }
+    ///         Ok(())
+    ///     })
+    /// ```
+    ///
+    /// It runs on the Precognition request that validates exactly the step's fields that the page
+    /// shows the user, which "Next" sends: a step of one field that validates as the user leaves it
+    /// runs it then too. `hook` sets only the fields that the user may change, and the save
+    /// validates every field again. Only the create and edit forms of a resource and a relation
+    /// manager run it: the panel refuses to boot with it in an action's modal or a page's form. A
+    /// user of another type than `hook` takes is a server error.
+    pub fn after_validation<U, F>(mut self, hook: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
+    {
+        let owner = format!("the step `{}`'s `after_validation`", self.label);
+        self.after_validation = Some(StateHook::new(owner, hook));
+        self
+    }
+
+    /// The step's `after_validation`, when it has one.
+    pub(crate) fn after_validation_hook(&self) -> Option<&StateHook> {
+        self.after_validation.as_ref()
+    }
+
+    /// The step's label, which names it in a boot problem.
+    pub(crate) fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Whether `only`, the fields that a Precognition request validates, are exactly the step's
+    /// fields that the page shows the user whom `reach` is for, as "Next" names them.
+    pub(crate) fn is_validated_by(&self, reach: &Reach<'_>, only: &[String]) -> bool {
+        let shown: BTreeSet<&str> = children_fields(&self.components)
+            .into_iter()
+            .map(Field::name)
+            .filter(|name| reach.is_shown(name))
+            .collect();
+        !shown.is_empty() && shown == only.iter().map(String::as_str).collect()
+    }
+
     /// The step as one user may see it, by their `access`. `None` when it hides the step or every
     /// component of it, so that no empty step is shown.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Step> {
@@ -336,6 +399,13 @@ impl<M: 'static> FormComponent<M> for Wizard<dyn FormComponent<M>> {
             .chain(self.steps.iter().flat_map(Step::restrictions))
             .collect()
     }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        self.steps
+            .iter()
+            .flat_map(|step| std::iter::once(step).chain(children_steps(&step.components)))
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -343,8 +413,43 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, TextInput, Textarea, Toggle, field};
+    use crate::form::{FieldAccess, Form, FormState, Section, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
+
+    async fn note(_: &mut FormState<Post>, _: &()) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    #[test]
+    fn a_form_finds_its_steps_inside_layouts_and_the_one_a_request_validates() {
+        let form = Form::<Post>::new().components((Section::new("Post").schema((Wizard::new()
+            .step(
+                Step::new("Write")
+                    .schema((
+                        TextInput::new(Post::TITLE),
+                        TextInput::new(Post::BODY).hidden_on(Operation::Edit),
+                    ))
+                    .after_validation(note),
+            )
+            .step(Step::new("Publish").schema((Toggle::new(Post::PUBLISHED),))),)),));
+        assert_eq!(form.steps().map(Step::label).collect::<Vec<_>>(), ["Write", "Publish"]);
+
+        let fields: Vec<&Field> = form.fields().collect();
+        let access = FieldAccess::default();
+        let only = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+        let validated = |operation, names: &[&str]| {
+            let reach = Reach::new(&fields, &access, operation);
+            form.steps()
+                .filter(|step| step.is_validated_by(&reach, &only(names)))
+                .map(Step::label)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(validated(Operation::Create, &["title", "body"]), ["Write"]);
+        assert_eq!(validated(Operation::Edit, &["title"]), ["Write"]);
+        assert!(validated(Operation::Create, &["title"]).is_empty());
+        assert_eq!(validated(Operation::Edit, &["published"]), ["Publish"]);
+        assert!(form.steps().next().unwrap().after_validation_hook().is_some());
+    }
 
     #[test]
     fn a_wizards_steps_hold_fields_that_the_form_writes() {

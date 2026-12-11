@@ -13,6 +13,7 @@ import {
     resolveForm,
     runTransform,
     shownFields,
+    stepPatch,
     withStateValue,
     type ActionsEndpoint,
     type AnyComponent,
@@ -447,7 +448,16 @@ export function useFormStore(
             precognitive &&
             ((only, onValid) => {
                 sendAsSaved();
-                precognitive.validate({ only, onPrecognitionSuccess: () => onValid(), ...refusals });
+                const sent = edits.current.count;
+                precognitive.validate({
+                    only,
+                    onPrecognitionSuccess: (response) => {
+                        const patch = stepPatch(response.headers);
+                        if (patch) applyPatch(patch, sent);
+                        onValid();
+                    },
+                    ...refusals,
+                });
             }),
         // Inertia's validator holds its requests back as the user moves on, and sends only a value that changed since the
         // server last saw it. An action's modal wraps its input beside the records it runs on, under other names than

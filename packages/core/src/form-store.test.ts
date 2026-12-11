@@ -17,6 +17,7 @@ import {
     runTransform,
     shownFields,
     siblingChoices,
+    stepPatch,
     textValue,
     withStateValue,
 } from './form-store';
@@ -513,5 +514,20 @@ describe('itemPatches', () => {
         const patches = { 'speakers.1.bio': { hidden: true }, 'speakers.10.bio': { hidden: false }, title: {} };
         expect(itemPatches(patches, 'speakers.1')).toEqual({ bio: { hidden: true } });
         expect(itemPatches(patches, 'sections.0.data')).toEqual({});
+    });
+});
+
+describe('stepPatch', () => {
+    it("reads the patch of a step's after_validation from its header", () => {
+        const patch = { state: { capacity: 120, note: 'Bài viết, 50%' }, fields: { capacity: { required: true } } };
+        const header = encodeURIComponent(JSON.stringify(patch)).replace(
+            /[^A-Za-z0-9%]/g,
+            (character) => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+        );
+        expect(stepPatch({ 'precognition-success': 'true', 'halogen-form-state': header })).toEqual(patch);
+    });
+
+    it('is undefined without the header', () => {
+        expect(stepPatch({ 'precognition-success': 'true' })).toBeUndefined();
     });
 });

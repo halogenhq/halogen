@@ -17,6 +17,7 @@ import type {
     FieldFocus,
     FieldPatch,
     FormAction,
+    FormStatePatch,
     FormTransform,
     OneTimeCodeInput,
     Operation,
@@ -131,7 +132,8 @@ export type FormStore = {
     /**
      * Validates the fields named `only` on the server, against the rules of the save to the store's `endpoint`, which
      * it authorizes as the save but doesn't make (Precognition, D29). Their errors show as a save's, and `onValid` runs
-     * once none of them has one. A store without an `endpoint` has none.
+     * once none of them has one, after the store takes what a wizard step's `after_validation` changed (see
+     * `stepPatch`). A store without an `endpoint` has none.
      */
     validate?: (only: string[], onValid: () => void) => void;
     /**
@@ -392,6 +394,16 @@ export function itemPatches(patches: Record<string, FieldPatch>, path: string): 
             key.startsWith(prefix) ? [[key.slice(prefix.length), patch]] : [],
         ),
     );
+}
+
+/**
+ * What a wizard step's `after_validation` changed of the form's state, from the headers of the Precognition `204` that
+ * found the step's fields valid, by their lowercase names. A `204` has no body, so the patch comes percent-encoded in
+ * `Halogen-Form-State`; `undefined` when the step has no `after_validation`.
+ */
+export function stepPatch(headers: Record<string, string>): FormStatePatch | undefined {
+    const header = headers['halogen-form-state'];
+    return header ? (JSON.parse(decodeURIComponent(header)) as FormStatePatch) : undefined;
 }
 
 /** The fields' patches after `next`, the patches of a later answer: each field's keys that it sets replace them. */

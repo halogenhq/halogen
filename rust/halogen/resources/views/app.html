@@ -14,7 +14,8 @@
             the page already holds, with placeholders where the page will be, at the places the app draws them: the
             sidebar's width, its brand and tenant rows, the dashboard and the items without a group, then each group,
             folded as the server starts it, an icon's place beside each item, the top bar's height and the page's
-            padding. The renderer draws into `#app`, which hides it. Its rules read only the tokens of Halogen's core,
+            padding. The login page's is a plain form that logs in without the bundle, whose page takes its place once
+            it runs. The renderer draws into `#app`, which hides it. Its rules read only the tokens of Halogen's core,
             which every renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
         #}
         <style nonce="{{ csp_nonce() }}">
@@ -39,6 +40,13 @@
             [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: var(--region-gap); max-width: var(--content-width); margin-inline: auto; padding: var(--page-padding); }
             [data-halogen-shell="auth"] { align-items: center; justify-content: center; padding: 1.5rem; }
             [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
+            [data-halogen-shell="auth"] h1 { margin: 0; text-align: center; font-size: 1.25rem; font-weight: 600; }
+            [data-halogen-shell="auth"] .field { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; font-weight: 500; }
+            [data-halogen-shell="auth"] input:not([type="checkbox"]) { height: var(--control-h); padding-inline: 0.75rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-weight: 400; }
+            [data-halogen-shell="auth"] input:focus-visible, [data-halogen-shell="auth"] button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+            [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+            [data-halogen-shell="auth"] .error { margin: 0; color: var(--danger-text); font-weight: 400; }
+            [data-halogen-shell="auth"] button { height: var(--control-h); border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
             @media (min-width: 48rem) { [data-breakpoint="md"] .sidebar { display: flex; } }
             @media (min-width: 64rem) { [data-breakpoint="lg"] .sidebar { display: flex; } }
@@ -82,6 +90,39 @@
                     <div class="bar" style="height: 20rem"></div>
                 </div>
             </div>
+        </div>
+        {% elif shell == "auth" and page.component == "Halogen/Auth/Login" %}
+        {#
+            The login, the password and "Remember me", labelled as the page's form labels them, or else as Halogen's
+            catalog does, with the error and the old input that a refused login flashes. A form of the host's that asks
+            for more gets its other fields' errors back once the bundle runs.
+        #}
+        {% set translations = page.props.translations or {} %}
+        {% set login_field = page.props.panel.loginField %}
+        {% set components = page.props.form.components or [] %}
+        {% set login = components|selectattr("name", "eq", login_field)|first %}
+        {% set password = components|selectattr("name", "eq", "password")|first %}
+        {% set remember = components|selectattr("name", "eq", "remember")|first %}
+        {% set login_error = error(login_field) %}
+        <div data-halogen-shell="auth">
+            <form class="card" method="post" action="{{ page.props.url }}" data-halogen-login>
+                {{ csrf_field() }}
+                <h1>{{ translations["auth.login.title"] }}</h1>
+                <div class="field">
+                    <label for="halogen-login-{{ login_field }}">{% if login and login.label %}{{ login.label }}{% elif login_field == "email" %}{{ translations["auth.login.fields.email"] }}{% else %}{{ login_field|replace("_", " ")|capitalize }}{% endif %}</label>
+                    <input id="halogen-login-{{ login_field }}" name="{{ login_field }}" type="{% if login_field == "email" %}email{% else %}text{% endif %}" autocomplete="username" required autofocus value="{{ old(login_field, login.default if login and login.default else "") }}"{% if login_error %} aria-invalid="true" aria-describedby="halogen-login-error"{% endif %}>
+                    {% if login_error %}<p id="halogen-login-error" class="error">{{ login_error }}</p>{% endif %}
+                </div>
+                <div class="field">
+                    <label for="halogen-login-password">{{ password.label if password and password.label else translations["auth.login.fields.password"] }}</label>
+                    <input id="halogen-login-password" name="password" type="password" autocomplete="current-password" required{% if password and password.default %} value="{{ password.default }}"{% endif %}>
+                </div>
+                <label class="check">
+                    <input name="remember" type="checkbox" value="1"{% if old("remember") %} checked{% endif %}>
+                    {{ remember.label if remember and remember.label else translations["auth.login.fields.remember"] }}
+                </label>
+                <button type="submit">{{ translations["auth.login.actions.login"] }}</button>
+            </form>
         </div>
         {% elif shell == "auth" %}
         <div data-halogen-shell="auth" aria-hidden="true">

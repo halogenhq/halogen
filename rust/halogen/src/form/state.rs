@@ -166,29 +166,28 @@ where
 
 type HookFn = dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ()> + Send + Sync;
 
-/// A field's `after_state_updated`, with the form's model and the user's type erased: a user of
-/// another type than the one it takes is a server error.
+/// A field's `after_state_updated` or a wizard step's `after_validation`, with the form's model and
+/// the user's type erased: a user of another type than the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct StateHook(Arc<HookFn>);
 
 impl StateHook {
-    pub(crate) fn new<M, U, F>(name: &'static str, hook: F) -> Self
+    /// `hook`, which `owner` names in its error, such as "the `title` field's `after_state_updated`".
+    pub(crate) fn new<M, U, F>(owner: String, hook: F) -> Self
     where
         M: 'static,
         U: Send + Sync + 'static,
         F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
     {
         let hook = Arc::new(hook);
+        let owner: Arc<str> = owner.into();
         Self(Arc::new(move |state, user| {
-            let hook = Arc::clone(&hook);
+            let (hook, owner) = (Arc::clone(&hook), Arc::clone(&owner));
             Box::pin(async move {
                 let user = user.downcast_ref::<U>().ok_or_else(|| {
                     laravel::abort_with(
                         500,
-                        format!(
-                            "the `{name}` field's `after_state_updated` takes a `{}`, not the panel's user",
-                            type_name::<U>()
-                        ),
+                        format!("{owner} takes a `{}`, not the panel's user", type_name::<U>()),
                     )
                 })?;
                 let mut typed = std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
@@ -197,6 +196,13 @@ impl StateHook {
                 updated
             })
         }))
+    }
+}
+
+impl StateHook {
+    /// Runs the hook on `state` for `user`.
+    pub(crate) async fn run(&self, state: &mut FormState<()>, user: &(dyn Any + Send + Sync)) -> laravel::Result<()> {
+        (self.0)(state, user).await
     }
 }
 
@@ -318,7 +324,7 @@ fn update_in<'a>(
                 return Err(laravel::abort(403));
             }
             let mut state = reach.state(input);
-            (hook.0)(&mut state, user).await?;
+            hook.run(&mut state, user).await?;
             return Ok(reach.patch(state));
         };
         let items = shown(list)?.items().ok_or_else(|| laravel::abort(404))?;
@@ -408,6 +414,24 @@ pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Op
     })
 }
 
+/// Why nothing would run the `after_validation` of the steps of `form`'s wizard, `owner`'s: only the
+/// forms of a resource and a relation manager run it, on the Precognition request of their save.
+/// `None` when no step of the form has one.
+pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+    let steps: Vec<String> = form
+        .steps()
+        .filter(|step| step.after_validation_hook().is_some())
+        .map(|step| format!("`{}`", step.label()))
+        .collect();
+    (!steps.is_empty()).then(|| {
+        format!(
+            "{owner} can't run the `after_validation` of the step {}: only the forms of a resource and a relation \
+             manager run it",
+            steps.join(", ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
@@ -421,7 +445,7 @@ mod tests {
     use super::*;
     use crate::action::input::decode_input;
     use crate::action::{Input, InputField};
-    use crate::form::{FormComponent, Repeater, Select, TextInput, Toggle};
+    use crate::form::{FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -682,6 +706,20 @@ mod tests {
                 .status(),
             403,
             "an item of a list that the user may not change"
+        );
+    }
+
+    #[test]
+    fn a_form_that_sends_no_state_names_its_steps_after_validation() {
+        let wizard = Wizard::new().step(
+            Step::new("Write")
+                .schema((TextInput::new(Post::TITLE),))
+                .after_validation(fill_views),
+        );
+        assert_eq!(
+            after_validation_problem(&Form::<Post>::new().components((wizard,)), "the page `settings`'s form").unwrap(),
+            "the page `settings`'s form can't run the `after_validation` of the step `Write`: only the forms of a \
+             resource and a relation manager run it"
         );
     }
 }

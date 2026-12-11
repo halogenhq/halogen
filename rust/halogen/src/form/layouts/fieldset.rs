@@ -1,4 +1,5 @@
 use super::group::Group;
+use super::wizard::Step;
 use super::{Layout, LayoutChild, Shown, visibility};
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
@@ -156,6 +157,10 @@ impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         self.group.children_restrictions()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        FormComponent::steps(&self.group)
     }
 }
 

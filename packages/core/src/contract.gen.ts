@@ -231,7 +231,7 @@ export interface ErrorResponse {
     message: string;
 }
 /**
- * The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`.
+ * The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "PrecognitionHeaders".
@@ -240,6 +240,10 @@ export interface PrecognitionHeaders {
     precognition: 'true';
     'precognition-validate-only'?: string;
     'precognition-success'?: 'true';
+    /**
+     * What the step's `after_validation` changed of the form's state, a `FormStatePatch` (`./schema.schema.json#/$defs/FormStatePatch`) as JSON percent-encoded with every byte but an ASCII letter or digit escaped, since a `204` has no body.
+     */
+    'halogen-form-state'?: string;
 }
 /**
  * The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.
@@ -11094,8 +11098,9 @@ export interface FiltersFormSection {
     heading: string;
 }
 /**
- * What a live field's `after_state_updated` changed in its form, which the form merges into what
- * the user sees: the values it set, and what it changed in how the page shows each field.
+ * What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its
+ * form, which the form merges into what the user sees: the values it set, and what it changed in
+ * how the page shows each field.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FormStatePatch".

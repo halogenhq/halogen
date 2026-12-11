@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use crate::Panel;
 use crate::PanelId;
 use crate::auth::multi_factor_authentication;
+use crate::auth::timebox::Timebox;
 use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
@@ -68,17 +69,25 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
     .without_ssr()
 }
 
-/// Logs the user in, `POST {panel}/login`: the form's fields are validated, the page's
+/// Logs the user in, `POST {panel}/login`, from the renderer's form or from the plain form that the
+/// page draws before its bundle runs: the form's fields are validated, the page's
 /// [`authenticate`](Login::authenticate) checks the request, then the password and the panel's access
 /// rule, for the login as its field writes it, such as trimmed. Each failure counts against the
 /// login's and the address's limits, and a throttled attempt is invalid input on the login field that
-/// names the seconds to wait, so the form stays. A user who turned a second factor on isn't logged in
-/// yet: the session keeps their challenge, which the login leads to.
+/// names the seconds to wait, so the form stays. A refusal is invalid input on the login field, which
+/// a plain form gets back with its old input, and a success leads to the page that the user asked
+/// for. A user who turned a second factor on isn't logged in yet: the session keeps their challenge,
+/// which the login leads to.
+///
+/// The answer to an attempt that the throttle lets through comes once the panel's
+/// [`timebox`](Panel::timebox) has passed since the request came in, whether the account exists, the
+/// password matches or the panel denies the user, and after the address's turn is released.
 pub(crate) async fn login<P: Login, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
+    let timebox = Timebox::start(panel.timebox);
     let login_field = <P::User as Authenticatable>::LOGIN_FIELD;
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
@@ -98,7 +107,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     ];
     let path = panel.path.to_string();
     let request = &request;
-    let user = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
+    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
         .block(LOGIN_TURN_SECONDS.seconds())
         .get(async || {
             for (key, limit) in &buckets {
@@ -115,7 +124,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
             let refusal = match P::authenticate(data, request).await {
                 Err(refusal) => refusal,
                 Ok(()) => match auth.validate(login, &credentials.password).await? {
-                    Some(user) if panel.access.check(&user).await?.allowed() => return Ok(user),
+                    Some(user) if panel.access.check(&user).await?.allowed() => return Ok(Ok(user)),
                     _ => InvalidInput::new()
                         .with(login_field, panel.trans("auth.login.failed", &[]))
                         .into(),
@@ -130,9 +139,11 @@ pub(crate) async fn login<P: Login, I: PanelId>(
                 ip: ip.clone(),
             })
             .await;
-            Err(refusal)
+            Ok(Err(refusal))
         })
         .await?;
+    timebox.wait().await;
+    let user = checked?;
     rate_limit::clear(&buckets[0].0).await?;
 
     // A user with a second factor on logs in once the challenge passes.

@@ -90,9 +90,9 @@ macro_rules! modifiers {
                 U: Send + Sync + 'static,
                 F: for<'s> $crate::form::StateUpdated<'s, M, U> + Send + Sync + 'static,
             {
-                let name = self.field.name();
+                let owner = format!("the `{}` field's `after_state_updated`", self.field.name());
                 self.field
-                    .set_after_state_updated($crate::form::state::StateHook::new(name, hook));
+                    .set_after_state_updated($crate::form::state::StateHook::new(owner, hook));
                 self
             }
         }

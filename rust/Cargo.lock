@@ -1897,6 +1897,7 @@ dependencies = [
  "totp-rs",
  "tower-http 0.7.1",
  "tracing",
+ "tracing-subscriber",
  "trybuild",
  "ulid 3.0.0",
  "uuid",

@@ -1,12 +1,14 @@
 //! Reads the host's models from their source, so that a generator knows each column's exact Rust
-//! type without compiling the host or connecting to its database. The models are the `#[model]`
-//! structs of the crate's module tree, from `src/lib.rs` down through its `mod` declarations, which
-//! also leads to its resources and pages.
+//! type without compiling the host. The models are the `#[model]` structs of the crate's module tree,
+//! from `src/lib.rs` down through its `mod` declarations, which also leads to its resources and
+//! pages. `--generate` also reads each model's table from its database, for what the Rust type
+//! doesn't say: a column's length, its unique index and whether it holds long text.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use laravel::str::Str;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, PathArguments, Token, Type};
 
@@ -15,6 +17,10 @@ use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, P
 pub(super) struct Model {
     pub name: String,
     pub fields: Vec<Field>,
+    /// The model's table: its `#[model(table = "..")]`, or else the one `#[model]` names after it.
+    pub table: String,
+    /// The database connection of its `#[model(connection = "..")]`, or else the default one.
+    pub connection: Option<String>,
 }
 
 #[derive(Debug)]
@@ -30,9 +36,10 @@ pub(super) struct Field {
     /// A relationship, such as `#[belongs_to] user: BelongsTo<User>`, rather than a column.
     pub relation: Option<Relation>,
     /// The last segment of the column's type without its `Option`, such as `Stage` for
-    /// `Option<Stage>`.
+    /// `Option<Stage>`, or of a list's item type, such as `Audience` for `Json<Vec<Audience>>`.
     pub type_name: String,
-    /// The crate's enum that the column's type names, which [`find`] reads from the crate.
+    /// The crate's enum that the column's type, or its list's item type, names, which [`find`] reads
+    /// from the crate.
     pub enumeration: Option<Enum>,
 }
 
@@ -61,16 +68,96 @@ pub(super) enum Kind {
     Float,
     /// A list of text, as `Json<Vec<String>>`, which a tags input writes.
     List,
+    /// A list of another type, as `Json<Vec<Audience>>`, whose item type the field's `type_name`
+    /// names, which checkboxes or a multiple select write when it is an enum with options.
+    OtherList,
+    /// A map of text to text, as `Json<BTreeMap<String, String>>`, which a key-value field writes.
+    TextMap,
+    /// A JSON `Value`, which a rich editor writes when the column holds prose, such as `description`.
+    Document,
     /// A `PasswordHash`, which a form writes as a password and never shows.
     PasswordHash,
     Other,
+}
+
+/// The names of the JSON columns that hold a rich editor's document, rather than other JSON, such as
+/// a map's location.
+pub(super) const PROSE: [&str; 6] = ["body", "content", "description", "intro", "summary", "bio"];
+
+/// What the database says of a model's table, which `--generate` reads for what the model's Rust
+/// types don't say.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Table {
+    /// Each column's type as the database names it, such as `character varying(255)` on PostgreSQL
+    /// and `varchar(255)` on MySQL, by column.
+    pub types: BTreeMap<String, String>,
+    /// The columns that a unique index other than the primary key holds alone.
+    pub unique: BTreeSet<String>,
+}
+
+impl Table {
+    /// Reads `model`'s table through its connection with laravel-rust's schema inspection. `None`
+    /// when the table doesn't exist.
+    pub(super) async fn read(model: &Model) -> laravel::Result<Option<Self>> {
+        let connection = match &model.connection {
+            Some(name) => laravel::db::connection(name)?,
+            None => laravel::db::default_connection()?,
+        };
+        let columns = connection.schema().columns(model.table.as_str()).await?;
+        if columns.is_empty() {
+            return Ok(None);
+        }
+        let indexes = connection.schema().indexes(model.table.as_str()).await?;
+        Ok(Some(Self {
+            types: columns
+                .into_iter()
+                .map(|column| (column.name, column.type_name))
+                .collect(),
+            unique: indexes
+                .into_iter()
+                .filter(|index| index.unique && !index.primary)
+                .filter_map(|index| match index.columns.as_slice() {
+                    [column] => Some(column.clone()),
+                    _ => None,
+                })
+                .collect(),
+        }))
+    }
+
+    /// The length of a `varchar(n)` or `char(n)` column, as each engine names it: PostgreSQL's
+    /// `character varying(n)` and `character(n)`, MySQL's and MariaDB's `varchar(n)` and `char(n)`.
+    /// SQLite's `varchar` has none.
+    pub(super) fn max_length(&self, column: &str) -> Option<usize> {
+        let type_name = self.types.get(column)?.to_ascii_lowercase();
+        let (base, length) = type_name.split_once('(')?;
+        if !matches!(base.trim(), "varchar" | "character varying" | "char" | "character") {
+            return None;
+        }
+        length.strip_suffix(')')?.trim().parse().ok()
+    }
+
+    /// Whether the column holds long text: `text` on every engine, and MySQL's and MariaDB's
+    /// `mediumtext` and `longtext`.
+    pub(super) fn is_long_text(&self, column: &str) -> bool {
+        self.types.get(column).is_some_and(|type_name| {
+            matches!(
+                type_name.to_ascii_lowercase().as_str(),
+                "text" | "mediumtext" | "longtext"
+            )
+        })
+    }
+
+    /// Whether a unique index holds the column alone.
+    pub(super) fn is_unique(&self, column: &str) -> bool {
+        self.unique.contains(column)
+    }
 }
 
 impl Model {
     /// Parses the struct named `name` out of a model file.
     pub(super) fn parse(source: &str, name: &str) -> Result<Self, String> {
         let file = syn::parse_file(source).map_err(|error| format!("can't parse the model file: {error}"))?;
-        let mut fields = None;
+        let mut parsed = None;
         for item in &file.items {
             if let Item::Struct(item) = item
                 && item.ident == name
@@ -78,13 +165,16 @@ impl Model {
                 let Fields::Named(named) = &item.fields else {
                     return Err(format!("`{name}` has no named fields"));
                 };
-                fields = Some(named.named.iter().filter_map(Field::parse).collect());
+                let fields = named.named.iter().filter_map(Field::parse).collect();
+                parsed = Some((fields, model_options(&item.attrs)));
             }
         }
-        let fields = fields.ok_or_else(|| format!("the model file has no `struct {name}`"))?;
+        let (fields, mut options) = parsed.ok_or_else(|| format!("the model file has no `struct {name}`"))?;
         Ok(Self {
             name: name.to_owned(),
             fields,
+            table: options.remove("table").unwrap_or_else(|| default_table(name)),
+            connection: options.remove("connection"),
         })
     }
 
@@ -107,6 +197,7 @@ impl Field {
             None => (&field.ty, false),
         };
         let ident = last_ident(ty).unwrap_or_default();
+        let item = list_item(ty).and_then(last_ident);
         let kind = match ident.as_str() {
             "String" => Kind::Text,
             "bool" => Kind::Boolean,
@@ -115,11 +206,18 @@ impl Field {
             "Time" => Kind::Time,
             "i16" | "i32" | "i64" => Kind::Integer,
             "f32" | "f64" => Kind::Float,
-            "Vec" | "Json" if is_text_list(ty) => Kind::List,
+            "Vec" | "Json" if item.as_deref() == Some("String") => Kind::List,
+            "Vec" | "Json" if item.is_some() => Kind::OtherList,
+            "Json" if is_text_map(ty) => Kind::TextMap,
+            "Value" => Kind::Document,
             "PasswordHash" => Kind::PasswordHash,
             _ => Kind::Other,
         };
         let is_token = name == "token" || name.ends_with("_token") || ident.ends_with("Token");
+        let type_name = match kind {
+            Kind::OtherList => item.unwrap_or_default(),
+            _ => ident.clone(),
+        };
         Some(Self {
             kind,
             nullable,
@@ -127,7 +225,7 @@ impl Field {
             hidden: is_token || ident == "PasswordHash" || field.attrs.iter().any(is_serde_skip),
             relation: field.attrs.iter().find_map(|attr| relation(attr, ty)),
             name,
-            type_name: ident,
+            type_name,
             enumeration: None,
         })
     }
@@ -269,7 +367,11 @@ pub(super) fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) 
     };
     let source = fs::read_to_string(base.join(&file)).map_err(|error| format!("Can't read {file}: {error}"))?;
     let mut model = Model::parse(&source, name).map_err(|error| format!("{file}: {error}"))?;
-    for field in model.fields.iter_mut().filter(|field| field.kind == Kind::Other) {
+    for field in model
+        .fields
+        .iter_mut()
+        .filter(|field| matches!(field.kind, Kind::Other | Kind::OtherList))
+    {
         field.enumeration = krate.find_enum(&field.type_name).cloned();
     }
     Ok(Found { model, module })
@@ -535,10 +637,61 @@ fn option_inner(ty: &Type) -> Option<&Type> {
     generic_of(ty, "Option")
 }
 
-/// `Vec<String>` or `Json<Vec<String>>`.
-fn is_text_list(ty: &Type) -> bool {
-    let list = generic_of(ty, "Json").unwrap_or(ty);
-    generic_of(list, "Vec").is_some_and(|item| last_ident(item).as_deref() == Some("String"))
+/// `T` in `Vec<T>` or `Json<Vec<T>>`.
+fn list_item(ty: &Type) -> Option<&Type> {
+    generic_of(generic_of(ty, "Json").unwrap_or(ty), "Vec")
+}
+
+/// `Json<BTreeMap<String, String>>`.
+fn is_text_map(ty: &Type) -> bool {
+    let Some(Type::Path(map)) = generic_of(ty, "Json") else {
+        return false;
+    };
+    let Some(segment) = map.path.segments.last().filter(|segment| segment.ident == "BTreeMap") else {
+        return false;
+    };
+    let PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return false;
+    };
+    args.args.len() == 2
+        && args.args.iter().all(|arg| match arg {
+            GenericArgument::Type(ty) => last_ident(ty).as_deref() == Some("String"),
+            _ => false,
+        })
+}
+
+/// The table that `#[model]` gives the struct `name`: an underscore before each capital but the
+/// first, as the macro writes it rather than as `Str::snake` groups an acronym, and the last word in
+/// the plural.
+fn default_table(name: &str) -> String {
+    let mut snake = String::with_capacity(name.len() + 4);
+    for (index, character) in name.chars().enumerate() {
+        if character.is_uppercase() && index > 0 {
+            snake.push('_');
+        }
+        snake.extend(character.to_lowercase());
+    }
+    snake.plural()
+}
+
+/// The `table` and `connection` that `#[model(..)]` names.
+fn model_options(attrs: &[Attribute]) -> BTreeMap<String, String> {
+    let mut options = BTreeMap::new();
+    for attr in attrs.iter().filter(|attr| is_model(std::slice::from_ref(attr))) {
+        if !matches!(attr.meta, Meta::List(_)) {
+            continue;
+        }
+        let _ = attr.parse_nested_meta(|meta| {
+            let key = meta.path.get_ident().map(ToString::to_string).unwrap_or_default();
+            if matches!(key.as_str(), "table" | "connection") {
+                options.insert(key, meta.value()?.parse::<syn::LitStr>()?.value());
+            } else if meta.input.peek(Token![=]) {
+                meta.value()?.parse::<Expr>()?;
+            }
+            Ok(())
+        });
+    }
+    options
 }
 
 /// The type argument of `ty` when its last segment is `name`, as `T` in `Vec<T>`.
@@ -679,6 +832,70 @@ mod tests {
                 foreign_key: Some("mentor_id".into()),
             })
         );
+    }
+
+    #[test]
+    fn lists_maps_and_json_documents_have_kinds_of_their_own() {
+        let source = "struct Venue { amenities: Json<Vec<Amenity>>, details: Json<BTreeMap<String, String>>, \
+                      notes: Option<Json<BTreeMap<String, String>>>, description: Option<Value>, counts: \
+                      Json<BTreeMap<String, i32>>, speakers: Json<Vec<Speaker>> }";
+        let venue = Model::parse(source, "Venue").unwrap();
+        let amenities = field(&venue, "amenities");
+        assert_eq!(
+            (amenities.kind, amenities.type_name.as_str()),
+            (Kind::OtherList, "Amenity")
+        );
+        assert_eq!(field(&venue, "details").kind, Kind::TextMap);
+        assert_eq!(field(&venue, "notes").kind, Kind::TextMap);
+        assert_eq!(field(&venue, "description").kind, Kind::Document);
+        assert_eq!(field(&venue, "counts").kind, Kind::Other);
+        assert_eq!(field(&venue, "speakers").type_name, "Speaker");
+    }
+
+    #[test]
+    fn the_table_is_the_models_own_or_its_plural_name() {
+        let post = Model::parse("#[model]\nstruct BlogPost { id: i64 }", "BlogPost").unwrap();
+        assert_eq!((post.table.as_str(), post.connection), ("blog_posts", None));
+        let person = Model::parse("#[model(hooks)]\nstruct Person { id: i64 }", "Person").unwrap();
+        assert_eq!(person.table, "people");
+        let log = Model::parse("#[model]\nstruct HTTPLog { id: i64 }", "HTTPLog").unwrap();
+        assert_eq!(log.table, "h_t_t_p_logs");
+        let archived = Model::parse(
+            "#[laravel::model::model(table = \"old_posts\", connection = \"archive\", route_key = \"slug\")]\nstruct Post { id: i64 }",
+            "Post",
+        )
+        .unwrap();
+        assert_eq!(
+            (archived.table.as_str(), archived.connection.as_deref()),
+            ("old_posts", Some("archive"))
+        );
+    }
+
+    #[test]
+    fn each_engines_type_names_give_the_length_and_long_text() {
+        let table = Table {
+            types: BTreeMap::from([
+                ("postgres".to_owned(), "character varying(120)".to_owned()),
+                ("mysql".to_owned(), "varchar(80)".to_owned()),
+                ("code".to_owned(), "character(2)".to_owned()),
+                ("sqlite".to_owned(), "varchar".to_owned()),
+                ("body".to_owned(), "text".to_owned()),
+                ("long".to_owned(), "longtext".to_owned()),
+                ("medium".to_owned(), "MEDIUMTEXT".to_owned()),
+                ("tiny".to_owned(), "tinytext".to_owned()),
+                ("views".to_owned(), "integer".to_owned()),
+            ]),
+            unique: ["slug".to_owned()].into(),
+        };
+        let lengths: Vec<_> = ["postgres", "mysql", "code", "sqlite", "views", "missing"]
+            .map(|column| table.max_length(column))
+            .into();
+        assert_eq!(lengths, [Some(120), Some(80), Some(2), None, None, None]);
+        let long: Vec<_> = ["body", "long", "medium", "tiny", "mysql"]
+            .map(|column| table.is_long_text(column))
+            .into();
+        assert_eq!(long, [true, true, true, false, false]);
+        assert!(table.is_unique("slug") && !table.is_unique("body"));
     }
 
     #[test]

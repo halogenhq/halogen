@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::str::Str;
 
-use super::model::{Enum, Kind, Model};
+use super::model::{Enum, Kind, Model, PROSE, Table};
 use super::stubs::render;
 use crate::model_column::label_for;
 
@@ -32,6 +32,8 @@ pub(super) struct Resource<'a> {
     pub policy_module: &'a str,
     /// Whether to choose the fields and columns from the model's fields.
     pub generate: bool,
+    /// The model's table as its database has it, which sizes and checks the generated fields.
+    pub table: Option<&'a Table>,
     pub relations: &'a [Relation],
     /// The column that labels the records, or else the model's [`title_column`](Model::title_column).
     pub record_title_attribute: Option<&'a str>,
@@ -51,7 +53,7 @@ impl Resource<'_> {
     pub(super) fn render(&self, stub: &str) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
-        let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[]);
+        let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[], self.table);
         body.uses(self.policy_module, &policy);
 
         let mut args = format!("model = {model}, policy = {policy}");
@@ -122,7 +124,14 @@ impl RelationManager<'_> {
     pub(super) fn render(&self, stub: &str) -> String {
         let related = &self.related.name;
         let skip: Vec<&str> = self.foreign_key.into_iter().collect();
-        let mut body = Body::new(self.related, self.related_module, self.relations, self.generate, &skip);
+        let mut body = Body::new(
+            self.related,
+            self.related_module,
+            self.relations,
+            self.generate,
+            &skip,
+            None,
+        );
         body.uses(self.owner_module, self.owner);
         let title = self.related.title_column();
         // Attaching searches the records by their title, so a model without one can't attach.
@@ -191,8 +200,15 @@ struct Body {
 
 impl Body {
     /// The fields, columns and filters of `model`'s fields, with `generate`, other than those `skip`
-    /// names; without it, none.
-    fn new(model: &Model, module: &str, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
+    /// names, sized and checked by the model's `table` when it was read; without `generate`, none.
+    fn new(
+        model: &Model,
+        module: &str,
+        relations: &[Relation],
+        generate: bool,
+        skip: &[&str],
+        table: Option<&Table>,
+    ) -> Self {
         let mut body = Self {
             form_imports: BTreeSet::from(["Form"]),
             table_imports: BTreeSet::from(["Table"]),
@@ -202,12 +218,12 @@ impl Body {
             filters: Vec::new(),
         };
         if generate {
-            body.generate(model, relations, skip);
+            body.generate(model, relations, skip, table.unwrap_or(&Table::default()));
         }
         body
     }
 
-    fn generate(&mut self, model: &Model, relations: &[Relation], skip: &[&str]) {
+    fn generate(&mut self, model: &Model, relations: &[Relation], skip: &[&str], table: &Table) {
         let model_name = &model.name;
         for field in model.fields.iter().filter(|f| {
             (!f.hidden || f.kind == Kind::PasswordHash)
@@ -237,10 +253,48 @@ impl Body {
                     .push(format!("TextInput::new({column}).password().revealable(){required}"));
             } else if let Some(relation) = relations.iter().find(|relation| &relation.column == name) {
                 self.relationship(model_name, relation, &column, required);
+            } else if field.kind == Kind::OtherList {
+                if let Some(enumeration) = field.enumeration.as_ref().filter(|enumeration| enumeration.has_options) {
+                    self.enum_list(enumeration, &column);
+                }
             } else if let Some(enumeration) = &field.enumeration {
                 self.enumeration(enumeration, &column, required, writable);
+            } else if writable && field.kind == Kind::Text && table.is_long_text(name) {
+                // Long text reads badly in a list, so only the form has it.
+                self.form_imports.insert("Textarea");
+                self.fields.push(format!("Textarea::new({column}){required}"));
             } else {
-                self.column(field.kind, field.nullable, name, &column, required, writable);
+                let mut checks = String::new();
+                if let Some(length) = table.max_length(name).filter(|_| field.kind == Kind::Text) {
+                    checks += &format!(".max_length({length})");
+                }
+                if table.is_unique(name) && matches!(field.kind, Kind::Text | Kind::Integer | Kind::Float) {
+                    checks += ".unique()";
+                }
+                self.column(
+                    field.kind,
+                    field.nullable,
+                    name,
+                    &column,
+                    &format!("{required}{checks}"),
+                    writable,
+                );
+            }
+        }
+    }
+
+    /// Checkboxes of the enum's options, or past a handful, a select of several of them. The list
+    /// shows neither, since a badge of the list's values would show their serde names.
+    fn enum_list(&mut self, enumeration: &Enum, column: &str) {
+        match enumeration.variants.len() {
+            0..=CHECKBOXES => {
+                self.form_imports.insert("CheckboxList");
+                self.fields.push(format!("CheckboxList::new({column}).enum_options()"));
+            }
+            _ => {
+                self.form_imports.insert("Select");
+                self.fields
+                    .push(format!("Select::new({column}).multiple().enum_options()"));
             }
         }
     }
@@ -375,6 +429,14 @@ impl Body {
                 }
                 table_imports.insert("TextColumn");
                 columns.push(format!("TextColumn::new({column}).badge()"));
+            }
+            Kind::TextMap if writable => {
+                form_imports.insert("KeyValue");
+                fields.push(format!("KeyValue::new({column})"));
+            }
+            Kind::Document if writable && PROSE.contains(&name) => {
+                form_imports.insert("RichEditor");
+                fields.push(format!("RichEditor::new({column})"));
             }
             _ => {}
         }
@@ -529,6 +591,9 @@ fn list<S: AsRef<str>>(items: &BTreeSet<S>) -> String {
 /// The largest tuple of fields, columns or filters that the builders take.
 const MAX_TUPLE: usize = 16;
 
+/// The most options of a list of enums that checkboxes show, past which a multiple select does.
+const CHECKBOXES: usize = 6;
+
 /// `.method((..))` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
 /// the ones before it.
 fn calls(method: &str, items: &[String]) -> String {
@@ -589,6 +654,7 @@ mod tests {
             module: "crate::models",
             policy_module: "crate::models",
             generate: true,
+            table: None,
             relations: &relations,
             record_title_attribute: None,
             view: false,
@@ -652,6 +718,7 @@ impl TagResource {
             module: "crate::models",
             policy_module: "crate::models",
             generate: true,
+            table: None,
             relations: &[],
             record_title_attribute: None,
             view: false,
@@ -697,6 +764,7 @@ impl TagResource {
             module: "crate::models",
             policy_module: "crate::models",
             generate: true,
+            table: None,
             relations: &[],
             record_title_attribute: None,
             view: false,
@@ -723,6 +791,101 @@ impl TagResource {
     }
 
     #[test]
+    fn lists_of_enums_maps_and_documents_get_their_fields_without_columns() {
+        let mut model = Model::parse(
+            "struct Venue { id: i64, #[default] amenities: Json<Vec<Amenity>>, #[default] audiences: \
+             Json<Vec<Audience>>, #[default] details: Json<BTreeMap<String, String>>, description: Option<Value>, \
+             location: Option<Value> }",
+            "Venue",
+        )
+        .unwrap();
+        for (field, name, variants) in [(1, "Amenity", 4), (2, "Audience", 7)] {
+            model.fields[field].enumeration = Some(Enum {
+                name: name.to_owned(),
+                module: "crate::models".to_owned(),
+                variants: (0..variants).map(|variant| format!("V{variant}")).collect(),
+                has_options: true,
+            });
+        }
+        let resource = Resource {
+            model: &model,
+            module: "crate::models",
+            policy_module: "crate::models",
+            generate: true,
+            table: None,
+            relations: &[],
+            record_title_attribute: None,
+            view: false,
+            simple: false,
+            managers: &[],
+        };
+        let code = resource.render(builtin("resource.rs.stub"));
+        assert!(
+            code.contains("use halogen::form::{CheckboxList, Form, KeyValue, RichEditor, Select};"),
+            "{code}"
+        );
+        assert!(code.contains("use crate::models::{Venue, VenuePolicy};"), "{code}");
+        for line in [
+            "CheckboxList::new(Venue::amenities).enum_options(),",
+            "Select::new(Venue::audiences).multiple().enum_options(),",
+            "KeyValue::new(Venue::details),",
+            "RichEditor::new(Venue::description),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
+        for name in ["amenities", "audiences", "details", "description", "location"] {
+            assert!(
+                !code.contains(&format!("Column::new(Venue::{name})")),
+                "{name} in {code}"
+            );
+        }
+        assert!(!code.contains("Venue::location"), "{code}");
+    }
+
+    #[test]
+    fn the_table_gives_lengths_unique_checks_and_textareas() {
+        let model = Model::parse(
+            "struct Tag { id: i64, name: String, email: String, code: Option<String>, rank: i32, notes: String }",
+            "Tag",
+        )
+        .unwrap();
+        let table = Table {
+            types: BTreeMap::from([
+                ("name".to_owned(), "varchar(60)".to_owned()),
+                ("email".to_owned(), "character varying(255)".to_owned()),
+                ("code".to_owned(), "varchar".to_owned()),
+                ("rank".to_owned(), "integer".to_owned()),
+                ("notes".to_owned(), "text".to_owned()),
+            ]),
+            unique: ["email".to_owned(), "rank".to_owned(), "id".to_owned()].into(),
+        };
+        let resource = Resource {
+            model: &model,
+            module: "crate::models",
+            policy_module: "crate::models",
+            generate: true,
+            table: Some(&table),
+            relations: &[],
+            record_title_attribute: None,
+            view: false,
+            simple: false,
+            managers: &[],
+        };
+        let code = resource.render(builtin("resource.rs.stub"));
+        for line in [
+            "TextInput::new(Tag::name).required().max_length(60),",
+            "TextInput::new(Tag::email).email().required().max_length(255).unique(),",
+            "TextInput::new(Tag::code),",
+            "TextInput::new(Tag::rank).required().unique(),",
+            "Textarea::new(Tag::notes).required(),",
+            "TextColumn::new(Tag::id).label(\"ID\").sortable(),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
+        assert!(!code.contains("TextColumn::new(Tag::notes)"), "{code}");
+    }
+
+    #[test]
     fn without_generate_the_form_and_table_are_empty() {
         let model = Model::parse("struct Tag { id: i64, code: i64 }", "Tag").unwrap();
         let resource = Resource {
@@ -730,6 +893,7 @@ impl TagResource {
             module: "crate::models",
             policy_module: "crate::policies",
             generate: false,
+            table: None,
             relations: &[],
             record_title_attribute: None,
             view: false,
@@ -765,6 +929,7 @@ impl TagResource {
             module: "crate::models",
             policy_module: "crate::models",
             generate: true,
+            table: None,
             relations: &[],
             record_title_attribute: None,
             view: false,
@@ -862,6 +1027,7 @@ impl TagResource {
             module: "crate::models",
             policy_module: "crate::models",
             generate: false,
+            table: None,
             relations: &[],
             record_title_attribute: Some("code"),
             view: true,
