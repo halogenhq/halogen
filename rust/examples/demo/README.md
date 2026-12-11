@@ -203,11 +203,11 @@ DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo cargo test -p halogen-de
 DATABASE_URL=mysql://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
 # MariaDB, whose URL scheme makes the query builder write MariaDB's SQL
 DATABASE_URL=mariadb://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
-# SQLite, with an in-memory database for each test
-DATABASE_URL=sqlite::memory: cargo test -p halogen-demo --no-default-features --features sqlite
+# SQLite, on a file, as production runs it
+DATABASE_URL=sqlite:///tmp/halogen_demo.sqlite?mode=rwc cargo test -p halogen-demo --no-default-features --features sqlite
 ```
 
-SQLite tests use separate in-memory databases. File copies from `refresh_database` would lock each other during parallel tests (upstream ask U31). MySQL and MariaDB skip the posts' full-text tests: InnoDB indexes committed rows, while the tests run inside transactions (upstream ask U49).
+On SQLite, `refresh_database` gives each test in parallel a numbered copy of the file that `DATABASE_URL` names. MySQL and MariaDB skip the posts' full-text tests: InnoDB indexes committed rows, while the tests run inside transactions (upstream ask U49).
 
 In `tests/posts/export.rs` and `tests/audience/export.rs`, the queue fake keeps the export request's planning job. Run `app.job(queue.queued_export_plan::<R, _>())` before `assert_export_queued` or `queued_export` inspects its batch. Without the fake, the sync queue runs the plan, range jobs and callback during the request.
 
@@ -389,7 +389,7 @@ The pull-request triggers cover the crates (`rust/halogen*/**`), `rust/examples/
 
 The map records each feature's domain placement, its reason and its [documentation](../../../docs/rust/getting-started/index.md). Changes that add, move or remove a feature update its row in the same commit. Read from the shell through resources, pages, forms, lists and actions to plugins and widgets. [Test helpers](#test-helpers) identifies the tests using each `halogen::testing` helper. [Planned phases](#planned-phases) records where unfinished features belong. [Not placed](#not-placed) retains features without an honest magazine use and identifies their coverage elsewhere.
 
-**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. Use the commands in [Running the tests](#running-the-tests) with the presets in `.env.example`. The `databases` job in `.github/workflows/tests.yml` runs the feature suite and E2E smoke on each engine's oldest and newest supported releases. SQLite omits `conflict-merge` from the smoke pending U19: with database sessions, a merged save sometimes loses its toast.
+**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. Use the commands in [Running the tests](#running-the-tests) with the presets in `.env.example`. The `databases` job in `.github/workflows/tests.yml` runs the feature suite and E2E smoke on each engine's oldest and newest supported releases, SQLite's on files.
 
 ### The panel and its shell (`src/admin/mod.rs`)
 

@@ -328,7 +328,7 @@ jobs:
       matrix:
         include:
           - name: SQLite
-            url: 'sqlite::memory:'
+            url: sqlite:///tmp/redirects.sqlite?mode=rwc
           - name: MySQL 9.7
             mysql: mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
@@ -371,7 +371,8 @@ jobs:
   # supported release on 2026-12-04 (the `rust` and `e2e` jobs cover PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS
   # releases 8.4 and 9.7 (8.0 reached its end of life in April 2026), MariaDB's LTS releases 10.11 and 12.3, and
   # SQLite. The smoke lists, sorts, filters and searches the posts, writes through relation managers, merges two
-  # overtaken saves and aggregates the dashboard's widgets, which is where engines differ.
+  # overtaken saves, logs out while the bell polls, which the database session's lock keeps apart, and aggregates the
+  # dashboard's widgets, which is where engines differ.
   databases:
     name: demo on ${{ matrix.name }}
     needs: frontend
@@ -408,15 +409,11 @@ jobs:
             mysql: mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_demo
-          # Each test builds an in-memory database of its own: the test databases that `refresh_database` copies
-          # into files lock each other in parallel (U31). The server writes to a file.
+          # A file, as production's, whose numbered copies `refresh_database` gives the tests that run in parallel.
           - name: SQLite
             feature: sqlite
-            url: 'sqlite::memory:'
+            url: sqlite:///tmp/halogen_demo.sqlite?mode=rwc
             e2e: sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal
-            # Waiting: conflict-merge's merged save loses its toast now and then with database sessions, whose
-            # overlapping requests write the session back over each other (U19); it passes with file sessions.
-            smoke: posts-table relation-managers dashboard
     services:
       # A leg's engine runs as a service, and an empty image starts none.
       postgres:
@@ -479,7 +476,7 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: conformance/browser
       - name: Run the browser smoke
-        run: npx playwright test ${{ matrix.smoke || 'posts-table relation-managers conflict-merge dashboard' }}
+        run: npx playwright test posts-table relation-managers conflict-merge session-lock dashboard
         working-directory: conformance/browser
         env:
           DATABASE_URL: ${{ matrix.e2e || matrix.url }}
