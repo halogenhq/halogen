@@ -247,12 +247,14 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	slugs := map[string]bool{}
+	booted := map[AnyResource]bool{}
 	for _, resource := range p.resources {
 		slug := resource.Labels().Slug
 		if err := resource.Boot(); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
 			continue
 		}
+		booted[resource] = true
 		if slugs[slug] {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
 		}
@@ -262,6 +264,35 @@ func (p *Panel[U]) problems() []error {
 		}
 		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", p.id, slug))
+		}
+	}
+
+	return append(problems, p.managerProblems(booted)...)
+}
+
+// managerProblems binds the relation managers of each resource that booted
+// to the panel's resource of their related records, whose policy and scope
+// bound them. A manager whose related resource didn't boot waits for it.
+func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
+	var problems []error
+	for _, resource := range p.resources {
+		managed, ok := resource.(interface{ relationManagers() []registeredManager })
+		if !ok || !booted[resource] {
+			continue
+		}
+		for _, entry := range managed.relationManagers() {
+			manager := entry.manager
+			related, ok := p.resourceOf(manager.relatedModel())
+			if !ok {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: the panel has no resource of %s, whose policy and scope bound the manager's records: register one", p.id, resource.Labels().Slug, manager.name(), manager.relatedModel().Name()))
+				continue
+			}
+			if !booted[related] {
+				continue
+			}
+			if err := manager.boot(related); err != nil {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %w", p.id, resource.Labels().Slug, manager.name(), err))
+			}
 		}
 	}
 

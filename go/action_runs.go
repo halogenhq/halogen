@@ -109,16 +109,24 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 }
 
 // authorizeAction checks whether the user may run action on record: a
-// built-in by the resource's policy, any other by its own Authorize.
+// built-in by the resource's policy, any other by its own Authorize. In a
+// relation manager, Detach and Dissociate need the related policy's Update,
+// as any other action does beside its own Authorize, since each changes the
+// record.
 func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
 	ability := map[bind.Builtin]schema.RecordAbility{
-		bind.BuiltinView:   schema.RecordAbilityView,
-		bind.BuiltinEdit:   schema.RecordAbilityUpdate,
-		bind.BuiltinDelete: schema.RecordAbilityDelete,
+		bind.BuiltinView:       schema.RecordAbilityView,
+		bind.BuiltinEdit:       schema.RecordAbilityUpdate,
+		bind.BuiltinDelete:     schema.RecordAbilityDelete,
+		bind.BuiltinDetach:     schema.RecordAbilityUpdate,
+		bind.BuiltinDissociate: schema.RecordAbilityUpdate,
 	}[action.Builtin]
 	switch {
 	case ability == "" && action.Authorize != nil:
-		return action.Authorize(r, record)
+		if err := action.Authorize(r, record); err != nil || pg.manager == nil {
+			return err
+		}
+		return pg.resource.Authorize(r, schema.RecordAbilityUpdate, record)
 	case ability == "":
 		return nil
 	case ability != schema.RecordAbilityView:
@@ -165,7 +173,8 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 		return &schema.RecordActionState{Disabled: new(true)}, nil
 	}
 	state := &schema.RecordActionState{}
-	if action.Builtin == bind.BuiltinView || action.Builtin == bind.BuiltinEdit {
+	// A relation manager's Edit and View open its modals, at no page's URL.
+	if pg.manager == nil && (action.Builtin == bind.BuiltinView || action.Builtin == bind.BuiltinEdit) {
 		location, err := pg.recordURL(r, action.Builtin, record)
 		if err != nil {
 			return nil, err
@@ -568,15 +577,25 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 		return &rejected{message: message}
 	}
 	slug := pg.resource.Labels().Slug
-	if action.Builtin == bind.BuiltinDelete {
+	switch action.Builtin {
+	case bind.BuiltinDelete:
 		writes, ok := pg.resource.(ResourceWrites)
 		if !ok {
 			return &rejected{}
 		}
 		return writes.Delete(r, record)
-	}
-	if _, err := action.Handle(r, record, input); err != nil {
-		return err
+	case bind.BuiltinDetach, bind.BuiltinDissociate:
+		links, ok := pg.resource.(linksRecords)
+		if !ok {
+			return &rejected{}
+		}
+		if err := links.unlink(r, action.Builtin, record); err != nil {
+			return err
+		}
+	default:
+		if _, err := action.Handle(r, record, input); err != nil {
+			return err
+		}
 	}
 
 	return event.Dispatch(r, BulkActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})

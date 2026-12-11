@@ -1,0 +1,219 @@
+package action
+
+import (
+	"context"
+	"reflect"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// CreateAction is a relation manager's header action that creates a related
+// record in a modal of the manager's form, with the owner's key filled in,
+// for the users whom the related resource's policy lets create one. A
+// record created through a belongs_to_many relation is attached to the
+// owner.
+type CreateAction struct {
+	builtin[*CreateAction]
+}
+
+// NewCreateAction returns a relation manager's built-in Create, labelled
+// "New".
+func NewCreateAction() *CreateAction {
+	a := &CreateAction{builtin[*CreateAction]{kind: bind.BuiltinCreate}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *CreateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
+}
+
+// picker is what an Attach or an Associate picks its records from.
+type picker[T any] struct {
+	self   T
+	picked bind.Picker
+}
+
+// Preload loads the picker's first options when its modal opens, rather
+// than as the user types.
+func (p *picker[T]) Preload() T {
+	p.picked.Preload = true
+
+	return p.self
+}
+
+// SearchColumns searches the related model's columns as the user types, in
+// place of the manager's record title attribute, such as a tag's handle and
+// name.
+func (p *picker[T]) SearchColumns(columns ...string) T {
+	p.picked.SearchColumns = append(p.picked.SearchColumns, columns...)
+
+	return p.self
+}
+
+// QueryFunc narrows the records that the picker offers, and that a run may
+// link, to those of the query that narrow returns from the related
+// resource's scope, for the user, such as the drafts alone:
+//
+//	action.NewAssociateAction().QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//		return query.Where("published", "=", false)
+//	})
+//
+// The manager checks R against its related model and U against the panel's
+// user when the panel registers.
+func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) T {
+	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
+	p.picked.Narrow = func(ctx context.Context, query any) any {
+		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+	}
+
+	return p.self
+}
+
+// AttachAction is a relation manager's header action that attaches existing
+// records to the owner through its belongs_to_many relation's join table,
+// for the users whom the related resource's policy lets update each of
+// them. Its modal picks them among the related resource's records that the
+// owner has none of yet.
+type AttachAction struct {
+	builtin[*AttachAction]
+	picker[*AttachAction]
+}
+
+// NewAttachAction returns a relation manager's built-in Attach.
+func NewAttachAction() *AttachAction {
+	a := &AttachAction{builtin: builtin[*AttachAction]{kind: bind.BuiltinAttach}}
+	a.trigger.self, a.modal.self, a.self = a, a, a
+
+	return a
+}
+
+// AllowDuplicates offers the records that the owner has already too, which
+// a run links again, for a join table that holds a pair more than once.
+func (a *AttachAction) AllowDuplicates() *AttachAction {
+	a.picked.AllowDuplicates = true
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *AttachAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionPage)
+	action.Picker = &a.picked
+
+	return bind.ActionItem{Action: action}, nil
+}
+
+// AssociateAction is a relation manager's header action that associates
+// existing records with the owner by setting their foreign key, the
+// has_many relation's, for the users whom the related resource's policy
+// lets update each of them. Its modal picks them among the related
+// resource's records that the owner has none of yet.
+type AssociateAction struct {
+	builtin[*AssociateAction]
+	picker[*AssociateAction]
+}
+
+// NewAssociateAction returns a relation manager's built-in Associate.
+func NewAssociateAction() *AssociateAction {
+	a := &AssociateAction{builtin: builtin[*AssociateAction]{kind: bind.BuiltinAssociate}}
+	a.trigger.self, a.modal.self, a.self = a, a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *AssociateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionPage)
+	action.Picker = &a.picked
+
+	return bind.ActionItem{Action: action}, nil
+}
+
+// DetachAction is a relation manager's row action that detaches a record
+// from the owner, once the user confirms, by deleting its row of the
+// belongs_to_many relation's join table, for the users whom the related
+// resource's policy lets update it. The record itself stays.
+type DetachAction struct {
+	builtin[*DetachAction]
+}
+
+// NewDetachAction returns a relation manager's built-in Detach.
+func NewDetachAction() *DetachAction {
+	a := &DetachAction{builtin[*DetachAction]{kind: bind.BuiltinDetach}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *DetachAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+}
+
+// DetachBulkAction is a relation manager's toolbar action that detaches the
+// selected records that the related resource's policy lets the user update,
+// once they confirm.
+type DetachBulkAction struct {
+	builtin[*DetachBulkAction]
+}
+
+// NewDetachBulkAction returns a relation manager's built-in bulk Detach.
+func NewDetachBulkAction() *DetachBulkAction {
+	a := &DetachBulkAction{builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *DetachBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+}
+
+// DissociateAction is a relation manager's row action that dissociates a
+// record from the owner, once the user confirms, by clearing its foreign
+// key, which must hold NULL, for the users whom the related resource's
+// policy lets update it. The record itself stays.
+type DissociateAction struct {
+	builtin[*DissociateAction]
+}
+
+// NewDissociateAction returns a relation manager's built-in Dissociate.
+func NewDissociateAction() *DissociateAction {
+	a := &DissociateAction{builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *DissociateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+}
+
+// DissociateBulkAction is a relation manager's toolbar action that
+// dissociates the selected records that the related resource's policy lets
+// the user update, once they confirm.
+type DissociateBulkAction struct {
+	builtin[*DissociateBulkAction]
+}
+
+// NewDissociateBulkAction returns a relation manager's built-in bulk
+// Dissociate.
+func NewDissociateBulkAction() *DissociateBulkAction {
+	a := &DissociateBulkAction{builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its manager's related model.
+func (a *DissociateBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+}

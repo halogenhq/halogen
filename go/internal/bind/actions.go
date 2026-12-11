@@ -74,6 +74,12 @@ const (
 	BuiltinEdit   Builtin = "edit"
 	BuiltinDelete Builtin = "delete"
 	BuiltinCreate Builtin = "create"
+	// The built-ins of a relation manager, which link a record to the owner
+	// and unlink it.
+	BuiltinAttach     Builtin = "attach"
+	BuiltinDetach     Builtin = "detach"
+	BuiltinAssociate  Builtin = "associate"
+	BuiltinDissociate Builtin = "dissociate"
 )
 
 // NewBuiltinAction returns the built-in action as Halogen declares it, of
@@ -85,6 +91,8 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		Builtin:  builtin,
 		LabelKey: "actions." + string(builtin),
 		Schema:   schema.Action{Name: string(builtin)},
+		// A built-in's modal asks nothing.
+		Prepare: func(*web.Request) (any, error) { return nil, nil },
 	}
 	switch builtin {
 	case BuiltinEdit:
@@ -94,6 +102,13 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	case BuiltinDelete:
 		action.Schema.Icon, action.Schema.Color = "trash", schema.ColorDanger
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
+	case BuiltinDetach, BuiltinDissociate:
+		action.Schema.Icon, action.Schema.Color = "link-off", schema.ColorDanger
+		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
+	case BuiltinCreate:
+		action.Schema.Icon = "plus"
+	case BuiltinAttach, BuiltinAssociate:
+		action.Schema.Icon = "link"
 	}
 	if kind == ActionBulk {
 		action.Schema.DeselectRecordsAfterCompletion = new(true)
@@ -134,6 +149,24 @@ type Action struct {
 	RateLimit *rate.Limit
 	// Denied is what the action shows of a denial.
 	Denied Denied
+	// Picker is what a relation manager's Attach or Associate picks its
+	// records from.
+	Picker *Picker
+}
+
+// Picker is what the modal of a relation manager's Attach or Associate
+// offers: the related records that the owner has none of yet, unless it
+// allows duplicates, as Narrow narrows them, searched by SearchColumns or
+// else the manager's title column.
+type Picker struct {
+	Preload         bool
+	SearchColumns   []string
+	AllowDuplicates bool
+	// Related and User are the model and the user that Narrow takes, nil
+	// without it.
+	Related, User reflect.Type
+	// Narrow narrows a *model.Builder of Related's for the user on ctx.
+	Narrow func(ctx context.Context, query any) any
 }
 
 // Denied is what an action that the policy denies shows on a record.

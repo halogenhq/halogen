@@ -92,8 +92,22 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
 		}
 	}
+	if r.relation != nil && r.relation.fill != nil {
+		if err := r.relation.fill(record); err != nil {
+			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
+		}
+	}
 	if err := model.Create(req, record); err != nil {
 		return nil, err
+	}
+	if r.relation != nil && r.relation.created != nil {
+		key, err := model.RouteKey(record, r.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		if err := r.relation.created(req, key); err != nil {
+			return nil, err
+		}
 	}
 	linkChanges, err := r.link(req, record, written, nil)
 	if err != nil {
@@ -341,8 +355,12 @@ type linked struct {
 }
 
 // links reports whether the form links records through a belongs-to-many
-// field.
+// field, or a relation manager's create attaches its record to the owner.
 func (r *Resource[M, U]) links() bool {
+	if r.relation != nil && r.relation.created != nil {
+		return true
+	}
+
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,18 +13,21 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"actions/record-actions":      recordActions,
-		"actions/action-presentation": actionPresentation,
-		"actions/toolbar-actions":     toolbarActions,
-		"forms/form-actions":          formActions,
-		"forms/section-actions":       sectionActions,
-		"forms/layout-options":        layoutOptionsWithActions,
+		"actions/record-actions":           recordActions,
+		"actions/action-presentation":      actionPresentation,
+		"actions/toolbar-actions":          toolbarActions,
+		"actions/relation-manager-actions": relationManagerActions,
+		"forms/form-actions":               formActions,
+		"forms/section-actions":            sectionActions,
+		"forms/layout-options":             layoutOptionsWithActions,
 	})
 }
 
@@ -397,4 +401,48 @@ func layoutOptionsWithActions(t testing.TB) []any {
 	)
 
 	return append([]any{flex, others[0], content}, others[1:]...)
+}
+
+// managerCase is a case of a relation manager's actions: the posts' table
+// with a title column, the header's actions and the rows' actions.
+func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []halogen.ActionItem, expect ...any) map[string]any {
+	t.Helper()
+	listed := actionsCase(t, name, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+		return r.RecordActions(rows...).ToolbarActions()
+	}, firstPost(t), expect...)
+	translator, err := i18n.NewTranslator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe, _ := bind.NewProbe[post]()
+	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[post](), User: reflect.TypeFor[staff]()}
+	shown := listed["resource"].(schema.Resource)
+	for _, item := range header {
+		bound, err := item.BindAction(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		action := bound.Action.Schema
+		action.Label = translator.Message(i18n.English, bound.Action.LabelKey)
+		shown.Table.HeaderActions = append(shown.Table.HeaderActions, schema.ActionItem{Action: &action})
+	}
+	listed["resource"] = shown
+
+	return listed
+}
+
+func relationManagerActions(t testing.TB) []any {
+	return []any{
+		managerCase(t, "a many-to-many manager's create, attach, edit and detach",
+			[]halogen.ActionItem{action.NewCreateAction(), action.NewAttachAction()},
+			[]halogen.ActionItem{action.NewEditAction(), action.NewDetachAction()},
+			roleNamed("button", "actions.create"), roleNamed("button", "actions.attach"),
+			roleNamed("button", "actions.edit"), openRowActions,
+		),
+		managerCase(t, "a one-to-many manager's associate, delete and dissociate",
+			[]halogen.ActionItem{action.NewAssociateAction()},
+			[]halogen.ActionItem{action.NewDeleteAction(), action.NewDissociateAction()},
+			roleNamed("button", "actions.associate"), openRowActions,
+		),
+	}
 }
