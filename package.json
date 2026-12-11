@@ -24,5 +24,10 @@
         "knip": "^6.55.0",
         "lucide-static": "1.85.0",
         "skills": "1.10.1"
+    },
+    "overrides": {
+        "skills": {
+            "tar": "^8.1.7"
+        }
     }
 }

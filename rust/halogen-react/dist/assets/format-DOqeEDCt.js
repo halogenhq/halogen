@@ -1,1 +1,0 @@
-import{O as e}from"./app-DQF5200K.js";function t(){return e().props.panel.timezone}function n(){return e().props.panel.formattingLocale}export{t as n,n as t};
