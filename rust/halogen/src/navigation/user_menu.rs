@@ -53,6 +53,12 @@ pub struct MenuItem<U> {
     visible: Option<BoxAbility<U>>,
 }
 
+impl<U> std::fmt::Debug for MenuItem<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("MenuItem").finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> MenuItem<U> {
     /// A link that the panel needs a [`url`](Self::url) for.
     pub fn new(label: impl Into<Cow<'static, str>>) -> Self {

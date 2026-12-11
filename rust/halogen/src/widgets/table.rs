@@ -45,6 +45,12 @@ pub struct TableWidget<R> {
     resource: PhantomData<fn() -> R>,
 }
 
+impl<R> std::fmt::Debug for TableWidget<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TableWidget").finish_non_exhaustive()
+    }
+}
+
 /// What a table widget's query reads when the page's query string sets nothing of it, the model of
 /// its resource, and what the widget keeps of the resource's table.
 pub(crate) struct TableDefaults {

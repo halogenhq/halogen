@@ -308,6 +308,34 @@ pub struct Table<M> {
     expand_single: bool,
 }
 
+impl<M> std::fmt::Debug for Table<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Table")
+            .field("visibility_checked", &self.visibility_checked)
+            .field("split_search_terms", &self.split_search_terms)
+            .field("search_method", &self.search_method)
+            .field("search_language", &self.search_language)
+            .field("search_on_blur", &self.search_on_blur)
+            .field("default_tab", &self.default_tab)
+            .field("default_group", &self.default_group)
+            .field("create_another", &self.create_another)
+            .field("poll_toggle", &self.poll_toggle)
+            .field("live_auto", &self.live_auto)
+            .field("selectable", &self.selectable)
+            .field("without_query_persistence", &self.without_query_persistence)
+            .field("without_saved_views", &self.without_saved_views)
+            .field("heading", &self.heading)
+            .field("description", &self.description)
+            .field("striped", &self.striped)
+            .field("column_borders", &self.column_borders)
+            .field("without_stacked_on_mobile", &self.without_stacked_on_mobile)
+            .field("open_record_url_in_new_tab", &self.open_record_url_in_new_tab)
+            .field("expand_single", &self.expand_single)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a list says when it has no records at all.
 #[derive(Debug, Clone, Default)]
 struct EmptyState {

@@ -45,6 +45,15 @@ pub struct DateRangePicker<M, S, E> {
     end: DateTimePicker<M, E>,
 }
 
+impl<M, S, E> std::fmt::Debug for DateRangePicker<M, S, E> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DateRangePicker")
+            .field("helper_text", &self.helper_text)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, S, E> DateRangePicker<M, S, E>
 where
     S: DateTime + FormValue,

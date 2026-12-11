@@ -25,6 +25,15 @@ pub struct Slider<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for Slider<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Slider")
+            .field("range", &self.range)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: SliderValue> Slider<M, V> {
     /// A slider that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

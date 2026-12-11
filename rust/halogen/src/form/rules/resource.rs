@@ -25,6 +25,12 @@ pub struct Rules<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Rules<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Rules").finish_non_exhaustive()
+    }
+}
+
 impl<M> Rules<M> {
     /// No rules.
     pub fn new() -> Self {
@@ -64,6 +70,12 @@ impl<M> From<Rules<M>> for validation::Rules {
 pub struct Rule<V> {
     rule: validation::Rule,
     value: PhantomData<fn() -> V>,
+}
+
+impl<V> std::fmt::Debug for Rule<V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Rule").finish_non_exhaustive()
+    }
 }
 
 impl<V> Rule<V> {

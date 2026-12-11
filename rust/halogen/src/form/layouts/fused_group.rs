@@ -27,6 +27,15 @@ pub struct FusedGroup<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for FusedGroup<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FusedGroup")
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> FusedGroup<C> {
     /// Fields fused under `label`, which share one row in a column each unless
     /// [`columns`](Self::columns) sets more columns for them.

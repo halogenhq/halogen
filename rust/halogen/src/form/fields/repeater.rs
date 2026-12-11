@@ -103,6 +103,33 @@ pub struct Repeater<M, I> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M, I> std::fmt::Debug for Repeater<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Repeater")
+            .field("max_items_for_processing", &self.max_items_for_processing)
+            .field("min_items", &self.min_items)
+            .field("default_items", &self.default_items)
+            .field("max_items", &self.max_items)
+            .field("item_label", &self.item_label)
+            .field("item_numbers", &self.item_numbers)
+            .field("truncate_item_label", &self.truncate_item_label)
+            .field("add_action_label", &self.add_action_label)
+            .field("add_between", &self.add_between)
+            .field("addable", &self.addable)
+            .field("deletable", &self.deletable)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .field("requires_delete_confirmation", &self.requires_delete_confirmation)
+            .field("cloneable", &self.cloneable)
+            .field("collapsible", &self.collapsible)
+            .field("collapsed", &self.collapsed)
+            .field("compact", &self.compact)
+            .field("simple", &self.simple)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
     /// Repeats the item form of [`schema`](Self::schema) for each item of `column`, a `Json<Vec<I>>`
     /// column. It starts without any item.

@@ -43,6 +43,19 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
     tip: PhantomData<fn() -> Tip>,
 }
 
+impl<M, V, Tip> std::fmt::Debug for ToggleButtons<M, V, Tip> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ToggleButtons")
+            .field("boolean", &self.boolean)
+            .field("multiple", &self.multiple)
+            .field("grouped", &self.grouped)
+            .field("hidden_button_labels", &self.hidden_button_labels)
+            .field("full_width", &self.full_width)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue> ToggleButtons<M, V> {
     /// A group of toggle buttons that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

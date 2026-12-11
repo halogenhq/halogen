@@ -24,6 +24,12 @@ pub struct Part<M> {
     pub(super) kind: PartKind<M>,
 }
 
+impl<M> std::fmt::Debug for Part<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Part").finish_non_exhaustive()
+    }
+}
+
 pub(super) enum PartKind<M> {
     Column(Box<dyn TableColumn<M>>),
     Split(Vec<Part<M>>, Option<ContainerSize>),
@@ -107,6 +113,12 @@ pub struct Split<M> {
     from: Option<ContainerSize>,
 }
 
+impl<M> std::fmt::Debug for Split<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Split").finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> Split<M> {
     /// A split of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
@@ -130,6 +142,12 @@ pub struct Stack<M> {
     alignment: Option<Alignment>,
 }
 
+impl<M> std::fmt::Debug for Stack<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Stack").finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> Stack<M> {
     /// A stack of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
@@ -151,6 +169,12 @@ impl<M: 'static> Stack<M> {
 pub struct Panel<M> {
     components: Vec<Part<M>>,
     collapse: Collapse,
+}
+
+impl<M> std::fmt::Debug for Panel<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Panel").finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static> Panel<M> {
@@ -277,6 +301,16 @@ pub struct ColumnGroup<M> {
     pub(super) columns: Vec<Box<dyn TableColumn<M>>>,
     alignment: Option<Alignment>,
     wrap_header: bool,
+}
+
+impl<M> std::fmt::Debug for ColumnGroup<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ColumnGroup")
+            .field("label", &self.label)
+            .field("wrap_header", &self.wrap_header)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static> ColumnGroup<M> {

@@ -45,6 +45,12 @@ pub struct TextEntry<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextEntry").finish_non_exhaustive()
+    }
+}
+
 /// How the server renders an entry's text before the page receives it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {

@@ -59,6 +59,12 @@ pub struct TextColumn<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for TextColumn<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextColumn").finish_non_exhaustive()
+    }
+}
+
 /// How the server renders a column's text before the row carries it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {

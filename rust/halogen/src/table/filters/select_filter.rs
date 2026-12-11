@@ -31,6 +31,12 @@ pub struct SelectFilter<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for SelectFilter<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SelectFilter").finish_non_exhaustive()
+    }
+}
+
 impl<M> SelectFilter<M> {
     /// A filter of options on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

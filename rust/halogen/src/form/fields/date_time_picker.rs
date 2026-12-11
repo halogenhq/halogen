@@ -54,10 +54,29 @@ pub struct DateTimePicker<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DateTimePicker")
+            .field("without_time", &self.without_time)
+            .field("without_timezone", &self.without_timezone)
+            .field("seconds", &self.seconds)
+            .field("native", &self.native)
+            .field("close_on_date_selection", &self.close_on_date_selection)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A date picker: [`DateTimePicker::new(column).without_time()`](DateTimePicker::without_time), as
 /// Filament names it. It has no builder of its own, so a date picker takes every modifier of a
 /// date and time picker.
 pub enum DatePicker {}
+
+impl std::fmt::Debug for DatePicker {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("DatePicker").finish_non_exhaustive()
+    }
+}
 
 impl DatePicker {
     #[expect(

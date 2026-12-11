@@ -65,6 +65,15 @@ pub struct EmailAuthentication<U> {
     user: PhantomData<fn() -> U>,
 }
 
+impl<U> std::fmt::Debug for EmailAuthentication<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("EmailAuthentication")
+            .field("code_expiry_minutes", &self.code_expiry_minutes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: HasEmailAuthentication> Default for EmailAuthentication<U> {
     fn default() -> Self {
         Self::new()

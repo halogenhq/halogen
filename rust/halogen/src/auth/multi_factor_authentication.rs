@@ -59,6 +59,14 @@ pub struct MultiFactorAuthentication<U> {
     pub(crate) required: Option<BoxAbility<U>>,
 }
 
+impl<U> std::fmt::Debug for MultiFactorAuthentication<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MultiFactorAuthentication")
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: Authenticatable> Default for MultiFactorAuthentication<U> {
     fn default() -> Self {
         Self::new()

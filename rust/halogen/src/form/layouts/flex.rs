@@ -35,6 +35,12 @@ pub struct Flex<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Flex<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Flex").finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Flex<C> {
     /// A row with no components, which keeps them in a row on every screen unless
     /// [`from`](Self::from) sets where the row starts.

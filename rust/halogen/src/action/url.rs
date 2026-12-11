@@ -27,6 +27,16 @@ pub struct UrlAction<M> {
     pub(super) visible: Option<Box<RecordFn<M>>>,
 }
 
+impl<M> std::fmt::Debug for UrlAction<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("UrlAction")
+            .field("name", &self.name)
+            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> UrlAction<M> {
     /// An action labelled `label` that opens the record's URL, which `url_with` sets.
     pub fn new(label: impl Into<String>) -> Self {

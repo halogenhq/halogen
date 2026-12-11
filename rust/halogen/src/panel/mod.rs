@@ -257,6 +257,12 @@ pub struct AnyPanel<U> {
     pub(crate) tenancy: Tenancy<U>,
 }
 
+impl<U> std::fmt::Debug for AnyPanel<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("AnyPanel").finish_non_exhaustive()
+    }
+}
+
 /// How the command palette searches the panel's records, which the panel's `global_search_*`
 /// methods set.
 #[derive(Debug, Clone)]

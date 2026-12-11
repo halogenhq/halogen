@@ -31,6 +31,12 @@ pub struct ImageColumn<M, V, A = Undescribed> {
     value: PhantomData<fn() -> (V, A)>,
 }
 
+impl<M, V, A> std::fmt::Debug for ImageColumn<M, V, A> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ImageColumn").finish_non_exhaustive()
+    }
+}
+
 /// An [`ImageColumn`] whose images have no text alternative yet, which isn't a table's column.
 #[derive(Debug)]
 pub enum Undescribed {}

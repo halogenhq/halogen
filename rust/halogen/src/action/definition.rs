@@ -46,6 +46,12 @@ pub struct RowPatch<M> {
     model: PhantomData<fn(&M)>,
 }
 
+impl<M> std::fmt::Debug for RowPatch<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RowPatch").finish_non_exhaustive()
+    }
+}
+
 impl<M> RowPatch<M> {
     /// A patch that changes nothing yet.
     pub fn new() -> Self {
@@ -220,6 +226,28 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) queued: bool,
     /// The write that `EditAction::save_with` or `DeleteAction::delete_with` puts in place of the model's.
     pub(super) write: Option<Box<dyn Any + Send + Sync>>,
+}
+
+impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ActionDefinition")
+            .field("requires_confirmation", &self.requires_confirmation)
+            .field("requires_password_confirmation", &self.requires_password_confirmation)
+            .field("has_steps", &self.has_steps)
+            .field(
+                "deselect_records_after_completion",
+                &self.deselect_records_after_completion,
+            )
+            .field("selected_records", &self.selected_records)
+            .field("in_modal", &self.in_modal)
+            .field("downloads", &self.downloads)
+            .field("atomic", &self.atomic)
+            .field("requires_version", &self.requires_version)
+            .field("undoable", &self.undoable)
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {

@@ -89,6 +89,12 @@ pub struct RegistrationFields<D> {
     pub password_confirmation: TextInput<D, String, Masked>,
 }
 
+impl<D> std::fmt::Debug for RegistrationFields<D> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RegistrationFields").finish_non_exhaustive()
+    }
+}
+
 impl<D: 'static> RegistrationFields<D> {
     pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         let password =

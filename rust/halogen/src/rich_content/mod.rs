@@ -207,6 +207,12 @@ pub struct Mentions<R> {
     model: PhantomData<fn() -> R>,
 }
 
+impl<R> std::fmt::Debug for Mentions<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Mentions").finish_non_exhaustive()
+    }
+}
+
 impl<R> Mentions<R> {
     /// The first 50 records whose `title`, which labels each, contains what the user types after `@`.
     pub fn new<T>(title: T) -> Self
@@ -350,6 +356,12 @@ pub struct RichContentRenderer<'a> {
     colors: Vec<TextColor>,
     merge_tag: Option<MergeTagFn<'a>>,
     storage: FileStorage,
+}
+
+impl<'a> std::fmt::Debug for RichContentRenderer<'a> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RichContentRenderer").finish_non_exhaustive()
+    }
 }
 
 impl<'a> RichContentRenderer<'a> {

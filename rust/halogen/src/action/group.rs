@@ -28,6 +28,16 @@ pub struct ActionGroup<R: ModelResource> {
     pub(super) entries: Vec<Entry<R>>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for ActionGroup<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ActionGroup")
+            .field("max_height", &self.max_height)
+            .field("button_group", &self.button_group)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<R: ModelResource> ActionGroup<R> {
     /// A group with no actions.
     pub fn new() -> Self {

@@ -44,6 +44,12 @@ pub struct InfolistEntry<'a, M> {
     pub entry: &'a dyn Entry<M>,
 }
 
+impl<'a, M> std::fmt::Debug for InfolistEntry<'a, M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("InfolistEntry").finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         (**self).to_schema()
@@ -91,6 +97,12 @@ pub struct Infolist<M> {
     columns: Responsive<u8>,
     relations: Vec<EntryRelation<M>>,
     components: Vec<Box<dyn InfolistComponent<M>>>,
+}
+
+impl<M> std::fmt::Debug for Infolist<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Infolist").finish_non_exhaustive()
+    }
 }
 
 /// What one user may see of an infolist, on one record or on every record, as

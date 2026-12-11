@@ -623,6 +623,16 @@ pub struct RichEditor<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for RichEditor<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RichEditor")
+            .field("sticky_toolbar", &self.sticky_toolbar)
+            .field("resizable_images", &self.resizable_images)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> RichEditor<M, V> {
     /// An editor whose attachments are images of up to 12 MB, stored on the default disk, which is
     /// private, at its root.

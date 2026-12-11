@@ -3,7 +3,7 @@
 //! Read the versioned guide at halogenhq.dev, starting with
 //! [Installation](https://halogenhq.dev/docs/getting-started/installation).
 
-#![warn(missing_docs)]
+#![warn(missing_docs, missing_debug_implementations)]
 
 pub mod action;
 pub mod activity_log;

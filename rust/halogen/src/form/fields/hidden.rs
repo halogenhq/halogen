@@ -21,6 +21,12 @@ pub struct Hidden<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for Hidden<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Hidden").finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue> Hidden<M, V> {
     /// A hidden input that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

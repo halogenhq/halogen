@@ -147,6 +147,16 @@ pub struct AppAuthentication<U> {
     user: PhantomData<fn() -> U>,
 }
 
+impl<U> std::fmt::Debug for AppAuthentication<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppAuthentication")
+            .field("recovery_code_count", &self.recovery_code_count)
+            .field("regenerable_recovery_codes", &self.regenerable_recovery_codes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: HasAppAuthentication> Default for AppAuthentication<U> {
     fn default() -> Self {
         Self::new()

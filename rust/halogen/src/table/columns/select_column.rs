@@ -24,6 +24,12 @@ pub struct SelectColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for SelectColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SelectColumn").finish_non_exhaustive()
+    }
+}
+
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> SelectColumn<M, V> {

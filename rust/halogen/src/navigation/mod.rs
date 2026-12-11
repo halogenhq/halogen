@@ -176,6 +176,12 @@ pub struct NavigationBuilder<U> {
     items: Vec<(Option<String>, NavigationItem<U>)>,
 }
 
+impl<U> std::fmt::Debug for NavigationBuilder<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("NavigationBuilder").finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> NavigationBuilder<U> {
     fn new() -> Self {
         Self {

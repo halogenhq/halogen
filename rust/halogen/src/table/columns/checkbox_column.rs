@@ -16,6 +16,12 @@ pub struct CheckboxColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for CheckboxColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("CheckboxColumn").finish_non_exhaustive()
+    }
+}
+
 impl<M, V: Boolean> CheckboxColumn<M, V> {
     /// A checkbox that writes `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {

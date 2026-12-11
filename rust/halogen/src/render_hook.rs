@@ -78,6 +78,16 @@ pub struct HookRegistration<U, C: HookComponent> {
     component: std::marker::PhantomData<fn() -> C>,
 }
 
+impl<U, C: HookComponent> std::fmt::Debug for HookRegistration<U, C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HookRegistration")
+            .field("has_props", &self.has_props)
+            .field("problems", &self.problems)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     fn new(hook: RenderHook) -> Self {
         Self {

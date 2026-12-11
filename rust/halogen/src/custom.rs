@@ -164,6 +164,15 @@ pub struct HostField<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for HostField<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostField")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> HostField<M, V> {
     /// Sets the value the create page starts with, which a create also writes when the input
     /// leaves the field out.
@@ -202,6 +211,15 @@ pub struct HostColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for HostColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostColumn")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> HostColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
@@ -237,6 +255,15 @@ pub struct HostEntry<M> {
     entry: EntryBase<M>,
     component: &'static str,
     props: Value,
+}
+
+impl<M> std::fmt::Debug for HostEntry<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostEntry")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static> EntryKind<M> for HostEntry<M> {
@@ -552,6 +579,12 @@ type Run<U> = for<'a> fn(&'a U, &'a Request, bool) -> BoxFuture<'a, Response>;
 /// [`handlers`](CustomPage::handlers) lists.
 pub struct PageHandlers<P: CustomPage> {
     handlers: Vec<(&'static str, Run<P::User>)>,
+}
+
+impl<P: CustomPage> std::fmt::Debug for PageHandlers<P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageHandlers").finish_non_exhaustive()
+    }
 }
 
 impl<P: CustomPage> PageHandlers<P> {

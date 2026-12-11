@@ -25,6 +25,15 @@ pub struct RowField<R, T> {
     row: PhantomData<fn() -> (R, T)>,
 }
 
+impl<R, T> std::fmt::Debug for RowField<R, T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RowField")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<R, T> RowField<R, T> {
     /// The key of the row's field `name`.
     pub const fn new(name: &'static str) -> Self {

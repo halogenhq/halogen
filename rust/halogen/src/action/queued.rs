@@ -255,6 +255,12 @@ pub(crate) fn is_running() -> bool {
 /// The time an in-request bulk run may still take: none for a queued run's job.
 pub struct TimeBudget(Option<(Instant, String)>);
 
+impl std::fmt::Debug for TimeBudget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TimeBudget").finish_non_exhaustive()
+    }
+}
+
 impl TimeBudget {
     /// The budget of a run that starts now: [`IN_REQUEST_BUDGET`] during a request, and no limit in
     /// a queued run's job.

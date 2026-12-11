@@ -30,6 +30,12 @@ pub struct ImageEntry<M, V, A = Undescribed> {
     value: PhantomData<fn() -> (V, A)>,
 }
 
+impl<M, V, A> std::fmt::Debug for ImageEntry<M, V, A> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ImageEntry").finish_non_exhaustive()
+    }
+}
+
 impl<M, V> ImageEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

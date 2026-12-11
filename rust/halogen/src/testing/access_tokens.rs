@@ -36,6 +36,16 @@ pub struct TestAccessToken<'a, U, T> {
     expires_in: Option<Span>,
 }
 
+impl<'a, U, T> std::fmt::Debug for TestAccessToken<'a, U, T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestAccessToken")
+            .field("name", &self.name)
+            .field("resources", &self.resources)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a, U: PanelUser, T> TestPanel<'a, U, T> {
     /// A personal access token of `user` for the test to create (see [`TestAccessToken`]).
     pub fn access_token(&self, user: &U) -> TestAccessToken<'a, U, T> {

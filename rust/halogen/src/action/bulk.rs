@@ -522,6 +522,12 @@ pub struct BulkActions<R: ModelResource> {
     entries: Vec<(Option<PanelKey>, BulkEntry<R>)>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for BulkActions<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("BulkActions").finish_non_exhaustive()
+    }
+}
+
 enum BulkEntry<R: ModelResource> {
     Action(Box<BulkRecordAction<R>>),
     Group(BulkActionGroup<R>),
@@ -776,6 +782,12 @@ pub struct BulkActionGroup<R: ModelResource> {
     actions: Vec<BulkRecordAction<R>>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for BulkActionGroup<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("BulkActionGroup").finish_non_exhaustive()
+    }
+}
+
 impl<R: ModelResource> BulkActionGroup<R> {
     /// A group with no actions.
     pub fn new() -> Self {
@@ -850,6 +862,18 @@ pub struct BulkRecordAction<R: ModelResource> {
     undoable: bool,
     queued: bool,
     runner: Box<dyn BulkRunner<R>>,
+}
+
+impl<R: ModelResource> std::fmt::Debug for BulkRecordAction<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BulkRecordAction")
+            .field("atomic", &self.atomic)
+            .field("requires_version", &self.requires_version)
+            .field("undoable", &self.undoable)
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<R: ModelResource> BulkRecordAction<R> {
@@ -1041,6 +1065,12 @@ pub struct BulkRun<'a, R: ModelResource> {
     /// The selected rows' versions as the list showed them, by route key, for an action that
     /// requires them.
     versions: BTreeMap<String, String>,
+}
+
+impl<'a, R: ModelResource> std::fmt::Debug for BulkRun<'a, R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("BulkRun").finish_non_exhaustive()
+    }
 }
 
 impl<R: ModelResource> BulkRun<'_, R> {

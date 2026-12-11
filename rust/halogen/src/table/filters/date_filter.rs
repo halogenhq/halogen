@@ -32,6 +32,15 @@ pub struct DateFilter<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for DateFilter<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DateFilter")
+            .field("time", &self.time)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> DateFilter<M> {
     /// A filter of dates on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

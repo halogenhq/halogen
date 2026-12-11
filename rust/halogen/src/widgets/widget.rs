@@ -163,6 +163,12 @@ impl<P: CustomWidget> WidgetContent for P {
 /// which the panel reads for the user.
 pub struct Data(pub(crate) DataKind);
 
+impl std::fmt::Debug for Data {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Data").finish_non_exhaustive()
+    }
+}
+
 pub(crate) enum DataKind {
     Json(Value),
     Table(TableDefaults),
@@ -227,6 +233,12 @@ pub struct Context<'a, W: Widget + ?Sized> {
     filters: &'a W::Filters,
     location: &'a Location,
     query: &'a str,
+}
+
+impl<'a, W: Widget + ?Sized> std::fmt::Debug for Context<'a, W> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Context").finish_non_exhaustive()
+    }
 }
 
 impl<W: Widget + ?Sized> Context<'_, W> {
@@ -302,6 +314,16 @@ pub struct WidgetOptions<U> {
     placeholder_height: Option<u32>,
     pages: Vec<WidgetPage>,
     visible_from: Option<ContainerSize>,
+}
+
+impl<U> std::fmt::Debug for WidgetOptions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WidgetOptions")
+            .field("eager", &self.eager)
+            .field("placeholder_height", &self.placeholder_height)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<U: Send + Sync + 'static> WidgetOptions<U> {
@@ -411,6 +433,20 @@ pub struct WidgetConfiguration<U, F = ()> {
     content: ContentFn<U, F>,
 }
 
+impl<U, F> std::fmt::Debug for WidgetConfiguration<U, F> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WidgetConfiguration")
+            .field("name", &self.name)
+            .field("type_name", &self.type_name)
+            .field("component", &self.component)
+            .field("when_visible", &self.when_visible)
+            .field("custom", &self.custom)
+            .field("description", &self.description)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U, F> Clone for WidgetConfiguration<U, F> {
     fn clone(&self) -> Self {
         Self {
@@ -449,6 +485,12 @@ impl<U> Clone for WidgetOptions<U> {
 pub struct Widgets<U, F = ()> {
     widgets: Vec<WidgetConfiguration<U, F>>,
     owner: PhantomData<fn() -> (U, F)>,
+}
+
+impl<U, F> std::fmt::Debug for Widgets<U, F> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Widgets").finish_non_exhaustive()
+    }
 }
 
 impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {

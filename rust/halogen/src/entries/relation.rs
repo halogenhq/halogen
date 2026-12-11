@@ -13,6 +13,12 @@ pub struct EntryRelation<M> {
     kind: Kind<M>,
 }
 
+impl<M> std::fmt::Debug for EntryRelation<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("EntryRelation").finish_non_exhaustive()
+    }
+}
+
 /// What gives a record's related record, or its list of them, as JSON.
 pub(crate) type RelatedJson<M> = fn(&M) -> Value;
 

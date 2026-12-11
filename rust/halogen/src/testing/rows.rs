@@ -25,6 +25,12 @@ pub struct ImportMapping<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for ImportMapping<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ImportMapping").finish_non_exhaustive()
+    }
+}
+
 impl<M> ImportMapping<M> {
     /// Maps no column: each reads the header that is its name or label.
     pub fn new() -> Self {

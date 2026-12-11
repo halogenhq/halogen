@@ -45,6 +45,18 @@ pub struct CheckboxList<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for CheckboxList<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CheckboxList")
+            .field("bulk_toggleable", &self.bulk_toggleable)
+            .field("searchable", &self.searchable)
+            .field("min_items", &self.min_items)
+            .field("max_items", &self.max_items)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V: FormValue> CheckboxList<M, V> {
     /// A list of checkboxes that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

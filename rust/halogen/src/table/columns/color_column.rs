@@ -20,6 +20,12 @@ pub struct ColorColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for ColorColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ColorColumn").finish_non_exhaustive()
+    }
+}
+
 /// A column type that holds CSS colors as text, which a [`ColorColumn`] and a `ColorEntry` show: a `String`, or a
 /// list of them such as `Json<Vec<String>>`, or an `Option` of either.
 #[diagnostic::on_unimplemented(

@@ -297,6 +297,15 @@ pub struct ChildPolicy<'a, U> {
     can_create: Option<bool>,
 }
 
+impl<'a, U> std::fmt::Debug for ChildPolicy<'a, U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ChildPolicy")
+            .field("can_create", &self.can_create)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a, U: Sync> ChildPolicy<'a, U> {
     /// The policy of the related records of `field`, from `related`, the resources of the form's
     /// relationships by field. The panel checks at boot that it has the resource, so a missing one

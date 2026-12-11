@@ -54,6 +54,19 @@ pub struct RecordAction<R: ModelResource> {
     write: Option<super::builtin::ReplacedWrite<R>>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RecordAction")
+            .field("selected_records", &self.selected_records)
+            .field("downloads", &self.downloads)
+            .field("requires_version", &self.requires_version)
+            .field("undoable", &self.undoable)
+            .field("queued", &self.queued)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
 pub(super) type FillFn<R> = dyn Fn(&Model<R>, &User<R>) -> laravel::Result<Value> + Send + Sync;
 

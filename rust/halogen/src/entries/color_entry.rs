@@ -19,6 +19,12 @@ pub struct ColorEntry<M, V> {
     value: PhantomData<fn() -> V>,
 }
 
+impl<M, V> std::fmt::Debug for ColorEntry<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ColorEntry").finish_non_exhaustive()
+    }
+}
+
 impl<M, V: Colors> ColorEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {

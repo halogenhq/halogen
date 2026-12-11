@@ -36,6 +36,16 @@ pub struct Group<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
+impl<C: ?Sized> std::fmt::Debug for Group<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Group")
+            .field("inline_label", &self.inline_label)
+            .field("grow", &self.grow)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: ?Sized> Group<C> {
     /// A group with no children.
     pub fn new() -> Self {

@@ -32,6 +32,15 @@ pub struct TestFormAction<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TestFormAction<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestFormAction")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> TestFormAction<M> {
     pub(super) fn new(request: TestRequest, input: FormData<M>) -> Self {
         Self {

@@ -152,6 +152,18 @@ pub struct ExportAction<M> {
     is_selected: bool,
 }
 
+impl<M> std::fmt::Debug for ExportAction<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ExportAction")
+            .field("max_rows", &self.max_rows)
+            .field("is_queued", &self.is_queued)
+            .field("file_disk", &self.file_disk)
+            .field("is_selected", &self.is_selected)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: Send + Sync + 'static> ExportAction<M> {
     /// A CSV export of the table's columns as the user sees them, streamed up to [`MAX_ROWS`] rows
     /// within [`TIMEOUT`], and queued above.
@@ -389,6 +401,18 @@ pub struct Export {
     request: ExportRequest,
     columns: Vec<queued::QueuedColumn>,
     body: BoxStream<'static, laravel::Result<String>>,
+}
+
+impl std::fmt::Debug for Export {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Export")
+            .field("rows", &self.rows)
+            .field("max_rows", &self.max_rows)
+            .field("is_queued", &self.is_queued)
+            .field("file_disk", &self.file_disk)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Export {

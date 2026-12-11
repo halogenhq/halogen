@@ -141,6 +141,12 @@ pub struct Restriction<'a> {
     pub(crate) fields: Vec<&'a Field>,
 }
 
+impl<'a> std::fmt::Debug for Restriction<'a> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Restriction").finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         (**self).to_schema()
@@ -185,6 +191,15 @@ pub struct Form<M> {
     table_of_contents: bool,
     components: Vec<Box<dyn FormComponent<M>>>,
     disabled_when: Option<schema::Expr>,
+}
+
+impl<M> std::fmt::Debug for Form<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Form")
+            .field("table_of_contents", &self.table_of_contents)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: 'static> Form<M> {

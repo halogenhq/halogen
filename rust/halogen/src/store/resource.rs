@@ -135,6 +135,15 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub pages: StorePages,
 }
 
+impl<R: StoreResource> std::fmt::Debug for StoreDeclaration<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreDeclaration")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A store-backed resource as its `new` built it: its declaration with its action lists, its names,
 /// and what keeps it from booting.
 pub struct StoreParts<R: StoreResource> {
@@ -145,6 +154,15 @@ pub struct StoreParts<R: StoreResource> {
     edit_actions: Actions<R>,
     view_actions: Actions<R>,
     problems: Vec<String>,
+}
+
+impl<R: StoreResource> std::fmt::Debug for StoreParts<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreParts")
+            .field("problems", &self.problems)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<R: StoreResource> StoreParts<R> {

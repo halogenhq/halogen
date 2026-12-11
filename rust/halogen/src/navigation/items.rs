@@ -93,6 +93,16 @@ pub struct NavigationItem<U> {
     pub(super) badge: Option<BoxBadge<U>>,
 }
 
+impl<U> std::fmt::Debug for NavigationItem<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NavigationItem")
+            .field("group", &self.group)
+            .field("new_tab", &self.new_tab)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<U: PanelUser> NavigationItem<U> {
     /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for.
     pub fn new(label: impl Into<Cow<'static, str>>) -> Self {

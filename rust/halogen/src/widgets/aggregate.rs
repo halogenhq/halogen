@@ -482,6 +482,15 @@ pub struct StatAggregate<M: HasQuery> {
     comparison: Option<Comparison<M>>,
 }
 
+impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StatAggregate")
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a [`StatAggregate`] compares its value with: the same aggregate over the `days` before the
 /// last `days` by the column `date`, over a copy of the stat's query.
 struct Comparison<M: HasQuery> {
@@ -669,6 +678,15 @@ pub struct Trend<M: HasQuery> {
     week_start: Weekday,
     range: Range,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M: HasQuery> std::fmt::Debug for Trend<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Trend")
+            .field("date", &self.date)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -947,6 +965,15 @@ pub struct Partition<M: HasQuery, K, L = ()> {
     column: &'static str,
     key: PhantomData<fn() -> K>,
     labels: L,
+}
+
+impl<M: HasQuery, K, L> std::fmt::Debug for Partition<M, K, L> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Partition")
+            .field("column", &self.column)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A group of a [`Partition`]: the related record's label, and the aggregate's value over its rows.

@@ -124,6 +124,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
 /// is registered.
 pub struct HalogenServiceProvider<R>(PhantomData<fn() -> R>);
 
+impl<R> std::fmt::Debug for HalogenServiceProvider<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("HalogenServiceProvider").finish_non_exhaustive()
+    }
+}
+
 impl<R: Renderer> HalogenServiceProvider<R> {
     /// The provider of the commands with the renderer `R`.
     pub fn new() -> Self {

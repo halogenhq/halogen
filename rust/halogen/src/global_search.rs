@@ -121,6 +121,16 @@ pub struct GlobalSearch<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for GlobalSearch<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("GlobalSearch")
+            .field("results_limit", &self.results_limit)
+            .field("split_terms", &self.split_terms)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// A search of `columns`, returning at most [`RESULTS_LIMIT`] records.
     pub fn new(columns: impl IntoIterator<Item = GlobalSearchColumn>) -> Self {

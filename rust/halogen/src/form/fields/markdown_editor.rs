@@ -55,6 +55,12 @@ pub struct MarkdownEditor<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for MarkdownEditor<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("MarkdownEditor").finish_non_exhaustive()
+    }
+}
+
 impl<M> MarkdownEditor<M> {
     /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets
     /// another, whose attachments are images of up to 12 MB on the `public` disk, at its root.

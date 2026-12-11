@@ -52,6 +52,12 @@ pub struct RepeatableEntry<M, N> {
     max_items: Option<usize>,
 }
 
+impl<M, N> std::fmt::Debug for RepeatableEntry<M, N> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RepeatableEntry").finish_non_exhaustive()
+    }
+}
+
 /// Where a [`RepeatableEntry`]'s items come from.
 enum Source<M, N> {
     /// The records of the relation whose type this is, once the infolist binds it.

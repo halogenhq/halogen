@@ -26,6 +26,22 @@ pub struct KeyValue<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for KeyValue<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("KeyValue")
+            .field("key_label", &self.key_label)
+            .field("value_label", &self.value_label)
+            .field("key_placeholder", &self.key_placeholder)
+            .field("value_placeholder", &self.value_placeholder)
+            .field("addable", &self.addable)
+            .field("deletable", &self.deletable)
+            .field("editable_keys", &self.editable_keys)
+            .field("editable_values", &self.editable_values)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> KeyValue<M> {
     /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self

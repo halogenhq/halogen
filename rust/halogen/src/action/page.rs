@@ -76,6 +76,12 @@ pub struct PageActions<P: PanelPage> {
     entries: Vec<(Option<PanelKey>, Entry<P>)>,
 }
 
+impl<P: PanelPage> std::fmt::Debug for PageActions<P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageActions").finish_non_exhaustive()
+    }
+}
+
 impl<P: PanelPage> PageActions<P> {
     /// No actions.
     pub fn new() -> Self {
@@ -232,6 +238,12 @@ pub struct PageActionGroup<P: PanelPage> {
     dropdown_placement: Option<DropdownPlacement>,
     dropdown_width: Option<Width>,
     entries: Vec<Entry<P>>,
+}
+
+impl<P: PanelPage> std::fmt::Debug for PageActionGroup<P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageActionGroup").finish_non_exhaustive()
+    }
 }
 
 impl<P: PanelPage> PageActionGroup<P> {

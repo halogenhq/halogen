@@ -37,6 +37,15 @@ pub struct FieldRef<M, T> {
     types: PhantomData<fn() -> (M, T)>,
 }
 
+impl<M, T> std::fmt::Debug for FieldRef<M, T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FieldRef")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, T> FieldRef<M, T> {
     /// The value equals `value`, as in `field(Post::status).eq("draft")`.
     pub fn eq(self, value: impl Into<Value>) -> Expression<M> {

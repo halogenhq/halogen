@@ -67,6 +67,15 @@ pub struct ParentRecord {
     pub breadcrumbs: Vec<schema::Breadcrumb>,
 }
 
+impl std::fmt::Debug for ParentRecord {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ParentRecord")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The prefix of the keys of the request's context under which a nested resource's parent record is
 /// kept, by the nested resource's slug.
 const NESTED_PARENT: &str = "halogen.nested_parent.";

@@ -23,6 +23,15 @@ pub struct Text<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Text<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Text")
+            .field("content", &self.content)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> Text<M> {
     /// Text that reads `content`.
     pub fn new(content: impl Into<String>) -> Self {
@@ -72,6 +81,15 @@ pub struct Icon<M> {
     column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for Icon<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Icon")
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> Icon<M> {
@@ -133,6 +151,18 @@ pub struct Image<M> {
     column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for Image<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Image")
+            .field("url", &self.url)
+            .field("alt", &self.alt)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> Image<M> {
@@ -200,6 +230,15 @@ pub struct UnorderedList<M> {
     column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for UnorderedList<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("UnorderedList")
+            .field("items", &self.items)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> UnorderedList<M> {

@@ -35,6 +35,12 @@ pub struct ExportColumn<M, V = Value> {
     value: PhantomData<fn() -> V>,
 }
 
+impl<M, V> std::fmt::Debug for ExportColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ExportColumn").finish_non_exhaustive()
+    }
+}
+
 /// An export column without the type of its value.
 pub(super) struct Column<M> {
     pub(super) name: &'static str,
@@ -271,6 +277,12 @@ crate::form::tuples!(tuple_export_columns);
 /// The columns that an export writes for one user, with what each needs to write its cells.
 pub struct Sheet<M> {
     columns: Vec<SheetColumn<M>>,
+}
+
+impl<M> std::fmt::Debug for Sheet<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Sheet").finish_non_exhaustive()
+    }
 }
 
 struct SheetColumn<M> {

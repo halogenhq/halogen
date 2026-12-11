@@ -36,6 +36,16 @@ pub struct TestFormState<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TestFormState<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TestFormState")
+            .field("key", &self.key)
+            .field("field", &self.field)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> TestFormState<M> {
     pub(super) fn new(request: TestRequest, input: FormData<M>) -> Self {
         Self {
@@ -99,6 +109,12 @@ impl<M: 'static> IntoFuture for TestFormState<M> {
 pub struct FormStateResponse<M> {
     response: TestResponse,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for FormStateResponse<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("FormStateResponse").finish_non_exhaustive()
+    }
 }
 
 impl<M> FormStateResponse<M> {

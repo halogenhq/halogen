@@ -24,10 +24,12 @@ use crate::schema::BuiltinActionName;
 use crate::{Color, Icon};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
+#[derive(Debug)]
 pub struct EditAction;
 
 /// Opens a record's View page, for the users whom the policy's `view` allows, or its `update` when it
 /// has no `view`.
+#[derive(Debug)]
 pub struct ViewAction;
 
 /// Deletes a record, after the user confirms, for the users whom the policy's `delete` allows, then
@@ -35,12 +37,14 @@ pub struct ViewAction;
 /// [soft-deletes](crate::SoftDeletes) its records, it puts the record in the trash at once, without
 /// asking, and its toast stays until the user closes it, with a Restore for the users whom the
 /// policy's `restore` allows; it doesn't show on a record in the trash.
+#[derive(Debug)]
 pub struct DeleteAction;
 
 /// Deletes the selected records, after the user confirms, each under the policy's `delete`. It is
 /// named `delete` among the bulk actions. On a resource that soft-deletes its records, it puts them in
 /// the trash at once, offers to restore them as [`DeleteAction`] does, and refuses a record already
 /// in the trash.
+#[derive(Debug)]
 pub struct DeleteBulkAction;
 
 /// Creates a copy of a record through the resource's create form, for the users whom the policy's
@@ -60,6 +64,7 @@ pub struct DeleteBulkAction;
 ///         .mutate_record_data_with(|data, meetup: &Meetup| data.set(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
 /// ```
+#[derive(Debug)]
 pub struct ReplicateAction;
 
 /// What a copy of a record of the model `M` leaves out and changes, which a

@@ -172,6 +172,12 @@ pub struct ImportAction<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for ImportAction<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ImportAction").finish_non_exhaustive()
+    }
+}
+
 /// An import without its model's type, which the panel's import request and jobs run.
 #[derive(Debug, Clone)]
 pub struct Importer {

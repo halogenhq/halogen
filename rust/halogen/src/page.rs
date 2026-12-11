@@ -287,6 +287,12 @@ pub struct PageTable<U> {
     content: TableContent<U>,
 }
 
+impl<U> std::fmt::Debug for PageTable<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PageTable").finish_non_exhaustive()
+    }
+}
+
 enum TableContent<U> {
     Resource(TableDefaults),
     Source(Box<dyn SourceTable<U>>),
@@ -516,6 +522,16 @@ pub struct PageOptions<U> {
     group: Option<Option<&'static (dyn HasLabel + Sync)>>,
     sort: Option<i32>,
     badge: Option<BoxBadge<U>>,
+}
+
+impl<U> std::fmt::Debug for PageOptions<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PageOptions")
+            .field("slug", &self.slug)
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<U> PageOptions<U> {
@@ -1218,9 +1234,21 @@ pub struct SubNavigation<R: ModelResource> {
     resource: PhantomData<fn() -> R>,
 }
 
+impl<R: ModelResource> std::fmt::Debug for SubNavigation<R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SubNavigation").finish_non_exhaustive()
+    }
+}
+
 /// A page of a record's [`SubNavigation`], with its type erased.
 pub struct SubNavigationPage<U> {
     kind: SubPage<U>,
+}
+
+impl<U> std::fmt::Debug for SubNavigationPage<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SubNavigationPage").finish_non_exhaustive()
+    }
 }
 
 pub(crate) enum SubPage<U> {

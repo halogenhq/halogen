@@ -22,7 +22,7 @@
 //! generated from the builders, which every renderer renders for each version through `@halogenhq/conformance`, and
 //! which CI keeps read-only once frozen.
 
-#![warn(missing_docs)]
+#![warn(missing_docs, missing_debug_implementations)]
 
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;

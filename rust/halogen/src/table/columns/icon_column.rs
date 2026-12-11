@@ -31,6 +31,12 @@ pub struct IconColumn<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
+impl<M, V, S> std::fmt::Debug for IconColumn<M, V, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("IconColumn").finish_non_exhaustive()
+    }
+}
+
 /// An [`IconColumn`] of a list, which shows an icon for each of its items: `V` is then the items'
 /// type, which [`icons`](IconColumn::icons) and [`colors`](IconColumn::colors) are keyed by.
 #[derive(Debug)]

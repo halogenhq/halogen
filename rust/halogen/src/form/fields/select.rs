@@ -56,6 +56,20 @@ pub struct Select<M, V, R = ()> {
     related: PhantomData<fn() -> R>,
 }
 
+impl<M, V, R> std::fmt::Debug for Select<M, V, R> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Select")
+            .field("boolean", &self.boolean)
+            .field("searchable", &self.searchable)
+            .field("multiple", &self.multiple)
+            .field("min_items", &self.min_items)
+            .field("max_items", &self.max_items)
+            .field("preload", &self.preload)
+            .finish_non_exhaustive()
+    }
+}
+
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> Select<M, V> {

@@ -59,6 +59,16 @@ pub struct QueryBuilder<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for QueryBuilder<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("QueryBuilder")
+            .field("max_rules", &self.max_rules)
+            .field("max_depth", &self.max_depth)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> QueryBuilder<M> {
     /// A query builder without constraints, which reads `filter[builder]`.
     pub fn new() -> Self {
@@ -443,6 +453,12 @@ pub struct TextConstraint<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for TextConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("TextConstraint").finish_non_exhaustive()
+    }
+}
+
 impl<M> TextConstraint<M> {
     /// The constraint on `column`.
     pub fn new<C>(column: C) -> Self
@@ -499,6 +515,12 @@ impl<M: 'static> BuilderConstraint<M> for TextConstraint<M> {
 pub struct NumberConstraint<M> {
     base: Base,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for NumberConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("NumberConstraint").finish_non_exhaustive()
+    }
 }
 
 impl<M> NumberConstraint<M> {
@@ -570,6 +592,12 @@ pub struct DateConstraint<M> {
     base: Base,
     moments: Moments,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for DateConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("DateConstraint").finish_non_exhaustive()
+    }
 }
 
 impl<M> DateConstraint<M> {
@@ -655,6 +683,12 @@ pub struct BooleanConstraint<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for BooleanConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("BooleanConstraint").finish_non_exhaustive()
+    }
+}
+
 impl<M> BooleanConstraint<M> {
     /// The constraint on `column`.
     pub fn new<C>(column: C) -> Self
@@ -702,6 +736,12 @@ pub struct SelectConstraint<M> {
     decode: fn(&str) -> Option<Value>,
     options: Vec<SelectOption>,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for SelectConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SelectConstraint").finish_non_exhaustive()
+    }
 }
 
 impl<M> SelectConstraint<M> {
@@ -802,6 +842,12 @@ impl<M: 'static> BuilderConstraint<M> for SelectConstraint<M> {
 pub struct RelationshipConstraint<M> {
     base: Base,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for RelationshipConstraint<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("RelationshipConstraint").finish_non_exhaustive()
+    }
 }
 
 impl<M> RelationshipConstraint<M> {

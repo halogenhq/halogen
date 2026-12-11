@@ -482,6 +482,17 @@ pub struct FileUpload<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
+impl<M, V> std::fmt::Debug for FileUpload<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FileUpload")
+            .field("multiple", &self.multiple)
+            .field("reorderable", &self.reorderable)
+            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M, V> FileUpload<M, V> {
     /// A field for one file, or for a list column, as many files as the user picks. It stores them
     /// on the default disk, which is private, at its root.

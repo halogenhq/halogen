@@ -41,6 +41,16 @@ pub struct Sort<M> {
     model: PhantomData<fn() -> M>,
 }
 
+impl<M> std::fmt::Debug for Sort<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Sort")
+            .field("name", &self.name)
+            .field("method", &self.method)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M> Sort<M> {
     /// Sorts by `column`, from its lowest value up.
     pub fn asc<C: ModelColumn<M>>(column: C) -> Self {
