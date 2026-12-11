@@ -1,8 +1,8 @@
 //! The plugin's own tests, on Halogen's plugin harness: it conforms to the panel's contract, its
-//! notices receive what their schemas describe, and in an application of its own, with a resource
-//! of posts as a host's, it keeps a renamed post's old link, forgets a deleted post's, lets the users
-//! who keep the links manage them, lists the redirects that lead nowhere, reads its section from the
-//! environment and refuses a post path that ends nowhere.
+//! banner's props among it, and in an application of its own, with a resource of posts as a host's,
+//! it keeps a renamed post's old link, forgets a deleted post's, lets the users who keep the links
+//! manage them, lists the redirects that lead nowhere, reads its section from the environment and
+//! refuses a post path that ends nowhere.
 //!
 //! They sit in the library rather than in `tests/`: they implement the plugin's `RedirectsUser` for
 //! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
@@ -12,7 +12,7 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_custom_props, assert_plugin_conforms_in, plugin_app};
+use halogen::testing::{FixtureUser, assert_plugin_conforms_in, plugin_app};
 use halogen::{Admin, AnyPanel, Panel, Plugin, any_user};
 use halogen_react::React;
 use laravel::Application;
@@ -139,16 +139,6 @@ fn with_post_path() -> Application {
 fn the_plugin_conforms_beside_the_hosts_posts() {
     assert_plugin_conforms_in::<Redirects<Posts>, React, FixtureUser, Admin>(
         Panel::new(any_user::<FixtureUser>).resource::<Posts>(),
-    );
-}
-
-#[test]
-fn the_notices_receive_what_their_schemas_describe() {
-    let panel = panel();
-    assert_custom_props(
-        &panel,
-        "RedirectsNotice",
-        include_str!("../../resources/js/halogen/redirects-notice.schema.json"),
     );
 }
 

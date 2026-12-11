@@ -125,6 +125,7 @@ where
     // The schema version that the bundle in `dist` was built for, which its module lists too.
     const SCHEMA: u32 = 1;
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
+    const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
     type Config = RedirectsConfig;
 
     fn config(&self, config: &mut Config, env: &Env) {

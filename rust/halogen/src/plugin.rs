@@ -120,6 +120,13 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// application's own crate.
     const VERSION: Option<&'static str> = None;
 
+    /// The directory of the plugin's crate, `Some(env!("CARGO_MANIFEST_DIR"))` in a plugin crate,
+    /// whose `resources/js/halogen/<name>.schema.json` describe the props of the components that its
+    /// asset modules list. [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) reads
+    /// them there in an application's tests as in the crate's own. None by default, as for a plugin
+    /// of the application's own crate, whose schemas are in the crate that the tests run in.
+    const MANIFEST_DIR: Option<&'static str> = None;
+
     /// Sets the defaults of the plugin's config sections, as a service provider's `config` does,
     /// before the application's config files run: a plugin crate discovers its sections with
     /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. The panel's provider calls it once for each

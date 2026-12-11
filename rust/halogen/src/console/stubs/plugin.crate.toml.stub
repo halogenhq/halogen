@@ -8,8 +8,9 @@ rust-version = "{{ rust_version }}"
 license = "MIT OR Apache-2.0"{{ repository }}
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
-# What the crate publishes: its sources and the bundle in `dist`, which it embeds. `cargo package --list` shows them.
-include = ["/src", "/dist", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+# What the crate publishes: its sources, the bundle in `dist`, which it embeds, and `resources`, with its components'
+# props schemas. `cargo package --list` shows them.
+include = ["/src", "/dist", "/resources", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [dependencies]
 halogen = { version = "{{ halogen }}", default-features = false }

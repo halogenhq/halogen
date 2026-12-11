@@ -690,7 +690,7 @@ mod tests {
             "license = \"MIT OR Apache-2.0\"\nrepository = \"https://github.com/halogenhq/halogen-link-checker\"",
             "keywords = [\"halogen\", \"halogen-plugin\"]",
             "categories = [\"web-programming\"]",
-            "include = [\"/src\", \"/dist\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \"/LICENSE-APACHE\"]",
+            "include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \"/LICENSE-APACHE\"]",
             &format!(
                 "halogen = {{ version = \"{}\", default-features = false }}",
                 env!("CARGO_PKG_VERSION")
@@ -713,6 +713,10 @@ mod tests {
         );
         assert!(
             lib.contains("const VERSION: Option<&'static str> = Some(env!(\"CARGO_PKG_VERSION\"));"),
+            "{lib}"
+        );
+        assert!(
+            lib.contains("const MANIFEST_DIR: Option<&'static str> = Some(env!(\"CARGO_MANIFEST_DIR\"));"),
             "{lib}"
         );
         assert!(

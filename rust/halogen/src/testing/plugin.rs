@@ -33,7 +33,10 @@ where
 /// Halogen's [`schema::VERSION`], as its `SCHEMA` and each of its asset modules say, it boots in
 /// `panel` with the renderer `R` and its default config section, with every component that it
 /// renders listed by one of its asset modules, and the schema of each resource and render hook reads
-/// back as the schema types that the renderer is generated from.
+/// back as the schema types that the renderer is generated from. With the `contract-checks`
+/// feature, the props that the panel gives each component of the plugin's modules, set once, must
+/// be what its `resources/js/halogen/<name>.schema.json` in the plugin's crate describes (see
+/// [`Plugin::MANIFEST_DIR`]).
 ///
 /// A plugin of the contributors' portal is checked in a panel of its ID and its tenant, where its
 /// resources must say whose records they are, and a plugin generic over a host's resource is
@@ -49,8 +52,8 @@ where
 ///
 /// # Panics
 ///
-/// With what doesn't conform: the boot's report of every problem, or the schema that doesn't read
-/// back.
+/// With what doesn't conform: the boot's report of every problem, the schema that doesn't read
+/// back, or the props that their schemas don't describe, by component, JSON pointer and rule.
 #[track_caller]
 pub fn assert_plugin_conforms_in<P, R, U, I>(panel: Panel<U, I>)
 where
@@ -81,6 +84,8 @@ where
         let owner = format!("the render hook of `{}`", hook.item.component);
         reads_back::<schema::RenderHookComponent>(P::ID, &owner, &hook.item);
     }
+    #[cfg(feature = "contract-checks")]
+    super::plugin_props::assert_plugin_props(P::ID, P::MANIFEST_DIR, &panel);
 }
 
 /// Asserts that `schema` serializes to JSON that deserializes as `T` and serializes back unchanged.

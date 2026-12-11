@@ -74,6 +74,8 @@ mod panel;
 mod password_confirmation;
 mod plugin;
 mod plugin_app;
+#[cfg(feature = "contract-checks")]
+mod plugin_props;
 mod queue;
 mod renderer;
 mod rows;
