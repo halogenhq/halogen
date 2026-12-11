@@ -224,7 +224,7 @@
         {
             "language": "go",
             "declaration": "forms/ai-access",
-            "phase": "P70"
+            "phase": "P54"
         },
         {
             "language": "go",

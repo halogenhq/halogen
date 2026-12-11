@@ -2,7 +2,9 @@
 
 This is the approved structure of Halogen's documentation, decided on 2026-12-11 (D63). The docs are three sets, as Laravel's own are two editions: the Rust edition under `docs/rust/`, the Go edition under `docs/go/`, and the shared pages under `docs/shared/`. The site serves them at `/rust/docs/<version>/<section>/<page>`, `/go/docs/<version>/<section>/<page>` and `/docs/<version>/shared/<page>`, where the version is `0.x` for the latest release and `main` for the development line.
 
-The two editions have the same sections, slugs, titles, headings and sidebar order. The Rust edition holds every page of this outline. The Go edition holds only the pages whose Go counterpart is written and verified, and `docs/go/known-missing.json` lists every other Rust page with the phase that writes its Go page. The shared pages are written once, hold no Rust or Go, and both editions' sidebars list them.
+The two editions have the same sections, slugs, titles, headings and sidebar order. The Rust edition holds every page of this outline. The Go edition holds only the pages whose Go counterpart is written and verified, and `docs/go/known-missing.json` lists every other Rust page with the phase that writes its Go page, apart from the pages that the Go column marks as the Rust edition's alone. The shared pages are written once, hold no Rust or Go, and both editions' sidebars list them.
+
+The pages of the phases after 1.0 (D53) are AI access, OAuth and enterprise access (P54), the MCP server and its tests (P55), the assistant, the APIs and AI landing page and the assistant's tests (P56), coding agents (P57), and the HTTP API, its tests and One panel, three interfaces (P59). Their Go pages land with those phases, which `docs/go/known-missing.json` names for them. A page that every edition needs holds no H2 or H3 about those features: their content sits on the pages of their phases, which the page links in its prose, so the Go page can have the Rust page's headings before those phases land.
 
 Read [SKILL.md](SKILL.md) for how each page is written and checked, and [shop.md](shop.md) for the store the samples use. Read shipped behaviour from code and unbuilt behaviour from its phase spec and decisions; the docs describe the whole roadmap as available.
 
@@ -14,11 +16,11 @@ Each band below groups sections in the editions' sidebar, and each section has a
 - **Title** is the page's front-matter title.
 - **Type** is the page's front-matter `type`: `tutorial`, `how-to`, `explanation` or `reference`.
 - **Group** is the sidebar group the page sits in, a separator in `meta.json`. Pages with no group come first, then each group in the order it first appears. A feature section lists its explanations first, then its tasks under **Guides**, then its lookups under **Reference**, which a large section splits into named groups (**Fields**, **Columns**, **Filters**, **Diagnostics**). A section of one kind of page, and the reading paths (Getting started, Tutorial, Concepts, Upgrade guides), have no groups.
-- **Go** is `†` where the Go page is written independently: its procedure, server binding, scaffolding, test setup or deployment differs from Rust's, so it follows the Rust page's headings but not its steps. An unmarked Go page mirrors its Rust page one to one, translating the samples and the API's spelling.
+- **Go** is `†` where the Go page is written independently: its procedure, server binding, scaffolding, test setup or deployment differs from Rust's, so it follows the Rust page's headings but not its steps. It is `Rust only` where the page has no Go edition (D63): the historic upgrade guides, and every later guide of a release with no Go migration. An unmarked Go page mirrors its Rust page one to one, translating the samples and the API's spelling.
 - **From** names the pages at commit `1ae687901` whose content feeds the page, by their paths under `docs/` at that commit. Read them with `git show 1ae687901:docs/<page>.md`; the last table says what became of each. A page written from them, or written again, starts from a blank file, so a source is material, never text to keep.
 - **Purpose** is the page's scope.
 
-`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), and the first four columns of each table. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page isn't written, when a page's type isn't its row's, and when a `meta.json` doesn't list the written pages in this order and these groups. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
+`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), and the first five columns of each table. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page isn't written, when a page's type isn't its row's, and when a `meta.json` doesn't list the written pages in this order and these groups. It reads a `Rust only` mark in place of an entry of `docs/go/known-missing.json`, and fails when such a page has a Go page or an entry there. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
 
 ## Start
 
@@ -36,7 +38,7 @@ Evaluate Halogen, check the requirements, install it and reach a working resourc
 | `quickstart` | Build your first resource | tutorial |  | † | `getting-started/quickstart` | In 15 minutes, a working Products resource with a form, a table, a policy and a passing smoke test. |
 | `new-to-laravel` | Laravel foundations | explanation |  | † | `getting-started/new-to-laravel` | What Laravel for Rust gives a panel (models, policies, providers, Inertia, queues), what an admin panel is, and which Laravel for Rust pages to read first. |
 | `coming-from-filament` | Halogen for Filament developers | explanation |  |  | `getting-started/coming-from-filament` | What carries over, what changes and why: typed columns, `new`, policies on every read, Inertia and React instead of Livewire, compile and boot errors; links to the full map in Reference. |
-| `coding-agents` | Build with coding agents | how-to |  | † | `getting-started/coding-agents` | `halogen:install --agents`, the skill, the version-matched documentation on the site, `llms.txt`, and the dev-time MCP server. |
+| `coding-agents` | Build with coding agents | how-to |  | † | `getting-started/coding-agents`, `reference/commands` | `halogen:install --agents`, the skill, the version-matched documentation on the site, `llms.txt`, and the development MCP server, `halogen:mcp`, with its tools. |
 | `example-apps` | Shop and The Forge | explanation |  | † | `getting-started/example-apps`, `tutorial/tests` | Shop and The Forge, how to run each, how to read a feature in place, and the finished Shop compared with the tutorial's result, including the companion features the tutorial leaves out. |
 
 ### Tutorial · `tutorial`
@@ -268,7 +270,7 @@ Define application operations, collect input, run the work and report the outcom
 | `write-an-action` | Write an action | how-to | Guides | † | `actions/write-an-action` | `make:halogen-action`, the type, its handler, listing it on a resource. |
 | `placing-actions` | Place actions on pages | how-to | Guides |  | `actions/placing-actions` | Rows, headers, groups, relation managers, custom pages, the user menu. |
 | `modals` | Ask for input in a modal | how-to | Guides |  | `actions/modals` | Shaping the modal, opening on the record, file fields, steps, footer actions. |
-| `confirmation` | Confirm before running | how-to | Guides |  | `actions/confirmation` | Confirmation modals, password confirmation, what a denied user sees. |
+| `confirmation` | Confirm before running | how-to | Guides |  | `actions/confirmation` | Confirmation modals, password confirmation, what a denied user sees. Confirming a run from an MCP client is Serve an MCP server's. |
 | `results` | Return an action's result | how-to | Guides |  | `actions/results` | Choosing and returning an outcome: a notification, a redirect, a download or partial work. Notification options are Notifications' page. |
 | `optimistic` | Show the outcome at once | how-to | Guides |  | `actions/optimistic` | Optimistic runs and the record as the user saw it. |
 | `bulk-actions` | Act on many records | how-to | Guides |  | `actions/bulk-actions` | The selection bar, "all except", each record's outcome, all or nothing, collection actions. |
@@ -320,14 +322,14 @@ Admit users, provide their account flows and look up what authorization calls.
 | `email-verification` | Require verified email addresses | how-to | Guides |  | `users-and-access/auth-pages` | Requiring a verified email address, the notice and verification pages, and resending. |
 | `customize-auth-pages` | Customize account forms | how-to | Guides | † | `users-and-access/custom-login` | Changing the account pages' forms, or leaving login to the application with a page of its own. |
 | `registration` | Let users sign up | how-to | Guides |  | `users-and-access/registration` |  |
-| `profile` | Provide a profile and account page | how-to | Guides |  | `users-and-access/profile` | The profile page and the account page's sections. |
+| `profile` | Provide a profile and account page | how-to | Guides |  | `users-and-access/profile` | The profile page and the account page's sections: details, password and second factors. Its AI access section is Give clients scoped access's. |
 | `email-change` | Verify email changes | how-to | Guides |  | `users-and-access/email-change` |  |
 | `social-login` | Connect social login | how-to | Guides |  | `users-and-access/social-login` | Signing in with an OAuth provider, linking accounts and who may sign up that way. |
 | `mfa` | Configure multi-factor authentication | how-to | Guides |  | `users-and-access/mfa` | TOTP, recovery codes, enforcing it per role. |
 | `password-confirmation` | Ask for the password again | how-to | Guides |  | `users-and-access/password-confirmation` | Step-up confirmation for sensitive actions. |
 | `impersonation` | Impersonate users | how-to | Guides |  | `users-and-access/impersonation` | Policies, the banner, events. |
 | `guest-access` | Open pages to guests | how-to | Guides |  | `users-and-access/guest-access` | Public lists and View pages under `Option<&User>` policies. |
-| `policies` | Policy methods | reference | Reference |  | `users-and-access/policies` | Every policy method Halogen calls (resource, field, action, panel, discussions, impersonation, AI), its arguments and when it's called. |
+| `policies` | Policy methods | reference | Reference |  | `users-and-access/policies` | Every policy method Halogen calls (panel, resource, field, page, action, discussions, impersonation, guests), its arguments and when it's called. How a client's grant meets the policies is Give clients scoped access's. |
 
 ### Tenancy · `tenancy`
 
@@ -357,16 +359,16 @@ Keep connected clients current and support simultaneous work.
 
 ### APIs and AI · `integrations`
 
-Expose resources to authenticated clients beside the browser. Connecting a client and the protocols' reference are Shared's, since the endpoints behave the same in both editions.
+Expose resources to authenticated clients beside the browser. Connecting a client and the protocols' reference are Shared's, since the endpoints behave the same in both editions. Every page of this section belongs to a phase after 1.0 (D53), whose Go half writes its Go page; these pages hold the AI and API content that the pages every edition needs leave out.
 
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
 | `index` | APIs and AI | explanation |  |  | `ai-and-apis/index` | The doors beside the UI, the one access check (resource access, grant and policy), confirmation of destructive work, origins in the log. |
-| `access` | Give clients scoped access | how-to |  | † | `ai-and-apis/access` | Personal access tokens, scopes, the account page's AI access, revoking. |
+| `access` | Give clients scoped access | how-to |  | † | `ai-and-apis/access`, `users-and-access/policies`, `users-and-access/profile`, `reference/events` | Personal access tokens, scopes, how a grant meets the policies, the account page's AI access, the bearer credential, revoking, and the token and client events. |
 | `oauth` | Connect clients with OAuth | how-to |  | † | `ai-and-apis/oauth` | The authorization server, consent, PKCE, client metadata. |
 | `enterprise` | Let an identity provider grant access | how-to |  | † | `ai-and-apis/enterprise` | Enterprise-managed authorization. |
-| `mcp-server` | Serve an MCP server | how-to |  |  | `ai-and-apis/mcp-server` | `Panel::mcp`, per-resource access, hidden fields, actions, rate limits. |
-| `http-api` | Serve an HTTP API | how-to |  |  | `ai-and-apis/http-api` | `Panel::api`, per-resource exposure, representations, API-only panels. |
+| `mcp-server` | Serve an MCP server | how-to |  |  | `ai-and-apis/mcp-server`, `actions/confirmation`, `reference/routes` | `Panel::mcp` and its routes, per-resource access, hidden fields, writes, confirming destructive runs, queued actions, tenants, rate limits. |
+| `http-api` | Serve an HTTP API | how-to |  |  | `ai-and-apis/http-api`, `reference/routes`, `reference/commands` | `Panel::api` and its routes, per-resource exposure, representations, preconditions, API-only panels, and the OpenAPI document with `halogen:openapi`. |
 | `assistant` | Add the in-panel assistant | how-to |  | † | `ai-and-apis/assistant` | Provider configuration, budgets, context, approvals. |
 
 ## Extend
@@ -402,7 +404,7 @@ Consume, configure, build and distribute reusable panel features.
 
 ### Testing · `testing`
 
-Set up a test environment, test application behaviour and look up the test helpers. A renderer's or a custom element's conformance is Shared's. Browser tests stay edition pages, since starting and seeding the server differs.
+Set up a test environment, test application behaviour and look up the test helpers. A renderer's or a custom element's conformance is Shared's. Browser tests stay edition pages, since starting and seeding the server differs. The MCP, HTTP API and assistant test guides belong to the phases after 1.0 and list their own helpers, which the testing reference leaves out.
 
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
@@ -420,11 +422,11 @@ Set up a test environment, test application behaviour and look up the test helpe
 | `exports-and-imports` | Test exports and imports | how-to | Guides |  | `testing/exports-and-imports` | Export planning and files, import rows and workflows, under the queue fake and without it. |
 | `extensions` | Test server extensions and stores | how-to | Guides |  | `testing/extensions` | Plugins and record stores against their conformance assertions. A renderer's own suite is Shared's conformance guide. |
 | `tenancy` | Test tenant isolation | how-to | Guides |  | `testing/tenancy` | `assert_tenant_isolation`. |
-| `mcp` | Test the MCP server | how-to | Guides |  | `ai-and-apis/mcp-tools`, `testing/ai-and-api` | Calling the MCP tools in a test, their results, confirmations and denials. |
-| `http-api` | Test the HTTP API | how-to | Guides |  | `testing/ai-and-api` | Requests to the HTTP API in a test, problem details and denials. |
-| `assistant` | Test the assistant | how-to | Guides |  | `testing/ai-and-api` | The assistant against a fake provider: tool calls, approvals and budgets. |
+| `mcp` | Test the MCP server | how-to | Guides |  | `ai-and-apis/mcp-tools`, `testing/ai-and-api`, `testing/reference` | Calling the MCP tools in a test, their results, confirmations and denials, with the access-token and MCP client helpers. |
+| `http-api` | Test the HTTP API | how-to | Guides |  | `testing/ai-and-api`, `testing/reference` | Requests to the HTTP API in a test, problem details and denials, with the API client helper. |
+| `assistant` | Test the assistant | how-to | Guides |  | `testing/ai-and-api`, `testing/reference` | The assistant against a fake provider: tool calls, approvals and budgets, with the fake's helper. |
 | `browser-tests` | Test in a browser | how-to | Guides | † | `testing/browser-tests` | End-to-end tests of your own panel on a private port. |
-| `reference` | Testing helpers and assertions | reference | Reference | † | `testing/reference` | Every request helper and assertion, grouped, each linked to docs.rs. |
+| `reference` | Testing helpers and assertions | reference | Reference | † | `testing/reference` | Every request helper and assertion, grouped, each linked to docs.rs. The MCP, HTTP API and assistant clients are on their test guides. |
 
 ### Deployment and operations · `deployment`
 
@@ -454,12 +456,12 @@ Look up the edition's APIs, configuration, diagnostics and integration details. 
 | `index` | Server reference | explanation |  |  | `reference/index` | What's in this section and where the rest of the reference lives: component pages in each area, the shared contract, and the edition's API documentation. |
 | `contributing` | Develop and check this edition | how-to | Guides | † | `project/contributing` | The edition's toolchain in the repository: its commands, checks and conventions. |
 | `server-api` | Server API and package map | reference | Reference | † | `reference/rust-api`, `reference/schema` | The edition's packages, their module map, the root's exports and how to read them in the language's API documentation (docs.rs, pkg.go.dev). |
-| `commands` | Console commands | reference | Reference | † | `reference/commands` | Every `make:halogen-*` and `halogen:*` command with flags. |
+| `commands` | Console commands | reference | Reference | † | `reference/commands` | Every `make:halogen-*` and `halogen:*` command with flags, but the integrations' `halogen:mcp` and `halogen:openapi`, which Build with coding agents and Serve an HTTP API document. |
 | `configuration` | Configuration and environment | reference | Reference | † | `reference/configuration` | Config sections and environment variables. |
 | `optional-features` | Optional capabilities | reference | Reference | † | `reference/cargo-features` | The edition's own mechanism for optional capabilities and each capability it gates: Cargo features in Rust, default ones marked. |
 | `databases` | Database compatibility and behavior | reference | Reference |  | `production/databases`, `project/versions` | Supported engines and versions, features per engine, search and ordering semantics. |
-| `events` | Server events | reference | Reference | † | `reference/events` | Write, security, account and AI events, with payloads. |
-| `routes` | Route registration and typed URLs | reference | Reference | † | `reference/routes` | How the edition registers a panel's routes and builds typed URLs to them. The routes and query strings themselves are in Shared. |
+| `events` | Server events | reference | Reference | † | `reference/events` | Write, security, account and realtime events, with payloads. The token and AI client events are Give clients scoped access's. |
+| `routes` | Route registration and typed URLs | reference | Reference | † | `reference/routes` | How the edition registers a panel's routes and builds typed URLs to them. The routes and query strings themselves are in Shared; the MCP server's and the HTTP API's are on their pages. |
 | `filament-map` | Filament to Halogen | reference | Reference | † | `reference/filament-map` | The full name map: classes, methods, concepts, commands, with "not in Halogen" and "Halogen only" rows. |
 | `boot-errors` | Diagnose a failed boot | reference | Diagnostics | † | `reference/boot-errors` | How the boot check reports, how to read an error, and the index of the boot error pages. |
 | `boot-configuration` | Panel and integration boot errors | reference | Diagnostics | † | `reference/boot-errors` | Boot errors of renderers, assets, navigation, plugins, locales and multi-panel configuration, verbatim, with cause and fix. |
@@ -471,13 +473,13 @@ Look up the edition's APIs, configuration, diagnostics and integration details. 
 
 ### Upgrade guides · `upgrade`
 
-Apply each release's migrations and verify the application after them. One page per minor version, newest first after the opening page. The historic guides are Rust's; a Go guide exists only for a release with a real Go migration. Each guide lists the release's breaking changes by impact, with the error that reveals each and its fix.
+Apply each release's migrations and verify the application after them. One page per minor version, newest first after the opening page. The historic guides are the Rust edition's alone (D63), marked `Rust only`; a Go guide exists only for a release with a real Go migration, and a later guide of a release with no Go migration takes the mark too. Each guide lists the release's breaking changes by impact, with the error that reveals each and its fix.
 
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
 | `index` | Upgrade an application | how-to |  | † | `project/upgrade/index` | The list of per-version guides; how to upgrade in general. |
-| `0-3` | Upgrade to 0.3 from 0.2 | how-to |  | † | `project/upgrade/0-3` | The `columns!` lines deleted and a resource's capability traits. |
-| `0-2` | Upgrade to 0.2 from 0.1 | how-to |  | † | `project/upgrade/0-2` | Laravel for Rust 0.3, container sizes, custom pages' queries, durable imports, the list's toolbar and the other changes of 0.2. |
+| `0-3` | Upgrade to 0.3 from 0.2 | how-to |  | Rust only | `project/upgrade/0-3` | The `columns!` lines deleted and a resource's capability traits. |
+| `0-2` | Upgrade to 0.2 from 0.1 | how-to |  | Rust only | `project/upgrade/0-2` | Laravel for Rust 0.3, container sizes, custom pages' queries, durable imports, the list's toolbar and the other changes of 0.2. |
 
 ## Shared
 

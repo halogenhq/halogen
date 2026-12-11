@@ -6,7 +6,8 @@
 //! samples compile as doctests of Shop (`rust/examples/shop/src/docs/`) unless they wait on a phase that
 //! isn't done, each sample's live preview has its scene, and its prose holds none of the skill's rejected
 //! words. The Go edition mirrors the Rust one: the same slugs, sidebar order and H2 and H3 anchors, with
-//! every Rust page it lacks in `docs/go/known-missing.json`. Shared pages hold no Rust or Go.
+//! every Rust page it lacks in `docs/go/known-missing.json` unless the outline marks the page as the Rust
+//! edition's alone. Shared pages hold no Rust or Go.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -783,13 +784,17 @@ fn each_row_of_the_coverage_map_links_its_page() {
     assert!(unlinked.is_empty(), "link each row to its docs page: {unlinked:#?}");
 }
 
-/// A page of the skill's outline: its slug in its section, its type, and its sidebar group, empty for the
-/// pages listed before the first group.
+/// A page of the skill's outline: its slug in its section, its type, its sidebar group, empty for the
+/// pages listed before the first group, and whether its Go column marks it as the Rust edition's alone.
 struct OutlinePage {
     slug: String,
     kind: String,
     group: String,
+    rust_only: bool,
 }
+
+/// The mark of the outline's Go column for a page that has no Go edition, as a historic upgrade guide.
+const RUST_ONLY: &str = "Rust only";
 
 /// A section of the outline: its folder, its sidebar title, the band of the edition's sidebar it sits in,
 /// and its pages in order.
@@ -843,7 +848,7 @@ impl OutlineSection {
 
 /// The sections of the skill's `outline.md`. A band is a `## Band` heading, a section a `### Title ·
 /// \`folder\`` heading under it, and a page a row of the section's table, `| \`slug\` | Title | type |
-/// Group | … |`; any other `##` heading ends the bands' part.
+/// Group | Go | … |`; any other `##` heading ends the bands' part.
 fn outline() -> Vec<OutlineSection> {
     let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
     let (mut sections, mut band, mut in_section) = (Vec::<OutlineSection>::new(), String::new(), false);
@@ -868,6 +873,7 @@ fn outline() -> Vec<OutlineSection> {
                 slug: cells[0].trim_matches('`').to_owned(),
                 kind: cells[2].to_owned(),
                 group: cells[3].to_owned(),
+                rust_only: cells[4] == RUST_ONLY,
             });
         }
     }
@@ -954,17 +960,35 @@ struct KnownMissing {
 }
 
 /// Go's pages are Rust's: the same slugs in the same sections and sidebar order, each of the outline's
-/// type, and every Rust page without its Go page is in `docs/go/known-missing.json` with a phase that isn't
-/// done, which lists no other page.
+/// type. Every Rust page without its Go page is in `docs/go/known-missing.json` with a phase that isn't
+/// done, which lists no other page, unless the outline's Go column marks it as the Rust edition's alone,
+/// which no Go page and no entry names.
 #[test]
 fn go_pages_mirror_rust_pages() {
     let sections = outline();
     let mut problems = Vec::new();
     let go_pages = pages_in(&go_dir());
     let rust_pages = pages_in(&rust_dir());
+    let rust_only: BTreeSet<String> = sections
+        .iter()
+        .filter(|section| section.folder != "shared")
+        .flat_map(|section| {
+            section
+                .pages
+                .iter()
+                .filter(|page| page.rust_only)
+                .map(|page| format!("{}/{}", section.folder, page.slug))
+        })
+        .collect();
     for (name, page) in &go_pages {
         if !rust_pages.contains_key(name) {
             problems.push(format!("{}: the Rust edition has no `{name}`", relative(page)));
+        }
+        if rust_only.contains(name) {
+            problems.push(format!(
+                "{}: the outline marks `{name}` as the Rust edition's alone",
+                relative(page)
+            ));
         }
     }
     for section in sections.iter().filter(|section| section.folder != "shared") {
@@ -1011,6 +1035,12 @@ fn go_pages_mirror_rust_pages() {
                 entry.page
             ));
         }
+        if rust_only.contains(&entry.page) {
+            problems.push(format!(
+                "known-missing.json: the outline marks `{}` as the Rust edition's alone; take it off",
+                entry.page
+            ));
+        }
         match phases.get(&entry.phase) {
             None => problems.push(format!(
                 "known-missing.json: `{}` is no phase of roadmap/README.md",
@@ -1024,7 +1054,7 @@ fn go_pages_mirror_rust_pages() {
         }
     }
     for name in rust_pages.keys() {
-        if !go_pages.contains_key(name) && !listed.contains(name.as_str()) {
+        if !go_pages.contains_key(name) && !listed.contains(name.as_str()) && !rust_only.contains(name) {
             problems.push(format!(
                 "known-missing.json: list `{name}` with the phase that writes its Go page"
             ));
