@@ -43,9 +43,10 @@ type RecordGroup struct {
 	Title *string `json:"title"`
 }
 
-// RecordURLs is the URLs that a table's `record_url` gives its rows, by route key: none for a row
-// that isn't a link. A row the table gives no URL links to its record's page.
-type RecordURLs map[string]string
+// RecordURLs is the URLs that a table's `record_url` gives its rows, by route key: nil, which the
+// wire sends as null, for a row that isn't a link. A row the table gives no URL links to its
+// record's page.
+type RecordURLs map[string]*string
 
 // RecordVersions is the version token (D24) of each record of a table's page that a bulk action
 // requiring versions may select, by route key, which the action's run sends back for the selected
