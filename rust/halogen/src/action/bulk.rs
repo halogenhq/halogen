@@ -2,7 +2,7 @@
 //! the outcome of each record, the table's list and groups of bulk actions, and the run that loads
 //! the selection in chunks.
 
-use std::any::Any;
+use std::any::{Any, type_name};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -544,11 +544,11 @@ impl<R: ModelResource> BulkEntry<R> {
         }
     }
 
-    /// The name of each of the entry's actions.
-    fn names(&self) -> Vec<&str> {
+    /// The ID of each of the entry's actions, with its type.
+    fn ids(&self) -> Vec<(&str, &str)> {
         match self {
-            Self::RecordLess(action) => vec![action.name()],
-            entry => entry.actions().iter().map(BulkRecordAction::name).collect(),
+            Self::RecordLess(action) => vec![(action.name(), action.source())],
+            entry => entry.actions().iter().map(BulkRecordAction::id).collect(),
         }
     }
 }
@@ -566,7 +566,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.names_in(None), A::NAME);
+        assert_new("bulk action", self.ids_in(None), (A::NAME, type_name::<A>()));
         self.entries
             .push((None, BulkEntry::Action(Box::new(BulkRecordAction::new::<A>()))));
         self
@@ -579,7 +579,7 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// As [`add`](Self::add) does.
     pub fn add_collection<A: BulkCollectionAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.names_in(None), A::NAME);
+        assert_new("bulk action", self.ids_in(None), (A::NAME, type_name::<A>()));
         self.entries.push((
             None,
             BulkEntry::Action(Box::new(BulkRecordAction::new_collection::<A>())),
@@ -617,7 +617,7 @@ impl<R: ModelResource> BulkActions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new(self.names_in(None), action.name());
+        assert_new("action", self.ids_in(None), (action.name(), action.source()));
         self.entries.push((None, BulkEntry::RecordLess(Box::new(action))));
         self
     }
@@ -629,7 +629,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name as one of the group's.
     pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
         for action in &group.actions {
-            assert_new_bulk(self.names_in(None), action.name());
+            assert_new("bulk action", self.ids_in(None), action.id());
         }
         self.entries.push((None, BulkEntry::Group(group)));
         self
@@ -647,20 +647,20 @@ impl<R: ModelResource> BulkActions<R> {
         let panel = PanelKey::of::<P>();
         for (inner, entry) in actions(Self::new()).entries {
             assert_same_panel(inner, panel);
-            for name in entry.names() {
-                assert_new_bulk(self.names_in(Some(panel)), name);
+            for id in entry.ids() {
+                assert_new("bulk action", self.ids_in(Some(panel)), id);
             }
             self.entries.push((Some(panel), entry));
         }
         self
     }
 
-    /// The names of the actions that show in `panel` too, or of every action without one.
-    fn names_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = &str> {
+    /// The IDs and types of the actions that show in `panel` too, or of every action without one.
+    fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
             .filter(move |(other, _)| overlaps(*other, panel))
-            .flat_map(|(_, entry)| entry.names())
+            .flat_map(|(_, entry)| entry.ids())
     }
 
     /// The entries that the panel serving the request shows, or every entry outside a panel's request.
@@ -744,8 +744,8 @@ impl<R: ModelResource> BulkActions<R> {
     /// Whether the toolbar shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
         self.shown()
-            .flat_map(BulkEntry::names)
-            .any(|action| action == name.as_str())
+            .flat_map(BulkEntry::ids)
+            .any(|(action, _)| action == name.as_str())
     }
 
     /// Every bulk action, in groups or not.
@@ -760,15 +760,6 @@ impl<R: ModelResource> BulkActions<R> {
             _ => None,
         })
     }
-}
-
-/// Asserts that no bulk action of `names` is named `name`, so that each name finds one action.
-fn assert_new_bulk<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
-    assert!(
-        names.all(|other| other != name),
-        "the bulk action `{name}` is added twice: add each action once, and declare another ID with \
-         `#[action(id = \"..\")]` for one of two actions whose names give `{name}`",
-    );
 }
 
 /// Bulk actions shown together in one dropdown menu of the table's selection, whose trigger is a
@@ -808,7 +799,11 @@ impl<R: ModelResource> BulkActionGroup<R> {
     ///
     /// As [`BulkActions::add`] does.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.actions.iter().map(BulkRecordAction::name), A::NAME);
+        assert_new(
+            "bulk action",
+            self.actions.iter().map(BulkRecordAction::id),
+            (A::NAME, type_name::<A>()),
+        );
         self.actions.push(BulkRecordAction::new::<A>());
         self
     }
@@ -819,7 +814,11 @@ impl<R: ModelResource> BulkActionGroup<R> {
     ///
     /// As [`BulkActions::add`] does.
     pub fn add_collection<A: BulkCollectionAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.actions.iter().map(BulkRecordAction::name), A::NAME);
+        assert_new(
+            "bulk action",
+            self.actions.iter().map(BulkRecordAction::id),
+            (A::NAME, type_name::<A>()),
+        );
         self.actions.push(BulkRecordAction::new_collection::<A>());
         self
     }
@@ -852,6 +851,8 @@ impl<R: ModelResource> Default for BulkActions<R> {
 /// type erased.
 pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
+    /// The action's type, which a duplicate ID's panic names.
+    source: &'static str,
     /// The trigger's label, which each request words in its locale.
     label: Option<Label>,
     visible: Option<Box<RecordFn<R::Model>>>,
@@ -886,7 +887,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             form: definition.form.take(),
             action: PhantomData,
         });
-        Self::erase(schema, definition, runner)
+        Self::erase(schema, type_name::<A>(), definition, runner)
     }
 
     fn new_collection<A: BulkCollectionAction<R>>() -> Self {
@@ -902,7 +903,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             form: definition.form.take(),
             action: PhantomData,
         });
-        Self::erase(schema, definition, runner)
+        Self::erase(schema, type_name::<A>(), definition, runner)
     }
 
     /// # Panics
@@ -910,6 +911,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// When the definition downloads or makes a copy, which only a record action does.
     fn erase<I>(
         schema: schema::Action,
+        source: &'static str,
         definition: ActionDefinition<R::Model, I>,
         runner: Box<dyn BulkRunner<R>>,
     ) -> Self {
@@ -921,6 +923,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         assert_queueable(&schema.name, &definition);
         Self {
             schema,
+            source,
             label: definition.trigger_label(),
             visible: definition.visible,
             disabled: definition.disabled,
@@ -937,6 +940,11 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// The action's wire name, such as `publish-selected`.
     pub fn name(&self) -> &str {
         &self.schema.name
+    }
+
+    /// The action's wire name and its type.
+    fn id(&self) -> (&str, &str) {
+        (&self.schema.name, self.source)
     }
 
     /// The action's schema with its label in the request's locale.
