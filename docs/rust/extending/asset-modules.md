@@ -1,6 +1,6 @@
 ---
 title: Register and serve asset modules
-description: Register components with ES modules, with targets, manifests, content versions, stylesheets compiled on Halogen's utilities, and boot checks.
+description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, content versions, stylesheets on Halogen's utilities and boot checks.
 type: reference
 related:
   - extending/custom-components
@@ -91,7 +91,7 @@ An application's module may omit `schema`; when it states one, it equals `haloge
 
 An embedded module's stylesheets are paths in its files; a public module's are paths of the public directory or URLs on another origin. A local stylesheet is checked and versioned by its content; one on another origin keeps its URL, and the policy's `style-src` must allow its origin.
 
-The page links the modules' stylesheets after the panel's stylesheet, then the panel's own `Panel::stylesheet`s, each URL once, however many modules list it. Cascade layers and specificity decide between their rules.
+The page links the stylesheets of the modules it loads after the panel's stylesheet, then the panel's own `Panel::stylesheet`s, each URL once, however many modules list it. Cascade layers and specificity decide between their rules.
 
 ## Styling a plugin
 
@@ -114,22 +114,73 @@ The output holds only the utilities that the plugin's files name. They sit in th
 
 ## Targets
 
-A renderer's type targets its framework's components, and `CustomElements` works on any renderer. An application's module for another renderer fails the boot; a plugin carries modules for several renderers, and the panel loads the one for its renderer and the custom elements.
+A renderer's type targets its framework's components, and `CustomElements` works on any renderer. A panel loads your application's modules for its renderer and its custom-element modules; an application's module for another renderer fails the boot.
+
+A plugin carries a module for each renderer it supports, and custom elements for the others. A panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship both ways:
+
+```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
+# use app::*;
+use halogen::{AssetModule, CustomElements, Panel, Plugin};
+use halogen_react::React;
+use laravel::embed::Embedded;
+
+use crate::models::User;
+
+const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
+
+/// The notice as a React component, which a React panel loads.
+fn react() -> AssetModule {
+    AssetModule::embedded::<React>("stock-alerts", BUNDLE, "react/stock-alerts.js")
+        .components(["StockAlertsNotice"])
+        .schema(1)
+}
+
+/// The notice as a custom element, which a panel of any other renderer loads.
+fn elements() -> AssetModule {
+    AssetModule::embedded::<CustomElements>("stock-alerts", BUNDLE, "stock-alerts.js")
+        .components(["StockAlertsNotice"])
+        .stylesheets(["stock-alerts.css"])
+        .schema(1)
+}
+
+#[derive(Default)]
+pub struct StockAlerts;
+
+impl Plugin<User> for StockAlerts {
+    const ID: &'static str = "stock-alerts";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+        panel.asset_module(react()).asset_module(elements())
+    }
+}
+# fn main() {}
+```
+
+A React panel loads `react/stock-alerts.js` alone, and the browser registers `StockAlertsNotice` once. A panel of another renderer loads `stock-alerts.js` and its stylesheet. Once a plugin has a module for the panel's renderer, its components come from those modules: a component that they don't list fails the boot, even when its custom-element module lists it.
 
 ## Manifests
 
-A component that no module lists fails the boot, naming its owner:
+A component that no loaded module lists fails the boot, naming its owner:
 
 ```text
 the panel at `/admin` can't boot:
 - ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockStepper"])`
 ```
 
+Two modules that the page loads and that list one name fail the boot too, since the browser would register the name twice:
+
+```text
+the panel at `/admin` can't boot:
+- the asset module `/build/halogen-extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
+```
+
 Keep the names in step when you rename a declaration or a loader. An application's module never stands in for a component that a plugin's modules miss.
 
 ## Loading and versions
 
-A public entry's version hashes the graph of its relative imports that the server reads. An embedded entry's version is its own hash, and its graph also joins Inertia's asset version. The import map versions each shared file on its own.
+A public entry's version hashes the graph of its relative imports that the server reads. An embedded entry's version is its own hash, and its graph also joins Inertia's asset version. The import map versions each shared file on its own. Only the modules that the panel loads join its version and its page.
 
 Production reads each file once; debug mode reads the public development output again on each request. A changed asset version makes Inertia reload the page on the next visit. The renderer loads the modules' registrations before it resolves the page.
 
@@ -145,11 +196,12 @@ Plain JavaScript custom elements are served as they are. Keep the import map's s
 
 ## Testing
 
-Boot the configured panel to check targets, manifests, schema versions and local files. Validate a component's props against its JSON Schema, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
+Boot the configured panel to check targets, the modules it loads, manifests, schema versions and local files; `assert_plugin_conforms::<User, P, R>()` runs the same checks for a plugin on the renderer `R`, so run it for each renderer the plugin has a module for. Validate a component's props against its JSON Schema, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
 
 ## See also
 
 - How-to: [Integrate custom components](custom-components.md)
 - How-to: [Integrate custom elements](custom-elements.md)
 - How-to: [Build a plugin](../plugins/build.md)
+- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Explanation: [Declarations and the renderer](../concepts/schema-and-renderers.md)
