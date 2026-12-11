@@ -81,6 +81,7 @@ impl Exchange {
                 ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         let is_offered = match ability {
+                            ::halogen::ResourceAbility::ViewAny | ::halogen::ResourceAbility::Create => true,
                             ::halogen::ResourceAbility::Export => self.export.is_some(),
                             ::halogen::ResourceAbility::Import => self.import.is_some(),
                         };

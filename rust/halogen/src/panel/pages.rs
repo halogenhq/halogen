@@ -73,6 +73,38 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.configured_resource(R::default())
     }
 
+    /// Adds to each of the panel's resources, its plugins' among them, what `add` builds on the
+    /// [`ResourceAdditions`](crate::resource::ResourceAdditions) it is handed for the resource's
+    /// [`ResourceIdentity`](crate::ResourceIdentity): header, record and bulk actions typed by the
+    /// panel's user, and columns, as a plugin adds its "Pin" to every list, and as Filament's
+    /// `Table::configureUsing` pushes them:
+    ///
+    /// ```ignore
+    /// panel.resources_with(|resource, additions| match resource.slug() {
+    ///     "staff" => additions,
+    ///     _ => additions.add_record_action::<Pin>().add_column(PanelColumn::new("pinned", pinned)),
+    /// })
+    /// ```
+    ///
+    /// It runs once, as the panel boots, after the plugins registered, so it reaches their
+    /// resources too. Each resource's policy still decides: an action shows to a user, on a record,
+    /// only when the ability that it names allows them, and its run checks it again. The added
+    /// actions and columns follow the resource's own, and the boot fails on a name that the
+    /// resource's own actions or columns use.
+    pub fn resources_with(
+        mut self,
+        add: impl Fn(
+            &dyn crate::ResourceIdentity<U>,
+            crate::resource::ResourceAdditions<U>,
+        ) -> crate::resource::ResourceAdditions<U>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.resources_with.push(Arc::new(add));
+        self
+    }
+
     /// Adds `resource`, a resource built with a configuration value, as
     /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
     /// labels and query scope that the configuration gives them, beside those that

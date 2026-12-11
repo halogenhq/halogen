@@ -153,6 +153,8 @@ pub struct AnyPanel<U> {
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    /// What [`resources_with`](Panel::resources_with) adds to each resource, once the plugins registered.
+    pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
     /// The slug of each resource, by the resource's type, which a navigation item names it by.
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
@@ -360,6 +362,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
             resources: Vec::new(),
+            resources_with: Vec::new(),
             resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,

@@ -294,9 +294,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             }
         }
 
-        /// What the policy says of `ability` on the resource: an export needs `view_any`, then the
-        /// policy's `export`, if any; an import needs the policy's `import`, or else its `create`, or
-        /// its `view_any` for an import that only updates records, whose rows `update` authorizes.
+        /// What the policy says of `ability` on the resource: `view_any` and `create` are its methods of
+        /// those names, an export needs `view_any`, then the policy's `export`, if any; an import needs
+        /// the policy's `import`, or else its `create`, or its `view_any` for an import that only
+        /// updates records, whose rows `update` authorizes.
         async fn resource_access(
             user: &#user,
             ability: ::halogen::ResourceAbility,
@@ -304,6 +305,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ) -> ::laravel::Result<::laravel::auth::Access> {
             use policy_defaults::PolicyDefaults as _;
             match ability {
+                ::halogen::ResourceAbility::ViewAny => #view_any.await,
+                ::halogen::ResourceAbility::Create => #create_ability.await,
                 ::halogen::ResourceAbility::Export => {
                     let listed = #view_any.await?;
                     if !listed.allowed() {
