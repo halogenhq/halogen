@@ -1,7 +1,7 @@
 # P8: Actions and modals
 
 - **Milestone:** M3; the v1 audit additions (T8.7–T8.12) in M6
-- **Status:** in progress
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T8.7–T8.12, and the earlier tasks stay done.
 - **Depends on:** P7, R2, P22 (write events and typed URLs)
 - **Effort:** about 10 d (+14 d for the v1 audit additions)

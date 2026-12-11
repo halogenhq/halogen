@@ -1,6 +1,6 @@
 # P15: Multi-factor authentication
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 8 d (estimate) (+1 d for the v1 audit additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P15); `F6/docs/07-users/02-multi-factor-authentication.md`; `F6/packages/panels/src/Auth/MultiFactor/**`; `F6/packages/panels/src/Auth/Pages/Login.php:72-200`; `LR/docs/{authentication,encryption,hashing,rate-limiting,cache}.md`
 
