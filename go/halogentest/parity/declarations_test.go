@@ -1,21 +1,19 @@
 package parity
 
 import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
+	"testing"
 
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
-// declaration builds the cases of a corpus file with Go's builders, as JSON.
-type declaration func() ([]jsontext.Value, error)
-
 // declarations are Go's implementations of the declarations of
-// conformance/parity/cases.json, by their IDs.
-var declarations = map[string]declaration{
+// conformance/parity/cases.json, by their IDs: each builds the cases of its
+// corpus file with Go's builders.
+var declarations = halogentest.Declarations{
 	"resources/resource-names": resourceNames,
 }
 
@@ -42,16 +40,16 @@ type HTTPLogEntry struct {
 
 // resourceNames is a resource whose slug and labels derive from its model's
 // name by the contract's naming rule.
-func resourceNames() ([]jsontext.Value, error) {
+func resourceNames(t testing.TB) []any {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
 		})
 	if err := resource.Boot(); err != nil {
-		return nil, err
+		t.Fatal(err)
 	}
 
-	return cases(map[string]any{
+	return []any{map[string]any{
 		"name":     "the empty list of a resource named by the contract's rule",
 		"resource": resource.Declared(),
 		"records":  []any{},
@@ -59,19 +57,5 @@ func resourceNames() ([]jsontext.Value, error) {
 			"message": "table.empty_state.heading",
 			"replace": map[string]any{"label": "http log entries"},
 		}}},
-	})
-}
-
-// cases encodes each case as JSON.
-func cases(built ...map[string]any) ([]jsontext.Value, error) {
-	var values []jsontext.Value
-	for _, c := range built {
-		value, err := json.Marshal(c)
-		if err != nil {
-			return nil, err
-		}
-		values = append(values, value)
-	}
-
-	return values, nil
+	}}
 }
