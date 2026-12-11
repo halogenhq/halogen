@@ -1,0 +1,32 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A date filter keeps the records in a range of which either end may be open: the approved comments received since 2000 are all of them, and none was received before.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "approved", "filter[created_at]": "2000-01-01T00:00.." }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 100, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "inertia": true,
+                "query": { "tab": "approved", "filter[created_at]": "..2000-01-01T00:00" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
