@@ -2,6 +2,7 @@ package form_test
 
 import (
 	"encoding/json/v2"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -152,5 +153,61 @@ func TestAnImageHasNoNegativeSize(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "the image at /rule.png has a negative width, -1") {
 		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestALayoutForAPolicyLeavesItselfAndItsFieldsToThoseItAllows(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title),
+			form.NewTabs().
+				Tab(form.NewTab("Words").Schema(form.NewTextInput(&s.Words))).
+				Tab(form.NewTab("Status").VisibleFor(everyone).Schema(form.NewTextInput(&s.Status))),
+			form.NewSection("Publishing").VisibleFor(everyone).Schema(
+				form.NewGroup().Schema(form.NewToggle(&s.Published)),
+			),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths [][]int
+	for _, adjustment := range bound.Adjustments {
+		if adjustment.VisibleFor != nil {
+			paths = append(paths, adjustment.Path)
+		}
+	}
+	if !reflect.DeepEqual(paths, [][]int{{1, 1}, {2}}) {
+		t.Errorf("the form leaves out the components at %v", paths)
+	}
+	for i, gated := range []bool{false, false, true, true} {
+		if (bound.Inputs[i].VisibleFor != nil) != gated {
+			t.Errorf("the %s field is for a policy: %v", bound.Inputs[i].Field.Column, !gated)
+		}
+	}
+	data, err := json.Marshal(bound.Schema.Components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "-adjust") || strings.Contains(string(data), "visibleTo") {
+		t.Errorf("the form's schema is %s", data)
+	}
+}
+
+func TestALayoutAndAFieldSpanColumnsByTheContainersSize(t *testing.T) {
+	span := schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeLG, schema.NewColumnSpan(2))
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title).ResponsiveColumnSpan(span),
+			form.NewSection("Publishing").ResponsiveColumnSpan(span).Schema(form.NewToggle(&s.Published)),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		if got := component(t, bound, i)["columnSpan"]; !reflect.DeepEqual(got, map[string]any{"default": 1.0, "lg": 2.0}) {
+			t.Errorf("component %d spans %v", i, got)
+		}
 	}
 }
