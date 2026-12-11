@@ -3,16 +3,6 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/file-upload",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/file-upload-handling",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/rich-editor",
             "phase": "P70"
         },
@@ -104,11 +94,6 @@
         {
             "language": "go",
             "declaration": "infolists/entry-presentation",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/image-column",
             "phase": "P70"
         },
         {
