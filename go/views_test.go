@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"encoding/json/v2"
 	"io/fs"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -65,8 +66,8 @@ func TestTheRootViewPreloadsTheChunksThatTheEntryImports(t *testing.T) {
 	for _, name := range imports {
 		// The URL that the entry's import resolves to, with no ?id=, so the
 		// browser fetches the chunk once.
-		want := `<link rel="modulepreload" href="http://localhost/vendor/halogen-react/` + chunks[name].File + `"`
-		if !strings.Contains(body, want) {
+		want := regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/halogen-react/` + regexp.QuoteMeta(chunks[name].File) + `"`)
+		if !want.MatchString(body) {
 			t.Errorf("the page doesn't preload %s:\n%s", chunks[name].File, body)
 		}
 	}

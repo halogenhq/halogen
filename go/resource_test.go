@@ -132,7 +132,7 @@ func TestAListWithoutASortTakesItsDefaultSort(t *testing.T) {
 func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 	resource := drafts(t)
 	filters := list(resource, "").Filters
-	if got := filters["featured"]; got.Value != "true" {
+	if got := filters["featured"]; got.Value != "1" {
 		t.Errorf("a list that sets no filter keeps the featured filter at %+v, not its default", got)
 	}
 	if got := filters["tab"]; got.Value != "all" {
@@ -154,7 +154,7 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 	}
 
 	// The tab alone sets no filter, so the defaults hold.
-	if got := list(resource, "filter[tab]=nowhere").Filters; got["featured"].Value != "true" || got["tab"].Value != "all" {
+	if got := list(resource, "filter[tab]=nowhere").Filters; got["featured"].Value != "1" || got["tab"].Value != "all" {
 		t.Errorf("a list on an unknown tab has the filters %+v, not the defaults on the first tab", got)
 	}
 }

@@ -28,7 +28,7 @@ type staff struct {
 	Email    string  `json:"email"`
 	Phone    *string `json:"phone"`
 	Website  *string `json:"website"`
-	Password string  `json:"-"`
+	Password string  `json:"password"`
 }
 
 // post is a story of the magazine, which the forms' and the tables'
