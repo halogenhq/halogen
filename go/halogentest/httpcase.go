@@ -19,6 +19,8 @@ import (
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 )
 
@@ -162,11 +164,11 @@ func ReadKnownMissing(t testing.TB, path string) KnownMissing {
 }
 
 // RunEach runs each case of names as a subtest of t, through the client and the [ActAs] that open
-// returns for it, such as a client of the application on its seed in a database of its own. A case
+// returns for it, a client of the application on its seed in a database of its own. A case
 // that missing lists is skipped with its phase while it fails, and fails its subtest once it
 // passes, so that the list shrinks as the backend catches up; every other case runs as
 // [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
-func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T) (*webtest.Client, ActAs)) {
+func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T) (*laraveltest.Client, ActAs)) {
 	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(missing)) {
 		if !slices.Contains(names, name) {
@@ -209,9 +211,10 @@ func (c *HTTPCase) Persona() string {
 // Run sends each step's request in turn, as the step's persona or the case's, through a browser of
 // that persona's own that client opens and actAs logs in, and fails t at the first step whose
 // response differs from the one the step expects, naming the case, the step and each difference. A
-// step sends the cookies of its persona's step before it, and every page's props, flash and errors
-// are checked against the contract on the way.
-func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
+// step goes to the host of the application's URL, APP_URL, which a page's absolute URLs name, with
+// the cookies of its persona's step before it, and every page's props, flash and errors are checked
+// against the contract on the way.
+func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 	t.Helper()
 	if err := c.Check(client, actAs); err != nil {
 		t.Fatal(err)
@@ -220,7 +223,8 @@ func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
 
 // Check sends the case's steps as [HTTPCase.Run] does, and returns the first step's difference
 // instead of failing a test, or nil when every step answers as the case expects.
-func (c *HTTPCase) Check(client *webtest.Client, actAs ActAs) error {
+func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
+	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
 	version := ""
 	for i, step := range c.c.Steps {
@@ -228,13 +232,13 @@ func (c *HTTPCase) Check(client *webtest.Client, actAs ActAs) error {
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
 		browser, ok := browsers[persona]
 		if !ok {
-			browser = client.NewBrowser()
+			browser = client.Client.NewBrowser()
 			if persona != "" {
 				browser = actAs(browser, persona)
 			}
 			browsers[persona] = browser
 		}
-		request, err := step.Request.build(version)
+		request, err := step.Request.build(root, version)
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
@@ -254,6 +258,26 @@ func (c *HTTPCase) Check(client *webtest.Client, actAs ActAs) error {
 	}
 
 	return nil
+}
+
+// origin returns the scheme and host of the application's URL, which a request sent to a path goes
+// to, as laravel-rust's test client sends it, or http://localhost for a URL that isn't HTTP's.
+func origin(appURL string) string {
+	parsed, err := url.Parse(appURL)
+	if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "http://localhost"
+	}
+
+	return parsed.Scheme + "://" + parsed.Host
+}
+
+// atRoot returns path, a path or a URL, as a URL under root.
+func atRoot(root, path string) string {
+	if strings.Contains(path, "://") {
+		return path
+	}
+
+	return root + path
 }
 
 func cmpOr(values ...string) string {
@@ -321,10 +345,10 @@ func text(value any) string {
 	return encode(value)
 }
 
-// build returns the step's request, and its Inertia headers with version, the asset version of the
-// case's last page.
-func (r *request) build(version string) (*http.Request, error) {
-	target := r.Path
+// build returns the step's request to the application at root, and its Inertia headers with
+// version, the asset version of the case's last page.
+func (r *request) build(root, version string) (*http.Request, error) {
+	target := atRoot(root, r.Path)
 	if len(r.Query) > 0 {
 		query := url.Values{}
 		for key, value := range r.Query {
@@ -372,6 +396,8 @@ func (r *request) build(version string) (*http.Request, error) {
 		contentType = "application/x-www-form-urlencoded"
 	}
 	request := httptest.NewRequest(r.Method, target, &body)
+	// A server reads the request's target as a path, as a browser sends it.
+	request.RequestURI = request.URL.RequestURI()
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
@@ -379,7 +405,7 @@ func (r *request) build(version string) (*http.Request, error) {
 		request.Header.Set("Accept", "application/json")
 	}
 	if r.From != "" {
-		request.Header.Set("Referer", r.From)
+		request.Header.Set("Referer", atRoot(root, r.From))
 	}
 	if r.Inertia || r.Partial != nil {
 		request.Header.Set("X-Inertia", "true")

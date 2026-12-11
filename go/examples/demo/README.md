@@ -51,7 +51,7 @@ go test ./...
 
 The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`.
 
-The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
+The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
 
 ## Coverage map
 
