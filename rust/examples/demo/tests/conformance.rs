@@ -88,6 +88,7 @@ cases! {
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",
     writes_conflict => "writes/conflict",
+    writes_rich_content_sanitized => "writes/rich-content-sanitized",
     visits_partial_reload => "visits/partial-reload",
     visits_stale_asset_version => "visits/stale-asset-version",
     uploads_cover => "uploads/cover",
