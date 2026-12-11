@@ -785,6 +785,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `sort_nulls(Nulls::First)` | Issues by Sends | Unscheduled issues lead in both directions. | [Columns](../../../docs/rust/tables/sort.md) |
 | `groups`, `Group::new(..).labels(..).collapsible()`, `group=stage` | Posts by stage, in the workflow's order | The editors' weekly plan: each stage's posts together under its row, which an editor collapses once its stage is dealt with. | [Columns](../../../docs/rust/tables/grouping.md) |
 | `default_group`, `Group::date(..).descending()` | Comments by the day they arrived, in the moderator's time zone, the newest day first | Moderators work the queue a day at a time. | [Columns](../../../docs/rust/tables/grouping.md) |
+| `summarize(Sum::new().label("Fees"))` on a column that `visible_for` withholds, its footer over the page and over all the matching posts, and each stage's row of summaries | The posts' fee column, for admins; `tests/posts/table.rs`, `conformance/http/lists/summaries.json` | Admins budget the freelance fees of the posts that a filter keeps and of each stage of the weekly plan, and no one who may not read the fees receives their total. | [Columns](../../../docs/rust/tables/summaries.md) |
 
 ### Search
 
@@ -1221,7 +1222,7 @@ The phase specs also assign these places to their features:
 | Phase | Place in the domain |
 |---|---|
 | P12 global search | Agenda items, nested under their meetup (P50 T50.4), found by title only within meetups the user may see, where the resource macro refuses a nested resource's `globally_searchable_attributes` until then (P12's D55 notes). |
-| P26 inline editing | `reorderable(Category::position)`, on a column that P26 adds, to order the website's menu; a fee summary on the posts table for admins. |
+| P26 inline editing | `reorderable(Category::position)`, on a column that P26 adds, to order the website's menu. |
 | P38 realtime and performance | Presence and the "someone else saved" banner on the post form; the posts list's first load under 150 KB of gzipped JavaScript (T38.6); the post form's untouched fields take a colleague's save while its edited ones keep the user's value, each editor's avatar on the field they are in, and the Comments badge and the pending comments widget live (T38.7). |
 | P41 developer kit | The scaffolder's fields for list and JSON columns, tested on `Venue::amenities`, `Meetup::audiences`, `Meetup::description` and `Venue::details` (T41.9). |
 | P42 SPA UX | A post's draft restored after a reload of its form, once Inertia can keep remembered state across a reload (T42.1); `Table::lazy_loaded()` on Subscribers, whose records arrive deferred, and the target page type's skeleton after about 300 ms (T42.6); the posts list's chunks preloaded on a cold load from the bundle's Vite manifest (T42.6, U45). |

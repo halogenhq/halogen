@@ -9835,6 +9835,55 @@
                 }
             ]
         },
+        "Summarizer": {
+            "title": "Summarizer",
+            "description": "A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its\n`kind`, for the page, for all the matching records and for each group.",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "description": "What the summary computes, which also names its value.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/SummaryKind"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "What the summary's value is headed by, rather than the kind's own word.",
+                    "type": "string"
+                },
+                "locale": {
+                    "description": "The BCP 47 locale that writes the summary's value, as in `\"vi-VN\"`, rather than the column's\nor the panel's.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind"
+            ],
+            "additionalProperties": false
+        },
+        "SummaryKind": {
+            "title": "SummaryKind",
+            "description": "What a [`Summarizer`] computes over the values of its column.",
+            "oneOf": [
+                {
+                    "const": "sum",
+                    "description": "The sum of the values."
+                },
+                {
+                    "const": "average",
+                    "description": "The average of the values that aren't empty."
+                },
+                {
+                    "const": "count",
+                    "description": "How many records have a value."
+                },
+                {
+                    "const": "range",
+                    "description": "The smallest and the largest value."
+                }
+            ]
+        },
         "Tab": {
             "title": "Tab",
             "description": "One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the\nform's.",
@@ -10755,6 +10804,13 @@
                         "suffix": {
                             "description": "Text after the value, such as a unit.",
                             "type": "string"
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "timeStyle": {
                             "description": "How long the time of a `format` is written, short without one, as in \"2:30 PM\".",

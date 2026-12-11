@@ -31,7 +31,7 @@ use crate::i18n::Label;
 use crate::relation_manager::{ModelQuery, Owner, scoped_query};
 use crate::schema;
 use crate::schema::names;
-use crate::schema::props::{RecordGroup, SortLevel};
+use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
 
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
@@ -530,11 +530,16 @@ pub type Abilities = Vec<&'static str>;
 pub struct Narrowing {
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
     limit: Option<u64>,
+    of_widget: bool,
 }
 
 impl Narrowing {
     pub(crate) fn new(query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>, limit: Option<u64>) -> Self {
-        Self { query, limit }
+        Self {
+            query,
+            limit,
+            of_widget: true,
+        }
     }
 
     /// `query`, a query of the resource's model, narrowed.
@@ -553,6 +558,11 @@ impl Narrowing {
     pub fn limit(&self) -> Option<u64> {
         self.limit
     }
+
+    /// Whether the list reads its columns' summaries: a table widget shows none.
+    pub fn should_summarize(&self) -> bool {
+        !self.of_widget
+    }
 }
 
 impl fmt::Debug for Narrowing {
@@ -561,6 +571,7 @@ impl fmt::Debug for Narrowing {
             .debug_struct("Narrowing")
             .field("query", &self.query.is_some())
             .field("limit", &self.limit)
+            .field("of_widget", &self.of_widget)
             .finish()
     }
 }
@@ -584,8 +595,11 @@ pub struct IndexRecords {
     /// The version of each record that a bulk action requiring versions may select, by route key,
     /// which the run of that action sends back.
     pub record_versions: BTreeMap<String, Value>,
-    /// The groups of the page's records, in order, when the query groups them.
+    /// The groups of the page's records, in order, when the query groups them, with their
+    /// summaries when the table's columns have any.
     pub groups: Option<Vec<RecordGroup>>,
+    /// The summaries of the table's columns, when they have any.
+    pub summaries: Option<TableSummaries>,
     /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
     /// give them.
     pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,

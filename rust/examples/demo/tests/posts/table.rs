@@ -250,6 +250,85 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
 }
 
 #[laravel::test]
+async fn admins_total_the_fees_of_the_posts_that_a_filter_keeps_and_writers_see_no_total(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let writer = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Author)
+        .create()
+        .await?;
+    create!(Post::factory() { user: &writer, title: "Paid draft", fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &writer, title: "Unpaid draft" })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &writer, title: "Paid and ready", stage: Stage::Ready, fee: 2_000_000 })
+        .recycle(&forge)
+        .await?;
+
+    // One page holds every draft, so the footer totals all of them alone.
+    app.halogen()
+        .tenant(&forge)
+        .filter(Post::stage, [Stage::Draft])
+        .index::<PostResource>()
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen()
+        .equals("summaries", json!({ "all": { "fee": { "sum": 1_500_000 } } }));
+    index(&app, &admin).await.equals("summaries.all.fee.sum", 3_500_000);
+    // The fee column isn't the writer's, and neither is its total.
+    index(&app, &writer).await.equals("summaries", json!(null));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_each_stages(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    for (title, stage, fee) in [
+        ("A pitch", Stage::Pitch, 100),
+        ("B pitch", Stage::Pitch, 200),
+        ("C draft", Stage::Draft, 400),
+        ("D draft", Stage::Draft, 800),
+        ("E ready", Stage::Ready, 1_600),
+        ("F ready", Stage::Ready, 3_200),
+    ] {
+        create!(Post::factory() { user: &admin, title: title, stage: stage, fee: fee })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .query([("group", "stage"), ("sort", "title"), ("per_page", "5")])
+        .index::<PostResource>()
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen();
+    page.equals(
+        "summaries",
+        json!({ "page": { "fee": { "sum": 3_100 } }, "all": { "fee": { "sum": 6_300 } } }),
+    );
+    // The ready stage goes on to the next page, and its total counts both of its posts.
+    page.equals(
+        "groups",
+        json!([
+            { "key": "pitch", "title": "Pitch", "start": 0, "count": 2, "summaries": { "fee": { "sum": 300 } } },
+            { "key": "draft", "title": "Draft", "start": 2, "count": 2, "summaries": { "fee": { "sum": 1_200 } } },
+            { "key": "ready", "title": "Ready", "start": 4, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
+        ]),
+    );
+    Ok(())
+}
+
+#[laravel::test]
 #[cfg_attr(
     feature = "mysql",
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"

@@ -258,6 +258,7 @@ function ListPage({ scene }: { scene: ListScene }) {
             toolbarStates={toolbarStates}
             query={query}
             groups={props?.groups}
+            summaries={props?.summaries}
             tabCounts={props?.tabCounts}
             searchCapped={props?.searchCapped}
         />
@@ -370,6 +371,7 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
                 bulkActions: list.bulkActions,
                 query: list.query,
                 groups: props?.groups,
+                summaries: props?.summaries,
                 tabCounts: props?.tabCounts,
                 savedViews: props?.savedViews ?? null,
                 canCreate: true,

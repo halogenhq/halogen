@@ -147,6 +147,7 @@ async fn list<U: PanelUser>(
                 false => row_prop(|page| json(&page.record_versions)),
             },
             groups => row_prop(|page| json(&page.groups)),
+            summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
@@ -229,6 +230,7 @@ async fn guest_list<U: PanelUser>(
         bulkActions => inertia::null(),
         recordVersions => inertia::null(),
         groups => records_prop(page, |page| json(&page.groups)),
+        summaries => records_prop(page, |page| json(&page.summaries)),
         query => inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query));
             async move || page.await.map(|page| with_current_page(query, &page))

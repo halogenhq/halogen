@@ -2307,6 +2307,14 @@
                             "$ref": "./schema.schema.json#/$defs/Resource"
                         }
                     ]
+                },
+                "summaries": {
+                    "description": "The summaries of the columns that summarize their values, when any does.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/TableSummaries"
+                        }
+                    ]
                 }
             },
             "required": [
@@ -2798,6 +2806,17 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "summaries": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/TableSummaries"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The summaries of the columns that summarize their values: none for a table without any."
                         },
                         "tabCounts": {
                             "additionalProperties": {

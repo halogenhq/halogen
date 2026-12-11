@@ -3241,6 +3241,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
+     * The summaries of the columns that summarize their values: none for a table without any.
+     */
+    summaries?: TableSummaries | null;
+    /**
      * How many records each tab with a badge keeps, by name, which load after the page: none
      * when no tab counts.
      */
@@ -4475,6 +4479,10 @@ export interface RelationManagerTable {
      * The manager's schema, as the user may see it.
      */
     resource: Resource;
+    /**
+     * The summaries of the columns that summarize their values, when any does.
+     */
+    summaries?: TableSummaries;
 }
 /**
  * The client that asks for a user's consent, from its metadata document or its registration.
@@ -4988,6 +4996,37 @@ export interface BulkActionNames {
     [k: string]: string[];
 }
 /**
+ * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
+ * average or a count as a number, or as text for a `Decimal` or a whole number past what a
+ * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "ColumnSummaries".
+ */
+export interface ColumnSummaries {
+    [k: string]: {
+        /**
+         * The average of the values that aren't empty.
+         */
+        average?: number | string | null;
+        /**
+         * How many records have a value.
+         */
+        count?: number;
+        /**
+         * The smallest and the largest value, as the records carry them.
+         */
+        range?: {
+            max: number | string | null;
+            min: number | string | null;
+        };
+        /**
+         * The sum of the values.
+         */
+        sum?: number | string | null;
+    };
+}
+/**
  * The URLs of the files that a record's file fields hold, by field and then by path, which the
  * edit and View pages preview them with. A private file's URL is signed, and expires.
  *
@@ -5069,6 +5108,24 @@ export interface RecordVersions {
  */
 export interface ResourceRecord {
     [k: string]: unknown;
+}
+/**
+ * The summaries of a list's columns: over the records of the page, when they aren't all the
+ * matching records, and over all the records that the query matches.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "TableSummaries".
+ */
+export interface TableSummaries {
+    /**
+     * The summaries of all the records that the list's search, filters and tab match.
+     */
+    all: ColumnSummaries;
+    /**
+     * The summaries of the page's records, which a list with one page, or one that scrolls on
+     * without pages, has none of.
+     */
+    page?: ColumnSummaries;
 }
 /**
  * An entry of a list of actions: an action, or a group of them.
@@ -5469,6 +5526,10 @@ export type TextColumn = ColumnBase & {
      * Text after the value, such as a unit.
      */
     suffix?: string;
+    /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
     /**
      * How long the time of a `format` is written, short without one, as in "2:30 PM".
      */
@@ -9009,6 +9070,13 @@ export type SplitKey = 'Tab' | ' ' | ',' | ';';
  */
 export type Status = 'success' | 'warning' | 'danger' | 'info';
 /**
+ * What a [`Summarizer`] computes over the values of its column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SummaryKind".
+ */
+export type SummaryKind = 'sum' | 'average' | 'count' | 'range';
+/**
  * A text input's `type`, when it isn't `text`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -10428,6 +10496,28 @@ export interface ColumnBase {
      * Whether the header wraps onto more lines rather than widen the column.
      */
     wrapHeader?: boolean;
+}
+/**
+ * A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
+ * `kind`, for the page, for all the matching records and for each group.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Summarizer".
+ */
+export interface Summarizer {
+    /**
+     * What the summary computes, which also names its value.
+     */
+    kind: SummaryKind;
+    /**
+     * What the summary's value is headed by, rather than the kind's own word.
+     */
+    label?: string;
+    /**
+     * The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's
+     * or the panel's.
+     */
+    locale?: string;
 }
 /**
  * What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries

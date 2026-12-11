@@ -16,7 +16,7 @@ use crate::schema::{
     self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
     ValueLabel,
 };
-use crate::table::{Collation, Column, TableColumn, column};
+use crate::table::{Collation, Column, IntoSummarizers, Summary, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -55,6 +55,7 @@ pub struct TextColumn<M, V, S = Stored> {
     state: Option<State<M>>,
     cells: CellStates<M>,
     rendering: Option<Rendering>,
+    summaries: Vec<Summary>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
 }
@@ -100,6 +101,30 @@ impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()), None)
+    }
+
+    /// Summarizes the column's values in the table's footer, over the page's records and over all
+    /// the records that the list's search, filters and tab match, and in each group's row: one
+    /// summary, or a tuple of up to four of different kinds, as `(Sum::new(), Average::new())`.
+    /// Call it again to add more.
+    ///
+    /// # Panics
+    ///
+    /// When the column summarizes its values twice the same way, as with two `Sum`s, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
+        for summary in summaries.into_summaries() {
+            if self.summaries.iter().any(|known| known.kind() == summary.kind()) {
+                panic!(
+                    "the `{}` column summarizes its values with two {} summaries",
+                    self.column.name(),
+                    summary.kind().as_str()
+                );
+            }
+            self.summaries.push(summary);
+        }
+        self
     }
 
     /// Lets users sort the table by this column.
@@ -347,6 +372,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             state,
             cells: CellStates::default(),
             rendering: None,
+            summaries: Vec::new(),
             model: PhantomData,
             value: PhantomData,
         }
@@ -836,6 +862,7 @@ impl<M, V, S> TextColumn<M, V, S> {
         }
         schema::TextColumn {
             column: column.base(),
+            summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
             ..self.builtin.clone()
         }
     }
@@ -862,6 +889,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
 
     fn cell_state(&self, record: &M) -> Option<CellState> {
         self.cells.of(record)
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        &self.summaries
     }
 
     fn render_value(&self, value: &mut Value) {
@@ -894,6 +925,39 @@ mod tests {
         let title = schema(TextColumn::new(Post::TITLE).limit(40).copyable());
         assert_eq!(title["component"], json!("TextColumn"));
         assert_eq!((&title["limit"], &title["copyable"]), (&json!(40), &json!(true)));
+    }
+
+    #[test]
+    fn summaries_are_listed_in_the_order_the_column_adds_them() {
+        use crate::table::{Average, Count, Range, Sum};
+
+        let price = schema(
+            TextColumn::new(Post::PRICE)
+                .money("EUR")
+                .summarize((Sum::new().label("Revenue"), Average::new()))
+                .summarize(Count::new()),
+        );
+        assert_eq!(
+            price["summarizers"],
+            json!([{ "kind": "sum", "label": "Revenue" }, { "kind": "average" }, { "kind": "count" }])
+        );
+        let created = schema(
+            TextColumn::new(Post::CREATED_AT)
+                .date()
+                .summarize(Range::new().locale("vi-VN")),
+        );
+        assert_eq!(created["summarizers"], json!([{ "kind": "range", "locale": "vi-VN" }]));
+        assert_eq!(schema(TextColumn::new(Post::TITLE)).get("summarizers"), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `views` column summarizes its values with two sum summaries")]
+    fn a_column_refuses_two_summaries_of_one_kind() {
+        use crate::table::Sum;
+
+        let _ = TextColumn::new(Post::VIEWS)
+            .summarize(Sum::new())
+            .summarize(Sum::new().label("Total"));
     }
 
     #[test]

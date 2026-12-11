@@ -1,0 +1,32 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A column's summary covers every record that the list's filters keep, and only those who see the column receive it: The Forge's eight drafts, each by its freelance contributor, cost 15,500,000 in fees, which an author, who sees no fees, isn't sent.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[stage]": "draft" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 8, "$etc": true },
+                    "summaries": { "all": { "fee": { "sum": 15500000 } } },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "author",
+                "query": { "filter[stage]": "draft" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "summaries": null, "$etc": true }
+            }
+        }
+    ]
+}

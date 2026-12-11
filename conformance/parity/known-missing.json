@@ -208,6 +208,11 @@
         },
         {
             "language": "go",
+            "declaration": "tables/summaries",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "tables/table-options",
             "phase": "P70"
         },

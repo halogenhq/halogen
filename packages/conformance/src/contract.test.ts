@@ -55,6 +55,7 @@ const sceneProps: Record<string, string> = {
     formActions: 'ResourcesEditProps',
     query: 'ResourcesIndexProps',
     groups: 'ResourcesIndexProps',
+    summaries: 'ResourcesIndexProps',
     tabCounts: 'ResourcesIndexProps',
     searchCapped: 'ResourcesIndexProps',
     savedViews: 'ResourcesIndexProps',

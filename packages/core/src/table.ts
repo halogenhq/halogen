@@ -5,5 +5,6 @@ export * from './table-group';
 export * from './table-pagination';
 export * from './table-query';
 export * from './table-search';
+export * from './table-summary';
 export * from './table-selection';
 export * from './table-sort';

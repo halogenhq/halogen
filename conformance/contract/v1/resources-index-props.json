@@ -231,6 +231,36 @@
             }
         },
         {
+            "field": "summaries",
+            "state": "absent"
+        },
+        {
+            "field": "summaries",
+            "state": "null"
+        },
+        {
+            "field": "summaries",
+            "state": "value",
+            "value": {
+                "page": {
+                    "fee": {
+                        "sum": "3100.00"
+                    }
+                },
+                "all": {
+                    "fee": {
+                        "sum": "6300.50",
+                        "average": "1050.08",
+                        "count": 6,
+                        "range": {
+                            "min": "100.00",
+                            "max": "3200.25"
+                        }
+                    }
+                }
+            }
+        },
+        {
             "field": "tabCounts",
             "state": "absent"
         },

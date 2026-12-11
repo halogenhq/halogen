@@ -511,6 +511,7 @@ impl<R: StoreResource> StoreParts<R> {
             bulk_actions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
             groups: None,
+            summaries: None,
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,
             search_capped: false,

@@ -2,11 +2,13 @@ import type {
     Alignment,
     Column,
     ColumnGroup,
+    ColumnSummaries,
     ContainerSize,
     RecordGroup,
     Resource,
     ResourceRecord,
     TableLayout,
+    TableSummaries,
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
@@ -46,6 +48,17 @@ const HeaderTooltip = lazy(() =>
 const DataTableGroupRow = lazy(() =>
     import('@/components/data-table-group-row').then((module) => ({
         default: module.DataTableGroupRow,
+    })),
+);
+// The rows of summaries load with the first list whose columns summarize their values.
+const DataTableSummary = lazy(() =>
+    import('@/components/data-table-summary').then((module) => ({
+        default: module.DataTableSummary,
+    })),
+);
+const DataTableSummaryRow = lazy(() =>
+    import('@/components/data-table-summary').then((module) => ({
+        default: module.DataTableSummaryRow,
     })),
 );
 
@@ -126,6 +139,8 @@ type Props = {
     isCollapsed: (group: RecordGroup | null) => boolean;
     /** What the table shows without records. */
     empty: ReactNode;
+    /** The summaries of the columns that summarize their values, which the table's footer shows. */
+    summaries?: TableSummaries | null;
 };
 
 /**
@@ -149,6 +164,7 @@ export function DataTableGrid({
     groupProps,
     isCollapsed,
     empty,
+    summaries,
 }: Props) {
     const t = useTranslator();
     const heading = resource.table.heading;
@@ -195,6 +211,27 @@ export function DataTableGrid({
               : column.id === EXPAND
                 ? 'w-10 pe-0'
                 : cn(columnClassName(schemaColumns.get(column.id)), verticalAlignment(schemaColumns.get(column.id)));
+
+    // A row of summaries keeps each column's alignment and pinned place, on the footer's surface.
+    const summaryCells = table.getVisibleLeafColumns().map((column) => ({
+        id: column.id,
+        props: {
+            ...pinnedProps(column),
+            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-muted')),
+            style: cellStyle(column),
+        },
+    }));
+    const groupSummaries = (group: RecordGroup | null) =>
+        group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+            <Suspense>
+                <DataTableSummaryRow
+                    cells={summaryCells}
+                    schemaColumns={schemaColumns}
+                    heading={groupProps(group).title}
+                    values={group.summaries as ColumnSummaries}
+                />
+            </Suspense>
+        ) : null;
 
     // The heading over each group of columns, which spans its columns that show side by side, and a cell over each
     // column outside a group, which keeps its place among the pinned ones.
@@ -427,6 +464,7 @@ export function DataTableGrid({
                                                 </Fragment>
                                             );
                                         })}
+                                    {groupSummaries(run.group)}
                                 </Fragment>
                             ))
                         ) : loading ? (
@@ -446,6 +484,16 @@ export function DataTableGrid({
                         )}
                     </RowsContext>
                 </RecordRows>
+                {summaries && table.getRowModel().rows.length > 0 && (
+                    <Suspense>
+                        <DataTableSummary
+                            cells={summaryCells}
+                            schemaColumns={schemaColumns}
+                            summaries={summaries}
+                            label={resource.pluralModelLabel}
+                        />
+                    </Suspense>
+                )}
             </Table>
         </div>
     );

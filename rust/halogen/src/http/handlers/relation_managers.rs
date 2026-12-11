@@ -26,7 +26,7 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
 use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
-use crate::schema::props::RecordGroup;
+use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
@@ -263,6 +263,9 @@ pub(super) struct ManagerPage {
     /// The groups of the page's records, in order, when the query groups them.
     #[serde(skip_serializing_if = "Option::is_none")]
     groups: Option<Vec<RecordGroup>>,
+    /// The summaries of the table's columns, when they have any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summaries: Option<TableSummaries>,
     query: TableQuery,
 }
 
@@ -302,6 +305,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         bulk_actions,
         record_versions,
         groups,
+        summaries,
         ..
     } = manager
         .reads()
@@ -343,6 +347,7 @@ pub(super) async fn manager_page<U: PanelUser>(
             false => record_versions,
         },
         groups,
+        summaries,
         query,
     })
 }

@@ -44,6 +44,7 @@ export default function Index({
     bulkActions,
     recordVersions,
     groups,
+    summaries,
     query,
     filterIndicators,
     tabCounts,
@@ -84,6 +85,7 @@ export default function Index({
                     headerActions={headerActions}
                     query={query}
                     groups={groups}
+                    summaries={summaries}
                     filterIndicators={filterIndicators}
                     tabCounts={tabCounts}
                     searchCapped={searchCapped}
