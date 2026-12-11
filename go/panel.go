@@ -29,6 +29,7 @@ type Panel[U auth.Authenticatable] struct {
 	path                 string
 	brandName            string
 	loginField           string
+	userName             func(user *U) string
 	access               auth.Ability[U]
 	renderer             Renderer
 	resources            []AnyResource
@@ -74,6 +75,19 @@ func (p *Panel[U]) BrandName(name string) *Panel[U] {
 // set.
 func (p *Panel[U]) LoginField(field string) *Panel[U] {
 	p.loginField = field
+
+	return p
+}
+
+// UserNameFunc sets the name that the panel shows of the signed-in user,
+// which name gives, such as their name with their role:
+//
+//	panel.UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" })
+//
+// Without it, the panel shows the user's name attribute, or else their
+// login.
+func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
+	p.userName = name
 
 	return p
 }

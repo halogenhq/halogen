@@ -58,8 +58,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 }
 
 // panel returns the panel's configuration as the user sees it, with the
-// resources that a member may list in its navigation, under the tenant that
-// the request's URL names in a panel with tenants. The tenant's own route
+// resources that a member may list in its navigation. In a panel with
+// tenants, a member's path and navigation are under the tenant that the
+// request's URL names, as /admin/forge. The tenant's own route
 // identifies it after the shared props, so a URL under a tenant that the
 // member doesn't belong to answers 404 before its page shows them.
 func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
@@ -77,7 +78,9 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	}
 	base := p.path
 	if segment := r.PathValue("tenant"); p.tenancy != nil && segment != "" {
+		// The renderer builds the URLs of the tenant's pages on the path.
 		base += "/" + segment
+		panel.Path = base
 	} else if p.tenancy != nil {
 		// Outside a tenant, a member has no resources to open yet.
 		return panel, nil
@@ -97,8 +100,9 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	return panel, nil
 }
 
-// panelUser returns what the panel shows of user: their ID, their name
-// attribute, or else their login, and their email and avatar_url attributes
+// panelUser returns what the panel shows of user: their ID, the name that
+// the panel's UserNameFunc gives, or else their name attribute, or else
+// their login, and their email and avatar_url attributes
 // when they have them. It carries no more of the user, since page props live
 // on in the browser's history.
 func (p *Panel[U]) panelUser(user *U) (schema.PanelUser, error) {
@@ -123,7 +127,9 @@ func (p *Panel[U]) panelUser(user *U) (schema.PanelUser, error) {
 		id = schema.IntKey(n)
 	}
 	name := identifier
-	if named := text("name"); named != nil {
+	if p.userName != nil {
+		name = p.userName(user)
+	} else if named := text("name"); named != nil {
 		name = *named
 	} else if login := text(p.loginField); login != nil {
 		name = *login

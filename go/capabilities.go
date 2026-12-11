@@ -84,7 +84,7 @@ type ResourceReads interface {
 // sends them, each with its route key and its table's columns, and as the
 // resource reads them.
 type Listing struct {
-	Records schema.Paginator
+	Records schema.Records
 	Rows    []any
 }
 

@@ -60,6 +60,7 @@ type Select struct {
 // field-options endpoint and of the chosen options' labels.
 type selectSource struct {
 	relationship *schema.Relationship
+	related      reflect.Type
 	rules        []validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
 	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
@@ -191,6 +192,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 
 		return selectSource{
 			relationship: &schema.Relationship{TitleAttribute: titleColumn},
+			related:      reflect.TypeFor[R](),
 			rules:        []validation.Rule{model.Exists[R]()},
 			options:      records.Options,
 			labels:       records.Labels,
@@ -256,7 +258,10 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		}
 		optionsFrom = &schema.OptionsFrom{Fields: parents}
 		source.options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
-			return s.optionsFunc(ctx, query.Parents)
+			// A parent that the request leaves out has no value yet.
+			values := make([]string, len(parents))
+			copy(values, query.Parents)
+			return s.optionsFunc(ctx, values)
 		}
 	}
 	sources := 0
@@ -349,6 +354,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		}
 	}
 	input := resolved.input
+	input.Related = source.related
 	input.Options = source.options
 	input.OptionLabels = source.labels
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})

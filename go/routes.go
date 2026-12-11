@@ -12,8 +12,10 @@ import (
 // halogen.<panel>.<name>: the login page for guests, login, and for the
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
-// (index, create, store, show, edit and update) and actions for the
-// endpoint that runs a record's action. In a
+// (index, create, store, show, edit and update), actions for the
+// endpoint that runs a record's action, and fields.options and
+// filters.options for the endpoints of the options that a form's select or
+// a table's filter loads. In a
 // panel with tenants, the dashboard and the resources' routes move under
 // {tenant}, and the panel's own path, home, leads to the user's default
 // tenant. Every route runs the panel's own stack.
@@ -47,6 +49,8 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/", pages.index).Name("index")
 			route.Get("/create", pages.create).Name("create")
 			route.Post("/", pages.store).Name("store")
+			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
+			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")
 			route.Patch("/{record}", pages.update).Name("update")

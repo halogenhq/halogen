@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
@@ -418,11 +417,11 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		base.Default = value
 	}
 
-	var rules []validation.Rule
+	rules := slices.Concat(own, f.rules)
+	requiredOn := f.requiredOn
 	if f.required {
-		rules = append(rules, rule.Required)
+		requiredOn = operations
 	}
-	rules = append(append(rules, own...), f.rules...)
 	unwritten := slices.Concat(f.hiddenOn, f.disabledOn)
 	if f.disabled || f.readOnly {
 		unwritten = operations
@@ -431,9 +430,10 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Field:      column,
 		Label:      label,
 		Rules:      rules,
-		RequiredOn: f.requiredOn,
+		RequiredOn: requiredOn,
 		Unwritten:  unwritten,
 		Conditions: conditions,
+		Default:    base.Default,
 		Unique:     f.unique,
 	}
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -79,6 +80,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	sortable     []string
 	searchable   []string
 	pageSizes    []int
+	filters      []bind.Filter
+	tabs         []bind.Tab
+	cursor       bool
 	indexColumns []string
 	ownerField   *bind.Field
 	versionField *bind.Field
@@ -319,6 +323,18 @@ func (r *Resource[M, U]) boot() []error {
 	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
+	r.filters, r.tabs, r.cursor = table.Filters, table.Tabs, table.Cursor
+	// The default sort's columns are the table's to sort by, as its sortable
+	// columns are.
+	defaultSort := table.Schema.DefaultSortThen
+	if table.Schema.DefaultSort != nil {
+		defaultSort = append([]schema.DefaultSort{*table.Schema.DefaultSort}, defaultSort...)
+	}
+	for _, level := range defaultSort {
+		if !slices.Contains(r.sortable, level.Column) {
+			r.sortable = append(r.sortable, level.Column)
+		}
+	}
 	r.declared = schema.Resource{
 		Slug:               r.labels.Slug,
 		ModelLabel:         r.labels.ModelLabel,
@@ -426,10 +442,13 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 }
 
 // Query returns the list's query that req's query string asks for: search,
-// which the table's searchable columns take, sort, a comma-separated list of
-// its sortable columns, each -column from the highest value down, page, and
-// per_page, one of its page sizes. What the table doesn't allow, it leaves
-// out.
+// which the table's searchable columns take; sort, a comma-separated list of
+// its sortable columns, each -column from the highest value down, or else
+// the table's default sort; filter[name], its filters' values, or else their
+// defaults while the query string sets none of them, and filter[tab], one of
+// its tabs, or else its default tab or its first; page, or cursor for a
+// table that pages by cursor; and per_page, one of its page sizes. What the
+// table doesn't allow, it leaves out.
 func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 	values := req.URL.Query()
 	query := schema.TableQuery{
@@ -446,8 +465,44 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 			query.Sort = append(query.Sort, schema.SortLevel{Name: column, Descending: descending})
 		}
 	}
-	page, _ := strconv.ParseInt(values.Get("page"), 10, 64)
-	query.Page = new(max(page, 1))
+	if len(query.Sort) == 0 {
+		table := r.declared.Table
+		if table.DefaultSort != nil {
+			query.Sort = append(query.Sort, schema.SortLevel{Name: table.DefaultSort.Column, Descending: table.DefaultSort.Descending})
+		}
+		for _, level := range table.DefaultSortThen {
+			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
+		}
+	}
+	setsFilters := false
+	for _, filter := range r.filters {
+		if value, ok := filterValue(values, filter.Name); ok {
+			query.Filters[filter.Name] = value
+		}
+	}
+	for key := range values {
+		if strings.HasPrefix(key, "filter[") && !strings.HasPrefix(key, "filter["+tabFilter+"]") {
+			setsFilters = true
+		}
+	}
+	if !setsFilters {
+		for _, filter := range r.filters {
+			if filter.Default != nil {
+				query.Filters[filter.Name] = *filter.Default
+			}
+		}
+	}
+	if tab, ok := r.openTab(values.Get("filter[" + tabFilter + "]")); ok {
+		query.Filters[tabFilter] = schema.FilterValue{Value: tab.Name}
+	}
+	if r.cursor {
+		if cursor := values.Get("cursor"); cursor != "" {
+			query.Cursor = &cursor
+		}
+	} else {
+		page, _ := strconv.ParseInt(values.Get("page"), 10, 64)
+		query.Page = new(max(page, 1))
+	}
 	perPage, _ := strconv.Atoi(values.Get("per_page"))
 	if !slices.Contains(r.pageSizes, perPage) {
 		perPage = r.pageSizes[0]
@@ -457,54 +512,121 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 	return query
 }
 
+// tabFilter is the key of the open tab among a list's filters, as
+// filter[tab] names it.
+const tabFilter = "tab"
+
+// openTab returns the tab named name, or else the table's default tab or
+// its first, and false for a table without tabs.
+func (r *Resource[M, U]) openTab(name string) (bind.Tab, bool) {
+	if len(r.tabs) == 0 {
+		return bind.Tab{}, false
+	}
+	if named := slices.IndexFunc(r.tabs, func(tab bind.Tab) bool { return tab.Name == name }); named >= 0 {
+		return r.tabs[named], true
+	}
+	if r.declared.Table.DefaultTab != nil {
+		if named := slices.IndexFunc(r.tabs, func(tab bind.Tab) bool { return tab.Name == *r.declared.Table.DefaultTab }); named >= 0 {
+			return r.tabs[named], true
+		}
+	}
+
+	return r.tabs[0], true
+}
+
+// filterValue returns the value of the filter name in a query string:
+// filter[name]=value for one, and filter[name][]=value for a list.
+func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
+	key := "filter[" + name + "]"
+	if list, ok := values[key+"[]"]; ok {
+		return schema.FilterValue{Values: list}, true
+	}
+	if values.Has(key) {
+		return schema.FilterValue{Value: strings.TrimSpace(values.Get(key))}, true
+	}
+
+	return schema.FilterValue{}, false
+}
+
 // Index returns the page of records that query asks for, within the
-// resource's scope: those whose searchable columns contain the search, in
-// the sort's order and then the ID's, so that a page holds the same records
-// each time, each with its route key and the table's columns alone.
+// resource's scope: those whose searchable columns contain each word of the
+// search, that its filters and its open tab keep, in the sort's order and
+// then the ID's, so that a page holds the same records each time, each with
+// its route key and the table's columns alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
 	builder := r.scoped(req)
-	if query.Search != nil && len(r.searchable) > 0 {
-		pattern := "%" + *query.Search + "%"
-		builder = builder.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
-			for _, column := range r.searchable {
-				group = group.OrWhereLike(column, pattern, false)
-			}
-			return group
-		})
+	if query.Search != nil {
+		builder = bind.Search(req, builder, r.searchable, *query.Search)
+	}
+	for _, filter := range r.filters {
+		if value, ok := query.Filters[filter.Name]; ok {
+			builder = bind.Constrain(builder, filter.Constrain(value))
+		}
+	}
+	if value, ok := query.Filters[tabFilter]; ok {
+		if tab, ok := r.openTab(value.Value); ok {
+			builder = bind.Constrain(builder, tab.Constraints)
+		}
 	}
 	for _, level := range query.Sort {
-		if level.Descending {
+		switch {
+		case !r.cursor:
+			builder = bind.OrderBy(req, builder, level.Name, level.Descending)
+		case level.Descending:
+			// A cursor pages by the columns' own values, which a nulls-last
+			// key isn't.
 			builder = builder.OrderByDesc(level.Name)
-		} else {
+		default:
 			builder = builder.OrderBy(level.Name)
 		}
 	}
 	builder = builder.OrderBy(r.keyColumn)
 
 	page := req.Page(int(*query.PerPage))
+	if r.cursor {
+		paginator, err := builder.CursorPaginate(req, page)
+		if err != nil {
+			return Listing{}, err
+		}
+		records := &schema.CursorPaginator{}
+		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+
+		return Listing{Records: schema.Records{Cursor: records}, Rows: rows}, err
+	}
 	paginator, err := builder.Paginate(req, page)
 	if err != nil {
 		return Listing{}, err
 	}
-	encoded, err := json.Marshal(paginator.WithQueryString())
+	records := &schema.Paginator{}
+	rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+
+	return Listing{Records: schema.Records{Paginator: records}, Rows: rows}, err
+}
+
+// listed writes paginator, a page of items, into records, as the list's
+// records prop sends it, with each of its data, the page's records, as the
+// browser receives it, its route key and the table's columns alone, and
+// returns the items as the list's rows.
+func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+	encoded, err := json.Marshal(paginator)
 	if err != nil {
-		return Listing{}, err
+		return nil, err
 	}
-	var listing Listing
-	if err := json.Unmarshal(encoded, &listing.Records); err != nil {
-		return Listing{}, err
+	if err := json.Unmarshal(encoded, records); err != nil {
+		return nil, err
 	}
-	for i, record := range listing.Records.Data {
+	for i, record := range *data {
 		if err := toWire(record); err != nil {
-			return Listing{}, err
+			return nil, err
 		}
-		listing.Records.Data[i] = project(record, r.indexColumns)
+		(*data)[i] = project(record, r.indexColumns)
 	}
-	for i := range paginator.Items() {
-		listing.Rows = append(listing.Rows, &paginator.Items()[i])
+	rows := make([]any, len(items))
+	for i := range items {
+		rows[i] = &items[i]
 	}
 
-	return listing, nil
+	return rows, nil
 }
 
 // project returns the attributes of record that columns name, those that it

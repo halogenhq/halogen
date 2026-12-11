@@ -1,10 +1,14 @@
 // Package console holds Halogen's console commands: halogen:install, which
 // scaffolds an application's admin panel, make:halogen-resource, which
 // writes a resource over a model, and make:halogen-user, which creates a
-// user who logs in to the panels. A panel registers them with app.Commands
-// in its Register, as Laravel for Go's packages guide registers a package's
-// commands, so that the application gains them as soon as it installs the
-// panel.
+// user who logs in to the panels. The application lists them in
+// laravel.Options.Commands, once for its user type:
+//
+//	Commands: console.Commands[models.User](),
+//
+// rather than each panel registering them, since Laravel for Go refuses two
+// packages' commands of one name, and an application may have several
+// panels.
 package console
 
 import (
@@ -33,7 +37,7 @@ var stubs embed.FS
 const panelDir = "admin"
 
 // Commands returns Halogen's commands for an application whose users are
-// U, which a panel of U registers.
+// U, which the application lists in laravel.Options.Commands.
 func Commands[U auth.Authenticatable]() []laravel.Command {
 	return []laravel.Command{&Install{}, &MakeResource{}, &MakeUser[U]{}}
 }

@@ -21,7 +21,9 @@ import (
 )
 
 // The panel's login page, at {path}/login, logs a user in with their login,
-// such as their email address, and their password. Each failure counts
+// such as their email address, and their password, when the panel's access
+// ability lets them in: a user whom it refuses fails as a wrong password
+// does. Each failure counts
 // against two limits, the login's at five a minute from one address, and
 // the address's at five a minute whatever the login, and an attempt over
 // either is refused on the login field with the seconds to wait, whatever
@@ -136,6 +138,17 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	user, err := auth.Validate[U](r, *login, *password)
 	if err != nil {
 		return web.Fail(err)
+	}
+	// A user whom the panel's access ability refuses fails as a wrong
+	// password does, so the login page tells no one who has an account.
+	if user != nil {
+		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !allowed {
+			user = nil
+		}
 	}
 	if user == nil {
 		for _, key := range keys {

@@ -64,7 +64,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.ResourcesIndexProps{
-		Records:       schema.Records{Paginator: &listing.Records},
+		Records:       listing.Records,
 		Query:         query,
 		Can:           can,
 		CanCreate:     canCreate,
@@ -100,7 +100,11 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 			return blank, err
 		}
 		attributes, err := pg.resource.Attributes(record)
+		if err != nil {
+			return blank, err
+		}
 		blank.Record = &attributes
+		blank.OptionLabels, err = pg.optionLabels(r, record)
 
 		return blank, err
 	}
@@ -170,9 +174,14 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	optionLabels, err := pg.optionLabels(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageView, schema.ResourcesViewProps{
 		Record:           attributes,
+		OptionLabels:     schema.NewNullable(optionLabels),
 		CanView:          true,
 		ActionStates:     map[string]schema.RecordActionState{},
 		EntryURLs:        map[string]string{},
@@ -207,6 +216,10 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	optionLabels, err := pg.optionLabels(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageEdit, schema.ResourcesEditProps{
 		Record:           attributes,
@@ -218,9 +231,21 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		FooterWidgets:    []schema.Widget{},
 		EntryURLs:        map[string]string{},
 		FileURLs:         schema.FileURLs{},
-		OptionLabels:     schema.OptionLabels{},
+		OptionLabels:     optionLabels,
 		RelationManagers: []schema.RelationManagerTab{},
 	}, inertia.Props{"resource": pg.schemaProp()})
+}
+
+// optionLabels returns the labels of the records that record's
+// relationship selects hold, which its form preloads, for a resource whose
+// selects load their options.
+func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.OptionLabels, error) {
+	options, ok := pg.resource.(ResourceOptions)
+	if !ok {
+		return schema.OptionLabels{}, nil
+	}
+
+	return options.OptionLabels(r, record)
 }
 
 // update writes the form to its record, with a toast that says so, and goes

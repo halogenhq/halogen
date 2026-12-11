@@ -61,7 +61,11 @@ func NewRecords[R any](titleColumn string) (Records, error) {
 
 	return Records{
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			b := Search(ctx, model.Query[R](), []string{titleColumn}, query.Search)
+			b := model.Query[R]()
+			if base, ok := query.Base.(*model.Builder[R]); ok {
+				b = base
+			}
+			b = Search(ctx, b, []string{titleColumn}, query.Search)
 			found, err := OrderBy(ctx, b, titleColumn, false).Limit(optionsLimit).Get(ctx)
 			if err != nil {
 				return nil, err

@@ -2,6 +2,7 @@ package bind
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"go.laravel.com/db"
@@ -20,6 +21,9 @@ type Filter struct {
 	// Constrain returns what value keeps the records to, or nothing when it
 	// keeps them all, as a blank choice does.
 	Constrain func(value schema.FilterValue) []Constraint
+	// Related is the model whose records a relationship's filter chooses, or
+	// nil.
+	Related reflect.Type
 	// Options, when set, finds the options of a relationship's filter, which
 	// the filter-options endpoint answers with as the user types.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
@@ -149,4 +153,8 @@ type OptionsQuery struct {
 	Search  string
 	Parents []string
 	Record  string
+	// Base, for a relationship's options, is the related model's query that
+	// the options keep to, a *model.Builder of the related model: the scope
+	// of its resource in the panel. Without it, they are all its records.
+	Base any
 }

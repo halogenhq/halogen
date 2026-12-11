@@ -176,6 +176,7 @@ type SelectFilter struct {
 // foreign key it keeps, and the related records it offers.
 type relationshipFilter struct {
 	name, foreignKey, title string
+	related                 reflect.Type
 	records                 bind.Records
 }
 
@@ -208,7 +209,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 			return relationshipFilter{}, err
 		}
 
-		return relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, records: records}, nil
+		return relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: reflect.TypeFor[R](), records: records}, nil
 	}
 
 	return f
@@ -363,6 +364,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		},
 	}
 	if f.relationship != nil {
+		bound.Related = relation.related
 		bound.Options = relation.records.Options
 		bound.OptionLabels = relation.records.Labels
 	}
