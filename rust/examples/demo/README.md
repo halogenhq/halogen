@@ -1214,7 +1214,7 @@ Open phase tasks and upstream dependencies have these domain placements:
 - the comments of each day in the queue's day groups ordered by the moderator's sort rather than by the time they arrived, since `Group::date` orders by the column itself, and ordering by the day needs the day in the request's time zone inside the query, which laravel-rust's `date()` doesn't give (P49's limits found in review);
 - the Venues' search finding "Hà Nội" for "Ha Noi", as the server's search does, where the client-side table folds case and not accents (P49 T49.3, which settles it with the server's search);
 - "Within N km of a venue" on the Meetups list, a custom filter that compares the coordinates of the venues' `location` as numbers (P49 T49.2, U48);
-- Staff's "Top writers by published posts this quarter", a lens of the staff list at `staff/lenses/top_writers` that reuses its table under its policy (P49 T49.5's lenses);
+- Staff's "Top writers by published posts this quarter", a lens of the staff list at `staff/lenses/top-writers` that reuses its table under its policy (P49 T49.5's lenses);
 - "Archived posts" beside Posts, a second registration of the posts resource with a configuration of its own; the comments titled "Comment by {author} on {post}"; and a subheading on the Posts list (P50 T50.6's configured resources, record titles and page headings);
 - Categories under Posts declared on the resource with `navigation_parent_item`, in place of the panel's `NavigationItem::resource` (P50 T50.7);
 - the agenda items in `tests/smoke`, walked under their meetup, and the parts of the Agenda page that a nested resource refuses, such as its widgets and saved views (P50 T50.8's routes under the parent record);
