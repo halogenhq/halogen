@@ -186,6 +186,11 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 		return nil, nil
 	}
 	if action.Kind == bind.ActionURL {
+		if action.Authorize != nil {
+			if allowed, err := isAllowed(action.Authorize(r, record)); !allowed || err != nil {
+				return nil, err
+			}
+		}
 		location, err := action.URL(r, record)
 		if err != nil || location == "" || !isSafeURL(location) {
 			return nil, err

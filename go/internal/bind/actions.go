@@ -136,8 +136,8 @@ type Action struct {
 	// URL is where a URL action leads on record.
 	URL func(ctx context.Context, record any) (string, error)
 	// Authorize says whether the user on ctx may run the action on record,
-	// nil for an action that runs on none. It is nil for a built-in, which
-	// the resource's policy authorizes.
+	// or for a URL action whether they see it. It is nil for a built-in,
+	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
 	// Prepare validates the input of the action's modal in the request's
 	// body, and returns it for Handle.
