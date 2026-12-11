@@ -16,10 +16,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::sent_version;
-use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to};
+use super::bulk_action_runs::{
+    BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
+};
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::PanelId;
-use crate::action::{MAX_QUEUED_RECORDS, QueuedRun};
+use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
@@ -31,7 +33,7 @@ use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
-use crate::{Notification, Panel, Resource};
+use crate::{ActionResult, Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
@@ -513,6 +515,11 @@ pub(crate) mod actions {
     /// `handle` shows its message as a danger toast, as a resource's action's does. A
     /// [queued](crate::ActionDefinition::queued) action runs nothing here once the run is
     /// authorized and its input valid: the manager's job runs it, and the answer goes back at once.
+    ///
+    /// The toast offers what the related resource's own rows offer, under its whole slug: the
+    /// Restore of a delete into its trash, and the Undo of an
+    /// [undoable](crate::ActionDefinition::undoable) action. A related resource nested under
+    /// another offers neither, since the undo's URL would name it without its parent record.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -548,8 +555,25 @@ pub(crate) mod actions {
             }
             ran => ran,
         };
+        let undoes = undoing(&panel, &*manager);
+        if action == BuiltinActionName::Delete.as_str() {
+            let restore = match (ran.is_ok(), undoes) {
+                (true, Some(related)) => {
+                    let slug = related.identity().slug();
+                    undo::offer_restore(&panel, &user, related, slug, std::slice::from_ref(&related_key)).await?
+                }
+                _ => None,
+            };
+            let toast = |_: &ActionResult| {
+                let toast = Notification::new(panel.trans("resources.deleted", &[])).status(Status::Success);
+                Some(match restore {
+                    Some(restore) => toast.action(restore).persistent(),
+                    None => toast,
+                })
+            };
+            return respond_with(&panel, ran, toast, |_| Redirect::back());
+        }
         let message = match action.as_str() {
-            name if name == BuiltinActionName::Delete.as_str() => Some("resources.deleted"),
             name if name == BuiltinActionName::Detach.as_str() => Some("relation_managers.detached"),
             name if name == BuiltinActionName::Dissociate.as_str() => Some("relation_managers.dissociated"),
             _ => None,
@@ -558,7 +582,20 @@ pub(crate) mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(result) => result.respond(&*panel, request.header("referer")),
+            Ok(result) => {
+                let undo = match undoes {
+                    Some(related) => {
+                        let slug = related.identity().slug();
+                        undo::offer(&panel, &user, related, slug, |ran| ran == related_key).await?
+                    }
+                    None => None,
+                };
+                match undo {
+                    Some(undo) => result.with_toast_action(undo, &*panel),
+                    None => result,
+                }
+                .respond(&*panel, request.header("referer"))
+            }
             Err(error) if shows_as_toast(&error) => {
                 Notification::new(error.to_string()).status(Status::Danger).send()?;
                 Ok(Redirect::back().into_response())
@@ -671,15 +708,27 @@ pub(crate) mod bulk_actions {
                 panel.database_transactions,
             )
             .await?;
+        let undo = match undoing(&panel, &*manager) {
+            Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
+            None => None,
+        };
         bulk_response(
             &panel,
             &action,
             &definition.label,
             outcome,
-            None,
+            undo,
             request.header("referer"),
         )
     }
+}
+
+/// The panel's resource of `manager`'s related records, which offers the Undo and the Restore of
+/// the manager's runs under its whole slug: none when it is nested under another resource, whose
+/// undo's URL would name it without its parent record.
+fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
+    let related = panel.resource_of(manager.identity().model())?;
+    related.identity().parent_model().is_none().then_some(&**related)
 }
 
 /// The header actions that link existing records to the owner: `attach` and `associate`.

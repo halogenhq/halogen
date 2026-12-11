@@ -1110,6 +1110,7 @@ function ListTable({
                             tabs={tabs}
                             active={tab}
                             counts={tabCounts ?? undefined}
+                            countLimit={resource.table.countLimit}
                             label={resource.navigationLabel}
                         />
                     </Suspense>

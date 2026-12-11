@@ -14,7 +14,7 @@ filament: TextColumn
 roadmap: [P26]
 ---
 
-Relationship and aggregate columns show related data beside each record without a query per row, and a computed column shows what a closure computes from the record.
+Relationship and aggregate columns show related data beside each record with one query per column for the whole page, and a computed column shows what a closure computes from the record.
 
 ## Usage
 
@@ -72,7 +72,11 @@ Also use the shared [column options](column-basics.md).
 
 ## Relationship values [#textcolumnrelationship]
 
-Pass a relation and its related model's column as paths. The macro names the value after both, `customer__name` here. Sorting requires `#[belongs_to]`; search looks through the text of other relation kinds too. `url_to_related()` links the related record's page when the user may view it. The list loads each relation for the whole page in one batched query.
+Pass a relation and its related model's column as paths. The macro names the value after both, `customer__name` here.
+
+Through a `#[belongs_to]` relation, whose foreign key the record holds, the list reads the related records' key and that column alone: one `select id, name from customers where id in (..)` for the page's distinct foreign keys. A customer's password, token or long notes never leave the database for a list that shows their name. Through any other relation, such as a many-to-many, the list loads the related records whole, one batched query for the page, and the cell holds the column of each.
+
+Sorting requires `#[belongs_to]`, and joins the related table under the column's name. Search looks through the text of other relation kinds too. `url_to_related()` links the related record's page when the user may view it. A CSV export of the column reads its values the same way, one page of the file at a time.
 
 ```rust,standalone_crate {preview="A Customer column with each order's customer: Ethan Carter, Poppy Turner and Hugo Fontaine."}
 # use app::*;
@@ -88,11 +92,15 @@ TextColumn::relationship(Order::customer, Customer::name).label("Customer")
 TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 ```
 
+The lookup matches the foreign key with the related model's key. A `#[belongs_to]` whose owner key is another column shows an empty cell.
+
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 
 ## Related record count [#textcolumncount]
 
 `TextColumn::count` shows the number of related records under `{relation}_count`. It sorts, except under cursor pagination, whose boot check refuses a count sort.
+
+When the panel's resource of the related model [soft-deletes](../resources/soft-deletes.md) its records, the count leaves those in the trash out, and so does its sort: a customer whose cancelled order sits in the trash counts the orders the store still shows. The same holds for [presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg). A related model with no resource in the panel, or whose resource keeps no trash, counts every related record.
 
 ```rust,standalone_crate {preview="A sortable Orders column with the two customers' order counts, 7 and 1."}
 # use app::*;
@@ -211,7 +219,7 @@ The closure is synchronous, as every computed column's is. A [relation manager](
 
 ## Testing
 
-Compare the keys that the list gives each row, such as `items_count`. `assert_computed_column_exists` checks a computed column by name, and `sort_relationship` and `sort_computed` sort by one. A lazy column is absent from `records.data`: reload its values with `reload_only(&["lazyStates"])`, and compare `lazyStates.<route key>.<column>` with `equals`. [Test tables](../testing/tables.md) covers each helper.
+Compare the keys that the list gives each row, such as `items_count`. `assert_computed_column_exists` checks a computed column by name, and `sort_relationship` and `sort_computed` sort by one. A lazy column is absent from `records.data`: reload its values with `reload_only(&["lazyStates"])`, and compare `lazyStates.<route key>.<column>` with `equals`. [Test tables](../testing/tables.md) covers each helper, and `laravel::db::listen` records the SQL of a visit when a test holds the list to its key-and-name reads.
 
 ```rust,no_run,test_harness {title="tests/tables.rs"}
 use app::admin::resources::OrderResource;
@@ -240,5 +248,5 @@ async fn the_list_exposes_its_declared_values(
 
 - How-to: [Keep large tables fast](large-tables.md)
 - Reference: [Column basics](column-basics.md)
-- Explanation: [Tables, queries and filters](index.md)
+- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
 - Testing: [Test tables](../testing/tables.md)

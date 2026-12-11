@@ -26,6 +26,7 @@ use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{ImportedRow, Importer, QueuedImport};
@@ -344,7 +345,9 @@ pub trait ResourceReads<U>: Send + Sync {
     -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest.
+    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest: up to
+    /// one past the table's [`count_limit`](crate::table::Table::count_limit), which tells that more
+    /// match.
     fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
@@ -532,6 +535,26 @@ pub trait ResourceWrites<U>: Send + Sync {
     /// Whether the resource [soft-deletes](super::SoftDeletes) its records.
     fn has_soft_deletes(&self) -> bool {
         false
+    }
+
+    /// The condition that keeps a record out of the trash, qualified by the model's table, which
+    /// another resource's relationship aggregates filter the related records by: none for a resource
+    /// that doesn't [soft-delete](super::SoftDeletes) its records.
+    fn untrashed(&self) -> Option<laravel::db::Condition> {
+        None
+    }
+
+    /// What a write changed in the columns of the resource's form, from `before` to `after`, two
+    /// records of the resource's model, as its write events carry it (D25), for a relation manager's
+    /// run on the related records. None for a resource that reports no changes. A record of another
+    /// model is a `500`.
+    fn changes(
+        &self,
+        before: &(dyn Any + Send + Sync),
+        after: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let _ = (before, after);
+        Ok(Vec::new())
     }
 
     /// The route keys among `keys` of the records in the trash that the policy's `restore` lets

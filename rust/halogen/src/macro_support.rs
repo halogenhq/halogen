@@ -74,6 +74,20 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
     })
 }
 
+/// The condition that keeps the records of `model` out of the trash, when the panel's resource of
+/// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
+/// panel that serves the request, or whose request dispatched the current job. None when the panel
+/// has no resource of `model`, or its resource doesn't soft-delete its records.
+pub async fn untrashed_condition<U: PanelUser>(
+    model: std::any::TypeId,
+) -> laravel::Result<Option<laravel::db::Condition>> {
+    let panel = crate::panel::current::<U>().await?;
+    Ok(panel
+        .resource_of(model)
+        .and_then(|resource| resource.writes())
+        .and_then(|writes| writes.untrashed()))
+}
+
 /// Whether the current request is a Precognition request (D29), which validates and writes nothing.
 pub fn is_precognitive() -> bool {
     Precognition::current().is_some()

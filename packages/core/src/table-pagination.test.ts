@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CursorPaginator, Paginator, SimplePaginator } from './contract.gen';
 import type { Translator } from './i18n';
 import {
+    cappedCount,
     cappedTotal,
     extremePages,
     leavesPagesOut,
@@ -65,6 +66,13 @@ describe('table pagination', () => {
         expect(recordsTotal(numbered(1, 9), 10_000)).toBe(90);
         expect(cappedTotal(numbered(1, 9), null, true)).toBe(90);
         expect(cappedTotal(numbered(1, 9))).toBeNull();
+    });
+
+    it('knows a count past the count limit, which counts one record more, as the limit and more', () => {
+        expect(cappedCount(10_001, 10_000)).toBe(10_000);
+        expect(cappedCount(10_000, 10_000)).toBeNull();
+        expect(cappedCount(12, null)).toBeNull();
+        expect(cappedCount(12)).toBeNull();
     });
 
     it('turns a numbered page with its total, and a page without one alone', () => {

@@ -1,19 +1,20 @@
 //! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
-//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, and a visit from
-//! a page that has the sidebar and the same schema sends neither again, though the list reads its
-//! filters' related records on each visit.
+//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, a visit from a
+//! page that has the sidebar and the same schema sends neither again, though the list reads its
+//! filters' related records on each visit, and the list and its file read their authors' and
+//! sections' keys and names alone.
 
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Tag, User};
+use app::models::{Category, Post, Role, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::names;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
 /// identifiers unquoted, so that one assertion fits every engine.
@@ -222,6 +223,73 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
     assert_eq!(
         categories(&back().await),
         Some(json!({ news.id.to_string(): "Newsroom" }))
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (name, title) in [("Zoe Writer", "By Zoe"), ("Ann Writer", "By Ann")] {
+        let writer = create!(User::factory().has(User::publications, &forge).author() { name: name }).await?;
+        create!(Post::factory() { user: &writer, title: title, category_id: news.id })
+            .recycle(&forge)
+            .await?;
+    }
+    // The related reads by key: each selects the key and the name alone, so that no author's
+    // password or token leaves the database for a list that shows their name.
+    let related = |log: &Log, table: &str| -> Vec<String> {
+        log.take()
+            .into_iter()
+            .filter(|sql| names(sql, table) && sql.contains(" in ("))
+            .collect()
+    };
+
+    let log = Log::start();
+    let by_author = app
+        .halogen()
+        .tenant(&forge)
+        .sort_relationship(Post::user, User::name, SortDirection::Asc);
+    by_author
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.title", "By Ann")
+        .equals("records.data.0.user__name", "Ann Writer")
+        .equals("records.data.1.user__name", "Zoe Writer")
+        .equals("records.data.1.category__name", "News");
+    let queries = log.take();
+    for (table, select) in [
+        ("users", "select id, name from users "),
+        ("categories", "select id, name from categories "),
+    ] {
+        let reads: Vec<&String> = queries
+            .iter()
+            .filter(|sql| names(sql, table) && sql.contains(" in ("))
+            .collect();
+        assert_eq!(reads.len(), 1, "one query reads the page's {table}: {queries:#?}");
+        assert!(reads[0].starts_with(select), "{reads:#?}");
+    }
+
+    let file = by_author.export_rows::<PostResource>(&editor).await?;
+    let author = file[0]
+        .iter()
+        .position(|cell| cell == "Author")
+        .expect("the Author column");
+    let authors: Vec<&str> = file[1..].iter().map(|row| row[author].as_str()).collect();
+    assert_eq!(authors, ["Ann Writer", "Zoe Writer"]);
+    let reads = related(&log, "users");
+    assert!(!reads.is_empty(), "the file reads its authors' names");
+    assert!(
+        reads.iter().all(|sql| sql.starts_with("select id, name from users ")),
+        "{reads:#?}"
     );
     Ok(())
 }

@@ -7,7 +7,7 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Context;
-use super::bulk::{bulk_items, bulk_run};
+use super::bulk::{RunReport, bulk_items, bulk_run};
 use super::columns::title_name;
 use super::doctor::doctor;
 use super::nesting::{NestedImpl, Nesting, nesting};
@@ -190,6 +190,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         quote!(true),
         quote!(trace.write(run.run(user, &mut record)).await?;),
         title_name,
+        RunReport {
+            version: quote!(current_version(resource, record)),
+            changes: quote!(changes(
+                ::core::option::Option::Some(before),
+                ::core::option::Option::Some(record)
+            )?),
+        },
     );
     let Nesting {
         scope_items,

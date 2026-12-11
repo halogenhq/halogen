@@ -810,6 +810,7 @@
     "table.panel.show": "Show details",
     "table.panel.hide": "Hide details",
     "table.tabs": ":label tabs",
+    "table.tabs.capped_count": ":count+",
     "table.filters.label": "Filters",
     "table.filters.active.one": ":count active",
     "table.filters.active.other": ":count active",

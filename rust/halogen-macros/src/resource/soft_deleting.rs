@@ -153,6 +153,10 @@ pub(super) fn soft_deleting(
                 true
             }
 
+            fn untrashed(&self) -> ::core::option::Option<::laravel::db::Condition> {
+                ::core::option::Option::Some(#deleted_at.is_null())
+            }
+
             fn restorable<'a>(
                 &'a self,
                 user: &'a #user,

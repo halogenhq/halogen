@@ -638,6 +638,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         },
         title_option.clone(),
+        resource::bulk::RunReport {
+            version: quote!(scope.related.reads().record_version(record)),
+            changes: quote!(related_changes(scope, before, record)?),
+        },
     );
     // The panel's resource of the related model, typed by the user, which nothing else in its calls
     // would infer for a manager generic over the user.
@@ -923,9 +927,24 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         #foreign_key_fns
         #linkable_fn
 
+        /// What a run changed in `record` since `before`, as the related resource's write events
+        /// carry it (D25): the columns of its form, so that a run in the manager reports, and undoes,
+        /// what the same run on the resource's own rows does.
+        fn related_changes(
+            scope: Scope<'_>,
+            before: &ResourceModel,
+            record: &ResourceModel,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            match scope.related.writes() {
+                ::core::option::Option::Some(writes) => writes.changes(before, record),
+                ::core::option::Option::None => changes(::core::option::Option::Some(before), ::core::option::Option::Some(record)),
+            }
+        }
+
         /// Dispatches `ActionRan` for the run of the action named `action` on `record`, with what it
-        /// changed in the form's columns since `before` (D25): linking and unlinking a record is a run
-        /// of an action too.
+        /// changed since `before`, and keeps the version that the run left `record` at, by the related
+        /// resource's rule, inside its transaction, for an undoable run's undo: linking and unlinking
+        /// a record is a run of an action too.
         async fn ran(
             scope: Scope<'_>,
             user: &#user,
@@ -934,13 +953,16 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let slug = scope.related.identity().slug();
+            let key = key_value(record)?;
+            ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(record))?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
-                resource: ::std::string::String::from(scope.related.identity().slug()),
-                key: key_value(record)?,
+                resource: ::std::string::String::from(slug),
+                key,
                 actor,
                 action: ::std::string::String::from(action),
-                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+                changes: related_changes(scope, before, record)?,
             })
             .await
         }
