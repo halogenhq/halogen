@@ -108,6 +108,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Panel::new(AdminPolicy::view_panel).sidebar(Sidebar::new().fully_collapsible().width("18rem"))
     /// ```
     pub fn sidebar(mut self, sidebar: Sidebar) -> Self {
+        self.checks.sets("sidebar");
         self.shell.sidebar = sidebar;
         self
     }
@@ -164,6 +165,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     where
         F: Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync + 'static,
     {
+        self.checks.sets("navigation_with");
         self.navigation_with = Some(Arc::new(build));
         self
     }
@@ -198,13 +200,11 @@ impl<U: PanelUser> NavigationBuilder<U> {
     }
 
     /// Adds `group`, with its heading, icon and folding, and its `items`, in place of their own
-    /// [`group`](NavigationItem::group). A group added twice keeps its first settings and takes the
-    /// items of both.
+    /// [`group`](NavigationItem::group). A group added twice keeps its first place and settings, takes
+    /// from the second those the first leaves unset, and takes the items of both.
     pub fn group(mut self, group: NavigationGroup, items: impl IntoIterator<Item = NavigationItem<U>>) -> Self {
         let label = group.label.clone();
-        if self.groups.iter().all(|known| known.label != label) {
-            self.groups.push(group);
-        }
+        add_group(&mut self.groups, group);
         self.items
             .extend(items.into_iter().map(|item| (Some(label.clone()), item)));
         self
@@ -292,7 +292,8 @@ impl Sidebar {
 /// enum whose [`HasLabel`] names each, which a resource joins with
 /// `#[halogen::resource(navigation_group = Desk::Newsroom)]` and a [`NavigationItem`] with
 /// [`group`](NavigationItem::group), so that a misspelt group doesn't compile. The groups that
-/// [`Panel::navigation_groups`] declares come in its order, with their icons:
+/// [`Panel::navigation_groups`] and [`Panel::navigation_group`] add come in their order, with their
+/// icons:
 ///
 /// ```ignore
 /// #[derive(Clone, Copy, halogen::HasLabel)]
@@ -346,5 +347,21 @@ impl NavigationGroup {
         self.collapsible = true;
         self.collapsed = true;
         self
+    }
+
+    /// Takes from `later`, a group of the same label added after this one, the settings that this one
+    /// leaves unset.
+    fn merge(&mut self, later: NavigationGroup) {
+        self.icon = self.icon.or(later.icon);
+        self.collapsible |= later.collapsible;
+        self.collapsed |= later.collapsed;
+    }
+}
+
+/// Adds `group` after `groups`, or merges it into the one of its label that `groups` has.
+pub(crate) fn add_group(groups: &mut Vec<NavigationGroup>, group: NavigationGroup) {
+    match groups.iter_mut().find(|known| known.label == group.label) {
+        Some(known) => known.merge(group),
+        None => groups.push(group),
     }
 }

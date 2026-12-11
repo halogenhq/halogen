@@ -79,6 +79,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// The URL path the panel serves under, `/admin` unless set.
     pub fn path(mut self, path: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("path");
         self.path = path.into();
         self
     }
@@ -95,6 +96,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
                 "its domain `{domain}` isn't a host, such as `write.example.com`"
             ));
         }
+        self.checks.sets("domain");
         self.domain = Some(domain);
         self
     }
@@ -108,6 +110,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`schema::VERSION`](crate::schema::VERSION), and when its bundle lacks a file of the contract (`app.js`, `app.css`,
     /// `fonts.css` and Vite's `manifest.json`) or the entry of a shared module.
     pub fn renderer<R: Renderer>(mut self) -> Self {
+        self.checks.sets("renderer");
         self.renderer = Some(PanelRenderer::of::<R>());
         self
     }

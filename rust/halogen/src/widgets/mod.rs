@@ -3,8 +3,10 @@
 //! after the page, apart from the others.
 //!
 //! A widget is a type that implements [`Widget`], whose [`Content`](Widget::Content) is what it
-//! shows. The dashboard lists its widgets in [`Dashboard::widgets`](crate::Dashboard::widgets), and
-//! a resource in its `header_widgets` and `footer_widgets`:
+//! shows. The dashboard lists its widgets in [`Dashboard::widgets`](crate::Dashboard::widgets), the
+//! panel adds its own and its plugins' to the home dashboard with
+//! [`Panel::widget`](crate::Panel::widget), and a resource lists its widgets in its `header_widgets`
+//! and `footer_widgets`:
 //!
 //! ```ignore
 //! fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {

@@ -45,6 +45,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         U: HasTenants<T>,
     {
+        self.checks.sets("tenant");
         self.tenancy.set::<T>();
         self
     }
@@ -53,6 +54,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// by their route key, as Filament's `slugAttribute`: `{panel}/{tenant:slug}`. The panel fails to
     /// boot when `column` isn't a column of its tenants' model.
     pub fn tenant_slug_attribute<T: Tenant, C: ModelColumn<T>>(mut self, column: C) -> Self {
+        self.checks.sets("tenant_slug_attribute");
         self.tenancy.slug_attribute = Some(SlugAttribute {
             model: TypeId::of::<T>(),
             model_name: short_name::<T>(),
@@ -65,6 +67,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `{panel}/publication/{tenant}`, so that a tenant's slug never meets a path of the panel's own.
     /// The panel fails to boot when `prefix` isn't one path segment of letters, digits, `-` and `_`.
     pub fn tenant_route_prefix(mut self, prefix: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("tenant_route_prefix");
         let prefix = prefix.into();
         if !is_segment(&prefix) {
             self.checks.problem(format!(
@@ -134,6 +137,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot as with [`page`](Self::page), and without [`tenant`](Self::tenant).
     pub fn tenant_registration<P: Page<User = U>>(mut self) -> Self {
+        self.checks.sets("tenant_registration");
         self = self.page::<P>();
         self.tenancy.registration = Some(TenantPage::of::<P>());
         self
@@ -147,6 +151,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot as with [`page`](Self::page), and without [`tenant`](Self::tenant).
     pub fn tenant_profile<P: Page<User = U>>(mut self) -> Self {
+        self.checks.sets("tenant_profile");
         self = self.page::<P>();
         self.tenancy.profile = Some(TenantPage::of::<P>());
         self
@@ -169,6 +174,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`tenant_slug_attribute`](Self::tenant_slug_attribute) or
     /// [`tenant_route_prefix`](Self::tenant_route_prefix), which shape the tenant's path.
     pub fn tenant_domain(mut self, domain: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("tenant_domain");
         let domain = domain.into();
         if let Some(problem) = tenancy::domain::problem(&domain) {
             self.checks.problem(problem);
@@ -192,6 +198,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// [`BillingProvider`]: crate::tenancy::BillingProvider
     pub fn tenant_billing_provider<T: Tenant, B: tenancy::BillingProvider<T>>(mut self, provider: B) -> Self {
+        self.checks.sets("tenant_billing_provider");
         self.tenancy.billing = Some(tenancy::TenantBilling::new::<T, B>(provider));
         self
     }
@@ -200,6 +207,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `tenantBillingRouteSlug`. The panel fails to boot when `slug` isn't one path segment of
     /// letters, digits, `-` and `_`, or is a resource's or a page's.
     pub fn tenant_billing_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("tenant_billing_route_slug");
         let slug = slug.into();
         if !is_segment(&slug) {
             self.checks.problem(format!(

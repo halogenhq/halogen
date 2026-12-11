@@ -88,8 +88,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Adds `plugin`, configured in code for this panel through its own builder, as in
     /// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
     /// `$panel->plugin(Plugin::make()->...)`. It registers its resources, pages, navigation items,
-    /// render hooks and asset modules as the panel registers itself, with its section of the
-    /// application's configuration, and its pages, handlers, hooks and jobs read this value with
+    /// render hooks, widgets and asset modules as the panel registers itself, with its section of
+    /// the application's configuration, and its pages, handlers, hooks and jobs read this value with
     /// [`halogen::plugin`](crate::plugin()). What the plugin installs in the application, its
     /// migrations, listeners, commands and section, it installs once, whichever panels add it
     /// ([`Plugin::services`]).
@@ -97,7 +97,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
     /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a
     /// slug of its resources or pages is another's, when one of its asset modules doesn't list a
-    /// component that it renders, and with any problem of what it adds.
+    /// component that it renders, when it sets a setting of one value that this panel or another
+    /// plugin set, and with any problem of what it adds.
     pub fn plugin_with<P: Plugin<U, I>>(mut self, plugin: P) -> Self {
         self.plugins.push(Arc::new(crate::plugin::Registered(Arc::new(plugin))));
         self
@@ -120,11 +121,29 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Panel::new(AdminPolicy::view_panel)
     ///     .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
     /// ```
+    ///
+    /// `configure` receives the policy as the calls before it left it, the host's and then its
+    /// plugins', so a plugin that allows its CDN keeps the host's sources. The panel fails to boot
+    /// when `configure` drops a source that an earlier call allowed, as a policy built anew would,
+    /// and when a plugin changes where the reports go, or whether the policy only reports, after the
+    /// host set it.
     pub fn content_security_policy(
         mut self,
         configure: impl FnOnce(ContentSecurityPolicy) -> ContentSecurityPolicy,
     ) -> Self {
-        self.content_security_policy = Arc::new(configure(ContentSecurityPolicy::default()));
+        let earlier = Arc::clone(&self.content_security_policy);
+        let policy = configure((*earlier).clone());
+        if !policy.keeps_sources_of(&earlier) {
+            self.checks.problem(
+                "its `content_security_policy` drops a source that an earlier call allowed: add to the policy that \
+                 the closure receives, rather than building another"
+                    .to_owned(),
+            );
+        }
+        for setting in policy.changed_settings(&earlier) {
+            self.checks.sets(setting);
+        }
+        self.content_security_policy = Arc::new(policy);
         self
     }
 
@@ -142,6 +161,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The address is `request.ip()`: behind a load balancer, trust it with
     /// `middleware.trust_proxies([..])`, or every user shares its address.
     pub fn login_rate_limit(mut self, limit: Limit) -> Self {
+        self.checks.sets("login_rate_limit");
         self.login_rate_limit = limit;
         self
     }
@@ -150,6 +170,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
     /// minute and each field's `max_size_kb` bound them.
     pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
+        self.checks.sets("max_pending_upload_bytes");
         self.max_pending_upload_bytes = Some(bytes);
         self
     }
@@ -165,6 +186,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// `halogen:prune`, which the application schedules, deletes the stale files.
     pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
+        self.checks.sets("files_disk");
         self.files_disk = Some(disk.into());
         self
     }
@@ -184,6 +206,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             .total(SpanTotal::from(Unit::Second).days_are_24_hours())
             .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
         assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+        self.checks.sets("exports_retention");
         self.exports_retention = seconds as i64;
         self
     }

@@ -127,7 +127,9 @@ pub trait Dashboard: PanelPage {
         form
     }
 
-    /// The widgets, in the order they show.
+    /// The widgets, in the order they show. The home dashboard shows the panel's widgets after these,
+    /// those that [`Panel::widget`](crate::Panel::widget) adds, such as a plugin's, but the ones it
+    /// lists itself or leaves out with [`Widgets::without`].
     fn widgets(widgets: Widgets<Self::User, Self::Filters>) -> Widgets<Self::User, Self::Filters>;
 
     /// The actions in the dashboard's header, built on `actions`: `actions.add::<RemoveBounced>()`,
@@ -151,6 +153,11 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
     /// errors and chosen records' labels, and its widgets' data.
     fn props<'a>(&'a self, panel: &'a AnyPanel<U>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
 
+    /// What keeps the panel's `widgets`, which the home dashboard shows after its own, from showing
+    /// on it: one that shares a name with another of the dashboard's own, and a widget that the
+    /// dashboard leaves out and the panel doesn't add.
+    fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
+
     /// The options of the filter `field` for `user`: a relationship select's records that `search`
     /// finds, or the options of a select that follows another filter for `parent`.
     fn options<'a>(
@@ -168,16 +175,20 @@ pub(crate) struct RegisteredDashboard<D: Dashboard> {
     routes: fn(&mut Router),
     filters: Form<D::Filters>,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
+    /// The names of the panel's widgets that it leaves out.
+    without: Vec<&'static str>,
     actions: PageActions<D>,
 }
 
 impl<D: Dashboard> RegisteredDashboard<D> {
     /// Builds the dashboard's filters form, its widgets and its header actions, for the panel `I`.
     pub(crate) fn new<I: PanelId>() -> Self {
+        let (widgets, without) = D::widgets(Widgets::new()).into_parts();
         Self {
             routes: Self::add_routes::<I>,
             filters: D::filters(Form::new()),
-            widgets: D::widgets(Widgets::new()).into_vec(),
+            widgets,
+            without,
             actions: D::header_actions(PageActions::new()),
         }
     }
@@ -193,9 +204,10 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     }
 
     /// What keeps the dashboard from booting, each naming the dashboard `name`: a dashboard at a slug
-    /// of its own without a title, a widget placed on a resource's page, or filters whose fields read
-    /// one another in a cycle, or need what only a resource has: a `unique` rule, which needs a table,
-    /// a relationship select whose related model the builder can't tell, or an `after_state_updated`,
+    /// of its own without a title, or that leaves out the panel's widgets, which only the home
+    /// dashboard shows, a widget placed on a resource's page, or filters whose fields read one another
+    /// in a cycle, or need what only a resource has: a `unique` rule, which needs a table, a
+    /// relationship select whose related model the builder can't tell, or an `after_state_updated`,
     /// which only a resource's form runs.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
@@ -203,6 +215,13 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             problems.push(format!(
                 "{name} is at `{}` and has no title, which its page and sidebar item show: give it a `TITLE`",
                 D::SLUG,
+            ));
+        }
+        if !Self::is_home() && !self.without.is_empty() {
+            problems.push(format!(
+                "{name} leaves out the panel's widget `{}` with `without`, but only the home dashboard shows the \
+                 panel's widgets: drop the `without`",
+                self.without.join("`, `"),
             ));
         }
         for widget in &self.widgets {
@@ -246,6 +265,12 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             header_actions: self.actions.to_schema(),
             widgets: Vec::new(),
         }
+    }
+
+    /// Whether the home dashboard shows the panel's `widget` after its own: one that it neither lists
+    /// itself nor leaves out.
+    fn shows_panel_widget(&self, widget: &WidgetConfiguration<D::User>) -> bool {
+        !self.without.contains(&widget.name()) && self.widgets.iter().all(|own| own.name() != widget.name())
     }
 
     /// The panel's resources of the related models of the filters' relationship selects, by field.
@@ -323,7 +348,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
         Box::pin(async move {
             let related = self.related(panel);
             let filters = filters::validate(&self.filters, user, &related, query_string).await?;
-            let (widgets, mut props) = props(
+            let (mut widgets, mut props) = props(
                 panel,
                 user,
                 &self.widgets,
@@ -332,6 +357,18 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 query_string,
             )
             .await?;
+            if Self::is_home() {
+                let added: Vec<WidgetConfiguration<D::User>> = panel
+                    .widgets
+                    .iter()
+                    .filter(|widget| self.shows_panel_widget(widget))
+                    .cloned()
+                    .collect();
+                let (schemas, data) =
+                    crate::widgets::props(panel, user, &added, Arc::new(()), Location::Dashboard, query_string).await?;
+                widgets.extend(schemas);
+                props = props.into_iter().chain(data).collect();
+            }
             let mut schema = self.schema();
             schema.url = format!("{}{}", panel.base_path(), page_path(D::SLUG));
             if schema.title.is_empty() {
@@ -348,6 +385,34 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             props.insert("filterErrors", filters.errors);
             Ok(props)
         })
+    }
+
+    fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<D::User>]) -> Vec<String> {
+        let name = crate::boot::short_name::<D>();
+        let mut problems = Vec::new();
+        for widget in widgets {
+            if let Some(own) = self
+                .widgets
+                .iter()
+                .find(|own| own.name() == widget.name() && own.type_name() != widget.type_name())
+            {
+                problems.push(format!(
+                    "{name}'s widget `{}` and the panel's `{}` share the name `{}`, whose data one prop of the \
+                     dashboard would hold: declare another for one of them with `#[widget(name = \"..\")]`",
+                    own.type_name(),
+                    widget.type_name(),
+                    widget.name(),
+                ));
+            }
+        }
+        for left_out in &self.without {
+            if widgets.iter().all(|widget| widget.name() != *left_out) {
+                problems.push(format!(
+                    "{name} leaves out the widget `{left_out}`, which the panel doesn't add: drop the `without`"
+                ));
+            }
+        }
+        problems
     }
 
     fn options<'a>(

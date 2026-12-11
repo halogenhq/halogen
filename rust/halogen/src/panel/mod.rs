@@ -65,6 +65,7 @@ use crate::schema::{
     DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Width,
 };
 use crate::tenancy::Tenancy;
+use crate::widgets::WidgetConfiguration;
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -166,6 +167,8 @@ pub struct AnyPanel<U> {
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
+    /// The widgets that the home dashboard shows after its own, which [`widget`](Panel::widget) adds.
+    pub(crate) widgets: Vec<WidgetConfiguration<U>>,
     /// Where the panel's own path and its logo lead without a home dashboard, which
     /// [`home_url`](Panel::home_url) and [`home_url_with`](Panel::home_url_with) set.
     pub(crate) home_url: Option<HomeUrl<U>>,
@@ -385,6 +388,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,
+            widgets: Vec::new(),
             home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),

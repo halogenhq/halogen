@@ -56,7 +56,8 @@
 //! final, so that each one receives its section. Its boot then fails, naming the plugin, when the
 //! plugin was built for another schema version, or one of its asset modules for another version
 //! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
-//! or page's, and when it renders a component that none of its asset modules lists.
+//! or page's, when it renders a component that none of its asset modules lists, and when it sets a
+//! setting of one value, such as the density, that the host or another plugin set.
 //! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
 //! test. Once booted, the plugin's pages, handlers, hooks and jobs read the value that the
 //! request's panel added with [`plugin`].
@@ -139,8 +140,14 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
         let _ = app;
     }
 
-    /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
-    /// `panel`, with the panel's own builder methods.
+    /// Adds the plugin's resources, pages, navigation items, render hooks, widgets and asset modules
+    /// to `panel`, with the panel's own builder methods, after the host's builder. A plugin adds to the
+    /// host's settings with the setters that add, such as
+    /// [`navigation_group`](Panel::navigation_group),
+    /// [`multi_factor_authentication_provider`](Panel::multi_factor_authentication_provider) and
+    /// [`content_security_policy`](Panel::content_security_policy), and sets a setting of one value,
+    /// such as [`density`](Panel::density), only where the host leaves it: the panel fails to boot,
+    /// naming the plugin, when the host or another plugin set it too.
     fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its
@@ -223,11 +230,14 @@ impl InstalledPlugin {
 /// a plugin's prebuilt bundle, the schema version that it was built for.
 ///
 /// Its target, a [`Renderer`](crate::Renderer) or [`CustomElements`](crate::CustomElements), is what
-/// its components are written for: the panel loads the modules of its own renderer and every
-/// custom-element module. A host's module of another renderer fails the boot, while a plugin's is
-/// left out, since a plugin may ship one module per renderer it supports. The manifest is checked at
-/// boot: each component and page that the panel renders must be listed by a module that it loads,
-/// the host's by any of them and a plugin's by one of the plugin's own.
+/// its components are written for: the panel loads the modules of its own renderer and the
+/// custom-element modules. A host's module of another renderer fails the boot, while a plugin's is
+/// left out, since a plugin may ship one module per renderer it supports, and a plugin's
+/// custom-element module loads only on a panel whose renderer the plugin has no module of, so that a
+/// plugin ships its components for one renderer and the same components as elements for the others.
+/// The manifest is checked at boot: each component and page that the panel renders must be listed by
+/// a module that it loads, the host's by any of them and a plugin's by one of the plugin's own, and
+/// no two modules that it loads may list one name, which the page would register twice.
 ///
 /// The page loads the module at a URL that carries its version as `?id=`: a hash of its contents and
 /// of every file that it imports by a relative path, such as `./chunk.js`, and that those import in
@@ -273,7 +283,8 @@ pub(crate) struct Versioned {
 /// What an asset module's components are written for, which [`AssetModule::new`] and
 /// [`AssetModule::embedded`] take as their type parameter: a [`Renderer`](crate::Renderer), whose
 /// modules the panel loads when that renderer draws it, or [`CustomElements`](crate::CustomElements),
-/// whose modules it loads on every renderer.
+/// whose modules it loads on every renderer, but a plugin's on a renderer that the plugin has a
+/// module of.
 pub trait ModuleTarget: sealed::Sealed {}
 
 impl<R: crate::Renderer> ModuleTarget for R {}
@@ -318,12 +329,20 @@ mod sealed {
     }
 
     impl Target {
-        /// Whether a panel that the renderer `renderer` draws loads a module of this target.
-        pub(crate) fn is_loaded_by(self, renderer: &str) -> bool {
+        /// Whether a panel that the renderer `renderer` draws loads a module of this target, whose
+        /// owner, a plugin, has a module of that renderer when `has_renderer_module`: a module of the
+        /// renderer, and a custom-element module whose owner has none, since the two would register
+        /// the same names.
+        pub(crate) fn is_loaded_by(self, renderer: &str, has_renderer_module: bool) -> bool {
             match self {
-                Self::Renderer { id, .. } => id == renderer,
-                Self::CustomElements => true,
+                Self::Renderer { .. } => self.is_of(renderer),
+                Self::CustomElements => !has_renderer_module,
             }
+        }
+
+        /// Whether this is the renderer `renderer`.
+        pub(crate) fn is_of(self, renderer: &str) -> bool {
+            matches!(self, Self::Renderer { id, .. } if id == renderer)
         }
     }
 }
@@ -1147,6 +1166,32 @@ mod tests {
         }
     }
 
+    /// A plugin that ships its notice for the fixture renderer, in the module that `M` lists, and as
+    /// a custom element for the other renderers.
+    #[derive(Default)]
+    struct Fallback<M = Full>(PhantomData<M>);
+
+    impl<M: Manifest> Plugin<User> for Fallback<M> {
+        const ID: &'static str = "fallback";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+                .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
+                .asset_module(
+                    AssetModule::new::<M::Target>("/build/fallback.js")
+                        .components(M::COMPONENTS.iter().copied())
+                        .schema(schema::VERSION),
+                )
+                .asset_module(
+                    AssetModule::new::<CustomElements>("/build/fallback-elements.js")
+                        .components(["Notice"])
+                        .schema(schema::VERSION),
+                )
+        }
+    }
+
     /// A plugin of a resource-free navigation item alone, which renders no component.
     #[derive(Default)]
     struct SchemaOnly;
@@ -1400,6 +1445,70 @@ mod tests {
         );
         let loaded: Vec<String> = panel.loaded_modules().map(AssetModule::name).collect();
         assert_eq!(loaded, ["/build/fixture.js"]);
+    }
+
+    #[test]
+    fn a_plugins_custom_elements_stand_in_only_on_a_renderer_that_it_has_no_module_of() {
+        let loaded = |panel: Panel<User>| -> Vec<String> {
+            let panel = panel.plugin::<Fallback>().with_plugins(None);
+            assert!(
+                panel.check().is_ok(),
+                "{:?}",
+                panel.check().err().map(|error| error.to_string())
+            );
+            panel.loaded_modules().map(AssetModule::name).collect()
+        };
+        assert_eq!(
+            loaded(Panel::new(any_user::<User>).renderer::<Fixture>()),
+            ["/build/fallback.js"]
+        );
+        assert_eq!(
+            loaded(Panel::new(any_user::<User>).renderer::<Other>()),
+            ["/build/fallback-elements.js"]
+        );
+        assert_plugin_conforms::<User, Fallback, Fixture>();
+        assert_plugin_conforms::<User, Fallback, Other>();
+    }
+
+    #[test]
+    fn a_component_that_a_plugins_module_for_the_renderer_leaves_to_its_elements_fails_the_boot() {
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Fallback<WithoutNotice>>());
+        assert!(
+            report.contains(
+                "the `fallback` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which its asset \
+                 modules for the renderer `fixture` don't list: list it there, as in \
+                 `AssetModule::new::<Fixture>(url).components([\"Notice\"])`"
+            ),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn two_loaded_modules_that_list_one_name_fail_the_boot() {
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .asset_module(AssetModule::new::<Fixture>("/build/fixture.js").components(["Rating"]))
+                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").components(["Rating"])),
+        );
+        assert!(
+            report.contains(
+                "the asset module `/build/fixture.js` and the asset module `/build/elements.js` both list `Rating`"
+            ),
+            "{report}"
+        );
+
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").pages(["Reports"]))
+                .plugin::<Reports>(),
+        );
+        assert!(
+            report.contains(
+                "the asset module `/build/elements.js` and the `reports` plugin's asset module `/build/reports.js` \
+                 both list `Reports`"
+            ),
+            "{report}"
+        );
     }
 
     #[test]

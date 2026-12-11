@@ -1,5 +1,5 @@
-//! What the panel serves: its resources and how they write, its pages, profile, custom pages and
-//! dashboard, and where a member lands.
+//! What the panel serves: its resources and how they write, its pages, profile, custom pages,
+//! dashboard and the widgets it adds to the dashboard, and where a member lands.
 
 use std::any::TypeId;
 use std::borrow::Cow;
@@ -13,11 +13,13 @@ use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::http::PanelUser;
 use crate::page::{Page, PageOptions, Registered};
 use crate::panel_id::PanelId;
 use crate::resource::Resource;
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
+use crate::widgets::{Widget, WidgetOptions, Widgets};
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Wraps each write in a database transaction on the model's connection: the policy check,
@@ -40,6 +42,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `create_page_redirect` hook overrides it, and "Create & create another" returns to the create
     /// page.
     pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.checks.sets("resource_create_page_redirect");
         self.create_page_redirect = page;
         self
     }
@@ -48,6 +51,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) sets the create page's.
     /// A resource's own `edit_page_redirect` hook overrides it.
     pub fn resource_edit_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.checks.sets("resource_edit_page_redirect");
         self.edit_page_redirect = page;
         self
     }
@@ -183,6 +187,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot as with [`page`](Self::page).
     pub fn profile<P: Page<User = U>>(mut self) -> Self {
+        self.checks.sets("profile");
         self = self.page::<P>();
         self.profile = Some(Profile {
             page: TypeId::of::<P>(),
@@ -231,8 +236,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when two dashboards are its home page, when a dashboard's slug is a
     /// resource's or a page's, or one of the panel's own paths, when a dashboard at a slug of its own
-    /// has no title, when a widget of its is placed with `on`, which only a resource's widget is, when
-    /// the label of a field of its filters or of a header action is empty, when its filters' form
+    /// has no title or leaves out one of the panel's [`widget`](Self::widget)s, which only the home
+    /// dashboard shows, when a widget of its is placed with `on`, which only a resource's widget is,
+    /// when the label of a field of its filters or of a header action is empty, when its filters' form
     /// can't be validated, and when a relationship select among its filters relates to a model that
     /// the panel has no resource for (see [`Dashboard`]).
     ///
@@ -256,6 +262,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// which [`home_url_with`](Self::home_url_with) takes. The panel fails to boot when a dashboard
     /// is its home page.
     pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("home_url");
         self.home_url = Some(HomeUrl::Url(url.into()));
         self
     }
@@ -275,7 +282,46 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
     {
+        self.checks.sets("home_url");
         self.home_url = Some(HomeUrl::Callback(Arc::new(url)));
+        self
+    }
+}
+
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
+    /// Adds the widget `W` to the panel's home dashboard, after the dashboard's own widgets, as
+    /// Filament's `$panel->widgets()`: how a plugin brings its widget to the host's dashboard, as in
+    /// `.widget::<Uptime<User>>()`. The panel's widgets read no dashboard's filters, so `W`'s
+    /// `Filters` is `()`. The home dashboard leaves out a widget that it lists itself, and one that
+    /// it leaves out with [`Widgets::without`](crate::widgets::Widgets::without); a panel without a
+    /// home dashboard shows none.
+    ///
+    /// The panel fails to boot when it adds `W` twice, when the home dashboard has another widget of
+    /// `W`'s name, and when `W`'s custom component isn't in an asset module that the panel loads.
+    pub fn widget<W: Widget<User = U, Filters = ()>>(self) -> Self {
+        self.widget_with::<W>(|widget| widget)
+    }
+
+    /// Adds the widget `W` to the panel's home dashboard as `configure` sets its options, as
+    /// [`Widgets::add_with`](crate::widgets::Widgets::add_with) does:
+    /// `.widget_with::<Uptime<User>>(|widget| widget.visible_for(AdminPolicy::view_health))`. The
+    /// panel fails to boot as with [`widget`](Self::widget), and when `configure` places the widget
+    /// on a resource's page with `on`.
+    pub fn widget_with<W: Widget<User = U, Filters = ()>>(
+        mut self,
+        configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
+    ) -> Self {
+        if self.widgets.iter().any(|widget| widget.name() == W::NAME) {
+            self.checks.problem(format!(
+                "it adds the widget `{}` twice, or two widgets of that name: add each once, and declare another \
+                 name for one of two with `#[widget(name = \"..\")]`",
+                W::NAME,
+            ));
+            return self;
+        }
+        let widget = Widgets::<U>::new().add_with::<W>(configure).into_vec().remove(0);
+        self.checks.panel_widget(&widget);
+        self.widgets.push(widget);
         self
     }
 }

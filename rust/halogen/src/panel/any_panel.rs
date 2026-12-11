@@ -36,6 +36,24 @@ impl<U> AnyPanel<U> {
         }
     }
 
+    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
+    /// modules, but a plugin's when the plugin has a module of the renderer, whose components it
+    /// stands in for. A plugin's module for another renderer is left out, and so is a host's, which
+    /// fails the boot.
+    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
+        let renderer = self.renderer.map(|renderer| renderer.id());
+        self.asset_modules.iter().filter(move |module| {
+            renderer.is_some_and(|renderer| {
+                let has_renderer_module = module.plugin.is_some_and(|plugin| {
+                    self.asset_modules
+                        .iter()
+                        .any(|other| other.plugin == Some(plugin) && other.target.is_of(renderer))
+                });
+                module.target.is_loaded_by(renderer, has_renderer_module)
+            })
+        })
+    }
+
     /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
     pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
         self.mcp
@@ -162,16 +180,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             }
         }
         Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
-    }
-
-    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
-    /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
-    /// the boot.
-    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
-        self.asset_modules.iter().filter(|module| {
-            self.renderer
-                .is_some_and(|renderer| module.target.is_loaded_by(renderer.id()))
-        })
     }
 
     /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
@@ -314,13 +322,30 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// What keeps the panel's multi-factor authentication from working: a panel without a
-    /// [`profile`](Self::profile) has nowhere to turn a provider on.
-    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
-        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
-            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
-             `.profile::<EditProfile>()`"
-                .to_owned()
-        })
+    /// [`profile`](Self::profile) has nowhere to turn a provider on, and the challenge can't tell two
+    /// providers of one ID apart, the host's and a plugin's among them.
+    pub(crate) fn multi_factor_authentication_problems(&self) -> Vec<String> {
+        let Some(multi_factor_authentication) = &self.multi_factor_authentication else {
+            return Vec::new();
+        };
+        let mut problems: Vec<String> = multi_factor_authentication
+            .duplicate_ids()
+            .into_iter()
+            .map(|id| {
+                format!(
+                    "its multi-factor authentication has two providers with the ID `{id}`, which the challenge \
+                     can't tell apart: give each its own"
+                )
+            })
+            .collect();
+        if self.profile.is_none() {
+            problems.push(
+                "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+                 `.profile::<EditProfile>()`"
+                    .to_owned(),
+            );
+        }
+        problems
     }
 
     /// Whether `page` is the user's [`profile`](Self::profile).
@@ -474,6 +499,7 @@ impl<U> Clone for AnyPanel<U> {
             resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
+            widgets: self.widgets.clone(),
             home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
