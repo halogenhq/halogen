@@ -1,0 +1,40 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen/action"{{if .Input}}
+	"halogenhq.dev/halogen/form"{{end}}
+
+	"{{.Module}}/models"
+	"{{.Module}}/policies"
+)
+{{if .Input}}
+// {{.Action}}Input is what {{.Action}}'s modal asks for.
+type {{.Action}}Input struct {
+	Note *string `json:"note"`
+}
+{{end}}
+// {{.Action}} runs on {{if .Bulk}}each selected {{.Label}}{{else}}a {{.Label}}{{end}}. List it with
+// `.{{if .Bulk}}ToolbarActions(action.NewBulkAction({{.Action}}{})){{else}}RecordActions(action.NewRecordAction({{.Action}}{})){{end}}` on the resource.
+type {{.Action}} struct{}
+
+// Definition sets how the action shows{{if .Input}} and what its modal asks for{{end}}.
+func ({{.Action}}) Definition(d *action.Definition[models.{{.Model}}, {{.InputType}}]) *action.Definition[models.{{.Model}}, {{.InputType}}] {
+	return d.RequiresConfirmation(){{if .Input}}.
+		Schema(func(in *{{.Action}}Input) []form.Component {
+			return []form.Component{form.NewTextarea(&in.Note)}
+		}){{end}}
+}
+
+// Authorize lets the users who may update the {{.Label}} run the action.
+func ({{.Action}}) Authorize(ctx context.Context, user *models.User, record *models.{{.Model}}) error {
+	return policies.Update{{.Model}}(record)(ctx, user)
+}
+
+// Handle runs the action on record.
+func ({{.Action}}) Handle(ctx context.Context, record *models.{{.Model}}, user *models.User, input {{.InputType}}) {{if .Bulk}}error {
+	return nil
+}{{else}}(*action.Result, error) {
+	return action.Success("Done."), nil
+}{{end}}
