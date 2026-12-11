@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -22,6 +24,8 @@ import (
 	codeeditor "shop/docs/forms/code-editor/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
+	textinput "shop/docs/forms/text-input/admin"
+	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -31,19 +35,30 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 
 // scenes builds the resource of each previewed Go sample, by its ID.
 var scenes = map[string]func() resource{
-	"forms/checkbox-list/1":  func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":  customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":  customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":  customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":  customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":  customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":  customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10": product(checkboxlist.TagsForm),
-	"forms/code-editor/1":    func() resource { return codeeditor.Products() },
-	"forms/key-value/1":      func() resource { return keyvalue.Products() },
-	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":         func() resource { return slider.Customers() },
-	"forms/slider/4":         product(slider.StockLevelsForm),
+	"forms/checkbox-list/1":   func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":   customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":   customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":   customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":   customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":   customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":   customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":  product(checkboxlist.TagsForm),
+	"forms/code-editor/1":     func() resource { return codeeditor.Products() },
+	"forms/key-value/1":       func() resource { return keyvalue.Products() },
+	"forms/key-value/3":       product(keyvalue.FixedSpecificationsForm),
+	"forms/slider/1":          func() resource { return slider.Customers() },
+	"forms/slider/4":          product(slider.StockLevelsForm),
+	"forms/text-input/1":      func() resource { return textinput.Customers() },
+	"forms/text-input/17":     order(textinput.NumberForm),
+	"forms/text-input/18":     product(textinput.UnitsForm),
+	"forms/text-input/19":     customer(textinput.EmailIconForm),
+	"forms/text-input/20":     customer(textinput.CountryIconForm),
+	"forms/text-input/23":     product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":     product(textinput.DollarsForm),
+	"layouts/grid-and-flex/1": func() resource { return gridandflex.Products() },
+	"layouts/grid-and-flex/2": product(gridandflex.NameAndSKUForm),
+	"layouts/grid-and-flex/3": customer(gridandflex.CustomerForm),
+	"layouts/grid-and-flex/4": product(gridandflex.DetailsBesideStatusForm),
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -151,4 +166,23 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	}
+}
+
+// order returns the resource of a sample's form of an order, which any
+// member of the team may open, as a scene reads it alone.
+func order(build func(o *models.Order) *form.Form) func() resource {
+	every := func() auth.Ability[models.User] { return anyone }
+	each := func(*models.Order) auth.Ability[models.User] { return anyone }
+
+	return func() resource {
+		return halogen.NewResource[models.Order, models.User]().
+			Policy(halogen.Policy[models.Order, models.User]{ViewAny: every, Create: every, Update: each, Delete: each}).
+			Form(build).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
+	}
+}
+
+// anyone allows every member of the team.
+func anyone(context.Context, *models.User) error {
+	return nil
 }

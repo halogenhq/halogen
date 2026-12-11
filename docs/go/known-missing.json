@@ -222,11 +222,6 @@
       "phase": "P70"
     },
     {
-      "page": "forms/form-state",
-      "phase": "P70",
-      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
-    },
-    {
       "page": "forms/hidden",
       "phase": "P70"
     },
@@ -275,11 +270,6 @@
       "reason": "TagsInput has no Trim, WithoutTrim or StripCharacters setters"
     },
     {
-      "page": "forms/text-input",
-      "phase": "P70",
-      "reason": "TextInput has no CurrentPassword, MultipleOf, GT to LTE setters, or prefix and suffix actions (T70.9)"
-    },
-    {
       "page": "forms/textarea",
       "phase": "P70"
     },
@@ -296,11 +286,6 @@
       "page": "forms/toggle-buttons",
       "phase": "P70",
       "reason": "ToggleButtons has no Multiple setter (T70.5), and its samples need Go Shop's orders (T70.12)"
-    },
-    {
-      "page": "forms/transforming-values",
-      "phase": "P70",
-      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
     },
     {
       "page": "forms/tree-selects",
@@ -423,11 +408,6 @@
       "page": "layouts/fused-group",
       "phase": "P70",
       "reason": "its samples use Repeater (T70.14)"
-    },
-    {
-      "page": "layouts/grid-and-flex",
-      "phase": "P70",
-      "reason": "a field's column span takes no value by container size, as Rust's does (T70.7)"
     },
     {
       "page": "layouts/index",
