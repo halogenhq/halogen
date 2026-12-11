@@ -31,10 +31,11 @@ class BrokenLinksNotice extends HTMLElement {
         const { count, url } = this.#props;
         if (count === 0) return;
         const notice = this.appendChild(document.createElement('p'));
-        notice.className = 'redirects-sidebar-notice';
+        notice.className = 'px-4 py-2 text-sm text-muted-foreground in-data-[collapsible=icon]:hidden';
         notice.append(`${count === 1 ? '1 redirect leads' : `${count} redirects lead`} nowhere. `);
         const link = notice.appendChild(document.createElement('a'));
         link.href = url;
+        link.className = 'text-primary-text underline underline-offset-4';
         link.download = 'broken-links.csv';
         link.textContent = 'Download the list';
     }

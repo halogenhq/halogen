@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "build:theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify",
+        "build:redirects": "tailwindcss -i src/admin/plugins/redirects/css/redirects.css -o src/admin/plugins/redirects/dist/redirects.css --minify",
         "build:halogen": "vite build --config vite.halogen.config.ts",
         "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
         "types:halogen": "json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions --style.singleQuote --style.tabWidth 4 --style.printWidth 120"

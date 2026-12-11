@@ -63,7 +63,7 @@
 
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
@@ -871,11 +871,15 @@ impl PluginInstalls {
     }
 }
 
-/// The `<link>`s of `stylesheets`, in order.
+/// The `<link>`s of `stylesheets`, each URL once, in the order they first come: two plugins that
+/// ship one stylesheet, such as a shared kit's, link it once.
 pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
+    let mut seen = HashSet::new();
     stylesheets
         .iter()
-        .map(|stylesheet| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&stylesheet.href())))
+        .map(Stylesheet::href)
+        .filter(|href| seen.insert(href.clone()))
+        .map(|href| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&href)))
         .collect()
 }
 
@@ -1421,6 +1425,16 @@ mod tests {
             })
             .collect();
         assert_eq!(urls, ["/build/elements.css", "https://fonts.example.com/map.css"]);
+    }
+
+    #[test]
+    fn the_page_links_a_stylesheet_that_two_modules_ship_once() {
+        let kit = || Stylesheet::new("https://cdn.example.com/kit.css".into());
+        let links = stylesheet_links(&[kit(), Stylesheet::new("https://cdn.example.com/map.css".into()), kit()]);
+        assert_eq!(
+            links,
+            r#"<link rel="stylesheet" href="https://cdn.example.com/kit.css"><link rel="stylesheet" href="https://cdn.example.com/map.css">"#
+        );
     }
 
     #[test]
