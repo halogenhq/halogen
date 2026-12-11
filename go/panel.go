@@ -24,19 +24,21 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
-	id                   string
-	path                 string
-	brandName            string
-	loginField           string
-	userName             func(user *U) string
-	access               auth.Ability[U]
-	renderer             Renderer
-	resources            []AnyResource
-	tenancy              tenancy[U]
-	encryptHistory       bool
-	databaseTransactions bool
-	languages            languages[U]
-	formDefaults         bind.FormDefaults
+	id                    string
+	path                  string
+	brandName             string
+	loginField            string
+	userName              func(user *U) string
+	access                auth.Ability[U]
+	renderer              Renderer
+	resources             []AnyResource
+	tenancy               tenancy[U]
+	encryptHistory        bool
+	databaseTransactions  bool
+	languages             languages[U]
+	formDefaults          bind.FormDefaults
+	filesDisk             string
+	maxPendingUploadBytes int64
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -218,6 +220,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
+	p.pruneUploads(app)
 
 	return nil
 }

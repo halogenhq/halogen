@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -132,6 +133,9 @@ type Input struct {
 	// password, which a write checks against their hash once the input is
 	// valid.
 	CurrentPassword bool
+	// Upload, when set, makes the field a file field: its value is the
+	// paths of stored files and the tokens of uploads, which a write stores.
+	Upload *files.Upload
 }
 
 // Link is a belongs-to-many relationship whose related records a field
@@ -214,6 +218,15 @@ type Table struct {
 	// Adjustments are what the table's columns, filters and tabs change for
 	// each request.
 	Adjustments []TableAdjustment
+	// Images are the image columns that read their images' paths from a
+	// disk, whose URLs the list sends in their place.
+	Images []ImageColumn
+}
+
+// ImageColumn is an image column whose values are paths on Storage.
+type ImageColumn struct {
+	Name    string
+	Storage files.Storage
 }
 
 // Aggregate is a column that aggregates the records that a relationship

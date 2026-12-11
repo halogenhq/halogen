@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -329,6 +330,11 @@ type bound struct {
 	label   *i18n.Label
 	source  source
 	builtin schema.BuiltinColumn
+	// image is whether the column shows images, which the card leaves off
+	// its meta.
+	image bool
+	// storage is the disk that an image column reads its paths from.
+	storage *files.Storage
 }
 
 // ValueColor returns the color of the cells whose value is value.

@@ -308,6 +308,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			continue
 		}
 		problems = append(problems, list(&table, column))
+		if column.storage != nil {
+			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
+		}
 		columns = append(columns, column)
 	}
 	for _, ptr := range t.searchable {
@@ -540,9 +543,10 @@ func placeOnCards(columns []bound, title string) {
 	// before it, the least.
 	placed := 0
 	for i := range columns {
-		column := columns[(titled+1+i)%len(columns)].base
+		next := columns[(titled+1+i)%len(columns)]
+		column := next.base
 		hidden := column.ToggledHiddenByDefault != nil && *column.ToggledHiddenByDefault
-		if placed == cardMeta || column.Card != "" || hidden {
+		if placed == cardMeta || column.Card != "" || hidden || next.image {
 			continue
 		}
 		column.Card = schema.CardRoleMeta

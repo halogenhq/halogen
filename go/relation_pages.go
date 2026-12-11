@@ -331,6 +331,9 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 			return schema.RelationManagerTable{}, err
 		}
 	}
+	if err := mp.imageURLs(r, &table.Records, table.Can); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	if readOnly {
 		table.Resource.Table.RecordActions = viewOnly(table.Resource.Table.RecordActions)
 		table.Resource.Table.ToolbarActions = []schema.ActionItem{}

@@ -18,7 +18,8 @@ import (
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// and relations.<verb> for a record's relation managers' endpoints.
+// relations.<verb> for a record's relation managers' endpoints, and the
+// panel's uploads, for the endpoint that keeps a file field's upload.
 // In a panel with tenants, the dashboard and the resources' routes move
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
@@ -32,12 +33,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Post("/logout", p.logout).Name("logout")
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
+			member.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
+			route.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(route)
 		})
 	})
