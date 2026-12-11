@@ -1,0 +1,35 @@
+package form_test
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
+	probe, s := bind.NewProbe[section]()
+	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
+		QueryFunc(func(query *model.Builder[section], _ *member) *model.Builder[section] {
+			return query.WhereNull("parent_id")
+		}),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input := bound.Inputs[0]; input.NarrowsFor != reflect.TypeFor[member]() || input.Holds == nil {
+		t.Errorf("the tree narrows for %v, and a write checks its choice %v", input.NarrowsFor, input.Holds != nil)
+	}
+
+	probe, s = bind.NewProbe[section]()
+	_, err = form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
+		QueryFunc(func(query *model.Builder[story], _ *member) *model.Builder[story] { return query }),
+	).BindForm(probe)
+	if err == nil || !strings.Contains(err.Error(), "narrows a query of form_test.story") {
+		t.Errorf("a query of another model binds with %v", err)
+	}
+}

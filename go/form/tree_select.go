@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -24,6 +25,7 @@ type TreeSelect struct {
 
 	expanded     bool
 	ignoreRecord bool
+	narrow       *narrowing
 	source       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	node         func() (func(ctx context.Context, key any) (any, bool, error), error)
 }
@@ -53,11 +55,20 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if t.ignoreRecord && reflect.TypeFor[R]() != probe.Type() {
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
-		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
+		choices := bind.Choices[R]{Title: titleColumn}
+		if narrow := t.narrow; narrow != nil {
+			if narrow.related != reflect.TypeFor[R]() {
+				return selectSource{}, fmt.Errorf("the %s tree select's QueryFunc narrows a query of %s, but the relationship's records are %s", column.Column, narrow.related, reflect.TypeFor[R]())
+			}
+			choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
+				return narrow.narrow(ctx, query).(*model.Builder[R])
+			}
+		}
+		records, err := bind.NewRecords(choices)
 		if err != nil {
 			return selectSource{}, err
 		}
-		options, err := treeOptions[R](titleColumn, parentColumn, t.ignoreRecord)
+		options, err := treeOptions[R](titleColumn, parentColumn, t.ignoreRecord, choices.Narrow)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -72,6 +83,7 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 			exists:       model.Exists[R](),
 			options:      options,
 			labels:       records.Labels,
+			holds:        records.Holds,
 		}, nil
 	}
 	t.node = func() (func(ctx context.Context, key any) (any, bool, error), error) {
@@ -87,6 +99,19 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 // puts it there. The related model must be the form's own.
 func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 	t.ignoreRecord = true
+
+	return t
+}
+
+// QueryFunc narrows the records that the tree offers, and that a write may
+// choose, to those of the query that narrow returns from the related
+// model's query, within its resource's scope in the panel, for the user, as
+// [Select.QueryFunc] does. A record whose parent the query leaves out leaves
+// the tree with it.
+func (t *TreeSelect) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
+	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: func(ctx context.Context, query any) any {
+		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+	}}
 
 	return t
 }
@@ -129,7 +154,11 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
+	input.Holds = source.holds
 	input.TreeNode = node
+	if t.narrow != nil {
+		input.NarrowsFor = t.narrow.user
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TreeSelect: tree})
 
 	return component, []bind.Input{input}, err
@@ -141,7 +170,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 // query edits when ignoreRecord. An option under a record that the options
 // leave out names it as its parent all the same, so that the renderer leaves
 // it out too.
-func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
+func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool, narrow func(ctx context.Context, query *model.Builder[R]) *model.Builder[R]) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
 	t := reflect.TypeFor[R]()
 	key, err := model.KeyField(t)
 	if err != nil {
@@ -172,6 +201,9 @@ func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (fu
 		b := model.Query[R]()
 		if base, ok := query.Base.(*model.Builder[R]); ok {
 			b = base
+		}
+		if narrow != nil {
+			b = narrow(ctx, b)
 		}
 		found, err := bind.OrderBy(ctx, b, titleColumn, false).Limit(treeOptionsLimit).Get(ctx)
 		if err != nil {
