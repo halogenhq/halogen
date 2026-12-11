@@ -1,6 +1,6 @@
 ---
 title: Manage related records
-description: Define owner-scoped related tables, modal forms, relationship actions and manager tabs on resource pages.
+description: Define owner-scoped related tables, modal forms, relationship actions, join-row columns and manager tabs on resource pages.
 type: how-to
 related:
   - resources/record-pages
@@ -92,7 +92,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The Edit page shows **New order**, **Edit** and **Delete**. Creation supplies the owner foreign key on the server. Registration is typed to the owner model; an absent related resource fails boot.
+The Edit page shows **New order**, **Edit** and **Delete**: the create button names the manager's model label. Creation supplies the owner foreign key on the server. Registration is typed to the owner model; an absent related resource fails boot.
 
 Edit requires the owner's `update` ability before manager writes. View displays read-only managers, retaining row **View** without write-oriented header or toolbar actions. The form's width also constrains managers.
 
@@ -108,11 +108,11 @@ Header actions can create, attach or associate. Rows can edit, view, delete, det
 
 ## Attach existing records
 
-A many-to-many relation stores links in its join table. This supplier relation declares the columns used by the manager:
+A many-to-many relation stores links in its join table. The join row's own columns, such as whether a supplier is the preferred one for a product and how many days its deliveries take, live on a `#[join_row]` struct that the relation names as its second type:
 
 ```rust,standalone_crate {title="src/models/supplier.rs"}
 # use app::*;
-use laravel::model::{BelongsToMany, model};
+use laravel::model::{BelongsToMany, join_row, model};
 use laravel::time::Timestamp;
 
 use crate::models::Product;
@@ -126,17 +126,27 @@ pub struct Supplier {
     pub updated_at: Timestamp,
 
     #[belongs_to_many]
-    pub products: BelongsToMany<Product>,
+    pub products: BelongsToMany<Product, Supply>,
+}
+
+/// The row of `product_supplier` that links a supplier to a product it delivers.
+#[join_row(table = "product_supplier")]
+pub struct Supply {
+    /// Whether the shop orders the product from this supplier first.
+    #[default]
+    pub preferred: bool,
+    /// How many days the supplier's deliveries take.
+    pub lead_time_days: Option<i32>,
 }
 # fn main() {}
 ```
 
-Configure attach and detach:
+Configure attach and detach, and show the join row's columns beside the product's own:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/products.rs"}
 # use app::*;
 # use laravel::auth::policy;
-# use laravel::model::{BelongsToMany, model};
+# use laravel::model::{BelongsToMany, join_row, model};
 # use laravel::time::Timestamp;
 # use crate::models::User;
 # #[model]
@@ -146,7 +156,13 @@ Configure attach and detach:
 #     pub created_at: Timestamp,
 #     pub updated_at: Timestamp,
 #     #[belongs_to_many]
-#     pub products: BelongsToMany<Product>,
+#     pub products: BelongsToMany<Product, Supply>,
+# }
+# #[join_row(table = "product_supplier")]
+# pub struct Supply {
+#     #[default]
+#     pub preferred: bool,
+#     pub lead_time_days: Option<i32>,
 # }
 # pub struct SupplierPolicy;
 # #[policy]
@@ -159,7 +175,7 @@ Configure attach and detach:
 use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
 use halogen::form::{Form, TextInput};
 use halogen::relation_manager::{HeaderActions, RelationManagers};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{IconColumn, Table, TextColumn};
 
 use crate::models::Product;
 
@@ -176,6 +192,8 @@ impl ProductsRelationManager {
         table.columns((
             TextColumn::new(Product::name).description(Product::sku).searchable(),
             TextColumn::new(Product::stock).numeric(0),
+            IconColumn::join_row(Supply::preferred).boolean(),
+            TextColumn::join_row(Supply::lead_time_days).suffix(" days"),
         ))
     }
 
@@ -216,7 +234,7 @@ impl SupplierResource {
 # fn main() {}
 ```
 
-Both require a belongs-to-many relationship and the related record's `update` ability. Detach removes the link while retaining the record; bulk detach checks each record.
+Attach and detach require a belongs-to-many relationship and the related record's `update` ability. Detach removes the link while retaining the record; bulk detach checks each record.
 
 | Picker method | Behaviour |
 |---|---|
@@ -236,6 +254,12 @@ fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
 ```
 
 Picker options on Create and duplicate-link options on actions other than Attach fail boot.
+
+## Show the join row's columns
+
+`TextColumn::join_row` and `IconColumn::join_row` take a column of the relation's join row, such as `Supply::lead_time_days`, and keep the formatting of their kind: `boolean()`, `date()`, `suffix` and the rest. The manager reads each page's join rows with one more query, and each record carries the column under its name. Attach's modal and the rows' Edit set the join row's columns through a form over the join row, and a record attached without one takes the columns' defaults.
+
+A join-row column can't sort or search the table. Boot fails when the relation has no join row of the column's type, when the related model has a column of the same name, and when a resource's own table shows a join-row column, since only a manager reads the row that links a record to its owner.
 
 ## Associate through a foreign key
 
@@ -335,7 +359,6 @@ Badges may load asynchronously. Visibility is synchronous; hidden manager endpoi
 Arguments cover `relationship`, labels, icon, title attribute, foreign key, user, input, version, projection and transactions. Managers accept rules, mutations, hooks, locks, notifications and replacement writes. Infolists, query scopes, navigation and global search belong to the related resource; page redirect hooks don't belong to a manager.
 
 Use a [relation page](record-pages.md) for a dedicated related list, or a [nested resource](nested-resources.md) when children need full pages. Don't register the same manager as a tab and a relation page.
-
 
 ## See also
 

@@ -32,7 +32,9 @@ use crate::table::{Collation, Column, TableColumn, column};
 /// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
 /// - [`Aggregated`]: whether a relation relates any record, or the sum or average of a column of
 ///   those it relates, as in [`exists`](TextColumn::exists), [`sum`](TextColumn::sum) and
-///   [`avg`](TextColumn::avg), which the table can neither sort nor search.
+///   [`avg`](TextColumn::avg), which the table can neither sort nor search;
+/// - [`Joined`]: a column of the join row that links each record to a relation manager's owner, as
+///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
 /// ```ignore
 /// TextColumn::new(Post::status).badge().labels(Status::options()).colors([(Status::Published, Color::Success)])
@@ -43,6 +45,7 @@ use crate::table::{Collation, Column, TableColumn, column};
 /// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
 /// TextColumn::count(Post::comments).sortable()
 /// TextColumn::sum(Post::comments, Comment::votes)
+/// TextColumn::join_row(Beat::since).date()
 /// ```
 ///
 /// A relation column's relation is a relation method of the model, written as a path in the
@@ -92,6 +95,11 @@ pub enum Counted {}
 /// records, or a [`TextColumn`] of the sum or average of their column.
 #[derive(Debug)]
 pub enum Aggregated {}
+
+/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a column of the join row that
+/// links each record to a relation manager's owner.
+#[derive(Debug)]
+pub enum Joined {}
 
 /// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
@@ -203,6 +211,17 @@ impl<M, V> TextColumn<M, V, Computed> {
     pub fn without_global_search(mut self) -> Self {
         self.column.set_without_global_search();
         self
+    }
+}
+
+impl<M, V> TextColumn<M, V, Joined> {
+    /// Shows `column` of the join row that links each record to the owner of the relation manager
+    /// whose table holds the column, as in `TextColumn::join_row(Beat::since)`, for a
+    /// `#[belongs_to_many]` relation whose join row is `J`, as `BelongsToMany<Category, Beat>`'s is.
+    /// The manager reads each page's join rows with one more query, and the record carries the
+    /// column under its name, which no column of the related model may share.
+    pub fn join_row<J: 'static>(column: laravel::model::Column<J, V>) -> Self {
+        Self::of(Column::join_row::<J>(column.name()), None)
     }
 }
 
@@ -1142,6 +1161,16 @@ mod tests {
         assert!(TextColumn::computed("headline", |_: &Post| 1).column().is_computed());
         assert!(!TextColumn::new(Post::TITLE).column().is_computed());
         assert!(!TextColumn::count(Post::comments).column().is_computed());
+    }
+
+    #[test]
+    fn a_join_rows_column_names_its_join_row_and_reads_no_attribute() {
+        struct Reading;
+        let column = Column::join_row::<Reading>("since");
+        assert_eq!(column.join_row_type(), Some(std::any::TypeId::of::<Reading>()));
+        assert_eq!(column.name(), "since");
+        assert!(!column.is_computed() && !column.is_sortable() && !column.is_searchable());
+        assert_eq!(TextColumn::new(Post::TITLE).column().join_row_type(), None);
     }
 
     #[test]

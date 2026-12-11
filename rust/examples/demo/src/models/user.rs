@@ -9,8 +9,8 @@ use laravel::crypt::Encrypted;
 use laravel::db::{Builder, Json};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
-use laravel::time::Timestamp;
+use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
+use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, Post, Publication};
@@ -116,10 +116,20 @@ pub struct User {
     pub reviewed_posts: HasMany<Post>,
     /// The sections the staff member covers, their beats.
     #[belongs_to_many]
-    pub categories: BelongsToMany<Category>,
+    pub categories: BelongsToMany<Category, Beat>,
     /// The titles the staff member works for. Admins run every title, whether or not it lists them.
     #[belongs_to_many]
     pub publications: BelongsToMany<Publication>,
+}
+
+/// A staff member's beat, the row of `category_user` that links them to a section they cover.
+#[join_row(table = "category_user")]
+pub struct Beat {
+    /// Whether they lead the section's editors.
+    #[default]
+    pub lead_editor: bool,
+    /// When they started covering it.
+    pub since: Option<civil::Date>,
 }
 
 /// Where password reset and verification emails go.

@@ -27,7 +27,7 @@ pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::select_column::SelectColumn;
-pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
+pub use columns::text_column::{Aggregated, Computed, Counted, Joined, Related, Stored, TextColumn};
 pub use columns::text_input_column::TextInputColumn;
 pub use columns::toggle_column::ToggleColumn;
 pub use count::{limited_total, reversed_window};

@@ -1,17 +1,17 @@
 use halogen::schema::props::TableState;
 use halogen_redirects::{Redirect, RedirectStatus, RedirectsConfig};
 use laravel::db::{Json, seeder};
-use laravel::model::{IntoRow, create, row};
+use laravel::model::{IntoRow, create, joined, row};
 use laravel::storage;
 use laravel::str::{Str, Ulid};
-use laravel::time::{Dates, Timestamp, ToSpan, today};
+use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde_json::json;
 
 use super::publications::title;
 use super::staff::member;
 use super::{at, ulid_at};
 use crate::models::{
-    Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Role, SavedView, Stage, Tag, User,
+    Beat, Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Role, SavedView, Stage, Tag, User,
     Visibility,
 };
 
@@ -279,7 +279,26 @@ pub async fn newsroom() -> laravel::Result<()> {
             .map(|category| category.id)
     };
     let editor = member("editor@example.com").await?;
-    let beats: Vec<i64> = ["News", "Tutorials"].into_iter().filter_map(id_of).collect();
+    // The editor leads News, which they have covered since the magazine began, and joined Tutorials later.
+    let beats = [
+        (
+            "News",
+            joined!(Beat {
+                lead_editor: true,
+                since: Some(civil::date(2019, 4, 1))
+            }),
+        ),
+        (
+            "Tutorials",
+            joined!(Beat {
+                since: Some(civil::date(2023, 9, 1))
+            }),
+        ),
+    ];
+    let beats: Vec<_> = beats
+        .into_iter()
+        .filter_map(|(name, beat)| Some((id_of(name)?, beat)))
+        .collect();
     editor.categories().attach(beats).await?;
 
     let tags = tags(&forge, &TAGS).await?;

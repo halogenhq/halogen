@@ -246,7 +246,8 @@ pub(super) fn modal_prop<U: PanelUser>(
 
 /// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
 /// user may run, the labels of the records that its create modal's relationship selects start with,
-/// and a page of its records, with what the user may do to each.
+/// and a page of its records, with their join rows' columns that the table shows and what the user
+/// may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ManagerPage {
@@ -296,7 +297,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     };
     let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
     let IndexRecords {
-        records,
+        mut records,
         can,
         record_actions,
         bulk_actions,
@@ -307,6 +308,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         .reads()
         .index(Some(user), query.clone(), Narrowing::default())
         .await?;
+    manager.add_join_rows(&mut records).await?;
     if read_only {
         schema.table.record_actions = schema
             .table

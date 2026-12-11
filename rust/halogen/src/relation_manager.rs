@@ -35,12 +35,14 @@
 //! so does a link to the page that opens the manager's tab.
 
 use std::any::{Any, TypeId, type_name};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
@@ -127,6 +129,42 @@ pub trait BoundRelation<U>: Resource<U> {
         action: &'a str,
         search: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<SelectOption>>;
+
+    /// Adds the columns of each record's join row that the table's
+    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `records`, a page of the
+    /// manager's records as [`index`](crate::ResourceReads::index) gives them, with one query.
+    fn add_join_rows<'a>(&'a self, records: &'a mut Value) -> BoxFuture<'a, ()>;
+}
+
+/// The route keys of the records of `page`, a page of a list's records as
+/// [`index`](crate::ResourceReads::index) gives them, whose route key is the attribute
+/// `route_key`.
+pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
+    page["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| crate::macro_support::option_text(&record[route_key]))
+        .collect()
+}
+
+/// Adds the `columns` of each record's join row in `join_rows`, which holds them by route key, to
+/// the records of `page`, whose route key is the attribute `route_key`. A record without a join row
+/// shows none.
+pub fn add_join_rows(page: &mut Value, route_key: &str, columns: &[&str], join_rows: &BTreeMap<String, Value>) {
+    let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for record in records {
+        let join_row = crate::macro_support::option_text(&record[route_key]).and_then(|key| join_rows.get(&key));
+        let Value::Object(record) = record else {
+            continue;
+        };
+        for column in columns {
+            let value = join_row.map_or(Value::Null, |join_row| join_row[*column].clone());
+            record.insert((*column).to_owned(), value);
+        }
+    }
 }
 
 /// Marks a relation manager of the model `M`'s relation, which `#[halogen::relation_manager]`
@@ -1140,5 +1178,26 @@ mod tests {
         use crate::action::AssociateAction;
 
         HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
+    }
+
+    #[test]
+    fn each_record_of_a_page_takes_the_shown_columns_of_its_join_row() {
+        let mut page = serde_json::json!({
+            "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
+            "total": 2,
+        });
+        assert_eq!(page_keys(&page, "slug"), ["news", "tutorials"]);
+        let join_rows = BTreeMap::from([(
+            "news".to_owned(),
+            serde_json::json!({ "lead_editor": true, "since": "2024-03-01", "notes": "x" }),
+        )]);
+        add_join_rows(&mut page, "slug", &["lead_editor", "since"], &join_rows);
+        assert_eq!(
+            page["data"],
+            serde_json::json!([
+                { "slug": "news", "name": "News", "lead_editor": true, "since": "2024-03-01" },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "since": null },
+            ])
+        );
     }
 }
