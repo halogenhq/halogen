@@ -1,6 +1,6 @@
 ---
-title: Build a page from fields, tables and widgets
-description: Write a page in Rust from fields, entries, a table and widgets, over data you load and save yourself, such as the store's settings.
+title: "Build a page from fields, tables and widgets"
+description: Build settings and reports from typed form input, page submits, scoped tables, actions and widgets.
 type: how-to
 related:
   - pages/custom-pages
@@ -13,13 +13,11 @@ prerequisites:
 filament: Custom pages with a schema
 ---
 
-Build a settings form or a report in Rust, for data that doesn't need a resource's record pages.
-
-Before you start: register a [panel](../panels/index.md) and read [Lay out a form](../layouts/compose.md).
+Give staff a settings form whose data you load and save, without declaring a resource for a single settings row. Register a [panel](../panels/index.md) and understand [typed forms](../forms/index.md) first.
 
 ## Write a settings page
 
-Declare the page with `#[halogen::page]` and its data with `halogen::Input`. `components` builds the form, `mount` loads its values and `submit` saves the validated input:
+Declare input separately from storage. The page builds controls, mounts data and receives validated input on submit:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -94,34 +92,31 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-Shop's `Setting::current()` reads its row of settings, and creates it with defaults when it doesn't exist. Register the page with `.page::<SettingsPage>()`. It shows as **Settings** at `/admin/settings`: the macro derives both the title and the slug from the type's name without `Page`.
+Register `SettingsPage` with `.page::<SettingsPage>()`. Its type name without `Page` derives **Settings** and `settings` by the contract's naming rule. Its URL is `/admin/settings`, including the current tenant when configured. Use `SettingsPage::url()` or `url_in::<P>()` to build links.
 
-`SettingsPage::url()` builds its URL under the panel's path and the current tenant. A submit that succeeds stays on the page with **Saved.**, unless its [`ActionResult`](../actions/results.md) names another toast or a redirect. A client error such as `laravel::abort_with(409, "…")` shows its message, and the form keeps what the user typed.
+`ActionResult::none()` keeps the page open and uses the default saved feedback. Explicit results can choose another notification or redirect. A failed submit keeps input; a field validation error appears beside that field.
 
-## Decide who may submit
+## Separate reading from submitting
 
-The macro's `policy` decides who may open the page and see its item; a denied visit answers `403`. `authorize_submit` decides apart who may save, and returns a `bool`, an `Access`, or a `laravel::Result` of either.
+The page's policy controls visits and navigation. `authorize_submit` controls saving and accepts a policy-style result. A denial makes the form read-only, removes **Save changes**, and shows its message. A forged submit returns `403` before the handler runs.
 
-In the example, the staff read the settings but can't save them. They see the form read-only, with no **Save changes** button and the denial's message above it. A forged save answers `403` before `submit` runs. Without `authorize_submit`, everyone who may open the page may save. Without `submit`, the form is read-only.
+Without `authorize_submit`, admitted users may submit. Without `submit`, the page is read-only. With panel database transactions, submits and header actions run inside a transaction.
 
 | Function | Purpose | Default |
 |---|---|---|
-| `components(form)` | Builds the form, synchronously | Required |
-| `mount(user)` | Loads the initial data; may be async | The fields' defaults |
-| `submit(user, data)` | Saves the validated data; may be async | No submit |
-| `authorize_submit(user)` | Authorizes the save | Access to the page |
-| `title(user, data)`, `subheading(user, data)` | Word the heading from the mounted data, when there is some | The macro's title; no subheading |
-| `submit_label(user, data)` | Words the submit button | **Save changes** |
-| `header_actions(actions)` | Declares typed page actions | None |
-| `header_widgets(widgets)`, `footer_widgets(widgets)` | Declare widgets around the content | None |
-| `table()` | Places a table under the form | None |
-| `navigation_badge(user)` | Resolves a deferred badge for the item; may be async | None |
-
-With `Panel::database_transactions()`, the submit and the header actions run in database transactions. A page's fields support [form actions](../forms/form-actions.md), [relationship selects](../forms/relationship-select.md), [dependent options](../forms/dependent-options.md) and uniqueness rules, and their option requests go to the page's own routes.
+| `components` | Build `Form<Data>` | Required |
+| `mount` | Load initial input | Field defaults |
+| `submit` | Save validated input | Read-only |
+| `authorize_submit` | Authorize the write | Page admission |
+| `title`, `subheading`, `submit_label` | Resolve heading and button text | Declared title, no subheading, **Save changes** |
+| `header_actions` | Declare typed commands | None |
+| `header_widgets`, `footer_widgets` | Place widgets | None |
+| `table` | Place a table below the form | None |
+| `navigation_badge` | Resolve the item's count | None |
 
 ## Show a table under the form
 
-Return a `PageTable` from `table()`. A page with only a table uses an empty `Form<()>`:
+Use a registered resource's scoped table for a low-stock report:
 
 ```rust,standalone_crate {title="src/admin/pages/low_stock.rs"}
 # use app::*;
@@ -156,15 +151,11 @@ impl LowStockPage {
 # fn main() {}
 ```
 
-`PageTable::resource` uses the resource's scoped table, with its row links and actions. The example lists the products below ten units, fewest first. A user whom the resource's list denies sees no table. [Table widgets](../widgets/table-widgets.md) describes the query and column options.
-
-`PageTable::source(source, table)` lists rows of a [`TableSource`](../tables/custom-data.md) from another system. Those rows have no record pages or row actions, and a search, sort or filter the source can't do fails the boot check.
-
-The table's state travels in namespaced query parameters such as `table[page]=2`. Each change of the table reloads its data alone and keeps the page's form as it is.
+`PageTable::resource` preserves the resource's access, query scope, links and actions. Denied list access omits the table. `PageTable::source` instead uses a `TableSource` and its declared capabilities; unsupported operations fail boot. Table changes reload its data without replacing form input. Query keys are namespaced, such as `table[page]`.
 
 ## Add actions and widgets to the header
 
-Add a typed `PageAction` through `header_actions`. This one lets admins clear the store's cache:
+A typed page action can clear cached store settings:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -228,13 +219,13 @@ impl PageAction<SettingsPage> for ClearCache {
 # fn main() {}
 ```
 
-The action posts to `/admin/settings/actions/clear-cache`, under the page's policy and the action's own authorization. A denied action is hidden, and a forged request answers `403`. `PageActionGroup` gathers actions in a menu; [Place actions on pages](../actions/placing-actions.md) covers groups, modals and shortcuts.
+Registering it gives the `clear-cache` action ID and a page action endpoint. Page and action authorization both run. A denied action is omitted and a forged request returns `403`.
 
-Use `header_widgets` or `footer_widgets` with `widgets.add::<ShopOverview>()` to place [widgets](../widgets/write-a-widget.md) around the content. Their filters are `()`. The widgets that `visible_for` allows load after the page, and a widget registered in both places fails the boot.
+`header_widgets` and `footer_widgets` take a `Widgets<User>` builder. Add types through `add::<W>()`; widget filters are `()`. Visibility gates deferred content. The same widget cannot occupy both positions.
 
 ## Word the heading and the button for the user
 
-Place `title`, `subheading` and `submit_label` in the page's `impl` block. Each receives the user and the mounted data, when `mount` gave some:
+Callbacks receive the user and optional mounted input:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -288,44 +279,22 @@ fn submit_label(_user: &User, _settings: Option<&StoreSettings>) -> Option<Strin
 # fn main() {}
 ```
 
-The submit button says **Save changes** unless `submit_label` words it. Word it for what submitting does when that isn't an edit, as a page that registers a new tenant submits with **Register**. A [wizard](../layouts/wizard.md)'s own `submit_label` names the button on its last step.
+Changing the heading doesn't rename navigation. The macro's `navigation_label` controls that item. A wizard may supply its own final submit label.
 
-The navigation item keeps the macro's title or `navigation_label`, so a heading that follows the data doesn't rename the item.
+## Place and generate the page
 
-## Set the page's place and path
-
-The macro's arguments set the page's URL and its place in the navigation:
-
-| Argument | Purpose | Default |
-|---|---|---|
-| `policy` | The access policy, without a record | Required |
-| `user` | The panel's user model | `crate::models::User` |
-| `slug` | The path segment | The type's name without `Page`, in kebab case |
-| `title` | The heading and the browser's title | The type's name without `Page`, as words |
-| `navigation_label` | The item's label | The title |
-| `navigation_icon` | The item's `Icon` | None |
-| `navigation_group` | A typed group value | None |
-| `navigation_sort` | The item's order, lowest first | After the sorted items |
-| `navigation` | Whether the page has an item | `true` |
-| `max_content_width` | Overrides the [content width](../panels/layout.md#give-one-page-its-own-width) | The panel's width |
-| `cluster` | Joins a [cluster](../panels/clusters.md) and its path | None |
-| `discussions` | Adds a [discussion](../realtime/discussions.md) | None |
-| `requires_tenant_subscription` | Overrides the [subscription requirement](../tenancy/billing.md) | The panel's requirement |
-
-`page_with` overrides the registration's options in each panel; see [Run several panels](../panels/multiple-panels.md). The macro also declares [record pages](../resources/record-pages.md) with `resource = OrderResource, record`, which have no `subheading` or `submit_label`.
-
-## Generate a page
+The macro requires `policy`; `user` defaults to `crate::models::User`. Its `slug`, `title`, navigation label, icon, group, sort and parent options configure its location. `navigation = false` keeps routes without an item. `cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` connect the corresponding panel features.
 
 ```sh
 laravel make:halogen-page Settings --form
 ```
 
-The generator writes `src/admin/pages/settings.rs`, registers the page and creates `tests/settings_page.rs`. `--form` adds typed input, a field, `mount` and `submit`, and a test that opens the page and saves it. With no flag, the page has an empty form. `--read-only` adds an entry and mounted data without `submit`. `--panel Warehouse` writes into that panel's module.
+`--form` creates typed input, mount, submit and a page test. `--read-only` creates mounted display content. `--panel Warehouse` selects another panel module. Record pages instead use `resource = OrderResource, record`; their access and record loading belong to the resource.
 
-A schema page needs no component code of yours. Use a [custom page](custom-pages.md) when its content needs controls that the schema doesn't offer.
 
 ## See also
 
-- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
+- Explanation: [Page kinds](index.md)
 - How-to: [Place actions on pages](../actions/placing-actions.md)
-- Reference: [`Page` on docs.rs](https://docs.rs/halogen/latest/halogen/trait.Page.html)
+- Reference: [Layout components](../layouts/index.md)
+- Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

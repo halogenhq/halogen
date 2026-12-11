@@ -5,6 +5,8 @@
     "---Guides---",
     "panel-access",
     "login",
+    "password-reset",
+    "email-verification",
     "customize-auth-pages",
     "registration",
     "profile",

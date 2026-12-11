@@ -1,6 +1,6 @@
 ---
-title: Brand a panel
-description: Give a panel your name, logo, icons, colors and fonts, choose its light and dark modes, and set how dense it is.
+title: "Brand a panel"
+description: Set the panel’s product identity, fonts, theme modes and density.
 type: how-to
 related:
   - panels/colors
@@ -12,19 +12,13 @@ prerequisites:
 filament: Panel branding and themes
 ---
 
-Give your team a panel with your product's name, logos, colors and fonts.
+Make the panel recognizable through its name, images and accent color. Start with a registered [panel](index.md); serve custom assets from origins allowed by its CSP.
 
-Before you start: configure a panel as described in [Panels](index.md).
+## Name and identify the panel
 
-## Name the panel
+`brand_name` supplies the name used in browser titles and the logo's accessible label. Without it, registration reads the application's name. The brand links to the panel home.
 
-Set `Panel::brand_name("Shop admin")` to name the panel. Without it, the panel reads `APP_NAME` during registration. The name appears in browser titles, such as "Orders · Shop admin", and labels the logo for assistive technology.
-
-The sidebar's brand links to the panel's home. When you supply no logo, the sidebar and login page show the name with a monogram of its initials.
-
-## Add a logo and icons
-
-Configure the brand's images and browser metadata on the panel:
+Configure logos and browser metadata together:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -48,30 +42,24 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-| Method | Purpose | Default |
+| Method | Default | Result |
 |---|---|---|
-| `brand_logo` | Logo URL for the sidebar and login page | Name and monogram |
-| `dark_mode_brand_logo` | Logo URL for dark mode | The regular logo |
-| `brand_logo_height` | Logo height as a CSS length | `1.5rem` |
-| `brand_logo_collapsed` | Mark for the sidebar's icon rail | The brand's monogram |
-| `favicon` | Browser tab icon URL | No custom icon |
-| `touch_icon` | Home screen icon URL; use a 180 px square PNG | No custom icon |
-| `theme_color` | Browser chrome color for each mode | No custom color |
-| `manifest` | Serve `{panel}/manifest.webmanifest` | No manifest |
+| `brand_logo` | Name and monogram | Sidebar and account-page image |
+| `dark_mode_brand_logo` | Regular logo | Dark-mode image |
+| `brand_logo_height` | `1.5rem` | Image height |
+| `brand_logo_collapsed` | Monogram | Icon-rail mark |
+| `favicon` | None | Browser tab icon |
+| `touch_icon` | None | Home-screen icon |
+| `theme_color` | None | Browser chrome color |
+| `manifest` | Disabled | Panel-scoped web manifest |
 
-Image URLs may be public paths or absolute URLs. The manifest uses the brand name, panel path, touch icon and light theme color. `ThemeColor::new` sets both modes; `dark` supplies a separate dark value. An empty color or one containing `;`, `{`, `}`, `<` or `>` panics during construction with "`…` isn't a CSS color".
+`ThemeColor::new` sets both modes; `dark` overrides the dark value. Invalid CSS colors fail construction. Image paths may be relative to the public origin or absolute URLs.
 
-[Icons](icons.md) describes the icons used inside the interface.
+## Choose colors and fonts
 
-## Set the brand color
+`Colors::primary` changes primary buttons, links, selections and focus treatment. [Colors](colors.md) gives the six semantic roles and their derived shades. Theme surfaces are configured in a [custom theme](../extending/themes.md).
 
-Pass `Colors` to `Panel::colors`. The example uses `primary("#3654d5")` for Shop's accent. It colors primary buttons, links, selections, focus rings, the active navigation item and the first chart series.
-
-The palette derives light and dark shades with foreground text at 4.5:1 contrast. The other methods set status colors. [Colors](colors.md) describes their roles and contrast rules.
-
-## Change the fonts
-
-Replace the text and code families with `font` and `mono_font`:
+Replace text and code fonts with stylesheet-backed families:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -88,15 +76,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The renderer serves Inter for text and JetBrains Mono for code. `serif_font` replaces the system serif family. Each configured family retains system fallbacks.
-
-`Font::url` loads a stylesheet containing the family's `@font-face` rules after the panel's stylesheet. Omit the URL for an installed font or rules included in your theme. The default [Content Security Policy](../deployment/csp.md) permits fonts and stylesheets from the panel's origin; serve the files there or configure their origins.
-
-An empty family or one containing quotes, a backslash, `;`, `{`, `}`, `<` or `>` panics during construction with "`…` isn't a font family".
+`serif_font` configures the serif family. Omit a URL when the family is installed or its rules belong to your theme. System fallbacks remain. Invalid or empty family names fail construction. External font and stylesheet origins need matching CSP sources.
 
 ## Choose light or dark
 
-Set the initial theme with `default_theme_mode`:
+Set the default mode and control density on the same builder:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -113,29 +97,19 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-| Option | Effect |
-|---|---|
-| `default_theme_mode(ThemeMode::System)` | Follow the system; this is the default |
-| `default_theme_mode(ThemeMode::Light)` | Start in light mode |
-| `default_theme_mode(ThemeMode::Dark)` | Start in dark mode |
-| `without_theme_switcher()` | Use the default mode without a user choice |
-| `without_dark_mode()` | Use light mode without a user choice |
-| `force_dark_mode()` | Use dark mode without a user choice |
+`ThemeMode::System` is the default. The menu lets users choose Light, Dark or System unless `without_theme_switcher()` disables that choice. `without_dark_mode()` fixes light mode; `force_dark_mode()` fixes dark mode.
 
-The user menu offers light, dark and system modes when switching is enabled. An `appearance` cookie preserves the choice for server rendering. System mode reads `Sec-CH-Prefers-Color-Scheme`, falling back to the scheme detected on an earlier visit. A first visit without either may paint light before the renderer detects dark mode.
+An appearance cookie informs server rendering. A first System visit without a prior scheme or client hint can start light before the browser detects its preference.
 
 ## Set the density
 
-`density(Density::Compact)` reduces control heights, row heights and gaps. `Density::Comfortable` is the default. The layout exposes the selection through `data-halogen-density`, so components using its tokens follow the same sizes.
+`Density::Comfortable` is the default. `Compact` reduces control and row heights and gaps through the panel's density tokens. Coarse pointers keep targets of at least 44 pixels. A table's column manager can separately choose row density.
 
-Coarse pointers retain targets of at least 44 px. Users can also choose a table's row density in its column manager; see [Lay out a table on every screen](../tables/layout.md).
+Custom components should use the theme's fonts, colors and sizing tokens so they follow the same selections.
 
-## Go further with a theme
-
-Use a [custom theme](../extending/themes.md) to set tokens beyond colors and fonts, such as `--radius`, and compile your components' Tailwind classes. Panel colors and fonts apply after the theme and override the tokens they set. [CSS hooks](../../shared/css-hooks.md) lists layout attributes you can target.
 
 ## See also
 
-- How-to: [Set the layout](layout.md)
-- Reference: [`Panel` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Panel.html)
-- How-to: [Write a custom theme](../extending/themes.md)
+- How-to: [Set content widths and navigation layout](layout.md)
+- Reference: [Icons](icons.md)
+- Testing: [Browser tests](../testing/browser-tests.md)

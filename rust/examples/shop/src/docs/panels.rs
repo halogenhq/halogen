@@ -11,8 +11,10 @@ pages! {
     Layout = "docs/rust/panels/layout.md",
     CommandPalette = "docs/rust/panels/command-palette.md",
     Errors = "docs/rust/panels/errors.md",
+    Breadcrumbs = "docs/rust/panels/breadcrumbs.md",
     Languages = "docs/rust/panels/languages.md",
     TimeZones = "docs/rust/panels/time-zones.md",
+    Configuration = "docs/rust/panels/configuration.md",
     Colors = "docs/rust/panels/colors.md",
     Icons = "docs/rust/panels/icons.md",
 }

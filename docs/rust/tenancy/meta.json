@@ -2,6 +2,8 @@
   "title": "Tenancy",
   "pages": [
     "index",
+    "set-up",
+    "ownership",
     "tenant-pages",
     "domains",
     "billing"

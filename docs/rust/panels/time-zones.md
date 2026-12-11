@@ -1,6 +1,6 @@
 ---
-title: Time zones and formatting
-description: Choose panel and per-user time zones, and format dates, numbers and money for each reader.
+title: "Configure time zones and formatting"
+description: Resolve IANA time zones and formatting locales for panel dates, amounts, inputs and application queries.
 type: how-to
 related:
   - panels/languages
@@ -13,13 +13,11 @@ prerequisites:
 filament: Timezones
 ---
 
-Display instants on the user's clock and format dates, numbers and money for their locale.
+Show dates and amounts using the store team's chosen conventions. Read [localization](languages.md) first: message language, formatting locale and time zone are independent settings.
 
-Before you start: read [Translate a panel](languages.md) for request locale selection.
+## Set the panel’s time zone
 
-## Set the panel's time zone
-
-Pass an IANA zone name to `Panel::timezone`:
+The default is UTC. Choose an IANA zone on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -37,13 +35,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The default is UTC. The zone controls instant columns and entries, instant picker input, date-filter day boundaries, minute and hour chart labels, and exported timestamps. Date-filter boundaries account for daylight-saving transitions.
+The zone applies to date columns and entries, date filters, exports and pickers without an override. An invalid fixed zone fails boot. The browser's own zone doesn't replace the panel setting.
 
-Day, week, month and year trend buckets use UTC. An evening order in the configured zone can therefore belong to the next UTC day's bucket. An invalid panel zone fails boot with a message beginning ``the panel's time zone: `America/New_Yrok` isn't a time zone of the IANA database``.
+## Respect a user preference
 
-## Give each user their own zone
-
-Resolve a zone from the logged-in user:
+Return a stored zone with `timezone_with`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -60,11 +56,11 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-`None` or an invalid user zone falls back to the panel zone. Guests use that default too. Hidden request context carries the selected zone into queued exports and other dispatched work.
+The callback takes `&User` and returns `Option<String>`. A guest, missing preference or invalid preference uses the fixed panel zone.
 
-## Pin one field or column to a zone
+## Override one control or column
 
-Set the zone on a picker in the resource's form:
+An individual picker can choose another zone:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -78,7 +74,7 @@ DateTimePicker::new(Order::placed_at).timezone("America/New_York").required()
 # fn main() {}
 ```
 
-Instant pickers display their zone beside the input, interpret date bounds there and submit UTC instants. Set a column's zone in the resource's table:
+A displayed timestamp can also pin its zone:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -92,13 +88,11 @@ TextColumn::new(Order::placed_at).date_time().timezone("America/New_York")
 # fn main() {}
 ```
 
-Both methods panic during construction for invalid zones or zone-free calendar and wall-time columns. Setting a picker's zone twice also panics. A `civil::Date` or `civil::DateTime` preserves its calendar or wall-clock value everywhere.
+Timestamp values represent instants; changing the display zone doesn't change those instants. Date-only and time-only values don't acquire a date or zone merely through formatting. [Date and time fields](../forms/date-time-picker.md) explains their input types.
 
-[`DateTimePicker` and `DatePicker`](../forms/date-time-picker.md) and [`TextColumn`](../tables/text-column.md) describe the remaining options.
+## Read the zone in application code
 
-## Read the zone in your code
-
-Use `halogen::i18n::timezone()` when a widget or page needs local calendar boundaries:
+Use the request's zone when formatting a timestamp in application code:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_by_day.rs"}
 # use app::*;
@@ -113,26 +107,15 @@ pub fn placed_on(order: &Order) -> String {
 # fn main() {}
 ```
 
-Outside a panel request it returns UTC. This Rust formatter uses English weekday and month names; panel translations don't change them.
+The formatter reads `halogen::i18n::timezone()` and presents the timestamp in that zone. Outside a panel request the helper returns UTC. This Rust formatter uses English weekday and month names; translating the panel does not translate that output. For daily reports, use local calendar boundaries before querying the corresponding instants.
 
-A component reads the same zone and formatting locale from the renderer:
+## Use the shared formatting helpers
 
-```tsx {title="resources/js/components/placed-at.tsx"}
-import { formatDate } from '@halogenhq/core';
-import { useFormattingLocale, useTimeZone } from '@halogenhq/react';
+Custom components read the panel's formatting context rather than the browser's defaults. Their hooks and formatting calls belong in [the shared frontend reference](../../shared/javascript-react.md); the server supplies the resolved locale and zone in shared props.
 
-export function PlacedAt({ at }: { at: string }) {
-    const timeZone = useTimeZone();
-    const locale = useFormattingLocale();
-    return <time dateTime={at}>{formatDate('dateTime', at, { timeZone, locale })?.text}</time>;
-}
-```
+## Choose a number and date locale [#write-numbers-in-the-readers-locale]
 
-Passing both to `formatDate` keeps the component's instant display consistent with panel columns.
-
-## Write numbers in the reader's locale
-
-Set a formatting locale separately from the interface language when needed:
+A fixed formatting locale or per-request resolver can differ from the interface language:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -153,11 +136,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The request language supplies formatting by default. `formatting_locale` sets a panel override; `formatting_locale_with` resolves one per request, like [`locale_with`](languages.md#choose-the-locale-per-request). Malformed defaults fail boot; malformed resolver results fall back to the configured formatting default or request language.
+`formatting_locale_with` takes the request and optional user. An absent or invalid result falls back to the fixed formatting locale, then the request's language. Invalid fixed BCP 47 tags fail boot. Server code reads `halogen::i18n::formatting_locale()`.
 
-Columns, entries, stats, summaries, chart axes, pickers and notification timestamps use this locale. A value can override it with `locale`, including a `TextColumn`, entry, stat or chart. Read it through `halogen::i18n::formatting_locale()` in Rust or `useFormattingLocale()` in a component. Outside a request the Rust helper returns `en`.
-
-Number inputs, editable number columns and money fields parse locale separators. Unreadable input produces a field error rather than zero. Declare a money input with its ISO 4217 currency code:
+Numeric text inputs parse the same conventions:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -171,10 +152,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-`TextInput::money("USD")` supplies the locale's currency placement and decimal formatting. An explicit money mask uses the separators declared by that mask. Exports store numeric and date values rather than localized display text, leaving spreadsheet formatting to the reader's application.
+Columns, entries, stats and charts can pin their own locale. Keep data numeric and let formatting supply separators and currency placement.
+
 
 ## See also
 
-- How-to: [Export records](../resources/exports.md)
-- How-to: [Translate a panel](languages.md)
-- Reference: [`TextColumn`](../tables/text-column.md)
+- Reference: [Date and time fields](../forms/date-time-picker.md)
+- How-to: [Filter dates](../tables/date-filter.md)
+- Testing: [Test tables](../testing/tables.md)

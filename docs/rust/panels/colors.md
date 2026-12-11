@@ -1,6 +1,6 @@
 ---
-title: Colors
-description: Configure semantic and registered colors, their light and dark shades, and contrast.
+title: "Colors"
+description: Look up semantic palette roles, color overrides, derived shades and contrast behavior.
 type: reference
 related:
   - panels/branding
@@ -13,7 +13,7 @@ filament: Colors
 roadmap: [P44]
 ---
 
-`Colors` sets the panel's semantic palette from opaque CSS colors and derives the shades used in each mode.
+`Colors` defines the panel's semantic palette; components select a role through `Color`.
 
 ## Usage
 
@@ -31,11 +31,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Shop uses its logo blue as the primary color. Omitted colors retain the theme defaults.
+**Binds to:** panel appearance, rather than a record column. Omitted roles keep the theme palette.
 
-**Takes:** opaque CSS colors, including hex, named colors, `rgb`, `hsl`, `oklch` and `color(display-p3 …)`.
-
-**Fails during construction:** invalid or translucent colors. For example:
+**Takes:** opaque CSS colors, including hex, named colors, RGB, HSL, OKLCH and display-P3 forms. Invalid or translucent values fail construction:
 
 ```text
 `cobalt` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or `oklch(0.505 0.2 268)`
@@ -43,56 +41,23 @@ Shop uses its logo blue as the primary color. Omitted colors retain the theme de
 
 ## Options
 
-| Method | Takes | Purpose |
-|---|---|---|
-| [`primary`](#primary) | `&str` | Brand accent |
-| [`success`](#success) | `&str` | Successful outcomes |
-| [`warning`](#warning) | `&str` | Conditions needing attention |
-| [`info`](#info) | `&str` | Informational states |
-| [`danger`](#danger) | `&str` | Errors and destructive actions |
-| [`gray`](#gray) | `&str` | Neutral controls and badges |
-| [`register`](#register) | Name and `&str` | Additional named color |
-
-Repeated assignments keep the last value.
-
-## The six colors
-
-Builders use `halogen::Color` for actions, badges, text, icons, stats, charts and notifications:
-
-| `Color` | Example | Default light | Default dark |
+| Option | Method | Takes | Does |
 |---|---|---|---|
-| `Primary` | Main action | `#3654d5` | `#4366e8` |
-| `Success` | Delivered order | `#1e8347` | `#329d5a` |
-| `Warning` | Pending order | `#efa30f` | `#f2ab35` |
-| `Info` | Processing order | `#127d9d` | `#1aa1c9` |
-| `Danger` | Cancelled order | `#c9222b` | `#d53136` |
-| `Gray` | Neutral badge | `#656970` | `#7d8088` |
+| [Primary accent](#primary) | `primary` | `&str` | Brand actions and active states |
+| [Success status](#success) | `success` | `&str` | Successful outcomes |
+| [Warning status](#warning) | `warning` | `&str` | Conditions needing attention |
+| [Information status](#info) | `info` | `&str` | Informational content |
+| [Danger status](#danger) | `danger` | `&str` | Failures and destructive actions |
+| [Neutral color](#gray) | `gray` | `&str` | Neutral badges and controls |
+| [Named colors](#register) | `register` | Name and color | Additional semantic choices |
 
-Shop's `OrderStatus` derives `HasColor`; shipped orders use `Primary`. Semantic palette overrides leave the graphite surfaces and body text unchanged. Set those through a [custom theme](../extending/themes.md).
+Assignments to the same role keep the last value. [Custom themes](../extending/themes.md) configure surfaces beyond the palette.
 
-## Shades and contrast
+## Semantic roles
 
-Each color produces five tokens per mode:
+### Primary accent [#primary]
 
-| Token | Role | Contrast |
-|---|---|---|
-| `--{color}` | Solid fill | 4.5:1 with foreground |
-| `--{color}-foreground` | Text and icons on solid fill | White or near-black |
-| `--{color}-hover` | Hovered solid fill | 4.5:1 with foreground |
-| `--{color}-subtle` | Tinted background | Lower-chroma tint |
-| `--{color}-text` | Colored text | 4.5:1 on theme surfaces and subtle tint |
-
-Tailwind utilities such as `bg-success-subtle` read these tokens. The primary color also sets `--ring` and `--chart-1`, each at 3:1 against theme surfaces.
-
-Shade derivation uses OKLCH. It preserves hue, adjusts lightness to meet contrast, and chooses white or near-black foreground text. Text, focus and chart shades are checked against background, inset, card and popover surfaces. Colors outside sRGB lose chroma until they fit while retaining lightness and hue.
-
-Core token tests check the default palette's contrast in both modes. A custom theme that changes surfaces needs its own contrast checks.
-
-## Brand and status
-
-### `primary`
-
-Sets primary buttons, links, selections, the active navigation item, focus rings and the first chart series. On the panel builder:
+Primary colors mark the main action, links, selection, focus rings, active navigation and the first chart series:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -106,56 +71,48 @@ Sets primary buttons, links, selections, the active navigation item, focus rings
 # fn main() {}
 ```
 
-[`Colors::primary` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.primary)
+[Primary API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.primary).
 
-### `success`
+### Success status [#success]
 
-Sets successful status treatments, including delivered-order badges and success toasts.
+Use `Color::Success` for a successful outcome, such as a delivered order. [Success API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.success).
 
-[`Colors::success` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.success)
+### Warning status [#warning]
 
-### `warning`
+Use `Color::Warning` when the user needs to inspect a condition. Its foreground can be dark on a light amber fill. [Warning API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.warning).
 
-Sets warning badges, toasts and banners. The default amber uses near-black foreground text; a darker configured color can use white.
+### Information status [#info]
 
-[`Colors::warning` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.warning)
+Use `Color::Info` for informational badges, callouts and notices. [Information API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.info).
 
-### `info`
+### Danger status [#danger]
 
-Sets informational treatments, such as processing-order badges and info callouts.
+Use `Color::Danger` for destructive controls and failures. Keep the operation's label explicit as well. [Danger API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger).
 
-[`Colors::info` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.info)
+### Neutral color [#gray]
 
-### `danger`
+`Color::Gray` supplies a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray).
 
-Sets error and destructive treatments, including **Delete**, failed-save toasts and cancelled-order badges.
+### Named colors [#register]
 
-[`Colors::danger` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger)
-
-### `gray`
-
-Sets neutral badges, switches and buttons. It doesn't replace the page's surface and body-text palette.
-
-[`Colors::gray` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray)
-
-## Colors of your own
-
-### `register`
-
-Declare an additional named palette on the panel:
+Register a color on the panel before selecting that name in components:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 Panel::new(AdminPolicy::view_panel)
     .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
 ```
 
-The name receives the same five token roles as semantic colors: `--teal`, `--teal-foreground`, `--teal-hover`, `--teal-subtle` and `--teal-text`. Builders accept the registered name wherever they accept a color, and the renderer reads its tokens. Referencing an unregistered color fails boot.
+Names must identify distinct palette entries. Use semantic roles when they already express the meaning; extra names are useful for domain categories.
 
-Shop's status types use the six semantic colors and need no additional palette.
+## Derived shades
+
+Each role produces solid, foreground, hover, subtle and text tokens in both modes. Solid and hover foregrounds meet 4.5:1; colored text meets 4.5:1 against the theme surfaces and subtle background. The primary ring and chart shade meet 3:1 against surfaces.
+
+Derivation preserves hue in OKLCH while adjusting lightness and, for out-of-gamut colors, chroma. A custom theme changing the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
 
 ## Testing
 
-Panel construction rejects invalid colors. Include the panel boot assertion in your application tests:
+Boot the panel to catch invalid configuration and inspect both appearances in browser tests:
 
 ```rust,no_run,test_harness {title="tests/panel_boots.rs"}
 use laravel::testing::prelude::*;
@@ -166,11 +123,9 @@ fn panel_boots(_app: Application) {
 }
 ```
 
-[Test pages, dashboards and widgets](../testing/pages-and-widgets.md) describes the boot assertion.
 
 ## See also
 
 - How-to: [Brand a panel](branding.md)
-- Concept: [Accessibility](../forms/field-basics.md)
-- How-to: [Write a custom theme](../extending/themes.md)
-- Reference: [`Colors` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Colors.html)
+- Explanation: [Accessibility responsibilities](../../shared/accessibility.md)
+- Testing: [Browser tests](../testing/browser-tests.md)

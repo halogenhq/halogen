@@ -1,6 +1,6 @@
 ---
-title: Decide who may use a panel
-description: Give a panel the policy method that decides which logged-in users may open it, and keep any_user out of production.
+title: "Decide who may use a panel"
+description: Admit users through a policy ability and test that direct panel requests enforce the same rule.
 type: how-to
 related:
   - users-and-access/policies
@@ -13,13 +13,11 @@ prerequisites:
 filament: canAccessPanel
 ---
 
-Restrict a panel to the users your application admits, before its resource policies run.
+Restrict the panel to the store team before granting access to individual resources. Configure the session guard's user model as described in [installation](../getting-started/installation.md).
 
-Before you start: read [Authorization](../concepts/authorization.md) for the checks that protect a panel and its records.
+## Declare the admission ability
 
-## Write the access rule
-
-Define a policy method that takes the panel user without a record. Shop admits both team roles:
+A policy method takes the authenticated user without a record:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -39,7 +37,7 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-Pass the method to `Panel::new`:
+Register it as the required argument to `Panel::new`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -55,17 +53,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The ability may be synchronous or asynchronous. It returns `bool`, `Access`, or a `laravel::Result` of either.
+The panel checks this ability during password login and on protected authenticated requests. Missing accounts, wrong passwords and denied admission receive the same credential error at login. A signed-in user denied on a protected request receives `403`.
 
-At password login, the panel checks admission after validating the password. Denial produces the same message as invalid credentials: "These credentials do not match our records." [Social login](social-login.md) checks admission after resolving the provider profile. [Registration](registration.md) creates and logs in the account; admission runs on its first protected page.
+## Return a reason for denial
 
-Protected requests check admission once per request. A refusal returns `403` and dispatches [`AuthorizationDenied`](../reference/events.md). Changing a user's role therefore affects their next request. Guest login, reset and registration pages remain accessible without admission. Other pages redirect guests to login unless [guest access](guest-access.md) permits the read.
-
-Keep email verification out of the admission rule when users need the panel's verification prompt. Admit their role here and require a verified address with [`email_verification()`](login.md#verify-email-addresses).
-
-## Refuse with a reason
-
-Return `Access` when a logged-in user needs an explanation. This rule admits admins alone:
+Use `Access` when a direct refusal needs a message:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -88,11 +80,11 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-The denial reason appears on a protected request. Password login keeps its uniform credential error.
+Methods can return `bool`, `Access`, or a framework result of either, synchronously or asynchronously. Resource, field and action checks still run after panel admission; admission doesn't allow every operation.
 
-## Replace the generated rule
+## Keep development admission explicit
 
-`halogen:install` generates `src/policies/admin.rs` with this rule for a user model that has `email_verified_at`:
+Use environment-aware rules when a local panel needs broader access:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -115,11 +107,7 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-It admits verified users in `local` and `testing` environments. In other environments it denies everyone until you supply the application's rule. For a model without `email_verified_at`, the generated rule checks only the environment.
-
-## Admit every user during development
-
-Use `halogen::any_user` when every authenticated account should enter during development:
+`any_user` admits every authenticated account:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -133,19 +121,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-With registration enabled, this also admits anyone who signs up. Outside `local` and `testing`, [`halogen:doctor`](../deployment/doctor.md) reports:
+Outside local development, `halogen:doctor` flags this opt-out:
 
 ```text
 The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`.
 ```
 
-## Give each panel its own rule
+Choose an explicit application policy before deployment. The doctor cannot infer a role restriction from a callback that always returns true.
 
-Each of [several panels](../panels/multiple-panels.md) has its own `Panel::new` and admission rule. Denial by one leaves the others' rules independent. In a panel with [tenants](../tenancy/index.md), requests under a tenant check tenant membership after panel admission.
+## Test direct requests
 
-## Test admission
-
-Request a protected resource as each role and as a guest. This test checks that Shop's staff can open orders and guests are sent to login:
+Test an admitted role against a real resource endpoint:
 
 ```rust,no_run,test_harness {title="tests/access.rs"}
 use app::admin::resources::OrderResource;
@@ -170,10 +156,11 @@ async fn the_whole_team_opens_the_panel(app: Application) -> laravel::Result<()>
 }
 ```
 
-[Test authorization](../testing/authorization.md) covers denied requests and resource policies.
+Also test a user outside the entry rule. Removing an item from navigation is insufficient: a request to its URL still needs the admission check. Keep unverified accounts admitted when email verification must lead them to its prompt; use the dedicated gate to restrict pages until verification.
+
 
 ## See also
 
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Reference: [Policy methods](policies.md)
-- How-to: [Open pages to guests](guest-access.md)
-- How-to: [Check a release with `halogen:doctor`](../deployment/doctor.md)
+- Testing: [Test authorization](../testing/authorization.md)

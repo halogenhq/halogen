@@ -1,6 +1,6 @@
 ---
-title: Tenant switching, registration and profile
-description: Let users switch stores, register a tenant and edit its profile under your policies.
+title: "Switch, register and manage tenants"
+description: Let members switch stores, register a tenant and edit its profile through authorized schema pages.
 type: how-to
 related:
   - tenancy
@@ -13,13 +13,11 @@ prerequisites:
 filament: Tenancy
 ---
 
-Let users switch stores, register a store and edit its profile through the tenant menu.
+Put store selection and store management in the tenant menu. Complete [tenant setup](set-up.md) before registering the lifecycle pages.
 
-Before you start: configure Shop's `Store` as a tenant using [Multi-tenancy](index.md).
+## Switch stores through the menu [#switch-tenants-from-the-tenant-menu]
 
-## Switch tenants from the tenant menu
-
-Add tenant menu links with `tenant_menu_items`:
+Add application links and commands:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -41,25 +39,19 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The menu sits at the sidebar's top, or in the top bar with top navigation. It displays the current store's name, label and avatar or initials. Opening it loads the optional `tenants` prop. Its component code loads only for tenant panels.
+The menu displays the current name, label and image or initials. Opening it loads tenant choices. From an ordinary page, switching targets the equivalent page; from a record page, it leads to the resource list. At ten tenants, a search field narrows choices.
 
-Other stores link to the corresponding page under the selected store. From a record page, switching leads to the resource list instead. At ten tenants, a search input filters the list.
+`tenant_menu_items` accepts links and typed user-menu actions under the current tenant. Literal URLs don't gain a tenant segment. `without_tenant_switcher()` removes other tenants but retains menu items; `without_tenant_menu()` removes the whole menu. Render hooks can surround its location.
 
-The menu also contains your items, [billing](billing.md), tenant profile and registration links. Policies filter the page links. `MenuItem::action::<A>()` uses the same typed actions as the [user menu](../panels/user-menu.md), posting under the current tenant to `{panel}/{tenant}/tenant-menu/actions/{name}`.
+## Register a store
 
-`without_tenant_switcher()` removes the tenant list but retains the menu. `without_tenant_menu()` removes the entire menu. `TenantMenuBefore` and `TenantMenuAfter` [render hooks](../extending/render-hooks.md) surround its location.
-
-Shared `panel.tenant` includes `name`, `avatarUrl`, `label`, home `url` and `menu`. Under a tenant, `panel.path` contains its path, such as `/admin/audio`.
-
-## Let users register a tenant
-
-Generate a registration [schema page](../pages/schema-pages.md):
+Generate the schema page:
 
 ```shell
 laravel make:halogen-page RegisterStore --tenant-registration
 ```
 
-The generator infers the tenant model from the name; `--model` selects it explicitly. Adapt its input and submit handler to the store's policy and membership relation:
+The generator infers the tenant model; `--model` overrides it. The handler owns store creation and first membership:
 
 ```rust,standalone_crate {title="src/admin/pages/register_store.rs"}
 # use app::*;
@@ -116,19 +108,17 @@ impl RegisterStorePage {
 # fn main() {}
 ```
 
-Register it with `tenant_registration::<RegisterStorePage>()`. It lives outside tenant routes at `/admin/new`. Users without a store land there after login if its policy allows registration.
+Register `tenant_registration::<RegisterStorePage>()`. Its `/admin/new` route sits outside any tenant. A user with no default store reaches it when authorized.
 
-The handler validates reserved and duplicate slugs, creates the store, attaches the user and redirects to its home. `halogen::tenancy::is_reserved_slug` checks panel-root paths such as `login`, `logout` and `new`, which would shadow a tenant. The registration page has no ordinary navigation because that navigation belongs to a selected tenant.
+Check reserved and duplicate slugs before creation. `is_reserved_slug` identifies panel-root names that would shadow routes. Create membership before redirecting to `tenancy::url`, so the resulting tenant request passes the same membership check as every other request.
 
-## Let users edit the current tenant
-
-Generate a tenant profile page:
+## Edit the selected store
 
 ```shell
 laravel make:halogen-page EditStoreProfile --tenant-profile
 ```
 
-Its slug defaults to the tenant model's kebab-case name, here `store`:
+The profile mounts and submits the current tenant by its identified key:
 
 ```rust,standalone_crate {title="src/admin/pages/edit_store_profile.rs"}
 # use app::*;
@@ -173,9 +163,9 @@ async fn current() -> laravel::Result<Store> {
 # fn main() {}
 ```
 
-`tenant_profile::<EditStoreProfilePage>()` places it under the current tenant, at `/admin/audio/store`. Its policy controls access; mount and submit read the identified tenant key. Add other store attributes, such as a logo using [`FileUpload`](../forms/file-upload.md), to the input, form and update together.
+The generated slug follows the tenant model, giving `/admin/audio/store`. Its policy controls both the menu link and direct access. Add columns to input, form, mount and update together; don't accept an ownership target from arbitrary form input.
 
-Register both pages on the panel:
+## Register both lifecycle pages
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -306,10 +296,14 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-These pages appear in the tenant menu rather than the resource navigation. The generated registration and profile policies are the tenant model's `create` and `update`. Keep the tenant profile slug separate from `profile`, which belongs to the [user profile](../users-and-access/profile.md); duplicate page slugs fail boot.
+These registrations place links in the tenant menu instead of ordinary navigation. Registration uses the tenant create policy and profile uses update. Keep the store profile slug distinct from the user profile's `profile` slug; duplicate page paths fail boot.
+
+User account details and store details remain different workflows. A member authorized to edit their own name doesn't thereby gain permission to change the store.
+
 
 ## See also
 
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
-- How-to: [Customize the user menu](../panels/user-menu.md)
+- Explanation: [Tenant boundaries](index.md)
+- How-to: [Build schema pages](../pages/schema-pages.md)
+- How-to: [Require subscriptions](billing.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

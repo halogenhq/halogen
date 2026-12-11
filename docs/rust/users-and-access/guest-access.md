@@ -1,6 +1,6 @@
 ---
-title: Open pages to guests
-description: Open resource lists and View pages to guests through policies that accept an optional user.
+title: "Open pages to guests"
+description: Expose explicitly authorized resource lists and View pages to visitors without a session.
 type: how-to
 related:
   - users-and-access/policies
@@ -11,13 +11,11 @@ prerequisites:
   - concepts/authorization
 ---
 
-Open selected resource lists and View pages to visitors without accounts, while keeping writes behind authentication.
+Publish a read-only catalog through the resource's policies while keeping writes behind authentication. Start with [policy methods](policies.md) and a resource with a View infolist.
 
-Before you start: read [Authorization](../concepts/authorization.md). Guest-aware policies receive `None` instead of an authenticated user.
+## Declare guest-readable policies
 
-## Admit guests through resource policies
-
-Enable `Panel::guest_access()` and define read policies taking `Option<&User>`. This example opens an active-product catalog to visitors and reserves writes for admins:
+Enable `guest_access()` on the panel and accept `Option<&User>` in the intended read policies:
 
 ```rust,standalone_crate {title="src/admin/resources/catalog.rs"}
 # use app::*;
@@ -105,39 +103,25 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`view_any` permits the list; `view` permits individual records on a resource with `view = true`. A policy accepting `&User` refuses guests without running, so other resources remain protected unless their policies explicitly admit an optional user.
+A method taking `&User` denies guests without running. A nullable method runs with `None`; decide explicitly which records and fields it allows. Resource query, search, filter and tab hooks follow the same rule. Scope active catalog items in the query as well as allowing the list.
 
-## Scope the records and values guests can read
+## Keep public reads limited
 
-A resource's `query`, `#[filter]`, `#[search]`, `#[tab]` and `#[ternary]` methods run with `None` when they accept `Option<&User>`. A method requiring `&User` yields no records for a guest. A [record store](../resources/record-stores.md) likewise exposes no records because it requires a user.
+Guests can open allowed lists and View pages. They receive no actions, selections, saved views, widgets or relationship-filter record choices. Other pages, including the dashboard, redirect to login. Store-backed resources require a user and show guests nothing.
 
-Use guest-aware abilities for a column's or an entry's `visible_for`. The same argument rule controls whether guests can see their values.
+A View page needs an infolist. Field and entry visibility abilities must also admit `None` where public data is intended. Inspect the serialized props: hiding a control visually doesn't protect a value sent to the browser.
 
-Guest lists omit row and header actions, selection, saved views, widgets and relationship filters. Guest View pages render only the permitted infolist, including lazy sections. They omit actions, relation managers, widgets, activity and discussions. An infolist is required: the page refuses the request rather than falling back to a form.
+## Keep tenant panels authenticated
 
-## Configure guest navigation
-
-The sidebar lists resources guests may list, outside clusters. Navigation links appear only when their `visible` ability admits an optional user. Links using a user-dependent `url_with` are omitted, as are pages, clusters and [per-user navigation](../panels/navigation.md).
-
-**Log in** replaces the user menu. Guests have no notification bell, and their command palette lists pages without record results.
-
-Dashboard, Create, Edit and other protected routes redirect guests to login. A denied list or View page redirects a normal browser visit to panel login when that login is enabled, preserving the intended page. Missing records remain `404`. JSON requests receive the refusal directly.
-
-After login, the [panel access rule](panel-access.md) and account gates apply. The panel's `auth_middleware` also runs on guest list and View requests.
-
-## Keep guest reads separate from tenant pages
-
-Guests have no tenant membership. A panel cannot combine guest access with [tenancy](../tenancy/index.md); the boot check reports:
+Guests cannot identify membership. Combining guest access and tenants fails boot:
 
 ```text
 it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages answer: drop `guest_access()`
 ```
 
-Guest access permits reads alone. Put public write forms, such as a contact form, on application routes.
+Serve a public catalog in a separate non-tenant panel if that is the application's intended boundary. Do not choose a tenant on behalf of an unauthenticated visitor through a user policy.
 
-## Test guest requests
-
-Omit `acting_as` to send a guest request. This test checks that Shop's orders remain protected:
+## Test public and protected endpoints
 
 ```rust,no_run,test_harness {title="tests/catalog.rs"}
 use app::admin::resources::OrderResource;
@@ -154,10 +138,11 @@ async fn guests_never_see_the_orders(app: Application) -> laravel::Result<()> {
 }
 ```
 
-For the catalog example, use `app.halogen().index::<CatalogResource>().await.assert_ok()` to check the permitted list.
+Test the public resource as a guest, then test a protected resource's redirect. Verify out-of-scope records return `404`, denied fields are omitted, and writes still require authentication. A public list is a deliberate read surface, so keep its query and displayed values narrow.
+
 
 ## See also
 
-- Reference: [Policy methods](policies.md#guests)
-- How-to: [Scope the records a user sees](../resources/scoping.md)
-- How-to: [Add a View page](../resources/view-page.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Scope resource records](../resources/scoping.md)
+- Testing: [Test authorization](../testing/authorization.md)

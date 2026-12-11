@@ -1,6 +1,6 @@
 ---
-title: Set the layout
-description: Set content widths, sidebar behavior and responsive layout, and understand the first paint and page loading.
+title: "Set content widths and navigation layout"
+description: Choose content limits, sidebar dimensions and navigation placement for wide and narrow screens.
 type: how-to
 related:
   - panels/navigation
@@ -12,13 +12,11 @@ prerequisites:
 filament: Panel layout
 ---
 
-Choose content widths and sidebar behavior for the screens your team uses.
+Keep record pages readable and let navigation fit the space around them. Start with a [panel](index.md); layouts within forms respond separately to their containers.
 
-Before you start: configure a panel as described in [Panels](index.md).
+## Cap the content’s width [#cap-the-contents-width]
 
-## Cap the content's width
-
-Set the panel's content limit and the width of its account forms:
+Set the normal content limit, account-card limit and sidebar together:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -36,22 +34,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Content stays centered within `max_content_width`; the top bar spans the window. `simple_page_max_content_width` applies to login, registration, password reset, verification and password confirmation pages.
-
-| `Width` | Limit | `Width` | Limit |
-|---|---|---|---|
-| `Small` | 24rem; account forms' default | `FourExtraLarge` | 56rem |
-| `Medium` | 28rem | `FiveExtraLarge` | 64rem |
-| `Large` | 32rem | `SixExtraLarge` | 72rem |
-| `ExtraLarge` | 36rem | `SevenExtraLarge` | 80rem; panel default |
-| `TwoExtraLarge` | 42rem | `Full` | No limit |
-| `ThreeExtraLarge` | 48rem | | |
-
-[Modals](../actions/modals.md) use the same `Width` type. The shell responds to window width. Inside it, forms, tables and widgets respond to their containers; see [`Grid`, `Flex` and container sizes](../layouts/grid-and-flex.md).
+The content is centered; the top bar fills the window. `Width::SevenExtraLarge` is the panel default at 80rem. Account forms default to `Small`, 24rem. Other limits are Medium 28rem, Large 32rem, ExtraLarge 36rem, TwoExtraLarge 42rem, ThreeExtraLarge 48rem, FourExtraLarge 56rem, FiveExtraLarge 64rem and SixExtraLarge 72rem. `Full` removes the limit.
 
 ## Give one page its own width
 
-Set `max_content_width` on a resource to override the panel for all its pages:
+Override the panel on a resource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -83,44 +70,31 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A [schema page](../pages/schema-pages.md) or record page takes the same argument in `#[halogen::page]`. A [custom page](../pages/custom-pages.md) sets `const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);`.
+Schema and record pages accept the same `max_content_width` macro argument. Custom pages set `MAX_CONTENT_WIDTH`. The narrower containing card still determines [grid breakpoints](../layouts/grid-and-flex.md#container-sizes).
 
 ## Set how the sidebar collapses
 
-Pass a `Sidebar` to `Panel::sidebar`, as in the panel example. Its options control the desktop rail and mobile overlay:
+`Sidebar::new()` starts at 16rem, collapses to a 3rem icon rail and becomes an overlay below `ScreenSize::Lg`. `width`, `collapsed_width` and `breakpoint` override these values.
 
-| Method | Effect | Default |
-|---|---|---|
-| `fully_collapsible()` | Hide the collapsed sidebar entirely | Collapse to an icon rail |
-| `without_collapsing()` | Keep the desktop sidebar open | Collapsing enabled |
-| `width` | Expanded width as a CSS length | `16rem` |
-| `collapsed_width` | Icon rail width as a CSS length | `3rem` |
-| `breakpoint` | Window size below which navigation opens over content | `ScreenSize::Lg` |
+`fully_collapsible()` hides the closed sidebar. `without_collapsing()` keeps the desktop sidebar open while retaining the mobile overlay. Invalid CSS lengths panic during construction. A cookie preserves the collapsed state for first paint; `Cmd+B` / `Ctrl+B` and the toggle change it.
 
-`ScreenSize::{Sm, Md, Lg, Xl}` corresponds to 40, 48, 64 and 80rem. The React renderer docks no earlier than `Md`, so `Sm` uses the `Md` threshold. Below the threshold, the toggle opens an overlay with a close button, including with `without_collapsing()`.
+Window thresholds for `Sm`, `Md`, `Lg` and `Xl` are 40, 48, 64 and 80rem. The React renderer docks no earlier than `Md`, including when the setting is `Sm`.
 
-An empty length or one containing `;`, `{`, `}`, `<` or `>` panics during construction: "`…` isn't a CSS length: give one such as `18rem` or `280px`".
+## Fit narrow screens
 
-The top bar toggle and `Cmd+B` / `Ctrl+B` collapse the sidebar. A cookie preserves its state for the first server paint. In the rail, icon groups become menus and badges become dots. The [collapsed logo](branding.md#add-a-logo-and-icons) replaces the full logo.
+Header actions that don't fit move into **More**. Destructive actions appear at its end. Below 640 pixels, breadcrumbs reduce to a back link and dialogs use bottom sheets. Tables scroll inside their own region.
 
-## How the shell fits a phone
+`top_navigation`, `without_navigation` and `without_topbar` select the surrounding arrangement; [navigation](navigation.md#choose-a-navigation-position) lists valid combinations.
 
-The top bar stays visible while the page scrolls. Headings wrap; header actions that don't fit move into **More**. Below 640 px, breadcrumbs become one back link, dialogs open as bottom sheets and toasts center along the screen edge. Tables scroll within their own region.
+## Understand the first paint
 
-Each header places actions beside its heading. The list's create action or a View page's **Edit** is primary. A schema or custom page uses its first colored action. Create and edit pages reserve primary emphasis for **Save**. Destructive actions sit at the end of **More**. A [sub-navigation](clusters.md#order-the-sub-navigation) sits beside content on wide screens and above it below `lg`.
+The server sends an authorized shell with navigation and content placeholders, informed by theme and sidebar cookies. Account pages use card placeholders. The visited page's chunks are preloaded; later Inertia visits replace props while the layout remains mounted.
 
-Touch targets remain at least 44 px at either [density](branding.md#set-the-density). [Organize the navigation](navigation.md) covers top navigation and layouts without a sidebar or top bar.
+A delayed visit shows a placeholder after about 300 milliseconds. URL changes focus and announce the heading; same-URL reloads preserve focus. Cross-origin destinations load a document. Read [performance](../concepts/performance.md) for how deferred data and page chunks affect loading.
 
-## What users see before the script loads
-
-The server renders a layout frame from the page's props: brand, authorized navigation, top bar and content placeholders. It uses the sidebar cookie and theme tokens for the first paint. Account pages receive a card placeholder; error pages omit the frame because their layout depends on access. Screen readers skip the frame, and reduced motion stops its pulse.
-
-The HTML preloads the visited page's script chunks with `modulepreload`. Later Inertia visits replace page props while the layout remains mounted. Navigation links prefetch on hover; record rows prefetch on pointer down. A list can display its create form immediately from the form schema it already holds, preserving input while the response arrives.
-
-A delayed visit shows a page-shaped placeholder after about 300 ms. Visits to another URL focus the heading and announce its title; same-URL visits preserve focus. Top navigation and the tenant menu load when needed. Links across origins, including [tenant domains](../tenancy/domains.md), load a full page. [Performance](../concepts/performance.md) explains the loading budgets.
 
 ## See also
 
-- How-to: [Lay out a table on every screen](../tables/layout.md)
-- How-to: [Brand a panel](branding.md)
-- Reference: [`Sidebar` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Sidebar.html)
+- How-to: [Compose sections, columns and tabs](../layouts/compose.md)
+- Reference: [Panel configuration](configuration.md)
+- Testing: [Browser tests](../testing/browser-tests.md)

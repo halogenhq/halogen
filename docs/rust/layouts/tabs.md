@@ -1,6 +1,6 @@
 ---
-title: Tabs
-description: Organize form fields into tabs with URL selection, remembered state, badges and validation error counts.
+title: "Tabs"
+description: Group fields or entries behind tabs with URL selection, badges, visibility and validation-error feedback.
 type: reference
 related:
   - layouts/wizard
@@ -12,7 +12,7 @@ prerequisites:
 filament: Tabs
 ---
 
-`Tabs` groups fields under labelled tabs and displays the selected group’s content.
+`Tabs` displays one group's fields or entries at a time and identifies invalid groups after a failed save.
 
 ## Usage
 
@@ -55,44 +55,44 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The URL stores the selected label's slug, such as `?tab=pricing`, so links and reloads preserve it. Saving validates and writes fields across all tabs. After failed validation, affected labels display and announce error counts. For example, Pricing can remain open while Details displays "Details, 1 error".
+**Binds to:** the containing form or infolist model. **Compiles only on:** each tab's child components matching that context.
+
+Tab labels use the contract naming rule for keys in `?tab=`. A failed save reveals a tab with invalid fields and its label announces the error count. Switching tabs doesn't write data.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`tab`](#tab) | `Tab` | Adds a tab |
-| [`vertical`](#vertical) | | Lists the tabs beside their content |
-| [`active_tab`](#active_tab) | `usize` | The tab that opens when the URL names none |
-| [`persist_tab`](#persist_tab) | | Reopens the tab the user last opened |
-| [`without_container`](#without_container) | | Leaves out the box around the tabs |
-| [`inline_label`](#inline_label) | | Sets its fields' labels beside their inputs |
-| `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its parent's grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Tabs](#tab) | `tab` | `Tab` | Append a tab. |
+| [Vertical navigation](#vertical) | `vertical` | Flag | Place labels beside content. |
+| [Initial selection](#active_tab) | `active_tab` | One-based `usize` | Choose the fallback tab. |
+| [Container](#without_container) | `without_container` | Flag | Omit the surrounding box. |
+| [Remembered selection](#persist_tab) | `persist_tab` | Flag | Remember the open tab. |
+| [Inline labels](#inline_label) | `inline_label` | Flag | Inherit side labels. |
+| [Tab label](#tabnew) | `Tab::new` | Text | Name a tab and its key. |
+| [Tab content](#tabschema) | `Tab::schema` | Components | Append child content. |
+| [Tab columns](#tabcolumns) | `Tab::columns` | Columns | Choose a child grid. |
+| [Tab icon](#tabicon) | `Tab::icon` | `Icon` | Identify the tab. |
+| [Badge](#tabbadge) | `Tab::badge` | Text | Show a badge. |
+| [Badge color](#tabbadge_color) | `Tab::badge_color` | `Color` | Color the badge. |
+| [Relationship count](#tabbadge_count) | `Tab::badge_count` | Typed relation | Count selected items. |
+| [Placement](#placement) | `column_span / column_span_full / column_start / column_order` | Responsive values | Place the tab group. |
+| [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Restrict tabs and fields. |
 
-## Tabs
+Child fields retain [Field basics](../forms/field-basics.md). Visibility follows [section rules](section-and-fieldset.md#visibility).
+
+## Navigation and appearance
 
 
+### Tabs [#tab]
 
-### `tab`
+Append a `Tab` in display order. Empty or policy-hidden tabs disappear.
 
-`Tabs::tab` appends a tab configured with these methods:
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.tab).
 
-| `Tab` method | Takes | Does |
-|---|---|---|
-| [`new`](#tabnew) | `impl Into<String>` | Creates the tab under its label |
-| [`schema`](#tabschema) | components | Sets its components |
-| [`icon`](#tabicon) | `Icon` | Shows an icon before the label |
-| [`columns`](#tabcolumns) | `impl Into<Columns>` | Lays its components out in columns of its own |
-| [`badge`](#tabbadge), [`badge_color`](#tabbadge_color) | text, `Color` | A badge after the label |
-| [`badge_count`](#tabbadge_count) | a relation | Counts the items its relationship field holds |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides the tab |
+### Vertical navigation [#vertical]
 
-[`tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.tab)
-
-### `vertical`
-
-`vertical` places labels beside their content from the window’s 48 rem breakpoint. Below it, labels use a horizontally scrolling strip. Arrow keys follow the orientation.
+Place labels beside content from the medium viewport breakpoint; narrow views keep a scrolling horizontal strip.
 
 ```rust,standalone_crate
 # use app::*;
@@ -107,11 +107,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`vertical` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.vertical)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.vertical).
 
-### `active_tab`
+### Initial selection [#active_tab]
 
-`active_tab` selects a one-based initial position when the URL names none. A missing or hidden position falls back to the first visible tab.
+Select a one-based position when the URL has no selection. A missing or inaccessible position falls back to the first visible tab.
 
 ```rust,standalone_crate {preview="Details and Pricing tabs open on Pricing, with Price 249.00."}
 # use app::*;
@@ -126,17 +126,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`active_tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.active_tab)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.active_tab).
 
-### `persist_tab`
+### Container [#without_container]
 
-`Tabs::persist_tab` remembers the selected tab between visits. An explicit URL selection takes precedence.
-
-[`persist_tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.persist_tab)
-
-### `without_container`
-
-`without_container` removes the surrounding box so a tab group can sit within another card:
+Remove the enclosing box when a section or card already frames the tabs.
 
 ```rust,standalone_crate {preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."}
 # use app::*;
@@ -151,11 +145,17 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`without_container` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.without_container)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.without_container).
 
-### `inline_label`
+### Remembered selection [#persist_tab]
 
-`inline_label` moves labels beside controls once their field container reaches 24 rem, following [`Section::inline_label`](section-and-fieldset.md#inline_label).
+Remember the browser’s last selection when the URL names none. An explicit query selection takes precedence.
+
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.persist_tab).
+
+### Inline labels [#inline_label]
+
+Inherit labels beside their controls from 24rem of field space.
 
 ```rust,standalone_crate {preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."}
 # use app::*;
@@ -170,41 +170,38 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`Tabs` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.inline_label).
 
-[`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.inline_label)
-
-## Tab
+## Individual tabs
 
 
+### Tab label [#tabnew]
 
-### `Tab::new`
+`Tab::new` takes the visible label. Its key uses the contract’s language-neutral name splitting and kebab-case joining.
 
-`Tab::new` takes a label whose slug becomes the tab's query-string key.
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.new).
 
-[`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.new)
+### Tab content [#tabschema]
 
-### `Tab::schema`
+Append children with `schema`. Child values remain part of the same form even when another tab is selected.
 
-`Tab::schema` adds components after any already declared on the tab.
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.schema).
 
-[`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.schema)
+### Tab columns [#tabcolumns]
 
-### `Tab::icon`
+Set a child grid with one-column default spans. Without explicit columns, the tab inherits the form’s grid.
 
-`Tab::icon` displays an icon ahead of its label.
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.columns).
 
-[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.icon)
+### Tab icon [#tabicon]
 
-### `Tab::columns`
+Place an icon before the label. The text label remains the tab’s accessible name.
 
-`Tab::columns` establishes a child grid with one-column default spans. Without its own grid, the tab inherits the form columns and its children span full rows.
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.icon).
 
-[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.columns)
+### Badge [#tabbadge]
 
-### `Tab::badge`
-
-`Tab::badge` places fixed text after the tab label:
+Add supporting text after the label.
 
 ```rust,standalone_crate {preview="A Details tab with a Public badge above the product Name input."}
 # use app::*;
@@ -220,11 +217,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`badge` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge).
 
-### `Tab::badge_color`
+### Badge color [#tabbadge_color]
 
-`Tab::badge_color` changes a badge from gray to a semantic color:
+Choose a semantic color for the otherwise gray badge.
 
 ```rust,standalone_crate {preview="A Details tab with a green Public badge above the product Name input."}
 # use app::*;
@@ -242,11 +239,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-[`badge_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_color)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_color).
 
-### `Tab::badge_count`
+### Relationship count [#tabbadge_count]
 
-`Tab::badge_count` tracks the number of items in a relationship field as the form changes. Declare that field inside the tab:
+Pass a typed relation to count its current form items as the user edits them.
 
 ```rust,standalone_crate {preview="An Items tab with a badge of 2 above the order’s two item forms."}
 # use app::*;
@@ -271,11 +268,20 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`badge_count` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_count)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_count).
 
-### Visibility
+## Restrictions
 
-Tabs accept operation, expression and policy restrictions, and disappear when none of their children are visible. A policy ability can exclude both a tab and its field values:
+
+### Placement [#placement]
+
+The group accepts fixed or responsive span, start and visual order. Use `column_span_full()` to fill a row.
+
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.column_span).
+
+### Visibility [#visibility]
+
+Restrict a tab or the whole group with operation, expression and ability setters. Denied fields and their values are omitted; forged saves cannot write them.
 
 ```rust,standalone_crate
 # use app::*;
@@ -294,13 +300,11 @@ Tabs::new()
 # fn main() {}
 ```
 
-Denied fields do not participate in server validation or writes.
-
-[`Tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.visible_for).
 
 ## Testing
 
-Test a tabbed form's submission as one form and assert errors by field with the [form testing helpers](../testing/forms.md). Use browser tests to check tab selection and visible error counts.
+Server tests assert field errors and denied writes; browser tests check which tab opens and receives focus:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -325,7 +329,7 @@ async fn a_product_needs_a_name(app: Application) -> laravel::Result<()> {
 
 ## See also
 
-- Reference: [`Wizard`](wizard.md), for steps filled in order
-- Reference: [`Section`, `Fieldset` and `Group`](section-and-fieldset.md)
-- How-to: [Add tabs to a list](../tables/tabs.md), for tabs over a table's records
-- How-to: [Lay out a form](compose.md)
+- How-to: [Compose sections, columns and tabs](compose.md)
+- Reference: [Field basics](../forms/field-basics.md)
+- Explanation: [Layout components](index.md)
+- Testing: [Test forms](../testing/forms.md)
