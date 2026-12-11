@@ -3,16 +3,6 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/select",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/date-time-picker-wall-time",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/live-fields",
             "phase": "P70"
         },
@@ -24,81 +14,6 @@
         {
             "language": "go",
             "declaration": "forms/select-parents",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/checkbox-list",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/radio",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/toggle-buttons",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/tags-input",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/key-value",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/color-picker",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/text-details",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/money-input",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/choice-details",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/time-picker",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/date-time-picker-calendar",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/time-picker-steps",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/date-range-picker",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/slider",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/code-editor",
             "phase": "P70"
         },
         {
@@ -319,16 +234,6 @@
         {
             "language": "go",
             "declaration": "actions/relation-manager-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/select-choices",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/tree-select",
             "phase": "P70"
         },
         {
