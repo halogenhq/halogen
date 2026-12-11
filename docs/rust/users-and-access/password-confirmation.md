@@ -1,6 +1,6 @@
 ---
-title: Ask for the password again
-description: Require a recent password or second-factor confirmation before a sensitive action runs.
+title: "Ask for the password again"
+description: Require a recent identity confirmation before a sensitive action and configure how long that confirmation lasts.
 type: how-to
 related:
   - actions/confirmation
@@ -11,13 +11,9 @@ prerequisites:
   - actions/write-an-action
 ---
 
-Require a recent identity confirmation before users run a sensitive action.
+Ask the user to prove identity again before a sensitive action runs. Define a [typed action](../actions/write-an-action.md) before adding the requirement.
 
-Before you start: define an action as described in [Write an action](../actions/write-an-action.md).
-
-## Require a confirmation
-
-Add `requires_password_confirmation()` to the action definition. This action requires confirmation before cancelling an open order:
+## Protect the action
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -67,17 +63,15 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-Register it through `actions.add::<CancelOrder>()` in the order resource's `record_actions`.
+Register the action in the resource's record actions. `requires_confirmation()` asks for consent on each run; `requires_password_confirmation()` checks recent identity confirmation. They can be combined.
 
-`requires_confirmation()` displays the action's confirmation modal for each run. `requires_password_confirmation()` checks whether the session has a recent identity confirmation. You can use both on the same action.
+Without recent confirmation, the handler performs no work. Browser requests lead to `{panel}/confirm-password`; JSON requests receive `423`. The page asks for the password, or an enabled second factor when the user has one.
 
-Without a recent identity confirmation, the action performs no work. Browser requests go to `{panel}/confirm-password`; requests expecting JSON receive `423`. The page asks for the password, or an enabled [second factor](mfa.md) instead when the user has one.
+After success the browser returns to its originating page. A record action opened from a list has its modal reopened for another submit; confirmation doesn't silently execute the action. The confirmation route remains at the panel root even when the original page belongs to a tenant.
 
-On success, the browser returns to the originating page. A record action started from a list reopens its modal on that record, ready for the user to run again. The confirmation page uses the panel's own path even when the action originated under a tenant, and uses the login page's compact layout.
+## Choose a timeout
 
-## Set the timeout
-
-Use `Panel::password_confirmation` to replace the default three-hour timeout:
+The default is three hours. Override it with a positive, fixed duration:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -93,19 +87,15 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The span must have a positive, fixed duration. Months, years and non-positive spans panic when the panel is built.
+Months, years and non-positive durations panic during construction. Confirmation stores the user key and time in the session, so an impersonator's confirmation doesn't transfer to the impersonated user.
 
-## Account for sessions and failure limits
+## Handle failed answers
 
-The session stores the user key and confirmation time. An admin's confirmation does not transfer when [impersonating a colleague](impersonation.md); the impersonated user needs their own confirmation.
+The page permits five wrong answers per minute for a user/IP pair and applies the shared IP login budget. Success clears the pair's count. Over the budget, the answer field reports the wait.
 
-The page permits 5 wrong answers a minute for one user from one IP. A separate IP bucket uses the panel's [login limit](login.md#limit-failed-logins). Success clears the user-and-IP count. Over either limit, the answer field states how long to wait.
+`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Creating a personal token uses the same requirement. Confirmation establishes identity; action authorization still decides whether the operation is allowed.
 
-Successful confirmation dispatches `PasswordConfirmed`. A wrong answer dispatches `PasswordConfirmationFailed` at `warn`. Both identify the user and client IP. Creating a personal access token on the [profile](profile.md#manage-ai-access) uses the same confirmation requirement.
-
-## Test confirmation
-
-Submit the factory user's password to the endpoint:
+## Test the requirement
 
 ```rust,no_run,test_harness {title="tests/accounts.rs"}
 use app::models::User;
@@ -132,10 +122,11 @@ async fn a_password_confirms_the_logged_in_user(app: Application) -> laravel::Re
 }
 ```
 
-For a test of the protected action, `with_password_confirmed(&user)` supplies recent confirmation. Use `app.travel(..)` to test the timeout.
+Use `with_password_confirmed(&user)` when testing an action after confirmation. Travel the clock to verify expiry, and assert a refused run leaves its records unchanged.
+
 
 ## See also
 
-- How-to: [Confirm before running](../actions/confirmation.md)
-- Reference: [`Action` and `ActionDefinition`](../actions/reference.md)
+- Explanation: [Users and access](index.md)
+- How-to: [Confirm an action](../actions/confirmation.md)
 - Testing: [Test account flows](../testing/accounts.md)

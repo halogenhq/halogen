@@ -1,19 +1,19 @@
 ---
 title: Forms
-description: Declare typed fields and layouts once for resource pages, modals and schema pages, with validation and writes enforced by the server.
+description: Collect typed input in resource pages, modals and schema pages, with server validation and controlled writes.
 type: explanation
 related:
-  - forms/field-basics
+  - forms/form-state
   - forms/validation
+  - forms/field-basics
   - layouts/compose
-  - concepts/writes
-  - forms/text-input
+  - testing/forms
 prerequisites:
-  - concepts
+  - concepts/type-safety
 filament: Forms
 ---
 
-Forms collect the values a panel user creates or edits. You bind fields to typed model columns, arrange them in layouts and declare their rules in Rust. The server authorizes, validates and writes each submission.
+Forms collect the values your panel users create or edit. Choose model columns for record data and input structs for values an action or page receives. Declare compatible fields, compose their layout and put constraints beside the input they validate.
 
 ```mermaid
 flowchart LR
@@ -23,11 +23,11 @@ flowchart LR
     Check --> Write[Model write]
 ```
 
-Typed columns select compatible fields. The form sends input to server validation and authorization before the model writes it.
+The server authorizes each submission, resolves field access and expressions, validates the participating values and writes through model setters. A control’s appearance does not grant write access.
 
-## A form in a resource
+## Declare a resource form
 
-A resource's `form` method receives an empty `Form<Model>` and returns its fields and layouts:
+The resource’s `form` method receives a `Form<Model>` and returns its fields and layouts. Create and Edit share the declaration; View shows read-only values unless the resource defines an infolist.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."}
 # use app::*;
@@ -58,36 +58,39 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Halogen uses that definition on Create and Edit. View displays it read-only unless the resource defines an [infolist](../infolists/index.md).
+Typed columns determine compatible controls and modifiers. A boolean uses a toggle or checkbox; a number accepts numeric bounds. The compiler rejects incompatible declarations. Read [Form values and their lifecycle](form-state.md) before choosing defaults or transformation hooks.
 
-## Fields bound to typed columns
-
-A field identifies its column with a value such as `Customer::email`. The compiler rejects incompatible fields and methods: a toggle requires a boolean, while numeric bounds require numbers. The server decodes submitted values into the column's Rust type before calling its setter. Model hooks and events participate in the write.
-
-## The server decides what's written
-
-The browser evaluates expressions while users type; the server evaluates them again on save. Hidden, disabled and unauthorized fields are excluded from validation and writes. Each validation error appears beneath its field. At boot, required model columns must have a create requirement, a default or a server assignment.
-
-## The same fields everywhere
-
-[Action modals](../actions/modals.md), [schema pages](../pages/schema-pages.md) and [dashboard filters](../widgets/dashboards.md) bind fields to keys from a struct deriving `halogen::Input`. Resource forms can include those keys as [extra inputs](extra-inputs.md). Layouts respond to their container width, so the same definition fits pages, modals and narrow screens.
+Action modals, schema pages and dashboard filters use keys from structs deriving `halogen::Input`. Resource forms can collect extra inputs without storing them as columns. Layouts adapt to their container, including modal and narrow-screen forms.
 
 ## Guides
 
-- [Validate input](validation.md)
-- [Show, hide and disable fields](conditions.md)
-- [Make options follow other fields](dependent-options.md)
-- [React to input on the server](live-fields.md)
-- [Control who sees and changes a field](field-authorization.md)
-- [Transform values on the way in and out](transforming-values.md)
-- [Add inputs the record doesn't store](extra-inputs.md)
-- [Keep drafts and autosave](drafts-and-autosave.md)
-- [Lay out a form](../layouts/compose.md)
+- [Validate input](validation.md) and word field errors.
+- [Show, hide and disable fields](expressions.md) with shared expressions.
+- [Make options follow other fields](dependent-options.md).
+- [React to input on the server](live-fields.md).
+- [Control who sees and changes a field](field-authorization.md).
+- [Transform values on the way in and out](transforming-values.md).
+- [Add inputs the record doesn’t store](extra-inputs.md).
+- [Keep drafts and autosave](drafts-and-autosave.md).
+- [Select parents and related records from a tree](tree-selects.md).
 
 ## Reference
 
-[Field basics](field-basics.md) covers the options shared by fields.
+Start with [Field basics](field-basics.md), [Validation rules](validation-rules.md) and [Form actions](form-actions.md).
 
-Fields: [`TextInput`](text-input.md), [`Textarea`](textarea.md), [`OneTimeCodeInput`](one-time-code-input.md), [`Select`](select.md), [relationship selects](relationship-select.md), [`CheckboxList`](checkbox-list.md), [`Radio`](radio.md), [`ToggleButtons`](toggle-buttons.md), [`Toggle`](toggle.md), [`Checkbox`](checkbox.md), [`DateTimePicker` and `DatePicker`](date-time-picker.md), [`DateRangePicker`](date-range-picker.md), [`TimePicker`](time-picker.md), [`ColorPicker`](color-picker.md), [`Slider`](slider.md), [`Hidden`](hidden.md), [`FileUpload`](file-upload.md), [`RichEditor`](rich-editor.md), [`MarkdownEditor`](markdown-editor.md), [`CodeEditor`](code-editor.md), [`TagsInput`](tags-input.md), [`KeyValue`](key-value.md), [`Repeater`](repeater.md), [`Builder`](builder.md).
+Text: [TextInput](text-input.md), [Textarea](textarea.md), [OneTimeCodeInput](one-time-code-input.md), [Hidden](hidden.md).
 
-Layout components: [`Section`, `Fieldset` and `Group`](../layouts/section-and-fieldset.md), [`Grid`, `Flex` and container sizes](../layouts/grid-and-flex.md), [`FusedGroup`](../layouts/fused-group.md), [`Tabs`](../layouts/tabs.md), [`Wizard`](../layouts/wizard.md), [content among the fields](../layouts/content.md), [form actions](form-actions.md).
+Choices: [Select](select.md), [relationship selects](relationship-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md), [ToggleButtons](toggle-buttons.md), [Toggle](toggle.md), [Checkbox](checkbox.md).
+
+Dates and numbers: [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md), [TimePicker](time-picker.md), [ColorPicker](color-picker.md), [Slider](slider.md).
+
+Files and content: [FileUpload](file-upload.md), [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md), [CodeEditor](code-editor.md).
+
+Lists: [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md), [Builder](builder.md).
+
+## See also
+
+- Explanation: [Typed declarations](../concepts/type-safety.md)
+- How-to: [Compose sections, columns and tabs](../layouts/compose.md)
+- How-to: [Ask for input in a modal](../actions/modals.md)
+- Testing: [Test forms](../testing/forms.md)

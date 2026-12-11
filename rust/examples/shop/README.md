@@ -1,8 +1,10 @@
 # Shop, the app of Halogen's guide
 
-Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and the documentation's samples compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
+Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and the samples of the documentation's Rust edition compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
+Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is the app of Halogen's Go edition, written with Laravel for Go, and the Go edition's documentation samples build against it. It holds the products resource of the Go spike, and grows to this app's panel with Go parity. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
+
+The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md), as a Rust edition, a Go edition and a shared section. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
 
 ## The store
 
@@ -53,7 +55,7 @@ The seed gives each role a member of the team. Both use the password `password`:
 | `admin@example.com` | Olivia Martin | Admin |
 | `staff@example.com` | Sam Rivera | Staff |
 
-The seed is deterministic: it reads tables in `database/seeders`, with no fake data and no SQL file. It creates eight categories two levels deep, eighteen products, sixty customers and 320 orders. Its dates count back from the day it runs: customers join over the year before, and orders grow more frequent over six months. The last two days' orders are pending, the two days before them processing, the rest of the week's shipped and older orders delivered, with one in seventeen cancelled.
+The seed is deterministic: it reads tables in `database/seeders`, with no fake data and no SQL file. It creates eight categories two levels deep, eighteen products, sixty customers and 320 orders. Its dates count back from the day it runs: customers join over the year before, and orders grow more frequent over six months. The last two days' orders are pending, the two days before them processing, the rest of the week's shipped and older orders delivered, with one in seventeen cancelled. Go Shop seeds the same rows for the models it has, so a smoke case finds the same records in either app.
 
 ## Tests and compiled samples
 
@@ -66,9 +68,9 @@ cargo test -p halogen-shop
 
 Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` gives each test a copy of the database, so the database's user needs the right to create databases. Choose MySQL or SQLite with `--no-default-features --features mysql` or `--features sqlite` and the matching URL.
 
-The boot test checks the panel's configuration. The smoke cases are HTTP cases in the repository's `conformance/http/smoke`, one file per resource, in the format that every language's runner reads: each walks its resource's pages and writes as the role that the policies let do them, and checks the staff member's denials. `tests/smoke.rs` runs each case as one test through `halogen::testing::HttpCases`, on a database seeded once, acting as the first user with the case's role, and fails when a case file has no test. The shipping-action and schema-snapshot tests check the tutorial's examples. The framework's feature tests belong to The Forge.
+The boot test checks the panel's configuration. The smoke cases are HTTP cases in the repository's `conformance/http/smoke`, one file per resource, in the format that every language's runner reads: each walks its resource's pages and writes as the role that the policies let do them, and checks the staff member's denials. `tests/smoke.rs` runs each case as one test through `halogen::testing::HttpCases`, on a database seeded once, acting as the first user with the case's role, and fails when a case file has no test. Go Shop runs the cases of its resources through `halogentest`, on SQLite and PostgreSQL. The shipping-action and schema-snapshot tests check the tutorial's examples. The framework's feature tests belong to The Forge.
 
-`src/docs.rs` attaches the pages of the repository's `docs/` to modules in `src/docs/`. The library is named `app`, so that doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup, and test samples `rust,no_run,test_harness`. A sample of an API still to be built uses `rust,ignore` and names its phases in the page's `roadmap` front matter.
+`src/docs.rs` attaches the pages of the repository's `docs/rust/` to modules in `src/docs/`, one per section. The library is named `app`, so that doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup, and test samples `rust,no_run,test_harness`. A sample of an API still to be built uses `rust,ignore` and names its phases in the page's `roadmap` front matter. The Go edition's samples are regions of Go Shop's files instead, which its `go vet` and `go test` check.
 
 ```shell
 cd rust
@@ -77,9 +79,9 @@ cargo test -p halogen-shop --doc forms::TextInput
 cargo test -p halogen --test docs
 ```
 
-The last command checks the navigation, front matter, links, prose and the samples' attachments. The repository's README and the `halogen` crate's README compile in Shop too.
+The last command checks the navigation, front matter, links, prose and the samples' attachments, and that the outline, the pages and the sidebars agree, that every Rust page has its Go page or an entry in `docs/go/known-missing.json`, that a Go page's headings are its Rust page's, and that the shared pages hold no Rust or Go. The repository's README and the `halogen` crate's README compile in Shop too.
 
-A sample whose fence asks for a live preview with a `preview` attribute gets a scene. `build.rs` reads the docs' pages and writes a module for each such sample, and `tests/docs_previews.rs` compiles them and writes each scene to `previews/<section>/<page>/<n>.json`, which the docs site's preview frame draws. As with the schema corpus, the test rewrites a stale scene and fails, so a sample's change shows in its committed scene.
+A sample whose fence asks for a live preview with a `preview` attribute gets a scene. `build.rs` reads the Rust edition's pages and writes a module for each such sample, and `tests/docs_previews.rs` compiles them and writes each scene to `previews/<section>/<page>/<n>.json`, which the docs site's preview frame draws. As with the schema corpus, the test rewrites a stale scene and fails, so a sample's change shows in its committed scene.
 
 ## Layout
 
@@ -91,5 +93,5 @@ Paths are relative to `rust/examples/shop`:
 - `public/` holds the light and dark logos and a favicon.
 - `src/testing.rs` configures the tests.
 - `tests/smoke.rs` runs the smoke cases, whose files live in `conformance/http/smoke` at the repository's root.
-- `src/docs.rs` and `src/docs/` compile the documentation's samples.
+- `src/docs.rs` and `src/docs/` compile the Rust edition's samples.
 - `build.rs`, `tests/docs_previews.rs` and `previews/` make the docs' live previews.

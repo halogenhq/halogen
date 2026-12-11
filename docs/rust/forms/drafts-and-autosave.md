@@ -1,34 +1,28 @@
 ---
 title: Keep drafts and autosave
-description: Recover unsaved form values through browser history, retry interrupted saves, and autosave edit pages with conflict checks.
+description: Recover unsaved resource-form values and save Edit changes automatically with validation and stale-write protection.
 type: how-to
 related:
-  - resources/stale-saves
-  - resources/edit-page
-  - concepts/security
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation-rules
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Unsaved changes alerts
 ---
 
-Recover unsaved resource-form values, retry failed saves and enable automatic saving on Edit.
+Recover unsaved resource-form values and save Edit changes automatically with validation and stale-write protection.
 
-Before you start: drafts and the save bar are automatic; autosave is configured on [`#[halogen::resource]`](../resources/definition.md).
+Before you start, read [concurrent edits](../resources/stale-saves.md). Draft retention and the sticky save bar need no resource option.
 
 ## Recover a draft
 
-Create and Edit remember unsaved values in their browser-history entry. Returning with Back or Forward restores them beneath **Restored unsaved changes**. Reloading does not restore them. **Discard** returns Edit to the record's values and Create to its defaults.
-
-Successful saves clear the draft. A record-version mismatch prevents restoration, so an older draft cannot reapply values from before another save.
-
-Passwords, uploads and repeaters or builders containing them are excluded. Other fields, including custom fields, retain their values. History encryption protects remembered data and makes it unreadable after logout; see [Security](../concepts/security.md). With `without_history_encryption()`, history data is plain. [Collaborative editors](../realtime/collaborative-editing.md) keep their shared drafts on the server.
+Create and Edit remember unsaved values in their browser-history entry. Back or Forward restores them with **Restored unsaved changes**; reload does not. **Discard** restores Edit’s loaded values or Create defaults. A successful save clears the draft, and a mismatched record version prevents restoring an outdated draft. Passwords, uploads and lists containing them are excluded. History encryption protects remembered data and makes it unreadable after logout; disabling it leaves plain history data. Collaborative editors store their shared draft separately on the server.
 
 ## Save from anywhere in a long form
 
-A sticky bar keeps **Create** or **Save changes** and **Cancel** visible at the bottom of the window. Editing adds **Unsaved changes**. `Cmd+S` / `Ctrl+S` submits from fields, and the `?` shortcut sheet lists the binding. A running submission shows a spinner and prevents duplicate saves.
-
-To place actions below the form, use `without_sticky_form_actions`:
+A sticky bar keeps the submit and Cancel controls at the window’s bottom. Editing marks **Unsaved changes**, and `Cmd+S` / `Ctrl+S` submits. A running save shows progress and blocks duplicate submission. Opt out with `without_sticky_form_actions` to place actions below the form. Wizards instead submit in their last step; independently saved sections have their own control and locked forms have none. Create and Edit header actions cannot claim the reserved save shortcut.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -58,11 +52,9 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-[Wizards](../layouts/wizard.md) place submission in the last step and omit the sticky bar and save shortcut. [Independently saved sections](../layouts/section-and-fieldset.md) have their own Save button. [Locked forms](field-authorization.md#lock-a-form) offer no save controls. Binding `Cmd+S` to a Create or Edit header action fails boot because the form reserves it.
-
 ## Ask before leaving unsaved changes
 
-Enable `Panel::unsaved_changes_alerts()` for a departure confirmation:
+Enable `Panel::unsaved_changes_alerts()` to confirm departure. In-app navigation asks “Leave this page? Your changes aren’t saved.” Closing or reloading uses the browser’s own confirmation. Remembering drafts does not require this option.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -77,19 +69,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-In-app navigation asks "Leave this page? Your changes aren't saved." Closing or reloading uses the browser's dialog. Draft retention does not depend on this setting.
-
 ## Save while offline
 
-While disconnected, the panel displays "You're offline. Nothing can be saved until the connection is back." in an announced status banner.
-
-A network-failed form save retains input and displays "Not saved, you're offline. Your changes are kept, and they save once you're back online." with **Retry**. Reconnecting retries once. The record's [version check](../resources/stale-saves.md) protects against intervening saves.
-
-Failed page visits offer retry in a toast. Other writes report that nothing was saved without offering a repeat, because repeating those operations may be unsafe.
+An offline banner announces that saving must wait for a connection. A failed form save keeps the input and offers Retry; reconnecting retries once. The retry still runs version checks. Failed page visits offer a retry toast, while other writes report failure without automatic repetition because another attempt could repeat an operation.
 
 ## Autosave the edit page
 
-Set `autosave` to save after an editing pause:
+Declare `autosave` on the resource to submit the whole Edit form after an editing pause. It uses the normal update policy, rules, hooks and version check. Create still needs an explicit submit. Autosave keeps scroll and omits success toasts; the bar reports **Saving…**, **Saved** or **Not saved**. Errors stay on fields, another edit schedules another attempt, and edits made during a save remain pending for the following save. Changed records dispatch one `RecordUpdated` event; unchanged saves dispatch none.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -121,17 +107,13 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Each pause submits the whole form through normal update authorization, validation, hooks and version checks. A changed record dispatches one `RecordUpdated` event; an unchanged record dispatches none. Create always requires an explicit submission.
-
-Autosave preserves scroll and shows no toast. The bar progresses through **Saving…**, **Saved** or **Not saved**; validation errors remain attached to fields. After failure, another edit starts the next attempt. Edits made during a save remain for the following save.
-
 ## Handle a conflict
 
-Every submission includes the record version the form opened with. A mismatch prevents the write. The form merges current record values and asks the user to resolve fields changed on both sides. [Handle concurrent edits](../resources/stale-saves.md) explains the conflict flow.
+A save includes the version loaded with the form. A mismatch refuses that write and returns current values for conflict resolution. Fields changed on both sides require a user decision. Follow [Handle concurrent edits](../resources/stale-saves.md) for token and merge choices rather than treating autosave as an unconditional overwrite.
 
 ## Test an autosave
 
-Use `autosave` to send an edit-form submission that returns to Edit without a toast:
+The `autosave` helper makes an Edit submission that returns to Edit without a toast. Assert persistence and the response, then use browser coverage for history restoration, sticky controls and reconnect timing.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -161,11 +143,9 @@ async fn an_autosave_keeps_the_description(app: Application) -> laravel::Result<
 }
 ```
 
-Use [browser tests](../testing/browser-tests.md) for draft restoration, sticky controls and reconnect behavior.
-
 ## See also
 
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
-- How-to: [Customize the Create and Edit pages](../resources/edit-page.md)
-- Reference: [`#[halogen::resource]`](../resources/definition.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)

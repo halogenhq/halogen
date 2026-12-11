@@ -1,6 +1,6 @@
 ---
-title: Require a subscription
-description: Add tenant billing through your payment provider and require subscriptions for selected pages and writes.
+title: "Require a tenant subscription"
+description: Connect a tenant billing provider and apply subscription checks to protected pages, writes and related resources.
 type: how-to
 related:
   - tenancy
@@ -13,13 +13,9 @@ prerequisites:
 filament: Billing
 ---
 
-Connect tenant billing to your payment provider and restrict subscribed pages and writes to paid stores.
+Require a store subscription before selected panel work while keeping its billing route reachable. Set up [tenants](set-up.md) and the application's subscription storage first.
 
-Before you start: configure Shop's `Store` as a tenant using [Multi-tenancy](index.md).
-
-## Write a billing provider
-
-Implement `BillingProvider<Store>` using your subscription data:
+## Implement the billing adapter
 
 ```rust,standalone_crate {title="src/billing.rs"}
 # use app::*;
@@ -54,9 +50,9 @@ impl BillingProvider<Store> for Subscriptions {
 # fn main() {}
 ```
 
-`billing` returns a portal redirect or your own billing response. `is_subscribed` answers whether the store's paid period remains active. Your payment integration keeps those rows accurate, for example through webhooks.
+`BillingProvider<Store>::billing` returns a response, such as a portal redirect. `is_subscribed` answers from your application data. Your payment integration maintains that data; Halogen supplies the route and request gate.
 
-Register the provider on the panel:
+Register the adapter and enable the default requirement:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -108,17 +104,15 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The provider adds `{panel}/{tenant}/billing` and a **Billing** item in the [tenant menu](tenant-pages.md#switch-tenants-from-the-tenant-menu). An Inertia visit to a provider redirect uses `inertia::location` to load the destination in full. `tenant_billing_route_slug("plan")` changes the endpoint to another segment containing letters, digits, `-` or `_`.
+The route is `{panel}/{tenant}/billing` and the tenant menu gets a **Billing** item. Inertia follows an external portal redirect through a full-page location response. `tenant_billing_route_slug` changes the endpoint segment.
 
-## Require a subscription
+## Refuse unsubscribed operations
 
-`requires_tenant_subscription()` enables `RequireTenantSubscription` before tenant pages and writes. An unsubscribed browser request receives `303` to billing and a warning toast from `tenancy.billing.unsubscribed`. Requests expecting JSON receive `402`. The handler doesn't run, so refused writes change nothing.
+`RequireTenantSubscription` follows tenant identification and application tenant middleware. An unsubscribed browser request receives `303` to billing with a warning toast. A JSON request receives `402`. The page or write handler doesn't run.
 
-Billing, logout, user account and profile, tenant profile and tenant menu actions stay accessible under their own policies. The check follows `IdentifyTenant` and your `tenant_middleware`; see [Add middleware and change requests](../panels/middleware.md).
+Billing, logout, account and profile routes, tenant profile and tenant-menu actions remain reachable under their own policies. A subscription doesn't replace membership or resource authorization.
 
-## Keep some pages open
-
-Override the requirement per resource with `requires_tenant_subscription = false`, or require one with `true`:
+## Override a resource or page
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -147,24 +141,23 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Schema pages use the same macro argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION` to `Some(false)` or `Some(true)`. [Record pages](../resources/record-pages.md) follow their resource; [record-store resources](../resources/record-stores.md) declare the same override.
+`requires_tenant_subscription = false` exempts the resource; `true` requires a subscription even when the panel default doesn't. Schema pages take the same argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION`; record pages follow their resource.
 
-A request that reaches related resources must satisfy each resource's requirement. This includes nested resources, relation pages and managers, and relationship options. Exempting the containing resource doesn't open a related subscribed resource.
+Each related resource also checks its requirement, including relation managers, nested resources and relationship options. Exempting the containing page doesn't open a subscribed related resource.
 
-## What the boot check refuses
+## Check provider registration
 
-Billing requires a tenant model, and its provider must bill that model. A mismatch reports ``its billing provider bills `Team`, not its tenants' `Store` ``.
+Boot requires the provider's model to match the panel's tenant model. Its route must not collide with resources or pages. Any declared subscription requirement needs a provider, including an explicit exemption.
 
-The billing slug must be distinct from resource and page slugs. A collision names the path and recommends `tenant_billing_route_slug`. Panel, resource or page subscription declarations require a provider, including declarations that opt out:
+A provider mismatch names both models. A missing provider reports that no billing provider confirms the tenant's subscription. Fix the registration rather than duplicating subscription checks inside every handler.
 
-> the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
+## Test the boundary
 
-## Test it
+Use subscribed and unsubscribed stores. Assert the browser redirect and JSON `402`, verify denied writes leave records unchanged, and confirm billing remains reachable. Test related options independently when their resource's requirement differs from the containing resource.
 
-Test one subscribed store and one without a valid subscription. Verify that the latter redirects to billing and that a refused write leaves its data unchanged. [Test tenant isolation](../testing/tenancy.md) sets up tenant requests.
 
 ## See also
 
-- Reference: [`#[halogen::resource]`](../resources/definition.md)
-- How-to: [Tenant switching, registration and profile](tenant-pages.md)
+- Explanation: [Tenant boundaries](index.md)
+- Reference: [Resource definition](../resources/definition.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

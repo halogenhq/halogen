@@ -1,42 +1,34 @@
 ---
 title: Check a release with halogen:doctor
-description: Compare each resource with its table, list the policy behind each ability, flag unsafe defaults, and stop a deploy on any problem.
+description: Inspect resource tables, indexes, storage and unsafe release settings.
 type: how-to
 related:
-  - deployment/checklist
-  - deployment/deployment
-  - deployment/performance
-  - reference/commands
-  - reference/boot-errors
-prerequisites:
+  - deployment/index
   - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Inspect a release's database and environment with `halogen:doctor`, then use its findings to decide whether the release can take traffic.
-
-Before you start: migrate the database and confirm that the panel boots. [What the compiler and the boot check catch](../concepts/type-safety.md) explains the checks that don't inspect live storage.
+Run the doctor after migrations to decide whether a release can accept traffic. [Declaration checks](../concepts/type-safety.md) must pass before database inspection.
 
 ## Run the doctor
+
+The command inspects each registered resource on its model connection. It prints panel findings, ability-to-policy mappings, resource findings and a total. Read the ability table even without findings: record viewing uses update access when a resource has no View page.
 
 ```shell
 laravel halogen:doctor
 ```
 
-The command inspects every panel and each resource's table through the model's connection. It prints panel findings, then an ability-to-policy table and findings for each resource. Sections without findings read "No problems found." The final line reports the total problem count or confirms that none were found. With several panels, headings identify each panel.
-
-Read the ability table even when inspection passes. A resource without a View page uses `update` for record viewing; [Policy methods](../users-and-access/policies.md) explains the mapping.
-
 ## Fix what the doctor reports
 
-Resource findings name the affected table and column. Apply schema fixes through migrations, then run the command again.
-
 ### A relation's key with no index
+
+Index the relation key with its columns at the index’s start. The lookup supports relation managers, filters, counts and cascades.
 
 ```text
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
-
-The doctor checks declared foreign keys and `#[belongs_to]` columns for an index with those keys at its start. Add the missing index so relation lookups can use it. This migration indexes Shop's customer lookup and order-total sort:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"}
 use laravel::db::Transaction;
@@ -54,21 +46,23 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
 ### A sort with no index
 
+Index sortable and default-sort columns. Tenant and parent equality columns precede the sort column; either order of both equality columns is accepted.
+
 ```text
 `orders.total` sorts the list with no index, so each sort reads the whole table.
 ```
 
-The doctor checks sortable model columns and the default sort. For a tenant-owned or nested list, the index must put the equality-scope columns before the sorted column. When both tenant and parent apply, either order of those leading columns is accepted.
+### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
 
-### A `.unique()` field without a unique index
+Back uniqueness with a unique index on the field alone, or tenant plus field for column ownership. Validation cannot serialize simultaneous saves. Review custom `unique_where` constraints yourself; the doctor skips them.
 
 ```text
 `products.sku` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check.
 ```
 
-Validation alone can't prevent two simultaneous saves from accepting the same value. Add a unique index on the column alone, or, for column-based tenant ownership, on the tenant and field columns. An unrelated composite index doesn't enforce that rule. Fields using `unique_where` require you to choose the corresponding partial or composite constraint; the doctor skips their unique-index check.
-
 ### A nullability mismatch
+
+Match the model’s `Option` and the migration’s nullability. The doctor compares form-bound columns, preventing failed loads or inserts without a value.
 
 ```text
 `orders.notes` is `NOT NULL`, but the model's field is an `Option`, so a save without a value fails.
@@ -78,9 +72,9 @@ Validation alone can't prevent two simultaneous saves from accepting the same va
 `orders.notes` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load.
 ```
 
-The comparison covers model columns bound to form fields. Match the model's `Option` type and the database column's `nullable()` setting to the intended data.
-
 ### A missing table or column
+
+Run migrations on the model’s actual connection, then check model and migration names for disagreement.
 
 ```text
 The table `orders` doesn't exist: run its migration.
@@ -90,9 +84,9 @@ The table `orders` doesn't exist: run its migration.
 `orders.shipped_at` is missing, which the model reads.
 ```
 
-Run the release's migrations against this connection. If they have run, check for a table or column name that differs between the model and migration.
-
 ### A large table searched or counted on every page
+
+At 100,000 rows, review indexed search and count-free pagination. These are prompts: the doctor does not verify search indexes or account for every search mode and count cap.
 
 ```text
 `customers.name` is searched in 250000 rows, each of which a search reads: give it a trigram or full-text index.
@@ -102,17 +96,17 @@ Run the release's migrations against this connection. If they have run, check fo
 `customers` holds 250000 rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.
 ```
 
-At 100,000 rows, the doctor flags each searchable model column and default pagination. These are review prompts: it doesn't inspect trigram or full-text indexes, the active search mode, or whether a count limit bounds the query. [Tune performance](performance.md) explains the choices.
-
 ### Whole records sent to the pages
+
+Retain projection unless every serialized model column is safe for the page. Hidden schema fields do not remove attributes from a whole-record response.
 
 ```text
 `without_projection` sends the pages whole records, every column a user may not see included.
 ```
 
-Remove `without_projection` to send only declared page attributes. If you retain it, review the model's entire serialized record for secrets.
-
 ### The panel's own findings
+
+Repair the reported configuration or missing feature table, then inspect again with production settings. Storage inspection errors also count as findings.
 
 | Finding | Action |
 |---|---|
@@ -127,19 +121,19 @@ Remove `without_projection` to send only declared page attributes. If you retain
 | Missing activity log table | Run the [activity log](../resources/activity-log.md) migration. |
 | Missing discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
 
-Storage-table inspection errors are reported as findings too. Use the production environment to exercise the access and queue checks that development skips.
-
 ## Stop a deploy on a problem
+
+Ordinary mode returns zero despite findings; strict mode returns one when findings exist. Resource inspection errors can fail either mode. Run strict inspection with the production environment before routing traffic.
 
 ```shell
 ./halogen-shop halogen:doctor --strict
 ```
 
-Ordinary mode returns `0` even with findings. Strict mode returns `1` when it finds problems. An error inspecting a resource can fail either mode. Run strict mode after migrations and before admitting traffic.
-
 ## Probe a release before it takes traffic
 
-Enable `GET {panel}/ready` on the panel:
+Enable `readiness_route()` for an unauthenticated probe. It returns `204` without findings and `503` with findings, without disclosing details. Inspection errors propagate.
+
+The probe inspects tables, counts rows and writes/deletes a test file. It allows six requests per minute per address. Use it during release admission and keep frequent liveness checks on `/up`.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -157,18 +151,12 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The route runs that panel's checks without a session. It returns `204 No Content` without findings or `503 Service Unavailable` with findings; it doesn't disclose their details. Inspection errors propagate as application errors.
-
-Each probe inspects resource tables, counts rows and writes then deletes a file on the panel's files disk. The route permits 6 requests per minute per address. Use it during deployment, and keep frequent load-balancer health checks on `/up`.
-
 ## What the doctor doesn't check
 
-The doctor compares column presence, form-bound nullability and selected index paths. It doesn't compare database types, verify search indexes or inspect tables belonging to models without a registered resource. Choose those tables' indexes yourself.
-
-It also can't validate the surrounding infrastructure: proxy and host trust, HTTPS, `APP_DEBUG`, worker processes and the scheduler. Use the [Production checklist](checklist.md) for those checks.
+The doctor does not compare database column types, verify full-text or trigram indexes, or inspect unregistered model tables. It also cannot prove proxy trust, HTTPS, debug settings, worker operation or scheduling. Use the [production checklist](checklist.md) for infrastructure checks.
 
 ## See also
 
-- Reference: [Console commands](../reference/commands.md)
-- Reference: [Boot checks and errors](../reference/boot-errors.md)
-- Tutorial: [Ship it](../tutorial/ship.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

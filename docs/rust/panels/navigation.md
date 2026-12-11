@@ -1,6 +1,6 @@
 ---
-title: Organize the navigation
-description: Group, sort, badge and nest the panel's navigation items, add links, move the navigation to the top bar, and build it per user.
+title: "Organize the navigation"
+description: Arrange authorized resource and page links using groups, nested items, badges and per-user navigation.
 type: how-to
 related:
   - panels/clusters
@@ -14,13 +14,11 @@ filament: Navigation
 roadmap: [P50]
 ---
 
-Arrange the resources, pages and links your users reach through panel navigation.
+Help staff reach the store's catalog and sales work through grouped navigation. Register the [panel](index.md) and its destinations before arranging their items.
 
-Before you start: register a [panel](index.md) and set each resource's [labels, URLs and navigation](../resources/labels-and-urls.md).
+## Declare navigation groups
 
-## Group the items
-
-Declare ordered `NavigationGroup` values on the panel:
+Use values implementing `HasLabel` so resources and pages refer to the same group:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -55,21 +53,15 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Resources and schema pages join a group through the macro's `navigation_group`; custom pages use `NAVIGATION_GROUP`. Group values implement `HasLabel`, so names are typed rather than strings. Navigation starts in the sidebar; [move it to the top bar](#move-the-navigation-to-the-top-bar) when the panel needs a horizontal layout.
+Ungrouped items lead, including the home dashboard. Declared groups follow in order; used groups omitted from the list come last. Empty groups disappear. Items sort by `navigation_sort`, then registration order. Resource `view_any` and page policies decide which automatic items are visible.
 
-Ungrouped items lead the navigation, including the home dashboard. Declared groups follow in order; groups used by items but omitted from `navigation_groups` come last. Empty groups disappear after authorization.
+A group's `icon` replaces its children's icons with one identifying shape. In the collapsed rail the group becomes a menu. `collapsible()` enables folding; `collapsed()` starts it folded. The browser remembers the choice until logout.
 
-An icon group shows its icon beside the heading and suppresses individual item icons. In the collapsed sidebar it becomes a menu. `collapsible()` enables folding; `collapsed()` also starts folded. Browser storage remembers each user's folded groups until logout.
+`navigation = false` removes a resource or schema-page item while preserving its routes. Custom pages use `SHOULD_REGISTER_NAVIGATION`. Account and tenant lifecycle pages belong in their menus.
 
-## Sort the items
+## Add application links
 
-Set `navigation_sort` to order items within a group, lowest first. Unsorted items follow in registration order. For Shop's Catalog, use 1 for Products and 2 for Categories.
-
-`navigation = false` hides a resource or schema page item; custom pages use `SHOULD_REGISTER_NAVIGATION = false`. Their routes and policies still apply. Profile and tenant pages are reached through their menus rather than ordinary navigation. [Customize the user menu](user-menu.md) covers account links.
-
-## Add a link
-
-Use `navigation_item` for a typed resource URL or an external destination:
+Add links with `NavigationItem`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -101,25 +93,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-| Method | Takes | Purpose |
+| Method | Takes | Result |
 |---|---|---|
-| `url` | `impl Into<Cow<'static, str>>` | Fixed destination |
-| `url_with` | `Fn(&User) -> laravel::Result<String>` | Per-user typed destination |
-| `open_url_in_new_tab` | No argument | Open another tab |
-| `icon`, `active_icon` | `Icon` | Normal and current-page icons |
-| `group` | Typed group value | Group membership |
-| `sort` | `i32` | Order within the group |
-| `visible` | Policy method without a record | Visibility |
-| `badge` | `Fn(User) -> impl Future<Output = laravel::Result<Option<Badge>>>` | Deferred badge |
-| `parent_item::<T>()` | Resource or page type | Parent navigation item |
+| `url` | URL | Fixed link |
+| `url_with` | `Fn(&User) -> laravel::Result<String>` | User-dependent destination |
+| `open_url_in_new_tab` | Flag | Another browser tab |
+| `icon`, `active_icon` | `Icon` | Resting and active shapes |
+| `group` | Typed group | Group membership |
+| `sort` | `i32` | Position within the group |
+| `visible_for` | User ability | Item visibility |
+| `badge` | Asynchronous user callback | Deferred badge |
+| `parent_item::<T>()` | Resource or page type | One-level parent |
 
-Fixed URLs don't acquire a panel path or tenant segment. Use `url_with` and a typed URL for panel destinations. Guests can't resolve a user-dependent URL and don't see those links. Missing destinations fail boot with "a navigation item has no URL".
-
-Resources and pages retain their policies when shown in navigation. A custom link's visibility rule controls its item; the destination must enforce its own access.
+Literal URLs stay literal. Use typed URL callbacks for panel destinations so panel paths, clusters and tenants remain part of the generated URL. Guests cannot resolve a callback requiring a user and don't see that item. Missing destinations fail boot. Visibility governs the item; the destination still authorizes its request.
 
 ## Show a count beside an item
 
-Return an optional `Badge` from a resource's `navigation_badge`:
+Compute badges with a scoped query:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -162,13 +152,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The scoped query counts only pending orders the user may reach, within the current tenant. Schema pages accept the same function. Custom pages return an optional badge future; links use `badge`.
-
-Badges load after the page. `Badge::color` uses a [semantic color](colors.md), defaulting to `Primary`; `tooltip` explains the count both visually and to screen readers. The icon rail reduces badges to dots. Guests receive no badges. With [broadcasting](../realtime/live-data.md), resource changes reload their navigation badges.
+`navigation_badge` resolves after the page. `Badge::color` defaults to `Primary`; a tooltip explains the number. The icon rail displays a dot. Guests receive no badges. Scope counts through the resource so a tenant or query restriction also narrows the count.
 
 ## Nest an item under another
 
-Replace a resource's generated navigation item with a typed item naming its parent:
+Typed items retain their destination's label, authorization and badge unless overridden:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -190,9 +178,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`NavigationItem::resource::<T>()` and `NavigationItem::page::<T>()` retain the registered resource or page's label, icon, group, sort, badge and authorization unless an option overrides them. Page items can also name dashboards.
-
-Resource and schema page macros accept `navigation_parent_item` and `navigation_active_icon`:
+The macro can declare the parent and active icon too:
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 #[halogen::resource(
@@ -210,23 +196,17 @@ impl CategoryResource {
 }
 ```
 
-Children are always visible below their parent, indented one level. They must share its group. If authorization hides the parent, the child keeps its own place in the group. In the collapsed rail, the parent is current while a child is open; group menus list children after their parent.
+Children stay one level deep and share their parent's group. A hidden parent leaves an authorized child in the group. Boot rejects missing parents, self-parenting, nested parents, group mismatches and duplicate items naming one type.
 
-The boot check rejects an unregistered parent, a parent in another group, a parent that is itself a child, self-parenting and duplicate items for one type. Duplicate items report "two navigation items name `CategoryResource`: keep one".
+## Choose a navigation position
 
-## Move the navigation to the top bar
+`top_navigation()` puts links and group menus beside the brand. `without_navigation()` removes the sidebar; `without_topbar()` keeps the sidebar and places the user menu and bell at its foot. Breadcrumbs move above content when necessary.
 
-`top_navigation()` places ungrouped links after the brand, followed by group menus. The current group's button is marked active. Below the sidebar breakpoint, a toggle opens the same navigation over the page. Breadcrumbs move above the content.
-
-`without_navigation()` removes the sidebar and keeps the brand, breadcrumbs, bell and user menu in the top bar. `without_topbar()` keeps the sidebar, moves breadcrumbs above content and places the user menu and bell at the sidebar's foot.
-
-These options are mutually exclusive in pairs. Boot fails for `top_navigation` with `without_topbar`, `top_navigation` with `without_navigation`, or `without_navigation` with `without_topbar`: each combination removes a place required by the chosen layout.
-
-[Set the layout](layout.md#set-how-the-sidebar-collapses) configures sidebar dimensions and its overlay breakpoint.
+Boot rejects each pair that removes a location required by the other: top navigation without a top bar, top navigation without navigation, and both navigation and top bar removed. [Content widths and layout](layout.md) covers the sidebar's collapse threshold.
 
 ## Build the navigation for each user
 
-Use `navigation_with` to replace automatic navigation with a per-user builder:
+Use `navigation_with` when the audience needs a different grouping:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -276,13 +256,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`items` adds ungrouped items; `group` adds grouped items. The closure controls order and inclusion, while typed items retain their policies and `visible` rules. Naming an unregistered type fails the request that builds navigation.
+`items` adds ungrouped links; `group` adds a group and its items. Typed items keep their policies. An unregistered type fails the request building navigation. Guests use automatic navigation because this closure takes a user.
 
-The browser preserves this navigation between page visits. Guests use automatic navigation because the closure requires a user. Omitting a destination doesn't revoke access: staff can still open Categories directly because `CategoryPolicy::view_any` allows it.
+Omitting Categories from staff navigation doesn't forbid its URL. Enforce that restriction in `CategoryPolicy::view_any` if staff must not open it.
+
 
 ## See also
 
 - How-to: [Group resources in a cluster](clusters.md)
-- How-to: [Set the layout](layout.md)
-- How-to: [Command palette and keyboard shortcuts](command-palette.md)
-- Reference: [`NavigationItem` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.NavigationItem.html)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test authorization](../testing/authorization.md)

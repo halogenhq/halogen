@@ -1,18 +1,18 @@
 ---
 title: Slider
-description: Select a number or numeric range along a track with bounds enforced by the server.
+description: Slider selects a number or an ordered pair of numbers along a bounded track.
 type: reference
 related:
-  - forms/text-input
+  - forms/form-state
   - forms/field-basics
   - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Slider
 ---
 
-`Slider` lets the user move one thumb to select a number, or two thumbs to select a numeric range.
+`Slider` selects a number or an ordered pair of numbers along a bounded track.
 
 ## Usage
 
@@ -48,14 +48,12 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The label shows the selected value beside it. Arrow keys move by one step, and Page Up or Page Down by ten steps. Home and End move to the track's bounds.
+**Binds to:** integers, `f32`, `f64`, `Decimal`, numeric `Json<[T; 2]>` ranges and nullable equivalents.
 
-**Binds to:** integer, `f32`, `f64` and `Decimal` columns, including nullable variants. For ranges, use `Json<[T; 2]>` or its nullable variant.
-
-**Compiles only on:** supported numeric columns or numeric pairs.
+**Compiles only on:** `SliderValue` columns. The track defaults to 0–100. Arrow keys move one step; Home and End reach the bounds. Server validation checks bounds and range order.
 
 <details>
-<summary>A slider bound to a text column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a slider can't write a column of type `String`
@@ -72,26 +70,29 @@ error[E0277]: a slider can't write a column of type `String`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`min_value`](#min_value), [`max_value`](#max_value) | the column's number | The bounds of the track |
-| [`step`](#step) | the column's number | How far each move carries the thumb |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Minimum value](#min_value) | `min_value` | the column's number | Set an inclusive lower numeric bound, checked by the server as well as the control. |
+| [Maximum value](#max_value) | `max_value` | the column's number | Set an inclusive upper numeric bound, checked by the server as well as the control. |
+| [Movement increment](#step) | `step` | the column's number | Set the amount added by a control movement. |
 
-Configure labels, defaults and access through the shared [field options](field-basics.md).
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Bounds
 
-### `min_value`
+The server checks these limits when saving. Browser controls guide selection within the same limits.
 
-`Slider::min_value` sets the track's lower bound, defaulting to 0. Supply the column's numeric type, such as `1` for `i32` or `0.5` for `f64`; decimal columns take `f64` bounds.
+### Minimum value [#min_value]
+
+Set an inclusive lower numeric bound, checked by the server as well as the control.
 
 [`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.min_value)
 
-### `max_value`
+### Maximum value [#max_value]
 
-`Slider::max_value` sets the track's upper bound, defaulting to 100. Server validation enforces both ends. The discount example reports "The discount field must be between 0 and 30." for an out-of-bounds value.
+Set an inclusive upper numeric bound, checked by the server as well as the control.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Slider};
 # use crate::models::Customer;
@@ -105,15 +106,15 @@ Slider::new(Customer::discount).min_value(0).max_value(30)
 
 [`max_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.max_value)
 
-### `step`
+### Movement increment [#step]
 
-`Slider::step` spaces selectable positions relative to the lower bound. With a lower bound of 0 and a step of 5, positions are 0, 5, 10 and so on. The server enforces bounds but accepts values between steps.
+Set the amount added by a control movement. This is a browser affordance; use a validation rule to require multiples on the server.
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.step)
 
 ## Ranges
 
-A `Json<[T; 2]>` column displays two thumbs and stores their values as an array, such as `[10, 40]`. Each thumb has an accessible name identifying the low or high end.
+A numeric pair displays low and high thumbs and stores a JSON array. The server rejects an end outside the bounds or a low end above the high end. An empty nullable range displays thumbs at both bounds until the user moves one.
 
 ```rust,standalone_crate {preview="A Stock levels range slider with two thumbs at 10 and 60 on a track from 0 to 200."}
 # use app::*;
@@ -128,13 +129,9 @@ Slider::new(Product::stock_levels).max_value(200).step(10)
 # fn main() {}
 ```
 
-An end outside the bounds produces "The stock levels field must be a range within 0 and 200." Reversed ends produce "The stock levels field's low end must not be above its high end."
-
-For an empty nullable range, the thumbs appear at the lower and upper bounds until the user moves one.
-
 ## Testing
 
-Submit an out-of-bounds number with `FormData` and assert its field error. The [form testing guide](../testing/forms.md) describes these assertions.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -161,8 +158,7 @@ async fn discounts_stop_at_thirty_percent(app: Application) -> laravel::Result<(
 
 ## See also
 
-- Reference: [`TextInput`](text-input.md), whose `min_value` and `max_value` bound a typed number
-- Reference: [Field basics](field-basics.md)
 - How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`Slider` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html)

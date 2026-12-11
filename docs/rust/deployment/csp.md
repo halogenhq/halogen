@@ -1,24 +1,20 @@
 ---
-title: Content Security Policy
-description: Allow content sources under the panel’s Content Security Policy, collect violation reports and test policy changes before enforcing them.
+title: Configure Content Security Policy
+description: Allow required content sources and collect policy reports before enforcement.
 type: how-to
 related:
-  - concepts/security
-  - extending/asset-modules
-  - extending/themes
-  - deployment/realtime
-  - deployment/observability
+  - deployment/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - concepts/security
+  - concepts/schema-and-renderers
 ---
 
-Configure the content sources your panel needs and collect Content Security Policy reports before enforcing policy changes.
-
-Before you start: [Security](../concepts/security.md) explains the panel's browser protections.
+Configure the sources your content needs through the panel’s typed CSP builder. Read the [security boundaries](../concepts/security.md) before changing browser policy.
 
 ## Allow the sources your content needs
 
-Add an origin through `Panel::content_security_policy`. This configuration allows product images from a CDN:
+`content_security_policy` extends a directive through `add`. Supply individual nonempty sources without whitespace, semicolons or commas. Construction rejects malformed sources and unsafe script keywords or wildcard scripts; style sources reject unsafe inline elements.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -39,8 +35,6 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The source joins the existing `img-src` values. `add` extends a directive rather than replacing the panel's defaults.
-
 | `Directive` | CSP directive | Content |
 |---|---|---|
 | `ScriptSrc` | `script-src` | Script sources; browsers supporting `'strict-dynamic'` ignore host allow-lists here. |
@@ -53,11 +47,11 @@ The source joins the existing `img-src` values. `add` extends a directive rather
 | `WorkerSrc` | `worker-src` | Web workers. |
 | `FrameAncestors` | `frame-ancestors` | Origins allowed to embed the panel. |
 
-Each source must be one nonempty origin, scheme or keyword without whitespace, `;` or `,`. Invalid sources panic during panel construction. `ScriptSrc` rejects `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` and `*`; `StyleSrc` rejects `'unsafe-inline'`.
-
 ## Inspect the default policy
 
-Panel responses carry this policy with a request-specific nonce:
+The panel uses a request nonce and strict dynamic script loading. Asset modules inherit trust from their loading script. Form expressions run through an interpreter. Rich-editor block previews execute neither scripts nor inline handlers.
+
+Stylesheets default to the same origin; runtime style elements need the nonce. Style attributes remain allowed for geometry. The policy limits objects, base URLs, forms and framing. Broadcasting adds the Reverb origin to connections. Framework error pages receive the nonce too.
 
 ```text
 default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
@@ -66,17 +60,9 @@ font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-ac
 frame-ancestors 'self'
 ```
 
-Scripts execute with the nonce or when loaded by a trusted nonced script through `'strict-dynamic'`. That lets [asset modules](../extending/asset-modules.md) load their dependencies. Form conditions use an interpreter rather than evaluating strings as code. A custom rich-editor block preview doesn't execute scripts or inline event handlers from its HTML.
-
-Stylesheets load from the panel's origin. This includes the renderer's styles, a [custom theme](../extending/themes.md) and same-origin font stylesheets. Runtime `<style>` elements need the request's nonce. The separate `style-src-attr` directive permits the inline attributes used for component placement and sizing; element nonces can't authorize those attributes.
-
-Connections default to the panel's origin. A broadcasting panel also allows its Reverb origin, as [Run realtime in production](realtime.md#let-the-browsers-connect) describes. Framing is restricted to the panel's origin unless you add ancestors. Framework error pages use the nonce too.
-
 ## Give your own code the nonce
 
-Middleware registered through `Panel::middleware` runs inside the policy middleware and can read `laravel::view::csp_nonce()` when generating its own script tags.
-
-In browser code, read the nonce from the page's meta element before inserting a style element:
+Panel middleware runs inside CSP middleware and can read `laravel::view::csp_nonce()`. Browser code reads the nonce from the meta element before inserting runtime styles. Without it, the default policy blocks the style element.
 
 ```tsx {title="resources/js/components/stock-chart.tsx"}
 const nonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce;
@@ -87,11 +73,11 @@ style.textContent = '.stock-chart { min-height: 12rem; }';
 document.head.append(style);
 ```
 
-Without that nonce, the default policy blocks the element.
-
 ## Collect violation reports
 
-Enable the panel's reporting endpoint:
+`report_to_panel()` accepts reports at the panel’s `csp-reports` route without a session or CSRF token. It allows 60 requests per minute per address and 64 KiB bodies, logs at most 20 violations per request and supports modern and legacy report formats.
+
+Logs omit query strings, fragments and blocked-code samples but retain paths. Restrict access and keep secrets out of paths. `report_to(url)` selects an external collector; both forms emit modern and legacy reporting directives.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -113,15 +99,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Browsers send reports to `POST /admin/csp-reports`. The endpoint logs at most 20 violations per request at `warn`, with the message "Panel Content Security Policy violation". Fields identify the document, directive, blocked URL, script location and disposition. Query strings, fragments and blocked-code samples are excluded. URL paths remain, so keep secrets out of paths and limit log access.
-
-Reports don't require a session or CSRF token. The route permits 60 requests per minute per address, with a 64 KiB request-body limit. It accepts both Reporting API and legacy CSP report bodies.
-
-To use an external collector, call `report_to("https://reports.example.com/csp")`. Both reporting modes emit `report-to` with a `Reporting-Endpoints` header and legacy `report-uri`.
-
 ## Roll out a stricter policy
 
-Send the policy in report-only mode while you exercise the affected pages:
+Use `report_only()` while exercising every affected workflow. Inspect missing nonces and required origins, correct them and remove report-only mode to enforce. Keep reports enabled and test custom components under the enforced policy.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -139,30 +119,12 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`report_only()` sends `Content-Security-Policy-Report-Only`: the browser reports violations without enforcing that policy. Visit the pages and components your users depend on, then use the reports to identify missing nonces or required origins. Fix those sources before removing `report_only()`.
-
-Keep reporting enabled after enforcement, and test custom pages and components under the enforced policy in browser tests.
-
 ## Troubleshooting
 
-### Images from a CDN show as broken
-
-Inspect the browser's violation report. Add the image origin with `Directive::ImgSrc` if `img-src` blocks it.
-
-### A custom component's styles don't apply
-
-Give its runtime `<style>` element the nonce from `meta[property="csp-nonce"]`.
-
-### The panel won't load inside an intranet page
-
-Add the embedding origin through `Directive::FrameAncestors`. The default allows only the panel's own origin.
-
-### The live lists can't connect behind a proxy
-
-Inspect policies added by the proxy or CDN. Each enforced policy must permit the Reverb origin; adding it only to the panel's policy can't relax another policy.
+For blocked images, inspect `img-src` reports and allow the intended origin. Give runtime styles the nonce. Add an embedding origin through `FrameAncestors` where intended. A proxy’s independent policy must also allow connections; one permissive header cannot relax another enforced header.
 
 ## See also
 
-- How-to: [Trace requests and audit security](observability.md)
-- Reference: [Configuration and environment](../reference/configuration.md)
-- Reference: [`Panel`](../panels/index.md)
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

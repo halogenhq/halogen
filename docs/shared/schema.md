@@ -1,104 +1,95 @@
 ---
-title: Schema
-description: The versioned schema contract, page components, props and generated TypeScript types.
+title: "Schema structure, identifiers and versioning"
+description: The JSON schema, naming rules, extension points and version guarantees shared by every backend and renderer.
 type: reference
 related:
-  - concepts/schema-and-renderers
-  - shared/javascript-core
-  - extending/renderer-integration
-  - getting-started/compatibility
+  - shared/pages
+  - shared/records
+  - shared/renderer-contract
+  - shared/support-policy
 ---
 
-The schema is the versioned JSON that a panel's backend sends its renderer: the resources and pages that the builders declare, and each page's props.
+The schema describes the components a panel displays. The [contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) also describes page props, records and the protocols around them. Both editions emit the same JSON; every renderer reads it.
 
-## The version
+## Structure
 
-| | |
+`contract/v1/` contains JSON Schema 2020-12 documents. File-relative references resolve offline; the documents have no `$id`. `schema.schema.json` defines resources, forms, tables, infolists, actions, widgets and expressions. The other files define their page context.
+
+A form contains tagged components. This is a complete form value, rather than a whole Inertia page:
+
+```json
+{
+  "columns": { "default": 1 },
+  "components": [
+    { "component": "TextInput", "name": "name", "label": "Name", "required": false }
+  ]
+}
+```
+
+| Definition | Carries |
 |---|---|
-| Version | `1`, the constant `halogen::schema::VERSION` in Rust and `VERSION` in `@halogenhq/core` |
-| Where it shows | Every `Resource` and `Page` of the schema carries it as `v` |
-| What changes it | Only a break in the JSON's shape, which only a major release of Halogen makes |
+| `Resource` | Version, slug, labels, form, table, infolist and page presentation |
+| `Page` | Version, title, form and header actions of a schema page |
+| `Form`, `Infolist` | Fields or entries arranged by layout components |
+| `Table` | Columns, filters, sorting, grouping and actions |
+| `Component`, `Column` | Tagged unions selected by `component` |
+| `ActionItem` | An action or an action group |
+| `Widget` | Stats, chart, table or custom widget declaration |
+| `Expr` | Data describing a condition evaluated on both sides |
 
-Version 1 covers resource and page schemas, Inertia props and [write-event payloads](../rust/reference/events.md#write-events). Its reserved keys include `live` on tables and navigation items, `queued` and `keyBindings` on actions, record `version` and flash `conflict`. Payloads omit these keys until used.
+The contract specifies each built-in's required properties. A renderer must follow the tag's definition rather than infer options from another built-in.
 
-Within a schema version, every addition is optional. A change that breaks the shape takes a major release of Halogen. From 1.0, a renamed key keeps its earlier spelling for one minor release on both the server and the renderer, and the upgrade guide gives the steps. A renderer supports the schema version before its own as well as its own.
+## Property names and presence
 
-## Who checks the version
+Schema and page-prop names are camelCase. Record attributes keep their column names. Paginator metadata and query strings keep their documented snake_case spelling.
 
-| Check | Fails with |
-|---|---|
-| The panel's [boot](../rust/reference/boot-errors.md) | A renderer whose `SCHEMA` isn't `VERSION`: "the renderer `react` (React) was built for schema version 2, but this Halogen's is version 1" |
-| The boot | A plugin, or an asset module, whose bundle lists another version |
-| `assert_renderer_conforms::<R>()` | A renderer crate that declares another version, or whose bundle lacks a file of the contract |
-| `@halogenhq/conformance` | A renderer that draws a case of the corpus with an unknown component, a console error or an accessibility violation |
-| Builder parity | A builder whose output for a case of `conformance/parity/cases.json` differs from its frozen corpus file |
-| CI | A corpus file that changed without its checksum, `v1.sha256` |
+An optional field can be omitted. A nullable field can contain `null`. Neither implies the other. For an optional nullable prop such as a list's `recordModal`, these fragments differ:
 
-The frozen corpus in the repository's `conformance/corpus/v1` exercises built-in components and their states: every renderer draws it, and every language's builders reproduce it. The [renderer contract](../rust/extending/renderer-integration.md) describes the corpus, bundle checks and conformance suites.
+```json
+[
+  {},
+  { "recordModal": null }
+]
+```
 
-## Page components
+The first fragment supplies no replacement for the prop. The second explicitly supplies no modal. Deferred, optional, once and partial props depend on preserving that distinction. A required nullable field, such as `query.search`, must still appear.
 
-A page component is the name that the server renders a built-in Inertia page under; in Rust, `halogen::schema::PageComponent` holds them. The React renderer takes the part after `Halogen/` as its page's path: `Halogen/Resources/Index` resolves to `pages/Resources/Index.tsx`.
+Integers crossing the wire fit within `-9007199254740991` through `9007199254740991`. Counts have their own nonnegative bounds. Larger record keys use strings; see [Records](records.md).
 
-| Component | The page | Props type |
+## Identifiers
+
+IDs are lowercase ASCII letters and digits separated by single dashes. Resource slugs, action IDs, widget names, page slugs and cluster slugs share this grammar. An invalid ID or a duplicate within its scope is rejected before requests are served.
+
+The naming rule splits declared names into words. A capital starts a word after a lowercase letter or digit. A capital run stays together until its final capital begins a lowercase word. Digits join the preceding word.
+
+| Declared name | ID | Resource slug |
 |---|---|---|
-| `Halogen/Auth/Login` | The login form | `AuthLoginProps` |
-| `Halogen/Auth/RequestPasswordReset` | The form that asks for a reset link | `AuthRequestPasswordResetProps` |
-| `Halogen/Auth/ResetPassword` | The form the reset link opens | `AuthResetPasswordProps` |
-| `Halogen/Auth/Register` | Where guests sign up | `AuthRegisterProps` |
-| `Halogen/Auth/EmailVerificationPrompt` | The prompt to verify the email address | `AuthEmailVerificationPromptProps` |
-| `Halogen/Auth/MultiFactorChallenge` | The second step of a login | `AuthMultiFactorChallengeProps` |
-| `Halogen/Auth/SetUpRequiredMultiFactorAuthentication` | Where a user whom the panel requires a second factor of sets one up | `AuthSetUpRequiredMultiFactorAuthenticationProps` |
-| `Halogen/Auth/ConfirmPassword` | Where a user confirms it's them before an action that requires it | `AuthConfirmPasswordProps` |
-| `Halogen/Dashboard` | A dashboard and its widgets | `DashboardProps` |
-| `Halogen/Error` | A failed visit, such as a record that doesn't exist | `ErrorProps` |
-| `Halogen/Pages/Show` | A schema page, a record page or the profile | `PagesShowProps` |
-| `Halogen/Resources/Index` | A resource's list | `ResourcesIndexProps` |
-| `Halogen/Resources/Create` | A resource's create page | `ResourcesCreateProps` |
-| `Halogen/Resources/Edit` | A record's edit page | `ResourcesEditProps` |
-| `Halogen/Resources/View` | A record's View page | `ResourcesViewProps` |
-| `Halogen/Resources/Related` | A record's page of one relation manager | `ResourcesRelatedProps` |
-| `Halogen/Activity/Index` | The activity log | `ActivityIndexProps` |
-| `Halogen/OAuth/Authorize` | Consent for an OAuth client | `OauthAuthorizeProps` |
-| `Halogen/Screens/Show` | A composed screen | |
+| `OrderItem` | `order-item` | `order-items` |
+| `HttpLog`, `HTTPLog` | `http-log` | `http-logs` |
+| `Category` | `category` | `categories` |
+| `Person` | `person` | `people` |
+| `Report2024` | `report2024` | `report2024s` |
 
-Each page's props are the props that every page shares, `SharedProps`, with the page's own beside them; the generated types compose the two, as `SharedProps & { .. }`. The shared props include `panel`, `translations` and `auth`. Navigation badges, notifications, render-hook props, queued runs and tenants arrive when the page asks for them or after it loads.
+A resource pluralizes its final word using the contract's English plural rules. Uncountable words, including `staff` and `media`, retain their spelling. Explicit IDs and labels replace derived ones. Language package paths never enter an ID.
 
-A [custom page](../rust/pages/custom-pages.md) registers its own component name outside `Halogen/` and receives the props its Rust type declares.
+Keys derived from labels follow the same word splitting but retain non-ASCII letters. A tab labelled **Open orders** has key `open-orders`; **Bài viết** has key `bài-viết`. Changing such a label changes its key. These keys identify page parts rather than URL slugs.
 
-## The main schema types
+## Extension points
 
-| Type | Describes |
-|---|---|
-| `Resource` | A resource as its pages see it: `v`, `slug`, its labels, its form, table and infolist, its content width and its breadcrumbs |
-| `Page` | A schema page: its title, subheading, form and header actions |
-| `Form`, `Component` | A form and each field or layout component in it, by its `component` name and `props` |
-| `Infolist` | A View page's entries |
-| `Table`, `Column`, `Filter` | A list, its columns and its filters |
-| `Action` | An action's trigger, modal and state |
-| `Widget` | A widget of a dashboard or a resource's page |
-| `Panel`, `NavigationItem`, `NavigationGroup` | The panel's shell and navigation |
-| `Notification`, `Flash` | A toast, and what a response flashes |
-| `Expr` | An expression on a field, as `field(Product::featured).is_true()` sends it, which the browser evaluates |
-| `ResourceRecord` | A record as the page received it, its projected columns by name |
-| `Icon`, `Color` | The lucide icons and the schema's colors |
+Objects are closed unless the contract explicitly opens them. Unknown properties on a built-in are rejected. `OpenComponent` and `OpenColumn` accept non-built-in component names. Custom field, column and entry `props`, custom-page `props`, record attributes, filter props, stat values, option-form records, rich-editor preview config and computed render-hook values carry application data.
 
-In Rust, [`halogen_schema`](https://docs.rs/halogen-schema/latest/halogen_schema/) lists the schema's fields and [`halogen_schema::props`](https://docs.rs/halogen-schema/latest/halogen_schema/props/) the pages' props.
+A custom component's own `.schema.json` describes its props. An open extension point doesn't relax the surrounding built-in definition. The Inertia page envelope also permits Inertia's protocol metadata beside its component, props and URL.
 
-## The generated TypeScript
+## Versioning
 
-Halogen's contract, the JSON Schema files in `contract/v1`, describes the wire. json2ts generates `packages/core/src/contract.gen.ts` from it, one type per definition of the contract under the definition's name, and `npm run check` fails when the committed file differs. Import the types from the package's entry:
+The schema version is `v: 1` on resources and schema pages. It is independent of the product's package version and the documentation line. `0.x` selects release documentation; `main` selects development documentation.
 
-```ts {title="resources/js/halogen/components/stock-gauge.tsx"}
-import type { CustomColumnProps, ResourcesIndexProps } from '@halogenhq/core';
-```
+Optional additions and additional built-ins stay within v1. Removed or renamed properties, required additions, narrowed types and changed meanings require a schema major. A breaking contract starts in `contract/v2/`; the v1 corpus remains frozen. Renderers accept the preceding schema major as well as the one they implement.
 
-The generated file declares the schema version:
+Boot checks compare the renderer's and asset modules' declared schema versions with the backend's. The corpus, presence cases, builder parity and renderer conformance test complementary parts of the same agreement. TypeScript wire types are generated into `@halogenhq/core` from the contract.
 
-```ts {title="packages/core/src/contract.gen.ts"}
-export type Version = 1;
-```
+## See also
 
-The contract's descriptions become TSDoc. Schema properties are camelCase, and record attributes keep their column names, such as `shipping_country`. A key that a payload may leave out becomes an optional property, such as `recordTitleAttribute?: string | null`.
-
-A [custom component](../rust/extending/custom-components.md) describes its props in a `.schema.json` beside the component, from which json2ts generates its `.schema.d.ts`. [The schema](../rust/concepts/schema-and-renderers.md) explains this flow; the [JavaScript reference](javascript-core.md) lists imports and [Version support](../rust/getting-started/compatibility.md) describes release compatibility.
+- Explanation: [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
+- How-to: [Implement a renderer](write-a-renderer.md)
+- Testing: [Frontend conformance](frontend-conformance.md)

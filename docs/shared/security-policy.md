@@ -1,38 +1,43 @@
 ---
-title: Reporting a vulnerability
-description: Report a security vulnerability in Halogen privately through GitHub, what to include, and what happens after you report it.
+title: "Report a vulnerability"
+description: Report a Halogen vulnerability privately, identify its impact and follow coordinated fixes and disclosure.
 type: reference
 related:
   - concepts/security
-  - getting-started/compatibility
-  - reference/contributing
+  - shared/support-policy
+  - shared/contributing
 ---
 
-Report a Halogen vulnerability through [GitHub’s private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for `halogenhq/halogen`; keep the report out of public issues, pull requests and discussions.
+Report vulnerabilities through [GitHub private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for `halogenhq/halogen`. Keep exploit details out of public issues, pull requests and discussions while maintainers investigate.
 
-## What to include
+## Report contents
 
-| Information | What to send |
+| Information | Include |
 |---|---|
-| Affected component | The crate or npm package: `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `@halogenhq/core`, `@halogenhq/react` or `@halogenhq/conformance` |
-| Version | The package version or repository commit |
-| Reproduction | The resource declaration, request or test that demonstrates the problem; [Shop](../rust/getting-started/example-apps.md) provides a shared starting point |
-| Impact | What an attacker can read, write or execute, and the access they need to do it |
+| Component | Backend package, npm package, renderer or contract boundary |
+| Version | Resolved package version or repository commit |
+| Reproduction | Minimum declaration and request or focused test demonstrating the issue |
+| Impact | Data or operations exposed, and the access an attacker needs |
+| Environment | Relevant backend edition, database and configuration |
 
-The packages share a release version. [Version support](../rust/getting-started/compatibility.md#one-version-for-every-piece) describes how their versions fit together.
+Remove real credentials and personal data from the reproduction. If a secret was exposed, revoke it through the application's credential controls as well as reporting the underlying defect.
 
-## What happens next
+## Response and disclosure
 
-The maintainers confirm the report in the advisory’s private thread and prepare a fix for each version covered by the [security support policy](../rust/getting-started/compatibility.md#security-fixes). They publish the advisory with the release containing the fix. The advisory credits you unless you ask otherwise.
+Maintainers confirm the report in the private advisory thread, investigate the affected boundaries and prepare fixes for supported versions. The advisory is published with the correcting release, crediting the reporter unless they request otherwise.
 
-## Halogen or Laravel for Rust
+The [support policy](support-policy.md#feature-and-fix-policy) defines security-fix coverage. An advisory can require application configuration or dependency changes; follow its instructions and the release's upgrade guide.
 
-Report vulnerabilities in Laravel for Rust to [its project](https://github.com/laravel/rust-framework). If the affected component is uncertain, report to Halogen; the maintainers pass framework reports to that project.
+## Dependency reports
 
-## What the panel protects
+A vulnerability in an underlying framework or library belongs to that project's security process. When the boundary is uncertain, report privately to Halogen and let maintainers coordinate it. Public issue reports are appropriate for ordinary bugs without security impact.
 
-The [security guide](../rust/concepts/security.md) describes Halogen’s authorization, query scoping, validation, HTML sanitization, upload and export protections, CSRF handling, throttles and processing limits. The [Content Security Policy](../rust/deployment/csp.md) describes the browser’s script and style restrictions.
+## Application responsibilities
 
-Include the policy and configuration involved in a report. They help distinguish a failure to enforce an application’s rule from a rule that grants the reported access.
+The panel's policies, scoping and protocol checks don't replace application access design, credential handling or secure deployment. Read the [security explanation](../rust/concepts/security.md) for those boundaries and keep supported dependencies in use.
 
-For support coverage, consult [Version support](../rust/getting-started/compatibility.md). For development checks and repository conventions, consult [Contributing](../rust/reference/contributing.md).
+## See also
+
+- Explanation: [Security responsibilities](../rust/concepts/security.md)
+- Reference: [Release support](support-policy.md)
+- How-to: [Contribute a fix](contributing.md)

@@ -1,0 +1,29 @@
+// Package bootstrap configures Shop: its database, its seed and its admin
+// panel, which React draws.
+package bootstrap
+
+import (
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/db/sqlite"
+
+	"halogenhq.dev/halogen/react"
+
+	"shop/admin"
+	"shop/database/migrations"
+	"shop/database/seeders"
+)
+
+// Options returns Shop's application: SQLite or PostgreSQL, as DATABASE_URL
+// says, and the admin panel at /admin with the renderer whose bundle it
+// serves.
+func Options() laravel.Options {
+	return laravel.Options{
+		Routes:     laravel.Routes{Health: "/up"},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Migrations: migrations.All,
+		Seeders:    seeders.All,
+		Packages:   []laravel.Package{react.New(), admin.Panel()},
+	}
+}

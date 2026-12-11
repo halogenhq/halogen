@@ -1,6 +1,6 @@
 ---
-title: Grid, Flex and container sizes
-description: Lay a form's components out in columns or in a row that respond to the width of their container, not the window's.
+title: "Grid, Flex and container sizes"
+description: Arrange typed components in container-responsive columns or a row with a fixed-width aside.
 type: reference
 related:
   - layouts/compose
@@ -12,7 +12,7 @@ prerequisites:
 filament: Grid
 ---
 
-`Grid` lays components out in columns; `Flex` shares a row between growing content and fixed-width asides.
+`Grid` arranges children in columns; `Flex` shares a row between growing content and asides.
 
 ## Usage
 
@@ -51,64 +51,55 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The pricing grid uses one column below 28 rem and three from that container width. Price, SKU and stock therefore stack in a narrow card and appear beside one another in a wider form.
+**Binds to:** fields or entries belonging to the containing form or infolist model. **Compiles only on:** children implementing the containing component trait. No layout stores a value of its own.
 
 ## Options
 
-`Grid` controls:
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Columns](#columns) | `columns` | `impl Into<Columns>` | Set the child grid. |
+| [Children](#schema) | `schema` | Components | Append model-bound children. |
+| [Column span](#column_span) | `column_span / column_span_full` | Fixed or responsive span | Occupy parent columns. |
+| [Starting column](#column_start) | `column_start` | Fixed or responsive `u8` | Choose a starting column. |
+| [Visual order](#column_order) | `column_order` | Fixed or responsive `i16` | Change visual order. |
+| [Inline labels](#inline_label) | `inline_label` | Flag | Place labels beside controls. |
+| [Row threshold](#from) | `from` | `ContainerSize` | Form a Flex row. |
 
-| Method | Takes | Does |
-|---|---|---|
-| [`columns`](#columns) | `impl Into<Columns>` | Sets the grid's columns |
-| [`schema`](#schema) | components | Sets its components |
-| [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Its place in its parent's grid |
-| [`inline_label`](#inline_label) | | Sets its fields' labels beside their inputs |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
-
-`Flex` controls:
-
-| Method | Takes | Does |
-|---|---|---|
-| [`from`](#from) | `ContainerSize` | The size from which the row forms |
-| `schema` | components | Sets its components |
-| `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its parent's grid, as a [`Grid`'s](#column_span) |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+`Grid` supports columns and inline labels. Both layouts support schema children, parent-grid placement and the [shared visibility rules](section-and-fieldset.md#visibility).
 
 ## Container sizes
 
-Breakpoints measure the containing form, modal, slide-over or card. They do not measure the browser window. Each `ContainerSize` starts at the following width:
+| Size | Minimum width | Size | Minimum width |
+|---|---|---|---|
+| `Xs` | 20rem | `Xl2` | 42rem |
+| `Sm` | 24rem | `Xl3` | 48rem |
+| `Md` | 28rem | `Xl4` | 56rem |
+| `Lg` | 32rem | `Xl5` | 64rem |
+| `Xl` | 36rem | `Xl6` | 72rem |
+| `Xl7` | 80rem | | |
 
-| `ContainerSize` | `Xs` | `Sm` | `Md` | `Lg` | `Xl` | `Xl2` | `Xl3` | `Xl4` | `Xl5` | `Xl6` | `Xl7` |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| From | 20 rem | 24 rem | 28 rem | 32 rem | 36 rem | 42 rem | 48 rem | 56 rem | 64 rem | 72 rem | 80 rem |
+`Responsive::new(1).at(ContainerSize::Md, 2)` uses one below 28rem and two above. `Responsive::all(2)` selects two throughout. Explicit counts clamp to at least one.
 
-### `Responsive`
+Numeric `Columns` fit 14rem columns through standard steps: one below 28rem, two from 28rem, three from 42rem, four from 56rem, five from 72rem, and the requested count from 80rem. They stop at the requested count.
 
-`Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3)` selects one below 28 rem, two from 28 rem and three from 36 rem. `Responsive::all(2)` uses two at every width. The schema represents these steps with keys such as `{ "default": 1, "md": 2, "xl": 3 }`.
+## Grid placement
 
-[`Responsive` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Responsive.html)
 
-### `Columns`
+### Columns [#columns]
 
-A numeric count fits columns with a 14 rem minimum. It uses one below `md`, two from `md`, three from `2xl`, four from `4xl` and five from `6xl`, up to the requested count. From `7xl`, it uses the requested count. For example, `columns(2)` stacks below 28 rem. Explicit `Responsive` counts apply at their declared thresholds and are clamped to at least one.
+`Grid::columns` sets a child grid, defaulting to up to two columns. Each child defaults to one column here.
 
-## Grid
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.columns).
 
-### `columns`
+### Children [#schema]
 
-`Grid::columns` sets the child grid's count. The default fits up to two columns. Children occupy one column each unless they specify a span.
+`schema` appends a mixed tuple, array or vector of children. A mixed tuple holds up to 32 component types.
 
-[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.columns)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.schema).
 
-### `schema`
+### Column span [#column_span]
 
-`Grid::schema` appends children. It accepts a tuple mixing up to 32 component types, or an array or `Vec` containing one type.
-
-[`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.schema)
-
-### `column_span`
-
-`Grid::column_span` sets how many parent-grid columns the layout occupies. It accepts fixed or responsive spans and `ColumnSpan::Full`. `column_span_full()` fills a row. Children use the same placement API:
+Set a fixed or responsive parent-grid span. `column_span_full()` fills a row. A child can span two columns while another occupies one:
 
 ```rust,standalone_crate {preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."}
 # use app::*;
@@ -123,31 +114,29 @@ Grid::new().columns(3).schema((
 # fn main() {}
 ```
 
-[`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_span)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_span).
 
-### `column_start`
+### Starting column [#column_start]
 
-`Grid::column_start` chooses a starting column with either a fixed number or responsive values.
+Choose a fixed or responsive starting column without changing declaration order.
 
-[`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_start)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_start).
 
-### `column_order`
+### Visual order [#column_order]
 
-`Grid::column_order` adjusts visual order. Negative values precede unordered components; positive values follow them. Use `Responsive` to vary the order by container size. Keyboard navigation and screen readers follow declaration order.
+Negative order values precede unordered components; positive values follow. Keyboard and screen-reader order remains the declaration order.
 
-[`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_order)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_order).
 
-### `inline_label`
+### Inline labels [#inline_label]
 
-`Grid::inline_label` places each field's label beside its control when that field is at least 24 rem wide. Labels occupy a third of the row and move above the control at narrower widths.
+Labels occupy the first third of a field row from 24rem of field space. Narrower fields keep labels above their controls.
 
-[`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.inline_label)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.inline_label).
 
-[`Grid` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html)
+## The form’s grid
 
-## The form's grid
-
-A form defaults to `columns(2)`, with each child spanning the full row. Sections, tabs and steps that inherit the form grid keep this behavior. A layout that declares its own columns instead gives each child one column unless it specifies a span:
+A form's fields fill its row unless given a span:
 
 ```rust,standalone_crate {preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."}
 # use app::*;
@@ -163,11 +152,14 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 # fn main() {}
 ```
 
-Set the form's `max_width` to bound its overall width; [Lay out a form](compose.md) covers that choice.
+Layouts without their own columns inherit this arrangement. Set `Form::max_width` when the form needs a narrower limit than the page.
 
-## Flex
+## Flex rows
 
-Growing children share the space remaining beside asides. A section or group with `without_grow()` takes a 20 rem aside width. This product layout places status and category beside the details from 48 rem; below that width, the aside stacks beneath the details:
+
+### Row threshold [#from]
+
+`Flex::from` chooses the container threshold for a row. Growing children share the remaining width; a section or group with `without_grow()` forms a 20rem aside. Below the threshold children stack.
 
 ```rust,standalone_crate {preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."}
 # use app::*;
@@ -193,19 +185,11 @@ Flex::new().from(ContainerSize::Xl3).schema((
 # fn main() {}
 ```
 
-### `from`
-
-`Flex::from` selects the container threshold at which children form a row. `ContainerSize::Xl3` means 48 rem. Below the threshold they stack; omitting it keeps a row at every width.
-
-[`from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Flex.html#method.from)
-
-[`Flex` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Flex.html)
-
-Both layouts pass [section visibility options](section-and-fieldset.md#visibility) to their children, including page, expression and policy restrictions.
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Flex.html#method.from).
 
 ## Testing
 
-Request the form to check schema construction. Use browser assertions at different container widths to verify placement; the layout leaves each field's write behavior intact. [Test forms](../testing/forms.md) explains the request helpers.
+Request the resource page and assert its form, then inspect container resizing in browser tests. An HTTP test establishes access but cannot establish pixel layout:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -226,10 +210,10 @@ async fn the_product_form_opens(app: Application) -> laravel::Result<()> {
 }
 ```
 
+
 ## See also
 
-- How-to: [Lay out a form](compose.md)
-- Reference: [`Section`, `Fieldset` and `Group`](section-and-fieldset.md)
-- Reference: [`FusedGroup`](fused-group.md)
-- Concept: [The schema](../concepts/schema-and-renderers.md)
-- [`ContainerSize` on docs.rs](https://docs.rs/halogen/latest/halogen/form/enum.ContainerSize.html)
+- How-to: [Compose sections, columns and tabs](compose.md)
+- Reference: [Field basics](../forms/field-basics.md)
+- Explanation: [Layout components](index.md)
+- Testing: [Test forms](../testing/forms.md)

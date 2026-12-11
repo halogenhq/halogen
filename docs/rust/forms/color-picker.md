@@ -1,18 +1,18 @@
 ---
 title: ColorPicker
-description: A field that edits a color stored as CSS text, in hex or another notation, with a picker, an optional transparency slider and swatches.
+description: ColorPicker edits a CSS color through a text input and visual picker.
 type: reference
 related:
-  - tables/color-column
-  - infolists/color-entry
+  - forms/form-state
   - forms/field-basics
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: ColorPicker
 ---
 
-`ColorPicker` combines a CSS color input with a swatch that opens a visual picker.
+`ColorPicker` edits a CSS color through a text input and visual picker.
 
 ## Usage
 
@@ -57,11 +57,9 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Opening the swatch reveals a color area, hue slider and the supplied palette. Typing in the input selects the same value. An empty input shows a crossed swatch; nullable fields offer a button to clear their color.
-
 **Binds to:** `String` and `Option<String>`.
 
-**Compiles only on:** text columns.
+**Compiles only on:** `Text` columns. The swatch opens a color area and hue control. Nullable fields can clear their value; empty fields show a crossed swatch.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -83,33 +81,25 @@ error[E0277]: a text field can't edit a column of type `bool`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`format`](#format) | `ColorFormat` | Writes the color in another CSS notation |
-| [`alpha`](#alpha) | | Adds a slider for transparency |
-| [`swatches`](#swatches) | colors as CSS text | Offers a palette, one click each |
-| [`default`](#default), [`default_with`](#default_with) | a color, or `Fn(&User) -> color` | The color a create form starts with |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Color notation](#format) | `format` | `ColorFormat` | Choose `ColorFormat::Hex`, `Rgb`, `Hsl` or `Oklch`. |
+| [Transparency](#alpha) | `alpha` |  | Expose an alpha slider and include transparency in the stored CSS color. |
+| [Color palette](#swatches) | `swatches` | colors as CSS text | Offer selectable CSS colors below the picker. |
+| [Initial value](#default) | `default` | `impl Into<String>` | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
 
-Use shared [field options](field-basics.md) for labels, helper text and access restrictions.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Color
 
-The stored notation determines both the picker channels and server validation:
+The selected notation determines both the picker’s channels and the accepted stored text. Examples include `#1d4ed8`, `rgb(29 78 216)`, `hsl(224 76% 48%)` and `oklch(0.546 0.245 262.88)`. Invalid hex text reports “The color field must be a valid hexadecimal color.”
 
-| `ColorFormat` | Writes |
-|---|---|
-| `Hex` | `#f59e0b`, or with transparency `#f59e0b80`; the default |
-| `Rgb` | `rgb(245 158 11)`, or with transparency `rgb(245 158 11 / 0.5)` |
-| `Hsl` | `hsl(37.69 92.13% 50.2%)` |
-| `Oklch` | `oklch(0.7686 0.1647 70.08)` |
+### Color notation [#format]
 
-### `format`
+Choose `ColorFormat::Hex`, `Rgb`, `Hsl` or `Oklch`. The server validates the selected notation; Hex is the default.
 
-`ColorPicker::format` chooses the notation, with `ColorFormat::Hex` as the default. A hex field rejects malformed text with "The color field must be a valid hexadecimal color."
-
-For a category accent stored as OKLCH, use this chain in the resource's `form`:
-
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{ColorFormat, ColorPicker, Form};
 # use crate::models::Category;
@@ -124,19 +114,17 @@ ColorPicker::new(Category::color).format(ColorFormat::Oklch)
 
 [`format` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.format)
 
-An OKLCH field rejects hex text and named colors with "The color field must be a valid color."
+### Transparency [#alpha]
 
-### `alpha`
-
-`ColorPicker::alpha` reveals a transparency slider. The resulting CSS text includes alpha, for example `#1d4ed880` or `rgb(29 78 216 / 0.5)`.
+Expose an alpha slider and include transparency in the stored CSS color.
 
 [`alpha` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.alpha)
 
-### `swatches`
+### Color palette [#swatches]
 
-`ColorPicker::swatches` places selectable colors below the picker controls. Supply each color in the field's chosen notation:
+Offer selectable CSS colors below the picker. Supply colors in the configured notation.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{ColorPicker, Form};
 # use crate::models::Category;
@@ -152,11 +140,13 @@ ColorPicker::new(Category::color).swatches(["#1d4ed8", "#16a34a", "#ea580c"])
 
 ## Values
 
-### `default`
+Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
 
-`ColorPicker::default` supplies the initial Create color, including when a create request leaves the field out:
+### Initial value [#default]
 
-```rust,standalone_crate
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{ColorPicker, Form};
 # use crate::models::Category;
@@ -170,15 +160,15 @@ ColorPicker::new(Category::color).default("#1d4ed8")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-`ColorPicker::default_with` computes that initial color for the panel user. The closure takes `&User` and returns color text.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default_with)
 
 ## Testing
 
-Check that a write rejects invalid color text and accepts a hex value. Shop requires an admin to edit categories; [Test forms](../testing/forms.md) explains how to act as that user.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/categories.rs"}
 use app::admin::resources::CategoryResource;
@@ -209,8 +199,7 @@ async fn a_shelfs_accent_is_a_hex_color(app: Application) -> laravel::Result<()>
 
 ## See also
 
-- Reference: [`ColorColumn`](../tables/color-column.md), which shows the color in a list
-- Reference: [`ColorEntry`](../infolists/color-entry.md), on a View page
+- How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`ColorPicker` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html)

@@ -1,6 +1,6 @@
 ---
-title: Social login
-description: Offer OAuth login buttons and link verified provider profiles to your application’s users.
+title: "Connect social login"
+description: Offer configured OAuth providers and resolve their verified profiles to application accounts under panel admission.
 type: how-to
 related:
   - users-and-access/login
@@ -12,13 +12,9 @@ prerequisites:
 filament: Social login plugin
 ---
 
-Offer provider login buttons that authenticate existing users through OAuth.
+Let staff sign in through a configured provider while retaining panel admission and second-factor requirements. Configure provider credentials in the application before offering its button.
 
-Before you start: configure the provider applications using [Laravel for Rust's social login guide](https://laravel.com/rust/docs/0.x/social-login).
-
-## Offer providers on the login page
-
-Pass the offered providers to `Panel::social_login`:
+## Offer providers
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -35,11 +31,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`Provider::github()`, `Provider::google()` and `Provider::microsoft()` supply provider names and button labels. The login page shows **Continue with** buttons for providers whose client ID and secret are configured. Your user model implements `HasSocialLogin` to resolve each returned profile.
+GitHub, Google and Microsoft constructors supply provider names and translated labels. Buttons appear only when their client ID and secret are configured. `Provider::new` names another provider registered through the application's social driver.
 
 ## Configure the callback
-
-Set each provider application's callback to `{panel}/auth/{provider}/callback`, then configure its credentials and redirect URI:
 
 ```ini {title=".env"}
 GITHUB_CLIENT_ID=Ov23li...
@@ -47,13 +41,11 @@ GITHUB_CLIENT_SECRET=4f1c...
 GITHUB_REDIRECT_URI=/admin/auth/github/callback
 ```
 
-A relative redirect URI uses the URL generator's origin: the request scheme and host during login, or `APP_URL` outside a request. Without `GITHUB_REDIRECT_URI`, the framework uses `/auth/github/callback`, outside the panel.
+Set the provider application's callback to `{panel}/auth/{provider}/callback`. The button starts at `{panel}/auth/{provider}/redirect`; the framework checks OAuth state on return. A relative redirect URI uses the request origin, or `APP_URL` outside a request. The framework's default callback without a panel-specific setting is outside the panel.
 
-The button opens `{panel}/auth/{provider}/redirect`. Laravel for Rust redirects to the provider and checks OAuth state on the callback.
+## Match the returned profile
 
-## Match a verified profile to an account
-
-Implement `HasSocialLogin::find_for_social_login` to return an application user or `None` to refuse login. Shop matches the verified provider email to an existing team account:
+Implement the user contract to return an account or refuse it:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -87,23 +79,17 @@ impl HasSocialLogin for User {
 # fn main() {}
 ```
 
-This implementation creates no accounts. Use `verified_email()` for an email match: an unverified profile address is user-supplied and could name someone else's account.
+This example matches a verified email to an existing account and creates none. Use `verified_email()` when matching by address. An unverified provider address isn't proof of ownership.
 
-## Store a link by provider account ID
+A persistent account link stores provider name and provider account ID together; that pair survives email changes. If you permit account creation from a provider profile, enforce your sign-up requirements before returning the created user. Panel admission alone isn't an invitation rule.
 
-For a persistent provider link, store `profile.provider` and `profile.id` together. Matching that pair survives a provider email change. [Preparing your users table](https://laravel.com/rust/docs/0.x/social-login#preparing-your-users-table) describes the columns and queries. Shop's implementation uses verified email and stores no such links.
+## Apply admission and challenges
 
-## Handle admission and challenges
+A matched user still passes the panel access rule. Enabled second factors then require a challenge. Successful login dispatches `LoggedIn` and follows the intended destination.
 
-After the account match, the [panel access rule](panel-access.md) checks the user. An enabled [second factor](mfa.md) requires a challenge before login completes. Successful login dispatches `LoggedIn` and returns to the intended page.
+Cancellation returns to login with cancellation feedback without counting as an account-match failure. An unmatched profile or denied account dispatches `LoginFailed` and counts toward the provider-account/IP and shared IP budgets. Lockout refuses later attempts until the window permits one.
 
-Cancelling at the provider returns to panel login with "The login was cancelled." It neither counts as an account-match failure nor dispatches `LoginFailed`.
-
-An unmatched profile or denied account returns with "No account matches this login." Each refusal dispatches `LoginFailed` and counts toward both the provider-account-and-IP limit of 5 failures a minute and the shared IP [login limit](login.md#limit-failed-logins). Exceeding either dispatches `Lockout` and displays "Too many attempts. Try again later."
-
-## Customize buttons and provider scopes
-
-Set `label`, `icon` and `scopes` on a provider:
+## Customize the offered button
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -126,9 +112,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Use `Provider::new` for a provider registered through `app.social().extend(..)`. [Adding providers](https://laravel.com/rust/docs/0.x/social-login#adding-providers) explains the framework integration.
-
-The panel's boot checks require at least one provider, distinct provider names and an enabled panel login page:
+`label`, `icon` and `scopes` configure presentation and requested scopes. Ask only for scopes required to resolve the account. Boot rejects an empty provider list, duplicate provider names and social login without the panel login page:
 
 ```text
 its social login has no providers: pass at least one, such as `Provider::github()`
@@ -136,8 +120,10 @@ its social login offers the provider `github` twice: list each provider once
 it has a social login and no login page, where its buttons show: drop `without_login()`
 ```
 
+
 ## See also
 
-- How-to: [Login, password reset and email verification](login.md)
-- Reference: [Events](../reference/events.md)
+- Explanation: [Users and access](index.md)
+- How-to: [Configure second factors](mfa.md)
+- Reference: [Security events](../reference/events.md)
 - Testing: [Test account flows](../testing/accounts.md)

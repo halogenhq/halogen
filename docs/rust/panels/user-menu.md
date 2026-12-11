@@ -1,6 +1,6 @@
 ---
-title: Customize the user menu
-description: Add links and actions to the user menu, change the name and avatar it shows, and move it to the sidebar or leave it out.
+title: "Customize the user menu"
+description: Add account-wide links and authorized actions to the user menu, then choose its name, avatar and placement.
 type: how-to
 related:
   - users-and-access/profile
@@ -12,13 +12,11 @@ prerequisites:
 filament: User menu
 ---
 
-Give users links and actions they can reach from any panel page through their avatar menu.
-
-Before you start: configure a panel as described in [Panels](index.md).
+Give staff storefront links and account-wide commands beside their profile and logout controls. Configure a [panel](index.md) before adding menu items.
 
 ## Add links and actions
 
-Pass links and typed actions to `Panel::user_menu_items`:
+Each `user_menu_items` call adds one group above the theme controls:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -84,19 +82,15 @@ impl UserMenuAction<User> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-Each call adds a group above the theme choices, separated from other groups by a divider. The example links to the storefront and help center and lets admins cancel unpaid orders.
+Links take a URL, optional icon and color, tab behavior and a visibility ability. Missing URLs fail boot. `MenuItem::action::<A>()` takes a `UserMenuAction<User>` whose definition controls its trigger and modal.
 
-A link uses `MenuItem::new(label).url(..)`. It accepts `icon`, `color`, `open_url_in_new_tab()` and `visible(policy)`. The visibility policy takes no record. A missing URL fails boot with "a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`".
+The action's `authorize` runs for visibility and again on execution. A denial answers `403`; the handler doesn't run. Actions post to `{panel}/user-menu/actions/{name}`. Duplicate action IDs fail boot. The contract's naming rule gives `CancelUnpaidOrders` the ID `cancel-unpaid-orders`.
 
-`MenuItem::action::<A>()` takes a `UserMenuAction<User>`. Its definition controls its label, appearance and modal; `authorize` controls visibility and execution. It posts to `/admin/user-menu/actions/{name}` and displays its result as a toast. A denied request returns `403` with the denial message. Duplicate action names fail boot with "the user menu has the action `cancel-unpaid-orders` twice".
+User-menu actions have no record. Relationship fields, uploads and resource-dependent uniqueness rules cannot resolve a resource table in their modals. In a tenant panel, scope application model queries explicitly to the identified tenant; menu placement doesn't scope `Order::query()`.
 
-[Write an action](../actions/write-an-action.md) covers definitions and results. User menu actions have no record context. Relationship selects, uploads and `unique` fields in their modals panic during panel construction.
+## Choose the displayed identity
 
-In a panel with [tenants](../tenancy/index.md), actions run under the current tenant. Literal URLs remain literal: `/admin/settings` doesn't acquire a tenant segment. Outside a tenant, the menu omits the profile link.
-
-## Change the name and the avatar
-
-Set `user_name_with` and `user_avatar_with` to resolve the display values:
+Resolve names and avatar URLs from the user:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -113,26 +107,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`user_name_with` takes `Fn(&User) -> String`; the example displays "Olivia Martin (Admin)". Without it, the menu reads `name`, falling back to the login. `user_avatar_with` takes `Fn(&User) -> Option<String>` and otherwise reads `avatar_url`. Missing images use initials.
+The name callback returns a `String`; the avatar callback returns `Option<String>`. Defaults read `name` and `avatar_url`, with login and initials as fallbacks. Images must satisfy the panel's CSP; [deployment CSP](../deployment/csp.md) explains allowed origins.
 
-The default [Content Security Policy](../deployment/csp.md) loads images from the panel's origin. Serve avatars there or add the image origin to `img-src`.
+## Place the account controls
 
-## Move or remove the menu
+The default menu opens from the top bar's avatar. `user_menu_position(UserMenuPosition::Sidebar)` moves it to the sidebar foot. Removing the top bar also places it there; top navigation keeps it in the bar.
 
-The menu opens from the avatar at the top bar's end. It includes the user's name, the [profile page](../users-and-access/profile.md) when configured, theme choices and **Log out**.
+`without_user_menu()` removes the menu and its logout and theme controls. Supply a logout control in your application when using that option. The profile item appears when a profile is registered and the current context permits it.
 
-`user_menu_position(UserMenuPosition::Sidebar)` moves it to the sidebar's foot with a visible name. A panel with `without_topbar()` also places it there. With [top navigation or no navigation](navigation.md#move-the-navigation-to-the-top-bar), it stays in the top bar.
+## Retain the right browser state
 
-`without_user_menu()` removes the menu and all its controls. Provide another logout path for your application; theme selection follows the [panel's default](branding.md#choose-light-or-dark).
+Logout ends the session and clears panel browser storage under `halogen:`, including recent records and remembered table layouts. Database saved views remain associated with the account. The single-key shortcut preference survives because it belongs to the person using the keyboard.
 
-## What logging out forgets
-
-Logout ends the session and clears panel browser storage under `halogen:`. This includes remembered list queries, dashboard filters, column layouts, collapsed groups and recent records. Database-backed [saved views](../tables/saved-views.md) remain associated with the account.
-
-The [single-key shortcut preference](command-palette.md#turn-single-key-shortcuts-off) survives logout because it belongs to the person using the keyboard.
 
 ## See also
 
-- How-to: [Organize the navigation](navigation.md)
-- How-to: [Brand a panel](branding.md)
-- Reference: [`MenuItem` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.MenuItem.html)
+- How-to: [Provide a profile and account page](../users-and-access/profile.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)

@@ -12,13 +12,11 @@ prerequisites:
 filament: Render hooks
 ---
 
-Place typed content around Shop's pages, from a public login note to a count of orders that only the users allowed to see orders receive.
+Insert a typed component in a named panel region, such as help below the login form. Read [extension boundaries](index.md) first and choose a place from the shared [render hook places](../../shared/render-hook-places.md).
 
-Before you start: [Write a custom field, column or entry](custom-components.md) covers component declarations. Read [Asset modules](asset-modules.md) and choose a place from [Render hook places](render-hooks.md).
+## Declare the hook's props
 
-## Type the component's props
-
-Declare the contact address shown below the login form:
+Implement `HookComponent` with its registry name and serializable props:
 
 ```rust,standalone_crate {title="src/admin/components/login_help.rs"}
 use halogen::HookComponent;
@@ -41,11 +39,11 @@ impl HookComponent for LoginHelp {
 # fn main() {}
 ```
 
-`HookComponent` supplies the registry name and the props type. `laravel make:halogen-component LoginHelp --hook --element` scaffolds this Rust type, a custom element and `resources/js/halogen/login-help.schema.json`, the JSON Schema of the props. Give the schema a `contact` string property, then generate its TypeScript with `npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen`, which writes `login-help.schema.d.ts` for the component to import.
+Props contain the data delivered to the browser implementation. A hook is structured content, rather than server-rendered HTML. Its renderer component or custom element follows the shared component contracts.
 
-## Add it to a place
+## Register the hook and module
 
-Register the hook and the module that implements it on the panel:
+Register content at the login form's trailing place:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -84,63 +82,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`render_hook` adds the component after earlier registrations at `LoginFormAfter`. The fixed props are serialized into page data. Document and guest-form hooks can reach guests, so their props must be public.
+The asset module must implement `LoginHelp` and list it in its manifest. `CustomElements` works across renderers; a renderer-targeted module works only with that renderer. Shared's [custom-element guide](../../shared/custom-elements.md) describes the drawing and registry call.
 
-## Write the component
+Login hooks may be shown to guests. Supply only props that are safe for their audience; declaring a hook doesn't introduce a policy around its data.
 
-A custom element reads the hook's data from its `props` property:
+## Limit the pages and resource
 
-```js {title="public/halogen/components/login-help.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../resources/js/halogen/login-help.schema').LoginHelpProps>} Hook */
-class LoginHelp extends HTMLElement {
-    /** @type {Hook['props'] | undefined} */
-    #props;
-
-    /** @param {Hook['props']} props */
-    set props(props) {
-        this.#props = props;
-        this.#render();
-    }
-
-    connectedCallback() {
-        this.#render();
-    }
-
-    #render() {
-        if (!this.isConnected || !this.#props) return;
-        const text = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
-        text.className = 'text-center text-sm text-muted-foreground';
-        text.textContent = `No account yet? Ask ${this.#props.contact}.`;
-    }
-}
-
-customElements.define('app-login-help', LoginHelp);
-```
-
-Register its loader under `LoginHelp::COMPONENT`:
-
-```js {title="public/halogen/elements.js"}
-import { registerHalogenElement } from '@halogenhq/core/registry';
-
-registerHalogenElement('LoginHelp', 'app-login-help', () => import('./components/login-help.js'));
-```
-
-A React implementation receives the same data through `RenderHookProps<LoginHelpProps>`, with the props type from the same generated file:
-
-```tsx {title="resources/js/halogen/components/login-help.tsx"}
-import type { RenderHookProps } from '@halogenhq/core';
-import type { LoginHelpProps } from '../login-help.schema';
-
-export default function LoginHelp({ props }: RenderHookProps<LoginHelpProps>) {
-    return <p className="text-center text-sm text-muted-foreground">No account yet? Ask {props.contact}.</p>;
-}
-```
-
-For that implementation, register the default export with `registerHalogenComponent` in a module targeting `React`. Choose one implementation for each name, and list the name in that module's [manifest](asset-modules.md#manifests).
-
-## Show it on one resource's pages
-
-Use `render_hook_with` to narrow a price note to the product create and edit pages:
+Use `render_hook_with` when registration needs filters:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -183,13 +131,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Define and register `PriceNote` following the login note's pattern. `resource::<R>()` selects the resource's list, create, edit, View and related pages; repeated calls add resources. `pages` selects [page components](render-hooks.md). Together they select the intersection.
+The resource type and typed `PageComponent` values select where this price note appears. They limit presentation, rather than granting access to the resource. The shared places reference lists which regions receive which page and record context.
 
-Register every resource named by a scope on the panel. Unresolved resource types produce an empty slug filter, which the renderer treats as unrestricted. [Narrowing a place](render-hooks.md) describes this behavior. Neither filter authorizes access to props.
+## Load props for the user
 
-## Compute the props for each user
-
-Count orders awaiting shipment when a user whose policy allows it views the top-bar hook:
+Compute request-specific props and gate the hook with an ability:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -232,33 +178,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register an `OrdersToShip` component that reads `props.count`. `visible_for(OrderPolicy::view_any)` checks the user's policy for both the component and its props. A denied user receives neither, and guests never receive hooks that use `visible_for` or `props_with`.
+The callback runs on the server. Scope any record queries to the user and tenant when the data is restricted. A visibility rule doesn't transform an unscoped aggregate into an authorized one; use the resource's scoped query when that is the intended boundary.
 
-Computed props arrive through the optional shared prop `renderHookProps`. A hook entering view requests it through `WhenVisible`, so the initial page doesn't wait for the query. The request computes every hook that its ability allows, including hooks that a resource or page filter keeps off the current page.
+## Check registration
 
-In a [tenant panel](../tenancy/index.md), the closure runs under the request's tenant. Keep authorization in `visible_for` and apply any record scoping the query needs.
-
-## Troubleshooting
-
-### The panel fails to boot: the component has no props
+The panel checks that a compatible asset module lists each hook component. Plugin hooks must be provided by that plugin's own modules. A missing registration produces a boot report identifying its owner and component:
 
 ```text
 the render hook `topbarEnd`'s `OrdersToShip` has no props: give them with `props(..)` or `props_with(..)`
 ```
 
-Call `props` or `props_with` in the registration closure, even when the props struct is empty.
-
-### The component doesn't show for a guest
-
-Guest hooks are limited to document and guest-form places, with fixed props and no policy ability. Use a public fixed-props component for those places.
-
-### The component shows a notice in its place
-
-Check the component's name, its compatible module's manifest and its registry call. Rebuild and deploy the module if its registration changed.
+Keep props schema, Rust serialization and registry names aligned. `assert_custom_props` validates custom props; configured-panel boot catches manifest and page-registration errors.
 
 ## See also
 
-- Reference: [Render hook places](render-hooks.md)
 - Reference: [Asset modules](asset-modules.md)
 - How-to: [Build a plugin](../plugins/build.md)
-- Reference: [`Plugin`](../plugins/reference.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test server extensions](../testing/extensions.md)

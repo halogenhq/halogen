@@ -1,25 +1,24 @@
 ---
 title: Make options follow other fields
-description: Load select options from other fields on the server and validate each choice against its parents.
+description: Load select choices from other field values and validate the selected value against its parents.
 type: how-to
 related:
-  - forms/select
-  - forms/relationship-select
-  - forms/live-fields
-  - forms/conditions
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation-rules
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Dependent select options
 ---
 
-Load choices from other form values so users can select a region appropriate to their chosen country.
+Load select choices from other field values and validate the selected value against its parents.
 
-Before you start: this guide uses [`Select`](select.md).
+Before you start, declare the parent fields and a [Select](select.md) for the dependent value.
 
 ## Load options from another field's value
 
-Give `Select::options_with` a parent column and an async function returning `(value, label)` pairs:
+Pass a typed parent column and async options function to `Select::options_with`. The function returns `(value, label)` pairs and may query a database or service. A nullable parent is unwrapped for the callback; an empty parent skips it and offers no choices. Selecting Canada loads its provinces, while selecting Germany leaves this nullable region empty. Changing a parent reloads options and clears a selection absent from them.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -71,13 +70,9 @@ async fn regions(country: String) -> laravel::Result<Vec<(&'static str, &'static
 # fn main() {}
 ```
 
-Selecting **Canada** loads its provinces. Selecting **Germany** returns no options; the nullable region can then save empty.
-
-The function runs at the server's field-options route and can query a database or service. It receives the parent's typed value, with `Option` unwrapped. An empty parent supplies no options and does not call the function. Parent changes reload choices after a short delay and clear a selection absent from the result.
-
 ## Query the database for the options
 
-Use an ordinary async query to load choices from models:
+Use ordinary async queries inside the options function. Its query has only the scope you write; Halogen does not add a resource scope to an arbitrary callback. Apply application access restrictions explicitly. For a foreign key whose choices should follow a related resource, use a [relationship select](relationship-select.md) instead.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -94,11 +89,9 @@ async fn subcategories(parent: i64) -> laravel::Result<Vec<(i64, String)>> {
 # fn main() {}
 ```
 
-The query runs with the scope you write. Apply access restrictions yourself; a resource's [scope](../resources/scoping.md) is not added automatically. A [relationship select](relationship-select.md) handles related-resource scope and server search when the choice is a foreign key.
-
 ## Depend on several fields
 
-Pass a tuple of up to four columns. The function receives their values as a tuple and runs when all parents are filled:
+Pass a tuple of up to four parent columns. The callback receives their unwrapped values as a tuple and runs only when all parents are filled. Here both country and region decide whether Express is offered.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -126,31 +119,29 @@ Select::new(ShippingInput::carrier)
 # ; }
 ```
 
-Here express shipping depends on both country and region. Changing either reloads the choices.
-
 ## What the server checks
 
-On save, the server reruns the options function using submitted parent values or, for omitted edit parents, the record's values. An invalid selection produces a field error and prevents the write. An edit may retain an existing choice when both it and its parents remain unchanged, even if that choice is absent from the returned options.
-
-Repeater items and builder blocks resolve parents within the same item.
+Save reloads the valid options from the submitted parents. An omitted Edit parent uses the record’s value. A choice outside those results attaches an error to the dependent field and prevents the write. An unchanged Edit choice can be retained with its unchanged parents even if the source omits it. Repeater and builder parents resolve inside the same item.
 
 ## Choose between a dependent select and a live field
 
-Use a dependent select to load one field's options. Use a [live field](live-fields.md) when a change should also fill values or adjust several fields. A hook's `set_options` can narrow available choices, but the save still validates against the select's configured source. Use an [expression](conditions.md) for visibility decisions that need only form values.
+Use an options function when only a select’s choices depend on a parent. A [live hook](live-fields.md) can additionally set values or adjust several controls. Its option patch cannot broaden the choices accepted by the declared source. Use an [expression](expressions.md) for visibility derived entirely from form values.
 
 ## Troubleshooting
 
+A dependent select needs exactly one option source and filled parents. Inspect the callback’s result before changing the field’s presentation.
+
 ### The select never offers anything
 
-Check whether every parent has a value and whether the function returns options. Empty text is an empty parent. Enums submit serde values such as `"pending"`, rather than their labels.
+Check every parent, including empty text and nullable values. Enum callbacks receive values decoded from serde names rather than display labels.
 
-### The panel doesn't boot after adding `options_with`
+### The option source prevents boot
 
-Remove other option sources and `disabled_options_with`; a dependent select has one source. Its own column also cannot be its parent.
+Remove a second source or `disabled_options_with`, and make sure the select is not its own parent. The source must define all of its permitted options.
 
 ## See also
 
-- Reference: [`Select`](select.md)
-- Reference: [Relationship selects](relationship-select.md)
-- How-to: [React to input on the server](live-fields.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)

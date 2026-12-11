@@ -1,25 +1,24 @@
 ---
 title: Add inputs the record doesn't store
-description: Validate values outside the record’s columns and receive them as a typed struct in resource hooks.
+description: Collect validated input for resource hooks without writing that input to a model column.
 type: how-to
 related:
-  - resources/lifecycle-hooks
-  - forms/validation
-  - actions/modals
-  - pages/schema-pages
-  - forms/transforming-values
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation-rules
+  - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Virtual fields and dehydrated(false)
 ---
 
-Collect and validate values for your application code without writing them to model columns.
+Collect validated input for resource hooks without writing that input to a model column.
 
-Before you start: [Run code before and after a write](../resources/lifecycle-hooks.md) describes the resource hooks that receive extra inputs.
+Before you start, read [resource lifecycle hooks](../resources/lifecycle-hooks.md) and declare the model fields the form writes.
 
 ## Add an input to a resource's form
 
-Derive `halogen::Input` on a struct and name it in the resource's `input` argument. Its keys bind to fields alongside model columns:
+Derive `halogen::Input`, `Serialize` and `Deserialize` on an input struct and name it with the resource’s `input` argument. Bind its typed keys alongside the model’s columns. The confirmation toggle below goes through form validation, then reaches the create hook; it never becomes an order column.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -83,26 +82,17 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The key's Rust type determines compatible controls, such as a checkbox for `bool`. Halogen validates extra inputs with the rest of the form and excludes them from column writes.
-
 ## Receive the input in the hooks
 
-After validation, Halogen decodes the struct and passes it to hooks that request it, immediately before the user argument:
-
-| Write | Hooks |
-|---|---|
-| Create | `mutate_before_create(data, input, user)`, `before_create(input, user)`, `after_create(record, input, user)` |
-| Update | `mutate_before_save(data, record, input, user)`, `before_save(record, input, user)`, `after_save(record, input, user)` |
-
-Hooks can omit an input they do not need. Requesting input on a resource without `input`, or binding a field to another input struct, fails compilation. A field's [`mutate_dehydrated_state_with`](transforming-values.md#change-the-value-before-its-written) changes the decoded value delivered to hooks.
+The validated struct appears immediately before the user argument in hooks that request it. Create supports `mutate_before_create(data, input, user)`, `before_create(input, user)` and `after_create(record, input, user)`. Edit supports the corresponding save hooks with the record. Hooks may omit input they do not use. A wrong input struct or input requested without a resource declaration fails compilation.
 
 ## Leave an input out of some saves
 
-Add `#[serde(default)]` to any struct member the form can omit. This includes operation-specific, expression-hidden and unauthorized fields. The example's create-only `send_confirmation` needs a default for updates. A missing member without a serde default returns `400`.
+Put `#[serde(default)]` on members that may be absent because of an operation, expression or access restriction. The Create-only confirmation flag needs a default when Edit submits without it. Missing non-defaulted members fail decoding with `400`. Defaults for serde decoding do not initialize page state.
 
 ## Confirm a value typed twice
 
-`confirmed()` compares a field with its `_confirmation` counterpart. Keep that confirmation in the input struct:
+Apply `confirmed()` to the original field and bind a separate input member named with its `_confirmation` suffix. An email mismatch reports an error on `email` and writes nothing. Passwords use `password_confirmation` by the same convention.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -145,29 +135,21 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-A mismatch attaches an error to the email field and prevents the write. Password confirmation follows the same convention with `password_confirmation`.
-
 ## Show a value on the edit page
 
-Extra inputs have no stored column to fill them. Edit starts with each field's empty state, and View omits them. Serde defaults affect submission decoding rather than page initialization.
-
-Set initial edit values in `mutate_before_fill(data, record, user)`. The field's hydration and formatting hooks then run on those values; [Change several values at once](transforming-values.md#change-several-values-at-once) explains this stage.
+Extra inputs have no stored value to hydrate. Edit starts from their empty state and View omits them. Use `mutate_before_fill(data, record, user)` to supply Edit values, then let field hydration and formatting run. A typed post-validation mutation changes what hooks receive.
 
 ## Inputs of actions and schema pages
 
-An [action modal](../actions/modals.md) uses the struct as `type Input` and delivers validated input to `handle`. [`OneTimeCodeInput`](one-time-code-input.md) shows a confirmation action using this approach.
-
-A [schema page](../pages/schema-pages.md) fills input in `mount` and receives it in `submit`. [`Repeater`](repeater.md) uses input structs for items stored in a JSON list.
+An [action modal](../actions/modals.md) uses its input struct as `type Input`, delivering the validated value to `handle`. A [schema page](../pages/schema-pages.md) fills input in `mount` and receives it in `submit`. Repeater item structs use the same typed-input mechanism while storing their values in the parent’s JSON list.
 
 ## What the record never stores
 
-[Write-event](../reference/events.md) changes exclude extra inputs. Import columns cannot bind to them; doing so fails boot. Hooks invoked by imports receive their serde defaults.
-
-Browser drafts retain extra inputs alongside ordinary fields, except values excluded as secrets, such as passwords.
+Extra inputs stay out of write-event changes and cannot be import columns. Import-invoked hooks receive their serde defaults. Browser drafts can retain extra input values, except secrets such as passwords. Keep a password confirmation out of ordinary draft fields by using password entry.
 
 ## See also
 
-- How-to: [Run code before and after a write](../resources/lifecycle-hooks.md)
-- How-to: [Validate input](validation.md#compare-with-other-fields)
-- How-to: [Ask for input in a modal](../actions/modals.md)
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)

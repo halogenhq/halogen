@@ -1,23 +1,22 @@
 ---
 title: Form actions
-description: Actions inside a form that change its unsaved values, on the server with FormAction or in the browser with ClientAction.
+description: Change unsaved values through authorized server actions or typed browser actions placed beside fields and among form components.
 type: reference
 related:
-  - actions/write-an-action
   - forms/live-fields
-  - layouts/content
+  - forms/field-basics
+  - actions/reference
   - testing/actions
 prerequisites:
-  - forms
-  - actions
+  - forms/form-state
 filament: Action
 ---
 
-Form actions work on unsaved values: `FormAction` runs on the server, and `ClientAction` copies or transforms values in the browser.
+Form actions change unsaved form values: `FormAction` runs on the server and `ClientAction` runs in the browser.
 
 ## Usage
 
-Define a server action that reads the chosen customer and fills the order's shipping country:
+Read the selected customer and fill the order’s shipping country with a typed server action:
 
 ```rust,standalone_crate {title="src/admin/actions/use_customer_country.rs"}
 # use app::*;
@@ -66,7 +65,7 @@ impl FormAction<Order> for UseCustomerCountry {
 # fn main() {}
 ```
 
-Attach the action to the shipping-country input in the resource's `form`:
+Attach it inside the input’s box in the resource’s `form`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -83,72 +82,59 @@ TextInput::new(Order::shipping_country)
 # fn main() {}
 ```
 
-The input displays a map-pin button after its value. Its tooltip reads **Use the customer's country**. The handler works with typed `FormState`, like a [live hook](live-fields.md), and returns a patch to the unsaved form. Saving the form validates and persists those values.
+The map-pin trigger uses the action label as its tooltip. The handler returns a state patch, leaving persistence to the user’s save.
+
+**Binds to:** a form model or input type whose typed columns the action reads.
+
+**Compiles only on:** actions implementing `FormAction<M>` for that form’s type. The associated user must match the panel or boot fails.
 
 ## Options
 
-Choose the position that places the action beside the values it affects:
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Hint position](#positions) | `hint_action` | `FormAction` type | Places a server action beside a field hint. |
+| [Input position](#positions) | `prefix_action`, `suffix_action` | `FormAction` type | Places a server action inside a text input. |
+| [Action row](#actions) | `Actions::new().add` | `FormAction` type | Places server controls among fields. |
+| [Browser controls](#client-actions) | `Actions::add_client` | `ClientAction<M>` | Adds a browser operation. |
+| [Placement](#actions) | `column_span`, `column_start`, `column_order` | Fixed or responsive values | Places the row in its parent grid. |
 
-| Method | Shows the action |
-|---|---|
-| `hint_action::<A>()` | On any field, as a link beside its hint, at the end of its label's row |
-| `prefix_action::<A>()`, `suffix_action::<A>()` | On a `TextInput`, inside its box, before or after the value |
-| [`Actions::new().add::<A>()`](#actions) | In a row of its own among the form's components |
-| `Section::header_actions(..)` | Beside a [section's](../layouts/section-and-fieldset.md#header_actions) heading |
-| `Section::footer_actions(..)` | Under a section's components |
-| `Callout::footer_actions(..)`, `Callout::control_actions(..)` | Under a [callout's](../layouts/content.md#callout) description, or at the end of its heading's row |
+[Field basics](field-basics.md) describes containing-field presentation. [Action definitions](../actions/reference.md) lists trigger options.
 
-Actions follow the visibility of their containing field or layout.
+## Server action contract [#formaction]
 
-## `FormAction`
+Implement the associated user, definition, authorization and handler for each server form action.
 
-A server form action implements these items:
+### Panel user [#type-user]
 
-| Item | Does |
-|---|---|
-| [`type User`](#type-user) | The panel's user type |
-| [`definition`](#definition) | How the action shows |
-| [`authorize`](#authorize) | Whether the user may run it on this form |
-| [`handle`](#handle) | Changes the form's state |
+`type User` names the user passed to authorization and handling. A mismatched panel user prevents boot.
 
-[`FormAction` on docs.rs](https://docs.rs/halogen/latest/halogen/action/trait.FormAction.html)
+### Trigger definition [#definition]
 
-### `type User`
+`definition` receives and returns `ActionDefinition<(), ()>`. Visibility and disabling closures receive `&()`. Confirmations may have a heading and description; input schemas, fill callbacks, footer actions and key bindings panic during construction. Rate limits count runs by user and record.
 
-`FormAction::User` identifies the panel user passed to authorization and handling. A panel using another user type fails boot.
+### Authorization [#authorize]
 
-### `definition`
+`authorize` receives `Some(&record)` on Edit and `None` on Create or a schema page. Denied controls stay hidden unless an authorization tooltip or notification exposes the reason. A direct request still needs the containing page’s save authorization and the action’s own grant.
 
-`FormAction::definition` configures an `ActionDefinition<(), ()>` with the label, icon and trigger; see [`Action` and `ActionDefinition`](../actions/reference.md). Visibility and disabling closures receive `&()`.
+### State changes [#handle]
 
-Use `requires_confirmation`, `modal_heading` and `modal_description` for a confirmation. Input fields, `fill_with`, footer actions and key bindings panic during form construction. `rate_limit` counts runs by user and record; [Limit how often an action runs](../actions/rate-limits.md) explains the limits.
+`handle` receives mutable typed state and returns `ActionResult`. A notification shows feedback, a redirect leaves the page and `none()` returns the patch alone. Client errors show a danger toast; validation failures show their first message while keeping input.
 
-### `authorize`
+### Supported form contexts [#where-a-form-runs-its-actions]
 
-`FormAction::authorize` receives the edited record on Edit and `None` on Create or schema pages. Denied actions are hidden unless `authorization_tooltip()` or `authorization_notification()` exposes the denial reason.
+Resource Create and Edit use `{panel}/{resource}/form-actions/{name}`. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`. Other contexts, including action modals, relation managers, nested resources, record pages and dashboard filters, fail boot when declaring server form actions. Item server actions panic during construction; use client actions for item values. Duplicate names within a form also fail boot.
 
-### `handle`
+Edit resolves its record inside the resource scope. State exposes visible fields and returned patches affect only editable fields.
 
-`FormAction::handle` changes form state and returns an `ActionResult`. Toasts appear on the page, redirects navigate away and `ActionResult::none()` leaves the changed fields as the result. Client errors produce a danger toast; validation errors display their first message. The form retains its input.
+[`FormAction` API](https://docs.rs/halogen/latest/halogen/action/trait.FormAction.html)
 
-### Where a form runs its actions
+## Positions [#positions]
 
-Resource Create and Edit use `{panel}/{resource}/form-actions/{name}`. [Schema pages](../pages/schema-pages.md) with a submit handler use `{panel}/{page}/form-actions/{name}`.
+Any field can place an action beside its hint. A TextInput also supports prefix and suffix actions inside its box. Sections accept header and footer action rows; callouts accept footer and control actions. A containing field or layout hides its actions together with its contents.
 
-Action modals, relation managers, nested resources, record pages, dashboard filters and schema pages without `submit` fail boot when they declare server form actions. Item-level server actions in repeaters and builders panic during construction; use [client actions](#client-actions) for item values. Duplicate action names within a form also fail boot.
+## Action rows [#actions]
 
-Requests must pass both the page's save authorization and the action's authorization. Resource edits find the record within its query scope. Action state exposes only visible fields, and returned patches change only editable fields.
-
-## Actions
-
-An `Actions` row places controls among the fields and spans the parent grid by default:
-
-| Method | Takes | Does |
-|---|---|---|
-| `new` | | An empty row |
-| `add::<A>()` | a `FormAction` type | Adds a server action |
-| `add_client` | `ClientAction<M>` | Adds a browser action |
-| `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its grid |
+`Actions::new()` starts an empty row spanning its grid. Add server action types with `add::<A>()` and browser actions with `add_client`. Fixed or responsive span, start and order options place the row.
 
 ```rust,standalone_crate
 # use app::*;
@@ -165,17 +151,15 @@ Actions::new()
 # fn main() {}
 ```
 
-The containing layout hides the row together with its other children.
-
-[`Actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Actions.html)
+[`Actions` API](https://docs.rs/halogen/latest/halogen/form/struct.Actions.html)
 
 ## Client actions
 
-`ClientAction<M>` describes a typed operation on browser state. It sends no request of its own. Resulting values pass the form's validation and access checks when submitted.
+A client action sends no request. Its changed values still pass normal field access, validation and version checks when the form saves.
 
-### `ClientAction::set`
+### Filling a value [#clientactionset]
 
-`ClientAction::set` fills a text field from another field using a `Derive` transform. The trigger is disabled when the destination cannot be edited and omitted on View:
+`ClientAction::set` derives a text destination from another text field. The trigger is disabled when its destination cannot be edited and is omitted from View.
 
 ```rust,standalone_crate {preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."}
 # use app::*;
@@ -194,9 +178,9 @@ TextInput::new(Product::slug).hint_client_action(ClientAction::set(
 # fn main() {}
 ```
 
-### `ClientAction::copy`
+### Copying a value [#clientactioncopy]
 
-`ClientAction::copy` copies a field value to the clipboard and confirms the copy with a toast:
+`ClientAction::copy` writes the current field value to the clipboard and confirms success with a toast.
 
 ```rust,standalone_crate {preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."}
 # use app::*;
@@ -212,17 +196,15 @@ TextInput::new(Product::sku)
 # fn main() {}
 ```
 
-### The trigger
+### Trigger presentation [#the-trigger]
 
-The label supplies the action name in kebab case. Configure its `label`, `icon`, `color`, `tooltip` and presentation with `button()`, `link()` or `icon_button()`. Icon-only triggers retain accessible labels.
+The label supplies a kebab-case action name. Configure `label`, `icon`, `color`, `tooltip`, `button()`, `link()` or `icon_button()` to place it appropriately. Icon-only controls keep accessible labels. Repeater `extra_item_actions` target the current item’s values.
 
-Attach client actions to fields with `hint_client_action`, or to text inputs in prefix and suffix positions. Rows, sections and callouts accept `Actions::add_client`. A repeater's [`extra_item_actions`](repeater.md#extra_item_actions) applies the operation to that item's values.
-
-[`ClientAction` on docs.rs](https://docs.rs/halogen/latest/halogen/action/struct.ClientAction.html)
+[`ClientAction` API](https://docs.rs/halogen/latest/halogen/action/struct.ClientAction.html)
 
 ## Testing
 
-Use `call_form_action::<R, A>(input)` for a Create form and add `record(key)` for Edit. `FormStateResponse::assert_set` checks the patch without saving the record. [Test actions](../testing/actions.md) describes the helpers:
+Call `call_form_action::<R, A>` for Create and add `record(key)` for Edit. Assert the patch with `assert_set` without treating it as a saved record. [Action testing](../testing/actions.md) covers denial and error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::actions::UseCustomerCountry;
@@ -256,7 +238,7 @@ async fn an_order_ships_to_its_customer(app: Application) -> laravel::Result<()>
 
 ## See also
 
-- How-to: [Write an action](../actions/write-an-action.md)
 - How-to: [React to input on the server](live-fields.md)
-- Reference: [Content: `Callout`, `EmptyState` and prime components](../layouts/content.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test actions](../testing/actions.md)

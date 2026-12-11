@@ -16,6 +16,8 @@ pages! {
     Extensions = "docs/rust/testing/extensions.md",
     Tenancy = "docs/rust/testing/tenancy.md",
     Mcp = "docs/rust/testing/mcp.md",
+    HttpApi = "docs/rust/testing/http-api.md",
+    Assistant = "docs/rust/testing/assistant.md",
     BrowserTests = "docs/rust/testing/browser-tests.md",
     Reference = "docs/rust/testing/reference.md",
 }

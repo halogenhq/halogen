@@ -12,9 +12,11 @@
     "layout",
     "command-palette",
     "errors",
+    "breadcrumbs",
     "languages",
     "time-zones",
     "---Reference---",
+    "configuration",
     "colors",
     "icons"
   ]

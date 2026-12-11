@@ -1,21 +1,22 @@
 ---
 title: Test pages, dashboards and widgets
-description: Open pages and dashboards, save their forms, run header actions and read typed widget data.
+description: Inspect page props, form writes, header actions and typed widget results.
 type: how-to
 related:
-  - widgets/dashboards
-  - widgets/write-a-widget
-  - pages/schema-pages
-  - pages/custom-pages
+  - testing/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - testing
+  - testing/set-up
 ---
 
-Test page data, form submissions, header actions and widget results as the users who can access them.
-
-Before you start: [Set up tests](set-up.md).
+Test the page as each user who can reach it. Configure [tests](set-up.md) before loading dashboard and page data.
 
 ## Open a dashboard and read its widgets
+
+`page::<D>()` visits a dashboard and `page_url::<D>()` returns its URL. Shop’s home dashboard lives at `/admin`. Assert placement with `assert_widget_visible` or `assert_widget_hidden`, then read typed results through `widget_data::<W>().await`.
+
+The data helper loads deferred and lazy props when needed. Table widgets have no typed widget-data helper; test their records through the resource list.
 
 ```rust,no_run,test_harness {title="tests/dashboard.rs"}
 use app::admin::dashboard::ShopDashboard;
@@ -54,51 +55,34 @@ async fn the_dashboard_counts_the_months_orders_by_status(
 }
 ```
 
-`page::<D>()` visits a [dashboard](../widgets/dashboards.md); `page_url::<D>()` returns its address. The home dashboard has an empty slug, so Shop's dashboard opens at `/admin`.
-
-`assert_widget_visible::<W>()` checks placement. `widget_data::<W>().await` returns `schema::StatsOverview`, `schema::Chart`, or a custom widget's props, according to its content type. It fetches deferred or lazy data through a reload and uses eager data already on the page. A [table widget](../widgets/table-widgets.md) has no typed `widget_data`; test its records through the resource list.
-
-Use `assert_widget_hidden::<W>()` for a widget excluded by `visible_for`, a table widget whose resource cannot be listed, or a widget absent from that page. A failed widget assertion lists the page's widgets.
-
 ## Filter a dashboard
 
-Visit the dashboard URL through `app.get` to supply filters such as `filters[category_id]=3`; `page::<D>()` uses the page URL alone. The server validates filters before widgets read them. Inspect `filters` for accepted values, `filterErrors` for invalid input, and `optionLabels` for selected relationship labels. Invalid filters cause widgets to use defaults.
-
-`page_options::<D>(field)` requests a relationship filter's options, narrowed by the panel builder's `search`. Hidden or uneditable filter fields return `403`; unsupported fields return `404`. Dashboard authorization runs before its page, actions and option requests.
+Use `app.get` with `filters[field]` parameters. Inspect `filters`, `filterErrors` and `optionLabels`; invalid input makes widgets use defaults. `page_options::<D>(field)` fetches relationship choices after dashboard authorization. Hidden or uneditable fields return `403`, unsupported ones `404`.
 
 ## Run a page's header action
 
-`call_page_action::<P, A>(input)` runs a schema page, custom page or dashboard header action. Check its presence with `assert_page_action_visible` or `assert_page_action_hidden`.
-
-The page and action must both authorize the user. Denied, hidden or disabled actions return `403`; an action missing from the page returns `404`. Add `with_password_confirmed(&user)` for actions requiring [password confirmation](accounts.md#confirm-the-password). The page-action generator creates a test that submits from the page and follows the redirect to its toast.
+`call_page_action::<P, A>(input)` requires both the page and action to authorize. Missing registrations return `404`; denied, hidden and disabled actions return `403`. Check action presence on the page and seed password confirmation where required.
 
 ## Open and save a schema page
 
-For a [schema page](../pages/schema-pages.md), use `page::<P>()` to open `Halogen/Pages/Show` and `submit::<P>(input)` to save its form. Input is `FormData<P::Data>` with the page data's typed columns. URLs include the [cluster](../panels/clusters.md) path when configured.
+Open with `page::<P>()`; save with `submit::<P>(FormData<P::Data>)`. The component is `Halogen/Pages/Show`. A denied submit sets `page.hasSubmit` false and exposes `page.submitDenial`; a direct submission returns `403`.
 
-Submit from the page URL to follow back to its notification, ordinarily "Saved.". Check invalid submissions as [form validation errors](resources.md#check-validation-errors). If `authorize_submit` denies saving, `page.hasSubmit` is false, `page.submitDenial` holds the reason, and an attempted submit returns `403`.
-
-A page's table query is nested under `table`, such as `table[page]=2`; send it through `app.get`. Header and footer widgets use the dashboard assertions. Use `call_page_action` for header actions and `call_page_form_action` for [form actions](actions.md#run-an-action-from-a-header-a-page-or-a-form).
+Send table state under `table`, such as `table[page]=2`. Header and footer widgets use dashboard assertions; form actions use `call_page_form_action`.
 
 ## Open and save a record page
 
-Use `record_page::<P>(key)` for a [record page](../resources/record-pages.md) at `{panel}/{resource}/{key}/{slug}` and `submit_record_page::<P>(key, input)` for its form. The input is typed by the page's data.
-
-The response uses `Halogen/Pages/Show` with `record`, `subNavigation` and `breadcrumbs`. Assert active navigation through props such as `subNavigation.2.isActive`. The record policy controls access: a denied page returns `403` and is absent from sub-navigation. An out-of-scope record returns `404`, as does submitting a page without a submit handler.
+`record_page::<P>(key)` and `submit_record_page::<P>(key, input)` use the resource’s route key. Inspect `record`, `subNavigation` and breadcrumbs on `Halogen/Pages/Show`. Policy-denied pages return `403` and disappear from navigation; scoped records and pages without submit handlers return `404` on the corresponding request.
 
 ## Open a custom page
 
-Use `page`, `page_url` and `call_page_action` for a [custom page](../pages/custom-pages.md). Check the component named by its `COMPONENT`, then inspect its content under `props` with `equals` and `has`. Halogen does not type-check that custom payload. Its shared page fields include `title`, `maxContentWidth` and `headerActions`.
-
-Supply parameters through `app.get` with the query string. Call custom handlers through ordinary HTTP requests, such as a JSON post to `/admin/fulfillment/assign-carrier`. Invalid handler input returns `422`; a handler authorization denial returns `403`. Check what the component draws in a [browser](browser-tests.md).
+Check the page’s `COMPONENT` and content under `props`, alongside `title`, `maxContentWidth` and `headerActions`. Pass queries through `app.get`, and test custom handlers with ordinary HTTP requests. Invalid input returns `422`; authorization denials return `403`. Verify rendered interaction in a browser.
 
 ## Read a page in several panels
 
-Select another [panel](../panels/multiple-panels.md) with `panel::<Warehouse>().page::<P>()`. When a panel registers the page under a different slug, build `P::url_in::<Warehouse>()` inside that panel's `scope`, then visit the URL through `app.get`. Test the access, locale and actions each panel supplies.
+Select `panel::<Warehouse>()` before page helpers. For a per-panel slug, build `P::url_in::<Warehouse>()` within that panel’s `scope` and visit the result. Check each panel’s access, actions and locale.
 
 ## See also
 
-- Guide: [Build a dashboard](../widgets/dashboards.md)
-- Guide: [Write a widget](../widgets/write-a-widget.md)
-- Guide: [Schema pages](../pages/schema-pages.md)
-- Reference: [`halogen::testing`](reference.md#requests-to-a-page)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

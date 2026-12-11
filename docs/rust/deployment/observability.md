@@ -1,24 +1,20 @@
 ---
 title: Trace requests and audit security
-description: Export the panel's tracing spans by resource and action, and keep a trail of its security events, without record values.
+description: Export panel spans and retain typed security events for investigation.
 type: how-to
 related:
-  - reference/events
-  - resources/activity-log
-  - testing/events-and-notifications
-  - deployment/performance
-  - concepts/security
+  - deployment/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - concepts/request-lifecycle
+  - concepts/schema-and-renderers
 ---
 
-Export resource-level traces and retain security events so you can investigate slow requests and access decisions.
-
-Before you start: configure the application's output using the framework's [logging guide](https://laravel.com/rust/docs/0.x/logging).
+Track slow requests and security decisions without placing record values in the panel’s trace attributes. Configure application logging before exporting telemetry.
 
 ## Export traces
 
-Enable the framework's OpenTelemetry feature and configure an OTLP endpoint:
+Enable the framework’s OpenTelemetry feature and configure the OTLP exporter. Halogen places authorization, validation, write and query spans beneath request traces. Each identifies resource and action, which distinguishes work sharing a route. Resource spans omit record values; framework query traces replace SQL literals.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -30,8 +26,6 @@ OTEL_SERVICE_NAME=shop
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com
 ```
 
-The [tracing guide](https://laravel.com/rust/docs/0.x/tracing) covers exporter settings. Halogen adds resource spans beneath the request trace, grouping queries with the stage that runs them:
-
 | Span | Work measured |
 |---|---|
 | `halogen.authorize` | Policy and action authorization, including bulk records that are skipped. |
@@ -39,13 +33,11 @@ The [tracing guide](https://laravel.com/rust/docs/0.x/tracing) covers exporter s
 | `halogen.write` | Record writes, action execution and deletion. |
 | `halogen.query` | List pages and counts, record reads and export batches. |
 
-Each span carries `halogen.resource`, such as `orders`, and `halogen.action`, such as `index`, `store`, `update`, `export` or an action's wire ID. These attributes distinguish requests that share a route pattern. Grouping `halogen.query` by `orders` and `index` isolates the order list's reads.
-
-The resource spans don't include record values. The framework replaces SQL literals with `?` in query traces. For client authentication and the protected endpoint, see [MCP server](../integrations/mcp-server.md).
-
 ## Read the security events in the logs
 
-The panel logs security events through `tracing` and dispatches their typed `halogen::events` values. Each identifies the panel and excludes passwords and record values.
+The panel logs and dispatches typed security events, identifying panel, actor or login, and relevant request details. They exclude passwords and record values. Restrict retained log access: identifiers and paths may still be sensitive. Correct proxy trust is required for useful client addresses.
+
+AI credential events omit token secrets and assertions. Match the event catalogue to the access flows your application enables.
 
 | Event | Trigger | Identifying fields | Level |
 |---|---|---|---|
@@ -67,13 +59,9 @@ The panel logs security events through `tracing` and dispatches their typed `hal
 | `ExportDownloaded` | Streamed or queued export download | Actor, resource and queued filename when present | `info` |
 | `ImportStarted` | Import queued | Actor, resource and row count | `info` |
 
-[AI access](../integrations/access.md) emits `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`. Refused identity-provider grants identify the issuer and reason without recording the assertion.
-
-Messages such as "Panel login failed" have structured fields including `panel`, `login` and `ip`. Trust the load balancer before treating `ip` as the client's address; [Deploy a panel](deployment.md#trust-the-load-balancer-and-the-hosts) shows the configuration. Login identifiers and URL paths can be sensitive, so restrict access to retained logs.
-
 ## Act on an event
 
-Register a listener to retain an event or send it to your alerting system:
+Register framework listeners for retention or alerting. The panel logs before dispatch; listener failures are reported without failing the request. The activity log can retain supported actor-associated events according to its filters; use listeners for other security history.
 
 ```rust,standalone_crate {title="src/listeners/lockouts.rs"}
 use halogen::events::Lockout;
@@ -89,20 +77,12 @@ pub async fn report_lockout(event: Event<Lockout>) {
 # fn main() {}
 ```
 
-This listener reports lockouts through application error reporting. Alert delivery depends on how you configure that reporting system.
-
-The panel logs each event before dispatching it. Listener failures are reported without failing the request. The panel's handlers dispatch these security events; they don't depend on framework authentication events.
-
-The [activity log](../resources/activity-log.md) can retain `LoggedIn`, `LoggedOut`, `PasswordReset`, `AuthorizationDenied`, `ExportDownloaded` and `ImportStarted` when an actor exists and the log's filters accept them. Use listeners for the rest of the security trail.
-
-[CSP violation reporting](csp.md#collect-violation-reports) provides a separate `warn` log for browser policy violations.
-
 ## Test the trail
 
-Use the framework's event fake and `halogen::testing::assert_security_event` to verify dispatch. For example, `assert_security_event::<LoginFailed>(&events, |event| event.login == "staff@example.com")` checks the login identifier. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows a complete test.
+Use the event fake with `assert_security_event` and match the fields relevant to the incident trail. For example, a failed-login test should match the submitted login identifier. Test delivery separately from dispatch.
 
 ## See also
 
-- Reference: [Events](../reference/events.md)
-- How-to: [Tune performance](performance.md)
-- Concept: [Security](../concepts/security.md)
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

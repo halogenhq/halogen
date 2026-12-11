@@ -118,6 +118,10 @@
       "phase": "P70"
     },
     {
+      "page": "deployment/index",
+      "phase": "P70"
+    },
+    {
       "page": "deployment/observability",
       "phase": "P70"
     },
@@ -186,10 +190,6 @@
       "phase": "P70"
     },
     {
-      "page": "forms/conditions",
-      "phase": "P70"
-    },
-    {
       "page": "forms/date-range-picker",
       "phase": "P70"
     },
@@ -203,6 +203,10 @@
     },
     {
       "page": "forms/drafts-and-autosave",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/expressions",
       "phase": "P70"
     },
     {
@@ -223,6 +227,10 @@
     },
     {
       "page": "forms/form-actions",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/form-state",
       "phase": "P70"
     },
     {
@@ -307,6 +315,10 @@
     },
     {
       "page": "forms/validation",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/validation-rules",
       "phase": "P70"
     },
     {
@@ -430,6 +442,10 @@
       "phase": "P70"
     },
     {
+      "page": "layouts/index",
+      "phase": "P70"
+    },
+    {
       "page": "layouts/section-and-fieldset",
       "phase": "P70"
     },
@@ -466,11 +482,19 @@
       "phase": "P70"
     },
     {
+      "page": "pages/index",
+      "phase": "P70"
+    },
+    {
       "page": "pages/schema-pages",
       "phase": "P70"
     },
     {
       "page": "panels/branding",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/breadcrumbs",
       "phase": "P70"
     },
     {
@@ -483,6 +507,10 @@
     },
     {
       "page": "panels/command-palette",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/configuration",
       "phase": "P70"
     },
     {
@@ -530,6 +558,14 @@
       "phase": "P70"
     },
     {
+      "page": "plugins/index",
+      "phase": "P70"
+    },
+    {
+      "page": "plugins/install",
+      "phase": "P70"
+    },
+    {
       "page": "plugins/publish",
       "phase": "P70"
     },
@@ -562,11 +598,35 @@
       "phase": "P70"
     },
     {
+      "page": "reference/boot-actions",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-configuration",
+      "phase": "P70"
+    },
+    {
       "page": "reference/boot-errors",
       "phase": "P70"
     },
     {
+      "page": "reference/boot-forms",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-resources",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-tables",
+      "phase": "P70"
+    },
+    {
       "page": "reference/commands",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/compile-errors",
       "phase": "P70"
     },
     {
@@ -858,6 +918,14 @@
       "phase": "P70"
     },
     {
+      "page": "tenancy/ownership",
+      "phase": "P70"
+    },
+    {
+      "page": "tenancy/set-up",
+      "phase": "P70"
+    },
+    {
       "page": "tenancy/tenant-pages",
       "phase": "P70"
     },
@@ -867,6 +935,10 @@
     },
     {
       "page": "testing/actions",
+      "phase": "P70"
+    },
+    {
+      "page": "testing/assistant",
       "phase": "P70"
     },
     {
@@ -891,6 +963,10 @@
     },
     {
       "page": "testing/forms",
+      "phase": "P70"
+    },
+    {
+      "page": "testing/http-api",
       "phase": "P70"
     },
     {
@@ -994,6 +1070,10 @@
       "phase": "P70"
     },
     {
+      "page": "users-and-access/email-verification",
+      "phase": "P70"
+    },
+    {
       "page": "users-and-access/guest-access",
       "phase": "P70"
     },
@@ -1019,6 +1099,10 @@
     },
     {
       "page": "users-and-access/password-confirmation",
+      "phase": "P70"
+    },
+    {
+      "page": "users-and-access/password-reset",
       "phase": "P70"
     },
     {

@@ -1,26 +1,25 @@
 ---
 title: React to input on the server
-description: Run Rust when a field changes to fill other values, replace options or adjust field visibility.
+description: Run a server hook after a field changes and apply its returned patch to unsaved form values.
 type: how-to
 related:
-  - forms/conditions
-  - forms/dependent-options
-  - forms/field-authorization
-  - forms/form-actions
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation-rules
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Live fields
 roadmap: [P7]
 ---
 
-Run server code when a user changes a field, then apply its results to the form before saving.
+Run a server hook after a field changes and apply its returned patch to unsaved form values.
 
-Before you start: [Field basics](field-basics.md) introduces the fields that can carry an `after_state_updated` hook.
+Before you start, use an [expression](expressions.md) for decisions based only on form values and [dependent options](dependent-options.md) for a single choice source.
 
 ## Run a hook when a field changes
 
-Attach `after_state_updated` to fill an order's shipping country from its chosen customer:
+Attach `after_state_updated` to the triggering field. The hook receives `&mut FormState<Order>` and the panel user, returns `laravel::Result<()>` and may await database queries. This example loads the customer’s country into shipping country. It does not persist the order: the response patches form state for the next save.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -67,27 +66,15 @@ async fn fill_shipping_country(
 # fn main() {}
 ```
 
-The browser sends form state to the server, which returns a patch. The async hook receives `&mut FormState<Order>` and the panel user and returns `laravel::Result<()>`. It does not save the record. The returned values become form edits for the user's next save.
-
 ## Read and change the form
 
-`FormState` reads and changes values through typed columns:
+Read typed values through `get(column)` and set them through `set(column, value)`. A missing or undecodable value returns `None`; a nullable empty column returns `Some(None)`. `operation()` identifies Create or Edit. `set_options` returns a result and replaces visible choices; `set_hidden`, `set_required` and `set_disabled` patch presentation with booleans.
 
-| Method | Does |
-|---|---|
-| `get(Order::customer_id)` | Returns the field's value, typed as its field writes it, or `None` when the state holds no value that fits the column, as for a field hidden from the user. An empty `Option` column reads `Some(None)`. |
-| `set(Order::shipping_country, "Canada")` | Sets the field's value, which the page shows as if the user had typed it |
-| `set_options(Order::status, [(OrderStatus::Pending, "Pending")])?` | Swaps the options a select offers, server-loaded ones included |
-| `set_hidden(column, true)`, `set_required`, `set_disabled` | Hides, requires or disables the field on the page, or undoes that |
-| `operation()` | Returns the page the form is on: `Operation::Create` or `Operation::Edit` |
-
-Patches affect the interface; save validation still uses the declared fields, rules and expressions. `set_options` can narrow choices but cannot make an otherwise invalid choice save. `set_required` changes the mark, while server requirements come from rules. Hidden or disabled controls omit their values from submission.
-
-For requirements and write exclusions the server must enforce, declare [`visible_when`, `disabled_when` or `required_when`](conditions.md) and have the hook fill their source values.
+The save still checks declared rules and option sources. A patched required mark cannot create a server requirement, and a patched option list cannot authorize an invalid value. Declare `required_when`, `visible_when` or `disabled_when` for server-enforced decisions, then set values those expressions read.
 
 ## Choose when the field sends its state
 
-Use `live()` to send every change, `live_on_blur()` to wait for focus to leave, or `live_debounced(Duration::from_millis(500))` to wait for a typing pause:
+A field with a hook sends changes immediately by default. Choose `live_on_blur()` to wait until focus leaves, or `live_debounced(Duration::from_millis(500))` for a typing pause. `live()` restores immediate changes. A timing option without a hook does not make a request.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -112,11 +99,9 @@ TextInput::new(Order::number)
 # ; }
 ```
 
-Immediate changes are the default for fields with hooks. Timing methods alone do not make a field live.
-
 ## Use live fields in modals, pages and items
 
-Action modals, schema pages and relation-manager forms send state through their own routes, authorized like their submit operations. An action hook uses `FormState` parameterized by the action's input:
+Action inputs use `FormState<Input>` rather than model state. Action modals, schema pages and relation-manager forms authorize their state routes like their submissions. Item hooks operate within their own item’s fields.
 
 ```rust,ignore {title="src/admin/actions/ship_with_carrier.rs"}
 use halogen::form::{FormState, Select, TextInput};
@@ -177,23 +162,17 @@ async fn tracking_prefix(
 }
 ```
 
-Within a repeater item or builder block, the hook reads and changes only that item's fields.
-
 ## What the server authorizes
 
-Resource forms post to `{panel}/{resource}/form-state`. Create requests require the policy's `create`; edits require `update` on a record within the resource scope. Denial returns `403`, while an out-of-scope record returns `404`.
-
-Hooks read only fields the user can see and change only fields they can edit. [Field authorization](field-authorization.md) applies to the live field itself and to its patch. Requests share the 60-per-minute panel Precognition budget with [live validation](validation.md#validate-a-field-as-the-user-leaves-it).
+Resource forms post to `{panel}/{resource}/form-state`. Create needs `create`; Edit needs `update` on a record resolved within the resource scope. Denial returns `403`, and an unavailable record returns `404`. The server removes hidden state and filters patches to editable fields. Requests share the panel’s 60-per-minute user budget with Precognition validation.
 
 ## How the page keeps edits and answers in step
 
-The browser preserves edits made while a request runs and discards answers overtaken by another change or a save. Saving first flushes pending debounced changes and waits for their answers. Live changes also wait for an active save.
-
-Use an [expression](conditions.md) when form values alone determine the result; it evaluates without a server request.
+A response does not overwrite edits made while it was running. The browser drops obsolete answers and flushes pending debounced changes before saving. A save waits for those answers; live requests also wait for an active save. This ordering keeps the saved submission aligned with the latest accepted patch.
 
 ## Test a live field
 
-Send state with `form_state` and assert the returned patch:
+Call `form_state` with typed `FormData` and assert the returned fields with `assert_set`. The helper starts in Create; add `record(key)` for Edit. Check that a patch changes form state without persisting the record.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -216,21 +195,21 @@ async fn the_customer_fills_the_country(app: Application) -> laravel::Result<()>
 }
 ```
 
-The helper starts in Create. Add `.record(order.number)` for Edit. [Test forms](../testing/forms.md) covers state assertions.
-
 ## Troubleshooting
+
+Compare the triggering field’s access with the fields the hook reads and changes. A valid hook cannot expand its own write access.
 
 ### The hook runs but a field doesn't change
 
-Check `editable_for`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
+Check field policies, operation restrictions and read-only or disabled state. The returned patch includes only fields the user may edit.
 
-### `get` returns `None` for a field that has a value
+### A present value cannot be read [#get-returns-none-for-a-field-that-has-a-value]
 
-Check whether page restrictions or `visible_for` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
+Check whether visibility excluded the field and whether the value decodes as its column type. Distinguish missing state from a nullable empty value, which reads `Some(None)`.
 
 ## See also
 
-- How-to: [Show, hide and disable fields](conditions.md)
-- How-to: [Make options follow other fields](dependent-options.md)
-- Reference: [Form actions](form-actions.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)

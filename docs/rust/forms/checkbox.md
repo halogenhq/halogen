@@ -1,19 +1,18 @@
 ---
 title: Checkbox
-description: A checkbox for a bool column, with rules that require it checked, as for a confirmation, or left unchecked.
+description: Checkbox writes a boolean through a labelled box.
 type: reference
 related:
-  - forms/toggle
-  - forms/checkbox-list
-  - actions/modals
+  - forms/form-state
   - forms/field-basics
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: Checkbox
 ---
 
-`Checkbox` presents a boolean field as a box beside its label.
+`Checkbox` writes a boolean through a labelled box.
 
 ## Usage
 
@@ -49,11 +48,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Shop uses the box for gift wrapping. Checking it writes `true`; clearing it writes `false`. Create requests that omit the field use `false` unless you set a default. Strings, numbers and `null` fail validation.
+**Binds to:** `bool` columns and boolean input members.
 
-**Binds to:** `bool` columns, including boolean [action inputs](../actions/modals.md).
-
-**Compiles only on:** `bool`.
+**Compiles only on:** `Boolean` columns. A checked box writes `true`; an unchecked box writes `false`. Create uses `false` when omitted unless a default overrides it. Strings, numbers and `null` fail decoding.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -75,21 +72,24 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | `bool`, or `Fn(&User) -> bool` | Whether a create form starts with it checked |
-| [`accepted`](#accepted) | | Requires the box checked |
-| [`declined`](#declined) | | Requires the box unchecked |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Initial value](#default) | `default` | `bool` | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Required agreement](#accepted) | `accepted` | — | Require the boolean value `true` and mark the control required. |
+| [Required refusal](#declined) | `declined` | — | Require the boolean value `false` on the server. |
 
-Use the shared [field options](field-basics.md) for labels, helper text, visibility and placement.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Values
 
-### `default`
+Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
 
-`Checkbox::default` sets the initial checked state on Create and the value used when a create request omits the field. Without it, the box starts unchecked.
+### Initial value [#default]
 
-```rust,standalone_crate
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Checkbox, Form};
 # use crate::models::Order;
@@ -103,17 +103,19 @@ Checkbox::new(Order::gift_wrap).default(true)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-`Checkbox::default_with` derives the create default from the panel user. Its closure takes `&User` and returns `bool`.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
 
 ## Rules
 
-### `accepted`
+Rules apply during a write, including a direct submission that bypasses the control.
 
-`Checkbox::accepted` requires `true` in server validation and marks the browser control required. In an action modal, it can require confirmation that a refund has been issued:
+### Required agreement [#accepted]
+
+Require the boolean value `true` and mark the control required. Combining this with `declined` stops boot.
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -166,17 +168,15 @@ impl Action<OrderResource> for CancelOrder {
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
 
-Applying both `accepted` and `declined` stops boot with "the `refunded` checkbox can't be both accepted and declined".
+### Required refusal [#declined]
 
-### `declined`
-
-`Checkbox::declined` requires `false`. This rule runs on the server because the browser provides no corresponding constraint.
+Require the boolean value `false` on the server. Combining this with `accepted` stops boot.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
 
 ## Testing
 
-Use `FormData` to submit the checked state, then read the order to verify the saved value. [Test forms](../testing/forms.md) explains the request helpers.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -202,8 +202,7 @@ async fn an_order_is_wrapped_as_a_gift(app: Application) -> laravel::Result<()> 
 
 ## See also
 
-- Reference: [`Toggle`](toggle.md), the same value as a switch
-- Reference: [`CheckboxList`](checkbox-list.md), for several values
-- How-to: [Ask for input in a modal](../actions/modals.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`Checkbox` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html)

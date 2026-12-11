@@ -1,22 +1,20 @@
 ---
 title: CodeEditor
-description: A code editor with numbered lines that writes text as typed, or JSON that the server checks and parses.
+description: CodeEditor edits source text or a JSON value with line numbers and syntax highlighting.
 type: reference
 related:
-  - forms/textarea
-  - forms/key-value
+  - forms/form-state
   - forms/field-basics
-  - infolists/code-entry
+  - forms/validation
+  - testing/forms
 prerequisites:
-  - forms
+  - forms/form-state
 filament: CodeEditor
 ---
 
-`CodeEditor` provides a monospaced input with numbered lines for text or JSON.
+`CodeEditor` edits source text or a JSON value with line numbers and syntax highlighting.
 
 ## Usage
-
-Use it for the JSON-LD stored with a product:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."}
 # use app::*;
@@ -53,11 +51,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-CodeMirror loads in a separate renderer chunk when the form first displays a code editor.
+**Binds to:** text and `serde_json::Value` columns, including nullable variants.
 
-**Binds to:** `String`, `serde_json::Value` and nullable versions of either. Text columns retain the entered source. JSON columns appear as indented JSON and receive the parsed value on save. Clearing a nullable input writes `null`.
-
-**Compiles only on:** text or JSON columns.
+**Compiles only on:** `Code` columns. Text remains code as entered. JSON columns display indented JSON, reject malformed JSON text and save the parsed value. Clearing a nullable editor writes `null`.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -78,28 +74,28 @@ error[E0277]: a code editor can't write a column of type `i32`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`language`](#language) | `Language` | Highlights a language, and checks JSON |
-| [`default`](#default) | `impl Into<String>` | The code a create form starts with |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Syntax highlighting](#language) | `language` | `Language` | Choose a `Language` for highlighting. |
+| [Initial value](#default) | `default` | `impl Into<String>` | Use a fixed Create value, including when a writable field is omitted from the create request. |
 
-Labels, visibility and placement use the shared [field options](field-basics.md). Add [validation rules](validation.md) for other constraints.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
 ## Code
 
-### `language`
+Choose highlighting for what the user writes. A JSON column validates JSON regardless of the selected highlighting language.
 
-`CodeEditor::language` selects syntax highlighting. `Language::Json` is the supported language and also adds JSON validation to text columns. The source text stays intact after validation. Invalid input reports "The structured data field must be a valid JSON string."
+### Syntax highlighting [#language]
 
-Omitting a language leaves highlighting off. A JSON column still requires valid JSON.
+Choose a `Language` for highlighting. `Language::Json` also validates JSON text on the server; highlighting other languages does not execute or validate the code.
 
 [`language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.language)
 
-### `default`
+### Initial value [#default]
 
-`CodeEditor::default` fills the Create editor with source text and supplies that text if the create request omits the field:
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -115,7 +111,7 @@ CodeEditor::new(Product::structured_data)
 
 ## Testing
 
-Submit malformed source through [`FormData`](../testing/forms.md) to check server validation independently of the editor:
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -143,8 +139,7 @@ async fn structured_data_is_json(app: Application) -> laravel::Result<()> {
 
 ## See also
 
-- Reference: [`KeyValue`](key-value.md), for pairs of text that need no JSON
-- Reference: [`CodeEntry`](../infolists/code-entry.md), which shows code on a View page
 - How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`CodeEditor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html)

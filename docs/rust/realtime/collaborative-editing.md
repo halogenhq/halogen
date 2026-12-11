@@ -12,13 +12,11 @@ prerequisites:
 filament: RichEditor
 ---
 
-Let the shop's admins write a product description together, sharing text, carets and selections before anyone saves the record.
-
-Before you start: [Set up broadcasting](set-up.md); collaborative fields use the panel's Reverb connection.
+Let admins type a product description together while its saved value still follows the resource update path. Configure [broadcasting](set-up.md) before registering a shared draft store.
 
 ## Keep the drafts
 
-Run `laravel halogen:install --collaboration` to generate `src/models/collaboration_draft.rs`, its export from `crate::models` and the migration for `halogen_collaboration_drafts`:
+`laravel halogen:install --collaboration` generates the draft model and migration:
 
 ```rust,standalone_crate {title="src/models/collaboration_draft.rs"}
 use laravel::model::model;
@@ -43,9 +41,9 @@ pub struct CollaborationDraft {
 # fn main() {}
 ```
 
-Each row stores one field's shared document, identified by panel, resource, record key and field name. `state` holds the document bytes; `version` coordinates concurrent draft writes. `#[halogen::collaboration_draft]` implements the storage queries on your model.
+A draft belongs to one panel, resource, primary key and field. Its bytes hold the shared document; its version coordinates concurrent draft updates. The macro implements the model's draft storage queries.
 
-Register the store on the panel with `Panel::collaboration_drafts::<CollaborationDraft>()`:
+Register it on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -64,11 +62,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel fails its boot check if a collaborative field has no draft store.
+A collaborative field without a registered draft store fails the boot check.
 
 ## Make a field collaborative
 
-Use `RichEditor::collaborative()` in the product resource's form:
+Add `collaborative` to the product's rich editor:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -103,37 +101,27 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The editor binds to a shared [Yjs](https://yjs.dev) document for that record and field. Edits merge as users type, and each editor shows the others' carets and selections with their display names.
-
-Caret information contains the user's key, name and avatar URL. It travels through Reverb client events. Refusing client events removes carets while document syncing continues.
+The shared document merges typing and selections, and carets identify other participants. Client events carry caret identity; disabling those events removes carets while document synchronization continues. Editors inside repeater and builder items remain plain editors.
 
 ## Save through the normal update
 
-A draft starts from the field's saved value when no draft exists. Syncing changes the draft and the value in each open form; it doesn't update the record.
+The draft starts from the saved value when absent. Synchronizing it doesn't update the product. **Save** submits the shared field with the rest of the form through authorization, validation and version checks.
 
-**Save** submits that value with the rest of the form through the resource's policy, validation and [version check](../resources/stale-saves.md). Other forms receive the saved record through the [live record merge](presence.md#take-the-others-saves).
-
-Collaborative edits don't start [autosave](../forms/drafts-and-autosave.md). The draft already stores them, and autosaving from every participating form would race their record versions. A manual save still includes the collaborative field, as does an autosave triggered by a different field.
+Collaborative typing doesn't initiate autosave. A manual save, or an autosave initiated by another field, still includes its value. Other open forms receive the committed result through their saved-record merge.
 
 ## Decide who joins
 
-Joining requires access to update the scoped record, an unlocked form and a field the user can write on the edit page. The server evaluates the field against the record's saved values. [`visible_for`](../forms/field-authorization.md), read-only settings, disabled settings and [conditions](../forms/conditions.md) can prevent access.
+Joining requires update access to the scoped record, an unlocked form and a field writable on Edit. The server evaluates field conditions against saved values on every sync, attachment upload and subscription.
 
-The same check runs for every sync request, attachment upload and channel subscription. A refused user gets a plain editor instead of the shared draft. Their eventual save still passes the form's access and condition checks.
-
-In the example, an archived product's saved status prevents participation from the next sync. Changing the status in an unsaved form doesn't alter that server check. Shop's `ProductPolicy` also keeps staff, who can only read the catalog, out of product drafts.
+The sample excludes archived products when their saved status makes the field disabled. Changing an unsaved status doesn't change the server's participation check. A refused participant receives a plain editor and still meets ordinary access checks when saving.
 
 ## Attach images in a shared document
 
-Attachments upload for the record, so any participant's save can store an image uploaded by another participant. Before storage, the uploading browser shows its local preview.
-
-After a save stores uploads, the server replaces their tokens in the draft with stored paths and display URLs. All open editors receive the replacement, including the browser that saved. Further saves therefore send paths instead of spent upload tokens.
-
-When a document starts from the saved value, it uses image paths rather than the edit page's expiring signed URLs. Each browser resolves stored images through the URLs supplied by its own page.
+Uploads belong to the record so another participant can save them. After storage, the server replaces upload tokens in the draft with stored paths and display URLs. Subsequent saves send paths rather than consumed tokens. Each browser resolves saved attachments through its own authorized page data.
 
 ## Keep or prune old drafts
 
-Schedule `halogen:prune` to delete drafts that have been idle for 30 days. After pruning, opening the form starts a draft from the saved record again. Set a different interval with `collaboration_draft_retention` after registering the store:
+`halogen:prune` removes drafts idle for 30 days. Configure another positive retention span after the store:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -154,21 +142,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A retention span that isn't positive panics when the panel is built.
+A nonpositive span panics while building the panel. Opening after pruning starts from the saved record again.
 
 ## Know the limits
 
-Document updates use `POST {panel}/{resource}/{key}/fields/{field}/collaboration`. The server merges them into the stored draft and relays them on `halogen-collaboration.{panel}.{resource}.{key}.{field}`, a private channel. A browser fetches the draft through `GET` on the same route when joining or receiving notice of an update too large to relay.
+The field's collaboration route serves and merges its document, relaying updates over its private channel. Oversized relays prompt a document fetch. **Undo** and **Redo** affect the participant's own edits.
 
-**Undo** and **Redo** affect your own edits. Editors inside repeater or builder items remain plain editors. Without broadcasting or a configured Reverb connection, collaborative fields also act as plain editors, with concurrent saves handled by the record's version check.
-
-## Test it
-
-Use `halogen::testing` to start, sync and read drafts through the same routes as browsers. Its broadcast-fake assertions verify draft updates without a record write. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the helpers and `yrs` updates used in tests.
+Without broadcasting or a configured Reverb connection the field behaves as a plain rich editor. The resource's concurrent-save check still protects submitted records.
 
 ## See also
 
-- Reference: [`RichEditor`](../forms/rich-editor.md)
-- Guide: [Show who else is editing](presence.md)
-- Guide: [Handle concurrent edits](../resources/stale-saves.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- Reference: [Rich editor](../forms/rich-editor.md)
+- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- Explanation: [The life of a write](../concepts/writes.md)
+- Testing: [Test events and notifications](../testing/events-and-notifications.md)

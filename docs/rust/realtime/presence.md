@@ -11,13 +11,11 @@ prerequisites:
   - realtime
 ---
 
-Let the shop's team edit an order together while each person sees the other editors and keeps their own unsaved work.
-
-Before you start: [Set up broadcasting](set-up.md); edit forms subscribe automatically in a connected panel.
+Show other editors on an order and retain local input when a colleague saves. [Set up broadcasting](set-up.md) first; connected edit forms join presence automatically.
 
 ## See who has the record open
 
-Configure the panel's user display alongside broadcasting:
+Configure the panel's user display:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -36,53 +34,44 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Open edit forms show the other editors' avatars under **Also here**, with names in tooltips. Presence uses the panel's `user_name_with` and `user_avatar_with`, so the example includes each user's role in their name.
+**Also here** shows other editors' avatars and names. `user_name_with` and `user_avatar_with` supply that identity. The presence channel shares the user's key, display name and avatar URL with members allowed to open the scoped record.
 
-The form joins `presence-halogen.{panel}.{resource}.{key}`. Membership requires the same scoped View or edit access as the record's private channel. Members share their key, display name and avatar URL.
+A primary key containing a dot or unsupported channel character prevents a record channel. Resource-level list broadcasts can still work for that record.
 
 ## See which field each is in
 
-A field shows the avatars of editors focused in it, labelled with text such as **Also in Total**. The indicator clears when the editor leaves the field or page, or after 30 seconds without a focus update.
+Focused fields show other editors with text such as **Also in Total**. The indication clears when they leave or after 30 seconds without a focus update. The `client-focus` event sends a field name, never its value.
 
-Focus travels between browsers through Reverb's `client-focus` event. It contains a field name and never a value. Fields restricted by `visible_for`, or shown conditionally with `visible_when` or `hidden_when`, send no focus indicator. This applies even between two users who can both see a restricted field.
-
-If Reverb has `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, presence still shows who has the form open, but fields show no focus indicators.
+Fields with ability-based or expression-based visibility suppress focus indicators, including between users who can both see the field. When `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, record presence works but field-focus events do not.
 
 ## Take the others' saves
 
-Another browser's save reloads the record and merges its values into your form:
+A saved record reloads as the receiving user and merges field by field:
 
-- An untouched field takes the saved value.
-- An edited field keeps your input. If the saved value differs too, the field shows a conflict such as **Sam Rivera saved another value**.
-- Typing made while the reload runs stays in the form.
+1. Untouched fields adopt saved values.
+2. Locally edited fields retain their input.
+3. A field changed both locally and on the server receives a conflict.
+4. Typing during the reload is retained.
 
-A conflict adds **Sam Rivera saved this · Review changes** above the form. **Review changes** opens the [stale-save dialog](../resources/stale-saves.md), where you choose a value for each conflicting field. **Apply** updates the form without saving it.
+For example, Olivia changes shipping country while Sam edits courier notes. Sam's save can supply the notes without replacing Olivia's country input.
 
-The form adopts the record's version when there are no conflicts or after you resolve them. Saving before resolution still encounters the version check, which prevents an unseen overwrite.
-
-For example, Olivia changes an order's shipping country while Sam adds courier instructions. After Sam saves, Olivia's form takes his note and keeps her country. Her save writes both values.
+**Review changes** opens the [stale-save dialog](../resources/stale-saves.md). Applying choices updates the form without saving. The form adopts the record version when no conflicts remain. An attempted save before resolution still meets the resource's version check.
 
 ## Know who deleted a record
 
-An open form shows a deletion banner instead of trying to reload a missing record: **Olivia Martin deleted this record**. The name comes from the writer's presence membership. Without that membership, the banner reads **Someone deleted this record**. Save banners use **Someone saved this** in the same case.
+A deletion produces a banner instead of reloading missing data. It identifies the actor when their presence membership supplies the name; otherwise it says **Someone deleted this record**. Save notices use the same fallback.
 
 ## Write one field together
 
-Field merging handles separate saves. For simultaneous typing inside one rich-text field, configure a [collaborative field](collaborative-editing.md). Its shared draft merges edits as people type.
+Presence coordinates saved records and focused fields. To merge simultaneous typing within a rich-text field, add a [collaborative editor](collaborative-editing.md) and its persisted draft store.
 
 ## Troubleshooting
 
-### Avatars show at the top but never on fields
-
-Check `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM` on the Reverb server. Also check whether the fields have visibility restrictions or conditions that suppress focus events.
-
-### A record's form never shows anyone
-
-Check its primary key. A dot or an unsupported channel character, such as a space, prevents a record channel. Resource-level list broadcasts still work for that record.
+If avatars appear only at the form's top, check client-event configuration and field visibility restrictions. If nobody appears, inspect channel authorization and the record's primary key rather than its route key.
 
 ## See also
 
-- Concept: [Realtime and collaboration](index.md)
-- Guide: [Write rich text together](collaborative-editing.md)
-- Guide: [Handle concurrent edits](../resources/stale-saves.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- Reference: [Broadcast wire data](../../shared/broadcasts.md)
+- How-to: [Authorize fields](../forms/field-authorization.md)
+- Explanation: [The life of a write](../concepts/writes.md)
+- Testing: [Test events and notifications](../testing/events-and-notifications.md)
