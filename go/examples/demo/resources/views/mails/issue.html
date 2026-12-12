@@ -1,0 +1,17 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+{{.Intro}}
+{{range .Issue.Sections.V}}
+{{if eq .Type "heading"}}
+<h2>{{index .Data "content"}}</h2>
+{{else if eq .Type "story"}}
+<h3><a href="{{index .Data "url"}}">{{index .Data "title"}}</a></h3>
+<p>{{index .Data "summary"}}</p>
+{{else}}
+{{template "mail::panel" (render "sponsor" .)}}
+{{end}}
+{{end}}
+{{end}}
+
+{{define "sponsor"}}<strong>Sponsored by {{index .Data "name"}}</strong><br>{{index .Data "blurb"}} <a href="{{index .Data "url"}}">{{index .Data "url"}}</a>{{end}}

@@ -331,7 +331,8 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 // action that the record doesn't offer the user is a 403, an unknown action
 // or record a 404, invalid input a 422 and a run over the action's rate
 // limit a 429 with a toast that tells when to try again. Any other error of
-// the action's own that the user caused shows as a danger toast.
+// the action's own that the user caused shows as a danger toast. A queued
+// action runs on the queue, as queue says.
 func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	action, ok := pg.recordAction(r.PathValue("action"))
 	if !ok || action.Kind == bind.ActionURL {
@@ -363,6 +364,12 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	input, err := pg.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if isQueued(action) {
+		if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name+"|"+key); err != nil {
+			return web.Fail(err)
+		}
+		return pg.queue(r, action, queuedRecord, []string{key}, nil)
 	}
 	if action.Downloads {
 		return pg.pendDownload(r, action, key)
@@ -469,7 +476,7 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 // a full page load of a one-time link for the user, where the action runs
 // and streams its file while the page stays.
 func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
-	body, err := r.Bind[map[string]jsontext.Value]()
+	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -799,7 +806,9 @@ type bulkRun struct {
 // precognitive run validates the modal's input alone. A selection of more
 // records than the table's MaxSelectableRecords runs on none, and goes back
 // with a danger toast, as does all for an action that requires the rows'
-// versions, which only the rows on the page carry.
+// versions, which only the rows on the page carry. A run stops between two
+// records once inRequestBudget is spent. A queued action takes up to
+// maxQueuedRecords, and runs them on the queue, as queue says.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
@@ -821,7 +830,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
 		return web.Back()
 	}
-	keys, err := pg.selected(r, run)
+	keys, err := pg.selected(r, run, isQueued(action))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -832,26 +841,45 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
 	}
+	if isQueued(action) {
+		return pg.queue(r, action, queuedBulk, keys, run.Versions)
+	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.Atomic {
 		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
+	} else {
+		outcome.Records = pg.runEach(r, trace, action, keys, run.Versions, input)
 	}
-	for _, key := range keys {
-		if action.Atomic {
+	inertia.Flash(r, "bulkOutcome", outcome)
+	pg.panel.bulkSummary(r, pg.panel.actionLabel(r, action), action.Builtin == bind.BuiltinDelete, outcome).send(r)
+
+	return web.Back()
+}
+
+// runEach runs a bulk action on the records of keys, each in a transaction
+// of its own, until inRequestBudget is spent: it stops between two records,
+// and those it didn't get to weren't attempted.
+func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+	outcomes := make([]schema.RecordOutcome, 0, len(keys))
+	deadline := time.Now().Add(inRequestBudget)
+	for at, key := range keys {
+		if time.Now().After(deadline) {
+			reason := pg.panel.trans(r, "actions.queued.out_of_time", nil)
+			for _, key := range keys[at:] {
+				outcomes = append(outcomes, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &reason})
+			}
 			break
 		}
 		err := trace.write(r, func(r *web.Request) error {
 			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-				return pg.runOn(r, action, key, run.Versions, input)
+				return pg.runOn(r, action, key, versions, input)
 			})
 		})
-		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
+		outcomes = append(outcomes, pg.outcomeOf(r, key, err))
 	}
-	inertia.Flash(r, "bulkOutcome", outcome)
-	pg.bulkSummary(r, action, outcome).send(r)
 
-	return web.Back()
+	return outcomes
 }
 
 // runAtomic runs an atomic bulk action on the records of keys in one
@@ -909,14 +937,17 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 }
 
 // selected returns the route keys that run selects, in its order, each
-// once, or nil when they are more than the table's MaxSelectableRecords,
-// which a danger toast then tells.
-func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, error) {
+// once, or nil when they are more than the table's MaxSelectableRecords, or
+// for a queued run maxQueuedRecords, which a danger toast then tells.
+func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
 	declared, err := pg.resource.Declared(r)
 	if err != nil {
 		return nil, err
 	}
 	most := int(declared.Table.MaxSelectableRecords)
+	if queued {
+		most = maxQueuedRecords
+	}
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, key := range run.Keys {
@@ -1041,12 +1072,13 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) sch
 	return outcome
 }
 
-// bulkSummary returns the toast of a bulk run: how many records it ran on,
-// and how many it didn't, with the records that it rejected, failed on or
-// didn't attempt in its body, grouped by reason. It is a success when it ran
-// on every record, a warning when it ran on some, and a danger when it ran
-// on none.
-func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, outcome schema.BulkOutcome) *Notification {
+// bulkSummary returns the toast of a run of the action labelled label, a
+// delete's when deletes, on the records of outcome: how many records it
+// ran on, and how many it didn't, with the records that it rejected, failed
+// on or didn't attempt in its body, grouped by reason. It is a success when
+// it ran on every record, a warning when it ran on some, and a danger when
+// it ran on none.
+func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome) *Notification {
 	type group struct {
 		outcome schema.Outcome
 		reason  string
@@ -1071,13 +1103,9 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 		groups[at].count++
 	}
 	skipped := len(outcome.Records) - succeeded
-	label := action.Schema.Label
-	if action.LabelKey != "" {
-		label = pg.panel.trans(r, action.LabelKey, action.LabelReplace)
-	}
 	replace := map[string]string{"label": label, "count": strconv.Itoa(succeeded), "deleted": strconv.Itoa(succeeded), "skipped": strconv.Itoa(skipped)}
 	key := "bulk_actions.ran"
-	if action.Builtin == bind.BuiltinDelete {
+	if deletes {
 		key = "bulk_actions.deleted"
 	}
 	if skipped > 0 {
@@ -1090,7 +1118,7 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 	case skipped > 0:
 		status = StatusWarning
 	}
-	notification := NewNotification(pg.panel.trans(r, key, replace)).Status(status)
+	notification := NewNotification(p.trans(ctx, key, replace)).Status(status)
 	var reasons []string
 	for _, g := range groups {
 		key := map[schema.Outcome]string{schema.OutcomeFailed: "bulk_actions.failed", schema.OutcomeNotAttempted: "bulk_actions.not_attempted"}[g.outcome]
@@ -1100,7 +1128,7 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 		if g.reason != "" {
 			key += "_because"
 		}
-		reasons = append(reasons, pg.panel.trans(r, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
+		reasons = append(reasons, p.trans(ctx, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
 	}
 	if len(reasons) > 0 {
 		notification.Body(strings.Join(reasons, " "))

@@ -2,11 +2,20 @@ package admin
 
 import (
 	"context"
+	"fmt"
+	"html/template"
 	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/mail"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -112,7 +121,111 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 				table.NewTextColumn(&i.SentAt).Label("Sent").DateTime().Sortable(),
 			)
 		}).
-		RecordActions(action.NewEditAction(), action.NewDeleteAction())
+		RecordActions(action.NewEditAction(), action.NewDeleteAction()).
+		// The editor reads the issue through on its View page, and sends it
+		// from there.
+		ViewHeaderActions(action.NewRecordAction(SendIssue{}), action.NewEditAction())
+}
+
+// SendIssue sends an issue to every subscribed reader of its title, from
+// its View page. Its note greets each reader by their own name. The send
+// runs on the queue, since the list runs to thousands of readers: the page
+// answers at once, and a notification tells the editor how many readers it
+// reached. A sent issue no longer changes.
+type SendIssue struct{}
+
+// Definition asks the editor to confirm, and keeps an issue without a
+// section, which has nothing to read yet, from going out.
+func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
+	return d.Label("Send").
+		Icon("send").
+		RequiresConfirmation().
+		ModalDescriptionFunc(func(issue *models.Issue) string {
+			return fmt.Sprintf("Every subscribed reader receives #%d now.", issue.Number)
+		}).
+		VisibleFunc(func(issue *models.Issue) bool { return issue.Status != models.IssueStatusSent }).
+		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 }).
+		Queued()
+}
+
+// Authorize lets the editors send an issue that hasn't gone out.
+func (SendIssue) Authorize(ctx context.Context, user *models.User, issue *models.Issue) error {
+	return policies.SendIssue(issue)(ctx, user)
+}
+
+// Handle claims the issue by marking it sent, then queues its email to each
+// subscribed reader. Of two sends that run at once, both of which read the
+// issue unsent, only the one whose update finds it unsent mails anyone. The
+// panel runs the send in a transaction, whose commit the emails wait for,
+// and which a failure rolls back with the claim.
+func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User, _ struct{}) (*action.Result, error) {
+	claimed, err := model.Query[models.Issue]().
+		WhereEq("id", issue.ID).
+		Where("status", "!=", models.IssueStatusSent).
+		Update(ctx, db.Values{"status": models.IssueStatusSent, "sent_at": date.Now(ctx).UTC()})
+	if err != nil {
+		return nil, err
+	}
+	if claimed == 0 {
+		return nil, auth.Deny("The issue is already sent.")
+	}
+	if err := model.Refresh(ctx, issue); err != nil {
+		return nil, err
+	}
+	readers, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", issue.PublicationID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, reader := range readers {
+		email, err := issueEmail(ctx, issue, &reader)
+		if err != nil {
+			return nil, err
+		}
+		if err := mail.To(mail.Addr(reader.Email)).Queue(ctx, email); err != nil {
+			return nil, err
+		}
+	}
+	if len(readers) == 1 {
+		return action.Success("Sent to 1 reader."), nil
+	}
+
+	return action.Success(fmt.Sprintf("Sent to %d readers.", len(readers))), nil
+}
+
+// IssueEmail is an issue as a reader receives it: the editor's note, its
+// merge tags filled in for the reader, then each section.
+type IssueEmail struct {
+	Issue *models.Issue
+	Intro template.HTML
+}
+
+// Build returns the issue's message.
+func (m IssueEmail) Build() mail.Message {
+	return mail.Message{Subject: m.Issue.Subject, View: "mails.issue", Data: m}
+}
+
+// issueEmail returns issue's email for reader.
+func issueEmail(ctx context.Context, issue *models.Issue, reader *models.Subscriber) (IssueEmail, error) {
+	email := IssueEmail{Issue: issue}
+	if issue.Intro == nil {
+		return email, nil
+	}
+	intro, err := richcontent.NewRenderer().
+		MergeTagsFunc(func(name string) (string, bool) {
+			switch tag := models.SubscriberTag(name); tag {
+			case models.SubscriberTagFirstName, models.SubscriberTagEmail:
+				return reader.MergeTag(tag), true
+			}
+			return "", false
+		}).
+		HTML(ctx, *issue.Intro)
+	// The renderer sanitized the note and escaped the reader's values.
+	email.Intro = template.HTML(intro)
+
+	return email, err
 }
 
 // sections is an issue's blocks, in order. An issue pays for itself with one
