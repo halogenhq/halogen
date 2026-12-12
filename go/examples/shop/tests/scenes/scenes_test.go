@@ -25,6 +25,7 @@ import (
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
 	daterangepicker "shop/docs/forms/date-range-picker/admin"
+	formactions "shop/docs/forms/form-actions/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	slider "shop/docs/forms/slider/admin"
@@ -63,6 +64,8 @@ var scenes = map[string]func() resource{
 	"forms/date-range-picker/7":  product(daterangepicker.SaleMinutesForm),
 	"forms/date-range-picker/9":  product(daterangepicker.NewYorkSaleForm),
 	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
+	"forms/form-actions/4":       product(formactions.SlugForm),
+	"forms/form-actions/5":       product(formactions.SKUForm),
 	"forms/key-value/1":          func() resource { return keyvalue.Products() },
 	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
 	"forms/markdown-editor/1":    func() resource { return markdowneditor.Orders() },

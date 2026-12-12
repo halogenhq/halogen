@@ -38,10 +38,12 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 						Searchable().
 						Required(),
 					form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
+					//#region forms/form-actions/2
 					form.NewTextInput(&o.ShippingCountry).
 						Required().
 						MaxLength(100).
 						SuffixAction(action.NewFormAction(UseCustomerCountry{})),
+					//#endregion forms/form-actions/2
 					form.NewDateTimePicker(&o.PlacedAt).Required(),
 					form.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),
 				),

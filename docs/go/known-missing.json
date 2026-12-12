@@ -213,11 +213,6 @@
       "phase": "P70"
     },
     {
-      "page": "forms/form-actions",
-      "phase": "P70",
-      "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
-    },
-    {
       "page": "forms/hidden",
       "phase": "P70"
     },
