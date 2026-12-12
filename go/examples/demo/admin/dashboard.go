@@ -35,7 +35,7 @@ var (
 
 // newsroomCatalog is the newsroom's messages, in English and Vietnamese, the
 // keys of the Rust edition's that the Go edition's pages show.
-var newsroomCatalog = i18n.NewCatalog("newsroom", newsroomDays).Messages("en", newsroomEn).Messages("vi", newsroomVi)
+var newsroomCatalog = i18n.NewCatalog("newsroom", newsroomDays, "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup").Messages("en", newsroomEn).Messages("vi", newsroomVi)
 
 // days is the dashboards' range of days, which their widgets read.
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {

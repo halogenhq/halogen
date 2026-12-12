@@ -29,6 +29,8 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
+	activity              panelActivity[U]
+	palette               searchPalette
 	id                    string
 	path                  string
 	brandName             string
@@ -274,6 +276,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
+	p.listenForActivity(app)
 	p.schedulePrune(app)
 	p.registerTransfers(app)
 

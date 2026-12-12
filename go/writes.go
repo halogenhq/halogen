@@ -355,7 +355,7 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
-	if err := event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)}); err != nil {
+	if err := r.dispatchDeleted(ctx, deleted, key); err != nil {
 		return err
 	}
 	if r.afterDelete != nil {
