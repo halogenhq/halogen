@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 69 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 73 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.

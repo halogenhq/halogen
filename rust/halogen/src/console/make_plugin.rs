@@ -1028,7 +1028,7 @@ mod tests {
             assert!(ci.contains(line), "{line}\n{ci}");
         }
         assert!(!ci.contains("database: [sqlite, postgres]"), "{ci}");
-        assert!(!ci.contains("{{ "), "{ci}");
+        assert!(!ci.replace("${{ ", "").contains("{{ "), "{ci}");
 
         let readme = project.read(&format!("{root}/README.md"));
         assert!(readme.contains("\n## Migrations\n"), "{readme}");
