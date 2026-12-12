@@ -250,3 +250,13 @@ func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
+
+func TestAPanelRefusesAManagerThatLoadsItsTableAfterItsTab(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)).LazyLoaded() })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}

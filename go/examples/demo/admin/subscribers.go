@@ -67,7 +67,11 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 			).
 				// A reader is looked up by their last name too, which the
 				// Name column leaves out.
-				Searchable(&s.LastName)
+				Searchable(&s.LastName).
+				// Counting and filtering a million readers takes a moment, so
+				// the list paints its frame first and its readers arrive
+				// right after.
+				LazyLoaded()
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook

@@ -58,6 +58,11 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	query := resource.Query(r)
+	declared, err := resource.Declared(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lazyLoaded := deref(declared.Table.IsLazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
@@ -73,7 +78,6 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.ResourcesIndexProps{
-		Query:         &query,
 		ActionStates:  headerStates,
 		HeaderActions: headerActions,
 		HeaderWidgets: headerWidgets,
@@ -83,42 +87,53 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	lazyStates, err := pg.lazyStatesProp(r, query, declared.Table.MaxSelectableRecords)
+	if err != nil {
+		return web.Fail(err)
+	}
 	lazy := inertia.Props{
 		"resource":  resourceProp,
 		"tabCounts": nil,
 		"filters":   nil,
-		"records": inertia.Lazy(func(context.Context) (schema.Records, error) {
+		"records": loadedAfterPage(lazyLoaded, func(context.Context) (schema.Records, error) {
 			read, err := rows()
 			return read.listing.Records, err
 		}),
-		"can": inertia.Lazy(func(context.Context) (schema.RecordAbilities, error) {
+		"can": loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordAbilities, error) {
 			read, err := rows()
 			return read.can, err
 		}),
-		"recordActions": inertia.Lazy(func(context.Context) (schema.RecordActionStates, error) {
+		"recordActions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordActionStates, error) {
 			read, err := rows()
 			return read.recordActions, err
 		}),
-		"bulkActions": inertia.Lazy(func(context.Context) (schema.BulkActionNames, error) {
+		"bulkActions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.BulkActionNames, error) {
 			read, err := rows()
 			return read.bulkActions, err
 		}),
-		"recordVersions": inertia.Lazy(func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
+		"recordVersions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
 			read, err := rows()
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
 			return pg.recordVersions(r, read.listing.Rows)
 		}),
-		"filterIndicators": inertia.Lazy(func(context.Context) (map[string][]schema.FilterIndicator, error) {
+		"filterIndicators": loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
 			read, err := rows()
 			return read.listing.FilterIndicators, err
 		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
-	declared, err := resource.Declared(r)
-	if err != nil {
-		return web.Fail(err)
+	if lazyLoaded {
+		lazy["query"] = inertia.Defer(func(context.Context) (*schema.TableQuery, error) {
+			_, err := rows()
+			return &query, err
+		})
+	} else {
+		page.Query = &query
+	}
+	if lazyStates != nil {
+		lazy["lazyStates"] = lazyStates
 	}
 	if slices.ContainsFunc(declared.Table.Tabs, func(tab schema.TableTab) bool { return tab.BadgeCount != nil && *tab.BadgeCount }) {
 		lazy["tabCounts"] = inertia.Defer(resource.TabCounts)
@@ -172,6 +187,13 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 	}
 	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
 		return indexRows{}, err
+	}
+	if lazy, ok := pg.resource.(lazyColumns); ok {
+		names, err := lazy.lazyColumns(r)
+		if err != nil {
+			return indexRows{}, err
+		}
+		withoutLazy(read.listing.Records, names)
 	}
 
 	return read, nil

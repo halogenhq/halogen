@@ -398,6 +398,9 @@ func (a Aggregate) Name() string {
 type Computed struct {
 	Name  string
 	State func(record any) any
+	// Lazy is whether the list's page holds the column's values apart from
+	// its rows, which it asks for as they show.
+	Lazy bool
 }
 
 // Relations returns the relationships whose related records the list loads

@@ -57,6 +57,7 @@ type TextColumn struct {
 	bulleted              bool
 	expandableLimitedList bool
 	separator             string
+	lazy                  bool
 }
 
 // rendering is what a text column makes of its text before the page
@@ -704,7 +705,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		text.Action = new(c.action)
 	}
 	cell, err := c.cells.state(probe, field.Column)
-	problems = append(problems, err)
+	problems = append(problems, err, c.lazyColumn(text, shown))
 	column := bound{base: &text.ColumnBase, text: true, badge: c.badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, action: c.action}
 	switch c.rendering {
 	case renderMarkdown:

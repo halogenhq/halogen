@@ -81,6 +81,7 @@ type Table struct {
 	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
+	lazyLoaded            bool
 	problems              []error
 }
 
@@ -389,6 +390,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
+		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
 			*flag = new(true)
