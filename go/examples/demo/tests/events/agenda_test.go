@@ -1,0 +1,101 @@
+package events
+
+import (
+	"net/url"
+	"slices"
+	"testing"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/models"
+	"demo/tests"
+)
+
+func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/admin/forge/meetups/" + itoa(meetup.ID)
+
+	// The meetup's pages lead to its Agenda, whose list keeps to its slots
+	// under the meetup's breadcrumbs.
+	view := editor.Get(base).AssertOK()
+	items := view.Prop[[]schema.SubNavigationItem]("subNavigation")
+	if got := subURLs(items); !slices.Equal(got, []string{base, base + "/edit", base + "/agenda-items"}) {
+		t.Errorf("the meetup's sub-navigation is %v", got)
+	}
+	list := editor.Get(base + "/agenda-items").AssertOK()
+	resource := list.Prop[schema.Resource]("resource")
+	if resource.Slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" || len(resource.Breadcrumbs) != 2 || resource.Breadcrumbs[0].Title != "Meetups" || resource.Breadcrumbs[1].Title != meetup.Title {
+		t.Errorf("the Agenda is %q under %+v", resource.Slug, resource.Breadcrumbs)
+	}
+	active := list.Prop[[]schema.SubNavigationItem]("subNavigation")
+	if len(active) != 3 || active[2].IsActive == nil || !*active[2].IsActive {
+		t.Errorf("the Agenda's sub-navigation is %+v", active)
+	}
+	slots, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if records := list.Prop[[]map[string]any]("records.data"); len(records) != slots {
+		t.Errorf("the Agenda lists %d slots of the meetup's %d", len(records), slots)
+	}
+
+	// A slot that the editor adds belongs to the meetup, and the save
+	// leads to its page under the meetup.
+	editor.From(base+"/agenda-items/create").
+		PostJSON(base+"/agenda-items", map[string]any{"title": "Raffle for a conference ticket", "starts_at": "20:30:00", "minutes": 20}).
+		AssertRedirectContains(base + "/agenda-items/")
+	added, err := model.Query[models.AgendaItem]().WhereEq("title", "Raffle for a conference ticket").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added.MeetupID != meetup.ID {
+		t.Errorf("the slot belongs to meetup %d", added.MeetupID)
+	}
+	editor.Get(base + "/agenda-items/" + itoa(added.ID) + "/edit").AssertOK()
+
+	// Another meetup's slot isn't reached under this one.
+	other, err := model.Query[models.AgendaItem]().Where("meetup_id", "<>", meetup.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor.Get(base + "/agenda-items/" + itoa(other.ID)).AssertNotFound()
+	editor.Get("/admin/forge/agenda-items").AssertNotFound()
+}
+
+func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
+	client := tests.New(t)
+	organiser := moderator(t, client)
+	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/admin/forge/meetups/" + itoa(meetup.ID) + "/agenda-items"
+	organiser.Get(base).AssertOK()
+	organiser.Get(base + "/create").AssertForbidden()
+	slot, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	organiser.From(base+"/"+itoa(slot.ID)+"/edit").
+		PatchJSON(base+"/"+itoa(slot.ID), map[string]any{"title": "Renamed"}).
+		AssertForbidden()
+}
+
+// subURLs returns the URLs of a sub-navigation's items, in order.
+func subURLs(items []schema.SubNavigationItem) []string {
+	found := make([]string, len(items))
+	for i, item := range items {
+		found[i], _ = url.PathUnescape(item.URL)
+	}
+
+	return found
+}

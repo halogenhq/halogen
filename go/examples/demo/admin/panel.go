@@ -48,6 +48,10 @@ func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
 	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+	agenda := AgendaItems(meetups)
+	// A meetup's pages: its details, its logistics, and its programme, whose
+	// slots are records of their own under the meetup.
+	meetups.RecordSubNavigation(halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agenda))
 
 	renderer := react.New()
 
@@ -117,7 +121,7 @@ func Panel() *halogen.Panel[models.User] {
 		}).
 		DatabaseNotifications(Notifications).
 		Broadcasting().
-		Resources(newsroom(posts, meetups)...).
+		Resources(newsroom(posts, meetups, agenda)...).
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -146,15 +150,16 @@ func avatar(u *models.User) *string {
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
 // desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which lead the sidebar, the meetups and their
-// venues at Events, the subscribers and the newsletter's issues at Audience,
+// under their item, the tags, which lead the sidebar, the meetups, with
+// their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
 		meetups,
+		agenda,
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogen.WidgetPageView)),
 		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).

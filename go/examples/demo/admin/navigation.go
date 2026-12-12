@@ -18,6 +18,11 @@ const (
 	deskAdministration = "Administration"
 )
 
+// Website is what keeps the magazine's website working, under one item of
+// the Administration desk and a sub-navigation, at /admin/{title}/website:
+// the publication's settings.
+var Website = halogen.NewCluster("Website").NavigationIcon("globe").NavigationGroup(deskAdministration)
+
 // desks returns the magazine's four desks. Every desk folds away: each role
 // works at one or two of them. Most staff work at the first desks, so
 // Administration starts collapsed.
