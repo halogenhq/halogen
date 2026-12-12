@@ -28,11 +28,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/select-column-relationship",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/cell-links",
             "phase": "P70"
         }

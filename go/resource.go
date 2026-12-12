@@ -1243,7 +1243,7 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 // page or cursor, and per_page, with the table's defaults where it asks for
 // none, and without what the table doesn't allow.
 func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
-	return bind.ParseQuery(req.URL.RawQuery, &r.list)
+	return listQuery(req, &r.list)
 }
 
 // Index returns the page of records that query asks for, within the
@@ -1264,7 +1264,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, capped, err := bind.List(req, scoped, list, query, r.keyColumn, r.withCount)
+	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, r.withCount)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1286,14 +1286,14 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
-		paginator, err := builder.CursorPaginate(req, page)
+		paginator, err := r.cursorPage(req, builder, page, query)
 		if err != nil {
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		return Listing{Records: schema.Records{Cursor: records}, scroll: paginator.ScrollMetadata(), Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
 		paginator, err := builder.SimplePaginate(req, page)
 		if err != nil {

@@ -174,8 +174,10 @@ type Action struct {
 	Optimistic func(ctx context.Context, record any) (map[string]jsontext.Value, error)
 	// Atomic is whether a bulk run runs on every selected record or on
 	// none, in one transaction.
-	Atomic   bool
-	Undoable bool
+	Atomic           bool
+	Undoable         bool
+	Selection        *Field
+	HandleCollection func(context.Context, []any, any) (*Result, error)
 	// Authorize says whether the user on ctx may run the action on record,
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.

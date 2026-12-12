@@ -311,6 +311,9 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	if err := mp.labelCells(r, listing.Records); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	table := schema.RelationManagerTable{
 		Resource:      declared,
 		OptionLabels:  schema.OptionLabels{},
@@ -362,7 +365,7 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		table.Resource.Table.ToolbarActions = []schema.ActionItem{}
 		return table, nil
 	}
-	versions, err := mp.recordVersions(r, listing.Rows)
+	versions, err := mp.recordVersions(r, listing.Rows, hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}

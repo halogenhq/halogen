@@ -148,6 +148,7 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	blocks.Where("preview", routing.In("preview")).
 		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages[U]).storedBlockPreview)).Name("fields.blocks.stored-preview")
 	route.Get("/fields/{field}/mentions", handle((*resourcePages[U]).editorMentions)).Name("fields.mentions")
+	route.Get("/columns/{column}/options", handle((*resourcePages[U]).columnOptions)).Name("columns.options")
 	route.Get("/filters/{filter}/options", handle((*resourcePages[U]).filterOptions)).Name("filters.options")
 	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
 	route.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update").Middleware(precognitive)

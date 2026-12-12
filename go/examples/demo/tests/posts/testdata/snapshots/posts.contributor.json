@@ -818,15 +818,6 @@
         "toggleable": false
       },
       {
-        "component": "TextColumn",
-        "label": "Category",
-        "name": "category__name",
-        "placeholder": "Uncategorized",
-        "searchable": false,
-        "sortable": false,
-        "toggleable": false
-      },
-      {
         "alignment": "center",
         "boolean": true,
         "component": "IconColumn",
@@ -947,11 +938,6 @@
           "isSelected": true,
           "label": "Author",
           "name": "user__name"
-        },
-        {
-          "isSelected": true,
-          "label": "Category",
-          "name": "category__name"
         },
         {
           "isSelected": true,
@@ -1141,11 +1127,6 @@
         "collapsible": true,
         "label": "Stage",
         "name": "stage"
-      },
-      {
-        "collapsible": true,
-        "label": "Section",
-        "name": "category__name"
       }
     ],
     "headerActions": [],
@@ -1263,6 +1244,16 @@
                     "required": true
                   }
                 ]
+              },
+              {
+                "icon": "folder-input",
+                "label": "Copy category to selected",
+                "modalDescription": "The selected posts take this post's category and subcategory.",
+                "modalSubmitActionLabel": "Copy category",
+                "modalWidth": "md",
+                "name": "copy-category-to-selected",
+                "requiresConfirmation": true,
+                "selectedRecordsField": "posts"
               }
             ],
             "label": "Editorial"

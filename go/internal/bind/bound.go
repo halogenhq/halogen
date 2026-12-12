@@ -198,7 +198,8 @@ func (i Input) RulesOn(operation schema.Operation, required bool) []validation.R
 // Table is a resource's table once its columns are resolved: the schema it
 // sends and what its query string may ask of the list.
 type Table struct {
-	Schema schema.Table
+	WholeSearch bool
+	Schema      schema.Table
 	// Model is the model whose records the table lists.
 	Model reflect.Type
 	// Sortable are the columns that ?sort= may name.
@@ -317,7 +318,7 @@ type LiveEvent struct {
 // index only over all the columns that it covers, and a match in the
 // withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	searched := Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
 	searched.Key, _ = KeyColumn(t.Model)
 	if t.SearchMode == schema.SearchModeFullText {
 		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {
@@ -471,10 +472,12 @@ type Cell struct {
 // Options, or null when Clears; Disabled, when set, reports the records
 // whose cell is read-only.
 type Editable struct {
-	Choice   bool
-	Options  []string
-	Clears   bool
-	Disabled func(record any) bool
+	Relationship   *CellRelationship
+	InfiniteScroll bool
+	Choice         bool
+	Options        []string
+	Clears         bool
+	Disabled       func(record any) bool
 	// Label is the column's header, or Message its catalog's label in a
 	// request's locale.
 	Label   string

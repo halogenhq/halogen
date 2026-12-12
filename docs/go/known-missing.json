@@ -9,7 +9,7 @@
     {
       "page": "actions/bulk-actions",
       "phase": "P70",
-      "reason": "a bulk handler over the whole selection and access to that selection from a record action remain open (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "actions/confirmation",
@@ -19,7 +19,7 @@
     {
       "page": "actions/index",
       "phase": "P70",
-      "reason": "the handler that receives the entire selection in one call is missing (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "actions/modals",
@@ -528,7 +528,7 @@
     {
       "page": "tables/editable-cells",
       "phase": "P70",
-      "reason": "the write on a scrolling list needs infinite scrolling and a single-row reload (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "tables/empty-state",
@@ -558,7 +558,7 @@
     {
       "page": "tables/pagination",
       "phase": "P70",
-      "reason": "reverse keyset reads and infinite scrolling remain open (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "tables/relationship-columns",
@@ -578,7 +578,7 @@
     {
       "page": "tables/select-column",
       "phase": "P70",
-      "reason": "the editable select has no relationship choices or options endpoint (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "tables/select-filter",
@@ -598,7 +598,7 @@
     {
       "page": "tables/text-input-column",
       "phase": "P70",
-      "reason": "the price preview needs a numeric.Decimal input column, which the table rejects at boot (T70.28)"
+      "reason": "unblocked by T70.28"
     },
     {
       "page": "tenancy/billing",

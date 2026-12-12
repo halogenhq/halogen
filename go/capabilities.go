@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 
+	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
@@ -92,6 +93,7 @@ type ResourceReads interface {
 // resource reads them, with the chips that say what its filters keep and
 // whether a search engine found more records than the list reads.
 type Listing struct {
+	scroll           pagination.ScrollMetadata
 	Records          schema.Records
 	Rows             []any
 	FilterIndicators map[string][]schema.FilterIndicator

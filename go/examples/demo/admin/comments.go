@@ -49,10 +49,10 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail),
-				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }),
-				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
+				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail).CardTitle(),
+				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
+				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().CardMeta(),
 			).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
@@ -61,7 +61,9 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				table.NewTab("pending").Icon("clock").Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
 				table.NewTab("approved").Icon("check").Filter(&c.Status, models.CommentStatusApproved),
 				table.NewTab("spam").Icon("shield-x").Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
-			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).CursorPaginate().MaxSelectableRecords(500)
+			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
+				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon("message-square").
+				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).Density(schema.TableDensityComfortable)
 		}).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).

@@ -52,6 +52,7 @@ type Definition[M, I any] struct {
 	optimistic           func(p *M) *RowPatch
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
+	selected             func(*I) any
 	undoable             bool
 	queued               bool
 }
@@ -352,6 +353,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	problems = append(problems, d.bindSelection(action))
 	if err := d.bindOptimistic(action); err != nil {
 		problems = append(problems, err)
 	}
