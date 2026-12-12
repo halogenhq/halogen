@@ -223,9 +223,17 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
 				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
+				// Editors pin a post to the home page from the list as they
+				// plan the front page.
+				table.NewToggleColumn(&p.Featured).OnIcon("pin").OffIcon("pin-off").VisibleFor(policies.FeaturePosts),
+				// A writer corrects the counted reading time in the row, under
+				// the form's rules.
+				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
 				// Staff writers' posts carry no fee, and show 0 ₫.
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
+				// A post that draws abuse closes its comments from the list.
+				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
 				// Covers are landscape, as the website crops them.
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),

@@ -266,6 +266,8 @@ type Table struct {
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []string
+	// Editable are the columns whose cells write their column, by name.
+	Editable map[string]Editable
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
@@ -337,6 +339,10 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
+	narrowed.Editable = maps.Clone(t.Editable)
+	for _, name := range withheld {
+		delete(narrowed.Editable, name)
+	}
 
 	return &narrowed, withheld, nil
 }
@@ -368,6 +374,30 @@ type OptionForms struct {
 type Cell struct {
 	Name  string
 	State func(record any) *schema.CellState
+}
+
+// Editable is a column whose cells write its column through the resource's
+// form field of the same name. A select column's write takes one of
+// Options, or null when Clears; Disabled, when set, reports the records
+// whose cell is read-only.
+type Editable struct {
+	Choice   bool
+	Options  []string
+	Clears   bool
+	Disabled func(record any) bool
+	// Label is the column's header, or Message its catalog's label in a
+	// request's locale.
+	Label   string
+	Message func(ctx context.Context) string
+}
+
+// LabelIn returns the column's header in the locale of the request on ctx.
+func (e Editable) LabelIn(ctx context.Context) string {
+	if e.Message != nil {
+		return e.Message(ctx)
+	}
+
+	return e.Label
 }
 
 // ImageColumn is an image column whose values are paths on Storage.

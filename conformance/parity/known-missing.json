@@ -88,11 +88,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/editable-columns",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/one-time-code-input",
             "phase": "P70"
         },

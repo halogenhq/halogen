@@ -347,6 +347,14 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.action != "" {
 			table.ClickActions = append(table.ClickActions, column.action)
 		}
+		if column.editable != nil {
+			if table.Editable == nil {
+				table.Editable = map[string]bind.Editable{}
+			}
+			editable := *column.editable
+			editable.Label, editable.Message = column.base.Label, messageOf(column.label)
+			table.Editable[column.base.Name] = editable
+		}
 		columns = append(columns, column)
 	}
 	for _, ptr := range t.searchable {

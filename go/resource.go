@@ -847,6 +847,7 @@ func (r *Resource[M, U]) boot() []error {
 
 	problems = append(problems, checkCallbacks[M, U](table)...)
 	r.inputs, r.list = form.Inputs, table
+	problems = append(problems, r.editableProblems()...)
 	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.

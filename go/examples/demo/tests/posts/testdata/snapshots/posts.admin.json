@@ -845,6 +845,29 @@
         "toggleable": false
       },
       {
+        "component": "ToggleColumn",
+        "label": "Featured",
+        "name": "featured",
+        "offIcon": "pin-off",
+        "onIcon": "pin",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
+      },
+      {
+        "component": "TextInputColumn",
+        "label": "Reading time",
+        "name": "reading_time",
+        "nullable": true,
+        "searchable": false,
+        "sortable": false,
+        "suffix": "min",
+        "toggleable": true,
+        "toggledHiddenByDefault": true,
+        "type": "number",
+        "visibleFrom": "3xl"
+      },
+      {
         "alignment": "end",
         "component": "TextColumn",
         "default": 0,
@@ -865,6 +888,14 @@
         "numeric": {
           "decimalPlaces": 0
         },
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
+      },
+      {
+        "component": "CheckboxColumn",
+        "label": "Comments open",
+        "name": "comments_enabled",
         "searchable": false,
         "sortable": false,
         "toggleable": false
@@ -940,6 +971,16 @@
         },
         {
           "isSelected": true,
+          "label": "Featured",
+          "name": "featured"
+        },
+        {
+          "isSelected": false,
+          "label": "Reading time",
+          "name": "reading_time"
+        },
+        {
+          "isSelected": true,
           "label": "Fee (VND)",
           "name": "fee"
         },
@@ -947,6 +988,11 @@
           "isSelected": true,
           "label": "Comments",
           "name": "comments_count"
+        },
+        {
+          "isSelected": true,
+          "label": "Comments open",
+          "name": "comments_enabled"
         },
         {
           "isSelected": true,
