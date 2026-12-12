@@ -32,6 +32,13 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 		t.Errorf("the meetup's sub-navigation is %v", got)
 	}
 	list := editor.Get(base + "/agenda-items").AssertOK()
+	for _, path := range []string{base, base + "/edit", base + "/agenda-items"} {
+		page := editor.Get(path).AssertOK().AssertPropMissing("subNavigationBadges")
+		badges := page.ReloadOnly("subNavigationBadges").AssertOK().Prop[map[string]schema.NavigationBadge]("subNavigationBadges")
+		if badge := badges[base+"/agenda-items"]; len(badges) != 1 || badge.Label != "3" || badge.Color != schema.ColorWarning {
+			t.Errorf("%s agenda badge = %+v", path, badges)
+		}
+	}
 	resource := list.Prop[schema.Resource]("resource")
 	if resource.Slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" || len(resource.Breadcrumbs) != 2 || resource.Breadcrumbs[0].Title != "Meetups" || resource.Breadcrumbs[1].Title != meetup.Title {
 		t.Errorf("the Agenda is %q under %+v", resource.Slug, resource.Breadcrumbs)

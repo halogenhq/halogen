@@ -6,5 +6,7 @@
     "search.venue": "Venue",
     "search.online": "Online",
     "search.date": "Date",
-    "search.meetup": "Meetup"
+    "search.meetup": "Meetup",
+    "posts.subheading": "Every post of the title, from pitch to publication.",
+    "posts.archived_subheading": "Posts published more than 90 days ago, for corrections and search updates."
 }
