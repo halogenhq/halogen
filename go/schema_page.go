@@ -463,19 +463,17 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 
 // failed answers a submit that failed: invalid input as the framework's
 // 422, a current password out of guesses as a 429 with a toast, and any
-// other error of the user's as a danger toast back on the page.
+// other failure as the panel's, a danger toast back on the page.
 func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 		return web.Fail(err)
 	}
-	status := web.StatusOf(err)
-	if status == http.StatusUnprocessableEntity || status < http.StatusBadRequest || status >= http.StatusInternalServerError {
+	if web.StatusOf(err) == http.StatusUnprocessableEntity {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
 
-	return web.Back()
+	return p.failure(r, err)
 }
 
 // uploadField returns the file field at path of the page's form, which the

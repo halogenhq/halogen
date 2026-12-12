@@ -53,6 +53,7 @@ type Panel[U auth.Authenticatable] struct {
 	passwordReset         bool
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
+	errorNotifications    errorNotifications
 	checks                bootChecks
 
 	// What Register sets up.

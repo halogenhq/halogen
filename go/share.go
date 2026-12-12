@@ -419,6 +419,7 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
+	p.shareErrorNotifications(&panel)
 	if !member {
 		return panel, nil
 	}

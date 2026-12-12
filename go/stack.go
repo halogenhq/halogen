@@ -121,8 +121,9 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 // expirePage runs the application's CSRF check, and answers an Inertia
 // visit that it refuses, as from a page whose session expired, by going
 // back with a toast that says nothing was saved, as Rust's PageExpired does.
-// Any other request, and a precognitive one, keeps the framework's 403,
-// with the X-CSRF-Error header that tells it from a denial.
+// Any other request, a precognitive one and every request of a panel
+// WithoutErrorNotifications keep the framework's 403, with the X-CSRF-Error
+// header that tells it from a denial.
 func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
 	return func(r *web.Request, next web.Next) *web.Response {
 		res := csrf.Handle(r, next)
@@ -130,7 +131,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 		if !errors.Is(cause, middleware.ErrCSRFTokenMismatch) {
 			return res
 		}
-		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" {
+		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" && !p.errorNotifications.disabled {
 			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).send(r)
 
 			return web.Back()
