@@ -162,6 +162,12 @@ type Action struct {
 	Disabled func(ctx context.Context, record any) bool
 	// URL is where a URL action leads on record.
 	URL func(ctx context.Context, record any) (string, error)
+	// Optimistic, when set, returns the values that record's row shows at
+	// once as the action runs on it.
+	Optimistic func(ctx context.Context, record any) (map[string]jsontext.Value, error)
+	// Atomic is whether a bulk run runs on every selected record or on
+	// none, in one transaction.
+	Atomic bool
 	// Authorize says whether the user on ctx may run the action on record,
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.

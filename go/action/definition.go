@@ -48,6 +48,9 @@ type Definition[M, I any] struct {
 	fill                 func(ctx context.Context, record *M) (I, error)
 	content              func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	inputs               []bind.Input
+	optimistic           func(p *M) *RowPatch
+	optimisticFunc       func(record *M) *RowPatch
+	atomic               bool
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -312,6 +315,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		},
 		Denied:    d.denied,
 		Downloads: d.downloads,
+		Atomic:    d.atomic,
 	}
 	var problems []error
 	if d.rateLimit != nil {
@@ -335,6 +339,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	if err := d.bindOptimistic(action); err != nil {
+		problems = append(problems, err)
+	}
 	if err := d.bindContent(action); err != nil {
 		problems = append(problems, err)
 	}

@@ -255,6 +255,11 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 				state.Version = &version
 			}
 		}
+		if action.Optimistic != nil && (state.Disabled == nil || !*state.Disabled) {
+			if state.Optimistic, err = action.Optimistic(r, record); err != nil {
+				return nil, err
+			}
+		}
 		states[action.Schema.Name] = *state
 	}
 
@@ -828,7 +833,13 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
+	if action.Atomic {
+		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
+	}
 	for _, key := range keys {
+		if action.Atomic {
+			break
+		}
 		err := trace.write(r, func(r *web.Request) error {
 			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
 				return pg.runOn(r, action, key, run.Versions, input)
@@ -840,6 +851,60 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	pg.bulkSummary(r, action, outcome).send(r)
 
 	return web.Back()
+}
+
+// runAtomic runs an atomic bulk action on the records of keys in one
+// transaction, each in a savepoint of it, so that a record that the run
+// rejects or skips keeps its values alone, and any other error rolls back
+// the whole run: the record it came from failed, and the others that the
+// run didn't reject weren't attempted.
+func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+	outcomes := make([]schema.RecordOutcome, 0, len(keys))
+	failed := ""
+	err := trace.write(r, func(r *web.Request) error {
+		return inWriteTransaction(r, func(ctx context.Context) error {
+			run := r.WithContext(ctx)
+			for _, key := range keys {
+				err := inWriteTransaction(run, func(ctx context.Context) error {
+					return pg.runOn(run.WithContext(ctx), action, key, versions, input)
+				})
+				outcome := pg.outcomeOf(run, key, err)
+				if outcome.Outcome == schema.OutcomeFailed {
+					failed = key
+					outcomes = append(outcomes, outcome)
+					return err
+				}
+				outcomes = append(outcomes, outcome)
+			}
+			return nil
+		})
+	})
+	if err == nil {
+		return outcomes
+	}
+	if failed == "" {
+		r.Report(err)
+	}
+	byKey := map[string]schema.RecordOutcome{}
+	for _, outcome := range outcomes {
+		byKey[outcome.Key] = outcome
+	}
+	// The records that the run rolled back weren't attempted, for the
+	// failure's reason.
+	reason := byKey[failed].Reason
+	rolled := make([]schema.RecordOutcome, 0, len(keys))
+	for _, key := range keys {
+		outcome, ok := byKey[key]
+		switch {
+		case key == failed:
+		case ok && outcome.Outcome == schema.OutcomeRejected:
+		default:
+			outcome = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: reason}
+		}
+		rolled = append(rolled, outcome)
+	}
+
+	return rolled
 }
 
 // selected returns the route keys that run selects, in its order, each
