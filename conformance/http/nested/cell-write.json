@@ -1,0 +1,45 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor confirms an open slot from the Agenda page of the upcoming WebAssembly meetup with its toggle cell. The write goes back to the meetup's Agenda page, whose rows then show the slot confirmed.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/agenda-items/19/columns/confirmed",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items",
+                "json": { "value": true }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/6/agenda-items" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 17, "confirmed": true, "$etc": true },
+                            { "id": 18, "confirmed": true, "$etc": true },
+                            { "id": 19, "confirmed": true, "$etc": true },
+                            { "id": 20, "confirmed": false, "$etc": true },
+                            { "id": 21, "confirmed": false, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
