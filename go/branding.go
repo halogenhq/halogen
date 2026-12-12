@@ -423,20 +423,32 @@ func (l *panelLook[U]) head(ctx context.Context, path string, dark bool) templat
 	return template.HTML(head.String()) //nolint:gosec // Every attribute is escaped, and the CSS's values were checked at boot.
 }
 
+// webManifest is a panel's web app manifest, in the order that the
+// browser reads it.
+type webManifest struct {
+	Name       string         `json:"name"`
+	ShortName  string         `json:"short_name"`
+	StartURL   string         `json:"start_url"`
+	Scope      string         `json:"scope"`
+	Display    string         `json:"display"`
+	Icons      []manifestIcon `json:"icons,omitempty"`
+	ThemeColor string         `json:"theme_color,omitempty"`
+}
+
+// manifestIcon is an icon of a web app manifest.
+type manifestIcon struct {
+	Src   string `json:"src"`
+	Sizes string `json:"sizes"`
+}
+
 // webManifest returns the panel's web app manifest.
-func (p *Panel[U]) webManifest() map[string]any {
-	manifest := map[string]any{
-		"name":       p.brandName,
-		"short_name": p.brandName,
-		"start_url":  p.path,
-		"scope":      p.path,
-		"display":    "standalone",
-	}
+func (p *Panel[U]) webManifest() webManifest {
+	manifest := webManifest{Name: p.brandName, ShortName: p.brandName, StartURL: p.path, Scope: p.path, Display: "standalone"}
 	if p.look.touchIcon != "" {
-		manifest["icons"] = []map[string]string{{"src": p.look.touchIcon, "sizes": "180x180"}}
+		manifest.Icons = []manifestIcon{{Src: p.look.touchIcon, Sizes: "180x180"}}
 	}
 	if p.look.themeColor != nil {
-		manifest["theme_color"] = p.look.themeColor.light
+		manifest.ThemeColor = p.look.themeColor.light
 	}
 
 	return manifest

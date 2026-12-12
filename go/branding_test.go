@@ -77,7 +77,7 @@ func TestTheManifestInstallsThePanelAsAnApp(t *testing.T) {
 	if got := response.Header.Get("Content-Type"); got != "application/manifest+json" {
 		t.Errorf("the manifest is served as %q", got)
 	}
-	for _, want := range []string{`"name":"The Forge"`, `"start_url":"/admin"`, `"scope":"/admin"`, `"display":"standalone"`, `"icons":[{"sizes":"180x180","src":"/apple-touch-icon.png"}]`, `"theme_color":"#f8f9fb"`} {
+	for _, want := range []string{`"name":"The Forge"`, `"start_url":"/admin"`, `"scope":"/admin"`, `"display":"standalone"`, `"icons":[{"src":"/apple-touch-icon.png","sizes":"180x180"}]`, `"theme_color":"#f8f9fb"`} {
 		if !strings.Contains(response.Body, want) {
 			t.Errorf("the manifest doesn't hold %s: %s", want, response.Body)
 		}
