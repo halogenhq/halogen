@@ -9,7 +9,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Plugin adds resources, navigation items, render hooks and the
+// Plugin adds resources, pages, navigation items, render hooks and the
 // sources of the Content Security Policy that its content needs to the
 // panels whose users are U, under an ID of its own:
 //
@@ -83,11 +83,11 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 		return
 	}
 	installed := &p.checks.plugins[index]
-	installed.resources[0], installed.hooks[0] = len(p.resources), len(p.renderHooks)
+	installed.resources[0], installed.hooks[0], installed.pages[0] = len(p.resources), len(p.renderHooks), len(p.pages)
 	outer := p.checks.plugin
 	p.checks.plugin = &installedPlugin{id: id}
 	plugin.Register(p)
 	p.checks.plugin = outer
 	installed = &p.checks.plugins[index]
-	installed.resources[1], installed.hooks[1] = len(p.resources), len(p.renderHooks)
+	installed.resources[1], installed.hooks[1], installed.pages[1] = len(p.resources), len(p.renderHooks), len(p.pages)
 }

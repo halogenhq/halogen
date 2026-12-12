@@ -1,0 +1,209 @@
+package halogen_test
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The pages of these tests are fixtures: a tally that an editor counts up
+// by a handler and resets by a header action, and pages declared wrong.
+
+// staffer is a signed-in user of the tally's panel.
+type staffer struct {
+	ID    int64  `json:"id"`
+	Email string `json:"email"`
+}
+
+func (s staffer) AuthIdentifier() string  { return strconv.FormatInt(s.ID, 10) }
+func (staffer) AuthPassword() string      { return "" }
+func (staffer) AuthRememberToken() string { return "" }
+
+type tallyProps struct {
+	Count int `json:"count"`
+	Step  int `json:"step"`
+}
+
+type tallyQuery struct {
+	Step int `json:"step"`
+}
+
+type tally struct{ count *int }
+
+func (tally) Component() string            { return "Tally" }
+func (tally) Slug() string                 { return "tally" }
+func (tally) Title(context.Context) string { return "Tally" }
+func (tally) Authorize(_ context.Context, u *staffer) error {
+	return auth.Allow(u.Email != "guest@example.com")
+}
+
+func (t tally) Props(_ context.Context, _ *staffer, query tallyQuery) (tallyProps, error) {
+	return tallyProps{Count: *t.count, Step: max(query.Step, 1)}, nil
+}
+
+type countInput struct {
+	By int `json:"by"`
+}
+
+func (in *countInput) Rules() validation.Rules {
+	return validation.For(in, rule.Field(&in.By, rule.Required, rule.Min(1)))
+}
+
+type counted struct {
+	Total int `json:"total"`
+}
+
+type countUp struct{ count *int }
+
+func (countUp) Name() string { return "count-up" }
+
+func (countUp) Authorize(_ context.Context, u *staffer) error {
+	return auth.Allow(u.ID != 2)
+}
+
+func (c countUp) Handle(_ context.Context, _ *staffer, input countInput) (counted, error) {
+	*c.count += input.By
+
+	return counted{Total: *c.count}, nil
+}
+
+type resetTally struct{ count *int }
+
+func (resetTally) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Reset")
+}
+
+func (resetTally) Authorize(context.Context, *staffer) error { return nil }
+
+func (r resetTally) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	*r.count = 0
+
+	return action.Success("Reset."), nil
+}
+
+// tallyClient returns a client of a panel with the tally, and a browser of
+// the user who.
+func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffer) *webtest.Client) {
+	t.Helper()
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
+		halogen.NewCustomPage(tally{count}).
+			NavigationIcon("calculator").
+			MaxContentWidth(schema.WidthFull).
+			HeaderActions(action.NewPageAction(resetTally{count})).
+			Handler(countUp{count}),
+	)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	return client, func(who staffer) *webtest.Client {
+		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) })
+	}
+}
+
+func TestACustomPageRendersItsPropsForTheQueryString(t *testing.T) {
+	count := 4
+	_, as := tallyClient(t, &count)
+
+	page := as(staffer{ID: 1}).Get("/admin/tally?step=3").AssertOK().
+		AssertInertia("Tally").
+		AssertProp("title", "Tally").
+		AssertProp("maxContentWidth", "full").
+		AssertProp("props", map[string]any{"count": 4, "step": 3}).
+		AssertProp("headerActions.0.name", "reset-tally").
+		AssertProp("actionStates", map[string]any{"reset-tally": map[string]any{}})
+	items := page.Prop[[]schema.NavigationGroup]("panel.navigation")
+	if len(items) != 1 || len(items[0].Items) != 1 || items[0].Items[0].URL != "/admin/tally" || items[0].Items[0].Icon != "calculator" {
+		t.Errorf("the sidebar is %+v", items)
+	}
+	// A step that isn't a number shows the first.
+	as(staffer{ID: 1}).Get("/admin/tally?step=many").AssertOK().AssertProp("props.step", 1)
+
+	as(staffer{ID: 1, Email: "guest@example.com"}).Get("/admin/tally").AssertStatus(http.StatusForbidden)
+}
+
+func TestACustomPagesHandlerAnswersItsOutputUnderBothAuthorizations(t *testing.T) {
+	count := 4
+	_, as := tallyClient(t, &count)
+	editor := as(staffer{ID: 1})
+
+	editor.PostJSON("/admin/tally/count-up", map[string]any{"by": 2}).AssertOK().AssertJSON(map[string]any{"total": 6})
+	editor.PostJSON("/admin/tally/count-up", map[string]any{"by": 0}).AssertStatus(http.StatusUnprocessableEntity).AssertJSONPath("errors.by", []string{"The by field must be at least 1."})
+	editor.PostJSON("/admin/tally/count-down", map[string]any{"by": 1}).AssertNotFound()
+	as(staffer{ID: 2}).PostJSON("/admin/tally/count-up", map[string]any{"by": 1}).AssertForbidden()
+	as(staffer{ID: 1, Email: "guest@example.com"}).PostJSON("/admin/tally/count-up", map[string]any{"by": 1}).AssertForbidden()
+	if count != 6 {
+		t.Errorf("the tally is %d", count)
+	}
+}
+
+func TestACustomPagesHeaderActionRunsAtThePage(t *testing.T) {
+	count := 4
+	_, as := tallyClient(t, &count)
+
+	as(staffer{ID: 1}).WithoutRedirects().WithHeader("Referer", "/admin/tally").
+		PostJSON("/admin/tally/actions/reset-tally", map[string]any{}).
+		AssertRedirect("/admin/tally")
+	if count != 0 {
+		t.Errorf("the tally is %d", count)
+	}
+	as(staffer{ID: 1}).PostJSON("/admin/tally/actions/archive", map[string]any{}).AssertNotFound()
+}
+
+// misnamed is a page whose query string isn't a struct.
+type misnamed struct{}
+
+func (misnamed) Component() string                                 { return "Halogen/Tally" }
+func (misnamed) Slug() string                                      { return "Tally_Page" }
+func (misnamed) Title(context.Context) string                      { return "Tally" }
+func (misnamed) Authorize(context.Context, *staffer) error         { return nil }
+func (misnamed) Props(context.Context, *staffer, int) (int, error) { return 0, nil }
+
+type namedActions struct{ countUp }
+
+func (namedActions) Name() string { return "actions" }
+
+type badlyNamed struct{ countUp }
+
+func (badlyNamed) Name() string { return "Count_Up" }
+
+func TestACustomPagesMistakesStopTheBoot(t *testing.T) {
+	count := 0
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).CustomPages(
+		halogen.NewCustomPage(misnamed{}),
+		halogen.NewCustomPage(tally{&count}).
+			Handler(countUp{&count}).
+			Handler(countUp{&count}).
+			Handler(namedActions{}).
+			Handler(badlyNamed{}),
+	)}})
+	if err == nil {
+		t.Fatal("the application started")
+	}
+	message := err.Error()
+	for _, want := range []string{
+		"halogen: the admin panel's Tally_Page page: its query string's parameters, of type int, aren't a struct: take struct{} for none",
+		`halogen: the admin panel's Tally_Page page: its slug "Tally_Page" isn't in kebab case`,
+		"halogen: the admin panel's Tally_Page page: its component Halogen/Tally is in Halogen's own Halogen/ namespace",
+		"halogen: the admin panel's tally page: its handler count-up is added twice: add it once",
+		"halogen: the admin panel's tally page: its handler name actions is the header actions' path",
+		`halogen: the admin panel's tally page: its handler name "Count_Up" isn't one kebab-case path segment`,
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}

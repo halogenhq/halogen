@@ -112,4 +112,5 @@ cases! {
     relation_managers_owner_policy => "relation-managers/owner-policy",
     relation_managers_related_scope => "relation-managers/related-scope",
     security_content_security_policy => "security/content-security-policy",
+    pages_custom_page_handler => "pages/custom-page-handler",
 }

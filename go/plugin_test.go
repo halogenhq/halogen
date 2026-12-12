@@ -1,6 +1,7 @@
 package halogen_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -79,12 +80,34 @@ func TestAPanelRefusesPluginsThatCollideOrWereBuiltForAnotherSchema(t *testing.T
 	}
 }
 
-func TestAPanelRefusesASlugThatItsOwnPathsTake(t *testing.T) {
+// reports is a custom page of the fixtures, whose slug collides.
+type reports struct{ slug string }
+
+func (reports) Component() string                      { return "Reports" }
+func (r reports) Slug() string                         { return r.slug }
+func (reports) Title(context.Context) string           { return "Reports" }
+func (reports) Authorize(context.Context, *user) error { return nil }
+func (reports) Props(context.Context, *user, struct{}) (struct{}, error) {
+	return struct{}{}, nil
+}
+
+func TestAPanelRefusesSlugsThatItsOwnPathsOrAnotherPageTake(t *testing.T) {
 	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("uploads").
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
-	if want := "halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another"; !strings.Contains(message, want) {
-		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts).CustomPages(
+		halogen.NewCustomPage(reports{"uploads"}),
+		halogen.NewCustomPage(reports{"logout"}),
+		halogen.NewCustomPage(reports{"login/help"}),
+	))
+	for _, want := range []string{
+		"halogen: the admin panel's uploads page has the slug uploads of the admin panel's uploads resource, so only one would be reachable: give each its own",
+		"halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another",
+		"halogen: the admin panel's logout page has the slug logout, one of the panel's own paths",
+		"halogen: the admin panel's login/help page has the slug login/help, one of the panel's own paths",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }

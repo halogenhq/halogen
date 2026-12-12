@@ -34,12 +34,14 @@ type bootChecks struct {
 }
 
 // installedPlugin is a plugin that the panel installed, by its ID, with the
-// ranges of the panel's resources and render hooks that it added.
+// ranges of the panel's resources, render hooks and custom pages that it
+// added.
 type installedPlugin struct {
 	id        string
 	name      string
 	resources [2]int
 	hooks     [2]int
+	pages     [2]int
 }
 
 // problem notes a problem of the panel's configuration, which names the
@@ -107,11 +109,23 @@ func (p *Panel[U]) setterProblems() []error {
 	return problems
 }
 
-// slugProblems returns the slugs of the panel's resources that one of its
-// own paths takes. resources holds the resources' slugs, by their owners.
+// slugProblems returns the slugs of the panel's resources and pages that
+// one of its own paths takes, and those that a resource and a page, or two
+// pages, share. resources holds the resources' slugs, by their owners; two
+// resources of one slug are the resources' own problem.
 func (p *Panel[U]) slugProblems(resources [][2]string) []error {
 	var problems []error
-	for _, entry := range resources {
+	taken := slices.Clone(resources)
+	for i, page := range p.pages {
+		slug := page.slug
+		owner := p.owner(slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
+		if other := slices.IndexFunc(taken, func(entry [2]string) bool { return entry[0] == slug }); other >= 0 {
+			problems = append(problems, fmt.Errorf("halogen: %s has the slug %s of %s, so only one would be reachable: give each its own", owner, slug, taken[other][1]))
+			continue
+		}
+		taken = append(taken, [2]string{slug, owner})
+	}
+	for _, entry := range taken {
 		if first := firstSegment(entry[0]); first == "login" || slices.Contains(reservedSlugs, first) {
 			problems = append(problems, fmt.Errorf("halogen: %s has the slug %s, one of the panel's own paths, whose routes would answer in its place: give it another", entry[1], entry[0]))
 		}

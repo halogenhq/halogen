@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -654,14 +653,7 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 // url returns the URL of the resource's route verb with params in the panel
 // of the request on ctx.
 func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
-	panel, ok := ctx.Value(panelKey{}).(interface {
-		routeName(slug, verb string) string
-	})
-	if !ok {
-		return "", errors.New("halogen: a resource's URL is in the panel of the request it serves, and the context carries none")
-	}
-
-	return urls.Route(ctx, panel.routeName(r.labels.Slug, verb), routeParams(ctx, params...)...)
+	return panelURL(ctx, r.labels.Slug, verb, params...)
 }
 
 // fillQuery returns the query string of the create page's form that fill
@@ -1087,6 +1079,13 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 	}
 
 	return builder
+}
+
+// ScopedQuery returns the query of the records that the user on ctx reaches
+// through the resource in the request's panel, under its tenant, as its
+// list starts from them, for a badge's count or a custom page's own query.
+func (r *Resource[M, U]) ScopedQuery(ctx context.Context) *model.Builder[M] {
+	return r.scoped(ctx)
 }
 
 // scope returns the query of the records that the user may reach in ctx's

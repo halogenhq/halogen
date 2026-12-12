@@ -69,7 +69,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
 		props["navigationBadges"] = inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
-			return p.shell.badges(ctx, base, p.resources)
+			return p.shell.badges(ctx, base, p.resources, p.pages)
 		})
 	}
 
@@ -134,9 +134,10 @@ type navigationEntry struct {
 
 // member gives panel, as a member sees it under base, the sidebar and the
 // user menu: the items of the resources that they may list, in the panel's
-// order, then the panel's own items that they may see, grouped as
+// order, then those of the custom pages that they may open, then the
+// panel's own items that they may see, grouped as
 // [panelShell.group] says, and whether any item has a badge.
-func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, panel *schema.Panel) error {
+func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, pages []*RegisteredPage[U], panel *schema.Panel) error {
 	if deref(panel.WithoutNavigation) {
 		return s.userMenu(r, base, panel)
 	}
@@ -157,6 +158,16 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 		entries = append(entries, navigationEntry{group: place.Group, resource: resource, parent: place.Parent, item: resource.NavigationItem(base)})
 		if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
 			badges = true
+		}
+	}
+	for _, page := range pages {
+		entry, ok, err := page.navigationEntry(r, base)
+		if err != nil {
+			return err
+		}
+		if ok {
+			entries = append(entries, entry)
+			badges = badges || page.badge != nil
 		}
 	}
 	for _, item := range s.items {
@@ -271,7 +282,7 @@ func (s *panelShell[U]) userMenu(r *web.Request, base string, panel *schema.Pane
 
 // badges returns the badges of the sidebar's items that the user on ctx may
 // see, by the items' URLs under base.
-func (s *panelShell[U]) badges(ctx context.Context, base string, resources []AnyResource) (map[string]schema.NavigationBadge, error) {
+func (s *panelShell[U]) badges(ctx context.Context, base string, resources []AnyResource, pages []*RegisteredPage[U]) (map[string]schema.NavigationBadge, error) {
 	badges := map[string]schema.NavigationBadge{}
 	for _, resource := range resources {
 		badged, ok := resource.(ResourceNavigationBadge)
@@ -291,6 +302,15 @@ func (s *panelShell[U]) badges(ctx context.Context, base string, resources []Any
 		}
 		if badge != nil {
 			badges[resource.NavigationItem(base).URL] = *badge
+		}
+	}
+	for _, page := range pages {
+		url, badge, err := page.navigationBadge(ctx, base)
+		if err != nil {
+			return nil, err
+		}
+		if badge != nil {
+			badges[url] = *badge
 		}
 	}
 	user := auth.User[U](ctx)
@@ -343,7 +363,7 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 		// Outside a tenant, a member has no resources to open yet.
 		return panel, nil
 	}
-	return panel, p.shell.member(r, base, p.resources, &panel)
+	return panel, p.shell.member(r, base, p.resources, p.pages, &panel)
 }
 
 // panelUser returns what the panel shows of user: their ID, the name that

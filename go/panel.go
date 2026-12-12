@@ -44,6 +44,7 @@ type Panel[U auth.Authenticatable] struct {
 	maxPendingUploadBytes int64
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
+	pages                 []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
 	checks                bootChecks
 
@@ -299,6 +300,12 @@ func (p *Panel[U]) problems() []error {
 		}
 		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
 			problems = append(problems, fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner))
+		}
+	}
+	for i, page := range p.pages {
+		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
+		for _, problem := range page.boot() {
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
 		}
 	}
 	problems = append(problems, p.slugProblems(owned)...)

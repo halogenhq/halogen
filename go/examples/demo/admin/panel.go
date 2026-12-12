@@ -34,8 +34,12 @@ var vi []byte
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
-// seconds.
+// seconds. The Calendar shows the month's posts and meetups at the Events
+// desk.
 func Panel() *halogen.Panel[models.User] {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
+	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
 		DatabaseTransactions().
@@ -59,7 +63,8 @@ func Panel() *halogen.Panel[models.User] {
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems()...).
 		UserMenuItems(userMenuLinks()...).
-		Resources(newsroom()...)
+		Resources(newsroom(posts, meetups)...).
+		CustomPages(Calendar(posts, meetups))
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
@@ -67,14 +72,12 @@ func Panel() *halogen.Panel[models.User] {
 // under their item, the tags, which lead the sidebar, the meetups and their
 // venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom() []halogen.AnyResource {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
-
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
-		Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1),
+		meetups,
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2),
 		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
