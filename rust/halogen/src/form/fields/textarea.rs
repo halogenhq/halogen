@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, derived, field, trimmed};
+use crate::form::{Field, FormValue, derived, field, trimmed};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
 
@@ -35,6 +35,7 @@ impl<M> Textarea<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.set_json_schema(<String as FormValue>::json_schema);
         field.set_trims();
         Self {
             field,

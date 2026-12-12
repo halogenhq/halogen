@@ -14,7 +14,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use ammonia::url::{ParseError, Url};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub(crate) use self::sanitize::{
     Piece, escape, html_builder, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html, settle_nodes,
@@ -23,7 +23,7 @@ pub(crate) use self::sanitize::{
 use self::sanitize::{attach, attachment_ids, sanitize};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use crate::branding::css_length;
-use crate::form::{Field, field};
+use crate::form::{Field, field, json_schema};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
 use crate::rich_content::{Block, BlockType, CustomBlock, MentionSearch, Mentions, markdown};
@@ -648,6 +648,10 @@ impl<M, V> RichEditor<M, V> {
         };
         let rules = Arc::new(RwLock::new(Rules::default()));
         let mut field = Field::of(&column, V::NULLABLE);
+        field.set_json_schema(match V::JSON {
+            true => || json_schema::schema(json!({ "type": "object" })),
+            false => || json_schema::schema(json!({ "type": "string", "contentMediaType": "text/html" })),
+        });
         field.set_upload(Upload {
             storage: FileStorage::default(),
             directory: String::new(),

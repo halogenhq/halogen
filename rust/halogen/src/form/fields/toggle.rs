@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use super::checkbox::consent;
-use crate::form::{Field, field};
+use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
 
@@ -38,6 +38,7 @@ impl<M> Toggle<M> {
         C::Value: Boolean,
     {
         let mut field = Field::of(&column, false);
+        field.set_json_schema(<bool as FormValue>::json_schema);
         field.set_default(false.into());
         Self {
             field,

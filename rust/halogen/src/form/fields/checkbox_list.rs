@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::as_text;
+use super::select::{as_text, labelled};
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
@@ -76,6 +76,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     }
 
     fn with_field(mut field: Field) -> Self {
+        field.set_json_schema(V::json_schema);
         field.set_default(Value::Array(Vec::new()));
         field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
@@ -250,9 +251,12 @@ impl<M, V> CheckboxList<M, V> {
     /// Requires at least `count` checked options when any is, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
         self.min_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -260,9 +264,12 @@ impl<M, V> CheckboxList<M, V> {
     /// more once `count` are checked.
     pub fn max_items(mut self, count: u32) -> Self {
         self.max_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 
@@ -286,9 +293,9 @@ impl<M, V> CheckboxList<M, V> {
             .options
             .iter()
             .map(|option| option.value.clone())
-            .filter(|value| !disabled.contains(value))
-            .collect();
-        self.field.rules_mut().one_of_options(values, true);
+            .filter(|value| !disabled.contains(value));
+        let allowed = labelled(values, &self.options);
+        self.field.rules_mut().one_of_options(allowed, true);
     }
 
     /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write

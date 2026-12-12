@@ -100,6 +100,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         C: ModelColumn<M, Value = V>,
     {
         let mut field = Field::of(&column, <V as DateTime>::NULLABLE);
+        field.set_json_schema(V::json_schema);
         if V::WITHOUT_TIME {
             field.rules_mut().add(RuleKind::Date, Rule::date());
         }
@@ -169,6 +170,7 @@ impl<M, V> DateTimePicker<M, V> {
         if !self.without_time {
             self.without_time = true;
             self.zone.date_only.store(true, Ordering::Relaxed);
+            self.field.set_json_schema(<civil::Date as FormValue>::json_schema);
             let zone = if self.without_timezone { "" } else { "Z" };
             self.field.add_dehydrate(move |value| midnight(value, zone));
         }

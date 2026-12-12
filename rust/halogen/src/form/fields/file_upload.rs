@@ -512,6 +512,7 @@ impl<M, V> FileUpload<M, V> {
         V: FilePath + FormValue,
     {
         let mut field = Field::of(&column, V::NULLABLE);
+        field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
@@ -635,9 +636,12 @@ impl<M, V> FileUpload<M, V> {
         V: List,
     {
         self.display.min_files = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -647,9 +651,12 @@ impl<M, V> FileUpload<M, V> {
         V: List,
     {
         self.display.max_files = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 

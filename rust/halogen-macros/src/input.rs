@@ -1,10 +1,10 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::ext::IdentExt;
-use syn::{Data, DeriveInput, Fields};
+use syn::{Attribute, Data, DeriveInput, Fields, Type};
 
 /// `#[derive(halogen::Input)]`: a typed key per field, which the fields of an action's modal or of a
-/// repeater's items take as their column, and the decoding of their values.
+/// repeater's items take as their column, the decoding of their values, and their JSON Schema.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
@@ -47,6 +47,18 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .to_string();
         quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).normalizer()))
     });
+    let defaulted = has_serde_default(&input.attrs);
+    let schemas = fields.named.iter().map(|field| {
+        let ty = &field.ty;
+        let name = field
+            .ident
+            .as_ref()
+            .expect("named fields have names")
+            .unraw()
+            .to_string();
+        let required = !defaulted && !has_serde_default(&field.attrs) && !is_option(ty);
+        quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).json_schema(), #required))
+    });
     let query_readers = fields.named.iter().map(|field| {
         let ty = &field.ty;
         let name = field
@@ -74,6 +86,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             trait Written {
                 fn normalizer(&self) -> ::halogen::macro_support::Normalize;
                 fn from_query(&self) -> fn(Value) -> Value;
+                fn json_schema(&self) -> ::halogen::json::Schema;
             }
 
             impl<T: ::halogen::form::FormValue<Input = T> + ::halogen::json::Serialize> Written for Field<T> {
@@ -84,11 +97,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 fn from_query(&self) -> fn(Value) -> Value {
                     <T as ::halogen::form::FormValue>::from_query
                 }
+
+                fn json_schema(&self) -> ::halogen::json::Schema {
+                    <T as ::halogen::form::FormValue>::json_schema()
+                }
             }
 
             trait Deserialized {
                 fn normalizer(&self) -> ::halogen::macro_support::Normalize;
                 fn from_query(&self) -> fn(Value) -> Value;
+                fn json_schema(&self) -> ::halogen::json::Schema;
             }
 
             impl<T> Deserialized for &Field<T> {
@@ -98,6 +116,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
                 fn from_query(&self) -> fn(Value) -> Value {
                     ::core::convert::identity
+                }
+
+                fn json_schema(&self) -> ::halogen::json::Schema {
+                    ::halogen::json::Schema::from(true)
                 }
             }
 
@@ -117,6 +139,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     }
                     values
                 }
+
+                fn json_schema() -> ::halogen::json::Schema {
+                    ::halogen::macro_support::input_json_schema(::std::vec![#(#schemas),*])
+                }
             }
 
             // A repeater's item, which the column's list decodes one item at a time.
@@ -133,9 +159,48 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 fn encode(input: Self) -> Value {
                     ::halogen::json::to_value(input).unwrap_or(Value::Null)
                 }
+
+                fn json_schema() -> ::halogen::json::Schema {
+                    <Self as ::halogen::action::Input>::json_schema()
+                }
             }
         };
     })
+}
+
+/// Whether `attributes` hold serde's `default`, or a `skip` that leaves the field to its default,
+/// so that the input may leave the field out.
+fn has_serde_default(attributes: &[Attribute]) -> bool {
+    let mut defaulted = false;
+    for attribute in attributes.iter().filter(|attribute| attribute.path().is_ident("serde")) {
+        let _ = attribute.parse_nested_meta(|meta| {
+            if ["default", "skip", "skip_deserializing"]
+                .iter()
+                .any(|name| meta.path.is_ident(name))
+            {
+                defaulted = true;
+            }
+            if meta.input.peek(syn::Token![=]) {
+                meta.value()?.parse::<syn::Expr>()?;
+            } else if meta.input.peek(syn::token::Paren) {
+                meta.input.parse::<proc_macro2::Group>()?;
+            }
+            Ok(())
+        });
+    }
+    defaulted
+}
+
+/// Whether `ty` is an `Option`, which serde leaves `None` when the input leaves it out.
+fn is_option(ty: &Type) -> bool {
+    match ty {
+        Type::Path(path) => path
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "Option"),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -156,6 +221,30 @@ mod tests {
         assert!(tokens.contains("InputField :: new (\"type\")"), "{tokens}");
         assert!(tokens.contains("const note"), "{tokens}");
         assert!(tokens.contains("fn from_query"), "{tokens}");
+    }
+
+    #[test]
+    fn a_field_that_serde_defaults_is_not_required() {
+        let tokens = expand(quote!(
+            #[derive(Deserialize)]
+            pub struct ReviewInput {
+                note: String,
+                rating: Option<i64>,
+                #[serde(default = "five")]
+                stars: i64,
+                #[serde(skip)]
+                seen: bool,
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(tokens.contains("(\"note\" , (& Field :: < String >"), "{tokens}");
+        let required: Vec<&str> = tokens
+            .split("json_schema () , ")
+            .skip(1)
+            .map(|rest| rest.split(')').next().unwrap().trim())
+            .collect();
+        assert_eq!(required, ["true", "false", "false", "false"]);
     }
 
     #[test]

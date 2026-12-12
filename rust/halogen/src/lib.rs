@@ -121,6 +121,10 @@ pub mod json {
     pub use serde::{Serialize, Serializer};
     pub use serde_json::{Map, from_str, from_value, to_value};
 
+    /// The JSON Schema 2020-12 of a value that a write takes or a read returns, as a field's, a
+    /// filter's and an input's `json_schema` give it: inline, without `$schema` or `$ref`.
+    pub use schemars::Schema;
+
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.
     /// A JSON value.
