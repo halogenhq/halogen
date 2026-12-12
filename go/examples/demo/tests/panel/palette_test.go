@@ -4,8 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"go.laravel.com/model"
-
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -14,19 +13,11 @@ import (
 
 func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 	client := tests.New(t)
-	member := func(role models.Role) *models.User {
-		t.Helper()
-		member, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return &member
-	}
+	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
 	// An editor on the staff list starts a post from there, and a category
 	// in the categories list's modal, since they're simple.
-	editor := client.ActingAs(member(models.RoleEditor)).Get("/admin/forge/staff").AssertOK().
+	editor := as(client.Client, "editor").Get("/admin/forge/staff").AssertOK().
 		Prop[[]schema.CreatableResource]("panel.creatableResources")
 	for _, want := range []schema.CreatableResource{
 		{ModelLabel: "post", URL: "/admin/forge/posts/create"},
@@ -44,7 +35,7 @@ func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 	}
 
 	// A board member reads everything and creates nothing.
-	viewer := client.ActingAs(member(models.RoleViewer)).Get("/admin/forge/staff").AssertOK().
+	viewer := as(client.Client, "viewer").Get("/admin/forge/staff").AssertOK().
 		Prop[[]schema.CreatableResource]("panel.creatableResources")
 	if len(viewer) > 0 {
 		t.Errorf("a board member's palette offers %+v", viewer)

@@ -49,7 +49,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		})
 		signedIn := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
 		signedIn.Post("/logout", p.logout).Name("logout")
-		member := p.emailVerificationRoutes(signedIn)
+		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
+		p.extensionRoutes(route, member)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")

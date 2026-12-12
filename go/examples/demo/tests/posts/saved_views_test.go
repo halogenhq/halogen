@@ -1,6 +1,7 @@
 package posts
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"testing"
@@ -24,14 +25,16 @@ var posts = halogentest.ResourceAt("/admin/forge/posts")
 // staffAt returns a browser of user, from the posts list, which a write
 // goes back to, that follows no redirect.
 func staffAt(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.ActingAs(user).Client.WithoutRedirects().From("/admin/forge/posts")
+	return client.WithContext(func(ctx context.Context) context.Context {
+		return halogentest.WithMultiFactorChallengePassed(ctx, user)
+	}).Client.WithoutRedirects().From("/admin/forge/posts")
 }
 
 // newStaff returns a new staff member of role at The Forge.
 func newStaff(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
 	t.Helper()
 	ctx := client.Context()
-	user := models.User{Name: "Lan Pham", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
+	user := models.User{HasEmailAuthentication: true, Name: "Lan Pham", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
 	if err := model.Create(ctx, &user); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +107,7 @@ func TestAnEditorsSharedViewAppliesForAnotherEditorWhoCopiesItButCannotChangeIt(
 	if err := model.Attach(ctx, &anvil, "users", colleague.ID); err != nil {
 		t.Fatal(err)
 	}
-	theirs := client.ActingAs(colleague).Get("/admin/anvil/posts").AssertOK()
+	theirs := staffAt(client, colleague).Get("/admin/anvil/posts").AssertOK()
 	halogentest.AssertSavedViewMissing(t, theirs, "The desk's tutorials")
 	halogentest.AssertSavedViewMissing(t, theirs, "My tutorials")
 }

@@ -126,7 +126,7 @@ type smoke[M any, U auth.Authenticatable] struct {
 // browser returns a browser of its own that sends its requests as user.
 func (s *smoke[M, U]) browser(user *U) *webtest.Client {
 	return s.client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return auth.WithUser(ctx, user)
+		return WithMultiFactorChallengePassed(ctx, user)
 	})
 }
 

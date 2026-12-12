@@ -20,7 +20,7 @@ Run `laravel halogen:doctor` to check the panel, storage and database tables, in
 
 ## Logins
 
-Sign in at `/admin/login` with `password`. The seed encrypts the admin and editor authenticator secrets with the application key. Each HTTP persona acts as the first seeded staff member with that role.
+Sign in at `/admin/login` with `password`. Admins and editors also enter a code: add the account's setup key from [the staff seed](database/seeders/staff.go) to an authenticator app. The seed encrypts these keys with the application key. Staff manage their factors on their profile, and an admin can reset a colleague's. Each HTTP persona acts as the first seeded staff member with that role, after the challenge.
 
 | Name | Email | Role | Titles | Language | Time zone |
 |---|---|---|---|---|---|
@@ -53,7 +53,7 @@ DATABASE_URL='sqlite::memory:' go test ./...
 
 The client sets `APP_BASE_PATH` and supplies the key for the encrypted seed. Tests use `laraveltest.SeedOnce` and `RefreshDatabase` with isolated databases and fake local and public disks. For a server engine, set `DATABASE_URL` to a dedicated test database. Include the title when looking up a section or tag by slug. The Forge and The Anvil share slugs.
 
-The runner in `tests/conformance` checks every HTTP case outside `smoke/` against the contract. A passing case listed in `known-missing.json` fails the run so the change that implements it also removes the entry. The smoke tests walk posts, sections and tags as the editor. The events and audience suites make the same checks on meetups, venues and issues.
+The runner in `tests/conformance` checks every HTTP case outside `smoke/` against the contract. The sign-in cases use guest browsers, and only the recovery case gives the admin a recovery code. A passing case listed in `known-missing.json` fails the run so the change that implements it also removes the entry. The smoke tests walk posts, sections and tags as the editor. The events and audience suites make the same checks on meetups, venues and issues.
 
 Look in `tests/panel` for the palette, navigation and localisation, `tests/security` for permissions and `tests/pages` for dashboards. The tests in `tests/activity` follow a change from a save or an action through the timeline, the Activity page and pruning. Editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The other desks use `tests/staff`, `tests/events` and `tests/audience`.
 
@@ -340,6 +340,7 @@ Find the feature in the first column and its declaration or test in the second. 
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| `ResetMultiFactorAuthentication` and a computed badge | The Security section and record actions in Staff, `admin/mfa.go` and `tests/staff/mfa_test.go` | An admin can help a colleague who lost a device and the recovery codes. Staff manage their own factors on their profile. |
 | A record action as a type, with an icon, a color, a confirmation, a modal's field, a description over the record and a key binding, shown on the records that a function keeps (`action.NewRecordAction`, `ModalDescriptionFunc`, `KeyBindings`, `VisibleFunc`) | Publish, on each unpublished post's row and in its pages' headers. the case `actions/record-action`, `tests/posts/actions_test.go` | An editor publishes a writer's post at once, or at the time the modal sets, with the headline that readers will see in front of them |
 | An action that the policy authorizes for each record, hidden from a user it denies, whose run answers the policy's own words | Publish (`policies.PublishPost`). the case `actions/denied-action`, `tests/posts/actions_test.go` | An editor publishes any post and an author their own, while a contributor's post waits for an editor |
 | An extra action in a record action's modal footer, opened on the input that the modal holds (`ExtraFooterAction`, `Fill`) | Schedule instead (`SchedulePost`) beside Publish. `tests/posts/actions_test.go` | An editor about to publish plans the post for later from the same modal, at the time they had chosen |
@@ -424,6 +425,7 @@ Find the feature in the first column and its declaration or test in the second. 
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| A challenge for each session with an authenticator app, recovery codes or email codes | Staff sign-in, required setup and the profile in `admin/panel.go`. The cases `authentication/challenge` and `authentication/recovery-code`, and `tests/staff/mfa_test.go` | Admins and editors can publish or manage staff, so a password alone cannot open their desks. Other staff can opt in. A writer without a phone can receive codes by email. |
 | Database notifications (`databasenotifications.New("notifications")` among the application's packages before the panel, which the panel's boot checks, and `DatabaseNotifications`), stored in the action's transaction (`SendToDatabase`), with a link that marks them read, the bell and its unread count | Publish of another writer's post tells its author, "Published", with a link to the post's edit page. `bootstrap/app.go`, the case `notifications/mark-read`, `tests/posts/notifications_test.go` | Editors publish the contributors' posts, and the contributors need to know, while a publish that rolls back notifies nobody |
 | The same notification as a toast on every page of the panel that its user has open (`Broadcasting`, `Broadcast`) | Publish. `tests/posts/notifications_test.go` | The author learns at once that their post is out |
 | A toast that stays until the user closes it, with an action (`Notification.Persistent`, `NewNotificationAction`) | Publish's "Published.", with the post's headline and "View post". `tests/posts/notifications_test.go` | The editor reads which post went out, and opens it or moves on |
@@ -434,6 +436,7 @@ Find the feature in the first column and its declaration or test in the second. 
 
 | Helper | Test |
 |---|---|
+| `halogentest.AppAuthenticationCode`, `EmailAuthenticationCode` and `WithMultiFactorChallengePassed` | The test clock, queued mail and signed-in visits in `tests/staff/mfa_test.go` and the staff browser in `tests/staff/relation_managers_test.go` |
 | `halogentest.GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL` and `AssertGlobalSearchResultMissing` | `tests/panel/globalsearch_test.go` |
 | `halogentest.AssertActivityLogged`, `AssertActivityNotLogged` and `AssertActivityQueued` | `tests/activity/activity_test.go` |
 | `halogentest.ActAsFirst` | Every test that acts as a persona, and the conformance runner |
@@ -470,7 +473,7 @@ Find the feature in the first column and its declaration or test in the second. 
 |---|---|---|
 | Panel | Show the tenant menu and title name. Give contributors their own panel at `/write`, draft home, catalog, Calendar and registration. | T70.38, T70.36 |
 | Settings | Invite staff from Tools behind password confirmation. Give a throttled test email its own toast. | T70.36, T70.23 |
-| Staff | Replace create with an invitation, confirm role changes, verify changed addresses and offer multi-factor challenges and recovery. Set login defaults and the public deployment notice. | T70.36, T70.34, T70.18 |
+| Staff | Replace create with an invitation, confirm role changes and verify changed addresses. Set login defaults and the public deployment notice. | T70.36, T70.18 |
 | Staff profiles | Add vertical tabs, a time zone select and an Access page listing the member's abilities. | T70.7, T70.29 |
 | Audience | Give subscribers a View page, a smoke test and a queued action to email the selected collection. | T70.15, T70.28 |
 | Posts | Show Comments, Tags and the SEO preview in record navigation. Give archived posts a separate shelf. | T70.29 |

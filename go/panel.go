@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
+	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/savedviews"
@@ -63,12 +64,14 @@ type Panel[U auth.Authenticatable] struct {
 	savedViews            *savedviews.Views
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
+	mfa                   *factors.MultiFactorAuthentication[U]
 	passwordReset         bool
 	account               accountOptions
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
 	errorNotifications    errorNotifications
 	checks                bootChecks
+	extensions            panelExtensions
 	look                  panelLook[U]
 
 	// What Register sets up.
@@ -280,7 +283,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	p.schedulePrune(app)
 	p.registerTransfers(app)
 
-	return nil
+	return p.bootExtensions()
 }
 
 // viewNamespace returns the namespace of the panel's root view, one of each

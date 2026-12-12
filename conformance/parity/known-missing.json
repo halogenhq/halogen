@@ -28,11 +28,6 @@
         },
         {
             "language": "go",
-            "declaration": "forms/one-time-code-input",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "resources/soft-deletes",
             "phase": "P70"
         },

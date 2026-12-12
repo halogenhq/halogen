@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor's password starts a challenge. Until the second factor passes, the staff dashboard still sends the browser to login.",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "password" } },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/challenge" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/multi-factor-authentication/challenge" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/MultiFactorChallenge",
+                "props": {
+                    "provider": "app",
+                    "providers": [{ "id": "app", "input": { "type": "code", "length": 6 }, "label": "Authenticator app" }],
+                    "hasRecovery": false,
+                    "isLoggedIn": false,
+                    "url": "http://localhost/admin/multi-factor-authentication/challenge",
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

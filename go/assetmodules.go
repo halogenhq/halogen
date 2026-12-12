@@ -490,7 +490,10 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 	}
 	public := app.Config().App.PublicPath()
 	assets := &panelAssets{bundle: bundle, modules: p.loadedModules()}
-	parts := []string{bundle.hash}
+	if err := p.loadStylesheets(public); err != nil {
+		return err
+	}
+	parts := append([]string{bundle.hash}, p.extensions.links...)
 	if p.look.theme != "" {
 		content, err := os.ReadFile(public + p.look.theme)
 		if err != nil {
