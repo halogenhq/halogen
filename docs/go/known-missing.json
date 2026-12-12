@@ -247,7 +247,7 @@
     {
       "page": "forms/validation-rules",
       "phase": "P70",
-      "reason": "TextInput has no setters for the text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, UUID, IP, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
+      "reason": "TextInput has no setters for the other text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, MacAddress, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
     },
     {
       "page": "getting-started/alternatives",
