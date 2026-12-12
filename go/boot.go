@@ -86,6 +86,7 @@ func (p *Panel[U]) Check() error {
 		booted[resource] = resource.Boot() == nil
 	}
 	problems = append(problems, p.moduleProblems(booted)...)
+	problems = append(problems, p.schemaProblems(booted)...)
 
 	return errors.Join(problems...)
 }
