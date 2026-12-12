@@ -745,7 +745,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `CheckboxColumn::new(Post::comments_enabled)`, `label("Comments open")` | Post `comments_enabled`, beside its comments' count; `tests/posts/editable_cells.rs` | Whoever may edit a post closes its comments from the list when it draws abuse, and a write over a newer save of the post writes nothing. | [Columns](../../../docs/rust/tables/checkbox-column.md) |
 | `column_group(ColumnGroup::new("Publishing", ..))` | Posts: published, published at and expires on | | [Columns](../../../docs/rust/tables/layout.md) |
 | `IconColumn::boolean` | Post `published` | | [Columns](../../../docs/rust/tables/image-column.md) |
-| `true_icon`, `false_icon`, `true_color`, `false_color` | Meetup `online` (`Icon::Video`, `Icon::MapPin`) | | [Columns](../../../docs/rust/tables/image-column.md) |
+| `true_icon`, `false_icon`, `true_color`, `false_color`, `IconColumn::labels`, `icon_only` | Meetup `online` (`Icon::Video`, `Icon::MapPin`), named "Streamed" or "In the room only" on hover; `tests/events/list.rs` | An organiser tells a streamed meetup from a room-only one without a column of words, and a screen reader hears which. | [Columns](../../../docs/rust/tables/icon-column.md) |
 | `IconColumn::icons`, `colors` | Meetup `kind` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `IconColumn::list`, `icons`, `size(IconSize::Small)` | Meetup `audiences` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `ImageColumn::alt`, `disk`, `image_width(48)`, `image_height(32)` | Post `cover` | Covers are landscape, as the website crops them. | [Columns](../../../docs/rust/tables/image-column.md) |

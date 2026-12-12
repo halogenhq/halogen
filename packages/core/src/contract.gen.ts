@@ -5600,9 +5600,18 @@ export type IconColumn = ColumnBase & {
      */
     falseIcon?: Icon;
     /**
+     * Whether an icon shows alone, with its value's label on hover and focus.
+     */
+    iconOnly?: boolean;
+    /**
      * The icons of the cells by their value, unless the column is `boolean`.
      */
     icons?: ValueIcon[];
+    /**
+     * The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+     * focus of them. They also name the icons to assistive technology.
+     */
+    labels?: ValueLabel[];
     /**
      * The size of each icon. It defaults to large.
      */

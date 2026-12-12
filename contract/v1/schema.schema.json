@@ -6002,10 +6002,21 @@
                                 }
                             ]
                         },
+                        "iconOnly": {
+                            "description": "Whether an icon shows alone, with its value's label on hover and focus.",
+                            "type": "boolean"
+                        },
                         "icons": {
                             "description": "The icons of the cells by their value, unless the column is `boolean`.",
                             "items": {
                                 "$ref": "#/$defs/ValueIcon"
+                            },
+                            "type": "array"
+                        },
+                        "labels": {
+                            "description": "The words of the values, which show beside their icons, or with `iconOnly`, on hover and\nfocus of them. They also name the icons to assistive technology.",
+                            "items": {
+                                "$ref": "#/$defs/ValueLabel"
                             },
                             "type": "array"
                         },

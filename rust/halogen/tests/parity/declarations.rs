@@ -2762,6 +2762,34 @@ fn icon_column() -> Vec<Value> {
     )]
 }
 
+fn icon_column_labels() -> Vec<Value> {
+    vec![list(
+        "labels beside a yes or no icon, and labels on hover and focus of icons by value",
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title),
+                IconColumn::new(Post::published)
+                    .boolean()
+                    .labels([(true, "Live"), (false, "Not live")]),
+                IconColumn::new(Post::status)
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ])
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .icon_only(),
+            ))
+            .to_schema(),
+        posts(),
+        vec![
+            role("columnheader", "Published"),
+            role("columnheader", "Status"),
+            text("Not live"),
+            role("img", "Draft"),
+        ],
+    )]
+}
+
 fn column_details() -> Vec<Value> {
     vec![
         list(
@@ -4554,6 +4582,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("infolists/entry-presentation", entry_presentation),
         ("tables/text-column", text_column),
         ("tables/icon-column", icon_column),
+        ("tables/icon-column-labels", icon_column_labels),
         ("tables/column-details", column_details),
         ("tables/image-column", image_column),
         ("tables/column-presentation", column_presentation),

@@ -222,6 +222,10 @@
             "corpus": "v1/icon-column.json"
         },
         {
+            "declaration": "tables/icon-column-labels",
+            "corpus": "v1/icon-column-labels.json"
+        },
+        {
             "declaration": "tables/column-details",
             "corpus": "v1/column-details.json"
         },
