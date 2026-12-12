@@ -138,7 +138,8 @@ type Input struct {
 	// valid.
 	CurrentPassword bool
 	// Upload, when set, makes the field a file field: its value is the
-	// paths of stored files and the tokens of uploads, which a write stores.
+	// paths of stored files and the tokens of uploads, which a write stores,
+	// or with Content, the content whose attached images they are.
 	Upload *files.Upload
 	// OptionForms are the option forms that a relationship select offers,
 	// which the panel grants each user as the related resource allows.
@@ -149,7 +150,8 @@ type Input struct {
 	// Distinct is whether no two items of the list that holds the field may
 	// hold the same value.
 	Distinct bool
-	// Content is a rich editor's rules, blocks and mentions.
+	// Content is an editor's format, and a rich editor's rules, blocks and
+	// mentions.
 	Content *Content
 }
 

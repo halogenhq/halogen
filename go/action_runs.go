@@ -356,6 +356,10 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return web.Fail(err)
 	}
+	input, stored, err := pg.storeModalFiles(r, action, input)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var result *bind.Result
 	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
 		current, err := pg.current(r, action, record, r.URL.Query())
@@ -368,7 +372,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 	})
-	if err != nil {
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -405,8 +409,12 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := action.Handle(r, nil, input)
+	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
+		return web.Fail(err)
+	}
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -849,7 +857,11 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	scope := pg.resource.Labels().Slug + "|" + name
+	// A run on the edit page counts against its record alone.
+	scope := "form:" + pg.resource.Labels().Slug + "|" + name
+	if run.Action == "update" {
+		scope += "|" + run.Key
+	}
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
@@ -859,7 +871,8 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	}
 	result, err := runFormAction(r, action, reach, state)
 	if err != nil {
-		return pg.actionFailed(r, err)
+		// The browser reads the answer itself, and shows a failure's message as a toast.
+		return web.Fail(err)
 	}
 
 	return web.JSON(result)
@@ -909,7 +922,8 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 // formActionStates returns what each of the form's actions that run on the
 // server is for the user on operation's page, by name: an action beside a
 // field that the page doesn't show them is left out, and so is one whose
-// Authorize denies them.
+// Authorize denies them, unless it shows the denial's message as a tooltip
+// or a toast.
 func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	lists, ok := pg.resource.(actionLists)
@@ -924,16 +938,25 @@ func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Op
 		if !action.IsServer() || (action.Field != "" && !reach.isShown(action.Field)) {
 			continue
 		}
+		state := schema.RecordActionState{}
 		if action.Authorize != nil {
-			allowed, err := isAllowed(action.Authorize(r, record))
+			denial, err := denialOf(action.Authorize(r, record))
 			if err != nil {
 				return nil, err
 			}
-			if !allowed {
-				continue
+			if denial != nil {
+				message, ok := denialMessage(denial)
+				switch {
+				case ok && action.Denied == bind.DeniedTooltip:
+					state = schema.RecordActionState{Disabled: new(true), Tooltip: &message}
+				case ok && action.Denied == bind.DeniedNotification:
+					state = schema.RecordActionState{AuthorizationNotification: &message}
+				default:
+					continue
+				}
 			}
 		}
-		states[action.Schema.Name] = schema.RecordActionState{}
+		states[action.Schema.Name] = state
 	}
 
 	return states, nil

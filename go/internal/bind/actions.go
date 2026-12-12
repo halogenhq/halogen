@@ -3,7 +3,9 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"reflect"
+	"strings"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -139,6 +141,9 @@ type Action struct {
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
+	// Inputs are the fields of the action's modal, which Prepare validates
+	// and whose files a run stores.
+	Inputs []Input
 	// Prepare validates the input of the action's modal in the request's
 	// body, and returns it for Handle.
 	Prepare func(r *web.Request) (any, error)
@@ -242,6 +247,9 @@ type FormAction struct {
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *rate.Limit
+	// Denied is how the page shows the action to a user whom its Authorize
+	// denies.
+	Denied Denied
 	// Section is the built-in that the action is in a section's footer, the
 	// one that saves the section alone.
 	Section schema.SectionAction
@@ -251,6 +259,24 @@ type FormAction struct {
 // the browser alone.
 func (a *FormAction) IsServer() bool {
 	return a.Handle != nil
+}
+
+// FormActionsProblem says why nothing runs the form actions among actions
+// that the server runs, owner's, such as "the publish action's modal":
+// only a resource's create and edit forms run them. It is nil when there
+// are none.
+func FormActionsProblem(actions []FormAction, owner string) error {
+	var names []string
+	for _, action := range actions {
+		if action.IsServer() {
+			names = append(names, action.Schema.Name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms run them", owner, strings.Join(names, ", "))
 }
 
 // AddFormAction keeps action, a form action of a component that the probe

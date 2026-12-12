@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/richcontent"
@@ -24,6 +25,7 @@ func init() {
 		"forms/repeater":                    repeater,
 		"forms/builder":                     builder,
 		"forms/list-items":                  listItems,
+		"forms/list-modes":                  listModes,
 	})
 }
 
@@ -274,5 +276,90 @@ func listItems(t testing.TB) []any {
 		formCase("items whose role options that another item chose can't be chosen", halogen.OperationEdit, siblings,
 			map[string]any{"credits": []any{map[string]any{"name": "Ada Lovelace", "role": "edit"}, map[string]any{"name": "Grace Hopper", "role": nil}}},
 			role("textbox", "Name"), role("combobox", "Role")),
+	}
+}
+
+func listModes(t testing.TB) []any {
+	credits := map[string]any{"credits": []any{
+		map[string]any{"name": "Ada Lovelace", "role": "edit"},
+		map[string]any{"name": "Grace Hopper", "role": "photo"},
+	}}
+	name := func(c *credit) *string { return &c.Name }
+	table := formOf(t, func(s *credited) *form.Form {
+		return form.New(form.NewRepeater(&s.Credits).
+			Schema(func(c *credit) []form.Component {
+				return []form.Component{form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.Role).Options(roles...)}
+			}).
+			Table(
+				form.NewRepeaterColumn("Name").MarkAsRequired(),
+				form.NewRepeaterColumn("Role").Width("12rem").Alignment(schema.AlignmentStart),
+			).
+			Compact().
+			ItemLabel(name))
+	})
+	cards := formOf(t, func(s *credited) *form.Form {
+		return form.New(form.NewRepeater(&s.Credits).
+			Schema(func(c *credit) []form.Component {
+				return []form.Component{form.NewTextInput(&c.Name), form.NewTextInput(&c.Role)}
+			}).
+			Grid(2).
+			ItemLabel(name).
+			ItemNumbers().
+			WithoutItemLabelTruncation().
+			ReorderableWithButtons().
+			RequiresDeleteConfirmation().
+			ExtraItemActions(func(c *credit) []form.Action {
+				return []form.Action{action.NewCopyClientAction("Copy name", &c.Name)}
+			}).
+			AddActionAlignment(schema.AlignmentEnd))
+	})
+	simple := formOf(t, func(s *credited) *form.Form {
+		return form.New(form.NewRepeater(&s.Credits).
+			Simple(func(c *credit) form.Component { return form.NewTextInput(&c.Name) }).
+			ItemLabel(name).
+			AddBetween())
+	})
+	started := formOf(t, func(s *credited) *form.Form {
+		return form.New(form.NewRepeater(&s.Credits).
+			Schema(func(c *credit) []form.Component { return []form.Component{form.NewTextInput(&c.Name)} }).
+			DefaultItems(2).
+			MinItems(1))
+	})
+	blocks := formOf(t, func(s *credited) *form.Form {
+		return form.New(form.NewBuilder(&s.Blocks).
+			Block(form.NewBuilderBlock("quote", func(q *quote) []form.Component {
+				return []form.Component{form.NewTextInput(&q.Text)}
+			})).
+			AddBetween().
+			AddActionAlignment(schema.AlignmentCenter).
+			ReorderableWithButtons().
+			RequiresDeleteConfirmation().
+			WithoutBlockLabelTruncation())
+	})
+	reordered := formOf(t, func(p *presented) *form.Form {
+		return form.New(
+			form.NewFileUpload(&p.Gallery).ReorderableWithButtons(),
+			form.NewTagsInput(&p.Tags).ReorderableWithButtons(),
+		)
+	})
+
+	return []any{
+		formCase("compact items in the rows of a table, under columns that head their fields", halogen.OperationEdit, table, credits,
+			role("columnheader", "Role"), role("button", "Reorder Grace Hopper"), role("textbox", "Name")),
+		clicking(formCase("numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own", halogen.OperationEdit, cards, credits,
+			role("group", "2. Grace Hopper"), role("button", "Move 2. Grace Hopper up"), role("button", "Copy name"), role("alertdialog", "Delete 1. Ada Lovelace?")),
+			role("button", "Delete 1. Ada Lovelace")),
+		formCase("items of one field each, with a button between two that adds one there", halogen.OperationEdit, simple, credits,
+			role("group", "Ada Lovelace"), role("button", "Insert after Ada Lovelace")),
+		formCase("a new record that starts with two items", halogen.OperationCreate, started, map[string]any{}, role("group", "Item 2")),
+		formCase("blocks with a button between two, deleted once confirmed", halogen.OperationEdit, blocks,
+			map[string]any{"blocks": []any{
+				map[string]any{"type": "quote", "data": map[string]any{"text": "Ship it."}},
+				map[string]any{"type": "quote", "data": map[string]any{"text": "Then fix it."}},
+			}},
+			role("button", "Reorder Quote 2"), role("button", "Move Quote 2 up"), role("button", "Insert after Quote 1")),
+		formCase("files and tags that the user reorders by handle and by buttons", halogen.OperationEdit, reordered,
+			map[string]any{"gallery": []any{"a.png", "b.png"}, "tags": []any{"rust", "web"}},
+			role("button", "Reorder b.png"), role("button", "Move b.png up"), role("button", "Reorder web"), role("button", "Move web back")),
 	}
 }

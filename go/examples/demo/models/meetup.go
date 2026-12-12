@@ -101,7 +101,7 @@ type Meetup struct {
 	Slides db.JSON[[]string] `json:"slides"`
 	// SlideNames are the names that the decks had on the speakers'
 	// computers, by path, which the downloads keep.
-	SlideNames db.JSON[map[string]string] `json:"slide_names"`
+	SlideNames db.JSON[map[string]string] `json:"slide_names" db:",default"`
 	// Speakers are the guest speakers, in the order they take the stage.
 	Speakers db.JSON[[]Speaker] `json:"speakers"`
 	// CancelledAt is when the organisers called the meetup off: none while

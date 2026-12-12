@@ -646,7 +646,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 				allowed = append(allowed, option.Value)
 			}
 		}
-		own = append(own, rule.In(allowed...))
+		own = append(own, in(allowed...))
 	}
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {

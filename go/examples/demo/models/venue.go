@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // Amenity is what a venue offers the meetups held there.
@@ -16,6 +18,41 @@ const (
 	AmenityProjector      Amenity = "projector"
 	AmenityParking        Amenity = "parking"
 )
+
+// Amenities are the amenities in the order the venue form offers them.
+var Amenities = []Amenity{AmenityWifi, AmenityStepFreeAccess, AmenityProjector, AmenityParking}
+
+// Label is how the venue form names the amenity.
+func (a Amenity) Label() string {
+	switch a {
+	case AmenityWifi:
+		return "Wi-Fi"
+	case AmenityStepFreeAccess:
+		return "Step-free access"
+	case AmenityProjector:
+		return "Projector"
+	case AmenityParking:
+		return "Parking"
+	}
+
+	return string(a)
+}
+
+// Icon is the icon that the organisers know the amenity by.
+func (a Amenity) Icon() schema.Icon {
+	switch a {
+	case AmenityWifi:
+		return "wifi"
+	case AmenityStepFreeAccess:
+		return "person-wheelchair"
+	case AmenityProjector:
+		return "projector"
+	case AmenityParking:
+		return "car"
+	}
+
+	return ""
+}
 
 // Location is where a venue is on the map.
 type Location struct {
@@ -38,13 +75,13 @@ type Venue struct {
 	Website     *string `json:"website"`
 	// Capacity is how many people the room holds.
 	Capacity  int32              `json:"capacity"`
-	Amenities db.JSON[[]Amenity] `json:"amenities"`
+	Amenities db.JSON[[]Amenity] `json:"amenities" db:",default"`
 	// Details is what organisers need on the night, such as the Wi-Fi
 	// network, the door code and a contact.
-	Details db.JSON[map[string]string] `json:"details"`
+	Details db.JSON[map[string]string] `json:"details" db:",default"`
 	// Photos are the paths of the venue's photos on the public disk, the
 	// first leading.
-	Photos    db.JSON[[]string]  `json:"photos"`
+	Photos    db.JSON[[]string]  `json:"photos" db:",default"`
 	Location  *db.JSON[Location] `json:"location"`
 	CreatedAt time.Time          `json:"created_at"`
 	UpdatedAt time.Time          `json:"updated_at"`

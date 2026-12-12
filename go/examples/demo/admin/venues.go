@@ -1,0 +1,160 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// Venues is the places where the magazine holds its meetups, which every
+// title shares, and whose View page tells organisers the logistics of the
+// night.
+func Venues() *halogen.Resource[models.Venue, models.User] {
+	return halogen.NewResource[models.Venue, models.User]().
+		WithoutTenantScope().
+		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
+		Policy(halogen.Policy[models.Venue, models.User]{
+			ViewAny: policies.ViewAnyVenues,
+			View:    policies.ViewVenue,
+			Create:  policies.CreateVenue,
+			Update:  policies.UpdateVenue,
+			Delete:  policies.DeleteVenue,
+		}).
+		Form(venueForm).
+		Infolist(func(v *models.Venue) *entries.Infolist {
+			// The address beside the capacity, and the city beside the
+			// phone: an entry spans both columns unless it takes one.
+			return entries.New(
+				entries.NewTextEntry(&v.Address).InlineLabel().Icon("map-pin").ColumnSpan(1),
+				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd).ColumnSpan(1),
+				entries.NewTextEntry(&v.City).ColumnSpan(1),
+				entries.NewTextEntry(&v.Phone).Placeholder("No phone").ColumnSpan(1),
+				entries.NewImageEntry(&v.Photos).
+					Alt("Photo of the venue").
+					Disk("public").
+					Stacked().
+					Limit(4).
+					Size(96).
+					Placeholder("No photos").
+					ColumnSpanFull(),
+				entries.NewKeyValueEntry(&v.Details).
+					VisibleFor(policies.ViewVenueDetails).
+					KeyLabel("Detail").
+					ValueLabel("Value").
+					ColumnSpanFull(),
+				entries.NewRelationshipRepeatableEntry(&v.Meetups).
+					Label("Meetups").
+					Placeholder("No meetups yet").
+					Grid(2).
+					Schema(func(m *models.Meetup) []form.Component {
+						return []form.Component{
+							entries.NewTextEntry(&m.Title).HiddenLabel(),
+							entries.NewTextEntry(&m.StartsAt).Label("Starts").DateTime(),
+							entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Placeholder("Open end"),
+							entries.NewTextEntry(&m.Price).Label("Entry").Money("VND").Placeholder("Free"),
+						}
+					}).
+					ColumnSpanFull(),
+			).Columns(2)
+		}).
+		Table(func(v *models.Venue) *table.Table {
+			return table.New(
+				table.NewImageColumn(&v.Photos).
+					Decorative().
+					Disk("public").
+					Visibility(halogen.FileVisibilityPublic).
+					Stacked().
+					Limit(3),
+				table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
+				table.NewTextColumn(&v.City).Sortable().Searchable(),
+				table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
+			)
+		}).
+		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
+}
+
+// venueForm is a venue's logistics, which the organisers book it with, and
+// which a meetup's venue select books or fixes a venue with too.
+func venueForm(v *models.Venue) *form.Form {
+	icons := map[string]schema.Icon{}
+	names := map[string]string{}
+	for _, amenity := range models.Amenities {
+		icons[string(amenity)], names[string(amenity)] = amenity.Icon(), amenity.Label()
+	}
+
+	return form.New(
+		form.NewTextInput(&v.Name).Required().MaxLength(255),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats"),
+		form.NewFieldset("Address").Columns(2).ColumnSpanFull().Schema(
+			form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
+			// Read together on an envelope, so they share one control: the
+			// postcode, then the city.
+			form.NewFusedGroup("Postal code and city").Columns(3).Schema(
+				// Vietnamese and Singaporean postcodes are six digits, and
+				// Thai ones five. The token lets the browser's contact
+				// AutoFill fill the postcode itself.
+				form.NewTextInput(&v.PostalCode).
+					Integer().
+					MinLength(5).
+					MaxLength(6).
+					Autocomplete(schema.AutocompletePostalCode),
+				// The cities that already host meetups come first, written
+				// as the website writes them.
+				form.NewTextInput(&v.City).
+					Required().
+					MaxLength(100).
+					Datalist("Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok").
+					Autocapitalize(schema.AutocapitalizeWords).
+					Autocomplete(schema.AutocompleteAddressLevel2).
+					ColumnSpan(2),
+			),
+			// The Forge runs meetups in three countries.
+			form.NewTextInput(&v.CountryCode).
+				Label("Country").
+				Required().
+				MinLength(2).
+				MaxLength(2).
+				OneOf("VN", "SG", "TH").
+				HelperText("VN, SG or TH."),
+		),
+		// Organisers paste the venue's number into their phones on the night.
+		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable(),
+		form.NewTextInput(&v.Website).URL().PrefixIcon("globe").MaxLength(255),
+		// The organisers know the amenities by their icons, and each one
+		// names itself on hover.
+		form.NewToggleButtons(&v.Amenities).
+			EnumOptions(models.Amenities...).
+			Icons(icons).
+			Tooltips(names).
+			HiddenButtonLabels().
+			Multiple().
+			ColumnSpanFull(),
+		// The door code and the Wi-Fi are the community team's, who open the
+		// venue on the night.
+		form.NewKeyValue(&v.Details).
+			VisibleFor(policies.ViewVenueDetails).
+			KeyLabel("Detail").
+			ValueLabel("Value").
+			KeyPlaceholder("Door code").
+			ValuePlaceholder("2468#").
+			HelperText("What organisers need on the night: the Wi-Fi, the door code, a contact.").
+			ColumnSpanFull(),
+		// The first photo leads on the website, whose gallery shows ten at
+		// most.
+		form.NewFileUpload(&v.Photos).
+			Image().
+			Disk("public").
+			Directory("venues").
+			Reorderable().
+			MaxFiles(10).
+			PanelLayout(schema.PanelLayoutGrid).
+			AppendFiles().
+			ColumnSpanFull(),
+	).Columns(2)
+}

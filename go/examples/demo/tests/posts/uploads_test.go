@@ -2,6 +2,7 @@ package posts
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/url"
 	"strconv"
 	"strings"
@@ -135,6 +136,11 @@ func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 	if url := cover("contributor"); url != nil {
 		t.Errorf("the contributor's list shows the licensed cover at %v", url)
 	}
+	// The View page shows the cover by its signed URL too.
+	shown := as(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts/22").AssertOK().Prop[string]("record.cover")
+	if !strings.Contains(shown, "covers/postgres-tuning.jpg") || !strings.Contains(shown, "signature=") {
+		t.Errorf("the View page shows the cover at %q", shown)
+	}
 }
 
 func TestDeletingAPostTakesItsCoverOffThePrivateDisk(t *testing.T) {
@@ -148,6 +154,68 @@ func TestDeletingAPostTakesItsCoverOffThePrivateDisk(t *testing.T) {
 
 	author.WithoutRedirects().PostJSON("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)+"/actions/delete", map[string]any{}).AssertFound()
 	client.Disk("local").AssertMissing(*post.Cover)
+}
+
+// attached returns the IDs of the images that html holds.
+func attached(html string) []string {
+	var ids []string
+	for _, rest := range strings.Split(html, `data-id="`)[1:] {
+		ids = append(ids, rest[:strings.Index(rest, `"`)])
+	}
+
+	return ids
+}
+
+func TestTheContentHasNoH1AndKeepsItsImagesPrivate(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	content := halogentest.ReadFormPage(t, author.Get("/admin/forge/posts/create").AssertOK()).Field("content")
+	tools, _ := json.Marshal(content["toolbarButtons"])
+	if content["component"] != "RichEditor" || strings.Contains(string(tools), `"h1"`) || !strings.Contains(string(tools), `"h2"`) {
+		t.Errorf("the content is a %v with the tools %s", content["component"], tools)
+	}
+
+	image := author.WithHeader("Accept", "application/json").
+		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"content"}}, webtest.FakeImage("file", "diagram.png", 64, 48)).
+		AssertOK().
+		JSON[map[string]string]()["token"]
+	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{
+		"title":   "Illustrated",
+		"content": `<p onclick="steal()">See:<script>alert(1)</script></p><img src="blob:preview" alt="Diagram" data-id="` + image + `">`,
+	}).AssertFound()
+	post := titled(t, ctx, "Illustrated")
+	ids := attached(*post.Content)
+	if len(ids) != 1 || !strings.HasPrefix(ids[0], "posts/") || !strings.HasSuffix(ids[0], ".png") {
+		t.Fatalf("the content holds the images %v: %s", ids, *post.Content)
+	}
+	path := ids[0]
+	// Scripts and handlers are stripped, and a private image keeps no URL,
+	// which would expire.
+	if want := `<p>See:</p><img alt="Diagram" data-id="` + path + `">`; *post.Content != want {
+		t.Errorf("the content is %s, not %s", *post.Content, want)
+	}
+	client.Disk("local").AssertExists(path)
+
+	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
+	urls := author.Get(edit + "/edit").AssertOK().Prop[map[string]map[string]string]("fileUrls")
+	if signed := urls["content"][path]; !strings.Contains(signed, "signature=") {
+		t.Errorf("the image's URL is %q", signed)
+	}
+
+	// Another post's image, or a forged ID, is refused; an image the content
+	// drops is deleted.
+	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Other"}).AssertFound()
+	other := "/admin/forge/posts/" + strconv.FormatInt(titled(t, ctx, "Other").ID, 10)
+	for _, id := range []string{path, "forged"} {
+		author.WithHeader("Accept", "application/json").
+			PatchJSON(other, map[string]any{"title": "Other", "content": `<img data-id="` + id + `">`}).
+			AssertUnprocessable().
+			AssertInvalidMessage("content", "The selected content is invalid.")
+	}
+	author.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Illustrated", "content": "<p>Gone</p>"}).
+		AssertRedirect(edit + "/edit")
+	client.Disk("local").AssertMissing(path)
 }
 
 func postTitle(t *testing.T, ctx context.Context, id int64) string {

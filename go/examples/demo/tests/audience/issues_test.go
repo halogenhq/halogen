@@ -1,4 +1,5 @@
-// Package audience tests the audience desk of The Forge in Go: the lock on
+// Package audience tests the audience desk of The Forge in Go: an issue's
+// sections, each block with its own form, the sponsor's logo, and the lock on
 // an issue's form once it has gone out.
 package audience
 
@@ -17,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -57,6 +59,51 @@ func contested() *halogen.Panel[models.User] {
 			Table(func(i *models.Issue) *table.Table {
 				return table.New(table.NewTextColumn(&i.Subject))
 			}))
+}
+
+func TestASentIssueChangesNoMore(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer := editor(t, client)
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := models.Issue{PublicationID: forge.ID, Number: 100, Subject: "Sent", Status: models.IssueStatusSent}
+	if err := model.Create(ctx, &sent); err != nil {
+		t.Fatal(err)
+	}
+	edit := "/admin/forge/issues/" + strconv.FormatInt(sent.ID, 10)
+
+	// The edit page shows the sent issue read-only, under the reason, and
+	// offers no save to press, nor its shortcut.
+	writer.Get(edit+"/edit").AssertOK().
+		AssertProp("resource.form.components.0.component", "Callout").
+		AssertProp("resource.form.components.0.heading", "This issue has been sent, so it can't change.").
+		AssertProp("resource.form.components.0.status", "warning").
+		AssertProp("resource.form.locked", true)
+	halogentest.ReadFormPage(t, writer.Get(edit+"/edit").AssertOK()).
+		AssertFormFieldReadOnly("subject").
+		AssertFormFieldReadOnly("send_at")
+
+	// A save forced through all the same meets the lock, which the page then
+	// shows as a toast.
+	writer.WithoutRedirects().From(edit+"/edit").
+		PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
+		AssertRedirect(edit + "/edit")
+	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "This issue has been sent, so it can't change.")
+	if issue, err := model.Find[models.Issue](ctx, sent.ID); err != nil || issue.Subject != "Sent" {
+		t.Errorf("the sent issue is %q (%v)", issue.Subject, err)
+	}
+
+	// A draft opens as it always does.
+	draft := models.Issue{PublicationID: forge.ID, Number: 101, Subject: "Draft", Status: models.IssueStatusDraft}
+	if err := model.Create(ctx, &draft); err != nil {
+		t.Fatal(err)
+	}
+	writer.Get("/admin/forge/issues/"+strconv.FormatInt(draft.ID, 10)+"/edit").AssertOK().
+		AssertProp("resource.form.components.0.component", "Wizard").
+		AssertPropMissing("resource.form.locked")
 }
 
 func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {

@@ -2,9 +2,13 @@ package entries
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,6 +20,7 @@ type ImageEntry struct {
 	entry[*ImageEntry]
 
 	image    schema.ImageEntry
+	storage  *files.Storage
 	problems []error
 }
 
@@ -120,11 +125,40 @@ func (e *ImageEntry) Wrap() *ImageEntry {
 	return e
 }
 
+// Disk reads the images from the disk named disk: the values are paths,
+// whose URLs the View page sends. The files of the disk named public have
+// public URLs, and any other disk's are signed URLs that expire, unless
+// Visibility says otherwise.
+func (e *ImageEntry) Disk(disk string) *ImageEntry {
+	e.storageOf().Disk = disk
+
+	return e
+}
+
+// Visibility sets whether the images have public URLs, or signed URLs that
+// last 30 minutes.
+func (e *ImageEntry) Visibility(visibility halogen.FileVisibility) *ImageEntry {
+	e.storageOf().Visibility = string(visibility)
+
+	return e
+}
+
+func (e *ImageEntry) storageOf() *files.Storage {
+	if e.storage == nil {
+		e.storage = &files.Storage{}
+	}
+
+	return e.storage
+}
+
 // BindEntry binds the entry over probe in place.
 func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
+	}
+	if e.storage != nil && b.entry.State != nil {
+		b.entry.State = urls(*e.storage, b.entry.State)
 	}
 	image := e.image
 	image.EntryBase = b.base
@@ -137,4 +171,43 @@ func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	}
 
 	return e.finish(probe, b, schema.BuiltinComponent{ImageEntry: &image}, joinErrors(problems))
+}
+
+// urls returns state with the URL of each path on storage in place of the
+// path, for a path or a list of them.
+func urls(storage files.Storage, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		value, err := state(ctx, record, attributes)
+		if err != nil {
+			return nil, err
+		}
+		if encoded, ok := value.(jsontext.Value); ok {
+			var decoded any
+			if err := json.Unmarshal(encoded, &decoded); err != nil {
+				return nil, err
+			}
+			value = decoded
+		}
+		switch value := value.(type) {
+		case string:
+			if value == "" {
+				return nil, nil
+			}
+			return storage.URL(ctx, value)
+		case []any:
+			shown := make([]any, 0, len(value))
+			for _, path := range value {
+				if path, ok := path.(string); ok && path != "" {
+					url, err := storage.URL(ctx, path)
+					if err != nil {
+						return nil, err
+					}
+					shown = append(shown, url)
+				}
+			}
+			return shown, nil
+		}
+
+		return value, nil
+	}
 }

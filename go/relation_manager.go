@@ -523,6 +523,9 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if err := inner.Boot(); err != nil {
 		return err
 	}
+	if err := inner.managedProblems(); err != nil {
+		return err
+	}
 	m.bound[resource] = &inner
 
 	return nil

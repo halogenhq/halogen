@@ -3,7 +3,9 @@ package audience
 import (
 	"context"
 	"maps"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -116,4 +118,38 @@ func TestTheEditorsWriteTheNewsletterThatTheStaffRead(t *testing.T) {
 		issue := models.Issue{PublicationID: forge.ID, Number: number, Subject: "Smoke"}
 		return &issue, model.Create(ctx, &issue)
 	}, staff(models.RoleModerator), staff(models.RoleViewer))
+}
+
+func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer := editor(t, client)
+	sponsored := func(logo any) map[string]any {
+		block := sponsor("Ferris Hosting")
+		block["data"].(map[string]any)["logo"] = logo
+		return block
+	}
+
+	names, errors := errorNames(t, writer.PostJSON("/admin/forge/issues", issue(sponsored(nil), sponsored(nil))))
+	if !slices.Equal(names, []string{"sections"}) || !slices.Equal(errors["sections"], []string{"The sections field holds at most 1 Sponsor block."}) {
+		t.Errorf("two sponsors fail %v", errors)
+	}
+
+	logo := writer.WithHeader("Accept", "application/json").
+		Upload("/admin/forge/uploads", url.Values{"resource": {"issues"}, "field": {"sections.sponsor.logo"}}, webtest.FakeImage("file", "ferris.png", 120, 40)).
+		AssertOK().
+		JSON[map[string]string]()["token"]
+	heading := map[string]any{"type": "heading", "data": map[string]any{"content": "This week"}}
+	writer.WithoutRedirects().PostJSON("/admin/forge/issues", issue(heading, sponsored(logo))).AssertFound()
+
+	saved, err := model.Query[models.Issue]().WhereEq("number", 999).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := saved.Sections.V[1].Data.(map[string]any)
+	path, _ := data["logo"].(string)
+	if !strings.HasPrefix(path, "sponsors/") || !strings.HasSuffix(path, ".png") {
+		t.Fatalf("the sponsor's logo is %v", data["logo"])
+	}
+	client.Disk("public").AssertExists(path)
 }

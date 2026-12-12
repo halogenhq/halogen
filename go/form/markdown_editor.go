@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,22 +30,24 @@ var defaultMarkdownToolbar = [][]schema.MarkdownEditorTool{
 // is rendered, as the preview renders it, rather than when it is saved.
 //
 // While its toolbar holds schema.MarkdownEditorToolAttachFiles, which the
-// default toolbar leaves out, the user attaches images, which go in as
-// ![name](token) until the save stores each and writes its URL in the
-// token's place.
+// default toolbar leaves out, the user attaches images, which upload as a
+// [FileUpload]'s files do and take its tamper protection: the editor inserts
+// each as ![name](token), and the save stores the file on the public disk
+// and writes its URL in the token's place. An image whose URL is on the
+// attachments' disk must be one that the record already holds, or the save
+// is a 422, and the images that the text no longer holds are deleted once
+// the save commits. Markdown keeps its images' URLs, so the attachments'
+// disk serves public URLs.
 type MarkdownEditor struct {
 	field[*MarkdownEditor]
 
-	toolbar       [][]schema.MarkdownEditorTool
-	minHeight     string
-	maxHeight     string
-	maxLength     int
-	minLength     int
-	acceptedTypes []string
-	maxSize       int
-	disk          string
-	directory     string
-	problems      []error
+	toolbar   [][]schema.MarkdownEditorTool
+	minHeight string
+	maxHeight string
+	maxLength int
+	minLength int
+	upload    files.Upload
+	problems  []error
 }
 
 // NewMarkdownEditor returns an editor of the text column of field, a
@@ -52,7 +56,7 @@ type MarkdownEditor struct {
 //
 //	form.NewMarkdownEditor(&c.Body).MaxLength(10_000)
 func NewMarkdownEditor[V Textual](field *V) *MarkdownEditor {
-	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, acceptedTypes: attachedImageTypes, maxSize: attachedImageMaxSize, disk: "public"}
+	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, upload: attachments(files.Storage{Disk: "public", Visibility: files.Public})}
 	e.field = newField(e, field)
 
 	return e
@@ -123,7 +127,7 @@ func (e *MarkdownEditor) MinLength(length int) *MarkdownEditor {
 // FileAttachmentsAcceptedFileTypes takes only images of these MIME types,
 // which the upload checks by the file's content.
 func (e *MarkdownEditor) FileAttachmentsAcceptedFileTypes(types ...string) *MarkdownEditor {
-	e.acceptedTypes = types
+	e.upload.Rules.AcceptedFileTypes = types
 
 	return e
 }
@@ -131,7 +135,7 @@ func (e *MarkdownEditor) FileAttachmentsAcceptedFileTypes(types ...string) *Mark
 // FileAttachmentsMaxSize takes images of at most kilobytes kilobytes of
 // 1,024 bytes.
 func (e *MarkdownEditor) FileAttachmentsMaxSize(kilobytes int) *MarkdownEditor {
-	e.maxSize = kilobytes
+	e.upload.Rules.MaxSize = int64(kilobytes)
 
 	return e
 }
@@ -139,7 +143,7 @@ func (e *MarkdownEditor) FileAttachmentsMaxSize(kilobytes int) *MarkdownEditor {
 // FileAttachmentsDisk stores the attached images on the disk named disk,
 // public unless set, whose URLs the Markdown keeps.
 func (e *MarkdownEditor) FileAttachmentsDisk(disk string) *MarkdownEditor {
-	e.disk = disk
+	e.upload.Storage.Disk = disk
 
 	return e
 }
@@ -147,7 +151,7 @@ func (e *MarkdownEditor) FileAttachmentsDisk(disk string) *MarkdownEditor {
 // FileAttachmentsDirectory stores the attached images in directory of the
 // disk, such as "comments".
 func (e *MarkdownEditor) FileAttachmentsDirectory(directory string) *MarkdownEditor {
-	e.directory = strings.Trim(directory, "/")
+	e.upload.Directory = strings.Trim(directory, "/")
 
 	return e
 }
@@ -181,11 +185,13 @@ func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if slices.ContainsFunc(e.toolbar, func(group []schema.MarkdownEditorTool) bool {
 		return slices.Contains(group, schema.MarkdownEditorToolAttachFiles)
 	}) {
-		editor.FileAttachmentsAcceptedFileTypes = e.acceptedTypes
-		if e.maxSize > 0 {
-			editor.FileAttachmentsMaxSize = new(e.maxSize)
+		editor.FileAttachmentsAcceptedFileTypes = e.upload.Rules.AcceptedFileTypes
+		if e.upload.Rules.MaxSize > 0 {
+			editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 		}
-		input.Content = &bind.Content{Disk: e.disk, Directory: e.directory}
+		upload := e.upload
+		input.Upload = &upload
+		input.Content = &bind.Content{Format: richcontent.FormatMarkdown}
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{MarkdownEditor: editor})
 
