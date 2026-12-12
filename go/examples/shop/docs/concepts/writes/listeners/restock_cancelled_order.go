@@ -16,17 +16,13 @@ import (
 // RestockCancelledOrder puts a cancelled order's items back on the shelf,
 // with the save that cancels it. List it with
 // laravel.ListenAtDispatch(listeners.RestockCancelledOrder), so that it runs
-// in the save's transaction.
+// in the save's transaction. The event's Key is the order's ID.
 func RestockCancelledOrder(ctx context.Context, e halogen.RecordUpdated) error {
 	status, changed := e.Change("status")
 	if e.Resource != "orders" || !changed || string(status.New) != `"cancelled"` {
 		return nil
 	}
-	order, err := model.Query[models.Order]().WhereEq("number", e.Key).First(ctx)
-	if err != nil {
-		return err
-	}
-	items, err := model.Query[models.OrderItem]().WhereEq("order_id", order.ID).Get(ctx)
+	items, err := model.Query[models.OrderItem]().WhereEq("order_id", e.Key).Get(ctx)
 	if err != nil {
 		return err
 	}
