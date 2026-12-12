@@ -54,6 +54,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		slug := resource.Labels().Slug
 		route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
 			route.Get("/", pages.index).Name("index")
+			p.transferRoutes(route, resource)
 			route.Get("/create", pages.create).Name("create")
 			route.Post("/", pages.store).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)

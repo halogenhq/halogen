@@ -46,6 +46,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 	View    func(record *M) auth.Ability[U]
 	Update  func(record *M) auth.Ability[U]
 	Delete  func(record *M) auth.Ability[U]
+	Export  func() auth.Ability[U]
+	Import  func() auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -73,6 +75,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	withoutVersionCheck bool
 	withoutTransactions bool
 	title               func(probe *bind.Probe, p *M) (bind.Field, error)
+	exporter            func(probe *bind.Probe, p *M) (bind.Exporter, error)
+	importer            func(probe *bind.Probe, p *M) (bind.Importer, error)
 	rules               []columnRules[M]
 	formLocked          func(ctx context.Context, record *M) (string, error)
 	createRecord        func(ctx context.Context, record *M) (*M, error)
@@ -116,6 +120,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	updatedAt    *bind.Field
 	actions      resourceActions
 	entries      resourceEntries
+	export       *bind.Exporter
+	imports      *bind.Importer
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -865,6 +871,7 @@ func (r *Resource[M, U]) boot() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootTransfers(probe, p, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
@@ -999,6 +1006,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
+	r.declareTransfers(&declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err

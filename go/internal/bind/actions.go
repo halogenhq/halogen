@@ -82,6 +82,9 @@ const (
 	BuiltinDetach     Builtin = "detach"
 	BuiltinAssociate  Builtin = "associate"
 	BuiltinDissociate Builtin = "dissociate"
+	// The built-ins that open the dialogs of a list's export and import.
+	BuiltinExport Builtin = "export"
+	BuiltinImport Builtin = "import"
 )
 
 // NewBuiltinAction returns the built-in action as Halogen declares it, of
@@ -111,6 +114,11 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.Icon = "plus"
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = "link"
+	case BuiltinExport, BuiltinImport:
+		action.LabelKey = "table." + string(builtin)
+		if kind == ActionBulk {
+			action.Schema.Icon = "download"
+		}
 	}
 	if kind == ActionBulk {
 		action.Schema.DeselectRecordsAfterCompletion = new(true)

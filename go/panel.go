@@ -45,6 +45,9 @@ type Panel[U auth.Authenticatable] struct {
 	maxPendingUploadBytes int64
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
+	// queuedNotifications tells a user what became of their queued export
+	// or import, through the panel's database notifications.
+	queuedNotifications func(ctx context.Context, user *U, notification *Notification) error
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -245,6 +248,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
 	p.pruneUploads(app)
+	p.registerTransfers(app)
 
 	return nil
 }

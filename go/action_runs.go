@@ -114,7 +114,8 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 // a page's header or the table's toolbar.
 func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
-		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage {
+		// Export and Import open their dialogs, which post to their own routes.
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage && action.Builtin != bind.BuiltinExport && action.Builtin != bind.BuiltinImport {
 			return action, true
 		}
 	}
@@ -557,7 +558,7 @@ type bulkRun struct {
 // versions, which only the rows on the page carry.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
-	if !ok || action.Kind != bind.ActionBulk {
+	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	input, err := action.Prepare(r)

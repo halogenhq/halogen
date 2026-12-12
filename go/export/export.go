@@ -1,0 +1,327 @@
+// Package export writes a resource's list to a file: the columns that its
+// table shows the user, and the columns that the export adds, as a CSV file
+// that streams to the browser, or past the export's row cap, one that a
+// queue writes and the user downloads from a notification.
+//
+//	resource.Export(func(p *models.Post) *export.Exporter {
+//		return export.New(
+//			export.NewColumn(&p.CanonicalURL).Label("Original URL"),
+//			export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+//		)
+//	})
+package export
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"time"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// MaxRows is how many records an export streams at most, unless it sets
+// its own: a list that matches more runs over a queue.
+const MaxRows = 50_000
+
+// Timeout is how long a streamed export may read records for, unless it
+// sets its own.
+const Timeout = 5 * time.Minute
+
+// Format is a kind of file that an export writes. CSV is the one that
+// Halogen ships.
+type Format = bind.ExportFormat
+
+// Exporter is a resource's export: the columns that it adds to its table's,
+// or changes, and the files that it writes.
+type Exporter struct {
+	columns    []*Column
+	formats    []Format
+	maxRows    int
+	timeout    time.Duration
+	queued     bool
+	unselected bool
+	disk       string
+}
+
+// New returns an export of the columns that the table shows the user and
+// columns, which add to them or change the table's column of their name,
+// as a CSV file.
+func New(columns ...*Column) *Exporter {
+	return &Exporter{columns: columns, formats: []Format{CSV{}}, maxRows: MaxRows, timeout: Timeout}
+}
+
+// Formats sets the kinds of file that the dialog offers, the first chosen
+// until the user picks another.
+func (e *Exporter) Formats(formats ...Format) *Exporter {
+	e.formats = formats
+
+	return e
+}
+
+// MaxRows sets how many records the export streams at most: a list that
+// matches more runs over a queue.
+func (e *Exporter) MaxRows(rows int) *Exporter {
+	e.maxRows = rows
+
+	return e
+}
+
+// Timeout sets how long a streamed export may read records for.
+func (e *Exporter) Timeout(timeout time.Duration) *Exporter {
+	e.timeout = timeout
+
+	return e
+}
+
+// Queued runs every export over a queue, whose file the user downloads from
+// a notification.
+func (e *Exporter) Queued() *Exporter {
+	e.queued = true
+
+	return e
+}
+
+// WithoutDefaultSelection starts the dialog with no column checked.
+func (e *Exporter) WithoutDefaultSelection() *Exporter {
+	e.unselected = true
+
+	return e
+}
+
+// FileDisk keeps a queued export's file on the disk named disk, rather than
+// the panel's files disk.
+func (e *Exporter) FileDisk(disk string) *Exporter {
+	e.disk = disk
+
+	return e
+}
+
+// BindExport resolves the export's columns over probe, a probe of the
+// resource's model.
+func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
+	bound := bind.Exporter{
+		Formats:    e.formats,
+		MaxRows:    e.maxRows,
+		Timeout:    e.timeout,
+		Queued:     e.queued,
+		Unselected: e.unselected,
+		Disk:       e.disk,
+		Counts:     map[string]string{},
+	}
+	var problems []error
+	if len(e.formats) == 0 {
+		problems = append(problems, errors.New("the export offers no kind of file: give it one with Formats, such as export.CSV{}"))
+	}
+	if e.maxRows < 1 {
+		problems = append(problems, fmt.Errorf("the export's row cap is %d: give MaxRows one row or more", e.maxRows))
+	}
+	ids := map[string]bool{}
+	for _, format := range e.formats {
+		if ids[format.ID()] {
+			problems = append(problems, fmt.Errorf("the export offers the %s kind of file twice: list each once", format.ID()))
+		}
+		ids[format.ID()] = true
+	}
+	names := map[string]bool{}
+	for _, column := range e.columns {
+		own, err := column.bind(probe, &bound)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		if names[own.Name] {
+			problems = append(problems, fmt.Errorf("the export has two %s columns: keep one", own.Name))
+			continue
+		}
+		names[own.Name] = true
+	}
+
+	return bound, errors.Join(problems...)
+}
+
+// columnKind is what a column writes of each record.
+type columnKind int
+
+const (
+	kindField columnKind = iota
+	kindRelated
+	kindCount
+	kindSum
+	kindAvg
+)
+
+// Column is a column of an export's file: one that the table doesn't show,
+// or one of the table's that the file writes otherwise.
+type Column struct {
+	ptr         any
+	kind        columnKind
+	related     string
+	label       string
+	model       reflect.Type
+	state       func(record any) any
+	format      func(value any) string
+	prefix      string
+	suffix      string
+	limit       int
+	separator   *string
+	unprotected bool
+}
+
+// NewColumn returns a column that writes field, a pointer to the probe's
+// field of a column, or changes how the file writes the table's column of
+// it.
+func NewColumn[V any](field *V) *Column {
+	return &Column{ptr: field}
+}
+
+// NewRelationshipColumn returns a column that writes column of the records
+// that relation, a pointer to the probe's field of a relationship, relates
+// to each record: a list of them, separated by ", " unless Separator says
+// otherwise, for a relationship to many. It is named after the relationship
+// and the column, tags__name.
+func NewRelationshipColumn[V any](relation *V, column string) *Column {
+	return &Column{ptr: relation, kind: kindRelated, related: column}
+}
+
+// NewCountColumn returns a column that writes how many records relation
+// relates to each record, which the model holds in its field tagged
+// model:"count", as a table's count column reads it.
+func NewCountColumn[V any](relation *V) *Column {
+	return &Column{ptr: relation, kind: kindCount}
+}
+
+// NewSumColumn returns a column that writes the sum of column of the
+// records that relation relates to each record, which the model holds in
+// its field tagged model:"sum=relation.column".
+func NewSumColumn[V any](relation *V, column string) *Column {
+	return &Column{ptr: relation, kind: kindSum, related: column}
+}
+
+// NewAvgColumn returns a column that writes the average of column of the
+// records that relation relates to each record, which the model holds in
+// its field tagged model:"avg=relation.column".
+func NewAvgColumn[V any](relation *V, column string) *Column {
+	return &Column{ptr: relation, kind: kindAvg, related: column}
+}
+
+// Label sets the column's header in the file.
+func (c *Column) Label(label string) *Column {
+	c.label = label
+
+	return c
+}
+
+// StateFunc writes what state returns for each record, a *M of the
+// resource's model, in place of the column's value.
+func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
+	c.model = reflect.TypeFor[M]()
+	c.state = func(record any) any { return state(record.(*M)) }
+
+	return c
+}
+
+// FormatFunc writes what format returns for each record's value, decoded
+// from its JSON, in place of the text that the table shows.
+func (c *Column) FormatFunc(format func(value any) string) *Column {
+	c.format = format
+
+	return c
+}
+
+// Prefix writes prefix before each cell that has a value.
+func (c *Column) Prefix(prefix string) *Column {
+	c.prefix = prefix
+
+	return c
+}
+
+// Suffix writes suffix after each cell that has a value.
+func (c *Column) Suffix(suffix string) *Column {
+	c.suffix = suffix
+
+	return c
+}
+
+// Limit cuts each cell to its first characters, followed by "...".
+func (c *Column) Limit(characters int) *Column {
+	c.limit = characters
+
+	return c
+}
+
+// Separator writes separator between a list's items, rather than ", ".
+func (c *Column) Separator(separator string) *Column {
+	c.separator = &separator
+
+	return c
+}
+
+// WithoutFormulaInjectionProtection writes the column's cells as they are,
+// even one that a spreadsheet would run as a formula, such as "=1+1". Every
+// other cell that starts with =, +, -, @, a tab or a carriage return is
+// written after a single quote.
+func (c *Column) WithoutFormulaInjectionProtection() *Column {
+	c.unprotected = true
+
+	return c
+}
+
+// bind resolves the column over probe, adding what it loads to exporter.
+func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportColumn, error) {
+	column := bind.ExportColumn{
+		Label:       c.label,
+		Unprotected: c.unprotected,
+		State:       c.state,
+		Format:      c.format,
+		Prefix:      c.prefix,
+		Suffix:      c.suffix,
+		Limit:       c.limit,
+		Separator:   c.separator,
+	}
+	if c.model != nil && c.model != probe.Type() {
+		return column, fmt.Errorf("an export column's StateFunc reads a *%s, but the export writes %s: write it over *%s", c.model.Name(), probe.Model(), probe.Model())
+	}
+	if c.kind == kindField {
+		field, err := probe.Resolve(c.ptr)
+		if err != nil {
+			return column, fmt.Errorf("an export column: %w", err)
+		}
+		column.Name = field.Column
+		exporter.Columns = append(exporter.Columns, column)
+		return column, nil
+	}
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return column, fmt.Errorf("an export column: %w", err)
+	}
+	switch c.kind {
+	case kindRelated:
+		if _, err := bind.ColumnOf(relation.Related, c.related); err != nil {
+			return column, fmt.Errorf("the export's %s column: %w", relation.Name, err)
+		}
+		column.Name, column.Relation, column.Column = relation.Name+"__"+c.related, relation.Name, c.related
+		exporter.Relations = append(exporter.Relations, relation.Name)
+	case kindCount:
+		field, err := probe.Count(relation)
+		if err != nil {
+			return column, fmt.Errorf("the export's %s column: %w", relation.Name+"_count", err)
+		}
+		column.Name = field.Column
+		exporter.Counts[field.Column] = relation.Name
+	default:
+		fn := map[columnKind]string{kindSum: "sum", kindAvg: "avg"}[c.kind]
+		if _, err := bind.ColumnOf(relation.Related, c.related); err != nil {
+			return column, fmt.Errorf("the export's %s column: %w", relation.Name, err)
+		}
+		field, err := probe.Aggregate(relation, fn, c.related)
+		if err != nil {
+			return column, fmt.Errorf("an export column: %w", err)
+		}
+		column.Name = field.Column
+		exporter.Aggregates = append(exporter.Aggregates, bind.Aggregate{Fn: fn, Relation: relation.Name, Column: c.related})
+	}
+	exporter.Columns = append(exporter.Columns, column)
+
+	return column, nil
+}
