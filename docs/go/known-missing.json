@@ -196,20 +196,13 @@
       "reason": "TextInput has no setters for the other text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, MacAddress, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
     },
     {
-      "page": "getting-started/alternatives",
-      "phase": "P70"
-    },
-    {
       "page": "getting-started/coding-agents",
       "phase": "P57"
     },
     {
-      "page": "getting-started/coming-from-filament",
-      "phase": "P70"
-    },
-    {
       "page": "getting-started/example-apps",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop lacks the admin second factors (T70.35) and the stock alerts plugin with its CSV download (T70.40)"
     },
     {
       "page": "infolists/entry-basics",
@@ -399,7 +392,8 @@
     },
     {
       "page": "reference/boot-configuration",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the boot checks for social login providers (T70.36), discussions (T70.37) and panel domains (T70.38) need those features"
     },
     {
       "page": "reference/boot-errors",
@@ -413,7 +407,8 @@
     },
     {
       "page": "reference/boot-resources",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "tenant domains, ownership through a parent and subscription billing checks need T70.38"
     },
     {
       "page": "reference/boot-tables",
@@ -422,19 +417,13 @@
     },
     {
       "page": "reference/commands",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/compile-errors",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the command set lacks make:halogen-cluster (T70.29), make:halogen-panel (T70.38), make:halogen-theme and generation of a standalone plugin module (T70.40)"
     },
     {
       "page": "reference/configuration",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/databases",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "social login settings need T70.36, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
     },
     {
       "page": "reference/events",
@@ -442,28 +431,23 @@
     },
     {
       "page": "reference/filament-map",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/index",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/optional-features",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the map needs relationship repeaters (T70.14), soft deletes and undo (T70.29), queued actions (T70.32) and tenant billing (T70.38)"
     },
     {
       "page": "reference/routes",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the URL helpers lack tenant domains and links across panels (T70.38)"
     },
     {
       "page": "reference/server-api",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the package map needs the discussion and collaborative draft stores (T70.37) and the record store and tenant billing interfaces (T70.38)"
     },
     {
       "page": "resources/activity-log",
       "phase": "P70",
-      "reason": "halogen:install lacks activity log storage generation (T70.33), and ActivityURL cannot target another panel (T70.38)"
+      "reason": "halogen:install lacks activity log storage generation (T70.41), and ActivityURL cannot target another panel (T70.38)"
     },
     {
       "page": "resources/authorization",
@@ -486,7 +470,7 @@
     {
       "page": "resources/global-search",
       "phase": "P70",
-      "reason": "the command palette has no custom search providers or assertions for provider groups (T70.33)"
+      "reason": "the command palette has no custom search providers or assertions for provider groups (T70.41)"
     },
     {
       "page": "resources/imports",
@@ -825,7 +809,8 @@
     },
     {
       "page": "users-and-access/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the profile cannot verify a change of email address (T70.36)"
     },
     {
       "page": "users-and-access/login",
@@ -834,19 +819,17 @@
     },
     {
       "page": "users-and-access/mfa",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
     },
     {
       "page": "users-and-access/password-confirmation",
       "phase": "P70"
     },
     {
-      "page": "users-and-access/password-reset",
-      "phase": "P70"
-    },
-    {
       "page": "users-and-access/policies",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "impersonation and guest abilities need T70.36, and discussion and moderation abilities need T70.37"
     },
     {
       "page": "users-and-access/profile",

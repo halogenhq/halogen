@@ -73,8 +73,12 @@ func (u User) EmailForVerification() string {
 
 //#endregion users-and-access/email-verification/2
 
+//#region users-and-access/password-reset/2
+
 // MailAddress is where the panel mails the member, such as a password reset
 // or a verification link.
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
+
+//#endregion users-and-access/password-reset/2
