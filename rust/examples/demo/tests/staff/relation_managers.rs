@@ -421,6 +421,12 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
         .precognitive()
         .await
         .assert_forbidden();
+    reviews
+        .call_action::<DissociateAction>(own.id, ())
+        .acting_as_staff(&author)
+        .precognitive()
+        .await
+        .assert_forbidden();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
     assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
     Ok(())
@@ -966,8 +972,10 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         "{file}"
     );
 
-    // A writer exports nothing from a colleague's record, which they can't edit.
+    // A writer's scope hides every colleague. A viewer can find the record but cannot edit it.
     let colleague = staff(Role::Author).await?;
-    posts.export().acting_as_staff(&colleague).await.assert_forbidden();
+    posts.export().acting_as_staff(&colleague).await.assert_not_found();
+    let viewer = staff(Role::Viewer).await?;
+    posts.export().acting_as_staff(&viewer).await.assert_forbidden();
     Ok(())
 }

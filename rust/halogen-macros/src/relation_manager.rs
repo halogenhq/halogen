@@ -661,6 +661,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
         })
     };
+    let check_foreign_key = foreign_key.as_ref().map(|column| {
+        quote! {
+            let (_, access) = scope.related.schema().form_for(user).await?;
+            if access.is_locked(::laravel::model::Column::name(&ResourceModel::#column)) {
+                return ::core::result::Result::Err(::laravel::abort(403));
+            }
+        }
+    });
     let link = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
@@ -675,6 +683,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #join_values_let
                 // A Precognition request is authorized as the run is, and stops before it links.
                 if ::halogen::macro_support::is_precognitive() {
+                    if action == ::halogen::relation_manager::ManagerAction::Associate {
+                        #check_foreign_key
+                    }
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
                             ::core::result::Result::Ok(key) => {
@@ -1383,6 +1394,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 if ::halogen::macro_support::is_precognitive() {
                     let record = trace.query(find(user, key, scope)).await?;
                     trace.authorize(action.authorize(user, &record)).await?;
+                    if builtin(::halogen::schema::BuiltinActionName::Dissociate) {
+                        #check_foreign_key
+                    }
                     ::halogen::macro_support::stop_precognition()?;
                 }
                 return transaction(#database_transactions, async || {
