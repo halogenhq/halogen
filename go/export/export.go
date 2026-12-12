@@ -32,6 +32,10 @@ const Timeout = 5 * time.Minute
 // Halogen ships.
 type Format = bind.ExportFormat
 
+// Cell is a cell of a row that a Format writes: its text, as the table
+// shows it, and whether it is the text of a number.
+type Cell = bind.ExportCell
+
 // Exporter is a resource's export: the columns that it adds to its table's,
 // or changes, and the files that it writes.
 type Exporter struct {

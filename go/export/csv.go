@@ -5,8 +5,6 @@ import (
 	"io"
 	"iter"
 	"strings"
-
-	"halogenhq.dev/halogen/internal/bind"
 )
 
 // BOM starts a CSV file, so that a spreadsheet reads it as UTF-8.
@@ -31,7 +29,7 @@ func (CSV) ContentType() string { return "text/csv; charset=utf-8" }
 func (CSV) IsStreamed() bool { return true }
 
 // Write writes the BOM, the headers' line and each row's.
-func (CSV) Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2[[]bind.ExportCell, error]) error {
+func (CSV) Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2[[]Cell, error]) error {
 	buffered := bufio.NewWriterSize(w, 64<<10)
 	if _, err := buffered.WriteString(BOM + Line(headers, protected)); err != nil {
 		return err

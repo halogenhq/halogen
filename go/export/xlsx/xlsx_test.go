@@ -9,11 +9,11 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/export"
 )
 
-func rowsOf(rows ...[]bind.ExportCell) iter.Seq2[[]bind.ExportCell, error] {
-	return func(yield func([]bind.ExportCell, error) bool) {
+func rowsOf(rows ...[]export.Cell) iter.Seq2[[]export.Cell, error] {
+	return func(yield func([]export.Cell, error) bool) {
 		for _, row := range rows {
 			if !yield(row, nil) {
 				return
@@ -25,9 +25,9 @@ func rowsOf(rows ...[]bind.ExportCell) iter.Seq2[[]bind.ExportCell, error] {
 func TestAWorkbookHoldsTheHeaderAndTheRowsWithTheirNumbers(t *testing.T) {
 	var file bytes.Buffer
 	rows := rowsOf(
-		[]bind.ExportCell{{Text: "Ann"}, {Text: "42", IsNumber: true}, {Text: "=1+1"}},
-		[]bind.ExportCell{{Text: "Lee"}, {Text: "9007199254740993", IsNumber: true}, {}},
-		[]bind.ExportCell{{Text: "Mai"}, {Text: "1.5", IsNumber: true}, {Text: strings.Repeat("a", excelize.TotalCellChars+5)}},
+		[]export.Cell{{Text: "Ann"}, {Text: "42", IsNumber: true}, {Text: "=1+1"}},
+		[]export.Cell{{Text: "Lee"}, {Text: "9007199254740993", IsNumber: true}, {}},
+		[]export.Cell{{Text: "Mai"}, {Text: "1.5", IsNumber: true}, {Text: strings.Repeat("a", excelize.TotalCellChars+5)}},
 	)
 	if err := write(&file, []string{"Name", "Count", "Note"}, rows, 2); err != nil {
 		t.Fatal(err)

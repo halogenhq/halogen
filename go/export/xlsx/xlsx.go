@@ -15,7 +15,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/export"
 )
 
 // maxExactInteger is the largest integer that a cell's number holds exactly.
@@ -46,11 +46,11 @@ func (Workbook) IsStreamed() bool { return false }
 
 // Write writes the workbook of headers and rows to w. A workbook's cells
 // hold text, never formulas, so protected goes unused.
-func (Workbook) Write(w io.Writer, headers []string, _ []bool, rows iter.Seq2[[]bind.ExportCell, error]) error {
+func (Workbook) Write(w io.Writer, headers []string, _ []bool, rows iter.Seq2[[]export.Cell, error]) error {
 	return write(w, headers, rows, excelize.TotalRows-1)
 }
 
-func write(w io.Writer, headers []string, rows iter.Seq2[[]bind.ExportCell, error], perSheet int) (err error) {
+func write(w io.Writer, headers []string, rows iter.Seq2[[]export.Cell, error], perSheet int) (err error) {
 	file := excelize.NewFile()
 	defer func() {
 		if closed := file.Close(); err == nil {
@@ -121,7 +121,7 @@ func write(w io.Writer, headers []string, rows iter.Seq2[[]bind.ExportCell, erro
 
 // value returns what a cell of the workbook holds of cell: its number when
 // Excel holds it exactly, and else its text, cut to what a cell holds.
-func value(cell bind.ExportCell) any {
+func value(cell export.Cell) any {
 	if cell.Text == "" {
 		return nil
 	}
