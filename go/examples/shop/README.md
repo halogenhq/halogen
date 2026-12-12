@@ -8,7 +8,7 @@ It is a nested module that uses the module in this repository (`replace halogenh
 
 | Path | Contents |
 |---|---|
-| `bootstrap/app.go` | The application: PostgreSQL, MySQL, MariaDB or SQLite, the migrations, the seed, the packages (the React renderer, the team's notifications in the `notifications` table and the admin panel) and Halogen's console commands for its users, which take the same panel value, so that `halogen:doctor` checks it |
+| `bootstrap/app.go` | The application: PostgreSQL, MySQL, MariaDB or SQLite, the migrations, the seed, the packages (the React renderer, the team's notifications in the `notifications` table and the admin panel) and Halogen's console commands for its users, which take the same panel value, so that `halogen:doctor` checks it and `halogen:prune` cleans its files |
 | `admin/panel.go` | The admin panel, as Rust Shop's: the shop's logo, with a version for dark mode, at 1.75rem, its favicon and its blue, `#3654d5`, from which the panel derives its primary shades. Its date and time pickers leave out the seconds, and it holds its account pages, its bell, its dashboard, its resources and its settings page. The sidebar holds the dashboard and the settings, then two groups, Sales with a shopping cart (orders, then customers) and Catalog with a storefront (products, categories, then tags), each resource with its own icon; order items have their pages but no item in the navigation. The login page offers **Forgot password?**, which mails a member a link to reset their password, and the bell in the header counts the member's unread notifications and opens them, such as the end of a customers' import or of a queued export |
 | `public` | The shop's logo for light and dark mode (`logo.svg`, `logo-dark.svg`) and its favicon (`favicon.svg`), Rust Shop's files, which Laravel for Go serves from the application's public directory |
 | `admin/profile.go` | The profile, first in the user menu, where a member changes their name, reads the email address they sign in with, and updates their password |
@@ -51,6 +51,8 @@ laravel queue:work
 The `log` mailer, Laravel for Go's default, writes each reset link's email to the application's log.
 
 `laravel halogen:doctor` checks the admin panel against the database: each resource's model against its table and its indexes, and the panel's settings that are unsafe outside local development. It prints the policy function behind each resource's abilities and what it finds, and fails only with `--strict`.
+
+`laravel halogen:prune` deletes the panel's stale files at once: the uploads that no save took, and the files of the exports and imports older than a week, the panel's default retention. The panel's hourly task deletes the same under `laravel schedule:work`.
 
 ## Testing it
 
