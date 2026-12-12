@@ -546,6 +546,7 @@
     "forms.fields.select.create_option": "Create a record for :label",
     "forms.fields.select.edit_option": "Edit the record chosen for :label",
     "forms.fields.select.option_form_failed": "The form couldn't be loaded.",
+    "forms.fields.select.showing": "Showing :count of :total, type to search",
     "forms.fields.tags.placeholder": "New tag",
     "forms.fields.tags.remove": "Remove :label",
     "forms.fields.tags.move_back": "Move :label back",
