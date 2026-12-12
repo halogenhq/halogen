@@ -20,10 +20,11 @@ import (
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return halogen.NewResource[models.Order, models.User]().
 		Policy(halogen.Policy[models.Order, models.User]{
-			ViewAny: policies.ViewAnyOrders,
-			Create:  policies.CreateOrder,
-			Update:  policies.UpdateOrder,
-			Delete:  policies.DeleteOrder,
+			ViewAny:    policies.ViewAnyOrders,
+			Create:     policies.CreateOrder,
+			Update:     policies.UpdateOrder,
+			Delete:     policies.DeleteOrder,
+			ShareViews: policies.ShareOrderViews,
 		}).
 		NavigationIcon("shopping-cart").
 		NavigationGroup(sales).
@@ -71,7 +72,12 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		}).
 		Table(func(o *models.Order) *table.Table {
 			return table.New(
-				table.NewTextColumn(&o.Number).Label("Order").Prefix("#").Sortable().Searchable(),
+				table.NewTextColumn(&o.Number).
+					Label("Order").
+					Prefix("#").
+					Sortable().
+					Searchable().
+					Summarize(table.NewCount().Label("Orders")),
 				table.NewRelationshipTextColumn(&o.Customer, "name").
 					Label("Customer").
 					Description(&o.ShippingCountry).
@@ -102,7 +108,11 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 				table.NewTab("delivered").Icon("package-check").Filter(&o.Status, models.OrderStatusDelivered),
 				table.NewTab("cancelled").Icon("circle-x").Filter(&o.Status, models.OrderStatusCancelled),
 			).
-				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed")).
+				Groups(
+					table.NewGroup(&o.Status).Labels(statusLabels(models.OrderStatuses)...).Collapsible(),
+					table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending(),
+				).
+				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed"), orderSegment(o)).
 				SearchPlaceholder("Search by order number or customer").
 				DefaultSort(&o.PlacedAt, table.SortDirectionDesc)
 		}).
