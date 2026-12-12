@@ -3,6 +3,7 @@
 // the channels of the page shown and reloads the props that an event feeds. pusher-js loads only in a panel that
 // broadcasts, once its first page has painted.
 import {
+    afterRequests,
     afterWrites,
     isWriting,
     NOTIFICATION,
@@ -50,14 +51,20 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
             enabledTransports: ['ws', 'wss'],
             channelAuthorization: {
                 customHandler: ({ socketId, channelName }, callback) => {
-                    http.getClient()
-                        .request({
-                            method: 'post',
-                            url: authEndpoint,
-                            signal: authorizations.signal,
-                            data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
-                            headers: { Accept: 'application/json', 'content-type': 'application/json' },
-                        })
+                    // Opening several channels at once contends for the session lock. Take a turn like a
+                    // write, so none can take the toast between a save and its redirect.
+                    const url = authEndpoint;
+                    const { signal } = authorizations;
+                    void afterRequests()
+                        .then(() =>
+                            http.getClient().request({
+                                method: 'post',
+                                url,
+                                signal,
+                                data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
+                                headers: { Accept: 'application/json', 'content-type': 'application/json' },
+                            }),
+                        )
                         .then((response) => callback(null, JSON.parse(response.data)))
                         .catch((error: unknown) =>
                             callback(error instanceof Error ? error : new Error(String(error)), null),

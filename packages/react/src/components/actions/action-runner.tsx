@@ -1,6 +1,7 @@
 import {
     afterRequests,
     failed,
+    isRequesting,
     refusedWriteToasts,
     resourceCacheTag,
     type Action,
@@ -152,14 +153,7 @@ export function useActionRunner(
             return;
         }
         if (options.optimistic) return runOptimistic(url, slug, options, t);
-        router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
-            ...(options.only && { only: options.only }),
-            preserveScroll: true,
-            invalidateCacheTags: resourceCacheTag(slug),
-            onStart: () => setRunning(url),
-            onFinish: () => setRunning(null),
-            onSuccess: (page) => !failed(page) && options.onSuccess?.(),
-        });
+        void runAction(url, slug, options, (processing) => setRunning(processing ? url : null));
     };
 
     const modal = opened && (
@@ -194,6 +188,24 @@ function opensModal(action: Action) {
         action.extraFooterActions?.length ||
         action.hasRecordModal,
     );
+}
+
+/** A direct or confirmed action waits for outstanding requests so they cannot take the redirect's toast. */
+export async function runAction(
+    url: string,
+    slug: string,
+    options: RunOptions,
+    setProcessing: (busy: boolean) => void,
+) {
+    setProcessing(true);
+    if (isRequesting()) await afterRequests();
+    router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
+        ...(options.only && { only: options.only }),
+        preserveScroll: true,
+        invalidateCacheTags: resourceCacheTag(slug),
+        onFinish: () => setProcessing(false),
+        onSuccess: (page) => !failed(page) && options.onSuccess?.(),
+    });
 }
 
 /**

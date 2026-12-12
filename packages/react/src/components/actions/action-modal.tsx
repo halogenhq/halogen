@@ -15,7 +15,7 @@ import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
-import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
+import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
@@ -134,14 +134,7 @@ function ConfirmationModal(props: ModalProps) {
     const run = () =>
         options.optimistic
             ? optimistically(props, t)
-            : router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
-                  ...(options.only && { only: options.only }),
-                  preserveScroll: true,
-                  invalidateCacheTags: resourceCacheTag(slug),
-                  onStart: () => setProcessing(true),
-                  onFinish: () => setProcessing(false),
-                  onSuccess: (page) => !failed(page) && succeeded(props),
-              });
+            : void runAction(url, slug, { ...options, onSuccess: () => succeeded(props) }, setProcessing);
     return (
         <AlertDialog
             open={open}

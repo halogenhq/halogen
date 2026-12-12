@@ -84,6 +84,21 @@ describe('connectRealtime', () => {
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
     });
 
+    it('waits for a save to land before authorizing a channel', async () => {
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
+        visit('start', 'post');
+        const authorized = new Promise((resolve) =>
+            settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, resolve),
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(request).not.toHaveBeenCalled();
+        visit('finish', 'post');
+        await expect(authorized).resolves.toBeNull();
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
         ['post', '/admin/logout'],
         ['location', '/admin/impersonation/3'],
@@ -95,6 +110,7 @@ describe('connectRealtime', () => {
         await connectRealtime(panel.broadcasting);
         const subscribe = () => settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, vi.fn());
         subscribe();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
         const signal = request.mock.calls[0][0].signal;
         expect(signal.aborted).toBe(false);
         if (method === 'location') {
@@ -107,6 +123,7 @@ describe('connectRealtime', () => {
         expect(signal.aborted).toBe(true);
         document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: { panel } } } }));
         subscribe();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
         expect(request.mock.calls[1][0].signal.aborted).toBe(false);
     });
 
