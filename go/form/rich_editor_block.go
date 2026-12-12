@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 
+	"go.laravel.com/web"
+
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,8 +20,9 @@ import (
 // through the block's own HTML. Declare it on an editor with
 // RichEditor.CustomBlock and on a renderer with Renderer.CustomBlock:
 //
-//	var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(c *MeetupCard) []form.Component {
-//		return []form.Component{form.NewSelect(&c.MeetupID).OptionsFunc(upcoming).Required()}
+//	var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
+//		upcoming, err := upcomingMeetups(ctx)
+//		return []form.Component{form.NewSelect(&c.MeetupID).Options(upcoming...).Required()}, err
 //	}).RenderFunc(renderMeetupCard)
 //
 // A config that doesn't decode into C is dropped from the content.
@@ -25,16 +30,18 @@ type CustomBlock[C any] struct {
 	id      string
 	label   string
 	icon    schema.Icon
-	items   itemForm
+	build   func(ctx context.Context, config *C) ([]Component, error)
 	render  func(ctx context.Context, config *C) (string, error)
 	preview func(ctx context.Context, config *C) (string, error)
 }
 
 // NewCustomBlock returns the block that the content stores as id, labelled
 // label in the custom blocks tool and its modal, whose form build lays out
-// over a probe of its config.
-func NewCustomBlock[C any](id, label string, build func(config *C) []Component) *CustomBlock[C] {
-	return &CustomBlock[C]{id: id, label: label, items: newItemForm(build)}
+// over a probe of its config for each request, so its options can come from
+// the database. The form takes a form's own fields, which neither upload
+// files, choose a model's records, follow other fields nor have a policy.
+func NewCustomBlock[C any](id, label string, build func(ctx context.Context, config *C) ([]Component, error)) *CustomBlock[C] {
+	return &CustomBlock[C]{id: id, label: label, build: build}
 }
 
 // Icon shows icon beside the block's label in the custom blocks tool.
@@ -103,13 +110,55 @@ func (b *CustomBlock[C]) Preview(ctx context.Context, config jsontext.Value) (st
 	return b.Render(ctx, config)
 }
 
-// BindBlockForm binds the block's form, which its modal shows, and returns
-// its schema and the inputs of its fields, which validate the values that
-// the modal sends.
-func (b *CustomBlock[C]) BindBlockForm() (schema.Form, []bind.Input, error) {
-	components, inputs, err := b.items.bind("the " + b.id + " block's form")
+// BlockForm returns the block's form as its modal shows it to the request
+// on ctx.
+func (b *CustomBlock[C]) BlockForm(ctx context.Context) (schema.Form, error) {
+	form, _, err := b.bindForm(ctx)
 
-	return schema.Form{Columns: b.items.columns, Components: components}, inputs, err
+	return form, err
+}
+
+// BlockConfig validates the values of the block's form that the request
+// sends with the form's rules, and returns the config that they make: the
+// framework's 422 when they fail.
+func (b *CustomBlock[C]) BlockConfig(r *web.Request) (jsontext.Value, error) {
+	_, inputs, err := b.bindForm(r)
+	if err != nil {
+		return nil, err
+	}
+	config, err := validate.Input[C](r, "", inputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(config)
+}
+
+// bindForm builds the block's form for the request on ctx and binds it,
+// with the inputs of its fields.
+func (b *CustomBlock[C]) bindForm(ctx context.Context) (schema.Form, []bind.Input, error) {
+	var built error
+	items := newItemForm(func(config *C) []Component {
+		components, err := b.build(ctx, config)
+		built = err
+		return components
+	})
+	what := "the " + b.id + " block's form"
+	components, inputs, err := items.bind(what)
+	if built != nil {
+		return schema.Form{}, nil, built
+	}
+	problems := []error{err}
+	for _, input := range inputs {
+		if input.Upload != nil || input.Related != nil || input.Link != nil || len(input.Parents) > 0 || input.VisibleFor != nil || input.EditableFor != nil {
+			problems = append(problems, fmt.Errorf("the %s field of %s can't upload files, choose a model's records, follow other fields or have a policy: a block's form takes a form's own fields", input.Field.Column, what))
+		}
+	}
+	if err := errors.Join(problems...); err != nil {
+		return schema.Form{}, nil, err
+	}
+
+	return schema.Form{Columns: items.columns, Components: components}, inputs, nil
 }
 
 func (b *CustomBlock[C]) decode(config jsontext.Value) (*C, bool) {

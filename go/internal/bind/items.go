@@ -1,12 +1,16 @@
 package bind
 
 import (
+	"context"
+	"encoding/json/jsontext"
 	"reflect"
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/richcontent"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Items are the items of a list field, a repeater's or a builder's: the
@@ -99,11 +103,41 @@ type Content struct {
 	Mentions *Mentions
 }
 
+// Block returns the custom block of the editor whose ID is id, when it has
+// a form that its modal shows.
+func (c *Content) Block(id string) (EditorBlock, bool) {
+	if c.Rules == nil {
+		return nil, false
+	}
+	block, ok := c.Rules.Block(id)
+	if !ok {
+		return nil, false
+	}
+	formed, ok := block.(EditorBlock)
+
+	return formed, ok
+}
+
+// EditorBlock is a rich editor's custom block with the form that its modal
+// shows, which the editor's routes answer, validate and preview.
+type EditorBlock interface {
+	richcontent.Block
+	// BlockForm returns the block's form for the request on ctx, with the
+	// options of its selects.
+	BlockForm(ctx context.Context) (schema.Form, error)
+	// BlockConfig validates the values of the form that the request sends,
+	// and returns the config that they make, as the block writes it, or the
+	// framework's 422.
+	BlockConfig(r *web.Request) (jsontext.Value, error)
+	// Preview returns what the editor shows of the block whose config is
+	// config.
+	Preview(ctx context.Context, config jsontext.Value) (string, error)
+}
+
 // Mentions are the records that a rich editor's mentions search: the
-// model, whose resource in the panel serves them, the column that labels
-// each, and the columns that the search reads.
+// model, whose resource in the panel serves them, and its records that a
+// search finds, labelled by their title column.
 type Mentions struct {
-	Model      reflect.Type
-	Title      string
-	Searchable []string
+	Model   reflect.Type
+	Records Records
 }

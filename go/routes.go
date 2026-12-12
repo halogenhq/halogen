@@ -63,12 +63,18 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
 			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
 			// The router finds /fields/{field}/option-form as specific as
-			// /{record}/actions/{action}, so these name their fixed segments
-			// as parameters that In keeps to them.
+			// /{record}/actions/{action}, and a block's routes as specific as
+			// a relation manager's, so these name their fixed segments as
+			// parameters that In keeps to them. An option form's edit and a
+			// custom block's form take one shape, so they share a route.
 			optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
 			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
-			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.optionFormEdit).Name("fields.option-form.edit")
+			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.fieldForm).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
 			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
+			route.Post("/fields/{field}/blocks/{block}", pages.blockPreview).Name("fields.blocks.preview")
+			route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks")).Where("preview", routing.In("preview")).
+				Post("/{fields}/{field}/{blocks}/{block}/{preview}", pages.storedBlockPreview).Name("fields.blocks.stored-preview")
+			route.Get("/fields/{field}/mentions", pages.editorMentions).Name("fields.mentions")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")

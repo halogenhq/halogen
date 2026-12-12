@@ -112,8 +112,8 @@ func richEditorTools(t testing.TB) []any {
 }
 
 func richEditorContent(t testing.TB) []any {
-	card := form.NewCustomBlock("meetup-card", "Meetup card", func(c *meetupCard) []form.Component {
-		return []form.Component{form.NewTextInput(&c.MeetupID).Required()}
+	card := form.NewCustomBlock("meetup-card", "Meetup card", func(_ context.Context, c *meetupCard) ([]form.Component, error) {
+		return []form.Component{form.NewTextInput(&c.MeetupID).Required()}, nil
 	}).Icon("calendar-days").RenderFunc(func(context.Context, *meetupCard) (string, error) { return "", nil })
 	content := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewRichEditor(&r.Content).

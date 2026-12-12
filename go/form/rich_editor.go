@@ -315,7 +315,11 @@ func (e *RichEditor) CustomBlock(block richcontent.Block) *RichEditor {
 //
 //	form.NewRichEditor(&p.Content).Mentions[models.User]("name", "name", "email")
 func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEditor {
-	e.mentions = &bind.Mentions{Model: reflect.TypeFor[R](), Title: title, Searchable: searchable}
+	records, err := bind.NewRecords(bind.Choices[R]{Title: title, Search: searchable})
+	if err != nil {
+		e.problems = append(e.problems, fmt.Errorf("its mentions: %w", err))
+	}
+	e.mentions = &bind.Mentions{Model: reflect.TypeFor[R](), Records: records}
 
 	return e
 }

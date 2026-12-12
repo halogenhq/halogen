@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/view"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -24,13 +26,50 @@ type MeetupCard struct {
 
 // meetupCard is the block that a post's content inserts a meetup card with,
 // choosing among the meetups to come that aren't called off.
-var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(c *MeetupCard) []form.Component {
-	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").OptionsFunc(upcomingMeetups).Required()}
-}).Icon("calendar-days")
+var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
+	upcoming, err := upcomingMeetups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").Options(upcoming...).Required()}, nil
+}).Icon("calendar-days").RenderFunc(renderMeetupCard)
+
+// renderMeetupCard renders the card of its meetup, in Hanoi's time, and
+// nothing once the meetup is deleted.
+func renderMeetupCard(ctx context.Context, card *MeetupCard) (string, error) {
+	meetup, err := model.Find[models.Meetup](ctx, card.MeetupID)
+	if db.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	place := "Online"
+	if meetup.VenueID != nil {
+		venue, err := model.Find[models.Venue](ctx, *meetup.VenueID)
+		if err != nil && !db.IsNotFound(err) {
+			return "", err
+		}
+		place = venue.Name
+	}
+	zone, err := time.LoadLocation(meetupZone)
+	if err != nil {
+		return "", err
+	}
+	html, err := view.Render(ctx, "blocks.meetup-card", map[string]any{
+		"Title":     meetup.Title,
+		"StartsAt":  meetup.StartsAt.UTC().Format(time.RFC3339),
+		"When":      meetup.StartsAt.In(zone).Format("Monday 2 January 2006, 15:04"),
+		"Place":     place,
+		"Cancelled": meetup.CancelledAt != nil,
+	})
+
+	return string(html), err
+}
 
 // upcomingMeetups returns the meetups to come that aren't called off, the
 // soonest first.
-func upcomingMeetups(ctx context.Context, _ []string) ([]schema.SelectOption, error) {
+func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
 	meetups, err := model.Query[models.Meetup]().
 		WhereGe("starts_at", time.Now()).
 		WhereNull("cancelled_at").
