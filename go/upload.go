@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
+	"go.laravel.com/routing"
 	"go.laravel.com/schedule"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -177,6 +178,57 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(map[string]string{"token": token})
+}
+
+// uploadRoute lets the uploads route take the largest file that a file
+// field of the panel's resources or of their actions' modals allows, with a
+// mebibyte for the request's other fields, when that is more than Laravel
+// for Go's 16 MiB for a request with files (web/kernel.go), which a field
+// without a MaxSize keeps.
+func (p *Panel[U]) uploadRoute(route *routing.Route) {
+	var largest int64
+	for _, resource := range p.resources {
+		if uploads, ok := resource.(interface{ uploadInputs() []bind.Input }); ok {
+			for _, input := range uploads.uploadInputs() {
+				largest = max(largest, largestUpload(input))
+			}
+		}
+	}
+	if limit := largest*1024 + 1<<20; limit > frameworkUploads {
+		route.Limits(web.Limits{Uploads: limit})
+	}
+}
+
+// frameworkUploads is Laravel for Go's limit of a request with files.
+const frameworkUploads = 16 << 20
+
+// largestUpload returns the largest MaxSize, in kilobytes, of input and of
+// its items' file fields.
+func largestUpload(input bind.Input) int64 {
+	var largest int64
+	if input.Upload != nil {
+		largest = input.Upload.Rules.MaxSize
+	}
+	if input.Items != nil {
+		for _, kind := range input.Items.Kinds {
+			for _, item := range kind.Inputs {
+				largest = max(largest, largestUpload(item))
+			}
+		}
+	}
+
+	return largest
+}
+
+func (r *Resource[M, U]) uploadInputs() []bind.Input {
+	inputs := slices.Clone(r.inputs)
+	for _, items := range r.actions.bound {
+		for _, action := range bind.Actions(items) {
+			inputs = append(inputs, action.Inputs...)
+		}
+	}
+
+	return inputs
 }
 
 // formUploadField returns the file field at sent's field of resource's

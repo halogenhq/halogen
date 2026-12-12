@@ -35,14 +35,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Post("/logout", p.logout).Name("logout")
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
-			member.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(member.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
-			route.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(route.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(route)
 		})
 	})
