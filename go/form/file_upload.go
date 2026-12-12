@@ -400,6 +400,9 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	})
 	input := resolved.input
 	input.Upload = &upload
+	if wire, dehydrate := unwrapped(column.Type); wire != nil {
+		input.Wire, input.Dehydrate = wire, dehydrate
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{FileUpload: field})
 
 	return component, []bind.Input{input}, err
