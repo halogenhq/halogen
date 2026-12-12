@@ -55,7 +55,7 @@ pub struct TestPanel<'a, U, T = ()> {
     query: String,
     /// The records' versions as the page showed them, by route key, which the runs of actions that
     /// require them send.
-    versions: BTreeMap<String, String>,
+    versions: BTreeMap<String, Value>,
     /// The path of the parent record that a nested resource's pages are under, such as
     /// `/meetups/1`, or nothing.
     parent: String,
@@ -308,11 +308,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// `versions([(post.id, page.prop("record.version").cloned().unwrap())])`. A run without one
     /// isn't checked, as a save without its version isn't.
     pub fn versions<K: Display>(mut self, versions: impl IntoIterator<Item = (K, Value)>) -> Self {
-        self.versions.extend(
-            versions
-                .into_iter()
-                .map(|(key, version)| (key.to_string(), version_text(&version))),
-        );
+        self.versions
+            .extend(versions.into_iter().map(|(key, version)| (key.to_string(), version)));
         self
     }
 
@@ -565,7 +562,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         let url = self.record_url::<R>(&key, &format!("/columns/{}", column.name()));
         let mut body = json!({ "value": value });
         if let Some(version) = self.versions.get(&key) {
-            body["version"] = Value::String(version.clone());
+            body["version"] = version.clone();
         }
         self.app.patch(url).json(body)
     }
@@ -736,7 +733,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         let mut url = self.record_url::<R>(&key, &format!("/actions/{}", A::NAME));
         if let Some(version) = self.versions.get(&key) {
             let pair = form_urlencoded::Serializer::new(String::new())
-                .append_pair("version", version)
+                .append_pair("version", &version_text(version))
                 .finish();
             url.push(if url.contains('?') { '&' } else { '?' });
             url.push_str(&pair);
@@ -1052,9 +1049,9 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// The body of a bulk action's run on the selected `keys`, with their [`versions`](Self::versions).
     fn selection(&self, keys: Vec<String>, input: Map<String, Value>) -> Value {
-        let versions: BTreeMap<&String, &String> = keys
+        let versions: BTreeMap<&String, String> = keys
             .iter()
-            .filter_map(|key| self.versions.get(key).map(|version| (key, version)))
+            .filter_map(|key| self.versions.get(key).map(|version| (key, version_text(version))))
             .collect();
         json!({ "keys": keys, "versions": versions, "input": input })
     }

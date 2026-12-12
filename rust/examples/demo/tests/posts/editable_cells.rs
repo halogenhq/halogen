@@ -103,6 +103,12 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
         .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
         .acting_as_staff(&writer)
         .await
+        .assert_not_found();
+    app.halogen()
+        .tenant(&forge)
+        .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
+        .acting_as_staff(&staff(Role::Viewer).await?)
+        .await
         .assert_forbidden();
 
     // A cleared input writes no reading time, which the edit page estimates again.
