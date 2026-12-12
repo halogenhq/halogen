@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
 )
 
@@ -130,11 +131,16 @@ func (p *Panel[U]) stack() web.Stack {
 }
 
 // rootView gives the root view what it reads beside the page, and the
-// request the panel's path.
+// request the panel's path and how the panel routes its tenants, which
+// tenancy.URL reads outside a tenant too, as the page that registers one
+// does.
 func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 
 	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, requestPanel(p)), chosenIn)
+	if p.tenancy != nil {
+		ctx = tenant.WithRouting(ctx, p.tenantRouting())
+	}
 
 	return askForScheme(next(r.WithContext(ctx)))
 }

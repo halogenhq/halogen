@@ -67,6 +67,13 @@ func With(ctx context.Context, current Current, routing Routing) context.Context
 	return log.WithHidden(ctx, routingValue, routing)
 }
 
+// WithRouting returns ctx in a request of a panel that routes its tenants as
+// routing, under no tenant, such as the page that registers one: RoutingOf
+// reads it, and the jobs that ctx dispatches carry it.
+func WithRouting(ctx context.Context, routing Routing) context.Context {
+	return log.WithHidden(ctx, routingValue, routing)
+}
+
 // Without returns ctx under no tenant.
 func Without(ctx context.Context) context.Context {
 	ctx = context.WithValue(ctx, contextKey{}, nil)

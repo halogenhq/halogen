@@ -103,3 +103,21 @@ func TestARequestsTenantReachesItsJobsAsJSON(t *testing.T) {
 		t.Error("Without keeps the tenant's key")
 	}
 }
+
+func TestAPanelsRoutingNeedsNoTenant(t *testing.T) {
+	routing := Routing{Panel: "admin", Path: "/admin", Prefix: "publication"}
+	ctx := WithRouting(context.Background(), routing)
+
+	if got, ok := RoutingOf(ctx); !ok || got != routing {
+		t.Errorf("RoutingOf = %+v, %v", got, ok)
+	}
+	if got, ok := Of(ctx); ok {
+		t.Errorf("Of = %+v under no tenant", got)
+	}
+	if _, ok := Key[int64](ctx); ok {
+		t.Error("Key reads a tenant under none")
+	}
+	if _, ok := RoutingOf(Without(ctx)); ok {
+		t.Error("Without keeps the routing")
+	}
+}
