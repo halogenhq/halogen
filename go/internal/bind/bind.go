@@ -51,6 +51,7 @@ type Probe struct {
 	value       reflect.Value
 	fields      []db.Field
 	formActions []FormAction
+	entries     []Entry
 }
 
 // NewProbe returns a probe of the model M and the pointer to it that a

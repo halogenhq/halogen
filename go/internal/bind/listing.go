@@ -109,6 +109,8 @@ func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level s
 	}
 	for _, column := range columns {
 		switch {
+		case !table.Cursor && slices.Contains(table.NullsFirst, level.Name):
+			b = OrderByNullsFirst(ctx, b, column, level.Descending)
 		case !table.Cursor:
 			b = OrderBy(ctx, b, column, level.Descending)
 		case level.Descending:
@@ -148,10 +150,7 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 		row[name] = jsontext.Value("null")
 	}
 	for _, aggregate := range t.Aggregates {
-		name := aggregate.Relation + "_" + aggregate.Fn
-		if aggregate.Column != "" {
-			name += "_" + aggregate.Column
-		}
+		name := aggregate.Name()
 		if value, ok := attributes[name]; ok {
 			row[name] = value
 			continue
@@ -174,6 +173,32 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 		}
 		row[computed.Name] = encoded
 	}
+	cells := map[string]*schema.CellState{}
+	for _, cell := range t.Cells {
+		if state := cell.State(record); state != nil {
+			cells[cell.Name] = state
+		}
+	}
+	if len(cells) > 0 {
+		if encoded, err := json.Marshal(cells); err == nil {
+			row[schema.CellStates] = encoded
+		}
+	}
+	t.RenderRow(row)
 
 	return row
+}
+
+// RenderRow renders the text of the row's columns that render theirs, such
+// as Markdown as sanitized HTML, in place.
+func (t *Table) RenderRow(row schema.ResourceRecord) {
+	for name, render := range t.Render {
+		var text string
+		if json.Unmarshal(row[name], &text) != nil {
+			continue
+		}
+		if encoded, err := json.Marshal(render(text)); err == nil {
+			row[name] = encoded
+		}
+	}
 }

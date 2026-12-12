@@ -14,11 +14,13 @@ import (
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
 // that runs a record's action, bulk-actions for the one that runs a toolbar
-// action on the selected records, form-actions for the one that runs a
+// action on the selected records, resource-actions for the one that runs an
+// action on no record, form-actions for the one that runs a
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// and relations.<verb> for a record's relation managers' endpoints.
+// relations.<verb> for a record's relation managers' endpoints, and the
+// panel's uploads, for the endpoint that keeps a file field's upload.
 // In a panel with tenants, the dashboard and the resources' routes move
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
@@ -32,12 +34,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Post("/logout", p.logout).Name("logout")
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
+			member.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
+			route.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(route)
 		})
 	})
@@ -55,7 +59,22 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Post("/actions/{action}", pages.resourceAction).Name("resource-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
+			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
+			// The router finds /fields/{field}/option-form as specific as
+			// /{record}/actions/{action}, and a block's routes as specific as
+			// a relation manager's, so these name their fixed segments as
+			// parameters that In keeps to them. An option form's edit and a
+			// custom block's form take one shape, so they share a route.
+			optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
+			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
+			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.fieldForm).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
+			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
+			route.Post("/fields/{field}/blocks/{block}", pages.blockPreview).Name("fields.blocks.preview")
+			route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks")).Where("preview", routing.In("preview")).
+				Post("/{fields}/{field}/{blocks}/{block}/{preview}", pages.storedBlockPreview).Name("fields.blocks.stored-preview")
+			route.Get("/fields/{field}/mentions", pages.editorMentions).Name("fields.mentions")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")

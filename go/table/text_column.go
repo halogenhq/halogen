@@ -10,8 +10,10 @@ import (
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -40,7 +42,32 @@ type TextColumn struct {
 	icon        schema.Icon
 	tooltip     string
 	defaultText any
+
+	cells                 cells
+	action                string
+	withoutClick          bool
+	rendering             rendering
+	words                 int
+	size                  schema.TextSize
+	weight                schema.FontWeight
+	fontFamily            schema.FontFamily
+	dateStyle             schema.DateStyle
+	timeStyle             schema.DateStyle
+	dateTooltip           schema.DateFormat
+	bulleted              bool
+	expandableLimitedList bool
+	separator             string
 }
+
+// rendering is what a text column makes of its text before the page
+// receives it.
+type rendering int
+
+const (
+	renderNone rendering = iota
+	renderMarkdown
+	renderHTML
+)
 
 // NewTextColumn returns a column that shows the column of field, a pointer
 // to a field of the probe that the resource's table function receives:
@@ -191,9 +218,9 @@ func (c *TextColumn) Wrap() *TextColumn {
 	return c
 }
 
-// LineClamp cuts the wrapped text after lines lines.
+// LineClamp wraps long text, and cuts it after lines lines.
 func (c *TextColumn) LineClamp(lines int) *TextColumn {
-	c.lineClamp = lines
+	c.wrap, c.lineClamp = true, lines
 
 	return c
 }
@@ -267,7 +294,7 @@ func (c *TextColumn) Money(currency string) *TextColumn {
 	if len(currency) != 3 || strings.ToUpper(currency) != currency {
 		c.problems = append(c.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
 	}
-	c.numeric = &schema.NumberFormat{Currency: new(currency)}
+	c.number().Currency = new(currency)
 
 	return c
 }
@@ -275,9 +302,49 @@ func (c *TextColumn) Money(currency string) *TextColumn {
 // Numeric shows a number with decimalPlaces decimals in the page's locale,
 // aligned to the cell's end.
 func (c *TextColumn) Numeric(decimalPlaces int) *TextColumn {
-	c.numeric = &schema.NumberFormat{DecimalPlaces: new(decimalPlaces)}
+	c.number().DecimalPlaces = new(decimalPlaces)
 
 	return c
+}
+
+// DivideBy divides the value by divisor before it shows, as 100 for an
+// amount stored in cents.
+func (c *TextColumn) DivideBy(divisor int64) *TextColumn {
+	if divisor <= 0 {
+		c.problems = append(c.problems, fmt.Errorf("a column can't divide by %d", divisor))
+	}
+	c.number().DivideBy = new(divisor)
+
+	return c
+}
+
+// Locale writes the number in the BCP 47 locale locale, such as vi-VN,
+// rather than in the panel's. The panel fails to boot when locale isn't a
+// BCP 47 language tag.
+func (c *TextColumn) Locale(locale string) *TextColumn {
+	if err := i18n.CheckTag(locale); err != nil {
+		c.problems = append(c.problems, fmt.Errorf("the column's locale: %w", err))
+	}
+	c.number().Locale = new(locale)
+
+	return c
+}
+
+// Compact shows the number in its short form, as in "1.2K".
+func (c *TextColumn) Compact() *TextColumn {
+	c.number().Compact = new(true)
+
+	return c
+}
+
+// number returns the column's number format, which a number setter sets a
+// part of.
+func (c *TextColumn) number() *schema.NumberFormat {
+	if c.numeric == nil {
+		c.numeric = &schema.NumberFormat{}
+	}
+
+	return c.numeric
 }
 
 // Prefix shows text before the value.
@@ -303,7 +370,7 @@ func (c *TextColumn) List() *TextColumn {
 
 // LimitList shows a list's first count items, and how many more it holds.
 func (c *TextColumn) LimitList(count int) *TextColumn {
-	c.list, c.limitList = true, count
+	c.limitList = count
 
 	return c
 }
@@ -339,6 +406,182 @@ func (c *TextColumn) Icon(icon schema.Icon) *TextColumn {
 // Tooltip sets the tooltip of every cell.
 func (c *TextColumn) Tooltip(tooltip string) *TextColumn {
 	c.tooltip = tooltip
+
+	return c
+}
+
+// Action runs the record action A, one of the resource's RecordActions, on
+// a click on the cell, in place of the row's link. The panel fails to boot
+// when the resource's rows don't offer A:
+//
+//	table.NewTextColumn(&p.Title).Action[Publish]()
+func (c *TextColumn) Action[A any]() *TextColumn {
+	action := reflect.TypeFor[A]()
+	for action.Kind() == reflect.Pointer {
+		action = action.Elem()
+	}
+	c.action = halogen.Kebab(action.Name())
+
+	return c
+}
+
+// WithoutClick leaves the cell out of the row's link, so that a click on
+// it, such as to select its text, opens nothing.
+func (c *TextColumn) WithoutClick() *TextColumn {
+	c.withoutClick = true
+
+	return c
+}
+
+// TooltipFunc sets each record's tooltip to what tooltip returns for it, or
+// none for "", in place of Tooltip's. The list runs it on the server, for
+// each row.
+func (c *TextColumn) TooltipFunc[M any](tooltip func(record *M) string) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
+	c.cells.tooltip = func(record any) string { return tooltip(record.(*M)) }
+
+	return c
+}
+
+// ColorFunc colors each record's value with the color that color returns
+// for it, or none for "", in place of Colors and Color, as for a meetup
+// that is full:
+//
+//	table.NewTextColumn(&m.Seats).ColorFunc(func(m *models.Meetup) schema.Color { ... })
+func (c *TextColumn) ColorFunc[M any](color func(record *M) schema.Color) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "ColorFunc")
+	c.cells.color = func(record any) schema.Color { return color(record.(*M)) }
+
+	return c
+}
+
+// IconFunc shows the icon that icon returns for each record before its
+// value, or none for "", in place of Icon's.
+func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "IconFunc")
+	c.cells.icon = func(record any) schema.Icon { return icon(record.(*M)) }
+
+	return c
+}
+
+// DescriptionFunc shows the text that description returns for each record
+// below its value, smaller and muted, or none for "", in place of
+// Description's column.
+func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
+	c.cells.description = func(record any) string { return description(record.(*M)) }
+
+	return c
+}
+
+// Markdown renders the text as Markdown: the server turns it into HTML and
+// sanitizes it before any page receives it, so a <script> in it never runs.
+func (c *TextColumn) Markdown() *TextColumn {
+	c.rendering = renderMarkdown
+
+	return c
+}
+
+// HTML renders the text as HTML, which the server sanitizes before any page
+// receives it.
+func (c *TextColumn) HTML() *TextColumn {
+	c.rendering = renderHTML
+
+	return c
+}
+
+// Words cuts the text after words words, with an ellipsis.
+func (c *TextColumn) Words(words int) *TextColumn {
+	c.words = words
+
+	return c
+}
+
+// Size sets the size of the text, such as schema.TextSizeLG.
+func (c *TextColumn) Size(size schema.TextSize) *TextColumn {
+	c.size = size
+
+	return c
+}
+
+// Weight sets the weight of the text, such as schema.FontWeightBold.
+func (c *TextColumn) Weight(weight schema.FontWeight) *TextColumn {
+	c.weight = weight
+
+	return c
+}
+
+// FontFamily sets the family of the text's font, such as
+// schema.FontFamilyMono for a code or a slug.
+func (c *TextColumn) FontFamily(family schema.FontFamily) *TextColumn {
+	c.fontFamily = family
+
+	return c
+}
+
+// DateStyle sets how long a date that the column shows is written, such as
+// schema.DateStyleLong for "November 2, 2026".
+func (c *TextColumn) DateStyle(style schema.DateStyle) *TextColumn {
+	c.dateStyle = style
+
+	return c
+}
+
+// TimeStyle sets how long a time that the column shows is written, such as
+// schema.DateStyleShort for "9:30 AM".
+func (c *TextColumn) TimeStyle(style schema.DateStyle) *TextColumn {
+	c.timeStyle = style
+
+	return c
+}
+
+// DateTooltip shows the instant's date in a tooltip on the cell.
+func (c *TextColumn) DateTooltip() *TextColumn {
+	c.dateTooltip = schema.DateFormatDate
+
+	return c
+}
+
+// DateTimeTooltip shows the instant's date and time in a tooltip on the
+// cell, as beside Since's "3 days ago".
+func (c *TextColumn) DateTimeTooltip() *TextColumn {
+	c.dateTooltip = schema.DateFormatDateTime
+
+	return c
+}
+
+// TimeTooltip shows the instant's time in a tooltip on the cell.
+func (c *TextColumn) TimeTooltip() *TextColumn {
+	c.dateTooltip = schema.DateFormatTime
+
+	return c
+}
+
+// SinceTooltip shows how long ago the instant was in a tooltip on the cell.
+func (c *TextColumn) SinceTooltip() *TextColumn {
+	c.dateTooltip = schema.DateFormatSince
+
+	return c
+}
+
+// Bulleted shows a list column's items as a bulleted list.
+func (c *TextColumn) Bulleted() *TextColumn {
+	c.bulleted = true
+
+	return c
+}
+
+// ExpandableLimitedList lets the user show the items past LimitList's.
+func (c *TextColumn) ExpandableLimitedList() *TextColumn {
+	c.expandableLimitedList = true
+
+	return c
+}
+
+// Separator shows the text as a list of the parts that separator divides
+// it into, such as "," for "rust, ops".
+func (c *TextColumn) Separator(separator string) *TextColumn {
+	c.separator = separator
 
 	return c
 }
@@ -427,7 +670,57 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		text.Default = encoded
 	}
 
-	return bound{base: &text.ColumnBase, text: true, badge: c.badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+	text.Size, text.Weight, text.FontFamily = c.size, c.weight, c.fontFamily
+	text.DateStyle, text.TimeStyle, text.DateTooltip = c.dateStyle, c.timeStyle, c.dateTooltip
+	computed := c.kind == kindComputed
+	if (c.dateStyle != "" || c.timeStyle != "" || c.dateTooltip != "") && !computed && !isMoment(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column's date styles and tooltips are a date's, which only a time.Time or a date.Date column holds", field.Column))
+	}
+	if (c.bulleted || c.expandableLimitedList) && !computed && !isList(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column holds a %s, which Bulleted and ExpandableLimitedList, a list's, can't show", field.Column, field.Type))
+	}
+	if (c.rendering != renderNone || c.words > 0 || c.separator != "") && !computed && !isText(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column holds a %s, which Markdown, HTML, Words and Separator, a text's, can't show", field.Column, field.Type))
+	}
+	for value, set := range map[**bool]bool{
+		&text.WithoutClick:          c.withoutClick,
+		&text.Bulleted:              c.bulleted,
+		&text.ExpandableLimitedList: c.expandableLimitedList,
+		&text.HTML:                  c.rendering != renderNone,
+	} {
+		if set {
+			*value = new(true)
+		}
+	}
+	if c.words > 0 {
+		text.Words = new(int64(c.words))
+	}
+	if c.separator != "" {
+		text.Separator = new(c.separator)
+	}
+	if c.action != "" {
+		text.Action = new(c.action)
+	}
+	cell, err := c.cells.state(probe, field.Column)
+	problems = append(problems, err)
+	column := bound{base: &text.ColumnBase, text: true, badge: c.badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, action: c.action}
+	switch c.rendering {
+	case renderMarkdown:
+		column.render = markdown.HTML
+	case renderHTML:
+		column.render = markdown.Sanitize
+	}
+
+	return column, errors.Join(problems...)
+}
+
+// isText reports whether t, a column's type, holds text.
+func isText(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t.Kind() == reflect.String
 }
 
 // checkTimezone returns the problem of the column's time zone over field.

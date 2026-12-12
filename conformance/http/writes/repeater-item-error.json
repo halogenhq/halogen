@@ -1,0 +1,35 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator creates a meetup whose speakers fail their own form's rules: each error is keyed by the item's path in the list, as speakers.1.name, and the first speaker, which passes, has none.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Rust Hanoi",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "speakers": [
+                        { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false },
+                        { "name": "", "topic": "Compilers", "minutes": 45, "keynote": true },
+                        { "name": "Minh", "topic": "Kernels", "minutes": 500, "keynote": false, "github": "minh.nguyen" }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "speakers.1.name": ["The name field is required."],
+                        "speakers.1.email": "$any",
+                        "speakers.2.minutes": ["The minutes field must not be greater than 120."],
+                        "speakers.2.github": "$any"
+                    }
+                }
+            }
+        }
+    ]
+}

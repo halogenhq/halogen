@@ -2,6 +2,8 @@ package action
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -37,6 +39,10 @@ type Definition[M, I any] struct {
 	inModal              bool
 	rateLimit            *rate.Limit
 	requiresVersion      bool
+	keyBindings          []KeyBinding
+	modalHeading         func(record *M) string
+	modalDescription     func(record *M) string
+	fill                 func(ctx context.Context, record *M) (I, error)
 	inputs               []bind.Input
 }
 
@@ -139,6 +145,122 @@ func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
 	return d
 }
 
+// KeyBindings runs the action when one of bindings is pressed on a page that
+// shows it, as its trigger would: in a page's header, or on the table row
+// that has the focus. The page's shortcut sheet lists them, and the command
+// palette offers the header's:
+//
+//	d.KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift())
+//
+// The resource fails to boot when two actions of one page share a binding,
+// or one takes the panel's mod+k or ?, or the form's mod+s.
+func (d *Definition[M, I]) KeyBindings(bindings ...KeyBinding) *Definition[M, I] {
+	d.keyBindings = bindings
+
+	return d
+}
+
+// ModalHeadingFunc sets the modal's heading to the one that heading gives
+// the record that the modal opens on, which the page loads as it opens.
+func (d *Definition[M, I]) ModalHeadingFunc(heading func(record *M) string) *Definition[M, I] {
+	d.modalHeading = heading
+
+	return d
+}
+
+// ModalDescriptionFunc sets the text under the modal's heading to the one
+// that description gives the record that the modal opens on, such as the
+// headline that readers will see:
+//
+//	d.ModalDescriptionFunc(func(post *models.Post) string {
+//		return "Readers see “" + post.Title + "” on the website."
+//	})
+func (d *Definition[M, I]) ModalDescriptionFunc(description func(record *M) string) *Definition[M, I] {
+	d.modalDescription = description
+
+	return d
+}
+
+// FillFunc starts the modal's fields from the input that fill gives the
+// record that the modal opens on, for the user on ctx, in place of their
+// defaults. A field that the user may not see starts from nothing.
+func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I, error)) *Definition[M, I] {
+	d.fill = fill
+
+	return d
+}
+
+// formActionProblem says why a form action can't have what the definition
+// sets, or "" when it can: a form action runs on the form's state as the
+// page shows it, with its trigger and a confirmation at most.
+func (d *Definition[M, I]) formActionProblem() string {
+	switch {
+	case d.schema != nil || d.fill != nil || d.requiresVersion:
+		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
+	case len(d.keyBindings) > 0:
+		return "has no key bindings: only a page's and a table's actions have"
+	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
+		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
+	}
+
+	return ""
+}
+
+// recordModal returns what the modal shows of a record, nil for a modal
+// that shows the same on every record.
+func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Context, record any) (schema.ActionModal, error) {
+	if d.modalHeading == nil && d.modalDescription == nil && d.fill == nil {
+		return nil
+	}
+	heading, description, fill := d.modalHeading, d.modalDescription, d.fill
+
+	return func(ctx context.Context, record any) (schema.ActionModal, error) {
+		var modal schema.ActionModal
+		of := record.(*M)
+		if heading != nil {
+			modal.Heading = new(heading(of))
+		}
+		if description != nil {
+			modal.Description = new(description(of))
+		}
+		if fill == nil {
+			return modal, nil
+		}
+		input, err := fill(ctx, of)
+		if err != nil {
+			return modal, err
+		}
+		modal.Fill, err = shownFill(ctx, inputs, input)
+
+		return modal, err
+	}
+}
+
+// shownFill returns the values of input, by field, of the fields of inputs
+// that the user on ctx may see.
+func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]jsontext.Value, error) {
+	access, err := bind.ResolveAccess(ctx, inputs)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	var values map[string]jsontext.Value
+	if err := json.Unmarshal(encoded, &values); err != nil {
+		return nil, err
+	}
+	shown := map[string]jsontext.Value{}
+	for _, field := range inputs {
+		if value, ok := values[field.Field.Column]; ok && !access.IsHidden(field.Field.Column) {
+			shown[field.Field.Column] = value
+		}
+	}
+
+	return shown, nil
+}
+
 // bind returns the action's schema under name, with the form of its modal
 // and what it collects bound over a probe of I.
 func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
@@ -167,10 +289,20 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
 		}
+		if problem := bind.FormActionsProblem(bound.Actions, fmt.Sprintf("the %s action's modal", name)); problem != nil {
+			problems = append(problems, problem)
+		}
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
+	action.Inputs = inputs
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
+	if len(d.keyBindings) > 0 {
+		action.Schema.KeyBindings = new(written(d.keyBindings))
+	}
+	if action.Modal = d.recordModal(inputs); action.Modal != nil {
+		action.Schema.HasRecordModal = new(true)
+	}
 	if d.visible != nil {
 		visible := d.visible
 		action.Visible = func(_ context.Context, record any) bool { return visible(record.(*M)) }

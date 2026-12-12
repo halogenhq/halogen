@@ -1,0 +1,60 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor saves a draft's content with a script, an event handler, a frame and a link that runs script: the save keeps the paragraphs, the emphasis and the links, drops the script with its text, the handler and the frame, and leaves the link that runs script without its address, each link opening without access to the page.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "title": "Laravel for Rust in practice",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": {
+                    "title": "Laravel for Rust in practice",
+                    "content": "<p onclick=\"steal()\">Read <strong>this</strong> first.</p><script>steal()</script><iframe src=\"https://evil.test\"></iframe><p><a href=\"javascript:steal()\">Win</a> or <a href=\"https://forge.test/rust\">learn Rust</a>.</p>"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/2/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "content": "<p>Read <strong>this</strong> first.</p><p><a rel=\"noopener noreferrer nofollow\">Win</a> or <a href=\"https://forge.test/rust\" rel=\"noopener noreferrer nofollow\">learn Rust</a>.</p>",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -33,24 +33,32 @@ type story struct {
 func storyForm(t *testing.T) []any {
 	t.Helper()
 	probe, s := bind.NewProbe[story]()
-	bound, err := form.New(
-		form.NewTextInput(&s.Title).DisabledOn(schema.OperationEdit),
-		form.NewToggle(&s.Published),
-		form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
-		form.NewTextInput(&s.Words).DisabledWhen(form.Field(&s.Published).IsTrue()).Default(0),
-		form.NewToggle(&s.Pinned).HiddenWhen(form.Field(&s.Featured).IsTrue()),
-		form.NewToggle(&s.Featured).HiddenWhen(form.Field(&s.Pinned).IsTrue()),
-	).BindForm(probe)
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(bound.Schema.Components)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var components []any
-	if err := json.Unmarshal(encoded, &components); err != nil {
-		t.Fatal(err)
+	for _, built := range []*form.Form{
+		form.New(
+			form.NewTextInput(&s.Title).DisabledOn(schema.OperationEdit),
+			form.NewToggle(&s.Published),
+			form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
+			form.NewTextInput(&s.Words).DisabledWhen(form.Field(&s.Published).IsTrue()).Default(0),
+		),
+		// A form refuses two fields that hide each other, so each binds
+		// alone, and the kit reads the page they make as a browser would.
+		form.New(form.NewToggle(&s.Pinned).HiddenWhen(form.Field(&s.Featured).IsTrue())),
+		form.New(form.NewToggle(&s.Featured).HiddenWhen(form.Field(&s.Pinned).IsTrue())),
+	} {
+		bound, err := built.BindForm(probe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(bound.Schema.Components)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded []any
+		if err := json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		components = append(components, decoded...)
 	}
 
 	return components
@@ -164,6 +172,41 @@ func TestALiveFieldsChangeSendsTheFormsStateAndReadsWhatItsHookSet(t *testing.T)
 	want := map[string]any{"action": "update", "key": "5", "field": "published", "state": map[string]any{"title": "Rust", "published": true}}
 	if !reflect.DeepEqual(sent, want) {
 		t.Errorf("the change sends %v, not %v", sent, want)
+	}
+}
+
+func TestAFormActionSendsTheFormsStateAndReadsWhatItDid(t *testing.T) {
+	var sent map[string]any
+	browser := webtest.New(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/admin/stories/form-actions/publish-now" {
+			http.NotFound(w, r)
+			return
+		}
+		sent = nil
+		if err := json.UnmarshalRead(r.Body, &sent); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"state":{"published":true},"notification":{"status":"success","title":"Published"},"redirect":"/admin/stories/5"}`))
+	}))
+
+	stories := ResourceAt("/admin/stories")
+	stories.FormAction("publish-now", map[string]any{"title": "Rust"}).Record(5).Send(t, browser).
+		AssertSet("published", true).
+		AssertNotSet("title").
+		AssertNotification(schema.StatusSuccess, "Published").
+		AssertRedirect("/admin/stories/5")
+	want := map[string]any{"action": "update", "key": "5", "state": map[string]any{"title": "Rust"}}
+	if !reflect.DeepEqual(sent, want) {
+		t.Errorf("the run sends %v, not %v", sent, want)
+	}
+
+	stories.FormAction("publish-now", nil).Send(t, browser)
+	if sent["action"] != "create" || sent["key"] != nil {
+		t.Errorf("a run on the create form sends %v", sent)
+	}
+	if status := stories.FormAction("waive-fee", nil).Send(t, browser).Response.Status; status != http.StatusNotFound {
+		t.Errorf("a refused run answers %d, which a test reads", status)
 	}
 }
 

@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
-	"halogenhq.dev/halogen/react"
 )
 
 // member is a user of a panel whose time zone is their own.
@@ -34,7 +34,7 @@ const vietnamese = `{"auth.login.fields.password": "Mật khẩu", "resources.cr
 // unless the member sets their own zone.
 func languagesClient(t *testing.T, configure func(panel *halogen.Panel[member]) *halogen.Panel[member]) *laraveltest.Client {
 	t.Helper()
-	renderer := react.New()
+	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
 		Renderer(renderer).
 		Translations("vi", []byte(vietnamese)).

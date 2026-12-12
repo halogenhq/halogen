@@ -72,11 +72,14 @@ type TextInput struct {
 // Its label derives from the column's name, "Name" for name. A number
 // column's input takes a number, a whole one on an integer column, and a
 // decimal column's reads as one while it stays text, so that no float
-// rounds its digits.
+// rounds its digits. A page that writes a number column that isn't a
+// pointer requires it, unless the field has a default.
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TextInput]{self: t}
+	// An empty number input sends null, which a column that isn't a pointer can't take.
+	t.needsValue = isNumber(reflect.TypeFor[V]()) && !isNullable(reflect.TypeFor[V]())
 	switch valueType(reflect.TypeFor[V]()).Kind() {
 	case reflect.Int, reflect.Int32, reflect.Int64:
 		t.inputType = schema.TextInputTypeNumber
@@ -237,6 +240,21 @@ func (t *TextInput) MaxValue(max float64) *TextInput {
 // money. Only the browser checks it.
 func (t *TextInput) Step(step float64) *TextInput {
 	t.step = &step
+
+	return t
+}
+
+// PrefixAction adds an action at the start of the input's box.
+func (t *TextInput) PrefixAction(action Action) *TextInput {
+	t.actions.prefix = append(t.actions.prefix, action)
+
+	return t
+}
+
+// SuffixAction adds an action at the end of the input's box, such as one
+// that copies its value.
+func (t *TextInput) SuffixAction(action Action) *TextInput {
+	t.actions.suffix = append(t.actions.suffix, action)
 
 	return t
 }

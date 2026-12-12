@@ -1,21 +1,18 @@
 package parity
 
 import (
-	"encoding/json/v2"
-	"os"
-	"path/filepath"
-	"reflect"
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 )
 
-// formLayouts builds the cases of forms/form-layouts but "entries in a
-// form, on the edit page", whose TextEntry waits for the entries (T70.15),
-// so the declaration stays in known-missing.json until then.
+func init() {
+	declarations["forms/form-layouts"] = formLayouts
+}
+
 func formLayouts(t testing.TB) []any {
 	return []any{
 		formCase("a section with a description, and one collapsed", halogen.OperationCreate,
@@ -118,6 +115,13 @@ func formLayouts(t testing.TB) []any {
 			none,
 			text("Draft"), text("What the post says."), text("Publish"), role("textbox", "Title"), roleNamed("button", "forms.wizard.next"),
 		),
+		formCase("entries in a form, on the edit page", halogen.OperationEdit,
+			formOf(t, func(p *post) *form.Form {
+				return form.New(entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime(), form.NewTextInput(&p.Title))
+			}),
+			map[string]any{"created_at": "2026-10-30T12:00:00Z", "title": "Rust in production"},
+			role("textbox", "Title"), text("Created"),
+		),
 	}
 }
 
@@ -179,59 +183,5 @@ func layoutOptions(t testing.TB) []any {
 			none,
 			roleNamed("navigation", "forms.table_of_contents"), role("link", "Content"), role("link", "Publishing"), role("heading", "Content"),
 		),
-	}
-}
-
-// TestTheLayoutsBuildTheCasesOfTheirFiles compares each case that Go builds of
-// a layouts' file with the frozen case of the same name, and validates it
-// against the contract, until the file's every case is built and its
-// declaration joins declarations.
-func TestTheLayoutsBuildTheCasesOfTheirFiles(t *testing.T) {
-	for file, build := range map[string]func(testing.TB) []any{
-		"form-layouts.json": formLayouts,
-	} {
-		data, err := os.ReadFile(filepath.Join(conformance, "corpus", "v1", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var corpus struct {
-			Cases []map[string]any `json:"cases"`
-		}
-		if err := json.Unmarshal(data, &corpus); err != nil {
-			t.Fatal(err)
-		}
-		frozen := map[string]map[string]any{}
-		for _, c := range corpus.Cases {
-			frozen[c["name"].(string)] = c
-		}
-		for _, c := range build(t) {
-			encoded, err := json.Marshal(c)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var built map[string]any
-			if err := json.Unmarshal(encoded, &built); err != nil {
-				t.Fatal(err)
-			}
-			name, _ := built["name"].(string)
-			want, ok := frozen[name]
-			if !ok {
-				t.Errorf("%s has no case %q", file, name)
-				continue
-			}
-			if !reflect.DeepEqual(want, built) {
-				expected, _ := json.Marshal(want)
-				t.Errorf("%s, %q: the builders differ from the frozen case:\nexpected %s\nbuilt    %s", file, name, expected, encoded)
-			}
-			parts, err := halogentest.CorpusParts(encoded)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, part := range parts {
-				if err := halogentest.Validate(part.Definition, part.Value); err != nil {
-					t.Errorf("%s, %q, %s: %v", file, name, part.Name, err)
-				}
-			}
-		}
 	}
 }

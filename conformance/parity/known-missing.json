@@ -3,67 +3,7 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/file-upload",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/file-upload-handling",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/rich-editor",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/rich-editor-tools",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/rich-editor-content",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/rich-editor-collaborative",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/markdown-editor",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/markdown-editor-attachments",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/repeater",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/builder",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/list-items",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/list-modes",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/form-layouts",
             "phase": "P70"
         },
         {
@@ -74,61 +14,6 @@
         {
             "language": "go",
             "declaration": "forms/select-search-results",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/text-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/icon-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/image-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/key-value-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/repeatable-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/infolist-layouts",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/infolist-section-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/icon-column-labels",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/entry-presentation",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/image-column",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/column-presentation",
             "phase": "P70"
         },
         {

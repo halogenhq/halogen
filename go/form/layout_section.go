@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -27,6 +28,7 @@ type Section struct {
 	persistCollapsed bool
 	inlineLabel      bool
 	withoutGrow      bool
+	lazy             bool
 	headerActions    []Action
 	footerActions    []Action
 	components       []Component
@@ -140,6 +142,16 @@ func (s *Section) WithoutGrow() *Section {
 	return s
 }
 
+// Lazy loads the entries of an infolist's section once it shows, rather
+// than with the record: the View page sends their states as the optional
+// prop lazyEntries.<key>, whose key is the heading in kebab case. A lazy
+// section inside it loads its own entries.
+func (s *Section) Lazy() *Section {
+	s.lazy = true
+
+	return s
+}
+
 // HeaderActions adds actions to the section's header, beside its heading.
 func (s *Section) HeaderActions(actions ...Action) *Section {
 	s.headerActions = append(s.headerActions, actions...)
@@ -158,6 +170,14 @@ func (s *Section) FooterActions(actions ...Action) *Section {
 func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q section", s.heading)
 	shown, err := s.visibility(probe, outer, what)
+	var lazy *string
+	if s.lazy {
+		if !outer.infolist {
+			err = errors.Join(err, fmt.Errorf("%s is lazy, which only an infolist's section is: leave Lazy off in a form", what))
+		}
+		shown.lazy = halogen.Kebab(s.heading)
+		lazy = &shown.lazy
+	}
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
 	formActions, headerErr := bindActions(probe, "", s.headerActions)
 	if headerErr != nil {
@@ -188,6 +208,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		Heading:          s.heading,
 		Icon:             s.icon,
 		InlineLabel:      flagOn(s.inlineLabel),
+		Lazy:             lazy,
 		PersistCollapsed: flagOn(s.persistCollapsed),
 		Secondary:        flagOn(s.secondary),
 		HeaderActions:    headerActions,

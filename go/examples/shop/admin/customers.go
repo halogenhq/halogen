@@ -25,6 +25,9 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			Update:  policies.UpdateCustomer,
 			Delete:  policies.DeleteCustomer,
 		}).
+		NavigationIcon("users").
+		NavigationGroup(sales).
+		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(

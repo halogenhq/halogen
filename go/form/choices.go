@@ -86,7 +86,28 @@ func (c *choices) check(column string, t reflect.Type, keyed map[string]map[stri
 func (c *choices) rule() validation.Rule {
 	disabled := c.disabledValues()
 
-	return rule.In(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
+	return in(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
+}
+
+// in is the rule that a value is one of values, or for a list, that each of
+// its items is, so an empty list passes as Laravel's in rule passes it:
+// Laravel for Go's rule.In refuses an empty list.
+func in(values ...string) validation.Rule {
+	return listIn{in: rule.In(values...)}
+}
+
+type listIn struct {
+	in validation.Rule
+}
+
+// Validate passes an empty list, and checks any other value with In.
+func (l listIn) Validate(ctx context.Context, field validation.Field) error {
+	value := reflect.ValueOf(field.Value)
+	if (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
+		return nil
+	}
+
+	return l.in.Validate(ctx, field)
 }
 
 // holds reports whether a column of type t, or of its items for a list,

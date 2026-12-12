@@ -69,6 +69,14 @@ func NewQueryFilter(name string) *QueryFilter {
 	return f
 }
 
+// AlwaysVisible shows the filter whatever the user chooses, as a select
+// filter's AlwaysVisible does.
+func (f *QueryFilter) AlwaysVisible() *QueryFilter {
+	f.set("alwaysOn", true)
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *QueryFilter) Label[T i18n.Words](label T) *QueryFilter {
@@ -126,6 +134,9 @@ func (f *QueryFilter) Schema[I any](build func(i *I) *form.Form) *QueryFilter {
 		bound, err := build(i).BindForm(probe)
 		if err != nil {
 			return inputForm{}, err
+		}
+		if problem := bind.FormActionsProblem(bound.Actions, "it"); problem != nil {
+			return inputForm{}, problem
 		}
 		return inputForm{
 			typ:         reflect.TypeFor[I](),

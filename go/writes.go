@@ -55,18 +55,28 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 		return r.store(req)
 	}
 
-	return db.TransactionValue(req, func(ctx context.Context) (any, error) {
-		return r.store(req.WithContext(ctx))
+	var record any
+	err := inWriteTransaction(req, func(ctx context.Context) error {
+		var err error
+		record, err = r.store(req.WithContext(ctx))
+		return err
 	})
+
+	return record, err
 }
 
 // store creates a record of the request's input.
-func (r *Resource[M, U]) store(req *web.Request) (any, error) {
+func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	record := new(M)
 	written, err := r.validate(req, OperationCreate, nil)
 	if err != nil {
 		return nil, err
 	}
+	stored, err := r.storeFiles(req, &written, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = stored.settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -96,16 +106,39 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
 		}
 	}
-	if err := model.Create(req, record); err != nil {
-		return nil, err
+	if r.createRecord == nil {
+		if err := model.Create(req, record); err != nil {
+			return nil, err
+		}
+		stored.hold(req)
+	} else {
+		// A replaced create may write before it fails.
+		stored.hold(req)
+		created, err := r.createRecord(req, record)
+		if err != nil {
+			return nil, err
+		}
+		if created == nil {
+			return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
+		}
+		record = created
 	}
 	if r.relation != nil && r.relation.created != nil {
 		key, err := model.RouteKey(record, r.keyColumn)
 		if err != nil {
 			return nil, err
 		}
-		if err := r.relation.created(req, key); err != nil {
-			return nil, err
+		// A replaced create may return a record that the owner has already.
+		related := false
+		if r.createRecord != nil {
+			if related, err = r.relation.related().Where(r.keyColumn, "=", key).Exists(req); err != nil {
+				return nil, err
+			}
+		}
+		if !related {
+			if err := r.relation.created(req, key); err != nil {
+				return nil, err
+			}
 		}
 	}
 	linkChanges, err := r.link(req, record, written, nil)
@@ -165,7 +198,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		return r.update(req, record.(*M))
 	}
 
-	return db.Transaction(req, func(ctx context.Context) error {
+	return inWriteTransaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
 			return r.update(req, record.(*M))
@@ -228,11 +261,16 @@ func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 }
 
 // update writes the form's fields to record.
-func (r *Resource[M, U]) update(req *web.Request, record *M) error {
+func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	written, err := r.validate(req, OperationEdit, record)
 	if err != nil {
 		return err
 	}
+	stored, err := r.storeFiles(req, &written, record)
+	if err != nil {
+		return err
+	}
+	defer func() { err = stored.settle(req, err) }()
 	if r.mutateBeforeSave != nil {
 		data := r.formData(&written, OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {
@@ -275,6 +313,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 	if err := model.Update(req, record, values); err != nil {
 		return err
 	}
+	stored.hold(req)
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err
@@ -443,6 +482,9 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	if err != nil {
 		return written{}, err
 	}
+	if err := validate.ItemsForProcessing(r.inputs, input); err != nil {
+		return written{}, err
+	}
 	access, err := bind.ResolveAccess(req, r.inputs)
 	if err != nil {
 		return written{}, err
@@ -460,6 +502,13 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		}
 		if locked {
 			access = access.LockAll(r.inputs)
+		}
+		// A section's save writes the fields it sends alone.
+		if savesSection(req) {
+			access = access.LockAll(slices.DeleteFunc(slices.Clone(r.inputs), func(field bind.Input) bool {
+				_, sent := input[field.Field.Column]
+				return sent
+			}))
 		}
 	}
 	var defaults map[int]jsontext.Value
@@ -486,7 +535,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 
 	wire := validate.Wire(r.inputs, operation)
 	var rules []validation.FieldRules
-	var inputs, defaulted []int
+	var inputs, defaulted, listed []int
 	var validated []bind.Input
 	for i, field := range r.inputs {
 		column := field.Field.Column
@@ -497,6 +546,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			continue
 		}
 		validated = append(validated, field)
+		listed = append(listed, i)
 		_, sent := input[column]
 		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
@@ -525,7 +575,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			inputs = append(inputs, i)
 		}
 	}
-	if err := req.ValidateInto(wire.Interface(), rules...); err != nil {
+	if err := validate.Items(req, r.inputs, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.

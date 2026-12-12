@@ -13,6 +13,8 @@ import (
 	"demo/admin"
 	"demo/database/migrations"
 	"demo/database/seeders"
+	"demo/resources"
+	"demo/services"
 )
 
 // Options returns The Forge's application: SQLite or PostgreSQL, as
@@ -24,6 +26,8 @@ func Options() laravel.Options {
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
 		Migrations: migrations.All,
 		Seeders:    seeders.All,
+		Views:      resources.Views,
+		Services:   laravel.BuildServices(services.New),
 		Packages:   []laravel.Package{react.New(), admin.Panel()},
 	}
 }

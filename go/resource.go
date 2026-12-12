@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -59,6 +61,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
+	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
+	navigation          resourceNavigation
+	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
@@ -70,6 +75,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	title               func(probe *bind.Probe, p *M) (bind.Field, error)
 	rules               []columnRules[M]
 	formLocked          func(ctx context.Context, record *M) (string, error)
+	createRecord        func(ctx context.Context, record *M) (*M, error)
 	mutateBeforeFill    func(ctx context.Context, data *FormData[M], record *M) error
 	mutateBeforeCreate  func(ctx context.Context, data *FormData[M]) error
 	mutateBeforeSave    func(ctx context.Context, data *FormData[M], record *M) error
@@ -81,6 +87,13 @@ type Resource[M any, U auth.Authenticatable] struct {
 	afterDelete         func(ctx context.Context, record *M) error
 	managers            []registeredManager
 	combineManagers     bool
+	// What a create and a save show and lead to.
+	createRedirect           func(record *M) RedirectPage
+	editRedirect             func(record *M) RedirectPage
+	createdNotification      func(ctx context.Context, record *M) (*Notification, error)
+	savedNotification        func(ctx context.Context, record *M) (*Notification, error)
+	maxContentWidth          schema.Width
+	withoutStickyFormActions bool
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
 	relation *relationBinding[M]
@@ -102,6 +115,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      resourceActions
+	entries      resourceEntries
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -222,6 +236,18 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // wait for a commit. A write that needs a transaction of its own still runs
 // in one: a save that sends its record's version, a create or a save that
 // links records through a belongs-to-many field, and a save of a form that
+// CreateRecordFunc creates the record of the create page through write in
+// place of the model's insert, such as a record that a service creates.
+// write receives the record that the form's valid values fill, as
+// MutateBeforeCreate changes them, with the tenant's key set, between the
+// create hooks and in the create's transaction, and returns the record it
+// created, which the page goes to.
+func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record *M) (*M, error)) *Resource[M, U] {
+	r.createRecord = write
+
+	return r
+}
+
 // FormLockedFunc locks or whose tree select leaves the record out.
 func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 	r.withoutTransactions = true
@@ -374,6 +400,318 @@ func (r *Resource[M, U]) AfterDelete(hook func(ctx context.Context, record *M) e
 	return r
 }
 
+// RedirectPage is where a resource's create or edit page goes once it saves
+// a record. A record page that the user may not open falls back to the edit
+// page, then the View page, then the list.
+type RedirectPage int
+
+// The pages that a save goes to.
+const (
+	// RedirectPageEdit is the saved record's edit page, where a save goes
+	// unless the panel or the resource sets otherwise.
+	RedirectPageEdit RedirectPage = iota
+	// RedirectPageIndex is the resource's list.
+	RedirectPageIndex
+	// RedirectPageView is the saved record's View page.
+	RedirectPageView
+)
+
+// CreatePageRedirectFunc sends the create page, once it creates a record, to
+// the page that redirect gives for the record, in place of the panel's
+// ResourceCreatePageRedirect. "Create & create another" still returns to the
+// create page.
+func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
+	r.createRedirect = redirect
+
+	return r
+}
+
+// EditPageRedirectFunc sends the edit page, once it saves a record, to the
+// page that redirect gives for the record, in place of the panel's
+// ResourceEditPageRedirect. A section's save stays on the edit page.
+func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
+	r.editRedirect = redirect
+
+	return r
+}
+
+// CreatedNotificationFunc replaces the toast of a create with the one that
+// notification gives for the created record, none when it returns nil.
+// Without it, the toast names the model, with the record's title and a link
+// to its View page. An error fails the request once the record is created.
+func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
+	r.createdNotification = notification
+
+	return r
+}
+
+// SavedNotificationFunc replaces the toast of a save with the one that
+// notification gives for the saved record, none when it returns nil, such
+// as a link to its View page from ViewURL:
+//
+//	posts.SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
+//		view, err := posts.ViewURL(ctx, post)
+//		return halogen.NewNotification("Post saved").
+//			Actions(halogen.NewNotificationAction("View").URL(view)), err
+//	})
+func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
+	r.savedNotification = notification
+
+	return r
+}
+
+// MaxContentWidth sets how wide the content of the resource's pages is at
+// most, in place of the panel's.
+func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
+	r.maxContentWidth = width
+
+	return r
+}
+
+// WithoutStickyFormActions leaves the form's buttons at the end of the
+// create and edit pages, rather than in a bar at the bottom of the window
+// that says whether the form has unsaved changes.
+func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
+	r.withoutStickyFormActions = true
+
+	return r
+}
+
+// savedToast returns the toast that the resource's hook gives record once it
+// is created, or else saved, and false when it has no hook.
+func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
+	hook := r.savedNotification
+	if created {
+		hook = r.createdNotification
+	}
+	if hook == nil {
+		return nil, false, nil
+	}
+	toast, err := hook(ctx, record.(*M))
+
+	return toast, true, err
+}
+
+// savedPage returns the page that the resource's hook sends record to once
+// it is created, or else saved, and false when it has no hook.
+func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool) {
+	hook := r.editRedirect
+	if created {
+		hook = r.createRedirect
+	}
+	if hook == nil {
+		return RedirectPageEdit, false
+	}
+
+	return hook(record.(*M)), true
+}
+
+// recordTitle returns record's title, its record title attribute's value as
+// text, and "" for a resource without one.
+func (r *Resource[M, U]) recordTitle(record any) (string, error) {
+	if r.titleColumn == "" {
+		return "", nil
+	}
+	stored, err := wireRecord(record)
+	if err != nil {
+		return "", err
+	}
+	value := stored[r.titleColumn]
+	var title string
+	if json.Unmarshal(value, &title) == nil {
+		return title, nil
+	}
+	if string(value) == "null" {
+		return "", nil
+	}
+
+	return string(value), nil
+}
+
+// fillForm returns form, the create page's for the request on ctx, starting
+// with the values of fill, by column, that its URL's fill[...] sets: each
+// value that reads as its field's, for a field that a create writes from
+// the request and that the user may see and change. Any other value is left
+// out.
+func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill map[string]any) (schema.Form, error) {
+	if len(fill) == 0 {
+		return form, nil
+	}
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return schema.Form{}, err
+	}
+	values := map[string]jsontext.Value{}
+	for _, input := range r.inputs {
+		column := input.Field.Column
+		value, ok := fill[column]
+		if !ok || !input.Writes(OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+			continue
+		}
+		if decoded, ok := fillValue(input.WireType(), value); ok {
+			values[column] = decoded
+		}
+	}
+
+	return bind.Fill(form, values), nil
+}
+
+// fillValue returns value, a text or a list of texts of the query string,
+// as the JSON of t, and false when it doesn't read as one.
+func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
+	var raw jsontext.Value
+	switch value := value.(type) {
+	case string:
+		raw = queryJSON(t, value)
+	case []string:
+		list := t
+		for list.Kind() == reflect.Pointer {
+			list = list.Elem()
+		}
+		if list.Kind() != reflect.Slice {
+			return nil, false
+		}
+		items := make([]jsontext.Value, len(value))
+		for i, item := range value {
+			items[i] = queryJSON(list.Elem(), item)
+		}
+		var err error
+		if raw, err = json.Marshal(items); err != nil {
+			return nil, false
+		}
+	}
+	decoded := reflect.New(t)
+	if json.Unmarshal(raw, decoded.Interface()) != nil {
+		return nil, false
+	}
+	encoded, err := json.Marshal(decoded.Elem().Interface())
+
+	return encoded, err == nil
+}
+
+// queryJSON returns text as the JSON of t: as it is when it reads as a t,
+// as a number or a boolean does, or else as a JSON string.
+func queryJSON(t reflect.Type, text string) jsontext.Value {
+	if json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
+		return jsontext.Value(text)
+	}
+	quoted, _ := json.Marshal(text)
+
+	return quoted
+}
+
+// IndexURL returns the URL of the resource's list in the panel of the
+// request on ctx, under its tenant.
+func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
+	return r.url(ctx, "index")
+}
+
+// CreateURL returns the URL of the resource's create page in the panel of
+// the request on ctx, under its tenant, whose form starts with the values
+// that fill sets, such as the post that a comment answers:
+//
+//	comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
+//		data.Set(&data.Record().PostID, post.ID)
+//	})
+//
+// A value of a field that a create doesn't write from the request, or that
+// the user may not change, is left out.
+func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormData[M])) (string, error) {
+	location, err := r.url(ctx, "create")
+	if err != nil {
+		return "", err
+	}
+	query, err := r.fillQuery(fill)
+	if err != nil || len(query) == 0 {
+		return location, err
+	}
+
+	return location + "?" + query.Encode(), nil
+}
+
+// EditURL returns the URL of record's edit page in the panel of the request
+// on ctx, under its tenant.
+func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
+	key, err := r.RouteKey(record)
+	if err != nil {
+		return "", err
+	}
+
+	return r.url(ctx, "edit", "record", key)
+}
+
+// ViewURL returns the URL of record's View page in the panel of the request
+// on ctx, under its tenant.
+func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error) {
+	key, err := r.RouteKey(record)
+	if err != nil {
+		return "", err
+	}
+
+	return r.url(ctx, "show", "record", key)
+}
+
+// url returns the URL of the resource's route verb with params in the panel
+// of the request on ctx.
+func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
+	panel, ok := ctx.Value(panelKey{}).(interface {
+		routeName(slug, verb string) string
+	})
+	if !ok {
+		return "", errors.New("halogen: a resource's URL is in the panel of the request it serves, and the context carries none")
+	}
+
+	return urls.Route(ctx, panel.routeName(r.labels.Slug, verb), routeParams(ctx, params...)...)
+}
+
+// fillQuery returns the query string of the create page's form that fill
+// starts: fill[column] for a value, as text, and fill[column][] for each
+// item of a list.
+func (r *Resource[M, U]) fillQuery(fill []func(data *FormData[M])) (url.Values, error) {
+	data := newFormData(new(M), nil, func(column string) (bind.Input, bool) {
+		input, ok := r.input(column, OperationCreate)
+		return input, ok && input.Writes(OperationCreate) && input.FillOnCreate == nil
+	})
+	for _, set := range fill {
+		set(data)
+	}
+	if data.err != nil {
+		return nil, data.err
+	}
+	query := url.Values{}
+	for _, input := range data.written {
+		marshaled, err := json.Marshal(input.Field.In(reflect.ValueOf(data.record)))
+		encoded := jsontext.Value(marshaled)
+		if err != nil {
+			return nil, err
+		}
+		var items []jsontext.Value
+		if encoded.Kind() == '[' && json.Unmarshal(encoded, &items) == nil {
+			for _, item := range items {
+				query.Add("fill["+input.Field.Column+"][]", queryText(item))
+			}
+			continue
+		}
+		query.Set("fill["+input.Field.Column+"]", queryText(encoded))
+	}
+
+	return query, nil
+}
+
+// queryText returns value, as JSON, as a query string's text: a string's
+// text, nothing for null, and any other value's JSON.
+func queryText(value jsontext.Value) string {
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+	if string(value) == "null" {
+		return ""
+	}
+
+	return string(value)
+}
+
 // Form sets the resource's create and edit form, which build returns over p,
 // a probe of the model whose fields its fields point to:
 //
@@ -518,12 +856,17 @@ func (r *Resource[M, U]) boot() []error {
 		RecordRouteKeyName: r.routeKey,
 		Form:               form.Schema,
 		Table:              table.Schema,
+		MaxContentWidth:    r.maxContentWidth,
+	}
+	if !r.withoutStickyFormActions {
+		r.declared.FormActionsAreSticky = new(true)
 	}
 	if r.titleColumn != "" {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
 	return problems
@@ -634,14 +977,6 @@ func (r *Resource[M, U]) HasTenantOwnership() bool {
 	return r.owner != nil || r.shared
 }
 
-// NavigationItem returns the resource's item in the navigation of the panel
-// whose resources are under base, such as /admin.
-func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
-	url := base + "/" + r.labels.Slug
-
-	return schema.NavigationItem{Label: r.labels.NavigationLabel, URL: url, ActivePattern: url + "*"}
-}
-
 // Declared returns the resource's schema as the user on ctx sees it:
 // without the fields and the layouts that their VisibleFor hides, with the
 // fields that their EditableFor locks read-only, and with the texts and the
@@ -659,6 +994,11 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 	if declared.Table, err = bind.AdjustTable(ctx, r.list.Adjustments, declared.Table); err != nil {
 		return schema.Resource{}, err
 	}
+	list, withheld, err := r.list.For(ctx)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
@@ -671,8 +1011,11 @@ func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schem
 	if err != nil {
 		return schema.Form{}, err
 	}
+	if form, err = bind.Defaults(ctx, r.inputs, access.Form(form)); err != nil {
+		return schema.Form{}, err
+	}
 
-	return bind.Defaults(ctx, r.inputs, access.Form(form))
+	return r.grantOptionForms(ctx, access, form)
 }
 
 // lockedForm returns the form of record's edit page for the user on ctx
@@ -775,11 +1118,17 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	builder, err := bind.List(req, r.scoped(req), &r.list, query, r.keyColumn)
+	list, withheld, err := r.list.For(req)
 	if err != nil {
 		return Listing{}, err
 	}
-	indicators, err := r.filterIndicators(req, query)
+	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	builder, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	if err != nil {
+		return Listing{}, err
+	}
+	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(withheld, column) })
+	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -791,7 +1140,7 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
-		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators}, err
 	case r.list.Simple:
@@ -800,7 +1149,7 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
 	}
@@ -809,16 +1158,16 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 		return Listing{}, err
 	}
 	records := &schema.Paginator{}
-	rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
 }
 
 // filterIndicators returns the chips that say what query's filters keep, by
 // filter, of those that give them.
-func (r *Resource[M, U]) filterIndicators(ctx context.Context, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
+func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
 	indicators := map[string][]schema.FilterIndicator{}
-	for _, filter := range r.list.Filters {
+	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
 		if !ok || filter.Indicators == nil {
 			continue
@@ -861,19 +1210,23 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 // matching returns the resource's records that query's search, filters and
 // tab match, within its scope.
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
+	list, _, err := r.list.For(ctx)
+	if err != nil {
+		return nil, err
+	}
 	builder := r.scoped(ctx)
 	if query.Search != nil {
-		builder = bind.Search(ctx, builder, r.list.Searchable, r.list.SearchRelated, *query.Search)
+		builder = bind.Search(ctx, builder, list.Searchable, list.SearchRelated, *query.Search)
 	}
 
-	return bind.Narrow(ctx, builder, &r.list, query)
+	return bind.Narrow(ctx, builder, list, query)
 }
 
 // listed writes paginator, a page of items, into records, as the list's
 // records prop sends it, with each of its data, the page's records, as the
 // browser receives it, its route key and the table's columns alone, and
 // returns the items as the list's rows.
-func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
 	encoded, err := json.Marshal(paginator)
 	if err != nil {
 		return nil, err
@@ -885,7 +1238,7 @@ func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]s
 		if err := toWire(record); err != nil {
 			return nil, err
 		}
-		(*data)[i] = r.list.Row(&items[i], record, r.indexColumns)
+		(*data)[i] = list.Row(&items[i], record, columns)
 	}
 	rows := make([]any, len(items))
 	for i := range items {

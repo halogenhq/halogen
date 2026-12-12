@@ -8,7 +8,7 @@
     {
       "page": "actions/bulk-actions",
       "phase": "P70",
-      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.9)"
+      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.28)"
     },
     {
       "page": "actions/confirmation",
@@ -17,7 +17,7 @@
     {
       "page": "actions/index",
       "phase": "P70",
-      "reason": "it describes resource, page and user-menu actions, downloads and optimistic runs, which Go's actions don't have yet (T70.9)"
+      "reason": "it describes user-menu actions (T70.18), downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
     },
     {
       "page": "actions/key-bindings",
@@ -25,16 +25,18 @@
     },
     {
       "page": "actions/modals",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "an action's modal has no extra footer actions (T70.20), and no test covers a wizard's steps in a modal"
     },
     {
       "page": "actions/optimistic",
       "phase": "P70",
-      "reason": "actions have no optimistic row patch (T70.9)"
+      "reason": "actions have no optimistic runs (T70.28)"
     },
     {
       "page": "actions/placing-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "actions have no place on dashboards (T70.17), in the user menu (T70.18) or in other panels (T70.38), and there is no ResourceURLAction (T70.17)"
     },
     {
       "page": "actions/queued-actions",
@@ -43,7 +45,7 @@
     {
       "page": "actions/rate-limits",
       "phase": "P70",
-      "reason": "definitions have no notification of their own for a throttled run, and there are no resource, page or user-menu actions, downloads or password confirmation (T70.9)"
+      "reason": "definitions have no notification of their own for a throttled run (T70.23), and there are no user-menu actions (T70.18), downloads (T70.19) or password confirmation (T70.36)"
     },
     {
       "page": "actions/reference",
@@ -52,7 +54,7 @@
     {
       "page": "actions/results",
       "phase": "P70",
-      "reason": "notifications have no actions, so a toast has no buttons, and results no download or partial work (T70.9)"
+      "reason": "a toast's button can't run an action (T70.18), and results have no download or partial work (T70.19) and no application data (T70.9)"
     },
     {
       "page": "actions/undo",
@@ -61,7 +63,7 @@
     {
       "page": "actions/url-actions",
       "phase": "P70",
-      "reason": "URL actions have no VisibleFor and resources no create URL with values filled in (T70.45), and entries have no suffix URL action (T70.15)"
+      "reason": "URLFunc takes no context, so a URL action can't build a create URL with values filled in (T70.45), and there is no ResourceURLAction with its count badge (T70.17)"
     },
     {
       "page": "concepts/authorization",
@@ -138,7 +140,8 @@
     },
     {
       "page": "extending/custom-components",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go has custom entries and rich editor blocks alone: no custom field, column, filter or layout and no asset modules (T70.25), and no make:halogen-component (T70.20)"
     },
     {
       "page": "extending/custom-elements",
@@ -154,7 +157,8 @@
     },
     {
       "page": "extending/render-hooks",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "render hooks have no asset modules (T70.25), and HookPage no record key (T70.20)"
     },
     {
       "page": "extending/renderer-integration",
@@ -166,7 +170,8 @@
     },
     {
       "page": "forms/builder",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a select in a block can't choose a related record, as the sample's product block does, since a block's item is no model, and Go Shop's categories have no page of blocks (T70.16)"
     },
     {
       "page": "forms/checkbox",
@@ -174,13 +179,11 @@
     },
     {
       "page": "forms/color-picker",
-      "phase": "P70",
-      "reason": "the usage sample's table has a ColorColumn (T70.13)"
+      "phase": "P70"
     },
     {
       "page": "forms/date-time-picker",
-      "phase": "P70",
-      "reason": "its test region runs against Go Shop's orders, whose day placed has no BeforeDate"
+      "phase": "P70"
     },
     {
       "page": "forms/dependent-options",
@@ -192,31 +195,13 @@
       "phase": "P70"
     },
     {
-      "page": "forms/expressions",
-      "phase": "P70",
-      "reason": "fields have no VisibleOn and forms no DisabledWhen or locking (T70.9)"
-    },
-    {
       "page": "forms/extra-inputs",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a form has no input beside its model's columns (T70.16)"
     },
     {
       "page": "forms/field-authorization",
       "phase": "P70"
-    },
-    {
-      "page": "forms/field-basics",
-      "phase": "P70",
-      "reason": "fields have no VisibleOn, no hint actions (T70.9) and no panel FormDefaults (T70.7)"
-    },
-    {
-      "page": "forms/file-upload",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/form-actions",
-      "phase": "P70",
-      "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
     },
     {
       "page": "forms/hidden",
@@ -232,10 +217,6 @@
       "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
     },
     {
-      "page": "forms/markdown-editor",
-      "phase": "P70"
-    },
-    {
       "page": "forms/one-time-code-input",
       "phase": "P70"
     },
@@ -246,15 +227,17 @@
     {
       "page": "forms/relationship-select",
       "phase": "P70",
-      "reason": "Select has no QueryFunc, SearchableColumns, OptionLabelFunc, OptionsLimit, option forms or IgnoreRecord, and there is no TableSelect (T70.5)"
+      "reason": "Select has no CreateOptionFormWith and there is no TableSelect, which the halogen crate lacks too"
     },
     {
       "page": "forms/repeater",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built (T70.14)"
     },
     {
       "page": "forms/rich-editor",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the editor's extensions (Rust's plugin) aren't built (T70.14), nor its shared editing (T70.37)"
     },
     {
       "page": "forms/select",
@@ -266,8 +249,7 @@
     },
     {
       "page": "forms/time-picker",
-      "phase": "P70",
-      "reason": "its samples and test region run against Go Shop's orders, whose form has no TimePicker for the delivery time"
+      "phase": "P70"
     },
     {
       "page": "forms/toggle-buttons",
@@ -275,18 +257,12 @@
     },
     {
       "page": "forms/tree-selects",
-      "phase": "P70",
-      "reason": "TreeSelect has no QueryFunc (T70.45)"
-    },
-    {
-      "page": "forms/validation",
-      "phase": "P70",
-      "reason": "resources have no rules hook and no exists rule setter, and panels no FormDefaults (T70.7)"
+      "phase": "P70"
     },
     {
       "page": "forms/validation-rules",
       "phase": "P70",
-      "reason": "fields have no MultipleOf, GT, GTE, LT, LTE or CurrentPassword setters, file rules (T70.13) or OneTimeCodeInput (T70.34)"
+      "reason": "TextInput has no setters for the text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, UUID, IP, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
     },
     {
       "page": "getting-started/alternatives",
@@ -314,43 +290,53 @@
     },
     {
       "page": "getting-started/quickstart",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the test kit has no schema snapshot (T70.24)"
     },
     {
       "page": "infolists/code-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
     },
     {
       "page": "infolists/color-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no colors and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/entry-basics",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the layouts' record visibility and section actions wait on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no cost and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/icon-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's customers have no addresses or contact channels, and its products no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/image-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the missing file check waits on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no View page (T70.16)"
     },
     {
       "page": "infolists/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "an action's modal takes no infolist above its fields (T70.15), and Go Shop's products have no View page (T70.16)"
     },
     {
       "page": "infolists/key-value-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
     },
     {
       "page": "infolists/repeatable-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's customers have no addresses and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/text-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, and TextEntry has no Locale (T70.15)"
     },
     {
       "page": "integrations/access",
@@ -382,8 +368,7 @@
     },
     {
       "page": "layouts/compose",
-      "phase": "P70",
-      "reason": "its samples need FileUpload (T70.13)"
+      "phase": "P70"
     },
     {
       "page": "layouts/content",
@@ -437,23 +422,28 @@
     },
     {
       "page": "pages/custom-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/schema-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "schema pages aren't built, so Go Shop has no settings page (T70.15)"
     },
     {
       "page": "panels/branding",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no favicon, touch icon, theme color, manifest, colors, fonts or theme modes (T70.25)"
     },
     {
       "page": "panels/breadcrumbs",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no clusters, nested resources, record pages or page headings (T70.29)"
     },
     {
       "page": "panels/clusters",
@@ -490,7 +480,8 @@
     },
     {
       "page": "panels/layout",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no sidebar settings (T70.25), and no custom pages (T70.20) or schema pages (T70.18) to give their own width"
     },
     {
       "page": "panels/middleware",
@@ -502,11 +493,13 @@
     },
     {
       "page": "panels/navigation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, and no navigation item stands for a resource or a page, as NavigationItem::resource does (T70.15)"
     },
     {
       "page": "panels/user-menu",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
     },
     {
       "page": "plugins/build",
@@ -566,7 +559,8 @@
     },
     {
       "page": "reference/boot-forms",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no collaborative field, whose missing drafts one of its errors names (T70.37)"
     },
     {
       "page": "reference/boot-resources",
@@ -622,25 +616,16 @@
     },
     {
       "page": "resources/authorization",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40) and no schema pages (T70.18)"
     },
     {
       "page": "resources/create-a-resource",
       "phase": "P70"
     },
     {
-      "page": "resources/create-page",
-      "phase": "P70",
-      "reason": "resources have no create page redirect or created notification and panels no redirect default (T70.45), and the Create page has no header actions, content width or WithoutStickyFormActions"
-    },
-    {
       "page": "resources/definition",
       "phase": "P70"
-    },
-    {
-      "page": "resources/edit-page",
-      "phase": "P70",
-      "reason": "resources have no edit page redirect or saved notification and panels no redirect default (T70.45), the Edit page has no WithoutStickyFormActions, and its section sample needs RichEditor (T70.14)"
     },
     {
       "page": "resources/exports",
@@ -669,12 +654,12 @@
     {
       "page": "resources/lifecycle-hooks",
       "phase": "P70",
-      "reason": "its follow-up sample deletes a product's images, which need FileUpload (T70.13), and resources have no extra input for their hooks"
+      "reason": "a resource's hooks take no extra input (T70.45)"
     },
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources have no URL helpers, such as a record's URL in a panel or a create URL with values filled in (T70.45)"
+      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), toasts no mark-as-read (T70.18), and there are no clusters or nested resources (T70.29)"
     },
     {
       "page": "resources/list-page",
@@ -695,7 +680,7 @@
     {
       "page": "resources/relation-managers",
       "phase": "P70",
-      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no suppliers for its attach samples (T70.11)"
+      "reason": "it shows join-row columns and undo from the toast, which Go's relation managers don't have yet (T70.11)"
     },
     {
       "page": "resources/replacing-writes",
@@ -708,7 +693,7 @@
     {
       "page": "resources/simple-resources",
       "phase": "P70",
-      "reason": "its sample sets the navigation's icon, group and sort (T70.15), and the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
+      "reason": "the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
     },
     {
       "page": "resources/soft-deletes",
@@ -716,10 +701,6 @@
     },
     {
       "page": "resources/stale-saves",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/view-page",
       "phase": "P70"
     },
     {
@@ -736,21 +717,17 @@
     },
     {
       "page": "tables/color-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no colors, which the column shows (T70.16)"
     },
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "columns have no card setters, Grow, WrapHeader, URLFunc, URLToRelated, vertical alignment or nulls ordering (T70.10)"
+      "reason": "URLFunc and URLToRelated wait on P26, which the Rust page ignores and T70.28 ports"
     },
     {
       "page": "tables/custom-data",
       "phase": "P70"
-    },
-    {
-      "page": "tables/date-filter",
-      "phase": "P70",
-      "reason": "its samples read a Placed date filter on Go Shop's orders, which their table doesn't have"
     },
     {
       "page": "tables/editable-cells",
@@ -759,12 +736,7 @@
     {
       "page": "tables/empty-state",
       "phase": "P70",
-      "reason": "tables have no EmptyStateAction and no custom empty state (T70.10, render hooks with T70.15)"
-    },
-    {
-      "page": "tables/filter-basics",
-      "phase": "P70",
-      "reason": "filters have no Name or AlwaysVisible setter, and a hidden column doesn't take its filters (T70.10)"
+      "reason": "Table has no EmptyStateAction for a list header action or EmptyState for a render hook's component (T70.10)"
     },
     {
       "page": "tables/filter-layout",
@@ -777,15 +749,12 @@
     {
       "page": "tables/icon-column",
       "phase": "P70",
-      "reason": "IconColumn has no ColorFunc, IconFunc, TooltipFunc or icon sizes (T70.10)"
-    },
-    {
-      "page": "tables/image-column",
-      "phase": "P70"
+      "reason": "Go Shop's customers have no contact channels, which the list sections' samples read (T70.16)"
     },
     {
       "page": "tables/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "tables have no custom data source or client-side tables (T70.27)"
     },
     {
       "page": "tables/large-tables",
@@ -806,7 +775,7 @@
     {
       "page": "tables/relationship-columns",
       "phase": "P70",
-      "reason": "its samples read Go Shop's categories' ProductsCount and customers' OrdersCount, which its models don't have"
+      "reason": "it shows lazy computed columns, which Go's columns don't have yet (T70.10)"
     },
     {
       "page": "tables/reordering",
@@ -827,7 +796,7 @@
     {
       "page": "tables/select-filter",
       "phase": "P70",
-      "reason": "SelectFilter has no EnumOptions, QueryFunc for relationship choices or OptionLabelFunc (T70.10)"
+      "reason": "the relationship choices' QueryFunc and OptionLabelFunc wait on P49, which the Rust page ignores and T70.27 ports"
     },
     {
       "page": "tables/sort",
@@ -838,18 +807,14 @@
       "phase": "P70"
     },
     {
-      "page": "tables/tabs",
-      "phase": "P70"
-    },
-    {
       "page": "tables/text-column",
       "phase": "P70",
-      "reason": "TextColumn has no Action, ColorFunc, DescriptionFunc, IconFunc, TooltipFunc, SearchableIndividually, WithoutGlobalSearch, WithoutSearchFolding, WithoutClick, collation or TextSize (T70.10)"
+      "reason": "TextColumn has no SortCollation or WithoutSearchFolding (T70.22), and no SearchableIndividually or WithoutGlobalSearch (T70.27)"
     },
     {
       "page": "tables/text-formatting",
       "phase": "P70",
-      "reason": "TextColumn has no Bulleted, Separator, ExpandableLimitedList, HTML, DivideBy, date styles or date tooltips (T70.10)"
+      "reason": "TextColumn has no Time (T70.10)"
     },
     {
       "page": "tables/text-input-column",
@@ -902,7 +867,7 @@
     {
       "page": "testing/authorization",
       "phase": "P70",
-      "reason": "halogentest has no schema snapshot per role, as Rust's assert_schema_snapshot (T70.24)"
+      "reason": "the test kit has no schema snapshot per role (T70.24)"
     },
     {
       "page": "testing/browser-tests",

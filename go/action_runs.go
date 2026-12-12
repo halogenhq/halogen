@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -103,12 +102,46 @@ func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
 // list's rows or in a record page's header.
 func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
-		if action, ok := findAction(pg.placed(place), name); ok {
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind != bind.ActionPage {
 			return action, true
 		}
 	}
 
 	return nil, false
+}
+
+// recordLessAction returns the action named name that runs on no record, in
+// a page's header or the table's toolbar.
+func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
+	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage {
+			return action, true
+		}
+	}
+
+	return nil, false
+}
+
+// recordLessStates returns what each action of places that runs on no
+// record is for the user, by name.
+func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPlace) (map[string]schema.RecordActionState, error) {
+	states := map[string]schema.RecordActionState{}
+	for _, place := range places {
+		for _, action := range bind.Actions(pg.placed(place)) {
+			if action.Kind != bind.ActionPage {
+				continue
+			}
+			state, err := pg.actionState(r, action, nil)
+			if err != nil {
+				return nil, err
+			}
+			if state != nil {
+				states[action.Schema.Name] = *state
+			}
+		}
+	}
+
+	return states, nil
 }
 
 // authorizeAction checks whether the user may run action on record: a
@@ -152,6 +185,11 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 		return nil, nil
 	}
 	if action.Kind == bind.ActionURL {
+		if action.Authorize != nil {
+			if allowed, err := isAllowed(action.Authorize(r, record)); !allowed || err != nil {
+				return nil, err
+			}
+		}
 		location, err := action.URL(r, record)
 		if err != nil || location == "" || !isSafeURL(location) {
 			return nil, err
@@ -220,6 +258,9 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, error) {
 	names := []string{}
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
+		if action.Kind != bind.ActionBulk {
+			continue
+		}
 		allowed, err := pg.allows(r, action, record)
 		if err != nil {
 			return nil, err
@@ -314,19 +355,69 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return web.Fail(err)
 	}
+	input, stored, err := pg.storeModalFiles(r, action, input)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var result *bind.Result
 	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
 		current, err := pg.current(r, action, record, r.URL.Query())
 		if err != nil {
 			return err
 		}
+		// The action may write the stored files before it fails.
+		stored.hold(r)
 		result, err = action.Handle(r, current, input)
 		if err != nil {
 			return err
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 	})
+	if err = stored.settle(r, err); err != nil {
+		return pg.actionFailed(r, err)
+	}
+
+	return respond(r, result)
+}
+
+// resourceAction runs an action that runs on no record, POST
+// actions/{action}, with the modal's input as the body, under the action's
+// Authorize, then shows its toast and goes where it leads, or back. The
+// list's header, the create page's, the toolbar's and the record pages'
+// actions that run on no record run here. No transaction holds the run,
+// whose action opens its own when its writes need one. A precognitive run
+// validates the modal's input and runs nothing. An action that the resource
+// offers nowhere is a 404, one that the page doesn't offer the user a 403,
+// invalid input a 422 and a run over the action's rate limit a 429; any
+// other error of the action's own that the user caused shows as a danger
+// toast.
+func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
+	action, ok := pg.recordLessAction(r.PathValue("action"))
+	if !ok {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	if err := pg.offers(r, action, nil); err != nil {
+		return web.Fail(err)
+	}
+	if _, ok := precognitionOf(r); ok {
+		_, err := action.Prepare(r)
+		return prepared(r, err)
+	}
+	if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
+		return web.Fail(err)
+	}
+	input, err := action.Prepare(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	input, stored, err := pg.storeModalFiles(r, action, input)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// The action may write the stored files before it fails.
+	stored.hold(r)
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -366,7 +457,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 		return pg.transaction(r, run)
 	}
 
-	return db.Transaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
 // current returns the record that a run of action runs on: record, or for
@@ -466,7 +557,7 @@ type bulkRun struct {
 // versions, which only the rows on the page carry.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
-	if !ok {
+	if !ok || action.Kind != bind.ActionBulk {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	input, err := action.Prepare(r)
@@ -769,7 +860,11 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	scope := pg.resource.Labels().Slug + "|" + name
+	// A run on the edit page counts against its record alone.
+	scope := "form:" + pg.resource.Labels().Slug + "|" + name
+	if run.Action == "update" {
+		scope += "|" + run.Key
+	}
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
@@ -779,7 +874,8 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	}
 	result, err := runFormAction(r, action, reach, state)
 	if err != nil {
-		return pg.actionFailed(r, err)
+		// The browser reads the answer itself, and shows a failure's message as a toast.
+		return web.Fail(err)
 	}
 
 	return web.JSON(result)
@@ -829,7 +925,8 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 // formActionStates returns what each of the form's actions that run on the
 // server is for the user on operation's page, by name: an action beside a
 // field that the page doesn't show them is left out, and so is one whose
-// Authorize denies them.
+// Authorize denies them, unless it shows the denial's message as a tooltip
+// or a toast.
 func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	lists, ok := pg.resource.(actionLists)
@@ -844,16 +941,25 @@ func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Op
 		if !action.IsServer() || (action.Field != "" && !reach.isShown(action.Field)) {
 			continue
 		}
+		state := schema.RecordActionState{}
 		if action.Authorize != nil {
-			allowed, err := isAllowed(action.Authorize(r, record))
+			denial, err := denialOf(action.Authorize(r, record))
 			if err != nil {
 				return nil, err
 			}
-			if !allowed {
-				continue
+			if denial != nil {
+				message, ok := denialMessage(denial)
+				switch {
+				case ok && action.Denied == bind.DeniedTooltip:
+					state = schema.RecordActionState{Disabled: new(true), Tooltip: &message}
+				case ok && action.Denied == bind.DeniedNotification:
+					state = schema.RecordActionState{AuthorizationNotification: &message}
+				default:
+					continue
+				}
 			}
 		}
-		states[action.Schema.Name] = schema.RecordActionState{}
+		states[action.Schema.Name] = state
 	}
 
 	return states, nil
