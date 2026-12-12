@@ -13,11 +13,13 @@
     },
     {
       "page": "actions/confirmation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "requiring recent password confirmation before an action runs needs the panel's identity check (T70.36)"
     },
     {
       "page": "actions/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the handler that receives the entire selection in one call is missing (T70.28)"
     },
     {
       "page": "actions/modals",
@@ -26,7 +28,8 @@
     },
     {
       "page": "actions/optimistic",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "registration does not reject fixed optimistic patches on form actions (T70.9) or check queued actions for optimistic patches (T70.32)"
     },
     {
       "page": "actions/placing-actions",
@@ -43,7 +46,8 @@
     },
     {
       "page": "actions/results",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "action.Result.Data has no public reader for the encoded value and its error (T70.9), and download links need the recent password check (T70.36)"
     },
     {
       "page": "actions/undo",
@@ -61,17 +65,9 @@
       "reason": "halogen.Policy has no Restore or ForceDelete (T70.29)"
     },
     {
-      "page": "concepts/index",
-      "phase": "P70"
-    },
-    {
       "page": "concepts/performance",
       "phase": "P70",
       "reason": "Go benchmark results and lean list queries remain open (T70.24)"
-    },
-    {
-      "page": "concepts/security",
-      "phase": "P70"
     },
     {
       "page": "concepts/three-doors",
@@ -95,10 +91,6 @@
       "page": "deployment/doctor",
       "phase": "P70",
       "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.33) and discussions (T70.37)"
-    },
-    {
-      "page": "deployment/files",
-      "phase": "P70"
     },
     {
       "page": "deployment/index",
@@ -164,18 +156,6 @@
       "reason": "a relationship select or AfterStateUpdated in a block's item has no options route by its path, as the sample's product block needs, which T70.14 left and no later task owns yet; Go Shop's categories gain their page of blocks with it"
     },
     {
-      "page": "forms/checkbox",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/color-picker",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/date-time-picker",
-      "phase": "P70"
-    },
-    {
       "page": "forms/dependent-options",
       "phase": "P70",
       "reason": "action inputs (T70.9), and OptionsFunc runs for an empty parent, where Rust skips it"
@@ -186,25 +166,9 @@
       "reason": "a resource's form has no input beside its model's columns (T70.45)"
     },
     {
-      "page": "forms/field-authorization",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/hidden",
-      "phase": "P70"
-    },
-    {
       "page": "forms/live-fields",
       "phase": "P70",
       "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
-    },
-    {
-      "page": "forms/one-time-code-input",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/radio",
-      "phase": "P70"
     },
     {
       "page": "forms/relationship-select",
@@ -223,23 +187,8 @@
     },
     {
       "page": "forms/select",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/textarea",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/time-picker",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/toggle-buttons",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/tree-selects",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a select over plain values needs remote search and a callback to resolve the selected labels outside a relationship (T70.5)"
     },
     {
       "page": "forms/validation-rules",
@@ -297,10 +246,6 @@
     {
       "page": "integrations/oauth",
       "phase": "P54"
-    },
-    {
-      "page": "layouts/compose",
-      "phase": "P70"
     },
     {
       "page": "layouts/content",
@@ -364,7 +309,8 @@
     },
     {
       "page": "panels/configuration",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "registration, social login and impersonation (T70.36), tenant billing and per-panel page options (T70.38) are missing"
     },
     {
       "page": "panels/index",
@@ -377,17 +323,14 @@
       "reason": "ModelLabel, PluralModelLabel and NavigationLabel take words alone, not a catalog key, and panels have no language switcher (T70.38)"
     },
     {
-      "page": "panels/layout",
-      "phase": "P70"
-    },
-    {
       "page": "panels/middleware",
       "phase": "P70",
       "reason": "panels have no middleware or routes of their own (T70.38)"
     },
     {
       "page": "panels/multiple-panels",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel generator, per-panel page options and links to a different panel are missing (T70.38)"
     },
     {
       "page": "panels/navigation",
@@ -503,7 +446,8 @@
     },
     {
       "page": "resources/activity-log",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogen:install lacks activity log storage generation (T70.41), and ActivityURL cannot target another panel (T70.38)"
     },
     {
       "page": "resources/authorization",
@@ -525,7 +469,8 @@
     },
     {
       "page": "resources/global-search",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the command palette has no custom search providers or assertions for provider groups (T70.41)"
     },
     {
       "page": "resources/imports",

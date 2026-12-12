@@ -32,17 +32,25 @@ import (
 	"shop/database/factories"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
+	checkbox "shop/docs/forms/checkbox/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
+	colorpicker "shop/docs/forms/color-picker/admin"
 	daterangepicker "shop/docs/forms/date-range-picker/admin"
+	datetimepicker "shop/docs/forms/date-time-picker/admin"
 	expressions "shop/docs/forms/expressions/admin"
 	fieldbasics "shop/docs/forms/field-basics/admin"
 	formactions "shop/docs/forms/form-actions/admin"
 	formsindex "shop/docs/forms/index/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
+	phone "shop/docs/forms/one-time-code-input/admin"
+	radio "shop/docs/forms/radio/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
+	textarea "shop/docs/forms/textarea/admin"
+	timepicker "shop/docs/forms/time-picker/admin"
+	togglebuttons "shop/docs/forms/toggle-buttons/admin"
 	toggle "shop/docs/forms/toggle/admin"
 	validation "shop/docs/forms/validation/admin"
 	codeentry "shop/docs/infolists/code-entry/admin"
@@ -50,6 +58,7 @@ import (
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
+	compose "shop/docs/layouts/compose/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
@@ -82,6 +91,49 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 // tables/ sample declares, whose infolist an infolists/ sample declares, or
 // that lists an actions/ sample's action on its records.
 var scenes = map[string]func() resource{
+	"layouts/compose/1": func() resource { return compose.Products() },
+	"layouts/compose/2": order(compose.ThreeColumns),
+	"layouts/compose/3": customer(compose.ResponsiveContact),
+	"layouts/compose/4": order(compose.ShippingTabs),
+	"layouts/compose/5": customer(compose.Contact),
+	"layouts/compose/7": product(compose.Contents),
+
+	"forms/radio/1":           func() resource { return radio.Orders() },
+	"forms/radio/3":           order(radio.Rates),
+	"forms/radio/4":           order(radio.Shipping),
+	"forms/radio/5":           order(radio.Wrapping),
+	"forms/radio/7":           order(radio.DeliveryTimes),
+	"forms/radio/8":           order(radio.DeliveryOnly),
+	"forms/radio/9":           order(radio.SingleRow),
+	"forms/radio/10":          order(radio.StatusColumns),
+	"forms/radio/11":          order(radio.DownColumns),
+	"forms/toggle-buttons/1":  func() resource { return togglebuttons.Products() },
+	"forms/toggle-buttons/3":  order(togglebuttons.OrderStatus),
+	"forms/toggle-buttons/4":  order(togglebuttons.GiftWrap),
+	"forms/toggle-buttons/5":  customer(togglebuttons.Newsletters),
+	"forms/toggle-buttons/6":  product(togglebuttons.ColoredButtons),
+	"forms/toggle-buttons/7":  product(togglebuttons.StatusIcons),
+	"forms/toggle-buttons/8":  customer(togglebuttons.CompactChoices),
+	"forms/toggle-buttons/9":  order(togglebuttons.CarrierUpdates),
+	"forms/toggle-buttons/10": product(togglebuttons.GroupedStatus),
+	"forms/toggle-buttons/11": order(togglebuttons.StatusColumns),
+	"forms/toggle-buttons/12": order(togglebuttons.DownColumns),
+	"forms/toggle-buttons/13": product(togglebuttons.LargeChoices),
+	"forms/toggle-buttons/14": product(togglebuttons.WideChoices),
+
+	"forms/checkbox/1":         func() resource { return checkbox.Orders() },
+	"forms/color-picker/1":     func() resource { return colorpicker.Categories() },
+	"forms/textarea/1":         func() resource { return textarea.Orders() },
+	"forms/textarea/3":         order(textarea.FiveLines),
+	"forms/textarea/5":         order(textarea.NarrowNotes),
+	"forms/time-picker/1":      func() resource { return timepicker.Orders() },
+	"forms/time-picker/4":      order(timepicker.WholeMinutes),
+	"forms/time-picker/5":      order(timepicker.WithSeconds),
+	"forms/time-picker/7":      order(timepicker.NativeTime),
+	"forms/date-time-picker/1": func() resource { return datetimepicker.Orders() },
+	"forms/date-time-picker/3": customer(datetimepicker.Birthday),
+	"forms/date-time-picker/6": order(datetimepicker.Warehouse),
+
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
@@ -200,7 +252,9 @@ var scenes = map[string]func() resource{
 // inputScenes builds the fields of each previewed Go sample over an input
 // struct, by its ID, as the modal of an action on orders holds them.
 var inputScenes = map[string]func() resource{
-	"forms/text-input/7": inputForm(textinput.RevealableFields),
+	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
+	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
+	"forms/text-input/7":          inputForm(textinput.RevealableFields),
 }
 
 // pageScenes holds each previewed Go sample of a whole page, by its ID.
