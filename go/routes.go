@@ -73,6 +73,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 // resourceRoutes registers each resource's routes under its slug, a nested
 // resource's under its parent's records, and each cluster's own path.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+	p.searchRoute(route)
+	p.activityRoute(route)
 	p.dashboardRoutes(route)
 	p.clusterRoutes(route)
 	for _, resource := range p.resources {

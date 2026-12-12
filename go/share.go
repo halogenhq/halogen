@@ -373,6 +373,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	} else if p.tenancy != nil {
 		return panel, "", nil
 	}
+	panel.GlobalSearch = p.paletteOptions()
 	if !deref(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
 		panel.HasNavigationBadges = new(true)
 	}

@@ -570,7 +570,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return render(pageView, props, lazy)
+	return pg.viewWithActivity(r, record, props, lazy)
 }
 
 // edit answers a record's edit page, which a simple resource has none of.

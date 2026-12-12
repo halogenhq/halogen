@@ -55,6 +55,7 @@ type RecordUpdated struct {
 
 // RecordDeleted is a record that a resource deleted.
 type RecordDeleted struct {
+	Changes  []FieldChange
 	Panel    string
 	Resource string
 	Key      any

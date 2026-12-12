@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin finds a colleague by email. A writer's staff scope and a moderator's list policy each keep that colleague out of the palette.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": " editor@example.com " } },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": [
+                    {
+                        "resource": "staff",
+                        "label": "Staff",
+                        "results": [{ "title": "Minh Nguyen", "url": "http://localhost/admin/forge/staff/2" }]
+                    }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "persona": "author", "path": "/admin/forge/global-search", "query": { "search": "editor@example.com" } },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": { "method": "GET", "persona": "moderator", "path": "/admin/forge/global-search", "query": { "search": "editor@example.com" } },
+            "response": { "status": 200, "json": [] }
+        }
+    ]
+}

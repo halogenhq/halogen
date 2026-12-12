@@ -1,12 +1,12 @@
 # The Forge in Go
 
-The Forge runs a software magazine and its community. Staff work across titles, publish posts, moderate discussions and organise meetups. The Go and Rust apps share the same domain, seed and HTTP cases. The [coverage map](#coverage-map) shows where each feature fits in the magazine.
+The Forge is a software magazine with several titles. Its staff publish articles, run newsletters, moderate discussions and organise meetups. The Go and Rust editions share a seed and HTTP cases. The [coverage map](#coverage-map) pairs each feature with the work it does for the magazine.
 
 ## Running it
 
-Run the commands below from `go/examples/demo`. This nested module uses the checkout through `replace halogenhq.dev/halogen => ../..`. The panel reads its theme and asset module from `public/build`, which links to the Rust demo's build. If the files are missing, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` at the repository root first.
+Work in `go/examples/demo`. The nested module resolves Halogen through `replace halogenhq.dev/halogen => ../..`. The link at `public/build` points to the Rust demo's theme and asset module. If those files are absent, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` at the repository root.
 
-Choose a disposable database. The migration command recreates its tables and the seed writes media to `storage/app`. You can set `DATABASE_URL` in the environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
+Choose a disposable database. The migration recreates its tables, and the seed puts the magazine's media in `storage/app`. Set `DATABASE_URL` in the environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
 
 ```sh
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -14,11 +14,13 @@ laravel migrate:fresh --seed
 laravel serve --port=8001
 ```
 
-Open `/admin`. The panel takes each staff member to the first title they joined. Run `laravel halogen:doctor` to check the database, panel configuration and storage. A successful readiness check returns HTTP 204 at `/admin/ready`.
+Open `/admin` to reach the first title the staff member joined. Search from the command palette with ⌘K or Ctrl+K. Open a post to read its history. Admins and board members can also follow **Administration → Activity** to review the title's changes or open **Activity** on a colleague's profile to see their work.
+
+Run `laravel halogen:doctor` to check the panel, storage and database tables, including the activity log. The readiness route at `/admin/ready` returns HTTP 204 on success.
 
 ## Logins
 
-Use `password` at `/admin/login`. The seed encrypts the admin and editor authenticator secrets with the app key. A conformance persona selects the first seeded staff member with that role.
+Sign in at `/admin/login` with `password`. The seed encrypts the admin and editor authenticator secrets with the application key. Each HTTP persona acts as the first seeded staff member with that role.
 
 | Name | Email | Role | Titles | Language | Time zone |
 |---|---|---|---|---|---|
@@ -34,13 +36,13 @@ Use `password` at `/admin/login`. The seed encrypts the admin and editor authent
 
 | Path | Responsibility |
 |---|---|
-| `bootstrap/app.go` | Configure the database, migrations, seed, renderer, notifications and panel. |
-| `models`, `policies` | Define the magazine's records, staff roles, title membership and permissions. |
-| `database/migrations`, `database/seeders` | Create the domain and framework tables. Seed records in the same order as the Rust app, with dates relative to the day of the seed and files on the corresponding disks. |
-| `admin` | Declare the resources, pages, actions and widgets for each title under its own path, such as `/admin/forge`. |
+| `bootstrap/app.go` | Register the database, migrations, seed, renderer, jobs, notifications and panel. |
+| `models`, `policies` | Define the records, membership of each title and the abilities of each role. |
+| `database/migrations`, `database/seeders` | Create the tables and seed the same records in the same order as the Rust app. Dates follow the day of the seed and files go to the corresponding disks. |
+| `admin` | Declare the resources, pages, actions and widgets under each title's path, such as `/admin/forge`. Configure the palette, activity log and post indexing job. |
 | `routes`, `handlers` | Handle the throttled email verification link outside the panel. |
 | `public`, `resources/views` | Serve the wordmarks, icons, theme and asset module. Embed the meetup card that posts can include. |
-| `tests`, `bench` | Exercise the application and measure the requests that staff make most often. |
+| `tests`, `bench` | Check the application and measure common requests. |
 
 ## Testing it
 
@@ -49,30 +51,31 @@ go vet ./...
 DATABASE_URL='sqlite::memory:' go test ./...
 ```
 
-The test client sets `APP_BASE_PATH` and uses the key that decrypts the seed's records. Tests use `laraveltest.SeedOnce` with `RefreshDatabase`, fake the local and public disks and get an isolated database. To use a server, point `DATABASE_URL` at a dedicated test database. When finding a section or tag by slug, include the title. The Anvil shares slugs with The Forge.
+The client sets `APP_BASE_PATH` and supplies the key for the encrypted seed. Tests use `laraveltest.SeedOnce` and `RefreshDatabase` with isolated databases and fake local and public disks. For a server engine, set `DATABASE_URL` to a dedicated test database. Include the title when looking up a section or tag by slug. The Forge and The Anvil share slugs.
 
-The runner in `tests/conformance` checks the HTTP cases outside `smoke/` against the contract. It reports a failure when a case listed in `known-missing.json` passes, so remove the entry with the change that makes it pass. `tests/smoke` walks posts, sections and tags as the editor. The events and audience tests run the same resource checks on meetups, venues and issues.
+The runner in `tests/conformance` checks every HTTP case outside `smoke/` against the contract. A passing case listed in `known-missing.json` fails the run so the change that implements it also removes the entry. The smoke tests walk posts, sections and tags as the editor. The events and audience suites make the same checks on meetups, venues and issues.
 
-Look in `tests/panel`, `tests/security` and `tests/pages` for readiness, permissions, localisation and dashboards. The editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The remaining desks have suites in `tests/staff`, `tests/events` and `tests/audience`.
+Look in `tests/panel` for the palette, navigation and localisation, `tests/security` for permissions and `tests/pages` for dashboards. The tests in `tests/activity` follow a change from a save or an action through the timeline, the Activity page and pruning. Editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The other desks use `tests/staff`, `tests/events` and `tests/audience`.
 
 ### Benchmarks
 
-Use SQLite or a dedicated server database with `bench` in its name. The default scale is 10,000 subscribers and 10,000 posts. To run two scales, use the following command.
+Use SQLite or a dedicated server database with `bench` in its name. The default scale is 10,000 subscribers and 10,000 posts. To measure two scales, run
 
 ```sh
 BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x
 ```
 
-The suite measures lists, bulk deletion, the bell reload and post exports. Above the streaming limit, it runs the export plan, ranges and finishing job. It reports median and 99th percentile latency, query counts and response sizes before and after gzip compression.
+The suite measures lists, bulk deletion, bell reloads and post exports. For exports above the streaming limit it runs the plan, ranges and finishing job. It reports median and 99th percentile latency, query counts and response sizes before and after gzip compression.
 
 ## Coverage map
 
-Use the feature to find its declaration or test. The last column explains why the magazine uses it. [Not placed](#not-placed) tracks features that still need a home in the Go app.
+Find the feature in the first column and its declaration or test in the second. The third explains why the magazine uses it. [Not placed](#not-placed) tracks the remaining work.
 
 ### The panel and its shell
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| The application catalog in English and Vietnamese (`Catalog`, `i18n.NewCatalog`, `Messages`, `Label`) | `admin/lang/newsroom` supplies the dashboards’ day labels and the palette’s author, category, venue, date and meetup labels. See `tests/panel/globalsearch_test.go`. | Staff read search details and dashboard filters in their own language. |
 | A panel that every staff member enters, with its login, logout and login throttle | `admin/panel.go`, `policies.ViewPanel`. the cases `authentication/login`, `logout`, `throttle` and `csrf-token-mismatch` | The magazine's whole staff work in it |
 | A login page of the host's in place of the panel's, whose form shows its components above the panel's fields (`Login`, `halogen.NewAccountPage`, `Form`) | `StaffLogin` in `admin/panel.go`: "For The Forge's staff", a callout that reminds a new colleague that their invitation sets their password. `tests/panel/account_test.go` | Whoever lands on the login page learns that the panel is the staff's, and a new colleague where their password comes from |
 | The React renderer (`react.New()`) among the application's packages and as the panel's renderer, whose bundle the panel serves at `/vendor/halogen-react/`, with the first page's chunks preloaded from its manifest | `bootstrap/app.go`, `admin/panel.go` | The newsroom's own components, the map picker, the next meetup and the Calendar, are React components, so the panel draws with the React renderer, whose bundle the package embeds and serves without Node |
@@ -85,7 +88,6 @@ Use the feature to find its declaration or test. The last column explains why th
 | `Colors`, from any opaque CSS color | `halogen.NewColors().Primary("#1447e6")`. `tests/panel/theme_test.go` | The accent is the blue of the logo's anvil, and its shades pass 4.5:1 in either theme |
 | A panel icon replaced by its alias (`Icons`, `halogen.IconAliasDashboardNavigationItem`) | The way home in the sidebar, which wears the anvil. `tests/panel/theme_test.go` | The dashboard's item carries the magazine's logo in the line of the panel's other icons |
 | `Translations("vi", ..)`, embedded from `admin/lang/halogen/vi.json`, and `LocaleFunc` | The panel. `tests/panel/languages_test.go` | The newsroom is in Hanoi: the panel speaks the staff member's `locale`, or else the first language of a guest's `Accept-Language`, through `language.ParseAcceptLanguage`, and a Vietnamese persona reads no English of Halogen's |
-| The application's own catalog in English and Vietnamese (`Catalog`, `i18n.NewCatalog`, `Messages`, `Label`) | `admin/lang/newsroom`: the dashboards' "Days", "Ngày" in Vietnamese | The newsroom's own words follow the staff member's language as Halogen's do |
 | The request's locale as its formatting locale, which every number, amount and date of the renderer takes | The post form's fee, which a staff member whose locale is `vi` reads as "2.500.000 ₫" and an English one as "₫2,500,000". `tests/panel/languages_test.go` | A fee is typed and read as the staff member's language writes it |
 | `Timezone("Asia/Ho_Chi_Minh")`, `TimezoneFunc` | The panel, and Dung Hoang's `Europe/Berlin`. `tests/panel/timezone_test.go` | The posts' dates and the publication date's picker read in Hanoi time from any browser, while the board member in Berlin reads them in his own zone |
 | `FormDefaults(halogen.NewFormDefaults().WithoutSeconds())` | The panel's date and time pickers, such as the post's publication date and Publish's "Publish at". `tests/posts/actions_test.go` | Posts are scheduled to the minute |
@@ -108,9 +110,9 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| Resources outside the sidebar (`WithoutNavigation`) and a policy-controlled item (`VisibleFor`) | Editors reach tags through posts. Activity sits in Administration beside Staff and Website. See `admin/activity.go` and `tests/panel/navigation_test.go`. | Admins and board members review the title’s history where they manage the newsroom. |
 | Groups that fold away, one collapsed at first (`navigation.NewGroup`, `Collapsible`, `Collapsed`) | The desks: Newsroom, Events, Audience and Administration, collapsed (`admin/navigation.go`). `tests/panel/navigation_test.go` | Each role works at one or two desks, and most staff never open Administration |
 | A resource's icon, group, sort and parent item (`NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationParentItem`) | The posts with the sections under them in the Newsroom, the meetups and venues at Events, the subscribers and issues at Audience, the staff in Administration. `tests/panel/navigation_test.go` | The sidebar reads as the magazine's desks |
-| A resource item without a group | The tags, which lead the sidebar (`NavigationIcon("tags")`). `tests/panel/navigation_test.go` | The Rust edition gives the tags no item (`navigation = false`), since editors curate them from a post, and leads its sidebar with the Activity page. Until that page comes, the Go edition keeps the tags in its place |
 | A cluster: one sidebar item that gathers its pages under a path of its own, which leads to the first page the user may open, with its sub-navigation and its breadcrumb (`halogen.NewCluster`, `Cluster`) | Website in Administration (`admin/navigation.go`), which files the Settings at `/admin/forge/website/settings`. the case `pages/schema-page-submit`, `tests/panel/website_test.go` | What keeps the magazine's website working sits behind one item of the desk that the fewest staff open |
 | The panel's own items: a URL that a function builds for the user from a typed target, a link that opens in a new tab, each shown by a policy's ability (`navigation.NewItem`, `URLFunc` over the posts resource's `CreateURL`, `OpenURLInNewTab`, `VisibleFor`) | "New post" in the Newsroom (`policies.CreatePost`), "Analytics" in Administration (`policies.ViewAnalytics`). `tests/panel/navigation_test.go` | Writers start a post from wherever they are, on the title they work in, and the editors read the website's analytics on its own site |
 | A page's badge that a function counts for the user (`NavigationBadgeFunc`) | The Calendar at Events: the meetups of the week. `tests/events/calendar_test.go` | Organisers and writers plan around the week's meetups |
@@ -292,6 +294,8 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| Global search over field pointers (`GloballySearchableAttributes`) | Posts by headline and excerpt, staff by name and email, subscribers by email and name, meetups and agenda items by title, venues by name and city. See `tests/panel/globalsearch_test.go` and `global-search/staff-by-role`. | Staff can jump to a record from any desk. Each group respects the reader’s role, title and record scope, and links to View or Edit according to policy. |
+| Search details and eager loading (`GlobalSearchResultDetailsFunc`, `ModifyGlobalSearchQueryFunc`) | `admin/globalsearch.go` shows the author and section of a post, the venue and date of a meetup and the meetup for an agenda item. | The details distinguish similar headlines and talks. Each slot opens under its own meetup. |
 | Searchable columns, through a belongs-to relation too, and a column that the table doesn't show (`Searchable`) | The posts by headline and author, the staff by name and email, the sections, tags, venues, agenda items, issues and subscribers, these by their last name too. the case `lists/search` | Each list finds a record by the words the newsroom remembers it by |
 | A search that folds case and accents: `unaccent` on PostgreSQL, the accent-insensitive collations of MySQL and MariaDB, and ASCII letters alone on SQLite until LG9 | The subscribers by name. `tests/audience/subscribers_test.go` | Readers' Vietnamese names are typed with and without their accents |
 | A trigram search (`SearchMode(schema.SearchModeTrigram)`), which on PostgreSQL matches any part of a value through the `gin_trgm_ops` indexes of `immutable_unaccent`, folding its accents, and elsewhere searches as the default does | The subscribers' search, and their Email and Name boxes. `tests/audience/search_test.go` | Support finds a reader among a million by part of an address or a name, without reading every row |
@@ -390,12 +394,16 @@ Use the feature to find its declaration or test. The last column explains why th
 | A custom page's handler with its own authorization, whose URL the props carry (`Handler`, `halogen.HandlerURL`) | `MoveMeetup`: an organiser drops a meetup on another day of the Calendar, and a writer is refused with the handler's words. the case `pages/custom-page-handler`, `tests/events/calendar_test.go` | A meetup that changes date is rescheduled where the month is laid out, by the community team alone |
 | A host's field and entry with typed props, which their `<name>.schema.json` describes (`form.NewCustomField`, `entries.NewCustomEntry`, `Props`, `halogentest.AssertCustomProps`), and OpenStreetMap's tiles in the policy's `img-src` (`ContentSecurityPolicy`, `Add`) | The venue's `location`: the `MapPicker` on its form, starting over Hanoi, and the `LocationEntry` on its View page. `tests/events/venue_map_test.go`, `tests/panel/csp_test.go` | Every venue has its spot on the map, which organisers find by looking at the streets rather than by looking up coordinates |
 
-### Enums and write events
+### Enums, write events and activity
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| Write and action events (`halogentest.AssertWriteEvent`, `AssertActionEvent`) | Post saves, linked tags and actions in `tests/posts/saves_test.go` and `tests/posts/actions_test.go`. | Editors can tell which fields and links a write changed. |
+| Activity log and View timeline (`ActivityLog`) | `admin/activity.go` and `tests/activity/activity_test.go` cover post edits, the successful members of a bulk publish and a deleted post. | Readers see the changes their role permits. The board can follow a headline edit without seeing the writer’s fee. |
+| The Activity page (`ActivityLogPage`) and a staff member’s link (`ActivityURL`) | Admins and the board filter history by actor, resource, event, date or record key. See `tests/activity/activity_test.go` and `activity-log/tenant`. | Each title reviews its own records. A deleted record’s history stays with the title that made the change. |
+| Post indexing after a save (`AfterSave`, `activitylog.Log.Record`) | `admin/reindex.go` queues `ReindexPost` after the address check and records the job under the original staff member and title. | The post’s timeline connects its edit to the website’s index. A refused save leaves neither a job nor a history entry. |
+| Retention (`ActivityLogRetention`, `halogen:prune`) | The panel in `admin/panel.go` keeps 365 days. See `tests/activity/activity_test.go`. | The annual review covers a year of editorial work. |
 | Enums that label, color and describe themselves, and name their icons | `models.Stage`, `models.Visibility`, `models.Role`, `models.Amenity` | A stage, a visibility, a role and an amenity read the same in every form, column and entry |
-| Write events with the tags that a save links, and the action events (`halogentest.AssertWriteEvent`, `AssertActionEvent`) | The posts' saves and actions. `tests/posts/saves_test.go`, `tests/posts/actions_test.go` | The newsroom's record of each change names what the change touched |
 
 ### Widgets and dashboards
 
@@ -426,6 +434,8 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Helper | Test |
 |---|---|
+| `halogentest.GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL` and `AssertGlobalSearchResultMissing` | `tests/panel/globalsearch_test.go` |
+| `halogentest.AssertActivityLogged`, `AssertActivityNotLogged` and `AssertActivityQueued` | `tests/activity/activity_test.go` |
 | `halogentest.ActAsFirst` | Every test that acts as a persona, and the conformance runner |
 | `halogentest.ReadHTTPCases`, `ReadKnownMissing` and `ActAs` | `tests/conformance/conformance_test.go` |
 | `halogentest.AssertResourceSmoke` | `tests/smoke/smoke_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go`, `tests/audience/sections_test.go` |
@@ -458,8 +468,7 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Desk | Remaining work | Task |
 |---|---|---|
-| Panel | Show the tenant menu and title name. Give contributors their own panel at `/write`, draft home, catalog, Calendar and registration. Move tags out of the sidebar when Activity takes their place. | T70.38, T70.36, T70.33 |
-| Navigation | Search posts, staff, subscribers, meetups, agenda items and venues globally. Record post reindexing in the activity log after a save. | T70.33 |
+| Panel | Show the tenant menu and title name. Give contributors their own panel at `/write`, draft home, catalog, Calendar and registration. | T70.38, T70.36 |
 | Settings | Invite staff from Tools behind password confirmation. Give a throttled test email its own toast. | T70.36, T70.23 |
 | Staff | Replace create with an invitation, confirm role changes, verify changed addresses and offer multi-factor challenges and recovery. Set login defaults and the public deployment notice. | T70.36, T70.34, T70.18 |
 | Staff profiles | Add vertical tabs, a time zone select and an Access page listing the member's abilities. | T70.7, T70.29 |

@@ -1,3 +1,10 @@
 {
-    "dashboard.days": "Ngày"
+    "dashboard.days": "Ngày",
+    "search.author": "Tác giả",
+    "search.category": "Chuyên mục",
+    "search.uncategorized": "Chưa phân loại",
+    "search.venue": "Địa điểm",
+    "search.online": "Trực tuyến",
+    "search.date": "Thời gian",
+    "search.meetup": "Sự kiện"
 }

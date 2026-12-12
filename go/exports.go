@@ -499,7 +499,7 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 		}
 	}
 
-	return deleted, nil
+	return deleted, p.pruneActivity(ctx)
 }
 
 // pruneTransfers deletes the files of the panel's queued exports and

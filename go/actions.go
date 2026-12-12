@@ -464,6 +464,7 @@ func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) 
 
 // ActionRan is a record action's run on a record of a resource.
 type ActionRan struct {
+	Changes  []FieldChange
 	Panel    string
 	Resource string
 	Key      any
@@ -474,6 +475,8 @@ type ActionRan struct {
 
 // BulkActionRan is a bulk action's run on one of the records that it ran on.
 type BulkActionRan struct {
+	Changes  []FieldChange
+	Batch    string
 	Panel    string
 	Resource string
 	Key      any

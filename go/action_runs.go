@@ -18,7 +18,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
-	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
@@ -399,10 +398,11 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 		// The action may write the stored files before it fails.
 		stored.hold(r)
 		var err error
+		before := snapshotOf(pg.resource, current)
 		if result, err = action.Handle(r, current, input); err != nil {
 			return err
 		}
-		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+		return before.dispatch(r, current, slug, key, action.Schema.Name, "")
 	}
 	if action.Downloads {
 		current := record
@@ -606,7 +606,7 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 		return web.Fail(err)
 	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) })
+		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -812,6 +812,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	run, err := r.Bind[bulkRun]()
 	if err != nil {
 		return web.Fail(err)
@@ -990,13 +991,15 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 		return &rejected{message: message}
 	}
 	slug := pg.resource.Labels().Slug
+	batch, _ := r.Value(batchKey{}).(string)
+	before := snapshotOf(pg.resource, record)
 	switch action.Builtin {
 	case bind.BuiltinDelete:
 		writes, ok := pg.resource.(ResourceWrites)
 		if !ok {
 			return &rejected{}
 		}
-		return writes.Delete(r, record)
+		return pg.deleteWithEvent(r, writes, record, action.Schema.Name, batch)
 	case bind.BuiltinDetach, bind.BuiltinDissociate:
 		links, ok := pg.resource.(linksRecords)
 		if !ok {
@@ -1011,7 +1014,7 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 		}
 	}
 
-	return event.Dispatch(r, BulkActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return before.dispatch(r, record, slug, key, action.Schema.Name, batch)
 }
 
 // outcomeOf returns the outcome of a bulk run on the record whose route key

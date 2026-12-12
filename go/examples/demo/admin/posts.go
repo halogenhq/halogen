@@ -70,6 +70,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// A writer's edit saves itself once they pause, and an editor's save
 		// between two of them conflicts as a save by hand would.
 		Autosave(5*time.Second).
+		GloballySearchableAttributes(func(p *models.Post) []any { return []any{&p.Title, &p.Excerpt} }).ModifyGlobalSearchQueryFunc(searchPosts).GlobalSearchResultDetailsFunc(searchPostDetails).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		MutateBeforeFill(fillReadingTime).
 		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {
@@ -83,7 +84,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// The model's hooks derive the slug from the title as they write, so
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
-		AfterSave(uniqueSlug).
+		AfterSave(reindexAfterSave).
 		AfterDelete(deleteCover).
 		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
 			return savedPost(ctx, posts, post), nil

@@ -744,11 +744,12 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 		if err != nil {
 			return err
 		}
+		before := snapshotOf(mp.resource, current)
 		result, err = action.Handle(r, current, input)
 		if err != nil {
 			return err
 		}
-		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+		return before.dispatch(r, current, slug, key, action.Schema.Name, "")
 	})
 	if err != nil {
 		return mp.actionFailed(r, err)

@@ -20,7 +20,7 @@ import (
 var reservedSlugs = []string{
 	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
+	"global-search", activitySlug, "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
 	"user-menu", "tenant-menu", "csp-reports", "ready",
 }
 

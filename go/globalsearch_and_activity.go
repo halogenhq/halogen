@@ -1,0 +1,407 @@
+package halogen
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"reflect"
+	"strings"
+	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/event"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+func (r *Resource[M, U]) scopedKeys(ctx context.Context, column string) any {
+	return r.scoped(ctx).Select(column)
+}
+
+// The palette and the Activity page both read nested records without a
+// parent in the request URL. Scope the parents before taking a page and
+// check their View policy before returning any child.
+func (r *Resource[M, U]) underParents(ctx context.Context, q *model.Builder[M]) *model.Builder[M] {
+	if r.nested != nil {
+		parent := r.nested.parent.(interface {
+			scopedKeys(context.Context, string) any
+		})
+		q = q.WhereIn(r.search.parent.ForeignKey, parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
+	}
+	return q
+}
+
+func (r *Resource[M, U]) forParent(ctx context.Context, record *M) (*Resource[M, U], error) {
+	if r.nested == nil {
+		return r, nil
+	}
+	owner := reflect.ValueOf(record).Elem().FieldByIndex(r.search.parent.Index)
+	if owner.IsNil() {
+		return nil, nil
+	}
+	if ok, err := isAllowed(r.nested.parent.Authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
+		return nil, err
+	}
+	key, err := r.nested.parent.RouteKey(owner.Interface())
+	if err != nil {
+		return nil, err
+	}
+	bound, nested := *r, *r.nested
+	nested.key, nested.slug = key, r.labels.Slug
+	bound.nested = &nested
+	return &bound, nil
+}
+
+// ActivityLog is the panel's history, implemented by package activitylog.
+type ActivityLog[U auth.Authenticatable] interface {
+	HasTable(context.Context) (bool, error)
+	Listen(*laravel.Registrar, ActivityPanel[U])
+	Index(*web.Request, ActivityPanel[U]) *web.Response
+	Timeline(*web.Request, ActivityPanel[U], ResourceActivityLog, string) *inertia.Prop
+	Prune(context.Context, string, time.Time) error
+}
+
+// ActivityPanel supplies the log with the panel's resources and presentation.
+type ActivityPanel[U auth.Authenticatable] struct {
+	Path      string
+	Resources []AnyResource
+	IsCurrent func(context.Context) bool
+	User      func(*U) (schema.PanelUser, error)
+	Message   func(context.Context, string, map[string]string) string
+	Choice    func(context.Context, string, int) string
+}
+
+type panelActivity[U auth.Authenticatable] struct {
+	log       ActivityLog[U]
+	page      auth.Ability[U]
+	retention time.Duration
+}
+
+// ActivityLog records the panel's writes and shows their timelines on View pages.
+func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
+	p.activity.log = log
+	return p
+}
+
+// ActivityLogPage gives the users whom ability allows the Activity page.
+func (p *Panel[U]) ActivityLogPage(ability auth.Ability[U]) *Panel[U] {
+	if p.activity.log == nil || ability == nil {
+		p.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
+	}
+	p.activity.page = ability
+	return p
+}
+
+// ActivityLogRetention gives halogen:prune the age beyond which it removes entries.
+func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
+	if p.activity.log == nil || age <= 0 {
+		p.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
+	}
+	p.activity.retention = age
+	return p
+}
+
+// WithoutActivityLog leaves this resource out of the log and hides its timelines.
+func (r *Resource[M, U]) WithoutActivityLog() *Resource[M, U] {
+	r.withoutActivityLog = true
+	return r
+}
+
+func (p *Panel[U]) activityPanel() ActivityPanel[U] {
+	return ActivityPanel[U]{Path: p.path, Resources: p.resources, User: p.panelUser, Message: p.trans, Choice: p.transChoice,
+		IsCurrent: func(ctx context.Context) bool { return ctx.Value(panelKey{}) == p }}
+}
+
+func (p *Panel[U]) listenForActivity(app *laravel.Registrar) {
+	if p.activity.log != nil {
+		p.activity.log.Listen(app, p.activityPanel())
+	}
+}
+
+func (p *Panel[U]) activityFindings(ctx context.Context) []string {
+	if p.activity.log == nil {
+		return nil
+	}
+	exists, err := p.activity.log.HasTable(ctx)
+	if err != nil {
+		return []string{"Cannot read the activity log: " + err.Error()}
+	}
+	if !exists {
+		return []string{"The activity log has no table: run its migration."}
+	}
+	return nil
+}
+
+func (p *Panel[U]) pruneActivity(ctx context.Context) error {
+	if p.activity.retention == 0 {
+		return nil
+	}
+	return p.activity.log.Prune(ctx, p.path, date.Now(ctx).UTC().Add(-p.activity.retention))
+}
+
+const activitySlug = "activity"
+
+func (p *Panel[U]) activityRoute(route *routing.Router) {
+	if p.activity.page != nil {
+		route.Get("/"+activitySlug, func(r *web.Request) *web.Response {
+			if err := auth.Authorize(r, p.activity.page); err != nil {
+				return web.Fail(err)
+			}
+			return p.activity.log.Index(r, p.activityPanel())
+		}).Name(activitySlug + ".index")
+	}
+}
+
+// ActivityURL returns the current panel's Activity page, optionally filtered by actors.
+func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, error) {
+	location, err := panelURL(ctx, activitySlug, "index")
+	for i, actor := range actors {
+		if i == 0 {
+			location += "?"
+		} else {
+			location += "&"
+		}
+		location += "filter[user_id][]=" + url.QueryEscape(actor.AuthIdentifier())
+	}
+	return location, err
+}
+
+func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, props schema.ResourcesViewProps, lazy inertia.Props) *web.Response {
+	log := pg.panel.activity
+	res, ok := pg.resource.(ResourceActivityLog)
+	if log.log == nil || !ok || !res.HasActivityLog() {
+		return render(pageView, props, lazy)
+	}
+	allowed, err := isAllowed(res.AuthorizeActivity(r, record))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !allowed {
+		return render(pageView, props, lazy)
+	}
+	key, err := res.RecordKey(record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props.HasActivity = new(true)
+	lazy["activity"] = log.log.Timeline(r, pg.panel.activityPanel(), res, fmt.Sprint(key))
+	if log.page != nil {
+		can, err := isAllowed(auth.Authorize(r, log.page))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if can {
+			location, err := ActivityURL(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			props.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(ActivityResourceSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
+		}
+	}
+	return render(pageView, props, lazy)
+}
+
+// ActivityResourceSlug returns a nested resource's registered slug from
+// the path of a write, independent of the parent's route key.
+func ActivityResourceSlug(slug string) string {
+	return slug[strings.LastIndexByte(slug, '/')+1:]
+}
+
+// ResourceActivityLog supplies the records and fields a reader may see.
+type ResourceActivityLog interface {
+	AnyResource
+	HasActivityLog() bool
+	AuthorizeActivity(context.Context, any) error
+	ActivityReach(context.Context, []string) (map[string]ActivityReach, error)
+	ActivitySchema(context.Context) (schema.Resource, func(schema.ResourceRecord), error)
+}
+
+// HasActivityLog reports whether this resource participates in the log.
+func (r *Resource[M, U]) HasActivityLog() bool { return !r.withoutActivityLog }
+
+// AuthorizeActivity checks the optional timeline policy after View has passed.
+func (r *Resource[M, U]) AuthorizeActivity(ctx context.Context, record any) error {
+	if r.policy.ViewActivity == nil {
+		return nil
+	}
+	return auth.Authorize(ctx, r.policy.ViewActivity(record.(*M)))
+}
+
+// ActivitySchema returns the viewer's form and the narrowing to apply to both sides of a change.
+func (r *Resource[M, U]) ActivitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
+	access, err := r.fieldAccess(ctx)
+	if err != nil {
+		return schema.Resource{}, nil, err
+	}
+	declared := r.declared
+	if err := r.declareActions(ctx, &declared); err != nil {
+		return schema.Resource{}, nil, err
+	}
+	form, err := bind.Adjust(ctx, r.adjustments, declared.Form)
+	declared.Form = access.Form(form)
+	return declared, access.Hide, err
+}
+
+// ActivityReach distinguishes a deleted record from a visible record
+// without a link, such as a nested resource.
+type ActivityReach struct {
+	URL  *string
+	Gone bool
+}
+
+// ActivityReach omits live records outside the scope or View policy.
+// Only deleted records fall back to the tenant recorded at write time.
+func (r *Resource[M, U]) ActivityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
+	rows, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reached := map[string]ActivityReach{}
+	for i := range rows {
+		record := &rows[i]
+		parent, err := r.forParent(ctx, record)
+		if err != nil {
+			return nil, err
+		}
+		if parent == nil {
+			continue
+		}
+		allowed, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityView, record))
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			continue
+		}
+		id, err := r.RecordKey(record)
+		if err != nil {
+			return nil, err
+		}
+		var link *string
+		if r.nested == nil && !r.simple {
+			location, err := r.ViewURL(ctx, record)
+			if err != nil {
+				return nil, err
+			}
+			link = &location
+		}
+		reached[fmt.Sprint(id)] = ActivityReach{URL: link}
+	}
+	if len(rows) < len(keys) {
+		live, err := model.Query[M]().Select(r.keyColumn).WhereIn(r.keyColumn, keys).Get[M](ctx)
+		if err != nil {
+			return nil, err
+		}
+		existing := map[string]bool{}
+		for i := range live {
+			id, err := r.RecordKey(&live[i])
+			if err != nil {
+				return nil, err
+			}
+			existing[fmt.Sprint(id)] = true
+		}
+		for _, key := range keys {
+			if !existing[key] {
+				reached[key] = ActivityReach{Gone: true}
+			}
+		}
+	}
+	return reached, nil
+}
+
+type batchKey struct{}
+
+type actionSnapshot struct {
+	id     any
+	before schema.ResourceRecord
+	fields []string
+	err    error
+}
+
+func (r *Resource[M, U]) activityFields() []string {
+	var fields []string
+	for _, input := range r.inputs {
+		if input.Link == nil {
+			fields = append(fields, input.Field.Column)
+		}
+	}
+	return fields
+}
+
+func snapshotOf(res AnyResource, record any) actionSnapshot {
+	s := actionSnapshot{}
+	s.id, s.err = res.RecordKey(record)
+	if fields, ok := res.(interface{ activityFields() []string }); ok && s.err == nil {
+		s.fields = fields.activityFields()
+		s.before, s.err = wireRecord(record)
+	}
+	return s
+}
+
+func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	var after schema.ResourceRecord
+	if record != nil {
+		var err error
+		after, err = wireRecord(record)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changes []FieldChange
+	for _, name := range s.fields {
+		old, ok := s.before[name]
+		if !ok {
+			old = masked
+		}
+		next, ok := after[name]
+		if record == nil {
+			next = []byte("null")
+		} else if !ok {
+			next = masked
+		}
+		if record == nil || !sameJSON(old, next) {
+			changes = append(changes, FieldChange{Field: name, Old: old, New: next})
+		}
+	}
+	return changes, nil
+}
+
+func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, name, batch string) error {
+	changes, err := s.changes(record)
+	if err != nil {
+		return err
+	}
+	if s.id != nil {
+		key = fmt.Sprint(s.id)
+	}
+	if batch != "" {
+		return event.Dispatch(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, Batch: batch})
+	}
+	return event.Dispatch(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
+}
+
+func (pg *resourcePages[U]) deleteWithEvent(ctx context.Context, writes ResourceWrites, record any, name, batch string) error {
+	snapshot := snapshotOf(pg.resource, record)
+	if err := writes.Delete(ctx, record); err != nil {
+		return err
+	}
+	return snapshot.dispatch(ctx, nil, pg.resource.Labels().Slug, "", name, batch)
+}
+
+func (r *Resource[M, U]) dispatchDeleted(ctx context.Context, record *M, key any) error {
+	changes, err := snapshotOf(r, record).changes(nil)
+	if err != nil {
+		return err
+	}
+	return event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+}
