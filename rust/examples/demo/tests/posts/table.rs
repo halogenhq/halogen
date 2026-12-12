@@ -457,6 +457,43 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     feature = "mysql",
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
 )]
+async fn the_posts_that_a_search_finds_by_their_authors_name_come_after_those_it_finds_by_their_words(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = create!(User::factory().has(User::publications, &forge) { name: "Odalys Brennecke" }).await?;
+    create!(Post::factory() { user: &author, title: "Notes from the build farm" })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() {
+        user: &editor,
+        title: "Brennecke's pipeline, step by step",
+        excerpt: "How Brennecke cut the deploy to a minute",
+    })
+    .recycle(&forge)
+    .await?;
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .search("brennecke")
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        titles(&page),
+        ["Brennecke's pipeline, step by step", "Notes from the build farm"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
 async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
