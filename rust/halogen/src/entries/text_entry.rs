@@ -1,19 +1,21 @@
 use std::any::TypeId;
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use laravel::time::tz::TimeZone;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::relation::{column_of, related_column};
+use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
-use crate::form::fields::rich_editor::sanitize_html;
-use crate::form::{self, List};
-use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, Text};
+use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
+use crate::form::{self, FileStorage, FileVisibility, List};
+use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationValue, Text};
+use crate::resource::BoxFuture;
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
 };
-use crate::table::{Computed, Related, Stored};
+use crate::table::{Aggregated, Computed, Counted, Related, Stored};
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
 /// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
@@ -27,13 +29,15 @@ use crate::table::{Computed, Related, Stored};
 /// TextEntry::computed("words", |post: &Post| post.body.as_deref().unwrap_or("").split_whitespace().count())
 /// TextEntry::relationship(Post::user, User::name).label("Author")
 /// TextEntry::relationship(Post::tags, Tag::name).badge().limit_list(3).expandable_limited_list()
+/// TextEntry::count(Venue::meetups).label("Meetups held")
 /// TextEntry::new(Post::content).html().column_span_full()
 /// ```
 ///
 /// `V` is the value's type, which decides whether the entry can show as a date, a number or a list,
 /// and what its [`colors`](Self::colors) and [`labels`](Self::labels) are keyed by. `S` is where the
-/// value comes from: a model column ([`Stored`]), the record ([`Computed`]) or a relation
-/// ([`Related`]).
+/// value comes from: a model column ([`Stored`]), the record ([`Computed`]), a relation
+/// ([`Related`]), or the count ([`Counted`]) or another aggregate ([`Aggregated`]) of a relation's
+/// records.
 ///
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
 pub struct TextEntry<M, V, S = Stored> {
@@ -41,7 +45,11 @@ pub struct TextEntry<M, V, S = Stored> {
     builtin: schema::TextEntry,
     /// A relationship entry's relation, and the related model's column that it shows.
     relation: Option<(TypeId, &'static str)>,
+    /// An aggregate entry's relation, and what it computes of the related records.
+    aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
+    /// The disk of the images that the HTML holds by their paths.
+    attachments: Option<FileStorage>,
     value: PhantomData<fn() -> (V, S)>,
 }
 
@@ -97,14 +105,81 @@ impl<M, V> TextEntry<M, V, Related> {
     }
 }
 
+impl<M> TextEntry<M, i64, Counted> {
+    /// Shows how many records `relation` relates to the record, as in
+    /// `TextEntry::count(Venue::meetups)`. The View page's query counts them with the record, as a
+    /// [`TextColumn::count`](crate::table::TextColumn::count) does.
+    ///
+    /// The relation is a relation method of the model, written as a path in the `infolist()` of a
+    /// `#[halogen::resource]`, which names the entry after it, as in `meetups_count`. An aggregate
+    /// entry shows on the View page, so a form holds none.
+    pub fn count<R, Q>(_relation: R) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Count)
+    }
+}
+
+impl<M> TextEntry<M, bool, Aggregated> {
+    /// Shows whether `relation` relates any record to the record, as in
+    /// `TextEntry::exists(Post::comments)`, which the View page's query checks with the record.
+    pub fn exists<R, Q>(_relation: R) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Exists)
+    }
+}
+
+impl<M, V> TextEntry<M, V, Aggregated> {
+    /// Shows the sum of `column` over the records that `relation` relates to the record, as in
+    /// `TextEntry::sum(Venue::meetups, Meetup::price)`, which is 0 when there are none.
+    pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Numeric<Number = V>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Sum(column.name()))
+    }
+}
+
+impl<M> TextEntry<M, Option<f64>, Aggregated> {
+    /// Shows the average of `column` over the records that `relation` relates to the record, as in
+    /// `TextEntry::avg(Venue::meetups, Meetup::price)`, or the placeholder when none has a value.
+    pub fn avg<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Numeric,
+    {
+        Self::of_aggregate::<R>(RelationValue::Avg(column.name()))
+    }
+}
+
 impl<M, V, S> TextEntry<M, V, S> {
     fn of(entry: EntryBase<M>, relation: Option<(TypeId, &'static str)>) -> Self {
         Self {
             entry,
             builtin: schema::TextEntry::default(),
             relation,
+            aggregate: None,
             rendering: None,
+            attachments: None,
             value: PhantomData,
+        }
+    }
+
+    /// An entry of `value` of the relation `R`, named once the infolist binds it.
+    fn of_aggregate<R: 'static>(value: RelationValue) -> Self {
+        Self {
+            aggregate: Some((TypeId::of::<R>(), value)),
+            ..Self::of(EntryBase::new(""), None)
         }
     }
 
@@ -367,6 +442,31 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Reads the images of the [`html`](Self::html) by the paths that their `data-id` holds on the
+    /// disk named `disk`, as a [`RichEditor`](crate::form::RichEditor)'s
+    /// [`file_attachments_disk`](crate::form::RichEditor::file_attachments_disk) stores them, and
+    /// shows each by its URL on the View page. The images of the disk named `public` have public
+    /// URLs, and any other disk's have signed URLs that last 30 minutes, unless
+    /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
+    pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self
+    where
+        V: Text,
+    {
+        self.attachments.get_or_insert_default().set_disk(disk.into());
+        self
+    }
+
+    /// Whether the URLs of the HTML's images are public, or signed URLs that last 30 minutes. An
+    /// entry with a visibility and no [`file_attachments_disk`](Self::file_attachments_disk) reads
+    /// the images from the default disk.
+    pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self
+    where
+        V: Text,
+    {
+        self.attachments.get_or_insert_default().set_visibility(visibility);
+        self
+    }
+
     /// Cuts the text after `words` words and shows the rest on hover.
     pub fn words(mut self, words: u32) -> Self {
         self.builtin.words = Some(words);
@@ -538,7 +638,48 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
         Ok(value)
     }
 
+    /// Puts in each image of the HTML that holds a path on the attachments' disk its URL.
+    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let (Some(storage), Some(Rendering::Html), Value::String(html)) =
+                (&self.attachments, self.rendering, &mut *state)
+            else {
+                return Ok(());
+            };
+            let mut urls = BTreeMap::new();
+            rewrite_images(html, |attributes| {
+                if let Some((_, path)) = attributes.iter().find(|(name, _)| name == "data-id") {
+                    urls.insert(path.clone(), String::new());
+                }
+            });
+            for (path, url) in &mut urls {
+                *url = storage.url(path).await?;
+            }
+            *html = rewrite_images(html, |attributes| {
+                let url = attributes
+                    .iter()
+                    .find(|(name, _)| name == "data-id")
+                    .and_then(|(_, path)| urls.get(path).cloned());
+                if let Some(url) = url {
+                    attributes.retain(|(name, _)| name != "src");
+                    attributes.push(("src".to_owned(), url));
+                }
+            });
+            Ok(())
+        })
+    }
+
     fn bind(&mut self, relations: &[EntryRelation<M>]) {
+        if let Some((relation, value)) = self.aggregate {
+            let Some(key) = aggregate_key(relations, relation, value) else {
+                panic!(
+                    "an infolist can't name an aggregate entry of a relation: write its relation as a path, as in \
+                     `TextEntry::count(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`"
+                );
+            };
+            self.entry.set_name(key);
+            return;
+        }
         let Some((relation, column)) = self.relation else {
             return;
         };
@@ -555,6 +696,10 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
 
     fn relation(&self) -> Option<TypeId> {
         self.relation.map(|(relation, _)| relation)
+    }
+
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
+        self.aggregate
     }
 }
 
@@ -786,5 +931,43 @@ mod tests {
     #[should_panic(expected = "can't name the relationship entry of `name`")]
     fn a_relationship_entry_needs_its_relation_named() {
         let _ = Infolist::new().components((TextEntry::relationship(Post::user, User::NAME),));
+    }
+
+    #[test]
+    fn an_aggregate_entry_shows_what_the_query_computed_with_the_record() {
+        let infolist = Infolist::with_relations([
+            EntryRelation::aggregate(Post::comments, RelationValue::Count, "comments_count"),
+            EntryRelation::aggregate(Post::comments, RelationValue::Sum("votes"), "comments_sum_votes"),
+        ])
+        .components((
+            TextEntry::count(Post::comments).label("Comments"),
+            TextEntry::sum(Post::comments, Comment::VOTES).numeric(0),
+        ));
+        let schema = serde_json::to_value(infolist.to_schema()).unwrap();
+        assert_eq!(
+            schema["components"][0],
+            json!({ "component": "TextEntry", "name": "comments_count", "label": "Comments" })
+        );
+        assert_eq!(schema["components"][1]["name"], json!("comments_sum_votes"));
+        assert!(infolist.shows_aggregate(Post::comments, RelationValue::Count, None));
+        assert!(!infolist.shows_aggregate(Post::comments, RelationValue::Exists, None));
+        assert!(
+            !infolist.shows_relation(Post::comments, None),
+            "an aggregate loads no record"
+        );
+        let Value::Object(attributes) = json!({ "comments_count": 3, "comments_sum_votes": 12 }) else {
+            unreachable!()
+        };
+        let states = ready(infolist.entry_states(&Post, &attributes, &Default::default())).unwrap();
+        assert_eq!(
+            Value::Object(states.values),
+            json!({ "comments_count": 3, "comments_sum_votes": 12 })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "can't name an aggregate entry of a relation")]
+    fn an_aggregate_entry_needs_its_relation_named() {
+        let _ = Infolist::new().components((TextEntry::count(Post::comments),));
     }
 }

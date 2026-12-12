@@ -159,9 +159,13 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	what := fmt.Sprintf("the %q section", s.heading)
 	shown, err := s.visibility(probe, outer, what)
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
-	headerActions, headerErr := bindActions(probe, "", s.headerActions)
+	formActions, headerErr := bindActions(probe, "", s.headerActions)
 	if headerErr != nil {
 		headerErr = fmt.Errorf("%s's header actions: %w", what, headerErr)
+	}
+	var headerActions []schema.SectionHeaderAction
+	for _, action := range formActions {
+		headerActions = append(headerActions, schema.SectionHeaderAction{Form: &action})
 	}
 	footerActions, footerErr := s.bindFooter(probe)
 	if footerErr != nil {

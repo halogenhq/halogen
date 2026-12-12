@@ -206,6 +206,10 @@
             "corpus": "v1/infolist-layouts.json"
         },
         {
+            "declaration": "infolists/infolist-section-actions",
+            "corpus": "v1/infolist-section-actions.json"
+        },
+        {
             "declaration": "infolists/entry-presentation",
             "corpus": "v1/entry-presentation.json"
         },
@@ -216,6 +220,10 @@
         {
             "declaration": "tables/icon-column",
             "corpus": "v1/icon-column.json"
+        },
+        {
+            "declaration": "tables/icon-column-labels",
+            "corpus": "v1/icon-column-labels.json"
         },
         {
             "declaration": "tables/column-details",

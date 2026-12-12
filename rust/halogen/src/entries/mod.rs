@@ -11,7 +11,7 @@ use crate::action::{ActionName, UrlAction};
 use crate::form::field::FieldAbility;
 use crate::form::{OPERATIONS, hide_within};
 use crate::i18n::Label;
-use crate::model_column::label_for;
+use crate::model_column::{RelationValue, label_for};
 use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
 use crate::schema::{self, ColumnSpan, Operation, Responsive, Visibility};
@@ -31,7 +31,8 @@ pub use code_entry::CodeEntry;
 pub use color_entry::ColorEntry;
 pub use icon_entry::IconEntry;
 pub use image_entry::ImageEntry;
-pub use infolist::{Infolist, InfolistAccess, InfolistComponent, InfolistEntry};
+pub(crate) use infolist::entry_schema_for;
+pub use infolist::{Infolist, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 pub use key_value_entry::KeyValueEntry;
 pub use relation::EntryRelation;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
@@ -93,6 +94,12 @@ pub trait Entry<M>: Send + Sync {
     fn relation(&self) -> Option<TypeId> {
         None
     }
+
+    /// The aggregate of a relation's records that the entry shows, which the View page's query
+    /// computes with the record: the relation method, by its type, and what it computes.
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
+        None
+    }
 }
 
 /// What an entry's suffix action is on a record, which [`Entry::suffix_action`] gives.
@@ -146,12 +153,107 @@ type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 /// A closure that says whether a record shows an entry.
 type VisibleFn<M> = dyn Fn(&M) -> bool + Send + Sync;
 
-/// The action that an entry shows beside its value.
-enum Suffix<M> {
+/// An action that an infolist shows of the record: an entry's suffix action, or one of a section's
+/// header actions.
+pub(crate) enum ShownAction<M> {
     /// An action of the resource, by name.
     Named(&'static str),
-    /// A URL action, which the entry holds.
+    /// A URL action, which the entry or the section holds.
     Url(Box<UrlAction<M>>),
+}
+
+impl<M> ShownAction<M> {
+    /// The action's wire ID.
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Self::Named(name) => name,
+            Self::Url(action) => &action.name,
+        }
+    }
+
+    /// What the action is on `record` for `user`: a URL action that its `visible_for` ability hides
+    /// from the user has no state, and one without a URL on the record isn't shown.
+    pub(crate) fn on_record<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        record: &M,
+    ) -> BoxFuture<'a, Option<SuffixAction>> {
+        let (action, shown) = match self {
+            Self::Named(name) => {
+                let name = *name;
+                return Box::pin(async move { Ok(Some(SuffixAction::Named(name))) });
+            }
+            Self::Url(action) => (action, action.on_record(record)),
+        };
+        Box::pin(async move {
+            let Some(mut shown) = shown else {
+                return Ok(None);
+            };
+            if !action.is_visible_for(user).await? {
+                shown.state = None;
+            }
+            Ok(Some(SuffixAction::Shown(Box::new(shown))))
+        })
+    }
+}
+
+/// The resource's record actions that an infolist section shows in its header, beside its heading,
+/// as in `Section::new("Publishing").header_actions(InfolistActions::new().add::<Publish>())`. The
+/// View page shows each as the record offers it to the user, and runs it as the page's header does.
+pub struct InfolistActions<M> {
+    actions: Vec<ShownAction<M>>,
+}
+
+impl<M> std::fmt::Debug for InfolistActions<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<_> = self.actions.iter().map(ShownAction::name).collect();
+        formatter
+            .debug_struct("InfolistActions")
+            .field("actions", &names)
+            .finish()
+    }
+}
+
+impl<M> Default for InfolistActions<M> {
+    fn default() -> Self {
+        Self { actions: Vec::new() }
+    }
+}
+
+impl<M> InfolistActions<M> {
+    /// No actions.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds the record action `A`, as in `add::<Publish>()`: hidden or disabled as the action's
+    /// `authorize`, `visible_with` and `disabled` say on the record. `A` is one of the resource's
+    /// `record_actions` or `view_header_actions`, or the View page fails with a `500` that names it,
+    /// as an entry's [`suffix_action`](TextEntry::suffix_action) does.
+    pub fn add<A: ActionName>(mut self) -> Self {
+        self.actions.push(ShownAction::Named(A::NAME));
+        self
+    }
+
+    /// Adds the URL action `action`, on the records that give it a URL that it may open.
+    ///
+    /// # Panics
+    ///
+    /// When `action` has no URL.
+    #[track_caller]
+    pub fn add_url(mut self, action: UrlAction<M>) -> Self {
+        assert!(
+            action.has_url(),
+            "the header action `{}` has no URL: give it one with `url_with`",
+            action.name
+        );
+        self.actions.push(ShownAction::Url(Box::new(action)));
+        self
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &ShownAction<M>> {
+        self.actions.iter()
+    }
 }
 
 /// What every entry has: its name, label and placement, the pages, users and records that show it,
@@ -176,7 +278,7 @@ pub(crate) struct EntryBase<M> {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     state: Option<State<M>>,
-    suffix: Option<Suffix<M>>,
+    suffix: Option<ShownAction<M>>,
 }
 
 impl<M> EntryBase<M> {
@@ -296,7 +398,7 @@ impl<M> EntryBase<M> {
     }
 
     pub(crate) fn set_suffix_action<A: ActionName>(&mut self) {
-        self.suffix = Some(Suffix::Named(A::NAME));
+        self.suffix = Some(ShownAction::Named(A::NAME));
     }
 
     #[track_caller]
@@ -307,7 +409,7 @@ impl<M> EntryBase<M> {
             self.name,
             action.name
         );
-        self.suffix = Some(Suffix::Url(Box::new(action)));
+        self.suffix = Some(ShownAction::Url(Box::new(action)));
     }
 
     /// Whether `operation`'s page leaves the entry out, through `hidden_on` or `visible_on`.
@@ -365,23 +467,10 @@ impl<M> EntryBase<M> {
         user: &'a (dyn Any + Send + Sync),
         record: &M,
     ) -> BoxFuture<'a, Option<SuffixAction>> {
-        let (action, shown) = match &self.suffix {
-            None => return Box::pin(async { Ok(None) }),
-            Some(Suffix::Named(name)) => {
-                let name = *name;
-                return Box::pin(async move { Ok(Some(SuffixAction::Named(name))) });
-            }
-            Some(Suffix::Url(action)) => (action, action.on_record(record)),
-        };
-        Box::pin(async move {
-            let Some(mut shown) = shown else {
-                return Ok(None);
-            };
-            if !action.is_visible_for(user).await? {
-                shown.state = None;
-            }
-            Ok(Some(SuffixAction::Shown(Box::new(shown))))
-        })
+        match &self.suffix {
+            Some(action) => action.on_record(user, record),
+            None => Box::pin(async { Ok(None) }),
+        }
     }
 
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
@@ -438,6 +527,10 @@ pub(crate) trait EntryKind<M> {
     }
 
     fn relation(&self) -> Option<TypeId> {
+        None
+    }
+
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
         None
     }
 }
@@ -651,11 +744,24 @@ macro_rules! entry_component {
             fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {
                 $crate::entries::EntryKind::relation(self)
             }
+
+            fn aggregate(
+                &self,
+            ) -> ::core::option::Option<(::std::any::TypeId, $crate::table::RelationValue)> {
+                $crate::entries::EntryKind::aggregate(self)
+            }
         }
 
         impl<M: 'static, $($param: 'static),*> $crate::entries::InfolistComponent<M> for $ty {
             fn to_schema(&self) -> $crate::schema::Component {
                 $crate::entries::EntryKind::to_builtin(self)
+            }
+
+            fn to_schema_for(
+                &self,
+                access: &$crate::entries::InfolistAccess,
+            ) -> ::core::option::Option<$crate::schema::Component> {
+                $crate::entries::entry_schema_for(self, access)
             }
 
             fn hide_with(&mut self, layout: &$crate::schema::Visibility) {

@@ -11,7 +11,6 @@ related:
 prerequisites:
   - infolists
 filament: ImageEntry
-roadmap: [P33]
 ---
 
 `ImageEntry` displays an image or an image list on a View page.
@@ -138,17 +137,19 @@ Set `FileVisibility::Public` or `Private` to choose public or signed URLs explic
 
 ### Missing file checks [#check_file_existence]
 
-Call `check_file_existence()` to check each path through `FileStorage::exists` before resolving it. Missing files are omitted rather than sent as broken image URLs.
+Call `check_file_existence()` to ask the disk for each file before the View page resolves its path. A list leaves a missing file out, and a single missing image shows the fallback image or the placeholder, rather than a broken image. Each check is one request to the disk, and an entry without storage options holds URLs, which it doesn't check.
 
-```rust,ignore {title="src/admin/resources/products.rs"}
-use halogen::entries::ImageEntry;
-
-use crate::models::Product;
-
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::*;
+# use halogen::entries::*;
+# use crate::models::*;
+# fn infolist(infolist: Infolist<Product>) -> Infolist<Product> { infolist.components((
 ImageEntry::new(Product::images)
     .alt("Photo of the product")
     .disk("public")
     .check_file_existence()
+# ,)) }
+# fn main() {}
 ```
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.check_file_existence)

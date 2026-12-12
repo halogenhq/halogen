@@ -6002,10 +6002,21 @@
                                 }
                             ]
                         },
+                        "iconOnly": {
+                            "description": "Whether an icon shows alone, with its value's label on hover and focus.",
+                            "type": "boolean"
+                        },
                         "icons": {
                             "description": "The icons of the cells by their value, unless the column is `boolean`.",
                             "items": {
                                 "$ref": "#/$defs/ValueIcon"
+                            },
+                            "type": "array"
+                        },
+                        "labels": {
+                            "description": "The words of the values, which show beside their icons, or with `iconOnly`, on hover and\nfocus of them. They also name the icons to assistive technology.",
+                            "items": {
+                                "$ref": "#/$defs/ValueLabel"
                             },
                             "type": "array"
                         },
@@ -9207,9 +9218,9 @@
                             "type": "boolean"
                         },
                         "headerActions": {
-                            "description": "The form actions in the section's header, beside its heading.",
+                            "description": "The actions in the section's header, beside its heading: a form section's form actions, or\nan infolist section's record actions with their states on the record.",
                             "items": {
-                                "$ref": "#/$defs/FormAction"
+                                "$ref": "#/$defs/SectionHeaderAction"
                             },
                             "type": "array"
                         },
@@ -9280,6 +9291,28 @@
                 }
             ],
             "description": "An action in a form section's footer: the built-in that saves the section alone, written as its\nname, or a form action."
+        },
+        "SectionHeaderAction": {
+            "title": "SectionHeaderAction",
+            "anyOf": [
+                {
+                    "description": "A form action, which runs on the form's state as a row of actions' does.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/FormAction"
+                        }
+                    ]
+                },
+                {
+                    "description": "A record action, which runs on the record as the View page's header's do.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/EntryAction"
+                        }
+                    ]
+                }
+            ],
+            "description": "An action in a section's header: a form action in a form, or in an infolist, a record action\nwith its state on the record that the View page shows."
         },
         "Select": {
             "title": "Select",

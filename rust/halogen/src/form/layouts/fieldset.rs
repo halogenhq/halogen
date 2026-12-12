@@ -1,7 +1,7 @@
 use super::group::Group;
 use super::wizard::Step;
 use super::{Layout, LayoutChild, Shown, visibility};
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
@@ -126,7 +126,7 @@ impl<C: LayoutChild + ?Sized> Layout for Fieldset<C> {
     }
 }
 
-visibility!(Fieldset, "fieldset");
+visibility!(Fieldset, "fieldset", infolist);
 
 impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
@@ -167,6 +167,16 @@ impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
 impl<M: 'static> InfolistComponent<M> for Fieldset<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         self.to_builtin(self.group.infolist_schema())
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        self.group
+            .infolist_schema_for(access)
+            .map(|children| self.to_builtin(children))
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        self.group.infolist_layouts()
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

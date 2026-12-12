@@ -11,7 +11,6 @@ related:
 prerequisites:
   - infolists
 filament: Entry
-roadmap: [P33]
 ---
 
 Shared entry options control the labels, placement and access of read-only values.
@@ -432,36 +431,66 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 
 ### Layout policy access [#sectionvisible_for]
 
-Gate a layout with a record-free policy ability. Denial removes the layout and its descendant entry state from the response.
+Gate a Section, Fieldset, Group, Grid, Flex, Tabs or tab with a record-free policy ability. For a user whom the policy denies, the View page leaves out the layout and the values of every entry inside it, and `assert_infolist_entry_hidden` passes for those entries.
 
 [API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for)
 
-### Layout record visibility [#sectionvisible]
+### Layout record visibility [#sectionvisible_with]
 
-Use the layout’s typed record predicate for record-dependent presentation. For access that depends on the user, gate the layout with a policy ability instead.
+Pass `visible_with(|product: &Product| ..)` to an infolist's layout to decide from the record whether it shows. A layout that the record hides leaves the page with its entries' values, as one that `visible_for` hides does. Gate access that depends on the user with a policy ability, and combine the two when both apply.
 
-```rust,ignore {title="src/admin/resources/products.rs"}
-use halogen::entries::TextEntry;
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::*;
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::Section;
 
 use crate::models::{Product, ProductPolicy};
 
-Section::new("Purchasing")
-    .visible_for(ProductPolicy::view_cost)
-    .schema((
-        TextEntry::new(Product::cost).money("USD"),
-        TextEntry::computed("margin", |product: &Product| {
-            product.cost.as_ref().map(|cost| product.price.clone() - cost.clone())
-        })
-        .money("USD"),
-    ))
+fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+    infolist.components((Section::new("Purchasing")
+        .visible_for(ProductPolicy::view_cost)
+        .visible_with(|product: &Product| product.cost.is_some())
+        .schema((
+            TextEntry::new(Product::cost).money("USD"),
+            TextEntry::computed("margin", |product: &Product| {
+                product.cost.as_ref().map(|cost| product.price.clone() - cost.clone())
+            })
+            .money("USD"),
+        )),))
+}
+# fn main() {}
 ```
 
-[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible)
+[API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_with)
 
 ### Section actions [#sectionheader_actions]
 
-Put typed record-action triggers beside the section heading. Their authorization and per-record enabled state follow the same action declaration used elsewhere on View.
+Pass `InfolistActions::new().add::<A>()` to a section's `header_actions` to put a record action's button beside the heading, and `add_url` for a `UrlAction<M>`, which needs a URL. Register a typed action in `record_actions` or `view_header_actions`: the button runs that declaration, with its authorization, confirmation and input, and shows as the record offers it, disabled or hidden by the action's state on the record. A section that the page hides takes its actions with it, and an action that isn't one of the resource's fails the View response with the diagnostic below.
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
+use halogen::entries::{Infolist, InfolistActions, TextEntry};
+use halogen::form::Section;
+
+use crate::admin::actions::MarkAsShipped;
+use crate::models::Order;
+
+fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    infolist.components((Section::new("Shipping")
+        .header_actions(InfolistActions::new().add::<MarkAsShipped>())
+        .schema((
+            TextEntry::new(Order::shipped_at)
+                .date_time()
+                .placeholder("Not shipped yet"),
+            TextEntry::new(Order::shipping_country).label("Ships to"),
+        )),))
+}
+# fn main() {}
+```
+
+```text
+the `Shipping` section's header action `mark-as-shipped` isn't one of the resource's record actions: add it to `record_actions` or `view_header_actions`
+```
 
 [API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions)
 
@@ -491,7 +520,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Testing
 
-Use `assert_infolist_entry_exists` and `assert_infolist_entry_state` for eager values. Check policy-withheld attributes are absent. Lazy values live under `lazyEntries`, so request their optional prop with `reload_only` and compare that path with `equals`; the state helper rejects lazy entries. [Test resource pages and writes](../testing/resources.md) covers View helpers.
+Use `assert_infolist_entry_exists` and `assert_infolist_entry_state` for eager values. Check policy-withheld attributes are absent, and that `assert_infolist_entry_hidden` passes for their entries. Lazy values live under `lazyEntries`, so request their optional prop with `reload_only` and compare that path with `equals`; the state helper rejects lazy entries. [Test resource pages and writes](../testing/resources.md) covers View helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -525,6 +554,7 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
         .await
         .assert_halogen()
         .assert_infolist_entry_exists("price")
+        .assert_infolist_entry_hidden("cost")
         .missing("record.cost");
     Ok(())
 }

@@ -192,8 +192,13 @@ type IconColumn struct {
 	FalseColor Color `json:"falseColor,omitzero"`
 	// FalseIcon is the icon of `false`. It defaults to a cross.
 	FalseIcon Icon `json:"falseIcon,omitzero"`
+	// IconOnly is whether an icon shows alone, with its value's label on hover and focus.
+	IconOnly *bool `json:"iconOnly,omitzero"`
 	// Icons is the icons of the cells by their value, unless the column is `boolean`.
 	Icons []ValueIcon `json:"icons,omitzero"`
+	// Labels is the words of the values, which show beside their icons, or with `iconOnly`, on hover
+	// and focus of them. They also name the icons to assistive technology.
+	Labels []ValueLabel `json:"labels,omitzero"`
 	// Size is the size of each icon. It defaults to large.
 	Size IconSize `json:"size,omitzero"`
 	// TrueColor is the color of `true`. It defaults to success.

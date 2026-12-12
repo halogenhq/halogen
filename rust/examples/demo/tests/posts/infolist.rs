@@ -1,9 +1,9 @@
 //! A post's View page: its infolist rather than the form, the article that the server sanitizes, the
-//! fee that only admins receive, the actions that follow the publishing date and the canonical URL,
-//! the lazy section of its dates, words and comments, and the licensed cover that shows by a
-//! signed URL.
+//! fee section that only admins receive, Publish in the publishing section's header, the actions
+//! that follow the author and the canonical URL, the lazy section of its dates, words and comments,
+//! and the licensed cover that shows by a signed URL.
 
-use app::admin::actions::{Publish, PublishInput};
+use app::admin::actions::{ChangeAuthor, Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role, Stage, Tag, User};
 use halogen::Status;
@@ -256,6 +256,26 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    storage::fake("local")?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, cover: "covers/cleaned-up.png", cover_licensed: true })
+        .recycle(&forge)
+        .await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.infolist.components.8.placeholder", "No cover")
+        .equals("record.cover", json!(null));
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
@@ -289,6 +309,36 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
 }
 
 #[laravel::test]
+async fn an_articles_private_images_show_by_signed_urls(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    local.put("attachments/diagram.png", "pixels").await?;
+    let post = create!(Post::factory() {
+        user: &editor,
+        content: Some("<p>The pipeline:</p><img data-id=\"attachments/diagram.png\" alt=\"Diagram\">"),
+    })
+    .recycle(&forge)
+    .await?;
+
+    let view = app
+        .halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    let article = view
+        .prop("record.content")
+        .and_then(Value::as_str)
+        .expect("the article")
+        .to_owned();
+    assert!(article.contains(r#"data-id="attachments/diagram.png""#), "{article}");
+    assert!(article.contains("signature="), "{article}");
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let writer = User::factory()
@@ -316,8 +366,10 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
-        .equals("resource.infolist.components.12.name", "fee")
-        .equals("resource.infolist.components.12.numeric.currency", "VND")
+        .equals("resource.infolist.components.12.heading", "Fee")
+        .equals("resource.infolist.components.12.children.0.name", "fee")
+        .equals("resource.infolist.components.12.children.0.numeric.currency", "VND")
+        .equals("resource.infolist.components.12.children.0.numeric.locale", "vi-VN")
         .assert_infolist_entry_state("fee", 1_500_000);
 
     let view = app
@@ -327,29 +379,31 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
         .acting_as_staff(&editor)
         .await
         .assert_halogen();
-    // Neither the entry nor its value reaches the editor, whose infolist goes on with Publishing.
+    // Neither the section, its entry nor the value reaches the editor, whose infolist goes on with
+    // Publishing.
     view.missing("record.fee")
+        .assert_infolist_entry_hidden("fee")
         .equals("resource.infolist.components.12.component", "Section")
         .equals("resource.infolist.components.12.heading", "Publishing");
     let infolist = view.prop("resource.infolist.components").expect("the infolist");
-    let mut names = Vec::new();
-    collect_names(infolist, &mut names);
-    assert!(!names.contains(&"fee".to_owned()), "{names:?}");
+    let mut headings = Vec::new();
+    collect_headings(infolist, &mut headings);
+    assert!(!headings.contains(&"Fee".to_owned()), "{headings:?}");
     Ok(())
 }
 
-/// The entry names of `components` and of the layouts inside them.
-fn collect_names(components: &Value, names: &mut Vec<String>) {
+/// The headings of the sections in `components` and in the layouts inside them.
+fn collect_headings(components: &Value, headings: &mut Vec<String>) {
     for component in components.as_array().into_iter().flatten() {
-        if let Some(name) = component["name"].as_str() {
-            names.push(name.to_owned());
+        if let Some(heading) = component["heading"].as_str() {
+            headings.push(heading.to_owned());
         }
-        collect_names(&component["children"], names);
+        collect_headings(&component["children"], headings);
     }
 }
 
 #[laravel::test]
-async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
+async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the_post_offers_them(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -378,10 +432,16 @@ async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
         "https://example.com/original",
     )
     .equals(
-        "resource.infolist.components.12.children.0.suffixAction.action.name",
+        "resource.infolist.components.1.suffixAction.action.name",
+        ChangeAuthor::NAME,
+    )
+    .equals("resource.infolist.components.12.heading", "Publishing")
+    .equals(
+        "resource.infolist.components.12.headerActions.0.action.name",
         Publish::NAME,
     )
-    .has("resource.infolist.components.12.children.0.suffixAction.state");
+    .has("resource.infolist.components.12.headerActions.0.state")
+    .missing("resource.infolist.components.12.children.0.suffixAction");
 
     // A published post offers no Publish, and a URL it may not open offers no original.
     let published = create!(Post::factory() {
@@ -400,7 +460,8 @@ async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
         .assert_halogen()
         .has("resource.infolist.components.11.suffixAction.action")
         .missing("resource.infolist.components.11.suffixAction.state")
-        .missing("resource.infolist.components.12.children.0.suffixAction.state");
+        .has("resource.infolist.components.12.headerActions.0.action")
+        .missing("resource.infolist.components.12.headerActions.0.state");
     Ok(())
 }
 
@@ -419,8 +480,8 @@ async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_th
         .recycle(&forge)
         .await?;
 
-    // The editor reads the post on its View page, whose Publish beside the date carries the version
-    // that the editor read, as the row's and the header's do.
+    // The editor reads the post on its View page, whose Publish in the publishing section's header
+    // carries the version that the editor read, as the row's and the page header's do.
     let reviewed = app
         .halogen()
         .tenant(&forge)
@@ -428,9 +489,9 @@ async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_th
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
-        .prop("resource.infolist.components.12.children.0.suffixAction.state.version")
+        .prop("resource.infolist.components.12.headerActions.0.state.version")
         .cloned()
-        .expect("the suffix Publish carries the post's version");
+        .expect("the section's Publish carries the post's version");
     assert_eq!(reviewed, json!(0), "the version is the save counter");
 
     // The writer saves a change after the editor opened the post.

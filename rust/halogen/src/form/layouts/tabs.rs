@@ -1,11 +1,11 @@
 use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
-    visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
+    infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction, relation_name};
 use crate::model_column::HasRelation;
@@ -175,7 +175,7 @@ impl<C: LayoutChild + ?Sized> Layout for Tabs<C> {
     }
 }
 
-visibility!(Tabs, "tabs");
+visibility!(Tabs, "tabs", infolist);
 
 impl<C: ?Sized> Default for Tabs<C> {
     fn default() -> Self {
@@ -283,7 +283,7 @@ impl<C: LayoutChild + ?Sized> Layout for Tab<C> {
     }
 }
 
-visibility!(Tab, "tab");
+visibility!(Tab, "tab", infolist);
 
 impl<M: 'static> Tab<dyn FormComponent<M>> {
     /// Shows after the label how many items the relationship field of `relation` holds, as the
@@ -380,6 +380,33 @@ impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {
             tabs.map(|(index, tab)| (index, tab.with_children(infolist_schema(&tab.components))))
                 .collect(),
         )
+    }
+
+    /// The tabs without those that the user's `access` hides on the record. `None` when it hides
+    /// every tab, or the tabs themselves.
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        if access.hides(&self.shown) {
+            return None;
+        }
+        let tabs: Vec<_> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter_map(|(index, tab)| {
+                infolist_schema_for(&tab.shown, &tab.components, access)
+                    .map(|children| (index, tab.with_children(children)))
+            })
+            .collect();
+        (!tabs.is_empty() || self.tabs.is_empty()).then(|| self.with_children(tabs))
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        let own = InfolistLayout::new(&self.shown, self.entries(), None);
+        let tabs = self
+            .tabs
+            .iter()
+            .flat_map(|tab| infolist_layouts(&tab.shown, &tab.components, None));
+        std::iter::once(own).chain(tabs).collect()
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

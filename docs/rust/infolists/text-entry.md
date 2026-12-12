@@ -1,6 +1,6 @@
 ---
 title: TextEntry
-description: Display text, badges, numbers, dates, lists and sanitized rich text from columns, relations or computed values.
+description: Display text, badges, numbers, dates, lists and sanitized rich text from columns, relations, aggregates or computed values.
 type: reference
 related:
   - infolists/entry-basics
@@ -11,10 +11,9 @@ related:
 prerequisites:
   - infolists
 filament: TextEntry
-roadmap: [P33]
 ---
 
-`TextEntry` displays a stored, related or computed value as read-only text.
+`TextEntry` displays a stored, related, aggregated or computed value as read-only text.
 
 ## Usage
 
@@ -55,7 +54,7 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
 # fn main() {}
 ```
 
-**Binds to:** Stored scalar and list values, related values, or a serializable result from `computed`. Formatting requires the corresponding text, numeric, temporal or list trait.
+**Binds to:** Stored scalar and list values, related values, aggregates of related records, or a serializable result from `computed`. Formatting requires the corresponding text, numeric, temporal or list trait.
 
 **Compiles only on:** the option’s value trait. Date methods require temporal values, numbers require numeric values and rich text requires text.
 
@@ -122,6 +121,8 @@ error[E0277]: a date component can't show a column of type `String`
 | [Text separator](#separator) | `separator` | `impl Into<String>` | Splits text into items. |
 | [Markdown](#markdown) | `markdown` | — | Renders sanitized rich text. |
 | [HTML](#html) | `html` | — | Renders sanitized rich text. |
+| [Attachments disk](#file_attachments_disk) | `file_attachments_disk` | disk name | Shows the HTML's stored images by their URLs. |
+| [Attachments visibility](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Chooses public or signed URLs for those images. |
 
 Also use the shared [entry options](entry-basics.md).
 
@@ -711,6 +712,18 @@ TextEntry::new(Product::description)
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.html)
 
+### Attachments disk [#file_attachments_disk]
+
+A [`RichEditor`](../forms/rich-editor.md) stores each attached image on its `file_attachments_disk` and keeps the image's path in the content, in the `data-id` of its `<img>`. Give the entry the same disk with `file_attachments_disk("local")` beside `html()`, and the View page puts each image's URL in its `src`: a public URL on the disk named `public`, and a signed URL that lasts 30 minutes on any other disk. An image without a `data-id` keeps the `src` it has.
+
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.file_attachments_disk)
+
+### Attachments visibility [#file_attachments_visibility]
+
+Pass `FileVisibility::Public` or `FileVisibility::Private` to `file_attachments_visibility` when the images' URLs don't follow the disk's name, as the editor's setting of the same name does. Without `file_attachments_disk`, the entry reads the images from the default disk.
+
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.file_attachments_visibility)
+
 ## Relationship values [#textentryrelationship]
 
 Write the relation and related column as paths in the resource’s `infolist`. The macro names a value such as `category__name`; a relation to many supplies a list. Each relation loads in a batched query. A registered related resource contributes its scope and `view_any` policy; denial shows the placeholder. Relationship entries cannot appear in forms or unbound action-modal infolists.
@@ -757,9 +770,12 @@ TextEntry::computed("margin", |product: &Product| {
 
 ## Aggregates
 
-Use `TextEntry::count`, `sum`, `avg` and `exists` for values derived from related records. Declare them in the resource’s infolist; their subqueries join the record-loading query. Numeric formatting follows the aggregate’s result type.
+Use `TextEntry::count`, `sum`, `avg` and `exists` for values computed from a relation's records without loading them. Write the relation, and the related column that `sum` and `avg` take, as paths in the resource's `infolist`. The macro names each value as a [table's aggregate column](../tables/text-column.md) is, such as `items_count` or `items_sum_quantity`. The query that finds the View page's record computes it as a subquery, or the lazy section's query does when the entry sits in a [lazy section](entry-basics.md). Related records in the trash stay out of the value when the panel's resource of the related model soft-deletes them.
 
-```rust,ignore {title="src/admin/resources/orders.rs"}
+`count` gives an `i64`, `exists` a `bool`, `sum` the column's number type, 0 when there are no records, and `avg` an `Option<f64>`, which shows the placeholder when no record has a value. Numeric formatting follows that type. Aggregate entries show on the View page, so a form holds none.
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
 use halogen::entries::{Infolist, TextEntry};
 
 use crate::models::{Order, OrderItem};
@@ -774,11 +790,20 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         TextEntry::exists(Order::items).label("Has items"),
     ))
 }
+# fn main() {}
 ```
+
+An infolist built outside a resource's `infolist` has no name for the value, and the panel fails to boot:
+
+```text
+an infolist can't name an aggregate entry of a relation: write its relation as a path, as in `TextEntry::count(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
+```
+
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.count)
 
 ## Testing
 
-Use `assert_infolist_entry_state` to compare the serialized value before browser formatting. Decimals are strings and timestamps use RFC 3339. Related and computed states use their declared names. [Test resource pages and writes](../testing/resources.md) covers the View assertions.
+Use `assert_infolist_entry_state` to compare the serialized value before browser formatting. Decimals are strings and timestamps use RFC 3339. Related, aggregate and computed states use their declared names. [Test resource pages and writes](../testing/resources.md) covers the View assertions.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;

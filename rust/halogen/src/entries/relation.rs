@@ -2,12 +2,14 @@ use std::any::{Any, TypeId};
 
 use serde_json::Value;
 
-use crate::model_column::{HasRelation, ModelColumn};
+use crate::model_column::{HasRelation, ModelColumn, RelationValue};
 
 /// A relation that an infolist's relationship entries show, with what the View page reads of the
-/// relation once it has loaded it. `#[halogen::resource]` builds one for each relation that its
-/// `infolist()` writes as a path, as in `TextEntry::relationship(Post::user, User::name)`, and
-/// builds the infolist with [`Infolist::with_relations`](super::Infolist::with_relations).
+/// relation once it has loaded it, or the aggregate of its records that the page's query computes
+/// with the record. `#[halogen::resource]` builds one for each relation that its `infolist()` writes
+/// as a path, as in `TextEntry::relationship(Post::user, User::name)` or
+/// `TextEntry::count(Venue::meetups)`, and builds the infolist with
+/// [`Infolist::with_relations`](super::Infolist::with_relations).
 pub struct EntryRelation<M> {
     relation: TypeId,
     kind: Kind<M>,
@@ -38,6 +40,8 @@ enum Kind<M> {
         key: &'static str,
         records: Box<dyn Any + Send + Sync>,
     },
+    /// An aggregate of the related records, such as their count, which the record holds under `key`.
+    Aggregate { value: RelationValue, key: &'static str },
 }
 
 impl<M: 'static> EntryRelation<M> {
@@ -75,6 +79,20 @@ impl<M: 'static> EntryRelation<M> {
             },
         }
     }
+
+    /// The aggregate `value` of the records that `relation` relates, such as their count, which the
+    /// View page's query computes with the record and the record holds under `key`, as in
+    /// `meetups_count`.
+    pub fn aggregate<R, Q>(_relation: R, value: RelationValue, key: &'static str) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self {
+            relation: TypeId::of::<R>(),
+            kind: Kind::Aggregate { value, key },
+        }
+    }
 }
 
 /// The name and the JSON of the related records of the relation `relation`'s `column` in
@@ -104,6 +122,21 @@ pub(crate) fn related_records<M: 'static, N: 'static>(
             let records = records.downcast_ref::<RelatedRecords<M, N>>()?;
             Some((*key, *records))
         }
+        _ => None,
+    })
+}
+
+/// The name of the aggregate `value` of the relation `relation` in `relations`.
+pub(crate) fn aggregate_key<M>(
+    relations: &[EntryRelation<M>],
+    relation: TypeId,
+    value: RelationValue,
+) -> Option<&'static str> {
+    relations.iter().find_map(|known| match known.kind {
+        Kind::Aggregate {
+            value: known_value,
+            key,
+        } if known.relation == relation && known_value == value => Some(key),
         _ => None,
     })
 }

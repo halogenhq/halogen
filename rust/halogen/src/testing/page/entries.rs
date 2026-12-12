@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::AssertableHalogenPage;
+use super::form::shown_components;
 
 impl<R> AssertableHalogenPage<R> {
     /// Assert that the infolist of a View page, or the form of another page, has the entry `name`, the
@@ -15,13 +16,20 @@ impl<R> AssertableHalogenPage<R> {
         self
     }
 
-    /// Assert that the page hides the entry `name`: `hidden_on` or `visible_on` leaves it out of the
-    /// page's operation, or a layout around it, so that the page receives nothing of it.
+    /// Assert that the page hides the entry `name`, so that it receives nothing of it: its or a
+    /// layout's `visible_for` or `visible_with` leaves it out of the page's infolist, or its or a
+    /// layout's `hidden_on` or `visible_on` out of the page's operation.
     #[track_caller]
     pub fn assert_infolist_entry_hidden(&self, name: &str) -> &Self {
-        self.entry(name);
-        self.check(self.is_entry_hidden(name), || {
-            format!("expected the page to hide the entry `{name}`, but it shows it")
+        let mut components = Vec::new();
+        shown_components(self.entry_components(), self.operation(), &mut components);
+        let shown: Vec<&str> = components
+            .into_iter()
+            .filter(|component| is_entry(component))
+            .filter_map(|component| component["name"].as_str())
+            .collect();
+        self.check(!shown.contains(&name), || {
+            format!("expected the page to hide the entry `{name}`, but it shows it among {shown:?}")
         })
     }
 

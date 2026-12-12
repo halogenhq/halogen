@@ -3,11 +3,11 @@ use serde_json::Value;
 use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
-    visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
+    infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, Custom, Responsive, Visibility};
 
@@ -120,7 +120,7 @@ impl<C: LayoutChild + ?Sized> Layout for HostLayout<C> {
     }
 }
 
-visibility!(HostLayout, "layout");
+visibility!(HostLayout, "layout", infolist);
 
 impl<M: 'static> FormComponent<M> for HostLayout<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
@@ -164,6 +164,14 @@ impl<M: 'static> FormComponent<M> for HostLayout<dyn FormComponent<M>> {
 impl<M: 'static> InfolistComponent<M> for HostLayout<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         self.to_builtin(infolist_schema(&self.components)).into()
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        infolist_schema_for(&self.shown, &self.components, access).map(|children| self.to_builtin(children).into())
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        infolist_layouts(&self.shown, &self.components, None)
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

@@ -1,11 +1,4 @@
-import {
-    cellState,
-    type CellState,
-    colorClass,
-    type IconColumn,
-    type IconSize,
-    type ValueLabel,
-} from '@halogenhq/core';
+import { cellState, type CellState, colorClass, type IconColumn, type IconSize } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -28,9 +21,10 @@ const SIZES: Record<IconSize, string> = {
 /**
  * A `boolean` column shows `true` as `trueIcon` (a check) in `trueColor` (success) and `false` as `falseIcon`
  * (a cross) in `falseColor` (danger). Any other shows the icon that `icons[value]` names, in `colors[value]`, and a
- * list an icon for each of its items, on one line or, with `wrap`, on as many as they take. `size` sets the icons'
- * size, medium by default. What the record's row carries for the cell (`cellState`) gives a single value an icon, a
- * color or a tooltip of its own. Inside the row's link (`linked`), the icon itself shows the tooltip.
+ * list an icon for each of its items, on one line or, with `wrap`, on as many as they take. `labels` name the values'
+ * icons beside them, or on hover and focus of them with `iconOnly`. `size` sets the icons' size, medium by default.
+ * What the record's row carries for the cell (`cellState`) gives a single value an icon, a color or a tooltip of its
+ * own. Inside the row's link (`linked`), the icon itself shows the tooltip.
  */
 export function IconColumnCell({ column, value, record, linked }: ColumnCellProps<IconColumn> & { linked?: boolean }) {
     if (Array.isArray(value) && !column.boolean) {
@@ -57,13 +51,22 @@ export function IconColumnCell({ column, value, record, linked }: ColumnCellProp
 }
 
 /**
- * How an icon column or an icon entry shows its value. An icon entry's `labels` name its values' icons, beside them or,
- * with `iconOnly`, on hover and focus of them, and `labelBooleans` names a boolean's yes or no as a label would.
+ * How an icon column or an icon entry shows its value. Its `labels` name its values' icons, beside them or, with
+ * `iconOnly`, on hover and focus of them, and an entry's `labelBooleans` names a boolean's yes or no as a label would.
  */
 export type IconFormat = Pick<
     IconColumn,
-    'boolean' | 'trueIcon' | 'falseIcon' | 'trueColor' | 'falseColor' | 'icons' | 'colors' | 'size'
-> & { labels?: ValueLabel[]; iconOnly?: boolean; labelBooleans?: boolean };
+    | 'boolean'
+    | 'trueIcon'
+    | 'falseIcon'
+    | 'trueColor'
+    | 'falseColor'
+    | 'icons'
+    | 'colors'
+    | 'labels'
+    | 'iconOnly'
+    | 'size'
+> & { labelBooleans?: boolean };
 
 /**
  * The value's icon, in the icon and color of `own` when it has them, or `placeholder` (a dash by default). The icon is

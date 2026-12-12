@@ -13,8 +13,8 @@ use halogen::action::{
     RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
-    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
-    TextEntry,
+    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
+    RepeatableEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
@@ -2573,6 +2573,29 @@ fn entry_presentation() -> Vec<Value> {
     ]
 }
 
+fn infolist_section_actions() -> Vec<Value> {
+    let infolist = Infolist::<Post>::new().components((Section::new("Publishing")
+        .header_actions(
+            InfolistActions::new().add::<Feature>().add_url(
+                UrlAction::new("View on the blog")
+                    .url_with(|_: &Post| Some("https://forge.example/rust".to_owned()))
+                    .open_url_in_new_tab(),
+            ),
+        )
+        .schema((TextEntry::new(Post::title),)),));
+    let actions = Actions::<Posts>::new().add::<Feature>();
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let access = runtime
+        .block_on(infolist.access_on::<Posts>(&Editor, &Post, &[&actions], None))
+        .unwrap();
+    vec![json!({
+        "name": "a record action and a URL action in a section's header",
+        "infolist": infolist.to_schema_for(&access),
+        "record": { "title": "Rust in production" },
+        "expect": [role("heading", "Publishing"), text("Rust in production")],
+    })]
+}
+
 fn infolist_layouts() -> Vec<Value> {
     vec![infolist(
         "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
@@ -2735,6 +2758,34 @@ fn icon_column() -> Vec<Value> {
             role("columnheader", "Published"),
             role("columnheader", "Featured"),
             role("columnheader", "Status"),
+        ],
+    )]
+}
+
+fn icon_column_labels() -> Vec<Value> {
+    vec![list(
+        "labels beside a yes or no icon, and labels on hover and focus of icons by value",
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title),
+                IconColumn::new(Post::published)
+                    .boolean()
+                    .labels([(true, "Live"), (false, "Not live")]),
+                IconColumn::new(Post::status)
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ])
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .icon_only(),
+            ))
+            .to_schema(),
+        posts(),
+        vec![
+            role("columnheader", "Published"),
+            role("columnheader", "Status"),
+            text("Not live"),
+            role("img", "Draft"),
         ],
     )]
 }
@@ -4527,9 +4578,11 @@ pub fn declarations() -> Vec<Declaration> {
         ("infolists/key-value-entry", key_value_entry),
         ("infolists/repeatable-entry", repeatable_entry),
         ("infolists/infolist-layouts", infolist_layouts),
+        ("infolists/infolist-section-actions", infolist_section_actions),
         ("infolists/entry-presentation", entry_presentation),
         ("tables/text-column", text_column),
         ("tables/icon-column", icon_column),
+        ("tables/icon-column-labels", icon_column_labels),
         ("tables/column-details", column_details),
         ("tables/image-column", image_column),
         ("tables/column-presentation", column_presentation),

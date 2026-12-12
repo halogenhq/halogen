@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ColumnSpan, FormAction, Responsive, Visibility, is_false};
+use super::{ColumnSpan, EntryAction, FormAction, Responsive, Visibility, is_false};
 use crate::{Component, Icon};
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -53,9 +53,10 @@ pub struct Section {
     /// `lazyEntries.<key>` once the section becomes visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lazy: Option<String>,
-    /// The form actions in the section's header, beside its heading.
+    /// The actions in the section's header, beside its heading: a form section's form actions, or
+    /// an infolist section's record actions with their states on the record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub header_actions: Vec<FormAction>,
+    pub header_actions: Vec<SectionHeaderAction>,
     /// The actions under a form section's components.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub footer_actions: Vec<SectionFooterAction>,
@@ -85,6 +86,17 @@ pub enum SectionFooterAction {
     Builtin(SectionAction),
     /// A form action, which runs as a row of actions' does.
     Form(Box<FormAction>),
+}
+
+/// An action in a section's header: a form action in a form, or in an infolist, a record action
+/// with its state on the record that the View page shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SectionHeaderAction {
+    /// A form action, which runs on the form's state as a row of actions' does.
+    Form(Box<FormAction>),
+    /// A record action, which runs on the record as the View page's header's do.
+    Record(Box<EntryAction>),
 }
 
 /// A built-in action in a form section's footer.
@@ -182,7 +194,7 @@ mod tests {
             compact: true,
             secondary: true,
             persist_collapsed: true,
-            header_actions: vec![publish.clone()],
+            header_actions: vec![SectionHeaderAction::Form(Box::new(publish.clone()))],
             footer_actions: vec![
                 SectionFooterAction::Builtin(SectionAction::SaveSection),
                 SectionFooterAction::Form(Box::new(publish)),

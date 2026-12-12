@@ -87,18 +87,25 @@ pub(crate) struct RelatedColumn {
     pub column: Ident,
 }
 
-impl RelationColumn {
-    /// The column's name, which its row field holds, as laravel-rust names aggregates: `user__name`,
+impl RelationValue {
+    /// The name of this value of `relation`, as laravel-rust names aggregates: `user__name`,
     /// `comments_count`, `comments_exists`, `comments_sum_votes` or `comments_avg_rating`.
-    pub(crate) fn key(&self) -> String {
-        let relation = self.relation.unraw();
-        match &self.value {
-            RelationValue::Column(related) => format!("{relation}__{}", related.column.unraw()),
-            RelationValue::Count => format!("{relation}_count"),
-            RelationValue::Exists => format!("{relation}_exists"),
-            RelationValue::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
-            RelationValue::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
+    pub(crate) fn key(&self, relation: &Ident) -> String {
+        let relation = relation.unraw();
+        match self {
+            Self::Column(related) => format!("{relation}__{}", related.column.unraw()),
+            Self::Count => format!("{relation}_count"),
+            Self::Exists => format!("{relation}_exists"),
+            Self::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
+            Self::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
         }
+    }
+}
+
+impl RelationColumn {
+    /// The column's name, which its row field holds.
+    pub(crate) fn key(&self) -> String {
+        self.value.key(&self.relation)
     }
 
     /// The row field that holds the column's value.
@@ -123,28 +130,35 @@ pub(crate) fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColum
     shown.shown
 }
 
-/// A relation that `infolist()` shows through a relationship entry: `user` in
-/// `TextEntry::relationship(Post::user, User::name)`, or `comments` in
-/// `RepeatableEntry::relationship(Post::comments)`.
+/// A relation that `infolist()` shows through a relationship or an aggregate entry: `user` in
+/// `TextEntry::relationship(Post::user, User::name)`, `comments` in
+/// `RepeatableEntry::relationship(Post::comments)`, or `meetups` in
+/// `TextEntry::count(Venue::meetups)`.
 pub(crate) struct EntryRelation {
     pub relation: Ident,
-    /// The related model's column that a text entry shows, or none for the records that a
-    /// repeatable entry repeats its entries for.
-    pub column: Option<RelatedColumn>,
+    /// What a text entry shows of the relation: the related model's column, or an aggregate of the
+    /// related records. None for the records that a repeatable entry repeats its entries for.
+    pub value: Option<RelationValue>,
 }
 
 impl EntryRelation {
-    /// The name of the entry's value, as a relation column's: `user__name`, or `comments`.
+    /// The name of the entry's value, as a relation column's: `user__name`, `meetups_count`, or
+    /// `comments`.
     pub(crate) fn key(&self) -> String {
-        let relation = self.relation.unraw();
-        match &self.column {
-            Some(related) => format!("{relation}__{}", related.column.unraw()),
-            None => relation.to_string(),
+        match &self.value {
+            Some(value) => value.key(&self.relation),
+            None => self.relation.unraw().to_string(),
         }
+    }
+
+    /// Whether the entry shows an aggregate of the related records, which the View page's query
+    /// computes, rather than the records that it loads.
+    pub(crate) fn is_aggregate(&self) -> bool {
+        !matches!(self.value, None | Some(RelationValue::Column(_)))
     }
 }
 
-/// The relationship entries of `infolist()`, in order and without repeats. An entry of a repeatable
+/// The relationship and aggregate entries of `infolist()`, in order and without repeats. An entry of a repeatable
 /// entry's items, whose relation is the related model's, isn't one.
 pub(crate) fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<EntryRelation> {
     let mut entries = EntryRelations {
@@ -162,28 +176,42 @@ struct EntryRelations<'a> {
 
 impl<'ast> Visit<'ast> for EntryRelations<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        let is_relationship = matches!(
-            &*call.func,
-            Expr::Path(function) if matches!(
-                function.path.segments.iter().collect::<Vec<_>>()[..],
-                [.., component, constructor]
-                    if component.ident.to_string().ends_with("Entry") && constructor.ident == "relationship"
-            )
-        );
-        if is_relationship && let Some(relation) = self.finder.column(call.args.first()) {
-            let column = related_column(call.args.iter().nth(1)).map(|(model, column)| RelatedColumn { model, column });
-            let entry = EntryRelation {
-                relation: relation.clone(),
-                column,
-            };
-            if !self.found.iter().any(|known| known.key() == entry.key()) {
-                self.found.push(entry);
-            }
+        if let Some(entry) = self.entry_relation(call)
+            && !self.found.iter().any(|known| known.key() == entry.key())
+        {
+            self.found.push(entry);
         }
         visit::visit_expr_call(self, call);
     }
 
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+impl EntryRelations<'_> {
+    /// The relation of the entry that `call` builds, when it is a relationship or an aggregate entry
+    /// over one of the model's relations.
+    fn entry_relation(&self, call: &ExprCall) -> Option<EntryRelation> {
+        let Expr::Path(function) = &*call.func else {
+            return None;
+        };
+        let [.., component, constructor] = function.path.segments.iter().collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        if !component.ident.to_string().ends_with("Entry") {
+            return None;
+        }
+        let related = || related_column(call.args.iter().nth(1)).map(|(model, column)| RelatedColumn { model, column });
+        let value = match constructor.ident.to_string().as_str() {
+            "relationship" => related().map(RelationValue::Column),
+            "count" => Some(RelationValue::Count),
+            "exists" => Some(RelationValue::Exists),
+            "sum" => Some(RelationValue::Sum(related()?)),
+            "avg" => Some(RelationValue::Avg(related()?)),
+            _ => return None,
+        };
+        let relation = self.finder.column(call.args.first())?.clone();
+        Some(EntryRelation { relation, value })
+    }
 }
 
 struct Finder<'a> {

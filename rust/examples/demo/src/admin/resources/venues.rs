@@ -147,6 +147,10 @@ impl VenueResource {
             LocationEntry::new(Venue::location, LocationProps { zoom: 16 })
                 .label("Location")
                 .column_span_full(),
+            TextEntry::count(Venue::meetups)
+                .label("Meetups booked")
+                .numeric(0)
+                .column_span(1),
             RepeatableEntry::relationship(Venue::meetups)
                 .label("Meetups")
                 .placeholder("No meetups yet")

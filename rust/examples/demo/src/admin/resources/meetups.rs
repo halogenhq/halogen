@@ -367,7 +367,9 @@ impl MeetupResource {
                     .true_icon(Icon::Video)
                     .false_icon(Icon::MapPin)
                     .true_color(Color::Info)
-                    .false_color(Color::Gray),
+                    .false_color(Color::Gray)
+                    .labels([(true, "Streamed"), (false, "In the room only")])
+                    .icon_only(),
                 TextColumn::new(Meetup::starts_at)
                     .date_time()
                     .date_style(DateStyle::Full)

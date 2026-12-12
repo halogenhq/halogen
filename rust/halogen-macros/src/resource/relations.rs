@@ -1,7 +1,7 @@
 //! The relation columns of a table and the relationship entries of an infolist: the relations
 //! that a list and a View page load, and the values that their rows carry.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
@@ -9,14 +9,20 @@ use syn::{Ident, LitStr};
 
 use crate::columns::{EntryRelation, RelatedColumn, RelationColumn, RelationValue};
 
-/// The `EntryRelation` that an infolist's relationship entry shows: a column of its related records,
-/// read from their JSON as a relation column's is, or the records themselves.
+/// The `EntryRelation` that an infolist's relationship or aggregate entry shows: a column of its
+/// related records, read from their JSON as a relation column's is, the records themselves, or an
+/// aggregate of them, which the record holds once `find_viewed` computes it.
 pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
     let span = entry.relation.span();
     let relation = &entry.relation;
     let key = LitStr::new(&entry.key(), span);
-    match &entry.column {
-        Some(RelatedColumn { model, column }) => quote_spanned!(span=>
+    if let Some(Aggregate { value, .. }) = entry.value.as_ref().and_then(|value| Aggregate::of(value, span)) {
+        return quote_spanned!(span=>
+            ::halogen::entries::EntryRelation::aggregate(ResourceModel::#relation, #value, #key)
+        );
+    }
+    match &entry.value {
+        Some(RelationValue::Column(RelatedColumn { model, column })) => quote_spanned!(span=>
             ::halogen::entries::EntryRelation::column(
                 ResourceModel::#relation,
                 #model::#column,
@@ -26,13 +32,48 @@ pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
                 },
             )
         ),
-        None => quote_spanned!(span=>
+        _ => quote_spanned!(span=>
             ::halogen::entries::EntryRelation::records(
                 ResourceModel::#relation,
                 #key,
                 |model: &ResourceModel| model.#relation.try_loaded().unwrap_or_default(),
             )
         ),
+    }
+}
+
+/// What an aggregate entry computes of its relation's records.
+pub(super) struct Aggregate<'a> {
+    /// The query builder's method that computes it, as `with_count`.
+    pub(super) method: TokenStream,
+    /// The related model's column that it sums or averages.
+    pub(super) column: Option<&'a RelatedColumn>,
+    /// The `RelationValue` that names it, as the entry's constructor does.
+    pub(super) value: TokenStream,
+}
+
+impl<'a> Aggregate<'a> {
+    /// The aggregate of `value`, or none for a related record's column.
+    pub(super) fn of(value: &'a RelationValue, span: Span) -> Option<Self> {
+        let name = |RelatedColumn { model, column }: &RelatedColumn| quote_spanned!(span=> ::laravel::model::Column::name(&#model::#column));
+        let (method, column, value) = match value {
+            RelationValue::Column(_) => return None,
+            RelationValue::Count => (quote!(with_count), None, quote!(Count)),
+            RelationValue::Exists => (quote!(with_exists), None, quote!(Exists)),
+            RelationValue::Sum(related) => {
+                let name = name(related);
+                (quote!(with_sum), Some(related), quote!(Sum(#name)))
+            }
+            RelationValue::Avg(related) => {
+                let name = name(related);
+                (quote!(with_avg), Some(related), quote!(Avg(#name)))
+            }
+        };
+        Some(Self {
+            method,
+            column,
+            value: quote_spanned!(span=> ::halogen::table::RelationValue::#value),
+        })
     }
 }
 
@@ -43,7 +84,7 @@ pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
 /// scope, and none for a user whom its policy doesn't allow to `view_any`.
 pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let mut relations: Vec<&Ident> = Vec::new();
-    for entry in entries {
+    for entry in entries.iter().filter(|entry| !entry.is_aggregate()) {
         if !relations.contains(&&entry.relation) {
             relations.push(&entry.relation);
         }

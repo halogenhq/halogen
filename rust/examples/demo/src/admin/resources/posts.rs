@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
-use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
@@ -450,7 +450,9 @@ impl PostResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
-            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::relationship(Post::user, User::name)
+                .label("Author")
+                .suffix_action::<ChangeAuthor>(),
             TextEntry::new(Post::stage)
                 .badge()
                 .labels(Stage::options())
@@ -475,15 +477,20 @@ impl PostResource {
                 .column_span_full(),
             // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
             // reached the database never runs on the page.
+            // The editor stores the article's images on the private `local` disk, so each shows by a
+            // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .file_attachments_disk("local")
                 .label("Article")
                 .placeholder("Not written yet")
                 .column_span_full(),
-            // The `local` disk is private: the cover shows by a signed URL that expires.
+            // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
+            // that a storage cleanup removed shows as no cover.
             ImageEntry::new(Post::cover)
                 .alt("Cover")
                 .disk("local")
+                .check_file_existence()
                 .placeholder("No cover")
                 .column_span_full(),
             TextEntry::new(Post::seo_title)
@@ -497,22 +504,26 @@ impl PostResource {
                 .copyable()
                 .suffix_url_action(open_original()),
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
-            TextEntry::new(Post::fee)
-                .money("VND")
-                .placeholder("No fee")
-                .visible_for(PostPolicy::view_fee),
-            Section::new("Publishing").schema((
-                TextEntry::new(Post::published_at)
-                    .since()
-                    .date_time_tooltip()
-                    .placeholder("Not published")
-                    .suffix_action::<Publish>(),
-                TextEntry::new(Post::expires_on).date().placeholder("Never"),
-                TextEntry::new(Post::reading_time)
-                    .numeric(0)
-                    .suffix(" min")
-                    .placeholder("Not timed"),
-            )),
+            Section::new("Fee")
+                .description("What the magazine pays the writer, in đồng.")
+                .visible_for(PostPolicy::view_fee)
+                .schema((TextEntry::new(Post::fee)
+                    .money("VND")
+                    .locale("vi-VN")
+                    .placeholder("No fee"),)),
+            Section::new("Publishing")
+                .header_actions(InfolistActions::new().add::<Publish>())
+                .schema((
+                    TextEntry::new(Post::published_at)
+                        .since()
+                        .date_time_tooltip()
+                        .placeholder("Not published"),
+                    TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                    TextEntry::new(Post::reading_time)
+                        .numeric(0)
+                        .suffix(" min")
+                        .placeholder("Not timed"),
+                )),
             // Named apart from the activity log's card, which the View page shows under it.
             Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),
