@@ -3,6 +3,7 @@
   "pages": [
     "---Reference---",
     "stats",
-    "charts"
+    "charts",
+    "table-widgets"
   ]
 }

@@ -1004,22 +1004,17 @@
     {
       "page": "widgets/dashboards",
       "phase": "P70",
-      "reason": "a dashboard's Columns takes one count rather than a count per container size, and the panel has no home URL in place of a home dashboard, as Rust's home_url and home_url_with give (T70.17)"
+      "reason": "the panel has no home URL in place of a home dashboard, as Rust's home_url and home_url_with give (T70.17)"
     },
     {
       "page": "widgets/index",
       "phase": "P70",
-      "reason": "a widget can't show a resource's table (TableWidget, T70.17), and a schema page has no widgets (T70.17)"
-    },
-    {
-      "page": "widgets/table-widgets",
-      "phase": "P70",
-      "reason": "there is no table widget (TableWidget, T70.17)"
+      "reason": "a schema page has no widgets (T70.17)"
     },
     {
       "page": "widgets/write-a-widget",
       "phase": "P70",
-      "reason": "a widget takes its name from its type alone, with no name of its own (T70.17), has no live refresh (T70.31) and no custom component (T70.25)"
+      "reason": "a widget has no live refresh (T70.31) and no custom component (T70.25)"
     }
   ]
 }
