@@ -73,6 +73,7 @@ type Props = {
 };
 
 export function DataTableReorder({ resource, base, rows, cells, instructions, className }: Props) {
+    const t = useTranslator();
     const byKey = new Map(rows.map((row) => [row.id, row]));
     const keyName = resource.recordRouteKeyName;
     const title = (key: string) => {
@@ -94,7 +95,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                             ? { records: withRecordOrder(props.records as Records, keyName, keys) }
                             : undefined,
                     onHttpException: (response) => {
-                        refusedWriteToasts(response).forEach((notification) => void toast(notification));
+                        refusedWriteToasts(response, t).forEach((notification) => void toast(notification));
                         return false;
                     },
                 },

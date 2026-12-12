@@ -287,11 +287,11 @@ describe('RecordActions', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
         });
         const { onHttpException } = post.mock.calls[0][2]!;
-        const data = { props: { translations: {}, error: { status: 403, message: 'Only moderators approve.' } } };
+        const data = { props: { error: { status: 403, message: 'Only moderators approve.' } } };
         expect(onHttpException!({ status: 403, data } as never)).toBe(false);
         expect(toast).toHaveBeenCalledWith({
             status: 'danger',
-            title: 'errors.forbidden',
+            title: 'Forbidden',
             body: 'Only moderators approve.',
         });
     });

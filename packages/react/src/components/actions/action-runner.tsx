@@ -5,12 +5,14 @@ import {
     resourceCacheTag,
     type Action,
     type ActionItem,
+    type Translator,
 } from '@halogenhq/core';
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { lazy, useEffect, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
+import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
@@ -106,6 +108,7 @@ export function useActionRunner(
     uploads?: 'resource' | 'page',
     defaults?: RunOptions,
 ): ActionRunner {
+    const t = useTranslator();
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
@@ -148,7 +151,7 @@ export function useActionRunner(
             setOpen(true);
             return;
         }
-        if (options.optimistic) return runOptimistic(url, slug, options);
+        if (options.optimistic) return runOptimistic(url, slug, options, t);
         router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
@@ -200,7 +203,7 @@ function opensModal(action: Action) {
  * loaded, leaves the page where it is rather than showing the error page: Inertia puts the row back as it restores an
  * optimistic visit, and the refusal shows as a toast. One that goes through lands with the record as saved.
  */
-export function runOptimistic(url: string, slug: string, options: RunOptions) {
+export function runOptimistic(url: string, slug: string, options: RunOptions, t: Translator) {
     void afterRequests().then(() =>
         router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
@@ -208,7 +211,7 @@ export function runOptimistic(url: string, slug: string, options: RunOptions) {
             invalidateCacheTags: resourceCacheTag(slug),
             optimistic: options.optimistic,
             onHttpException: (response) => {
-                refusedWriteToasts(response).forEach((notification) => void toast(notification));
+                refusedWriteToasts(response, t).forEach((notification) => void toast(notification));
                 return false;
             },
             onSuccess: (page) => !failed(page) && options.onSuccess?.(),

@@ -7,6 +7,7 @@ import {
     type Component,
     type FormStoreValues,
     type OptionLabels,
+    type Translator,
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
@@ -132,7 +133,7 @@ function ConfirmationModal(props: ModalProps) {
     const danger = action.color === 'danger';
     const run = () =>
         options.optimistic
-            ? optimistically(props)
+            ? optimistically(props, t)
             : router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
                   ...(options.only && { only: options.only }),
                   preserveScroll: true,
@@ -532,7 +533,7 @@ function ActionForm(props: ActionFormProps) {
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (options.optimistic) return optimistically(props);
+                    if (options.optimistic) return optimistically(props, t);
                     store.submit(
                         'post',
                         runUrl(url, options.version),
@@ -609,9 +610,9 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
  * Runs an optimistic action, which has no input, and closes its modal as the run starts, since the page shows the
  * outcome at once (see `runOptimistic`).
  */
-function optimistically({ url, slug, options, onOpenChange }: ActionModalProps) {
+function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
     onOpenChange(false);
-    runOptimistic(url, slug, options);
+    runOptimistic(url, slug, options, t);
 }
 
 /** Closes the modal once its action has run, and runs what follows the run. */
