@@ -239,9 +239,12 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
 }
 
-// dispatch dispatches a security event, whose listeners' failure, such as
-// an audit log's, reports itself rather than fail the request.
+// dispatch logs and dispatches a security event, whose listeners' failure,
+// such as an audit log's, reports itself rather than fail the request.
 func dispatch(r *web.Request, e any) {
+	if logged, ok := e.(securityEvent); ok {
+		logged.log(r)
+	}
 	if err := event.Dispatch(r, e); err != nil {
 		r.Report(err)
 	}

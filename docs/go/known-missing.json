@@ -111,7 +111,7 @@
     {
       "page": "deployment/observability",
       "phase": "P70",
-      "reason": "security events are dispatched but not logged (T70.23)"
+      "reason": "the security events of registration, email change, password confirmation and impersonation, which its catalogue lists, wait on accounts (T70.36)"
     },
     {
       "page": "deployment/performance",
