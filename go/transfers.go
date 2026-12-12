@@ -236,6 +236,21 @@ func (p *Panel[U]) importRoute(route *routing.Route, resource AnyResource) {
 	}
 }
 
+// notifiedTransfers returns the resource's export and import that tell
+// their user how they went in a database notification: an import, and an
+// export that may run over a queue.
+func (r *Resource[M, U]) notifiedTransfers() []string {
+	var transfers []string
+	if r.export != nil && r.export.CanQueue() {
+		transfers = append(transfers, "its export is queued, or writes a file that doesn't stream, whose link a database notification sends")
+	}
+	if r.imports != nil {
+		transfers = append(transfers, "its import tells its user how it went in a database notification")
+	}
+
+	return transfers
+}
+
 func (r *Resource[M, U]) hasTransfers() bool {
 	return r.exporter != nil || r.importer != nil
 }

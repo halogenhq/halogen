@@ -307,6 +307,11 @@ func (p *Panel[U]) problems() []error {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			}
 		}
+		if moves, ok := resource.(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
+			for _, transfer := range moves.notifiedTransfers() {
+				problems = append(problems, fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer))
+			}
+		}
 		if slugs[slug] {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
 		}

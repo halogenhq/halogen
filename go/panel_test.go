@@ -10,7 +10,9 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -189,5 +191,24 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 	})
 	if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(complete)); strings.Contains(message, "a create could leave out") {
 		t.Errorf("a form that gives each required column a value fails: %s", message)
+	}
+}
+
+func TestAPanelRefusesAQueuedExportAndAnImportThatNoNotificationReports(t *testing.T) {
+	posts := halogen.NewResource[post, user]().
+		Policy(open[post]()).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+		Export(func(p *post) *export.Exporter { return export.New().Queued() }).
+		Import(func(p *post) *imports.Importer { return imports.New(imports.NewColumn(&p.Title)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
+	for _, want := range []string{
+		"the admin panel's posts resource: its export is queued, or writes a file that doesn't stream, whose link a database notification sends: add DatabaseNotifications to the panel",
+		"the admin panel's posts resource: its import tells its user how it went in a database notification: add DatabaseNotifications to the panel",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the panel's boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }
