@@ -78,8 +78,8 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, when `A` takes the name of a built-in action
     /// that it isn't, or when the action's modal can't be submitted: its fields' conditions read one
-    /// another in a cycle, or a field is `unique`, which an action's input has no table to check
-    /// against.
+    /// another in a cycle, or a field is `unique` without the column that `unique_in` names, since an
+    /// action's input has no table of its own to check against.
     pub fn add<A: Action<R>>(self) -> Self {
         self.add_with::<A>(|definition| definition)
     }

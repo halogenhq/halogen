@@ -1431,8 +1431,10 @@ fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
 }
 
 /// The `unique` rules of `form`'s fields, which their `unique_in` name, ignoring `record`, the
-/// record that the form edits, when it is a record of the column's model.
-fn unique_in<'a, M: 'static>(
+/// record that the form edits, when it is a record of the column's model. A form without a table of
+/// its own, a page's, an action modal's or an auth page's, refuses a `unique` field without
+/// `unique_in` before it validates.
+pub(crate) fn unique_in<'a, M: 'static>(
     form: &'a Form<M>,
     record: Option<&'a (dyn Any + Send + Sync)>,
 ) -> impl FnMut(&'static str) -> laravel::validation::Rule + 'a {
@@ -1440,7 +1442,7 @@ fn unique_in<'a, M: 'static>(
         form.fields()
             .find(|field| field.name() == name)
             .and_then(|field| field.unique_in_rule(record))
-            .expect("a page refuses a `unique` field without `unique_in`")
+            .expect("a form without a table refuses a `unique` field without `unique_in`")
     }
 }
 

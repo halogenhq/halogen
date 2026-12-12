@@ -21,15 +21,16 @@ Let colleagues create accounts through a sign-up form linked from login. Choose 
 cargo run -- make:halogen-page Register --registration
 ```
 
-The page implements `Registration` and owns account creation:
+The page implements `Registration`, which lays out the form and creates the account:
 
 ```rust,standalone_crate {title="src/admin/pages/register.rs"}
 # use app::*;
-use halogen::auth::{NewAccount, Registration};
-use halogen::json::{Map, Value};
+use halogen::auth::{NewAccount, Registration, RegistrationFields};
+use halogen::form::Form;
+use halogen::json::Value;
 use laravel::http::Request;
 use laravel::model::create;
-use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
+use laravel::validation::InvalidInput;
 
 use crate::models::{Role, User};
 
@@ -43,24 +44,39 @@ impl Registration for RegisterPage {
     type User = User;
     type Data = ();
 
+    fn form(form: Form<()>, fields: RegistrationFields<()>) -> Form<()> {
+        let RegistrationFields {
+            name,
+            login,
+            password,
+            password_confirmation,
+        } = fields;
+        form.components((
+            name,
+            // One address opens one account, whatever its case.
+            login
+                .dehydrate_state_with(|email| match email {
+                    Value::String(email) => Value::String(email.to_lowercase()),
+                    other => other,
+                })
+                .unique_in(User::email),
+            password,
+            password_confirmation,
+        ))
+    }
+
     async fn register(
         account: NewAccount<()>,
         _request: &Request,
     ) -> laravel::Result<User> {
-        let email = account.login.to_lowercase();
-        if !email.ends_with(TEAM_DOMAIN) {
+        if !account.login.ends_with(TEAM_DOMAIN) {
             return Err(InvalidInput::new()
                 .with("email", "Sign up with your work address.")
                 .into());
         }
-        let input = Map::from_iter([("email".to_owned(), Value::from(email.as_str()))]);
-        Rules::new()
-            .field("email", [Rule::unique(User::email)])
-            .validate(&input)
-            .await?;
         create!(User {
             name: &account.name,
-            email: &email,
+            email: &account.login,
             password: account.password.as_str(),
             role: Role::Staff,
         })
@@ -70,9 +86,9 @@ impl Registration for RegisterPage {
 # fn main() {}
 ```
 
-`NewAccount` carries validated name, dehydrated login, password and your extra `data`. The password has passed confirmation and password rules. The handler checks login uniqueness explicitly because a guest form has no resource table for `unique()`.
+A guest's form has no table of its own, so `unique()` has nothing to check against, and the page refuses it. `unique_in(User::email)` names the column to check instead, as on a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values), and its error shows under the field with the others. `dehydrate_state_with` turns the address into the one the field validates and writes, so the check and the account see the same lower-case address.
 
-Keep a database unique index as well as the rule, so concurrent requests cannot claim the same address. Return `InvalidInput` for a field error. Failed submissions retain non-password input.
+`NewAccount` carries the validated name, the dehydrated login, the password and your extra `data`. The password has passed confirmation and the password rules. Keep a unique index on the column as well as the rule, so two requests at once can't claim one address. Return `InvalidInput` for a field error that only `register` can tell. A failed submission keeps every input but the passwords.
 
 ## Register the page and verification gate
 
@@ -102,13 +118,13 @@ pub fn with_registration<P: halogen::auth::Registration<User = User>>() -> Panel
 
 The helper registers the page type with `registration::<P>()` and enables verification. The panel serves `{panel}/register` and adds **Sign up** to login. An admission rule must allow unverified accounts to reach the verification prompt.
 
-On **Create account**, the panel validates fields together before calling `register`. It logs the returned user in and dispatches `Registered`. Verification sends the user to its prompt; otherwise the panel home follows. Account creation doesn't grant panel admission: that rule runs on the protected destination.
+On **Create account**, the panel validates the fields together before it calls `register`. It logs the returned user in and dispatches `Registered`. Verification sends the user to its prompt; otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
 
-Registration permits two attempts per minute per IP and two per login. Excess attempts keep the form visible with a wait message.
+Registration permits two attempts a minute from one IP address and two for one login. Further attempts keep the form visible with a message that says how long to wait.
 
 ## Collect additional requirements
 
-`RegistrationFields` supplies name, login, password and confirmation. Use an `Input` data type for application fields:
+`RegistrationFields` supplies the name, login, password and confirmation. Use an `Input` data type for the application's own fields:
 
 ```rust,standalone_crate {title="src/admin/pages/register.rs"}
 # use app::*;
@@ -117,7 +133,6 @@ use halogen::auth::{NewAccount, Registration, RegistrationFields};
 use halogen::form::{Checkbox, Form};
 use laravel::http::Request;
 use laravel::model::create;
-use laravel::validation::DatabaseRules;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Role, User};
@@ -146,7 +161,10 @@ impl Registration for RegisterPage {
         } = fields;
         form.components((
             name,
-            login.helper_text("Your work address, which receives the link to verify it."),
+            login
+                .helper_text("Your work address, which receives the link to verify it.")
+                .ends_with(["@example.com"])
+                .unique_in(User::email),
             password,
             password_confirmation,
             Checkbox::new(TeamRules::accepts_rules)
@@ -159,23 +177,9 @@ impl Registration for RegisterPage {
         account: NewAccount<TeamRules>,
         _request: &Request,
     ) -> laravel::Result<User> {
-        let email = account.login.to_lowercase();
-        if !email.ends_with("@example.com") {
-            return Err(laravel::validation::InvalidInput::new()
-                .with("email", "Sign up with your work address.")
-                .into());
-        }
-        let input = halogen::json::Map::from_iter([(
-            "email".to_owned(),
-            halogen::json::Value::from(email.as_str()),
-        )]);
-        laravel::validation::Rules::new()
-            .field("email", [laravel::validation::Rule::unique(User::email)])
-            .validate(&input)
-            .await?;
         create!(User {
             name: &account.name,
-            email: &email,
+            email: &account.login,
             password: account.password.as_str(),
             role: Role::Staff,
         })
@@ -185,17 +189,17 @@ impl Registration for RegisterPage {
 # fn main() {}
 ```
 
-Read those values through `account.data`. The checkbox's `accepted()` rule validates alongside the other fields. Keep role assignment in server code rather than taking a privileged role from guest input.
+Read those values through `account.data`. The checkbox's `accepted()` rule and the login's `ends_with` validate with the other fields, so an empty or wrong submission names every field to fix at once. Keep the role in server code rather than taking a privileged role from a guest's input.
 
 ## Connect account and tenant flows
 
-`registration_route_slug("join")` changes the path. The page links returning users to the panel login. With `without_login()`, it links to the panel root; add the sign-up link to your application login yourself.
+`registration_route_slug("join")` changes the path. The page links returning users to the panel's login. With `without_login()`, it links to the panel's root; add the sign-up link to your application's login yourself.
 
-A sign-up creates no tenant membership. Users can wait for an invitation or reach a configured tenant-registration page. Verify address ownership before relying on it for recovery or emailed authentication codes.
+A sign-up creates no tenant membership. Users can wait for an invitation or reach a configured tenant registration page. Verify that the user owns the address before relying on it for recovery or emailed authentication codes.
 
 ## Test registration
 
-Submit the guest form and assert both the redirect and stored, unverified account:
+Submit the guest form and assert both the redirect and the stored, unverified account:
 
 ```rust,no_run,test_harness {title="tests/registration.rs"}
 use app::models::User;
@@ -225,11 +229,11 @@ async fn a_colleague_signs_up_with_an_unverified_address(
 }
 ```
 
-Also assert all required-field errors from an empty submission, duplicate logins and panel denial after creation. Use mail and event fakes for verification and `Registered` assertions.
-
+Also assert the errors of an empty submission, a second sign-up with the same address in another case, and the panel's denial after the account is created. Use the mail and event fakes for the verification mail and `Registered`.
 
 ## See also
 
 - Explanation: [Users and access](index.md)
 - How-to: [Require verified addresses](email-verification.md)
+- How-to: [Validate input](../forms/validation.md#keep-a-value-unique)
 - Testing: [Test account flows](../testing/accounts.md)

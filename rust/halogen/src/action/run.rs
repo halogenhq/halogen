@@ -167,8 +167,8 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
 ///
 /// # Panics
 ///
-/// When its fields' conditions read one another in a cycle, or a field is `unique`, which an
-/// action's input has no table to check against.
+/// When its fields' conditions read one another in a cycle, or a field is `unique` without the
+/// table that `unique_in` names, since an action's input has no table of its own to check against.
 pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     let Some(form) = form else {
         return;
@@ -183,9 +183,10 @@ pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     {
         panic!("{problem}");
     }
-    if let Some(field) = form.fields().find(|field| field.is_unique()) {
+    if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
         panic!(
-            "the action `{name}` can't check that `{}` is unique: an action's input has no table",
+            "the action `{name}` can't check that `{}` is unique: an action's input has no table, so name the column \
+             to check with `unique_in`",
             field.name(),
         );
     }
@@ -238,7 +239,8 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
     let access = form.access(user).await?;
     let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[])?;
     let rules = laravel::validation::Rules::new();
-    let unique = |_| -> laravel::validation::Rule { unreachable!("`Actions::add` rejects a unique field") };
+    // The input is no record, so a `unique_in` check ignores none.
+    let unique = crate::page::unique_in(form, None);
     only(
         form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
