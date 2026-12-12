@@ -86,6 +86,8 @@ pub(crate) struct BootChecks {
     /// The registered colors that the schemas name, as `(owner, "custom:teal")`, which the panel's
     /// colors or its theme presets' must register.
     colors: Vec<(String, String)>,
+    /// The channels of the host's events that the resources' lists follow, as `(owner, channel)`.
+    live_channels: Vec<(String, &'static str)>,
 }
 
 /// What the plugin that is registering has added so far.
@@ -122,6 +124,9 @@ impl BootChecks {
         self.problems.extend_from_slice(resource.identity().problems());
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
+        for event in resource.schema().live_events() {
+            self.live_channels.push((self.owner(name), event.channel()));
+        }
         self.custom_widgets(name, resource.schema().header_widgets());
         self.custom_widgets(name, resource.schema().footer_widgets());
         self.problems.extend(crate::widgets::placement_problems(
@@ -657,6 +662,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
         }
         problems.extend(crate::theme::problems(self));
         problems.extend(self.color_problems());
+        problems.extend(self.live_channel_problems());
         problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());
@@ -838,6 +844,20 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
             }
         }
         problems
+    }
+
+    /// The channels of the host's events that the resources' lists follow and that the panel can't
+    /// listen on.
+    fn live_channel_problems(&self) -> Vec<String> {
+        let has_tenants = self.tenancy.is_enabled();
+        self.checks
+            .live_channels
+            .iter()
+            .filter_map(|(owner, channel)| {
+                let problem = crate::broadcast::live_channel_problem(channel, has_tenants)?;
+                Some(format!("{owner}'s list follows the channel `{channel}`, {problem}"))
+            })
+            .collect()
     }
 
     /// The problems of the panel's tenancy: a tenant's setting without
@@ -1603,6 +1623,22 @@ mod tests {
                  colors, as `Colors::new().register(\"amber-2\", \"#0d9488\")`",
                 "PostResource names the color `custom:Plum`, whose name isn't kebab-case: name it with \
                  `Color::custom(\"..\")`, such as `Color::custom(\"teal\")`",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_followed_channel_is_one_that_the_panel_can_listen_on() {
+        let mut panel = Panel::new(crate::any_user::<User>);
+        panel.checks.live_channels = vec![
+            ("CommentResource".to_owned(), "comments.{tenant}"),
+            ("OrderResource".to_owned(), "storefront.orders"),
+        ];
+        assert_eq!(
+            panel.live_channel_problems(),
+            [
+                "CommentResource's list follows the channel `comments.{tenant}`, whose `{tenant}` a panel without \
+              tenants has none of: drop it"
             ]
         );
     }

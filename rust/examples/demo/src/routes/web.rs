@@ -2,7 +2,7 @@ use laravel::auth::RedirectIfAuthenticated;
 use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, posts, subscriptions, verification, welcome};
+use crate::http::handlers::{auth, comments, posts, subscriptions, verification, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -19,6 +19,9 @@ pub fn routes(route: &mut Router) {
     route
         .get("/posts/{post}/preview", posts::preview)
         .middleware(ValidateSignature);
+    route
+        .post("/posts/{post}/comments", comments::store)
+        .middleware(Throttle::per_minute(6));
 
     route.fallback(async || laravel::abort(404));
 }

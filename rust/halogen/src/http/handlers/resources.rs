@@ -117,14 +117,15 @@ async fn list<U: PanelUser>(
     let infinite = schema.table.infinite_scroll;
     let route_key = schema.record_route_key_name.clone();
     let page = (&resource, Some(&user), &query, row);
-    // In a panel that broadcasts, each write of a record reloads the rows of a list that pages. A list that
-    // scrolls infinitely merges its rows, which a live prop can't, so its counts alone are live, and the page
-    // reloads its rows from the first page on the event they bring.
+    // In a panel that broadcasts, each write of a record, and each event of the host's that the table follows,
+    // reloads the rows of a list that pages. A list that scrolls infinitely merges its rows, which a live prop
+    // can't, so its counts alone are live, and the page reloads its rows from the first page on the event they
+    // bring.
     let listeners = match crate::broadcast::is_connected(panel) {
-        true => crate::broadcast::records_listeners(
+        true => crate::broadcast::resource_listeners(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
-            resource.identity().slug(),
+            &*resource,
         )?,
         false => Vec::new(),
     };

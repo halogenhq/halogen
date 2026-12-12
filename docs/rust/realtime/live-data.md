@@ -1,22 +1,22 @@
 ---
 title: Keep lists, records and widgets live
-description: Choose refresh pills, automatic list reloads, live widgets and navigation badges, or polling for data that changes outside the panel.
+description: Choose refresh pills, automatic list reloads, your own broadcast events, live widgets and badges, or polling for data that changes outside the panel.
 type: how-to
 related:
   - realtime/set-up
   - realtime/presence
   - widgets/stats
   - tables
+  - testing/events-and-notifications
 prerequisites:
   - realtime
-roadmap: [P38]
 ---
 
-Keep order lists, counts and dashboards aligned with saved records. [Set up broadcasting](set-up.md) before choosing live sources, and use polling for changes that emit no panel event.
+Keep the team's order lists, counts and dashboards in step with the records they show. A panel that [broadcasts](set-up.md) tells every open list of a resource about each write that the panel makes to its records, and the list reloads under each viewer's own policy and query scope. Writes that happen elsewhere, such as the storefront's checkout, reach the panel through an event of your own or through polling.
 
 ## Refresh a list at once
 
-Opt into automatic list reloads:
+By default a list collects the changes that arrive while it's open behind a **3 updated · Refresh** pill, so no row moves while the user selects or reads. Opt into immediate reloads with `Table::auto_refresh`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -48,11 +48,75 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Without `auto_refresh`, list changes accumulate behind **Refresh** so rows don't move during selection. Automatic refresh reloads the current list query. Each response applies the recipient's scope and visible columns.
+Each reload runs the list's current query again, with its search, filters, sort and page, and each response applies the recipient's scope and visible columns. A list that scrolls infinitely reloads from its first page, since Inertia merges its rows rather than replacing them.
+
+## Follow your own event
+
+The panel broadcasts its own writes. A write that your application makes outside the panel, such as an order that the storefront's checkout saves, reaches an open list through a broadcast event of yours. Declare the event on a private channel:
+
+```rust,standalone_crate {title="src/events.rs"}
+use laravel::event::Event;
+
+/// A customer placed an order at the storefront's checkout.
+#[derive(Event)]
+#[event(broadcast(private = "storefront.orders"))]
+pub struct OrderPlaced {
+    pub order_id: i64,
+}
+# fn main() {}
+```
+
+Dispatch it where the checkout saves the order, with `OrderPlaced { order_id: order.id }.dispatch().await?`, as [Laravel for Rust's broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting#broadcasting-events) describes. Then have the table follow it with `Table::live_on_channel`, naming the channel without its `private-` prefix:
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
+# mod events {
+#     use laravel::event::Event;
+#
+#     #[derive(Event)]
+#     #[event(broadcast(private = "storefront.orders"))]
+#     pub struct OrderPlaced {
+#         pub order_id: i64,
+#     }
+# }
+use halogen::table::{Table, TextColumn};
+
+use crate::events::OrderPlaced;
+use crate::models::Order;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((TextColumn::new(Order::number), TextColumn::new(Order::status).badge()))
+        // Orders arrive from the storefront while the team works the list.
+        .live_on_channel::<OrderPlaced>("storefront.orders")
+}
+# fn main() {}
+```
+
+The list takes the event as it takes the panel's own writes: behind the refresh pill, which counts each event as one change, or at once with `auto_refresh`. The resource's navigation badge and the widgets that follow its records reload on the event too. The list listens under the name that `#[derive(Event)]` gives the event, its `name` or else the struct's name, so an event that implements `broadcast_as` itself isn't heard. Call `live_on_channel` once for each event the list follows.
+
+You don't authorize the channel yourself. The panel's broadcasting endpoint lets a user subscribe when the policy of a resource whose list follows the channel lets them `view_any`. Every subscriber receives the same payload, so give the event IDs alone: the list reloads its rows from the server, and the payload is never permission to read a record.
+
+### Events under tenants
+
+In a panel with [tenants](../tenancy/index.md), each tenant's lists hear their own tenant's events alone. Put `{tenant}` in the channel, and the panel fills it with the list's tenant's segment in the panel's URLs, such as `acme` in `/admin/acme/orders`. The table follows `"orders.{tenant}"`, and the event broadcasts on `"orders.{store}"` from a field that holds the same segment. The panel authorizes the channel at the tenant's endpoint, `POST {panel}/{tenant}/broadcasting/auth`, for a member of that tenant, and refuses another tenant's channel there.
+
+### Channels the panel refuses
+
+The panel refuses to boot when a list follows a channel that it can't listen on. Each problem names the resource and the channel:
+
+```text
+OrderResource's list follows the channel `halogen.orders`, which is a name of the panel's own channels: give the event a channel outside `halogen.` and `halogen-`
+OrderResource's list follows the channel `orders.{order}`, whose `{order}` the list can't fill: name it with fixed segments and `{tenant}`
+OrderResource's list follows the channel `orders/placed`, which isn't a channel's name: give it segments of ASCII letters, digits and `_ - = @ , ;`, joined by dots
+OrderResource's list follows the channel `orders`, which every tenant's lists would share: add the tenant's segment, as `orders.{tenant}`
+OrderResource's list follows the channel `orders.{tenant}`, whose `{tenant}` a panel without tenants has none of: drop it
+OrderResource's list follows the channel `orders.{tenant}.{tenant}`, which holds `{tenant}` twice: keep one
+```
 
 ## Poll data that changes outside the panel
 
-Use a bounded interval for storefront or external writes:
+Polling reloads a list on a timer, for writes that broadcast nothing or for a panel without Reverb:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -71,11 +135,11 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-`polling_toggle` lets the user pause updates. Polling consumes a request and query each time; select an interval that fits the team's need and query cost. It complements broadcasts when changes originate elsewhere.
+`polling_toggle` lets the user pause the updates, and the browser keeps the pause for them. Each poll costs a request and the list's query, so choose an interval that fits how fast the data changes and what its query costs. A list polls beside its broadcasts when both are set.
 
 ## Follow a widget's sources
 
-Declare the models that affect a widget:
+Declare the models whose writes change a widget:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -105,7 +169,7 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-`live::<Order>` subscribes to order changes; it doesn't infer dependencies from the widget's query. Table widgets follow their resource. Ordinary widgets can use configured polling when they lack a live connection.
+`live::<Order>` reloads the widget on each write of an order, and on each event that the orders list follows. Halogen doesn't infer the models from the widget's query. A table widget follows its resource with no declaration. A live widget reloads on its channels rather than on its poll interval, which it keeps for a panel without a broadcast connection.
 
 ## Keep navigation counts current
 
@@ -144,48 +208,16 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The resource's channel prompts badge reloads. A count must use the same visibility boundary as its destination; an unscoped count can reveal records hidden from that user.
-
-## Refresh a list on your own event
-
-Declare an application broadcast event for work outside panel handlers:
-
-```rust,standalone_crate {title="src/events.rs"}
-use laravel::event::Event;
-
-/// A customer placed an order at the storefront's checkout.
-#[derive(Event)]
-#[event(broadcast(private = "storefront.orders"))]
-pub struct OrderPlaced {
-    pub order_id: i64,
-}
-# fn main() {}
-```
-
-Then subscribe the table to it:
-
-```rust,ignore {title="src/admin/resources/orders.rs"}
-use halogen::table::{Table, TextColumn};
-
-use crate::events::OrderPlaced;
-use crate::models::Order;
-
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((TextColumn::new(Order::number), TextColumn::new(Order::status).badge()))
-        .live_on::<OrderPlaced>("storefront.orders")
-}
-```
-
-Authorize the application channel separately. Receiving an event requests a reload; its payload must not be treated as permission to read records. Panel write events already drive the built-in resource channels.
+The badge reloads on the resource's channel and on the events its list follows. Count within the same boundary as the list it leads to: an unscoped count reveals how many records the user can't see.
 
 ## Keep open records current
 
-Edit forms merge saved record values independently of list refresh settings. Untouched fields adopt saved values, edited fields keep local input, and conflicting values require review. [Presence](presence.md#take-the-others-saves) explains that merge and its version protection.
+An edit form merges saved values independently of the list's settings. Untouched fields take the saved values, edited fields keep the user's input, and a field that both changed waits for the user's review. [Presence](presence.md#take-the-others-saves) explains that merge and its version check.
 
 ## See also
 
+- How-to: [Set up broadcasting](set-up.md)
 - Reference: [Stats widgets](../widgets/stats.md)
 - How-to: [Handle concurrent edits](../resources/stale-saves.md)
-- Explanation: [Where a panel spends its time](../concepts/performance.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)
+- Explanation: [Where a panel spends its time](../concepts/performance.md)

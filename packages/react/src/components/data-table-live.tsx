@@ -20,11 +20,12 @@ type Props = {
 };
 
 /**
- * The refresh of a list whose records change in other browsers (D28). Unless the table refreshes on its own, it holds
- * back the reload that each change would make, which would move the rows under the user, and offers it in a pill that
- * counts the records changed, "3 updated · Refresh". A list that scrolls infinitely, whose rows Inertia can't reload
- * live since it merges them, reloads them from its first page, at once for a table that refreshes on its own. A visit
- * that reloads the records, the pill's or the user's own, shows every change so far.
+ * The refresh of a list whose records change in other browsers (D28), or on an event of the host's that the table
+ * follows, such as a reader's comment that the website saves. Unless the table refreshes on its own, it holds back the
+ * reload that each change would make, which would move the rows under the user, and offers it in a pill that counts
+ * the records changed, and each of the host's events as one, "3 updated · Refresh". A list that scrolls infinitely,
+ * whose rows Inertia can't reload live since it merges them, reloads them from its first page, at once for a table
+ * that refreshes on its own. A visit that reloads the records, the pill's or the user's own, shows every change so far.
  *
  * Holding back a change holds back the whole reload, so the list reloads the page's other props that the change feeds
  * itself, throttled, such as the navigation's badges and the list's widgets, which follow the change at once. A save in
@@ -36,13 +37,18 @@ export function DataTableLive({ resource, auto, only, reset }: Props) {
     useEffect(() => {
         if (auto && !reset) return;
         let last = 0;
+        let arrivals = 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const others = new Set<string>();
         const off = router.on('live', ({ detail }) => {
+            if (!detail.props.some((prop) => only.includes(prop))) return;
             const change = detail.payload as Partial<RecordsChanged>;
-            if (detail.event !== RECORDS_CHANGED || change.resource !== resource) return;
+            const isWrite = detail.event === RECORDS_CHANGED;
+            if (isWrite && change.resource !== resource) return;
+            // A host's event names no record, so each one counts.
+            const key = isWrite ? String(change.key) : `${detail.event}#${++arrivals}`;
             if (auto) router.reload({ only, reset });
-            else setChanged((current) => new Set(current).add(String(change.key)));
+            else setChanged((current) => new Set(current).add(key));
             for (const prop of detail.props) if (!only.includes(prop)) others.add(prop);
             if (others.size > 0 && !timer) {
                 timer = setTimeout(

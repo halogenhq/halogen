@@ -1,9 +1,10 @@
 //! The table's builder: its columns and their layout, its filters, tabs and groups, its search,
-//! sort, records' links, empty state, polling and selection.
+//! sort, records' links, empty state, polling, live events and selection.
 
 use std::sync::Arc;
 use std::time::Duration;
 
+use laravel::broadcast::Broadcast;
 use serde_json::{Map, Value};
 
 use super::filter::IntoFiltersFormParts;
@@ -14,6 +15,7 @@ use super::tab::Tab;
 use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, TAB, Table, TableColumn};
 use crate::ModelColumn;
 use crate::action::ActionName;
+use crate::broadcast::LiveEvent;
 use crate::entries::Infolist;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
@@ -453,6 +455,32 @@ impl<M: 'static> Table<M> {
     pub fn auto_refresh(mut self) -> Self {
         self.live_auto = true;
         self
+    }
+
+    /// Refreshes the list on the host's broadcast event `E` too, which the host dispatches on the
+    /// private channel `channel` for a write outside the panel, such as a reader's comment that the
+    /// website saves: `live_on_channel::<CommentPosted>("comments.{tenant}")`. The list takes it as it
+    /// takes its records' writes in the panel, behind the refresh pill unless it
+    /// [refreshes at once](Self::auto_refresh), and so do the resource's navigation badge and the
+    /// widgets that follow its records. It listens under the name that `#[derive(Event)]` gives the
+    /// event, and in a panel that [broadcasts](crate::Panel::broadcasting).
+    ///
+    /// In a panel with tenants, the channel's `{tenant}` segment is the list's tenant's, as the panel's
+    /// URLs name it, so that a tenant's lists hear their own tenant's events alone. The panel's
+    /// broadcasting endpoint lets a user subscribe to the channel when the policy of a resource whose
+    /// list follows it lets them list its records, so the event carries IDs alone, as every subscriber
+    /// receives it. The panel refuses to boot when the channel is one of its own (`halogen.` and
+    /// `halogen-`), isn't a channel's name or holds another segment in braces, and in a panel with
+    /// tenants when it lacks `{tenant}`.
+    pub fn live_on_channel<E: Broadcast>(mut self, channel: &'static str) -> Self {
+        self.live_events.push(LiveEvent::new::<E>(channel));
+        self
+    }
+
+    /// The host's events that refresh the list beside the panel's own writes, which
+    /// [`live_on_channel`](Self::live_on_channel) adds.
+    pub fn live_events(&self) -> &[LiveEvent] {
+        &self.live_events
     }
 
     /// The table as `user` sees it, or a guest when `user` is `None`, without the columns whose

@@ -120,6 +120,7 @@ const CAPABILITIES: [Capability; 13] = [
             "relation_managers",
             "header_widgets",
             "footer_widgets",
+            "live_events",
         ],
     ),
     Capability::of(
@@ -824,6 +825,10 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 ::core::result::Result::Ok(self.table.for_user(::core::option::Option::Some(user)).await?.is_read_only())
             })
+        }
+
+        fn live_events(&self) -> &[::halogen::broadcast::LiveEvent] {
+            self.table.live_events()
         }
 
         fn lazy_entries<'a>(

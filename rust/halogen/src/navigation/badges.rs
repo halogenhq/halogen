@@ -130,10 +130,10 @@ pub(crate) async fn badges_prop<U: PanelUser>(
                 && resource.navigation().navigation_badge(&user).is_some()
                 && resource.authorization().can_view_any(Some(&user)).await?
             {
-                listeners.extend(crate::broadcast::records_listeners(
+                listeners.extend(crate::broadcast::resource_listeners(
                     &panel.channel_path(),
                     tenant,
-                    resource.identity().slug(),
+                    &**resource,
                 )?);
             }
         }
