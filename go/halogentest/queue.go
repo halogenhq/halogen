@@ -39,7 +39,8 @@ func AssertActionQueued(t testing.TB, fake *queuetest.Fake, slug, action string)
 
 // AssertBulkBatch fails the test unless fake recorded a queued action's
 // batch of jobs jobs: one for each chunk of at most 100 selected records of
-// a bulk action, and one for a record action's run.
+// a bulk action, and one for an atomic bulk action's run or a record
+// action's.
 func AssertBulkBatch(t testing.TB, fake *queuetest.Fake, jobs int) {
 	t.Helper()
 	for _, batch := range fake.Batches() {

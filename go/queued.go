@@ -151,8 +151,9 @@ func queuedProblem(action *bind.Action) string {
 
 // queue runs a queued action, once the user may run it and its input is
 // valid: it freezes the run, queues a batch of a job per 100 of its records,
-// follows the run among the user's, and goes back at once with a toast that
-// says so.
+// or of one job for an atomic action's, which runs them all in one
+// transaction, follows the run among the user's, and goes back at once with
+// a toast that says so.
 func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
 	located, ok := pg.resource.(interface {
 		originAt(req *web.Request, p *Panel[U]) origin
@@ -183,7 +184,7 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 		Keys:     keys,
 		Versions: versions,
 		Input:    input,
-		Chunk:    queuedChunk,
+		Chunk:    chunkOf(action, len(keys)),
 	}
 	if kind == queuedRecord {
 		run.Version = r.URL.Query().Get("version")
@@ -217,6 +218,17 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 		send(r)
 
 	return web.Back()
+}
+
+// chunkOf returns how many of a queued run's records each of its jobs runs
+// on: queuedChunk, or for an atomic action every one of them, so that a
+// failure on any record rolls them all back.
+func chunkOf(action *bind.Action, records int) int {
+	if action.Atomic {
+		return max(records, 1)
+	}
+
+	return queuedChunk
 }
 
 // placeManaged records where mp sits, the relation manager of the request's

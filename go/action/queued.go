@@ -8,10 +8,11 @@ import (
 
 // Queued runs the action on the queue, after the request: the run goes back
 // at once with a toast that says so, a bulk run's selection is frozen and
-// run in jobs of 100 records, each job checks the panel's access, the
-// tenant and each record's Authorize again, and the user learns how it went
-// in a database notification, so the panel needs DatabaseNotifications. The
-// pages show the user's runs with their progress, and let them cancel one.
+// run in jobs of 100 records, or an Atomic action's in one job and one
+// transaction, each job checks the panel's access, the tenant and each
+// record's Authorize again, and the user learns how it went in a database
+// notification, so the panel needs DatabaseNotifications. The pages show
+// the user's runs with their progress, and let them cancel one.
 func (d *Definition[M, I]) Queued() *Definition[M, I] {
 	d.queued = true
 
