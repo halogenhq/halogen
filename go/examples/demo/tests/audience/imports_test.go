@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
@@ -236,6 +237,40 @@ func TestAnImportWritesTheChunkThatItsWorkerLeft(t *testing.T) {
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &admin, func(n schema.Notification) bool {
 		return n.Title == "Import finished" && n.Body != nil && *n.Body == "2 rows imported."
+	})
+}
+
+// A batch whose callback failed, as on a database that was down when the
+// batch finished, never resumes the import's run: the run reads the batch
+// itself once it has waited long enough, writes what the batch left, and
+// tells the admin how it went.
+func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+
+	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
+	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
+		AssertRedirect("/admin/forge/subscribers")
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	run.Advance().AssertStepNotRan("complete batch 0")
+
+	// The fake queue keeps no batch, as after queue:prune-batches, which
+	// the run takes for one that finished.
+	client.Travel(11 * time.Minute)
+	run.Advance().AssertStepRan("check batch 0 #1").AssertCompleted()
+
+	if count, err := model.Query[models.Subscriber]().WhereEq("email", "mai.tran@example.com").Count(ctx); err != nil || count != 1 {
+		t.Errorf("the import added %d of its 1 reader, %v", count, err)
+	}
+	admin, err := model.Query[models.User]().WhereEq("role", models.RoleAdmin).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &admin, func(n schema.Notification) bool {
+		return n.Title == "Import finished" && n.Body != nil && *n.Body == "1 row imported."
 	})
 }
 

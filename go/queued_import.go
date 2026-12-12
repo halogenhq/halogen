@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"strconv"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 	"go.laravel.com/auth"
@@ -30,6 +31,12 @@ const importedRowsTable = "imported_rows"
 // run waits once for each batch, so that an import of many chunks waits a
 // few times rather than once for each chunk.
 const importBatchChunks = 10
+
+// importBatchCheck is how long an import's run waits for a batch's callback
+// before it reads the batch itself: the queue runs a callback once and only
+// logs its error, so a callback that failed leaves a batch that finished
+// without resuming the run.
+const importBatchCheck = 10 * time.Minute
 
 // importProgressKey is the cache key of the count of the rows of the
 // import id that its jobs went through.
@@ -195,8 +202,10 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 //  1. plan: the import's chunks, in batches of at most importBatchChunks;
 //  2. for each batch, dispatch batch {n} queues a job for each of its
 //     chunks, whose batch's callback resumes the run's token for the batch,
-//     which the run waits for once, and complete batch {n} then writes, in
-//     the run, each chunk whose job stopped before it finished;
+//     which the run waits for, reading the batch itself each
+//     importBatchCheck that no callback resumes it (check batch {n} #{k}),
+//     and complete batch {n} then writes, in the run, each chunk whose job
+//     stopped before it finished;
 //  3. finish writes the file of the failed rows and notifies the user who
 //     started the import, keeping the files until it has, so that a
 //     notification that fails sends again from them;
@@ -232,13 +241,14 @@ func (w importWorkflow[U]) Handle(run *workflow.Run) error {
 		return err
 	}
 	for n, chunks := range batches {
-		err := run.Do(fmt.Sprintf("dispatch batch %d", n), func(ctx context.Context) error {
-			return stepError(dispatchImportBatch[U](ctx, run.ID(), im, n, chunks))
+		batch, err := run.Step(fmt.Sprintf("dispatch batch %d", n), func(ctx context.Context) (queue.BatchID, error) {
+			batch, err := dispatchImportBatch[U](ctx, run.ID(), im, n, chunks)
+			return batch, stepError(err)
 		})
 		if err != nil {
 			return err
 		}
-		if _, err := run.WaitFor(im.batchToken(n)); err != nil {
+		if err := awaitImportBatch(run, im, n, batch); err != nil {
 			return err
 		}
 		err = run.Do(fmt.Sprintf("complete batch %d", n), func(ctx context.Context) error {
@@ -286,23 +296,46 @@ func importUser[U auth.Authenticatable](ctx context.Context, im *queuedImport) (
 }
 
 // dispatchImportBatch queues a job for each chunk of the import's batch n,
-// for the run whose ID is id, in a batch whose callback resumes the run.
-func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, n int, chunks [2]int) error {
+// for the run whose ID is id, in a batch whose callback resumes the run,
+// and returns the batch's ID.
+func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, n int, chunks [2]int) (queue.BatchID, error) {
 	user, err := importUser[U](ctx, im)
 	if err != nil {
-		return err
+		return "", err
 	}
 	jobs := make([]any, 0, chunks[1]-chunks[0])
 	for chunk := chunks[0]; chunk < chunks[1]; chunk++ {
 		jobs = append(jobs, importChunk[U]{Import: *im, Chunk: chunk, Run: id, User: user})
 	}
-	_, err = queue.NewBatch(jobs...).
+
+	return queue.NewBatch(jobs...).
 		Name(im.batchName()).
 		AllowFailures().
 		Finally(importBatchFinished{Import: *im, Batch: n}).
 		Dispatch(ctx)
+}
 
-	return err
+// awaitImportBatch waits until the import's batch n, whose ID is batch, has
+// run: its callback resumes the batch's token, and once importBatchCheck
+// passes with no resume, the run reads the batch and goes on when it
+// finished, or is gone, as after queue:prune-batches, and waits again
+// otherwise. The token's inbox keeps a resume that arrives while the run
+// reads the batch.
+func awaitImportBatch(run *workflow.Run, im *queuedImport, n int, batch queue.BatchID) error {
+	resumes := run.Inbox(im.batchToken(n))
+	for check := 1; ; check++ {
+		_, resumed, err := resumes.NextWithin(importBatchCheck)
+		if err != nil || resumed {
+			return err
+		}
+		ran, err := run.Step(fmt.Sprintf("check batch %d #%d", n, check), func(ctx context.Context) (bool, error) {
+			found, ok, err := queue.FindBatch(ctx, batch)
+			return err == nil && (!ok || found.Finished()), err
+		})
+		if err != nil || ran {
+			return err
+		}
+	}
 }
 
 // completeImportBatch writes, in the run whose ID is id, each chunk of
