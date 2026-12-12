@@ -176,6 +176,9 @@ type Action struct {
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *rate.Limit
+	// Downloads is a record action whose run answers with a file, which a
+	// one-time link runs once the request has checked the input.
+	Downloads bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// Create is a relation manager's Create's write in place of the insert,
@@ -223,6 +226,20 @@ type Result struct {
 	Send         func(ctx context.Context)
 	Notification *schema.Notification
 	Redirect     string
+	// Download is the file that a download action's run answers with.
+	Download *web.Response
+	// Partial is the steps of a run that did part of its work.
+	Partial *Partial
+}
+
+// Partial is the steps of a run that finished and those that didn't.
+type Partial struct {
+	Completed, Incomplete []Step
+}
+
+// Step is a step of a run, with why it didn't finish when it says.
+type Step struct {
+	Label, Reason string
 }
 
 // Skip is the error of a bulk action's run on one record that it skips,

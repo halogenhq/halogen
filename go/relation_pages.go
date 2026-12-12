@@ -730,7 +730,7 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 		return mp.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return mp.panel.respond(r, result)
 }
 
 // relationBulkAction runs a toolbar action on the manager's selected

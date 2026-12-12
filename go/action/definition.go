@@ -39,6 +39,7 @@ type Definition[M, I any] struct {
 	inModal              bool
 	rateLimit            *rate.Limit
 	requiresVersion      bool
+	downloads            bool
 	keyBindings          []KeyBinding
 	modalHeading         func(record *M) string
 	modalDescription     func(record *M) string
@@ -137,6 +138,17 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 	return d
 }
 
+// Downloads lets the action's Handle answer with a file through Download,
+// such as a statement that it writes as it streams. The run's request
+// checks and validates the input as any run does, then sends the browser to
+// a one-time link for the user, where the action runs and streams its file
+// while the page stays. Only a record action downloads.
+func (d *Definition[M, I]) Downloads() *Definition[M, I] {
+	d.downloads = true
+
+	return d
+}
+
 // RequiresVersion runs the action on the record as the page showed it: a
 // record that changed since is refused with a toast that says so.
 func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
@@ -199,6 +211,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
+	case d.downloads:
+		return "downloads no file: only a record action downloads"
 	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
 		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
@@ -280,6 +294,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		},
 		Denied:    d.denied,
 		RateLimit: d.rateLimit,
+		Downloads: d.downloads,
 	}
 	var problems []error
 	var inputs []bind.Input

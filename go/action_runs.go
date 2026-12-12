@@ -1,6 +1,8 @@
 package halogen
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -15,10 +17,12 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -352,33 +356,173 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if action.Downloads {
+		return pg.pendDownload(r, action, key)
+	}
+	result, failed := pg.run(r, action, key, record, input)
+	if failed != nil {
+		return failed
+	}
+
+	return pg.panel.respond(r, result)
+}
+
+// run runs action on record with input, once the user may: it counts the
+// run against the action's rate limit, stores the modal's uploads and runs
+// the action in a transaction, or for an action that requires the
+// version on the record read again and locked in one. A download's run
+// holds no transaction, since its file streams once the run has returned,
+// and checks the version in one of its own. It returns the response of a
+// run that failed.
+func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
 	slug := pg.resource.Labels().Slug
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	var result *bind.Result
-	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-		current, err := pg.current(r, action, record, r.URL.Query())
-		if err != nil {
-			return err
-		}
+	handle := func(r *web.Request, current any) error {
 		// The action may write the stored files before it fails.
 		stored.hold(r)
-		result, err = action.Handle(r, current, input)
-		if err != nil {
+		var err error
+		if result, err = action.Handle(r, current, input); err != nil {
 			return err
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
-	})
+	}
+	if action.Downloads {
+		current := record
+		if requiresVersion(action) {
+			err = inWriteTransaction(r, func(ctx context.Context) error {
+				var err error
+				current, err = pg.current(r.WithContext(ctx), action, record, r.URL.Query())
+				return err
+			})
+		}
+		if err == nil {
+			err = handle(r, current)
+		}
+	} else {
+		err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+			current, err := pg.current(r, action, record, r.URL.Query())
+			if err != nil {
+				return err
+			}
+			return handle(r, current)
+		})
+	}
 	if err = stored.settle(r, err); err != nil {
-		return pg.actionFailed(r, err)
+		return nil, pg.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return result, nil
+}
+
+// pendingDownload is a download action's run that a user checked and
+// hasn't downloaded yet, which its one-time link names.
+type pendingDownload struct {
+	Owner    string         `json:"owner"`
+	Resource string         `json:"resource"`
+	Key      string         `json:"key"`
+	Action   string         `json:"action"`
+	Input    jsontext.Value `json:"input"`
+	Version  string         `json:"version,omitzero"`
+}
+
+// downloadLifetime is how long a download action's link works.
+const downloadLifetime = 5 * time.Minute
+
+func downloadKey(token string) string {
+	return "halogen.actions.download:" + token
+}
+
+// pendDownload answers a download action's run, whose input is valid, with
+// a full page load of a one-time link for the user, where the action runs
+// and streams its file while the page stays.
+func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
+	body, err := r.Bind[map[string]jsontext.Value]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := json.Marshal(body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	token := str.Random(40)
+	slug := pg.resource.Labels().Slug
+	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: action.Schema.Name, Input: input, Version: r.URL.Query().Get("version")}
+	if err := cache.Put(r, downloadKey(token), pending, downloadLifetime); err != nil {
+		return web.Fail(err)
+	}
+	location, err := urls.TemporarySignedRoute(r, pg.panel.routeName(slug, "action-downloads"), downloadLifetime, routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Location(location)
+}
+
+// actionDownload runs a download action that action checked, and streams
+// its file: GET {record}/action-downloads/{token}, behind a valid
+// signature. The link works once, for the user who ran the action: a
+// second visit, another user's or one through another resource's or
+// record's URL is a 404. The
+// record is read again, and the action authorized, throttled and run as
+// action runs one, before the first byte. An action that answers without
+// a file is a 500.
+func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
+	if !r.HasValidSignature() {
+		return web.Abort(http.StatusForbidden)
+	}
+	key := downloadKey(r.PathValue("token"))
+	pending, ok, err := cache.Get[pendingDownload](r, key)
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
+		return web.Abort(http.StatusNotFound)
+	}
+	// Of visits at the same time, only the one that pulls the entry goes on.
+	if _, ok, err := cache.Pull[pendingDownload](r, key); err != nil || !ok {
+		return web.Fail(cmp.Or(err, web.Errorf(http.StatusNotFound, "Not Found")))
+	}
+	action, ok := pg.recordAction(pending.Action)
+	if !ok || !action.Downloads {
+		return web.Abort(http.StatusNotFound)
+	}
+	record, err := pg.resource.Find(r, pending.Key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return web.Fail(err)
+	}
+	target := "/"
+	if pending.Version != "" {
+		target += "?" + url.Values{"version": {pending.Version}}.Encode()
+	}
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target, bytes.NewReader(pending.Input))
+	if err != nil {
+		return web.Fail(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	run := jobRequest(request)
+	input, err := action.Prepare(run)
+	if err != nil {
+		return web.Fail(err)
+	}
+	result, failed := pg.run(run, action, pending.Key, record, input)
+	switch {
+	case failed != nil:
+		return failed
+	case result == nil || result.Download == nil:
+		return web.Fail(errors.New("a download action answered without a file: return action.Download"))
+	}
+
+	return result.Download
 }
 
 // resourceAction runs an action that runs on no record, POST
@@ -422,7 +566,7 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 		return pg.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return pg.panel.respond(r, result)
 }
 
 // delete deletes record, which the built-in Delete runs, and goes to the
@@ -500,12 +644,19 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	return web.Back()
 }
 
-// respond sends result's toast and goes where it leads, or back.
-func respond(r *web.Request, result *bind.Result) *web.Response {
+// respond sends result's toast in the panel's words and goes where it
+// leads, or back. A file, which only a download action's link answers
+// with, fails the run with a 500.
+func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
-	if result.Send != nil {
+	if result.Download != nil {
+		return web.Fail(errors.New("the action answered with a download: set Downloads in its definition"))
+	}
+	if toast := p.toastOf(r, result); toast != nil {
+		toast.Send(r)
+	} else if result.Send != nil {
 		result.Send(r)
 	}
 	if result.Redirect != "" {
@@ -513,6 +664,42 @@ func respond(r *web.Request, result *bind.Result) *web.Response {
 	}
 
 	return web.Back()
+}
+
+// toastOf returns the toast of a run that did part of its work: a warning
+// whose body lists the steps that finished and those that didn't, after
+// the run's own body, titled by the run's toast or else the panel. It is
+// nil for any other run, whose own toast shows.
+func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notification {
+	if result.Partial == nil {
+		return nil
+	}
+	list := func(steps []bind.Step) string {
+		texts := make([]string, len(steps))
+		for i, step := range steps {
+			texts[i] = step.Label
+			if step.Reason != "" {
+				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": step.Label, "reason": step.Reason})
+			}
+		}
+		return strings.Join(texts, ", ")
+	}
+	toast := &Notification{toast: schema.Notification{Title: p.trans(ctx, "actions.partial.title", nil)}}
+	var lines []string
+	if result.Notification != nil {
+		toast.toast = *result.Notification
+		if body := result.Notification.Body; body != nil {
+			lines = append(lines, *body)
+		}
+	}
+	if len(result.Partial.Completed) > 0 {
+		lines = append(lines, p.trans(ctx, "actions.partial.completed", map[string]string{"steps": list(result.Partial.Completed)}))
+	}
+	if len(result.Partial.Incomplete) > 0 {
+		lines = append(lines, p.trans(ctx, "actions.partial.incomplete", map[string]string{"steps": list(result.Partial.Incomplete)}))
+	}
+
+	return toast.Body(strings.Join(lines, " ")).Status(StatusWarning)
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
@@ -873,7 +1060,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := runFormAction(r, action, reach, state)
+	result, err := pg.panel.runFormAction(r, action, reach, state)
 	if err != nil {
 		// The browser reads the answer itself, and shows a failure's message as a toast.
 		return web.Fail(err)
@@ -885,7 +1072,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 // runFormAction runs action on state, the values of the fields that the
 // user may see, and keeps of what it changed the values of the fields that
 // they may change and how the page shows those that they may see.
-func runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
 	values := maps.Clone(state)
 	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
 	if values == nil {
@@ -900,6 +1087,9 @@ func runFormAction(r *web.Request, action bind.FormAction, reach reach, state ma
 	answer := schema.FormActionResult{FormStatePatch: patch}
 	if result != nil {
 		answer.Notification = result.Notification
+		if toast := p.toastOf(r, result); toast != nil {
+			answer.Notification = &toast.toast
+		}
 		if result.Redirect != "" {
 			answer.Redirect = &result.Redirect
 		}
