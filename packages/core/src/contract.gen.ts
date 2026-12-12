@@ -2882,6 +2882,10 @@ export type DashboardProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
+     * A dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
      * The dashboard, with the widgets and header actions that the user may see.
      */
     dashboard?: Dashboard | null;
@@ -2902,6 +2906,18 @@ export type DashboardProps = SharedProps & {
      */
     optionLabels?: OptionLabels | null;
     /**
+     * The sub-navigation of the cluster that the dashboard joins: the cluster's members that the
+     * user may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * This interface was referenced by `undefined`'s JSON-Schema definition
      * via the `patternProperty` "^widget:.+$".
      */
@@ -2920,7 +2936,7 @@ export type ErrorProps = SharedProps & {
     error: PageError;
 };
 /**
- * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.
+ * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "HostPageProps".
@@ -2948,6 +2964,22 @@ export type HostPageProps = SharedProps & {
      */
     actionStates?: {
         [k: string]: RecordActionState;
+    };
+    /**
+     * A cluster's page's breadcrumbs: the cluster and the page.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
+     * The sub-navigation of the cluster that the page joins: the cluster's members that the user
+     * may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
     };
 };
 /**
@@ -3112,6 +3144,13 @@ export type PagesShowProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * The page's table, under its form, whose state lives under `table` in the query string: none
      * when the page has no table.
      */
@@ -3252,6 +3291,13 @@ export type ResourcesIndexProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * The summaries of the columns that summarize their values: none for a table without any.
      */
     summaries?: TableSummaries | null;
@@ -3308,6 +3354,13 @@ export type ResourcesCreateProps = SharedProps & {
      * The sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
 };
 /**
  * The props of a record's edit page, `Halogen/Resources/Edit`.
@@ -3404,6 +3457,13 @@ export type ResourcesEditProps = SharedProps & {
      * sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     [k: string]: unknown;
 };
 /**
@@ -3518,6 +3578,13 @@ export type ResourcesViewProps = SharedProps & {
      * sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     [k: string]: unknown;
 };
 /**
@@ -12259,8 +12326,8 @@ export type ScreenSize = 'sm' | 'md' | 'lg' | 'xl';
  */
 export type SidebarCollapsible = 'icon' | 'offcanvas' | 'none';
 /**
- * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
- * pages and its custom pages.
+ * Where a sub-navigation shows beside its pages: a record's View and Edit pages, its relation pages
+ * and its custom pages, and the pages of a cluster's members.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationPosition".
@@ -12700,7 +12767,8 @@ export interface Panel {
      */
     simplePageMaxContentWidth?: Width;
     /**
-     * Where a record's sub-navigation shows, at the start of the page's content unless set.
+     * Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless
+     * set.
      */
     subNavigationPosition?: SubNavigationPosition;
     /**
@@ -13012,8 +13080,9 @@ export interface TenantItem {
     url: string;
 }
 /**
- * An item of a record's sub-navigation: one of the record's pages that the user may open, such as
- * its View page, its edit page, a page of its own or a page of its related records.
+ * An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
+ * its edit page, a page of its own or a page of its related records, or one of a cluster's members
+ * that the user may open, a resource's list or a page.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationItem".

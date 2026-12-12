@@ -49,19 +49,9 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
     let title = page.heading(&user, mounted.as_ref());
-    let cluster = match page.cluster() {
-        Some(cluster) => Some((
-            vec![
-                cluster.breadcrumb(&panel),
-                schema::Breadcrumb {
-                    title: title.clone(),
-                    url: None,
-                },
-            ],
-            crate::cluster::sub_navigation(&panel, &user, cluster.slug, Some(page.slug())).await?,
-        )),
-        None => None,
-    };
+    let cluster = page
+        .cluster()
+        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
     let places_ai_access = crate::form::places_ai_access(&form);
     let page_header = page.actions().header_for(&user).await?;
     let schema = schema::Page {
@@ -121,10 +111,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if places_ai_access {
         props.insert("aiAccess", crate::ai::account::own_prop(&panel, &user));
     }
-    if let Some((breadcrumbs, sub_navigation)) = cluster {
-        props.insert("breadcrumbs", breadcrumbs);
-        props.insert("subNavigation", sub_navigation);
-    }
+    props.extend(cluster.into_iter().flatten());
     if P::HAS_DISCUSSIONS {
         props = crate::discussions::context::page_props(&panel, &user, TypeId::of::<P>(), props).await?;
     }

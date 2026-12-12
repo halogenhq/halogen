@@ -24,6 +24,11 @@ pub(crate) struct Args {
     pub navigation_group: Option<Expr>,
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
+    /// The resource or the page whose item the resource's item nests under, `PostResource` in
+    /// `navigation_parent_item = PostResource`.
+    pub navigation_parent_item: Option<Path>,
+    /// An `Icon` in place of the item's icon while one of the resource's pages is open.
+    pub navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
     /// The model's column that titles a record, `title` in `record_title_attribute = Post::title`.
@@ -126,6 +131,7 @@ impl Args {
         let (mut discussions, mut without_tenant_scope) = (false, false);
         let (mut tenant, mut tenant_ownership): (Option<Path>, Option<Expr>) = (None, None);
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
+        let (mut navigation_parent_item, mut navigation_active_icon): (Option<Path>, Option<Expr>) = (None, None);
         let mut global_columns: Option<Expr> = None;
         let (mut global_results_limit, mut global_sort): (Option<LitInt>, Option<LitInt>) = (None, None);
         let mut slug: Option<LitStr> = None;
@@ -159,19 +165,20 @@ impl Args {
             if meta.path.is_ident("user") {
                 return set(&mut user, &meta);
             }
-            if meta.path.is_ident("navigation_icon") {
-                if navigation_icon.is_some() {
-                    return Err(meta.error("duplicate argument"));
+            for (name, slot) in [
+                ("navigation_icon", &mut navigation_icon),
+                ("navigation_active_icon", &mut navigation_active_icon),
+            ] {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(crate::args::icon(name, meta.value()?.parse()?)?);
+                    return Ok(());
                 }
-                let icon: Expr = meta.value()?.parse()?;
-                if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = icon {
-                    return Err(syn::Error::new_spanned(
-                        icon,
-                        "`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Users`",
-                    ));
-                }
-                navigation_icon = Some(icon);
-                return Ok(());
+            }
+            if meta.path.is_ident("navigation_parent_item") {
+                return set(&mut navigation_parent_item, &meta);
             }
             if meta.path.is_ident("navigation_group") {
                 if navigation_group.is_some() {
@@ -327,8 +334,8 @@ impl Args {
             }
             Err(meta.error(
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
-                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
-                 `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
+                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
+                 `navigation_parent_item`, `navigation_active_icon`, `navigation`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
                  `without_version_check`, `without_activity_log`, `discussions`, `max_content_width`, `without_sticky_form_actions`, \
                  `autosave`, `input`, \
                  `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `globally_searchable_attributes`, \
@@ -399,6 +406,17 @@ impl Args {
                 "a nested resource lives under its parent record and joins no cluster: remove `cluster`",
             ));
         }
+        let hidden = match (&parent, navigation) {
+            (Some(_), _) => Some("a nested resource has none of"),
+            (None, Some(false)) => Some("`navigation = false` leaves out"),
+            (None, _) => None,
+        };
+        navigation_structure(
+            navigation_parent_item.as_ref(),
+            navigation_active_icon.as_ref(),
+            hidden,
+            cluster.as_ref(),
+        )?;
         let global_search = global_search(
             &model,
             global_columns,
@@ -423,6 +441,8 @@ impl Args {
             navigation_icon,
             navigation_group,
             navigation_sort,
+            navigation_parent_item,
+            navigation_active_icon,
             navigation: navigation.unwrap_or(parent.is_none()),
             record_title_attribute,
             without_projection,
@@ -685,6 +705,53 @@ pub(crate) fn model_column(column: Expr, model: &Path, argument: &str, example: 
     }
 }
 
+/// The icon argument `name`, such as `navigation_icon`, an `Icon` rather than its name, so that a
+/// misspelt icon doesn't compile.
+pub(crate) fn icon(name: &str, icon: Expr) -> syn::Result<Expr> {
+    if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = icon {
+        return Err(syn::Error::new_spanned(
+            icon,
+            format!("`{name}` takes an `Icon`, such as `{name} = Icon::Users`"),
+        ));
+    }
+    Ok(icon)
+}
+
+/// Checks `navigation_parent_item` and `navigation_active_icon`, which shape the item of a resource or
+/// a page in the panel's navigation: a declaration without an item, for the reason `hidden` says,
+/// takes neither, and neither does a member of `cluster`, whose sub-navigation neither nests nor
+/// changes its icons.
+pub(crate) fn navigation_structure(
+    parent: Option<&Path>,
+    active_icon: Option<&Expr>,
+    hidden: Option<&str>,
+    cluster: Option<&Path>,
+) -> syn::Result<()> {
+    let set: [Option<(&dyn quote::ToTokens, &str)>; 2] = [
+        parent.map(|parent| (parent as &dyn quote::ToTokens, "navigation_parent_item")),
+        active_icon.map(|icon| (icon as &dyn quote::ToTokens, "navigation_active_icon")),
+    ];
+    for (tokens, name) in set.into_iter().flatten() {
+        if let Some(hidden) = hidden {
+            return Err(syn::Error::new_spanned(
+                tokens,
+                format!("`{name}` shapes a navigation item, which {hidden}: remove it"),
+            ));
+        }
+        if let Some(cluster) = cluster {
+            return Err(syn::Error::new_spanned(
+                tokens,
+                format!(
+                    "`{name}` shapes an item of the panel's navigation, but a member of `{}` shows in the cluster's \
+                     sub-navigation, which neither nests nor changes its icons: remove it",
+                    quote::ToTokens::to_token_stream(cluster).to_string().replace(' ', "")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The `navigation_group` argument, a value of the host's type of groups rather than its label, so
 /// that a misspelt group doesn't compile.
 pub(crate) fn navigation_group(group: Expr) -> syn::Result<Expr> {
@@ -732,6 +799,10 @@ pub(crate) struct StoreArgs {
     pub navigation_group: Option<Expr>,
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
+    /// The resource or the page whose item the resource's item nests under.
+    pub navigation_parent_item: Option<Path>,
+    /// An `Icon` in place of the item's icon while one of the resource's pages is open.
+    pub navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
     /// The record's field that titles it, as `MediaFile::name`.
@@ -802,10 +873,16 @@ pub(crate) fn names_store(tokens: &TokenStream) -> bool {
 
 impl StoreArgs {
     pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
-        let mut paths: [(&str, Option<Path>); 4] =
-            [("store", None), ("policy", None), ("user", None), ("cluster", None)];
-        let mut exprs: [(&str, Option<Expr>); 5] = [
+        let mut paths: [(&str, Option<Path>); 5] = [
+            ("store", None),
+            ("policy", None),
+            ("user", None),
+            ("cluster", None),
+            ("navigation_parent_item", None),
+        ];
+        let mut exprs: [(&str, Option<Expr>); 6] = [
             ("navigation_icon", None),
+            ("navigation_active_icon", None),
             ("navigation_group", None),
             ("record_title_attribute", None),
             ("max_content_width", None),
@@ -914,19 +991,20 @@ impl StoreArgs {
             Err(meta.error(
                 "unknown argument; a store-backed resource takes `store`, `policy`, `user`, `slug`, `model_label`, \
                  `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
-                 `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, \
+                 `navigation_parent_item`, `navigation_active_icon`, `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, \
                  `max_content_width`, `without_sticky_form_actions`, `autosave`, `cluster`, `without_create_page`, \
                  `without_edit_page`, `without_view_page` or `requires_tenant_subscription`",
             ))
         });
         parser.parse2(tokens)?;
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {STORE_USAGE}"));
-        let [store, policy, user, cluster] = paths.map(|(_, value)| value);
+        let [store, policy, user, cluster, navigation_parent_item] = paths.map(|(_, value)| value);
         let [model_label, plural_model_label, navigation_label] = labels.map(|(_, value)| value);
         check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         let [view, navigation, requires_tenant_subscription] = bools.map(|(_, value)| value.map(|value| value.value));
         let [
             navigation_icon,
+            navigation_active_icon,
             navigation_group,
             record_title_attribute,
             max_content_width,
@@ -940,12 +1018,18 @@ impl StoreArgs {
             without_edit_page,
             without_view_page,
         ] = flags.map(|(_, flag)| flag);
-        if let Some(icon @ Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) = &navigation_icon {
-            return Err(syn::Error::new_spanned(
-                icon,
-                "`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Image`",
-            ));
-        }
+        let navigation_icon = navigation_icon
+            .map(|icon| crate::args::icon("navigation_icon", icon))
+            .transpose()?;
+        let navigation_active_icon = navigation_active_icon
+            .map(|icon| crate::args::icon("navigation_active_icon", icon))
+            .transpose()?;
+        navigation_structure(
+            navigation_parent_item.as_ref(),
+            navigation_active_icon.as_ref(),
+            (navigation == Some(false)).then_some("`navigation = false` leaves out"),
+            cluster.as_ref(),
+        )?;
         Ok(Self {
             store: store.ok_or_else(|| missing("store"))?,
             policy: policy.ok_or_else(|| missing("policy"))?,
@@ -957,6 +1041,8 @@ impl StoreArgs {
             navigation_icon,
             navigation_group: navigation_group.map(crate::args::navigation_group).transpose()?,
             navigation_sort,
+            navigation_parent_item,
+            navigation_active_icon,
             navigation: navigation.unwrap_or(true),
             record_title_attribute,
             view: view.unwrap_or(false),
@@ -1003,4 +1089,84 @@ pub(crate) fn check_labels(
 /// Whether `label` is a catalog's key, such as `Portal::Draft`, rather than a string.
 fn is_catalog_key(label: &Expr) -> bool {
     !matches!(label, Expr::Lit(ExprLit { lit: Lit::Str(_), .. }))
+}
+
+#[cfg(test)]
+mod tests {
+    use quote::quote;
+
+    use super::*;
+
+    #[test]
+    fn a_resource_takes_the_parent_and_the_active_icon_of_its_navigation_item() {
+        let args = Args::parse(quote!(
+            model = Category,
+            policy = CategoryPolicy,
+            navigation_parent_item = PostResource,
+            navigation_active_icon = Icon::FolderOpen
+        ))
+        .unwrap();
+        assert!(
+            args.navigation_parent_item
+                .is_some_and(|parent| parent.is_ident("PostResource"))
+        );
+        assert!(args.navigation_active_icon.is_some());
+        let store = StoreArgs::parse(quote!(
+            store = MediaStore,
+            policy = MediaPolicy,
+            navigation_parent_item = PostResource,
+            navigation_active_icon = Icon::FolderOpen
+        ))
+        .unwrap();
+        assert!(store.navigation_parent_item.is_some() && store.navigation_active_icon.is_some());
+    }
+
+    #[test]
+    fn a_resource_without_an_item_of_the_panels_navigation_takes_neither() {
+        let refused = |args: TokenStream| Args::parse(args).err().expect("refused").to_string();
+        let named = refused(quote!(
+            model = Category,
+            policy = CategoryPolicy,
+            navigation_active_icon = "folder-open"
+        ));
+        assert!(named.contains("`navigation_active_icon` takes an `Icon`"), "{named}");
+        let hidden = refused(quote!(
+            model = Category,
+            policy = CategoryPolicy,
+            navigation = false,
+            navigation_parent_item = PostResource
+        ));
+        assert!(
+            hidden.contains("`navigation_parent_item` shapes a navigation item, which `navigation = false` leaves out"),
+            "{hidden}"
+        );
+        let nested = refused(quote!(
+            model = Comment,
+            policy = CommentPolicy,
+            parent = PostResource,
+            parent_relationship = Comment::post,
+            navigation_active_icon = Icon::MessageSquare
+        ));
+        assert!(nested.contains("which a nested resource has none of"), "{nested}");
+        let clustered = refused(quote!(
+            model = Redirect,
+            policy = RedirectPolicy,
+            cluster = WebsiteCluster,
+            navigation_parent_item = PostResource
+        ));
+        assert!(
+            clustered.contains("a member of `WebsiteCluster` shows in the cluster's sub-navigation"),
+            "{clustered}"
+        );
+        let store = StoreArgs::parse(quote!(
+            store = MediaStore,
+            policy = MediaPolicy,
+            cluster = WebsiteCluster,
+            navigation_active_icon = Icon::Image
+        ))
+        .err()
+        .expect("refused")
+        .to_string();
+        assert!(store.contains("a member of `WebsiteCluster`"), "{store}");
+    }
 }

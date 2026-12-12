@@ -38,6 +38,9 @@ pub(super) struct Navigation {
     pub(super) icon: TokenStream,
     pub(super) group: TokenStream,
     pub(super) sort: TokenStream,
+    /// The item that the resource's item nests under, a `NavigationParent`, or `None`.
+    pub(super) parent: TokenStream,
+    pub(super) active_icon: TokenStream,
     pub(super) should_register: bool,
     /// The badge, which may count records, so it may be `async`; the sidebar loads it after the page.
     pub(super) badge: TokenStream,
@@ -95,6 +98,8 @@ impl Navigation {
             icon: icon(args.navigation_icon.as_ref()),
             group,
             sort: sort(args.navigation_sort.as_ref()),
+            parent: parent(args.navigation_parent_item.as_ref()),
+            active_icon: icon(args.navigation_active_icon.as_ref()),
             should_register: args.navigation,
             badge: navigation_badge,
         })
@@ -105,6 +110,16 @@ impl Navigation {
 pub(crate) fn icon(icon: Option<&Expr>) -> TokenStream {
     match icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
+        None => quote!(::core::option::Option::None),
+    }
+}
+
+/// The resource or the page whose item the item nests under, as a `NavigationParent`, or `None`.
+pub(crate) fn parent(parent: Option<&syn::Path>) -> TokenStream {
+    match parent {
+        Some(parent) => quote_spanned!(parent.span()=>
+            ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>())
+        ),
         None => quote!(::core::option::Option::None),
     }
 }
@@ -167,6 +182,36 @@ mod tests {
             );
             assert!(navigation.should_register);
         });
+    }
+
+    #[test]
+    fn a_resource_nests_its_item_under_its_parent_with_an_icon_of_its_own_while_active() {
+        let args = quote!(
+            model = Category,
+            policy = CategoryPolicy,
+            navigation_parent_item = PostResource,
+            navigation_active_icon = Icon::FolderOpen
+        );
+        declared(args, quote!(impl CategoryResource {}), |declaration| {
+            let navigation = Navigation::of(declaration).unwrap();
+            assert_eq!(
+                navigation.parent.to_string(),
+                ":: core :: option :: Option :: Some (:: halogen :: NavigationParent :: of :: < PostResource > ())"
+            );
+            assert!(navigation.active_icon.to_string().contains("Icon :: FolderOpen"));
+        });
+        declared(
+            quote!(model = Category, policy = CategoryPolicy),
+            quote!(impl CategoryResource {}),
+            |declaration| {
+                let navigation = Navigation::of(declaration).unwrap();
+                assert_eq!(navigation.parent.to_string(), ":: core :: option :: Option :: None");
+                assert_eq!(
+                    navigation.active_icon.to_string(),
+                    ":: core :: option :: Option :: None"
+                );
+            },
+        );
     }
 
     #[test]

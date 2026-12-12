@@ -5,8 +5,7 @@ use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
 use syn::{
-    Expr, ExprLit, FnArg, GenericArgument, ImplItem, ImplItemFn, ItemImpl, Lit, LitBool, LitInt, LitStr, Path,
-    PathArguments, Type,
+    Expr, FnArg, GenericArgument, ImplItem, ImplItemFn, ItemImpl, LitBool, LitInt, LitStr, Path, PathArguments, Type,
 };
 
 use crate::action::derived_id;
@@ -33,6 +32,10 @@ struct Args {
     /// A value of the host's type of groups, such as `Desk::Newsroom`.
     navigation_group: Option<Expr>,
     navigation_sort: Option<LitInt>,
+    /// The resource or the page whose item the page's item nests under, such as `PostResource`.
+    navigation_parent_item: Option<Path>,
+    /// An `Icon` in place of the item's icon while the page is open.
+    navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the page.
     navigation: bool,
     /// A `Width`, such as `Width::Full`, that bounds the page's content.
@@ -50,6 +53,7 @@ impl Args {
         let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
             (None, None, None, None, None, None);
         let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
+        let (mut navigation_parent_item, mut navigation_active_icon): (Option<Path>, Option<Expr>) = (None, None);
         let mut discussions = false;
         let mut requires_tenant_subscription = None;
         let mut slug: Option<LitStr> = None;
@@ -74,6 +78,9 @@ impl Args {
             if meta.path.is_ident("cluster") {
                 return set(&mut cluster, &meta);
             }
+            if meta.path.is_ident("navigation_parent_item") {
+                return set(&mut navigation_parent_item, &meta);
+            }
             for (name, flag) in [("record", &mut record), ("discussions", &mut discussions)] {
                 if meta.path.is_ident(name) {
                     if *flag {
@@ -83,14 +90,15 @@ impl Args {
                     return Ok(());
                 }
             }
-            if meta.path.is_ident("navigation_icon") {
-                set::<Expr>(&mut navigation_icon, &meta)?;
-                if let Some(Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) = &navigation_icon {
-                    return Err(
-                        meta.error("`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Settings`")
-                    );
+            for (name, slot) in [
+                ("navigation_icon", &mut navigation_icon),
+                ("navigation_active_icon", &mut navigation_active_icon),
+            ] {
+                if meta.path.is_ident(name) {
+                    set::<Expr>(slot, &meta)?;
+                    *slot = slot.take().map(|icon| crate::args::icon(name, icon)).transpose()?;
+                    return Ok(());
                 }
-                return Ok(());
             }
             if meta.path.is_ident("navigation_group") {
                 set::<Expr>(&mut navigation_group, &meta)?;
@@ -125,8 +133,9 @@ impl Args {
             }
             Err(meta.error(
                 "unknown argument; expected `policy`, `user`, `resource`, `record`, `slug`, `title`, \
-                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
-                 `max_content_width`, `cluster`, `discussions` or `requires_tenant_subscription`",
+                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
+                 `navigation_parent_item`, `navigation_active_icon`, `navigation`, `max_content_width`, `cluster`, \
+                 `discussions` or `requires_tenant_subscription`",
             ))
         });
         parser.parse2(tokens)?;
@@ -159,6 +168,8 @@ impl Args {
                     ("cluster", cluster.is_some()),
                     ("navigation_group", navigation_group.is_some()),
                     ("navigation_sort", navigation_sort.is_some()),
+                    ("navigation_parent_item", navigation_parent_item.is_some()),
+                    ("navigation_active_icon", navigation_active_icon.is_some()),
                     ("navigation", navigation.is_some()),
                 ];
                 if let Some((name, _)) = sidebar.into_iter().find(|(_, set)| *set) {
@@ -181,7 +192,15 @@ impl Args {
             (None, false) if policy.is_none() => {
                 return Err(syn::Error::new(Span::call_site(), format!("missing `policy`: {USAGE}")));
             }
-            (None, false) => {}
+            (None, false) => crate::args::navigation_structure(
+                navigation_parent_item.as_ref(),
+                navigation_active_icon.as_ref(),
+                navigation
+                    .as_ref()
+                    .is_some_and(|navigation| !navigation.value)
+                    .then_some("`navigation = false` leaves out"),
+                cluster.as_ref(),
+            )?,
         }
         Ok(Self {
             policy,
@@ -193,6 +212,8 @@ impl Args {
             navigation_icon,
             navigation_group,
             navigation_sort,
+            navigation_parent_item,
+            navigation_active_icon,
             navigation: navigation.is_none_or(|navigation| navigation.value),
             max_content_width,
             cluster,
@@ -217,7 +238,10 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
     // The page's own arguments name the parameter as the block declares it, as
     // `resource = BoardResource<U>`, and the impls as the generated code does.
-    for path in [&mut args.policy, &mut args.resource].into_iter().flatten() {
+    for path in [&mut args.policy, &mut args.resource, &mut args.navigation_parent_item]
+        .into_iter()
+        .flatten()
+    {
         *path = syn::parse2(parameter.internal_names(path.to_token_stream()))?;
     }
     let impls = parameter.forward(&[page], impls(&args, &block, page, &user)?)?;
@@ -522,6 +546,17 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
         .navigation_sort
         .as_ref()
         .map(|sort| quote!(const NAVIGATION_SORT: ::core::option::Option<i32> = ::core::option::Option::Some(#sort);));
+    let navigation_parent_item = args.navigation_parent_item.as_ref().map(|parent| {
+        quote_spanned!(parent.span()=>
+            const NAVIGATION_PARENT_ITEM: ::core::option::Option<::halogen::NavigationParent> =
+                ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>());
+        )
+    });
+    let navigation_active_icon = args.navigation_active_icon.as_ref().map(|icon| {
+        quote_spanned!(icon.span()=>
+            const NAVIGATION_ACTIVE_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
+        )
+    });
     let cluster = args.cluster.as_ref().map(|cluster| {
         quote_spanned!(cluster.span()=>
             const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
@@ -578,6 +613,8 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
             #navigation_icon
             #navigation_group
             #navigation_sort
+            #navigation_parent_item
+            #navigation_active_icon
             #max_content_width
             #requires_tenant_subscription
 
@@ -825,6 +862,78 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(record.contains("takes no `cluster`"), "{record}");
+    }
+
+    #[test]
+    fn the_page_nests_its_item_under_its_parent_with_an_icon_of_its_own_while_active() {
+        let page = quote!(
+            impl AgendaPage {
+                fn components(form: Form<()>) -> Form<()> {
+                    form
+                }
+            }
+        );
+        let tokens = expand(
+            quote!(
+                policy = AgendaPolicy::view,
+                navigation_parent_item = CalendarPage,
+                navigation_active_icon = Icon::CalendarCheck
+            ),
+            page.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains(
+                "const NAVIGATION_PARENT_ITEM : :: core :: option :: Option < :: halogen :: NavigationParent > = :: \
+                 core :: option :: Option :: Some (:: halogen :: NavigationParent :: of :: < CalendarPage > ())"
+            ),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains(
+                "const NAVIGATION_ACTIVE_ICON : :: core :: option :: Option < :: halogen :: Icon > = :: core :: \
+                 option :: Option :: Some (Icon :: CalendarCheck)"
+            ),
+            "{tokens}"
+        );
+        let refused = |args: TokenStream| expand(args, page.clone()).unwrap_err().to_string();
+        let named = refused(quote!(
+            policy = AgendaPolicy::view,
+            navigation_active_icon = "calendar-check"
+        ));
+        assert!(named.contains("`navigation_active_icon` takes an `Icon`"), "{named}");
+        let hidden = refused(quote!(
+            policy = AgendaPolicy::view,
+            navigation = false,
+            navigation_parent_item = CalendarPage
+        ));
+        assert!(
+            hidden.contains("`navigation_parent_item` shapes a navigation item, which `navigation = false` leaves out"),
+            "{hidden}"
+        );
+        let clustered = refused(quote!(
+            policy = AgendaPolicy::view,
+            cluster = WebsiteCluster,
+            navigation_active_icon = Icon::CalendarCheck
+        ));
+        assert!(
+            clustered.contains("a member of `WebsiteCluster` shows in the cluster's sub-navigation"),
+            "{clustered}"
+        );
+        for name in ["navigation_parent_item", "navigation_active_icon"] {
+            let argument: TokenStream = match name {
+                "navigation_parent_item" => quote!(navigation_parent_item = PostResource),
+                _ => quote!(navigation_active_icon = Icon::Eye),
+            };
+            let record = expand(
+                quote!(resource = PostResource, record, #argument),
+                quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(record.contains(&format!("takes no `{name}`")), "{record}");
+        }
     }
 
     #[test]

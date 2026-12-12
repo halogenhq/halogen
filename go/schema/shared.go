@@ -262,8 +262,8 @@ type Panel struct {
 	// SimplePageMaxContentWidth is how wide the login pages' content is at most, or the renderer's
 	// width, `sm`.
 	SimplePageMaxContentWidth Width `json:"simplePageMaxContentWidth,omitzero"`
-	// SubNavigationPosition is where a record's sub-navigation shows, at the start of the page's
-	// content unless set.
+	// SubNavigationPosition is where a record's or a cluster's sub-navigation shows, at the start of
+	// the page's content unless set.
 	SubNavigationPosition SubNavigationPosition `json:"subNavigationPosition,omitzero"`
 	// Tenant is the tenant whose records the page shows, in a panel with tenants, which keys what the
 	// browser keeps per user and heads the sidebar's tenant menu. `null`, in a panel with tenants, on
@@ -556,9 +556,9 @@ const (
 	SidebarCollapsibleNone SidebarCollapsible = "none"
 )
 
-// SubNavigationItem is an item of a record's sub-navigation: one of the record's pages that the
-// user may open, such as its View page, its edit page, a page of its own or a page of its related
-// records.
+// SubNavigationItem is an item of a sub-navigation: one of a record's pages that the user may open,
+// such as its View page, its edit page, a page of its own or a page of its related records, or one
+// of a cluster's members that the user may open, a resource's list or a page.
 type SubNavigationItem struct {
 	// Icon is the icon before the item's text.
 	Icon Icon `json:"icon,omitzero"`
@@ -570,8 +570,8 @@ type SubNavigationItem struct {
 	URL string `json:"url"`
 }
 
-// SubNavigationPosition is where a record's sub-navigation shows beside its pages: its View and
-// Edit pages, its relation pages and its custom pages.
+// SubNavigationPosition is where a sub-navigation shows beside its pages: a record's View and Edit
+// pages, its relation pages and its custom pages, and the pages of a cluster's members.
 type SubNavigationPosition string
 
 // The values of SubNavigationPosition.

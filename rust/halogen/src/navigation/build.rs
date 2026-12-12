@@ -7,8 +7,9 @@ use std::sync::LazyLock;
 
 use serde_json::Value;
 
-use super::items::{NavigationItem, Target};
+use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
+use crate::cluster::ClusterInfo;
 use crate::http::PanelUser;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
@@ -118,12 +119,16 @@ async fn resource_entry<U: PanelUser>(
     Ok(Some(Entry {
         group: resource.navigation().navigation_group(),
         target: id,
-        parent: None,
+        parent: resource
+            .navigation()
+            .navigation_parent_item()
+            .map(|parent| parent.registered().id),
         item: schema::NavigationItem {
             label: resource.navigation().navigation_label(),
             active_pattern: format!("{url}*"),
             url,
             icon: resource.navigation().navigation_icon(),
+            active_icon: resource.navigation().navigation_active_icon(),
             sort: resource.navigation().navigation_sort(),
             ..schema::NavigationItem::default()
         },
@@ -146,33 +151,42 @@ async fn page_entry<U: PanelUser>(
     let Some(navigation) = page.navigation().filter(|_| shown) else {
         return Ok(None);
     };
-    // A cluster shows to whoever may open one of its members, and is active on each of their pages.
-    let allowed = match page.as_cluster() {
-        Some(cluster) => !crate::cluster::sub_navigation(panel, user, cluster.slug, None)
-            .await?
-            .is_empty(),
-        None => page.can_access(user).await?,
-    };
-    if !allowed {
+    if !can_open(panel, user, page).await? {
         return Ok(None);
     }
     let url = page_url(panel, page);
     Ok(Some(Entry {
         group: navigation.group.map(HasLabel::label),
         target: Some(page.page_type()),
-        parent: None,
+        parent: navigation.parent.map(|parent| parent.registered().id),
         item: schema::NavigationItem {
             label: navigation.label.text(),
+            // A cluster's item is active on each of its members' pages.
             active_pattern: match page.as_cluster() {
                 Some(_) => format!("{url}/*"),
                 None => url.clone(),
             },
             url,
             icon: navigation.icon,
+            active_icon: navigation.active_icon,
             sort: navigation.sort,
             ..schema::NavigationItem::default()
         },
     }))
+}
+
+/// Whether `user` may open `page`, and a cluster's own page when they may open one of its members.
+pub(super) async fn can_open<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    page: &dyn AnyPage<U>,
+) -> laravel::Result<bool> {
+    match page.as_cluster() {
+        Some(cluster) => Ok(!crate::cluster::sub_navigation(panel, user, cluster.slug, None)
+            .await?
+            .is_empty()),
+        None => page.can_access(user).await,
+    }
 }
 
 /// `item` as `user` or a guest sees it, over the item of the resource or the page that it stands
@@ -193,12 +207,7 @@ async fn item_entry<U: PanelUser>(
         Some(registered) => match find(panel, registered.id) {
             Some(Found::Resource(resource)) => resource_entry(panel, user, resource, Some(registered.id)).await?,
             Some(Found::Page(page)) => page_entry(panel, user, page).await?,
-            None => {
-                return Err(laravel::Error::msg(format!(
-                    "the navigation names `{}`, which the panel doesn't register: add it with `resource` or `page`",
-                    registered.name
-                )));
-            }
+            None => return Err(laravel::Error::msg(unregistered(registered))),
         },
         None => {
             let url = item.url_for(panel, user)?;
@@ -218,9 +227,9 @@ async fn item_entry<U: PanelUser>(
     };
     Ok(entry.map(|mut entry| {
         entry.group = item.group.clone().or(entry.group);
-        entry.parent = item.parent.map(|parent| parent.id);
+        entry.parent = item.parent.map(|parent| parent.id).or(entry.parent);
         entry.item.icon = item.icon.or(entry.item.icon);
-        entry.item.active_icon = item.active_icon;
+        entry.item.active_icon = item.active_icon.or(entry.item.active_icon);
         entry.item.sort = item.sort.or(entry.item.sort);
         entry.item.should_open_url_in_new_tab = item.new_tab;
         entry
@@ -370,10 +379,11 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 }
 
 /// What keeps the panel's navigation from showing as set: a shell whose parts leave each other no
-/// room, an item that names a resource or a page that the panel doesn't register, or one that
-/// another item names, or a parent that isn't an item of the panel in the item's group, or that is
-/// itself under another, and an Activity item of a panel without the page, or beside another (see
-/// [`Panel::navigation_item`]).
+/// room, an item that names a resource, a page or a cluster that the panel doesn't register, or a
+/// member of a cluster, which shows in the cluster's sub-navigation, two items that name one, an
+/// Activity item of a panel without the page, or beside another (see [`Panel::navigation_item`]),
+/// and a parent, which an item, a resource or a page names, that the item can't nest under (see
+/// [`parent_problem`]).
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.shell.problems();
     let items = &panel.navigation_items;
@@ -388,13 +398,22 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     if activity_items > 1 {
         problems.push("two navigation items lead to the Activity page: keep one".to_owned());
     }
+    let mut children = Vec::new();
     for (index, item) in items.iter().enumerate() {
         if let Some(registered) = item.registered() {
-            if find(panel, registered.id).is_none() {
-                problems.push(format!(
-                    "a navigation item names `{}`, which the panel doesn't register: add it with `resource` or `page`",
-                    registered.name
-                ));
+            match find(panel, registered.id) {
+                None => problems.push(unregistered(registered)),
+                Some(found) => {
+                    if let Some(cluster) = member_cluster(&found) {
+                        problems.push(format!(
+                            "a navigation item names `{}`, which joins the cluster `{}` and shows in its \
+                             sub-navigation: name the cluster with `NavigationItem::cluster::<{}>()`",
+                            registered.name,
+                            cluster.name(),
+                            cluster.name(),
+                        ));
+                    }
+                }
             }
             if items[..index]
                 .iter()
@@ -406,38 +425,174 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         let Some(parent) = item.parent else {
             continue;
         };
-        let name = match item.registered() {
-            Some(registered) => registered.name.to_owned(),
-            None if item.is_activity() => "NavigationItem::activity()".to_owned(),
-            None => item.label.text(),
-        };
-        if item.registered().is_some_and(|registered| registered.id == parent.id) {
-            problems.push(format!("the navigation item `{name}` is its own parent"));
-            continue;
-        }
-        let Some(found) = find(panel, parent.id) else {
-            problems.push(format!(
-                "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers",
-                parent.name
-            ));
-            continue;
-        };
-        let parent_item = own_item(panel, parent.id);
-        if group_of(panel, Some(item)) != group_of(panel, parent_item).or_else(|| found_group(&found)) {
-            problems.push(format!(
-                "the navigation item `{name}` is in another group than its parent `{}`: put it in its parent's group",
-                parent.name
-            ));
-        }
-        if parent_item.is_some_and(|parent| parent.parent.is_some()) {
-            problems.push(format!(
-                "the parent of the navigation item `{name}`, `{}`, is itself under another item: the navigation \
-                 nests one level",
-                parent.name
-            ));
-        }
+        children.push(Child {
+            name: match item.registered() {
+                Some(registered) => registered.name.to_owned(),
+                None if item.is_activity() => "NavigationItem::activity()".to_owned(),
+                None => item.label.text(),
+            },
+            id: item.registered().map(|registered| registered.id),
+            group: group_of(panel, Some(item)),
+            parent,
+            cluster: None,
+        });
+    }
+    children.extend(declared_children(panel));
+    for child in &children {
+        problems.extend(parent_problem(panel, child));
     }
     problems
+}
+
+/// An item of the navigation that nests under a parent, as the boot checks it.
+struct Child {
+    /// What names the item in a problem: its resource's or page's type, or its label.
+    name: String,
+    /// The type of the resource or the page that the item stands for, if any.
+    id: Option<TypeId>,
+    group: Option<String>,
+    parent: Registered,
+    /// The cluster that the item's resource or page joins, whose sub-navigation doesn't nest.
+    cluster: Option<ClusterInfo>,
+}
+
+/// The items of the resources and pages that declare the parent they nest under, as
+/// `navigation_parent_item = PostResource` does, but those whose item in the panel names its own.
+fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
+    let overrides = |id: Option<TypeId>| {
+        id.and_then(|id| own_item(panel, id))
+            .is_some_and(|item| item.parent.is_some())
+    };
+    let mut children = Vec::new();
+    for resource in &panel.resources {
+        let id = resource_type(panel, &**resource);
+        let Some(parent) = resource.navigation().navigation_parent_item() else {
+            continue;
+        };
+        if !resource.navigation().should_register_navigation() || overrides(id) {
+            continue;
+        }
+        children.push(Child {
+            name: resource.identity().slug().to_owned(),
+            id,
+            group: id
+                .and_then(|id| own_item(panel, id))
+                .and_then(|item| item.group.clone())
+                .or_else(|| resource.navigation().navigation_group()),
+            parent: parent.registered(),
+            cluster: resource.identity().cluster(),
+        });
+    }
+    for page in &panel.pages {
+        let id = Some(page.page_type());
+        let Some(navigation) = page.navigation() else {
+            continue;
+        };
+        let Some(parent) = navigation.parent else {
+            continue;
+        };
+        if overrides(id) {
+            continue;
+        }
+        children.push(Child {
+            name: page.slug().to_owned(),
+            id,
+            group: id
+                .and_then(|id| own_item(panel, id))
+                .and_then(|item| item.group.clone())
+                .or_else(|| navigation.group.map(HasLabel::label)),
+            parent: parent.registered(),
+            cluster: page.cluster(),
+        });
+    }
+    children
+}
+
+/// Why `child` can't nest under its parent, if it can't: the parent is the child itself, or isn't a
+/// resource or a page that the panel registers, either of them joins a cluster, whose sub-navigation
+/// doesn't nest, the parent is in another group than the child, or is itself under another, since the
+/// navigation nests one level.
+fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<String> {
+    let Child {
+        name, parent, cluster, ..
+    } = child;
+    if child.id == Some(parent.id) {
+        return Some(format!("the navigation item `{name}` is its own parent"));
+    }
+    let Some(found) = find(panel, parent.id) else {
+        return Some(format!(
+            "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers",
+            parent.name
+        ));
+    };
+    if let Some(cluster) = cluster {
+        return Some(format!(
+            "the navigation item `{name}` joins the cluster `{}`, whose sub-navigation doesn't nest: leave out its \
+             parent `{}`",
+            cluster.name(),
+            parent.name
+        ));
+    }
+    if let Some(cluster) = member_cluster(&found) {
+        return Some(format!(
+            "the parent of the navigation item `{name}`, `{}`, joins the cluster `{}` and shows in its \
+             sub-navigation: nest the item under another",
+            parent.name,
+            cluster.name()
+        ));
+    }
+    if child.group != group_of(panel, own_item(panel, parent.id)).or_else(|| found_group(&found)) {
+        return Some(format!(
+            "the navigation item `{name}` is in another group than its parent `{}`: put it in its parent's group",
+            parent.name
+        ));
+    }
+    if parent_of(panel, parent.id).is_some() {
+        return Some(format!(
+            "the parent of the navigation item `{name}`, `{}`, is itself under another item: the navigation nests \
+             one level",
+            parent.name
+        ));
+    }
+    None
+}
+
+/// The parent that the item of the resource or the page of the type `id` nests under in the panel's
+/// own navigation: its panel item's, or else the one that it declares.
+fn parent_of<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Registered> {
+    own_item(panel, id)
+        .and_then(|item| item.parent)
+        .or_else(|| match find(panel, id)? {
+            Found::Resource(resource) => resource
+                .navigation()
+                .navigation_parent_item()
+                .map(NavigationParent::registered),
+            Found::Page(page) => page.navigation()?.parent.map(NavigationParent::registered),
+        })
+}
+
+/// The cluster that a resource or a page joins, if any.
+fn member_cluster<U: 'static>(found: &Found<'_, U>) -> Option<ClusterInfo> {
+    match found {
+        Found::Resource(resource) => resource.identity().cluster(),
+        Found::Page(page) => page.cluster(),
+    }
+}
+
+/// What a navigation item that names `registered` says when the panel doesn't register it: a cluster
+/// that none of its resources and pages joins, or a resource or a page that it doesn't add.
+fn unregistered(registered: Registered) -> String {
+    match registered.is_cluster {
+        true => format!(
+            "a navigation item names the cluster `{}`, which none of the panel's resources and pages joins: add one \
+             with `cluster = {}`",
+            registered.name, registered.name
+        ),
+        false => format!(
+            "a navigation item names `{}`, which the panel doesn't register: add it with `resource` or `page`",
+            registered.name
+        ),
+    }
 }
 
 /// The group of `item`, its own or else that of the resource or the page that it stands for.

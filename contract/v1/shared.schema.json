@@ -576,7 +576,7 @@
                     ]
                 },
                 "subNavigationPosition": {
-                    "description": "Where a record's sub-navigation shows, at the start of the page's content unless set.",
+                    "description": "Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless\nset.",
                     "allOf": [
                         {
                             "$ref": "#/$defs/SubNavigationPosition"
@@ -1204,7 +1204,7 @@
         },
         "SubNavigationItem": {
             "title": "SubNavigationItem",
-            "description": "An item of a record's sub-navigation: one of the record's pages that the user may open, such as\nits View page, its edit page, a page of its own or a page of its related records.",
+            "description": "An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,\nits edit page, a page of its own or a page of its related records, or one of a cluster's members\nthat the user may open, a resource's list or a page.",
             "properties": {
                 "icon": {
                     "description": "The icon before the item's text.",
@@ -1236,7 +1236,7 @@
         },
         "SubNavigationPosition": {
             "title": "SubNavigationPosition",
-            "description": "Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation\npages and its custom pages.",
+            "description": "Where a sub-navigation shows beside its pages: a record's View and Edit pages, its relation pages\nand its custom pages, and the pages of a cluster's members.",
             "oneOf": [
                 {
                     "const": "start",

@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs, saved_views};
 use crate::PanelId;
-use crate::cluster::member_sub_navigation;
+use crate::cluster::member_props;
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::{deny_guest, note_denial};
@@ -112,7 +112,7 @@ async fn list<U: PanelUser>(
         false => inertia::null(),
     };
     let heading = heading_prop(&user, &resource, HeadingPage::Index);
-    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, sub_navigation.is_empty());
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty());
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let route_key = schema.record_route_key_name.clone();
@@ -179,8 +179,8 @@ async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
-    if let Some(items) = cluster_navigation {
-        props.insert("subNavigation", items);
+    if let Some(cluster_navigation) = cluster_navigation {
+        props.extend(cluster_navigation);
     } else if !sub_navigation.is_empty() {
         props.insert("subNavigation", sub_navigation);
     }
@@ -549,19 +549,16 @@ fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: H
     inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
 
-/// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
-/// sub-navigation of its own (`free`): none for a resource outside a cluster.
-fn cluster_navigation_prop<U: PanelUser>(
+/// The sub-navigation of the cluster that `resource` joins, with its badges, on its page, when the
+/// page shows no sub-navigation of its own (`free`): none for a resource outside a cluster.
+fn cluster_navigation_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
-) -> Option<Prop> {
+) -> Option<Props> {
     let cluster = resource.identity().cluster().filter(|_| free)?;
-    let (panel, user, path) = (panel.clone(), user.clone(), resource.identity().slug().to_owned());
-    Some(inertia::lazy(async move || {
-        member_sub_navigation(&panel, &user, Some(cluster), &path).await
-    }))
+    Some(member_props(panel, user, cluster, resource.identity().slug()))
 }
 
 /// What the modal of a simple resource's list starts from: the record that the query string's `edit`
@@ -673,7 +670,7 @@ async fn create_page<U: PanelUser>(
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, HeadingPage::Create);
-    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, true);
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true);
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     let mut props = props! {
@@ -684,9 +681,7 @@ async fn create_page<U: PanelUser>(
         actionStates => action_states,
         heading => heading,
     };
-    if let Some(items) = cluster_navigation {
-        props.insert("subNavigation", items);
-    }
+    props.extend(cluster_navigation.into_iter().flatten());
     Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
 }
 
@@ -936,8 +931,8 @@ async fn record_page<U: PanelUser>(
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
-    } else if let Some(items) = cluster_navigation_prop(panel, user, resource, true) {
-        props = props.with("subNavigation", items);
+    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true) {
+        props.extend(cluster_navigation);
     }
     if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());

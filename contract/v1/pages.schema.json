@@ -956,6 +956,13 @@
                             "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
                             "type": "object"
                         },
+                        "breadcrumbs": {
+                            "description": "A dashboard's breadcrumbs in a cluster: the cluster and the dashboard.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "type": "array"
+                        },
                         "dashboard": {
                             "anyOf": [
                                 {
@@ -995,6 +1002,20 @@
                                 }
                             ],
                             "description": "The labels of the records that the filters' relationship selects hold, by field."
+                        },
+                        "subNavigation": {
+                            "description": "The sub-navigation of the cluster that the dashboard joins: the cluster's members that the\nuser may open.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {
@@ -1319,7 +1340,7 @@
         },
         "HostPageProps": {
             "title": "HostPageProps",
-            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.",
+            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.",
             "type": "object",
             "allOf": [
                 {
@@ -1360,6 +1381,27 @@
                             },
                             "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
                             "type": "object"
+                        },
+                        "breadcrumbs": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "description": "A cluster's page's breadcrumbs: the cluster and the page."
+                        },
+                        "subNavigation": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "description": "The sub-navigation of the cluster that the page joins: the cluster's members that the user\nmay open."
+                        },
+                        "subNavigationBadges": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge."
                         }
                     },
                     "required": [
@@ -2133,6 +2175,13 @@
                             },
                             "type": "array"
                         },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
+                        },
                         "table": {
                             "anyOf": [
                                 {
@@ -2401,6 +2450,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "required": [
@@ -2566,6 +2622,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {
@@ -2816,6 +2879,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         },
                         "summaries": {
                             "anyOf": [
@@ -3127,6 +3197,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {

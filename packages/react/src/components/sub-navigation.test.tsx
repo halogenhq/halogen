@@ -1,23 +1,31 @@
 // @vitest-environment jsdom
-import type { SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
+import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { SubNavigation } from '@/components/sub-navigation';
 
-const layout = vi.hoisted(() => ({ position: undefined as SubNavigationPosition | undefined }));
+const layout = vi.hoisted(() => ({
+    position: undefined as SubNavigationPosition | undefined,
+    badges: undefined as Record<string, NavigationBadge> | undefined,
+}));
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         url: '/admin/posts/4/tags',
-        props: { panel: { locale: 'en', subNavigationPosition: layout.position }, translations },
+        props: {
+            panel: { locale: 'en', subNavigationPosition: layout.position },
+            subNavigationBadges: layout.badges,
+            translations,
+        },
     }),
 }));
 
 afterEach(() => {
     cleanup();
     layout.position = undefined;
+    layout.badges = undefined;
 });
 
 const pages: SubNavigationItem[] = [
@@ -75,6 +83,25 @@ describe('SubNavigation', () => {
             expect(link.className).toContain('focus-visible:ring-3');
         }
         vi.restoreAllMocks();
+    });
+
+    it("draws each member's badge once the page loads them", () => {
+        const members: SubNavigationItem[] = [
+            { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
+            { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
+        ];
+        const page = (
+            <SubNavigation items={members}>
+                <p>The settings</p>
+            </SubNavigation>
+        );
+        const { rerender } = render(page);
+        const nav = screen.getByRole('navigation', { name: 'Pages' });
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects']);
+
+        layout.badges = { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } };
+        rerender(page);
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects4']);
     });
 
     it('shows the content alone on a page outside a record', () => {

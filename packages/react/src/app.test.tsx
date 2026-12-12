@@ -3,8 +3,8 @@ import type { Action, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import type { CustomPage } from '@/lib/registry';
@@ -40,9 +40,16 @@ Calendar.layout = ({ title }) => ({
 registerHalogenPage('CalendarPage', () => Promise.resolve({ default: Calendar }));
 registerHalogenPage('PlainPage', () => Promise.resolve({ default: () => <p>Plain</p> }));
 
-/** The page `name` as Inertia renders it, and the layout's props that it passes for `headerActions`. */
-async function hostPage(name: string, headerActions: Action[]) {
-    const props = { title: 'Calendar', maxContentWidth: 'full', headerActions, props: {}, panel: { path: '/admin' } };
+/** The page `name` as Inertia renders it, and the layout's props that it passes for `headerActions` and `extra`. */
+async function hostPage(name: string, headerActions: Action[], extra: object = {}) {
+    const props = {
+        title: 'Calendar',
+        maxContentWidth: 'full',
+        headerActions,
+        props: {},
+        panel: { path: '/admin' },
+        ...extra,
+    };
     const component = await resolve(name, {
         component: name,
         props,
@@ -52,7 +59,7 @@ async function hostPage(name: string, headerActions: Action[]) {
     await act(async () => {
         render(<header>{layout.actions}</header>);
     });
-    return { component, layout };
+    return { component, layout, props };
 }
 
 beforeEach(() => {
@@ -82,7 +89,29 @@ describe("a host's page", () => {
     it('passes its title and content width, with no actions when the server gives none', async () => {
         const { layout } = await hostPage('PlainPage', []);
 
-        expect(layout).toEqual({ title: 'Calendar', maxContentWidth: 'full', actions: undefined });
+        expect(layout).toEqual({ title: 'Calendar', maxContentWidth: 'full', breadcrumbs: [], actions: undefined });
+    });
+
+    it('draws the breadcrumbs and the sub-navigation of the cluster that it joins, unless its layout gives its own', async () => {
+        const cluster = {
+            breadcrumbs: [{ title: 'Insights', url: 'http://localhost/admin/insights' }, { title: 'Calendar' }],
+            subNavigation: [
+                { label: 'Metrics', url: 'http://localhost/admin/insights/metrics' },
+                { label: 'Calendar', url: 'http://localhost/admin/insights/calendar', isActive: true },
+            ],
+        };
+        const { component: Plain, layout, props } = await hostPage('PlainPage', [], cluster);
+        expect(layout.breadcrumbs).toEqual([
+            { title: 'Insights', href: 'http://localhost/admin/insights' },
+            { title: 'Calendar', href: undefined },
+        ]);
+        render(createElement(Plain as ComponentType<typeof props>, props));
+        const nav = await screen.findByRole('navigation', { name: 'Pages' });
+        expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Calendar');
+        expect(screen.getByText('Plain')).toBeTruthy();
+
+        const own = await hostPage('CalendarPage', [], cluster);
+        expect(own.layout.breadcrumbs).toEqual([{ title: 'Calendar', href: '/admin/calendar' }]);
     });
 
     it('is the same component on every visit, so that a visit back keeps it mounted', async () => {

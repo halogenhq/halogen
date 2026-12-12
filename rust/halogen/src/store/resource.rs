@@ -29,7 +29,7 @@ use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, Record
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, Operation, StoredFiles};
 use crate::http::PanelUser;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, origin, to_wire};
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, Owner, RelationManager};
 use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions, RecordPage,
@@ -112,6 +112,10 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub navigation_group: Option<fn() -> String>,
     /// The item's place in its group.
     pub navigation_sort: Option<i32>,
+    /// The resource or the page whose item the resource's item nests under.
+    pub navigation_parent_item: Option<NavigationParent>,
+    /// The icon in place of the item's icon while one of the resource's pages is open.
+    pub navigation_active_icon: Option<Icon>,
     /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
     /// The record's field that titles it.
@@ -792,6 +796,14 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> Option<BoxFuture<'a, Option<Badge>>> {
         let _ = user;
         None
+    }
+
+    fn navigation_parent_item(&self) -> Option<NavigationParent> {
+        self.parts().declaration.navigation_parent_item
+    }
+
+    fn navigation_active_icon(&self) -> Option<Icon> {
+        self.parts().declaration.navigation_active_icon
     }
 }
 
