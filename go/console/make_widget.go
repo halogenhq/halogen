@@ -18,12 +18,14 @@ import (
 // widgets package: a stats overview, or with --chart a chart, each over a
 // model of the application's models package with --model, which counts the
 // records that the user may list, and a chart of them per day of the last
-// 30 by their created_at, or else their first time field.
+// 30 by their created_at, or else their first time field; or with --table
+// a table of the records of the --model's resource.
 type MakeWidget struct {
 	dir   string
 	model string
 	stats bool
 	chart bool
+	table bool
 }
 
 // Name returns the command's name.
@@ -31,7 +33,7 @@ func (*MakeWidget) Name() string { return "make:halogen-widget" }
 
 // Description returns the command's summary.
 func (*MakeWidget) Description() string {
-	return "Create a widget of stats or a chart for a dashboard or a resource's page"
+	return "Create a widget of stats, a chart or a table for a dashboard or a resource's page"
 }
 
 // Arguments declares NAME, the widget's type.
@@ -39,12 +41,13 @@ func (*MakeWidget) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The widget's type, such as OrdersOverview", Required: true}}
 }
 
-// Flags declares --stats, --chart, --model and --dir, the panel's package
-// directory.
+// Flags declares --stats, --chart, --table, --model and --dir, the panel's
+// package directory.
 func (m *MakeWidget) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.stats, "stats", false, "Write a stats overview, the default")
 	flags.BoolVar(&m.chart, "chart", false, "Write a chart")
-	flags.StringVar(&m.model, "model", "", "The model's type in the models package whose records the widget counts, such as Order")
+	flags.BoolVar(&m.table, "table", false, "Write a table of the records of the --model's resource")
+	flags.StringVar(&m.model, "model", "", "The model's type in the models package whose records the widget counts or lists, such as Order")
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
@@ -57,8 +60,17 @@ func (m *MakeWidget) Run(ctx context.Context, c *console.Console) error {
 	if m.model != "" && (!token.IsExported(m.model) || !token.IsIdentifier(m.model)) {
 		return console.Usagef("--model %q isn't an exported Go type, such as Order", m.model)
 	}
-	if m.stats && m.chart {
-		return console.Usagef("pass one of --stats and --chart")
+	kinds := 0
+	for _, kind := range []bool{m.stats, m.chart, m.table} {
+		if kind {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return console.Usagef("pass one of --stats, --chart and --table")
+	}
+	if m.table && m.model == "" {
+		return console.Usagef("a table widget lists a model's records: name it with --model")
 	}
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", m.dir)
@@ -86,7 +98,11 @@ func (m *MakeWidget) Run(ctx context.Context, c *console.Console) error {
 			data["DateField"], data["Date"] = field, goType
 		}
 	}
-	source, err := render(base, "widget.go.stub", data)
+	stub := "widget.go.stub"
+	if m.table {
+		stub = "widget.table.go.stub"
+	}
+	source, err := render(base, stub, data)
 	if err != nil {
 		return err
 	}

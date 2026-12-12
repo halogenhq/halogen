@@ -31,6 +31,23 @@ func TestTheWidgetStubRendersGoForEachKind(t *testing.T) {
 	}
 }
 
+func TestTheTableWidgetStubListsTheModelsRecords(t *testing.T) {
+	data := map[string]any{"Module": "app", "Widget": "LatestOrders", "Label": "Latest Orders", "Model": "Order", "Headline": "Orders", "Plural": "orders"}
+	source, err := render(t.TempDir(), "widget.table.go.stub", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`(*widgets.TableWidget[models.Order], error)`,
+		`return widgets.NewTableWidget[models.Order](), nil`,
+		`"app/models"`,
+	} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the widget doesn't hold %s:\n%s", want, source)
+		}
+	}
+}
+
 func TestAModelsChartBucketsItsRecordsByTheirCreationTime(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "models.go"), []byte(models), 0o644); err != nil {
