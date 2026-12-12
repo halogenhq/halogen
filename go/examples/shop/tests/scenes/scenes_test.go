@@ -35,6 +35,7 @@ import (
 	expressions "shop/docs/forms/expressions/admin"
 	fieldbasics "shop/docs/forms/field-basics/admin"
 	formactions "shop/docs/forms/form-actions/admin"
+	formsindex "shop/docs/forms/index/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	slider "shop/docs/forms/slider/admin"
@@ -113,6 +114,7 @@ var scenes = map[string]func() resource{
 	"forms/field-basics/30":         product(fieldbasics.GeneratedSlugForm),
 	"forms/form-actions/4":          product(formactions.SlugForm),
 	"forms/form-actions/5":          product(formactions.SKUForm),
+	"forms/index/2":                 func() resource { return formsindex.Customers() },
 	"forms/key-value/1":             func() resource { return keyvalue.Products() },
 	"forms/key-value/3":             product(keyvalue.FixedSpecificationsForm),
 	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
