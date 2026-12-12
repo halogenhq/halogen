@@ -367,6 +367,63 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test -p halogen-redirects --locked
 
+  # The plugin template (T65.24): the crate that `make:halogen-plugin --crate --migration` writes, run from Shop's console
+  # on the React renderer, outside the workspace, against this commit's halogen and halogen-react through a patch. It
+  # passes its own lints and tests on SQLite, and its package carries its migration and the build script that watches
+  # it. `halogenhq/plugin-template` holds this output for a fixed name.
+  plugin-template:
+    needs: frontend
+    runs-on: ubuntu-latest
+    env:
+      DB_CONNECTION: sqlite
+      DATABASE_URL: sqlite::memory:
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Replace the committed build output with this commit's
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend-build
+          path: rust
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            rust -> target
+            plugin-template -> target
+          key: plugin-template
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Write the crate from Shop's console and move it out of the workspace
+        working-directory: rust/examples/shop
+        run: |
+          cp .env.example .env
+          cargo run --locked --no-default-features --features sqlite -- key:generate
+          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
+      - name: Build it on this commit's crates
+        working-directory: plugin-template
+        run: |
+          cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react"
+          printf '\n[patch.crates-io]\nhalogen = { path = "%s" }\n' "$GITHUB_WORKSPACE/rust/halogen" >> Cargo.toml
+      - run: cargo fmt --all --check
+        working-directory: plugin-template
+      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+        working-directory: plugin-template
+      - run: cargo test
+        working-directory: plugin-template
+      - name: Check that the package carries the migration and its build script
+        working-directory: plugin-template
+        run: |
+          files=$(cargo package --list --allow-dirty)
+          for file in build.rs database/migrations/*_create_example_table.rs dist/example.js; do
+            if ! grep -qx "$file" <<<"$files"; then
+              echo "::error::The package leaves out $file."
+              exit 1
+            fi
+          done
+
   # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest
   # supported release on 2026-12-04 (the `rust` and `e2e` jobs cover PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS
   # releases 8.4 and 9.7 (8.0 reached its end of life in April 2026), MariaDB's LTS releases 10.11 and 12.3, and

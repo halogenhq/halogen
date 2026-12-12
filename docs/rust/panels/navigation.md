@@ -17,7 +17,7 @@ Help staff reach the store's catalog and sales work through grouped navigation. 
 
 ## Declare navigation groups
 
-Use values implementing `HasLabel` so resources and pages refer to the same group:
+Use values that implement `HasLabel`, so that resources and pages name the same group:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -52,11 +52,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Ungrouped items lead, the home dashboard among them. The declared groups follow in their order, and groups that items use without a declaration come last. A group without an item that the user may see is left out. Items sort by their navigation sort, then in the panel's order. A resource's `view_any` and a page's policy decide who sees its item.
+The items without a group lead, the home dashboard among them. The declared groups follow in their order, and the groups that items name without a declaration come last. A group without an item that the user may see is left out. Items sort by their navigation sort, then in the panel's order. A resource's `view_any` and a page's policy decide who sees its item.
 
 A group's `icon` replaces its items' icons with one shape, and in the sidebar collapsed to its rail the group becomes a menu. `collapsible()` lets the user fold the group, and `collapsed()` starts it folded. The browser keeps each choice until the user logs out.
 
 `navigation = false` leaves out a resource's or a schema page's item and keeps its routes; a custom page or a dashboard sets `SHOULD_REGISTER_NAVIGATION = false`. The account and tenant pages live in their menus rather than the sidebar.
+
+A plugin's resource or page can't name your groups in its declaration, so its registration takes them: a page's `page_with` or `custom_page_with` sets `navigation_group`, `navigation_label` and `navigation_sort`, and a resource's [configuration](../resources/labels-and-urls.md#register-a-configured-resource) answers `navigation_group`, `navigation_icon` and `navigation_sort`. A plugin's builder usually takes the group and passes it on.
 
 ## Add application links
 
@@ -94,18 +96,18 @@ pub fn panel() -> Panel<User> {
 
 | Method | Takes | Result |
 |---|---|---|
-| `url` | URL | Fixed link |
+| `url` | URL | A fixed link |
 | `url_with` | `Fn(&User) -> laravel::Result<String>` | A destination that depends on the user |
 | `open_url_in_new_tab` | Flag | Opens in another browser tab |
 | `icon` | `Icon` | The item's icon |
 | `active_icon` | `Icon` | The icon while the item's page is open |
-| `group` | Typed group | Group membership |
-| `sort` | `i32` | Position within the group |
+| `group` | Typed group | The group it joins |
+| `sort` | `i32` | Its position within the group |
 | `visible_for` | User ability | Who sees the item |
 | `badge_with` | `Fn(User) -> impl Future<Output = laravel::Result<Option<Badge>>>` | A badge that loads after the page |
 | `parent_item::<T>()` | Resource or page type | The item that it nests under |
 
-`NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a typed URL callback, so its URL follows the panel's path, a cluster and a tenant. A guest can't resolve a callback that takes a user, so a guest doesn't see that item. Visibility governs the item; the destination still authorizes its own requests.
+`NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a typed URL callback, so that its URL follows the panel's path, a cluster and a tenant. A guest can't resolve a callback that takes a user, so a guest doesn't see that item. Visibility governs the item; the destination still authorizes its own requests.
 
 `NavigationItem::resource::<R>()`, `NavigationItem::page::<P>()` and `NavigationItem::cluster::<C>()` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster): the item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot.
 
@@ -154,7 +156,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`navigation_badge` runs after the page shows, so a slow count never holds it up. `Badge::color` defaults to `Primary`, and a tooltip says what the number counts, in words or from a catalog's key. The sidebar collapsed to its rail shows a dot in place of the badge. A guest receives no badges. Count through the resource's `scoped_query`, so a tenant or the resource's query scope narrows the count as it narrows the list.
+`navigation_badge` runs after the page shows, so a slow count never holds it up. `Badge::color` defaults to `Primary`, and a tooltip says what the number counts, in words or from a catalog's key. The sidebar collapsed to its rail shows a dot in place of the badge. A guest receives no badges. Count through the resource's `scoped_query`, so that a tenant or the resource's query scope narrows the count as it narrows the list.
+
+In a panel that [broadcasts](../realtime/live-data.md#keep-navigation-counts-current), a write of the resource's records reloads the badges, from any browser or job, and so does each event that its list follows.
 
 A `NavigationItem`'s `badge_with` replaces the badge of the resource or page that it stands for. Halogen runs it only for a user who sees the item: a user whom the destination's policy turns away gets neither the item nor its badge. A member of a cluster shows its badge in the cluster's sub-navigation.
 
@@ -283,13 +287,14 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`items` adds ungrouped links and `group` adds a group with its items. Typed items keep their policies, and a cluster joins as `NavigationItem::cluster::<C>()`. A type that the panel doesn't register fails the request that builds the navigation. A guest gets the panel's own navigation, since the closure takes a user.
+`items` adds links without a group and `group` adds a group with its items. Typed items keep their policies, and a cluster joins as `NavigationItem::cluster::<C>()`. A type that the panel doesn't register fails the request that builds the navigation. A guest gets the panel's own navigation, since the closure takes a user.
 
 Leaving Categories out of the staff's navigation doesn't forbid its URL. Enforce that restriction in `CategoryPolicy::view_any` when the staff must not open it.
 
 ## See also
 
 - How-to: [Group resources in a cluster](clusters.md)
+- How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Reference: [Panel and integration boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - Testing: [Test authorization](../testing/authorization.md)

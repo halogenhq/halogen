@@ -23,9 +23,13 @@
 
 use std::ops::Range;
 
+use laravel::cache::{self, Lock};
 use laravel::db;
+use laravel::time::ToSpan;
 use laravel::validation::InvalidInput;
 use laravel::workflow::{self, RunId, Status, Workflow};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use super::QueuedImport;
 use crate::ModelResource;
@@ -57,6 +61,30 @@ pub struct ImportedRow<'a> {
     pub import: &'a str,
     /// The row's position below the file's header, from 0.
     pub line: u64,
+}
+
+/// How long a row of an import that resolves its record waits for another row of the same record,
+/// and holds the record's lock at most.
+pub const RECORD_LOCK_SECONDS: i64 = 60;
+
+/// The lock of the record whose `column` holds `value` among the records of the resource at `slug`,
+/// which a row of an import holds while it finds that record and updates or creates it: the rows of
+/// chunks that run at once, and of imports that overlap, take turns, so that two rows of one record
+/// create it once. Its name hashes the request's panel and tenant with the resource, the column and
+/// the value, as the Go edition's does. Take it before the row's transaction, which it outlives, since
+/// a lock that a transaction on the cache's connection takes is invisible to other connections until
+/// the commit.
+///
+/// # Errors
+///
+/// Fails when the cache's default store isn't defined.
+pub fn record_lock(slug: &str, column: &str, value: &Value) -> laravel::Result<Lock> {
+    let place = crate::origin::Origin::current().place();
+    let identity = Sha256::digest(format!("{place}\0{slug}\0{column}\0{value}"));
+    cache::lock(
+        &format!("halogen.imports.record:{}", hex::encode(identity)),
+        RECORD_LOCK_SECONDS.seconds(),
+    )
 }
 
 /// A resource whose imports run on a durable workflow, which `#[halogen::resource]` implements for

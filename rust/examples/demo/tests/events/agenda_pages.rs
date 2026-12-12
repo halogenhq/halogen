@@ -1,8 +1,9 @@
 //! A meetup's agenda as pages of its own: `AgendaItemResource` is nested under `MeetupResource`, so
 //! the meetup's Agenda page lists its slots at `/meetups/{meetup}/agenda-items`, and each slot's
 //! pages and writes reach the slots of that meetup alone. The page counts the slots that no speaker
-//! has agreed to on the meetup's sub-navigation, sums the programme up above the list, confirms and
-//! clears slots from the list, and exports the programme the venue prints.
+//! has agreed to on the meetup's sub-navigation, which a write of its slots reloads with Reverb,
+//! sums the programme up above the list, confirms and clears slots from the list, and exports the
+//! programme the venue prints.
 
 use app::admin::resources::{AgendaItemResource, MeetupResource};
 use app::admin::widgets::AgendaOverview;
@@ -201,6 +202,57 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .await
         .assert_redirect();
     assert_eq!(hanoi.agenda_items().count().await?, 1);
+    Ok(())
+}
+
+/// The application as it runs with Reverb.
+fn with_reverb() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "forge"),
+            ("REVERB_APP_KEY", "forge-key"),
+            ("REVERB_APP_SECRET", "forge-secret"),
+            ("REVERB_HOST", "ws.theforge.test"),
+            ("REVERB_PORT", "443"),
+            ("REVERB_SCHEME", "https"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = with_reverb)]
+async fn a_write_of_the_meetups_slots_reloads_its_agenda_badge(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, _) = programme("Rust Hanoi", &["Talks"]).await?;
+    // The slots' writes under the meetup arrive on the channel of its agenda's path.
+    let channel = format!("halogen.admin.forge.meetups;{};agenda-items", hanoi.id);
+
+    for page in [
+        app.halogen()
+            .tenant(&forge)
+            .show::<MeetupResource>(hanoi.id)
+            .acting_as_staff(&editor)
+            .await,
+        app.halogen()
+            .tenant(&forge)
+            .under::<MeetupResource>(hanoi.id)
+            .index::<AgendaItemResource>()
+            .acting_as_staff(&editor)
+            .await,
+    ] {
+        let page = page.assert_halogen();
+        let live = &page.page().metadata.live_props;
+        let badges = live
+            .get("subNavigationBadges")
+            .unwrap_or_else(|| panic!("the badges are live: {live:?}"));
+        assert!(
+            badges.listeners.iter().any(|listener| {
+                listener.channel.name == channel && listener.events.iter().any(|event| event == "RecordsChanged")
+            }),
+            "{live:?}"
+        );
+    }
     Ok(())
 }
 
@@ -408,49 +460,5 @@ async fn each_write_under_a_meetup_is_heard_on_its_agenda_list(app: Application)
     assert_write_event::<BulkActionRan>(&events, |event| {
         event.resource == agenda && event.key == json!(slots[2].id)
     });
-    Ok(())
-}
-
-/// The application as it runs with Reverb.
-fn with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
-        .create()
-}
-
-#[laravel::test(app = with_reverb)]
-async fn the_unconfirmed_slots_badge_follows_the_agendas_writes(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let (hanoi, _) = programme("Rust Hanoi", &["Doors open", "Talks"]).await?;
-
-    // A slot confirmed in another tab reloads the badge, as a write reloads the navigation's badges.
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .show::<MeetupResource>(hanoi.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    let live = &page.page().metadata.live_props;
-    let badges = live
-        .get("subNavigationBadges")
-        .unwrap_or_else(|| panic!("`subNavigationBadges` is live: {live:?}"));
-    assert!(
-        badges
-            .listeners
-            .iter()
-            .any(|listener| listener.channel.name == "halogen.admin.forge.agenda-items"
-                && listener.events == ["RecordsChanged"]),
-        "{badges:?}"
-    );
     Ok(())
 }

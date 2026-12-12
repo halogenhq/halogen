@@ -9,8 +9,8 @@ license = "MIT OR Apache-2.0"{{ repository }}
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
 # What the crate publishes: its sources, the bundle in `dist`, which it embeds, and `resources`, with its components'
-# props schemas. `cargo package --list` shows them.
-include = ["/src", "/dist", "/resources", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+# props schemas{{ include_note }}. `cargo package --list` shows them.
+include = ["/src", "/dist"{{ include_database }}, "/resources", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [dependencies]
 halogen = { version = "{{ halogen }}", default-features = false }
@@ -19,7 +19,7 @@ laravel-rust = { version = "{{ laravel }}", default-features = false }{{ serde }
 [dev-dependencies]
 halogen = { version = "{{ halogen }}", default-features = false, features = ["contract-checks"] }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite", "database-postgres"] }
+laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite", "database-postgres"{{ mysql_driver }}] }
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so the API docs build with SQLite's.

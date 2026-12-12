@@ -21,7 +21,7 @@ use halogen::table::{
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
-    Color, HasColor, HasDescription, HasIcon, HasOptions, HeadingPage, Icon, Notification, NotificationAction,
+    Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, RecordLessPage,
     ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
 };
 use laravel::db::Builder;
@@ -122,12 +122,13 @@ impl PostResource {
         }
     }
 
-    /// The list says which shelf it shows under its title.
-    fn page_heading(page: HeadingPage<'_, Post>, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+    /// The list says which shelf it shows under its title. The hook reads no post, so a post's edit and
+    /// View pages keep their default heading and load no post for it.
+    fn page_heading(page: RecordLessPage, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
         let subheading = match (page, shelf) {
-            (HeadingPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
-            (HeadingPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
-            _ => None,
+            (RecordLessPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
+            (RecordLessPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
+            (RecordLessPage::Create, _) => None,
         };
         Ok(PageHeading {
             subheading,

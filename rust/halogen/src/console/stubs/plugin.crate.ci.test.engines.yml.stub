@@ -1,0 +1,59 @@
+  # The plugin's tests, `assert_plugin_conforms` among them, on every engine that an application may run its migrations
+  # on: SQLite, PostgreSQL, MySQL and MariaDB. Each leg starts the one service it names, since a service whose image is
+  # empty doesn't start.
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            url: sqlite::memory:
+          - name: PostgreSQL 18
+            postgres: postgres:18
+            url: postgres://postgres:password@127.0.0.1:5432/plugin
+          - name: MySQL 9.7
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/plugin
+          - name: MariaDB 12.3
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/plugin
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: plugin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: plugin
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test
+

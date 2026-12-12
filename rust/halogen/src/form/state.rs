@@ -415,8 +415,9 @@ pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Op
 }
 
 /// Why nothing would run the `after_validation` of the steps of `form`'s wizard, `owner`'s: only the
-/// forms of a resource and a relation manager run it, on the Precognition request of their save.
-/// `None` when no step of the form has one.
+/// forms of a resource, a relation manager, a schema page with a submit and an action's modal run
+/// it, on the Precognition request of their save, submit or run. `None` when no step of the form
+/// has one.
 pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
     let steps: Vec<String> = form
         .steps()
@@ -425,8 +426,8 @@ pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) 
         .collect();
     (!steps.is_empty()).then(|| {
         format!(
-            "{owner} can't run the `after_validation` of the step {}: only the forms of a resource and a relation \
-             manager run it",
+            "{owner} can't run the `after_validation` of the step {}: only the forms of a resource, a relation \
+             manager, a schema page with a submit and an action's modal run it",
             steps.join(", ")
         )
     })

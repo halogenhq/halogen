@@ -128,7 +128,9 @@ Typed links take the parent key first: `OrderItemResource::url(&order.number, Re
 
 ## Count records on the parent's sub-navigation
 
-A nested resource's `navigation_badge` takes the user and the parent record, so it counts under the record whose page shows it. Its badge sits on the nested resource's item of the parent's sub-navigation, on the parent's View and Edit pages, on the nested list and on the parent's relation and record pages. It may be `async`, and the page loads it after it shows, as the optional prop `subNavigationBadges`, so the count holds up no visit. A user whom the nested resource's `view_any` denies sees no badge.
+A nested resource's `navigation_badge` takes the user and the parent record, so it counts under the record whose page shows it. Its badge sits on the nested resource's item of the parent's sub-navigation, on the parent's View and Edit pages, on the nested list and on the parent's relation and record pages. It may be `async`, and the page loads it after it shows, as the deferred prop `subNavigationBadges`, so the count holds up no visit. A user whom the nested resource's `view_any` denies sees no badge.
+
+In a panel that [broadcasts](../realtime/live-data.md), the badges follow the nested records under their parent: a write of one of the order's lines, from any browser or job, reloads them on each page of the order that shows them, as it reloads the navigation's badges.
 
 A badge that takes the user alone fails to compile, since a nested resource has no item of its own to count for:
 
@@ -160,6 +162,7 @@ Index the parent foreign key that every child query filters on, such as `order_i
 
 - How-to: [Add pages under a record](record-pages.md)
 - How-to: [Make records findable from global search](global-search.md)
+- How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Reference: [Resource boot errors](../reference/boot-resources.md)
 - Testing: [Write a smoke test](../testing/smoke-tests.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

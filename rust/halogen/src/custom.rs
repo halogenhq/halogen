@@ -887,7 +887,7 @@ pub(crate) async fn handle<P: CustomPage, I: PanelId>(
         .and_then(|page| page.as_any().downcast_ref::<RegisteredPage<P>>())
         .and_then(|page| page.handlers.find(&name))
         .ok_or_else(|| laravel::abort(404))?;
-    P::authorize(&user).await?.authorize()?;
+    authorize::<P>(&user).await?.authorize()?;
     request.load_input().await?;
     run(&user, &request, panel.database_transactions).await
 }
@@ -940,9 +940,25 @@ impl<P: CustomPage> RegisteredPage<P> {
     }
 }
 
+/// The ability that `P`'s own [`authorize`](CustomPage::authorize) decides, which a permissions
+/// editor lists as `ReportsPage::authorize`, by the page's type.
+fn ability<P: CustomPage>() -> crate::PolicyAbility {
+    crate::PolicyAbility::new(crate::boot::short_name::<P>(), "authorize")
+}
+
+/// Whether `user` may open `P`: what the panel's [`authorize_with`](crate::Panel::authorize_with)
+/// hooks answer for its [`ability`], or else its own `authorize`.
+fn authorize<P: CustomPage>(user: &P::User) -> crate::resource::BoxFuture<'_, Access> {
+    crate::macro_support::hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)))
+}
+
 impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     fn page_type(&self) -> TypeId {
         TypeId::of::<P>()
+    }
+
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        Some(ability::<P>())
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -973,7 +989,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+        Box::pin(async move { Ok(authorize::<P>(user).await?.allowed()) })
     }
 
     fn requires_tenant_subscription(&self) -> Option<bool> {
@@ -981,7 +997,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
-        Box::pin(P::authorize(user))
+        Box::pin(authorize::<P>(user))
     }
 
     fn header_actions(&self) -> &dyn Any {
@@ -995,7 +1011,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         path: &'a str,
     ) -> BoxFuture<'a, FileRules> {
         Box::pin(async move {
-            P::authorize(user).await?.authorize()?;
+            authorize::<P>(user).await?.authorize()?;
             // A custom page has no form of its own: only its header actions' modals upload.
             let action = action.ok_or_else(|| laravel::abort(404))?;
             self.actions.upload_rules(user, action, path).await
@@ -1003,7 +1019,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        P::CLUSTER
+        self.options.cluster_or(P::CLUSTER)
     }
 
     fn routes(&self, route: &mut Router) {
@@ -1021,16 +1037,17 @@ pub async fn show<P: CustomPage, I: PanelId>(
     Authenticated(user): Authenticated<P::User>,
     request: Request,
 ) -> laravel::Result<inertia::Page> {
-    P::authorize(&user).await?.authorize()?;
+    authorize::<P>(&user).await?.authorize()?;
     let (page, actions) = panel.find_page_actions::<P>()?;
     let title = page
         .as_any()
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
-    let cluster = page
-        .cluster()
-        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
+    let cluster = match page.cluster() {
+        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        None => None,
+    };
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     let mut props = props! {

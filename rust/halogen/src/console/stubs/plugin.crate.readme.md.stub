@@ -22,7 +22,7 @@ The panel installs the rest: the plugin's config section, and anything that its 
 ## Configuration
 
 Each field of `{{ plugin }}Config` reads the environment variable that its `#[env(..)]` names, such as `{{ env }}_ENABLED`.
-
+{{ readme_database }}
 ## Compatibility
 
 | halogen | {{ crate_name }} |
@@ -31,12 +31,12 @@ Each field of `{{ plugin }}Config` reads the environment variable that its `#[en
 
 ## Development
 
-halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable SQLite's and PostgreSQL's in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
+halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable {{ readme_drivers }} in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
 
 ```shell
 cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
 cargo test
-DATABASE_URL=postgres://127.0.0.1/{{ snake }} cargo test
+DATABASE_URL=postgres://127.0.0.1/{{ snake }} cargo test{{ readme_engines }}
 cargo package --list
 ```
 
