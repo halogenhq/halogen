@@ -113,7 +113,7 @@ func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	view := savedviews.View{Name: strings.TrimSpace(input.Name), State: state, Shared: input.Shared, IsDefault: input.IsDefault}
-	if _, err := pg.panel.savedViews.Create(r, auth.ID(r), viewScope(r, pg.panel.path), pg.resource.Labels().Slug, view); err != nil {
+	if _, err := pg.panel.savedViews.Create(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), view); err != nil {
 		return web.Fail(err)
 	}
 
@@ -166,7 +166,7 @@ func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
 	if isDefault, ok := input.IsDefault.Get(); ok {
 		changes.IsDefault = &isDefault
 	}
-	found, err := pg.panel.savedViews.Update(r, auth.ID(r), viewScope(r, pg.panel.path), pg.resource.Labels().Slug, r.PathValue("view"), changes)
+	found, err := pg.panel.savedViews.Update(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), r.PathValue("view"), changes)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -183,7 +183,7 @@ func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
 	if _, err := pg.viewedList(r); err != nil {
 		return web.Fail(err)
 	}
-	found, err := pg.panel.savedViews.Delete(r, auth.ID(r), viewScope(r, pg.panel.path), pg.resource.Labels().Slug, r.PathValue("view"))
+	found, err := pg.panel.savedViews.Delete(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), r.PathValue("view"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -246,7 +246,7 @@ func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) a
 	}
 
 	return inertia.Lazy(func(ctx context.Context) (schema.SavedViews, error) {
-		views, err := pg.panel.savedViews.List(ctx, auth.ID(r), viewScope(ctx, pg.panel.path), pg.resource.Labels().Slug)
+		views, err := pg.panel.savedViews.List(ctx, auth.ID(r), viewScope(ctx, pg.panel.path), pg.viewSlug())
 		if err != nil {
 			return schema.SavedViews{}, err
 		}
@@ -268,7 +268,7 @@ func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*we
 	if pg.panel.savedViews == nil || !ok || deref(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
 		return nil, nil
 	}
-	slug := pg.resource.Labels().Slug
+	slug := pg.viewSlug()
 	view, found, err := pg.panel.savedViews.Default(r, auth.ID(r), viewScope(r, pg.panel.path), slug)
 	if err != nil || !found {
 		return nil, err
@@ -283,6 +283,17 @@ func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*we
 	}
 
 	return web.Redirect(index + "?" + state.Query), nil
+}
+
+func (pg *resourcePages[U]) viewSlug() string {
+	if nested, ok := pg.resource.(interface {
+		parentRecord() (AnyResource, any, string, string)
+	}); ok {
+		if parent, _, _, slug := nested.parentRecord(); parent != nil {
+			return parent.Labels().Slug + "/" + slug
+		}
+	}
+	return pg.resource.Labels().Slug
 }
 
 // viewScope is where the views of the panel at path are kept: its path, and
