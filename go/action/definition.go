@@ -338,10 +338,10 @@ func nameOf(action any) string {
 func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
 	if target.Model != nil && target.Model != model {
-		return fmt.Errorf("the %s action runs on a %s, not the resource's %s", name, model, target.Model)
+		return fmt.Errorf("the %s action runs on the records of %s, not the resource's %s", name, model, target.Model)
 	}
 	if target.User != nil && target.User != user {
-		return fmt.Errorf("the %s action takes a %s, not the panel's user, a %s", name, user, target.User)
+		return fmt.Errorf("the %s action takes the user type %s, not the panel's, %s", name, user, target.User)
 	}
 
 	return nil

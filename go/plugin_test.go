@@ -52,7 +52,7 @@ func TestAPluginsProblemsNameThePlugin(t *testing.T) {
 
 	message := boot(t, panel)
 	for _, want := range []string{
-		"halogen: the admin panel's redirects plugin's posts resource: its form: the form's component 1: a string isn't a column of post",
+		"halogen: the admin panel's redirects plugin's posts resource: its form: the form's component 1: a field of type string isn't a column of post",
 		"halogen: the admin panel's redirects plugin's render hook bodyEnd's redirects-banner has no props",
 		"halogen: the admin panel: the redirects plugin: its ContentSecurityPolicy drops a source that an earlier call allowed",
 	} {

@@ -72,7 +72,7 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 		}
 		data["Fields"], data["Columns"] = generated.fields, generated.columns
 		for _, skipped := range generated.skipped {
-			c.Warnf("The %s column is left out: no field of Halogen's edits a %s yet.", skipped.column, skipped.goType)
+			c.Warnf("The %s column is left out: no field of Halogen's edits its type, %s, yet.", skipped.column, skipped.goType)
 		}
 	}
 	source, err := render(base, "resource.go.stub", data)

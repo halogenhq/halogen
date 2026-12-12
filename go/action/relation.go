@@ -51,7 +51,7 @@ func (a *CreateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	action := a.bind(bind.ActionPage)
 	if a.create != nil {
 		if want := reflect.FuncOf([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(target.Model)}, []reflect.Type{reflect.PointerTo(target.Model), reflect.TypeFor[error]()}, false); reflect.TypeOf(a.create) != want {
-			return bind.ActionItem{}, fmt.Errorf("its CreateFunc's write is a %T: the manager's records are %s, so give it a %s", a.create, target.Model.Name(), want)
+			return bind.ActionItem{}, fmt.Errorf("its CreateFunc's write is of type %T: the manager's records are %s, so give it a %s", a.create, target.Model.Name(), want)
 		}
 		action.Create = a.create
 	}

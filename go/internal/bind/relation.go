@@ -101,7 +101,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		return relation, nil
 	}
 
-	return Relation{}, fmt.Errorf("a %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
+	return Relation{}, fmt.Errorf("a field of type %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
 }
 
 // Count returns the attribute that holds the number of records that

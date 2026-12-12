@@ -80,8 +80,8 @@ func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 		`the admin panel's posts resource`,
 		`its title field's UniqueWhere narrows a query of another model than post: write it over *model.Builder[post]`,
 		`post's body column is "content" in JSON: tag it json:"body"`,
-		`the form's component 3: a string isn't a column of post`,
-		`the form's component 4: a string isn't a column of post`,
+		`the form's component 3: a field of type string isn't a column of post`,
+		`the form's component 4: a field of type string isn't a column of post`,
 		`the table has two columns of post's title column`,
 		`the admin panel has no renderer`,
 	} {

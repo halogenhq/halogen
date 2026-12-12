@@ -1169,7 +1169,7 @@ func setField(field reflect.Value, value any) error {
 		target = target.Elem()
 	}
 	if !v.Type().ConvertibleTo(target) {
-		return fmt.Errorf("a %s doesn't hold the tenant's key, a %s", field.Type(), v.Type())
+		return fmt.Errorf("a field of type %s doesn't hold the tenant's key, of type %s", field.Type(), v.Type())
 	}
 	converted := v.Convert(target)
 	if field.Kind() == reflect.Pointer {

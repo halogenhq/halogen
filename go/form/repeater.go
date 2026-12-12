@@ -372,9 +372,9 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	case r.items == nil:
 		problems = append(problems, fmt.Errorf("the %s repeater has no item form: give it one with Schema or Simple", column.Column))
 	case !isList:
-		problems = append(problems, fmt.Errorf("the %s repeater writes a list of items, which its column, a %s, can't hold: use a db.JSON[[]%s]", column.Column, column.Type, r.items.item))
+		problems = append(problems, fmt.Errorf("the %s repeater writes a list of items, which its column, of type %s, can't hold: use a db.JSON[[]%s]", column.Column, column.Type, r.items.item))
 	case item != r.items.item:
-		problems = append(problems, fmt.Errorf("the %s repeater's items are %s, but its Schema's function takes a %s", column.Column, item, r.items.item))
+		problems = append(problems, fmt.Errorf("the %s repeater's items are %s, but its Schema's function takes items of type %s", column.Column, item, r.items.item))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err

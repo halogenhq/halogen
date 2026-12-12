@@ -110,7 +110,7 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 		return Field{Column: field.Column, Index: field.Index, Type: value.Type()}, nil
 	}
 
-	return Field{}, fmt.Errorf("a %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
+	return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
 }
 
 // jsonName returns the name that encoding/json/v2 gives the field at index.

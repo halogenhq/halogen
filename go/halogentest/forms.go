@@ -870,7 +870,7 @@ func (r *FormActionResponse) AssertNotification(status schema.Status, title stri
 	r.t.Helper()
 	toast := r.Result().Notification
 	if toast == nil || toast.Status != status || toast.Title != title {
-		r.t.Errorf("want a %s toast titled %q, but the action answered %s", status, title, r.Response.Body)
+		r.t.Errorf("want a toast of status %s titled %q, but the action answered %s", status, title, r.Response.Body)
 	}
 
 	return r
