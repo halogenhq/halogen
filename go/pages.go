@@ -53,11 +53,12 @@ type resourcePages[U auth.Authenticatable] struct {
 // such as the bell's, a badge's or a widget's, reads no record.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
-	if err := resource.AuthorizeViewAny(r); err != nil {
+	trace := newTrace(resource, "index")
+	if err := trace.authorize(r, func(r *web.Request) error { return resource.AuthorizeViewAny(r) }); err != nil {
 		return web.Fail(err)
 	}
 	query := resource.Query(r)
-	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
 	if err != nil {
@@ -145,10 +146,11 @@ type indexRows struct {
 	bulkActions   schema.BulkActionNames
 }
 
-// rows reads the page of records that query asks for, with what the user
-// may do with each, and the URLs of the images that the user may see.
-func (pg *resourcePages[U]) rows(r *web.Request, query schema.TableQuery) (indexRows, error) {
-	listing, err := pg.resource.Index(r, query)
+// rows reads the page of records that query asks for, in trace's
+// halogen.query span, with what the user may do with each, and the URLs of
+// the images that the user may see.
+func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
+	listing, err := trace.query(r, func(r *web.Request) (Listing, error) { return pg.resource.Index(r, query) })
 	if err != nil {
 		return indexRows{}, err
 	}
@@ -412,7 +414,12 @@ func fillOf(query url.Values) map[string]any {
 // to the create page for "Create & create another", whose query string
 // holds _another=1, or back to the list of a simple resource.
 func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
-	writes, err := pg.writes(r, nil, "")
+	trace := newTrace(pg.resource, "store")
+	var writes ResourceWrites
+	err := trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, nil, "")
+		return err
+	})
 	if err != nil {
 		return pg.failed(r, err)
 	}
@@ -423,9 +430,11 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 		})
 	}
 	var record any
-	err = pg.transaction(r, func(r *web.Request) error {
-		record, err = writes.Store(r)
-		return err
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error {
+			record, err = writes.Store(r)
+			return err
+		})
 	})
 	if err != nil {
 		return pg.failed(r, err)
@@ -446,11 +455,12 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 
 // show answers a record's View page, which shows its form read-only.
 func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "view")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.Authorize(r, schema.RecordAbilityView, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -512,11 +522,15 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if pg.resource.IsSimple() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "edit")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error {
+		_, err := pg.writes(r, record, schema.RecordAbilityUpdate)
+		return err
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -586,6 +600,12 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	}, lazy)
 }
 
+// find reads the record that the route names, within the resource's scope,
+// in trace's halogen.query span.
+func (pg *resourcePages[U]) find(r *web.Request, trace trace) (any, error) {
+	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.Find(r, r.PathValue("record")) })
+}
+
 // optionLabels returns the labels of the records that record's
 // relationship selects hold, which its form preloads, for a resource whose
 // selects load their options.
@@ -606,11 +626,16 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // that another save overtook writes nothing, and goes back to its page with
 // the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "update")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
+	var writes ResourceWrites
+	err = trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
+		return err
+	})
 	if err != nil {
 		return pg.failed(r, err)
 	}
@@ -621,7 +646,9 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	err = pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	})
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()

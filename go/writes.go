@@ -477,6 +477,12 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 // choose one of the options of their values. A precognitive request
 // validates the fields that it names alone.
 func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record *M) (written, error) {
+	action := "update"
+	if operation == OperationCreate {
+		action = "store"
+	}
+	req, span := newTrace(r, action).start(req, "validate")
+	defer span.End()
 	fields := imported(req, r.inputs)
 	validate.Clean(req, fields, operation, "")
 	input, err := req.Bind[map[string]any]()
