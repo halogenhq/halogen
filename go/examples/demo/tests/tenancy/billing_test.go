@@ -136,3 +136,50 @@ func TestTheBillingPageAndTheLogoutStayOpen(t *testing.T) {
 		AssertHeader("X-Inertia-Location", "https://billing.example.com/portal/anvil")
 	editor.PostJSON("/press/logout", map[string]any{}).AssertFound()
 }
+
+// eventsDesk returns a fixture panel that requires a subscription but of
+// its meetups, whose agenda follows the panel. The meetups' venue select
+// needs the venues, and their map the asset module's components.
+func eventsDesk() *halogen.Panel[models.User] {
+	renderer := react.New()
+	meetups := admin.Meetups().WithoutTenantSubscription()
+
+	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(renderer).
+		Tenant[models.Publication]().
+		TenantBillingProvider(subscriptions{}).
+		RequiresTenantSubscription().
+		Resources(meetups, admin.AgendaItems(meetups), admin.Venues()).
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
+			Components("MapPicker", "LocationColumn", "LocationEntry"))
+}
+
+func TestANestedResourceNeedsItsSubscriptionUnderItsParentsRecord(t *testing.T) {
+	client := tests.New(t, withPanel(eventsDesk()))
+	ctx := client.Context()
+	meetup, err := model.Query[models.Meetup]().OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := create(t, ctx, &models.AgendaItem{MeetupID: meetup.ID, Title: "Lightning talks", StartsAt: "19:00:00"})
+	count := func() int {
+		n, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID).Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := count()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	parent := "/press/anvil/meetups/" + strconv.FormatInt(meetup.ID, 10)
+
+	editor.Get("/press/anvil/meetups").AssertOK()
+	// The agenda's View page and its create answer through the meetup's
+	// record's routes, which the meetups' gate alone would let through.
+	editor.Get(parent + "/agenda-items/" + strconv.FormatInt(item.ID, 10)).AssertRedirect("/press/anvil/billing")
+	editor.Get(parent + "/agenda-items").AssertRedirect("/press/anvil/billing")
+	editor.WithHeader("Accept", "application/json").PostJSON(parent+"/agenda-items", map[string]any{"title": "Closing words", "starts_at": "21:00:00"}).
+		AssertPaymentRequired()
+	if got := count(); got != before {
+		t.Errorf("an unsubscribed title's create added %d agenda items", got-before)
+	}
+}

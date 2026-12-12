@@ -200,15 +200,24 @@ func (p *Panel[U]) pageGate(page any) web.Middleware {
 
 // resourceGate returns the middleware of resource's routes, which need the
 // tenant's subscription when any resource that the route reaches requires
-// it: the resource, its parent's when nested, the related resource of the
-// relation manager that the route's {relation} names, and on the routes of
-// its form's fields, {field}, the related resources of its relationships,
-// whose records their options and option forms read and write.
+// it: the resource, its parent's when nested, the nested resource whose
+// create or View page the route answers under the resource's record, the
+// related resource of the relation manager that the route's {relation}
+// names, and on the routes of its form's fields, {field}, the related
+// resources of its relationships, whose records their options and option
+// forms read and write.
 func (p *Panel[U]) resourceGate(resource AnyResource) web.Middleware {
 	return p.subscriptionGate(func(r *web.Request) bool {
 		reached := []AnyResource{resource}
 		if parent := parentOf(resource); parent != nil {
 			reached = append(reached, parent)
+		}
+		// The routes that childRoutes shares with the nested resources name
+		// the child in {child} or {downloads}.
+		for _, segment := range []string{r.PathValue("child"), r.PathValue("downloads")} {
+			if child := p.nestedChild(resource, segment); segment != "" && child != nil {
+				reached = append(reached, child)
+			}
 		}
 		if relation := r.PathValue("relation"); relation != "" {
 			if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
