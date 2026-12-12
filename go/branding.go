@@ -149,8 +149,8 @@ func (p *Panel[U]) Colors(colors *Colors) *Panel[U] {
 
 // Theme loads the host's theme at url, a path of the public directory such
 // as /build/halogen/theme.css, in place of the renderer's stylesheet: the
-// stylesheet that compiles the renderer's with the host's own utilities,
-// which make:halogen-theme writes. The page loads it at its content hash,
+// stylesheet that compiles the renderer's with the host's own utilities.
+// The page loads it at its content hash,
 // which joins the panel's Inertia version. The panel fails to boot when the
 // public directory has no file there.
 func (p *Panel[U]) Theme(url string) *Panel[U] {
