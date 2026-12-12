@@ -1,0 +1,68 @@
+// Package admin holds the forms/hidden examples for Go Shop.
+package admin
+
+//#region forms/hidden/1
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Orders returns the shop's order resource.
+func Orders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Form(func(o *models.Order) *form.Form {
+			return form.New(
+				form.NewHidden(&o.UserID).FillOnCreateFunc(func(ctx context.Context) (*int64, error) {
+					return &auth.User[models.User](ctx).ID, nil
+				}),
+				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
+				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
+				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
+				form.NewDateTimePicker(&o.PlacedAt).Required(),
+			)
+		}).
+		Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number).Searchable())
+		})
+}
+
+//#endregion forms/hidden/1
+
+//#region forms/hidden/2
+
+// ManualForm builds the product form.
+func ManualForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewFileUpload(&p.Manual).AcceptedFileTypes("application/pdf").StoreFileNamesIn(&p.ManualName),
+		form.NewHidden(&p.ManualName),
+	)
+}
+
+//#endregion forms/hidden/2
+
+//#region forms/hidden/3
+
+// CounterForm builds the order form.
+func CounterForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewHidden(&o.ShippingMethod).Default(models.ShippingMethodPickup),
+	)
+}
+
+//#endregion forms/hidden/3

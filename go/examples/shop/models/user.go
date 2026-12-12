@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/mail"
 )
 
+//#region tutorial/set-up/4
+
 // Role is what a member of the shop's team does, which the policies read.
 type Role string
 
@@ -20,6 +22,8 @@ const (
 	// RoleStaff reads it.
 	RoleStaff Role = "staff"
 )
+
+//#endregion tutorial/set-up/4
 
 // User is a member of the shop's team.
 type User struct {
@@ -73,8 +77,12 @@ func (u User) EmailForVerification() string {
 
 //#endregion users-and-access/email-verification/2
 
+//#region users-and-access/password-reset/2
+
 // MailAddress is where the panel mails the member, such as a password reset
 // or a verification link.
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
+
+//#endregion users-and-access/password-reset/2

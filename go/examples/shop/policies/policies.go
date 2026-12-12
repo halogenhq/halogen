@@ -5,6 +5,7 @@
 // or an order.
 package policies
 
+//#region tutorial/set-up/8
 import (
 	"context"
 
@@ -18,10 +19,12 @@ func ViewPanel() auth.Ability[models.User] {
 	return everyone
 }
 
-// ViewAnyProducts lets the whole team list the products.
-func ViewAnyProducts() auth.Ability[models.User] {
-	return everyone
+// everyone allows the whole team.
+func everyone(context.Context, *models.User) error {
+	return nil
 }
+
+//#endregion tutorial/set-up/8
 
 // ViewProduct lets the whole team read a product.
 func ViewProduct(*models.Product) auth.Ability[models.User] {
@@ -33,6 +36,13 @@ func ViewProductCost() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleAdmin)
 	}
+}
+
+//#region tutorial/roles/2
+
+// ViewAnyProducts lets the whole team list the products.
+func ViewAnyProducts() auth.Ability[models.User] {
+	return everyone
 }
 
 // CreateProduct lets an admin add a product.
@@ -48,6 +58,19 @@ func UpdateProduct(*models.Product) auth.Ability[models.User] {
 // DeleteProduct lets an admin delete a product.
 func DeleteProduct(*models.Product) auth.Ability[models.User] {
 	return keepsCatalog
+}
+
+//#endregion tutorial/roles/2
+
+//#region tutorial/roles/1
+
+// keepsCatalog allows the admins, who keep the catalog.
+func keepsCatalog(_ context.Context, user *models.User) error {
+	if user.Role == models.RoleAdmin {
+		return nil
+	}
+
+	return auth.Deny("Only an admin changes the catalog.")
 }
 
 // ViewAnyCategories lets the whole team list the categories.
@@ -69,6 +92,8 @@ func UpdateCategory(*models.Category) auth.Ability[models.User] {
 func DeleteCategory(*models.Category) auth.Ability[models.User] {
 	return keepsCatalog
 }
+
+//#endregion tutorial/roles/1
 
 // ReorderCategories lets admins arrange the store's menu.
 func ReorderCategories() auth.Ability[models.User] {
@@ -94,6 +119,8 @@ func UpdateTag(*models.Tag) auth.Ability[models.User] {
 func DeleteTag(*models.Tag) auth.Ability[models.User] {
 	return keepsCatalog
 }
+
+//#region tutorial/customers/2
 
 // ViewAnyCustomers lets the whole team list the customers.
 func ViewAnyCustomers() auth.Ability[models.User] {
@@ -121,10 +148,7 @@ func DeleteCustomer(*models.Customer) auth.Ability[models.User] {
 	}
 }
 
-// ViewAnyOrders lets the whole team list the orders.
-func ViewAnyOrders() auth.Ability[models.User] {
-	return everyone
-}
+//#endregion tutorial/customers/2
 
 //#region tables/saved-views/4
 
@@ -136,6 +160,13 @@ func ShareOrderViews() auth.Ability[models.User] {
 }
 
 //#endregion tables/saved-views/4
+
+//#region tutorial/orders/3
+
+// ViewAnyOrders lets the whole team list the orders.
+func ViewAnyOrders() auth.Ability[models.User] {
+	return everyone
+}
 
 // CreateOrder lets the whole team take an order.
 func CreateOrder() auth.Ability[models.User] {
@@ -158,6 +189,10 @@ func DeleteOrder(*models.Order) auth.Ability[models.User] {
 	}
 }
 
+//#endregion tutorial/orders/3
+
+//#region tutorial/actions/1
+
 // ShipOrder lets the whole team hand an order to the carrier, once it has
 // been paid for or packed.
 func ShipOrder(order *models.Order) auth.Ability[models.User] {
@@ -169,6 +204,10 @@ func ShipOrder(order *models.Order) auth.Ability[models.User] {
 		return auth.Deny("Only a pending or processing order ships.")
 	}
 }
+
+//#endregion tutorial/actions/1
+
+//#region tutorial/view-page/3
 
 // ViewAnyOrderItems lets the whole team list the orders' lines.
 func ViewAnyOrderItems() auth.Ability[models.User] {
@@ -190,6 +229,8 @@ func DeleteOrderItem(*models.OrderItem) auth.Ability[models.User] {
 	return everyone
 }
 
+//#endregion tutorial/view-page/3
+
 // UpdateSettings lets an admin change the store's settings, which the whole
 // team reads.
 func UpdateSettings() auth.Ability[models.User] {
@@ -200,18 +241,4 @@ func UpdateSettings() auth.Ability[models.User] {
 
 		return auth.Deny("Only an admin changes the store's settings.")
 	}
-}
-
-// everyone allows the whole team.
-func everyone(context.Context, *models.User) error {
-	return nil
-}
-
-// keepsCatalog allows the admins, who keep the catalog.
-func keepsCatalog(_ context.Context, user *models.User) error {
-	if user.Role == models.RoleAdmin {
-		return nil
-	}
-
-	return auth.Deny("Only an admin changes the catalog.")
 }

@@ -1,7 +1,9 @@
 {
   "title": "Testing",
   "pages": [
+    "index",
     "---Guides---",
-    "forms"
+    "forms",
+    "browser-tests"
   ]
 }

@@ -3,6 +3,7 @@
   "pages": [
     "---Guides---",
     "workers",
+    "files",
     "realtime",
     "csp"
   ]

@@ -3,6 +3,7 @@
   "pages": [
     "---Start---",
     "getting-started",
+    "tutorial",
     "concepts",
     "---Build---",
     "panels",
@@ -23,6 +24,7 @@
     "testing",
     "deployment",
     "---Look up and maintain---",
-    "reference"
+    "reference",
+    "upgrade"
   ]
 }

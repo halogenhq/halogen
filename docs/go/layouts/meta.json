@@ -1,6 +1,8 @@
 {
   "title": "Layout components",
   "pages": [
+    "---Guides---",
+    "compose",
     "---Reference---",
     "grid-and-flex"
   ]

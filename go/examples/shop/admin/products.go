@@ -116,7 +116,9 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
+						//#region reference/compile-errors/2
 						form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
+						//#endregion reference/compile-errors/2
 					),
 					form.NewSection("Organization").Schema(
 						form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Label("Category").Required(),

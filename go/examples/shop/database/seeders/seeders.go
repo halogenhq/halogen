@@ -15,13 +15,21 @@ var All = []laravel.Seeder{
 	{Name: "database", Run: database, WithoutEvents: true},
 }
 
+//#region tutorial/orders/6
+
 func database(ctx context.Context) error {
+	//#region tutorial/set-up/10
 	if err := team(ctx); err != nil {
 		return err
 	}
+	//#endregion tutorial/set-up/10
+	//#region tutorial/products/7
 	if err := catalog(ctx); err != nil {
 		return err
 	}
 
+	//#endregion tutorial/products/7
 	return sales(ctx)
 }
+
+//#endregion tutorial/orders/6

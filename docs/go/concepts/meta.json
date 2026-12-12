@@ -1,9 +1,11 @@
 {
   "title": "Concepts",
   "pages": [
+    "index",
     "request-lifecycle",
     "schema-and-renderers",
     "type-safety",
-    "writes"
+    "writes",
+    "security"
   ]
 }
