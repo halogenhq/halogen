@@ -72,6 +72,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
 	shared              bool
 	simple              bool
+	wholeRecords        bool
 	version             func(probe *bind.Probe, p *M) (bind.Field, error)
 	withoutVersionCheck bool
 	withoutTransactions bool
@@ -1292,7 +1293,7 @@ func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator an
 		if err := toWire(record); err != nil {
 			return nil, err
 		}
-		(*data)[i] = list.Row(&items[i], record, columns)
+		(*data)[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
 	}
 	rows := make([]any, len(items))
 	for i := range items {
@@ -1386,6 +1387,10 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 		if attributes, err = r.editAttributes(&filled); err != nil {
 			return nil, err
 		}
+		stored = &filled
+	}
+	if attributes, err = r.whole(stored, attributes); err != nil {
+		return nil, err
 	}
 	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
