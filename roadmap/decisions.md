@@ -718,6 +718,21 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 **Verification:** screenshots at 390, 768, 1024, 1280, 1440 and 1920 px in both themes, of every page kind, overlay and state, and layout assertions on every page: no overflow, no overlapping controls, no clipped text, touch targets of at least 44 px on touch and 24 px with a mouse, and aligned form rows.
 
+### D64: The panel's look is Graphite
+
+On 2026-12-12 the maintainer found the panel's look old-fashioned and asked for a full redesign, chosen on the evidence as the best in the field: standard, clean, modern, easy to use and accessible, with no hacks. The research measured Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6, with Primer, Catalyst, Supabase and shadcn's styles for breadth, audited 18 defects of today's panel, and built three directions as interactive mockups on The Forge (`roadmap/research/panel-redesign-2026-12-12.md`). P72 builds the winner. D45's layers, layout and verification stay; this entry replaces its values where they differ.
+
+**Direction A, Graphite** (research, section 8; mockup in `roadmap/research/panel-redesign-graphite/`), for the research's four reasons: it follows the two references that recent redesigns converge on, it is the most neutral default for a host's brand, it fits the registry's 28 and 32 px sizes and its `inset` sidebar with no primitive edited, and its dark mode is the best measured.
+- **Colour is meaning.** One neutral ramp, and a near-black default primary, as Linear's and Vercel's; a host's brand replaces it. The primary marks the main action, selection, checked controls, focus and the first chart series, and nothing else. The shell carries no colour, so a host's brand can't clash with it. `Panel::colors(..)` keeps its API; its derivation's surfaces move to Graphite's in Rust and in Go.
+- **Structure from surfaces and space.** The content is one inset panel on the shell's canvas; no card per section and no card in a card; tables without a header band or row lines; hairlines at 1.1 to 1.3:1.
+- **Status as a dot and a label,** never a pill. Two control heights per page, 28 and 32 px, and 44 px on a coarse pointer.
+
+**Changes to the mockup's brief:**
+- **Inter, not Geist.** Inter covers every Vietnamese letter and the dong sign, which Geist lacks; Graphite holds on Inter at the same sizes, so D45's fonts stay: Inter with tabular figures, and JetBrains Mono for code, IDs and slugs.
+- **Labelled hairline for text fields.** A text field, select or textarea draws a hairline boundary (`--input`, no contrast minimum), as every reference does, because WCAG's Understanding 1.4.11 asks for a 3:1 boundary only when nothing else identifies the control, and every Halogen field has a visible label. Checkboxes, radios, the unchecked switch track and segmented controls have no such cue, so they draw `--control-border` at 3:1. Focus keeps a 3:1 ring everywhere. `contrast.json` moves its input pairs to `--control-border`, and the accessibility page says why.
+- **Row actions always shown.** A record action's button is always visible in its row, as a quiet ghost button, never revealed on hover alone.
+- **State beyond fill.** A selected tab or segment carries a 3:1 `--control-border` ring as well as its fill, so its state doesn't rest on a 1.1:1 fill; the active navigation item has `aria-current`, a heavier weight and the full foreground.
+
 ### D54: The renderer on shadcn's UI SDK base
 
 On 2026-12-05 the maintainer decided to move the renderer's primitives from shadcn on Base UI (`@base-ui/react`, style `base-nova`) to shadcn's UI SDK base: Vercel's UI SDK (`@ui-sdk/react` and `@ui-sdk/core`, [ui-sdk.dev](https://ui-sdk.dev), [vercel-labs/ui](https://github.com/vercel-labs/ui)), which shadcn CLI 4.24.0 ships as `--base ui-sdk` with the `ui-sdk-nova` style ([shadcn-ui/ui#12942](https://github.com/shadcn-ui/ui/pull/12942)). In the maintainer's words, "diem ko hop co the chap nhan duoc" (the downsides are acceptable).
