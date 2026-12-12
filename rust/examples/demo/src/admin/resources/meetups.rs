@@ -416,6 +416,8 @@ impl MeetupResource {
                     .toggleable_hidden_by_default(),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
+            // Organisers look up what is on in a city, which the list shows only as the venue's name.
+            .searchable([(Meetup::venue, Venue::city)])
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)])
     }
 

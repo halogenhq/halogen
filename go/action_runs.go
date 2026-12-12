@@ -762,7 +762,7 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 	skipped := len(outcome.Records) - succeeded
 	label := action.Schema.Label
 	if action.LabelKey != "" {
-		label = pg.panel.trans(r, action.LabelKey, nil)
+		label = pg.panel.trans(r, action.LabelKey, action.LabelReplace)
 	}
 	replace := map[string]string{"label": label, "count": strconv.Itoa(succeeded), "deleted": strconv.Itoa(succeeded), "skipped": strconv.Itoa(skipped)}
 	key := "bulk_actions.ran"

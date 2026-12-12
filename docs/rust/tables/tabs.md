@@ -18,9 +18,9 @@ Before you start, declare a resource and its typed table as described in [Tables
 
 ## Add the tabs
 
-Declare `Table::tabs` with stable names for `?tab=name`. A label defaults to sentence case; `label` accepts other wording or a catalog key. `filter` takes a model column and a value of its type. On nullable columns, `None` matches null.
+Declare `Table::tabs` with stable names for `?tab=name`. A label defaults to sentence case; `label` accepts other wording or a catalog key. `filter` takes a model column and a value of its type. On a nullable column, `None` matches null.
 
-The selected tab combines with search and filters. Unknown tab names are ignored.
+The selected tab combines with the search and the filters. An unknown tab name is ignored.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."}
 # use app::*;
@@ -64,7 +64,9 @@ impl OrderResource {
 
 ## Count each tab's records
 
-Call `badge_count()` for a deferred count and `badge_color` to replace its default gray. Each counted tab adds a query independent of pagination. Counts follow the resource scope and exclude soft-deleted rows.
+Call `badge_count()` for a count beside the tab's label, which the page loads after the list as a deferred prop, and `badge_color` to replace its default gray. Each counted tab adds one count query, whatever the list's pagination, which reads no record. A count follows the resource's scope and the current search and filters, and leaves out the records in the trash.
+
+On a table with a [`count_limit`](large-tables.md#stop-the-count-early), a badge counts up to one record past the limit and reads as the limit and more, such as **10000+**, so a tab over a large table costs what the list's own capped count does.
 
 ## Keep records by a condition
 
@@ -89,7 +91,7 @@ Tab::new("to_ship")
 
 ## Keep records through a method
 
-Use `query` to pair a tab with a resource method marked `#[tab]`. The method receives the query and user, so it can express request-dependent restrictions. Unpaired declarations and methods fail boot.
+Use `query` to pair a tab with a resource method marked `#[tab]`. The method receives the query and the user, so it expresses request-dependent restrictions. An unpaired declaration or method fails the boot check.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -136,7 +138,7 @@ impl OrderResource {
 
 ## Open another tab first
 
-Set `default_tab` to a declared name. Otherwise the first tab opens initially. An unknown default name fails boot. Saved views preserve the selected tab.
+Set `default_tab` to a declared name. Otherwise the first tab opens. An unknown default name fails the boot check. Saved views keep the selected tab.
 
 ```rust,standalone_crate {preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."}
 # use app::*;
@@ -160,7 +162,7 @@ fn table(table: Table<Order>) -> Table<Order> {
 
 ## Test a tab
 
-Request the tab through the list helper and assert both its included and excluded record keys. Check counts under the same resource scope. [Test tables](../testing/tables.md) covers tab helpers.
+Request the tab through the list helper and assert both the record keys it holds and those it leaves out. Check counts under the same resource scope: the `tabCounts` prop holds each counted tab's figure by name. [Test tables](../testing/tables.md) covers the tab helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -190,7 +192,7 @@ async fn the_pending_tab_holds_pending_orders(app: Application) -> laravel::Resu
 
 ## See also
 
-- Reference: [Column basics](column-basics.md)
-- How-to: [Search a table](search.md)
+- How-to: [Keep large tables fast](large-tables.md)
+- How-to: [Save and share views](saved-views.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

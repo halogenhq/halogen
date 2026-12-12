@@ -23,6 +23,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import translations from '@halogenhq/core/lang/en.json';
+import { withLazyStates } from '@halogenhq/core/table';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
@@ -251,13 +252,14 @@ function ListPage({ scene }: { scene: ListScene }) {
     return (
         <DataTable
             resource={resource}
-            records={paginator}
+            records={withLazyStates(paginator, props?.lazyStates, resource.recordRouteKeyName)}
             can={can}
             recordActions={recordActions}
             bulkActions={bulkActions}
             toolbarStates={toolbarStates}
             query={query}
             groups={props?.groups}
+            summaries={props?.summaries}
             tabCounts={props?.tabCounts}
             searchCapped={props?.searchCapped}
         />
@@ -370,6 +372,8 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
                 bulkActions: list.bulkActions,
                 query: list.query,
                 groups: props?.groups,
+                summaries: props?.summaries,
+                lazyStates: props?.lazyStates,
                 tabCounts: props?.tabCounts,
                 savedViews: props?.savedViews ?? null,
                 canCreate: true,

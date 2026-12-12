@@ -110,6 +110,11 @@ impl<U: PanelUser> MenuAction<U> {
             A::NAME,
         );
         assert!(
+            definition.optimistic.is_none(),
+            "the action `{}` runs on no record, so it has no row to show its outcome in at once",
+            A::NAME,
+        );
+        assert!(
             !definition.queued,
             "the action `{}` runs on no record: only a record or bulk action runs on the queue",
             A::NAME,

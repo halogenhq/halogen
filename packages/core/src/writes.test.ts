@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
 import { describe, expect, it, vi } from 'vitest';
-import { afterRequests, afterWrites, isRequesting, isWriting, retryingLockedSession, withRecordPatch } from './writes';
+import {
+    afterRequests,
+    afterWrites,
+    isRequesting,
+    isWriting,
+    retryingLockedSession,
+    withRecordOrder,
+    withRecordPatch,
+    withRecordsPatch,
+} from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -178,5 +187,53 @@ describe('withRecordPatch', () => {
         });
         expect(changed.data[0]).toBe(records.data[0]);
         expect(records.data[1].status).toBe('pending');
+    });
+});
+
+describe('withRecordsPatch', () => {
+    it('changes every record whose key it takes, and keeps the others and the page', () => {
+        const records = {
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'pending' },
+                { id: 3, status: 'spam' },
+            ],
+            total: 3,
+        };
+        const selected = new Set(['1', '3']);
+        const changed = withRecordsPatch(records, 'id', (key) => selected.has(key), { status: 'approved' });
+        expect(changed).toEqual({
+            data: [
+                { id: 1, status: 'approved' },
+                { id: 2, status: 'pending' },
+                { id: 3, status: 'approved' },
+            ],
+            total: 3,
+        });
+        expect(changed.data[1]).toBe(records.data[1]);
+        expect(records.data[0].status).toBe('pending');
+    });
+});
+
+describe('withRecordOrder', () => {
+    it('puts the records in the order of their keys, and keeps the page', () => {
+        const records = {
+            data: [
+                { slug: 'news', name: 'News' },
+                { slug: 'events', name: 'Events' },
+                { slug: 'opinion', name: 'Opinion' },
+            ],
+            total: 3,
+        };
+        const ordered = withRecordOrder(records, 'slug', ['opinion', 'news', 'events']);
+        expect(ordered.data.map((record) => record.slug)).toEqual(['opinion', 'news', 'events']);
+        expect(ordered.total).toBe(3);
+        expect(ordered.data[1]).toBe(records.data[0]);
+        expect(records.data[0].slug).toBe('news');
+    });
+
+    it('keeps a record that the keys leave out after the others', () => {
+        const records = { data: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+        expect(withRecordOrder(records, 'id', ['3', '1']).data).toEqual([{ id: 3 }, { id: 1 }, { id: 2 }]);
     });
 });

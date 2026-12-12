@@ -138,6 +138,7 @@ const CAPABILITIES: [Capability; 13] = [
             "existing_keys",
             "relationship_options",
             "relationship_options_for",
+            "relationship_filter_options",
             "dependent_options",
             "record_options",
             "record_options_for",
@@ -153,7 +154,9 @@ const CAPABILITIES: [Capability; 13] = [
             "can_create",
             "has_create_page",
             "can",
+            "policy_allows",
             "can_share_views",
+            "can_reorder",
             "owner",
             "locked_owner",
             "record",
@@ -185,8 +188,11 @@ const CAPABILITIES: [Capability; 13] = [
             "update",
             "delete_model",
             "has_soft_deletes",
+            "untrashed",
+            "changes",
             "restorable",
             "restore",
+            "reorder",
         ],
     )
     .optional(),
@@ -196,6 +202,8 @@ const CAPABILITIES: [Capability; 13] = [
         &[
             "export",
             "queue_export",
+            "queue_export_batch",
+            "export_chunk",
             "export_file_disk",
             "export_content_type",
             "has_queued_export",
@@ -209,16 +217,17 @@ const CAPABILITIES: [Capability; 13] = [
             "importer",
             "import_row",
             "imported_lines",
-            "forget_imported_rows",
             "prune_imported_rows",
             "queue_import",
+            "has_imported_rows_table",
+            "imported_rows_connection",
         ],
     )
     .optional(),
     Capability::of(
         "global_search",
         "ResourceGlobalSearch",
-        &["global_search_sort", "search"],
+        &["global_search_sort", "search", "search_nested"],
     )
     .optional(),
     Capability {
@@ -484,6 +493,10 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             })
         }
 
+        fn relationship_filter_options(&self, relation: &str) -> ::core::option::Option<::halogen::macro_support::RecordOptions> {
+            self.table.relationship_options(relation, ::halogen::form::OPTIONS_LIMIT)
+        }
+
         fn dependent_options<'a>(
             &'a self,
             field: &'a str,
@@ -670,6 +683,12 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                     exporter: self.export.as_ref().map(|export| export.to_schema(&table)),
                     ..::halogen::macro_support::resource_table(&table, #title_column)
                 };
+                if schema.table.reorderable {
+                    schema.table.reorderable = match user {
+                        ::core::option::Option::Some(user) => ::halogen::ResourceAuthorization::<#user>::can_reorder(self, user).await?,
+                        ::core::option::Option::None => false,
+                    };
+                }
                 if let ::core::option::Option::Some(infolist) = &self.infolist {
                     schema.infolist = ::core::option::Option::Some(infolist.to_schema_for(&infolist.access(user).await?));
                 }
@@ -690,7 +709,14 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let table = self.table.for_user(user).await?;
                 let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
                 let (matching, _) = filtered(&table, &query, user, scope).await?;
-                trace.query(matching.count()).await
+                // A table with a count limit counts one record past it, which tells that more match.
+                match table.counts_up_to() {
+                    ::core::option::Option::Some(limit) => {
+                        let first = matching.limit(limit + 1);
+                        trace.query(connection()?.table(::laravel::db::sub(first, "counted")).count()).await
+                    }
+                    ::core::option::Option::None => trace.query(matching.count()).await,
+                }
             })
         }
 
@@ -892,6 +918,19 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(transaction(true, async move || write.await))
         }
 
+        fn changes(
+            &self,
+            before: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            after: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            let (::core::option::Option::Some(before), ::core::option::Option::Some(after)) =
+                (before.downcast_ref::<ResourceModel>(), after.downcast_ref::<ResourceModel>())
+            else {
+                return ::core::result::Result::Err(::laravel::abort(500));
+            };
+            changes(::core::option::Option::Some(before), ::core::option::Option::Some(after))
+        }
+
         fn run_bulk_action<'a>(
             &'a self,
             user: &'a #user,
@@ -994,8 +1033,8 @@ mod tests {
     use crate::resource::Context;
     use crate::resource::mode::resource_mode;
 
-    #[test]
-    fn each_method_lands_in_the_impl_of_its_capability() {
+    /// The `impl Resource` of a posts resource with no other declaration.
+    fn post_resource_impl() -> String {
         let none = quote!();
         let value = quote!(::core::default::Default::default());
         let user: syn::Path = syn::parse_quote!(User);
@@ -1036,7 +1075,7 @@ mod tests {
             create_action_write: &value,
             page_methods: &none,
         };
-        let code = resource_impl(
+        resource_impl(
             &parts,
             &quote!(PostResource),
             &quote!("posts"),
@@ -1047,7 +1086,12 @@ mod tests {
                 }
             ),
         )
-        .to_string();
+        .to_string()
+    }
+
+    #[test]
+    fn each_method_lands_in_the_impl_of_its_capability() {
+        let code = post_resource_impl();
         for expected in [
             "fn identity (& self) -> & dyn :: halogen :: ResourceIdentity < User > { self }",
             "fn exports (& self) -> :: core :: option :: Option < & dyn :: halogen :: ResourceExports < User > > { :: core :: option :: Option :: Some (self) }",
@@ -1060,5 +1104,17 @@ mod tests {
             assert!(code.contains(expected), "{expected} in {code}");
         }
         assert!(!code.contains("ResourceImports"), "{code}");
+    }
+
+    #[test]
+    fn a_tab_count_reads_one_record_past_the_count_limit_and_no_further() {
+        let code = post_resource_impl();
+        for expected in [
+            "match table . counts_up_to () { :: core :: option :: Option :: Some (limit) => { let first = matching . limit (limit + 1) ;",
+            "trace . query (connection () ? . table (:: laravel :: db :: sub (first , \"counted\")) . count ()) . await",
+            ":: core :: option :: Option :: None => trace . query (matching . count ()) . await",
+        ] {
+            assert!(code.contains(expected), "{expected} in {code}");
+        }
     }
 }

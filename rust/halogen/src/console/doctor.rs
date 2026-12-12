@@ -13,7 +13,9 @@ use std::sync::Arc;
 
 use laravel::config::app::Environment;
 use laravel::config::queue::ConnectionConfig;
+use laravel::config::workflow::StoreConfig;
 use laravel::console::{Console, command};
+use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
@@ -377,8 +379,8 @@ fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
 }
 
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
-/// notifications and saved views that the database lacks, and the files disk that the panel can't
-/// write to.
+/// notifications, saved views and imports that the database lacks, and the files disk that the
+/// panel can't write to.
 async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
@@ -457,6 +459,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The table of discussion messages can't be read: {error}")),
         }
     }
+    findings.extend(import_findings(panel).await);
     if let Err(error) = probe(panel.files_disk.as_deref()).await {
         findings.push(format!(
             "The panel's files disk `{}` can't be written to: {error}",
@@ -464,6 +467,96 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         ));
     }
     findings
+}
+
+/// The tables that the panel's imports need and the database lacks: the `imported_rows` table on
+/// the connection of each import's model, a resource's or a relation manager's related model's,
+/// said once for each connection, and the tables of the workflows that run the imports, when the
+/// default workflow store keeps them in the database.
+async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut findings = Vec::new();
+    let mut checked = Vec::new();
+    for (import, connection, has_table) in imports(panel) {
+        if checked.contains(&connection) {
+            continue;
+        }
+        checked.push(connection);
+        match has_table.await {
+            Ok(true) => {}
+            Ok(false) => findings.push(format!(
+                "The database has no imported_rows table, which {import} records its written rows in: run \
+                 `halogen:install --imports` and migrate."
+            )),
+            Err(error) => findings.push(format!("The imported_rows table can't be read: {error}")),
+        }
+    }
+    if checked.is_empty() {
+        return findings;
+    }
+    let workflow = &laravel::config().workflow;
+    let Some(StoreConfig::Database(store)) = workflow.stores.get(&workflow.default) else {
+        return findings;
+    };
+    let connection = match &store.connection {
+        Some(name) => db::connection(name),
+        None => db::default_connection(),
+    };
+    let connection = match connection {
+        Ok(connection) => connection,
+        Err(error) => {
+            findings.push(format!("The workflow tables can't be read: {error}"));
+            return findings;
+        }
+    };
+    let tables = [
+        &store.runs_table,
+        &store.steps_table,
+        &store.waits_table,
+        &store.resumes_table,
+        &store.attributes_table,
+    ];
+    for table in tables {
+        match connection.schema().has_table(table.as_str()).await {
+            Ok(true) => {}
+            Ok(false) => findings.push(format!(
+                "The database has no `{table}` table, which the imports' workflow runs in: run `halogen:install \
+                 --imports` and migrate."
+            )),
+            Err(error) => findings.push(format!("The `{table}` table can't be read: {error}")),
+        }
+    }
+    findings
+}
+
+/// The panel's imports, its resources' and their relation managers', each as `halogen:doctor` names
+/// it, with the connection whose `imported_rows` table records its rows, and the check that the
+/// table is there.
+fn imports<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Option<&'static str>, BoxFuture<'_, bool>)> {
+    let mut imports = Vec::new();
+    for resource in &panel.resources {
+        let slug = resource.identity().slug();
+        if let Some(own) = resource.imports().filter(|imports| imports.importer().is_some()) {
+            imports.push((
+                format!("the `{slug}` import"),
+                own.imported_rows_connection(),
+                own.has_imported_rows_table(),
+            ));
+        }
+        for tab in resource.schema().relation_managers() {
+            let manager = tab.manager();
+            if manager.importer().is_some() {
+                imports.push((
+                    format!(
+                        "the import of the `{slug}` resource's `{}` relation manager",
+                        manager.relationship()
+                    ),
+                    manager.imported_rows_connection(),
+                    manager.has_imported_rows_table(),
+                ));
+            }
+        }
+    }
+    imports
 }
 
 /// Writes a file to the disk `name` and deletes it.

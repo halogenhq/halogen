@@ -41,7 +41,7 @@ pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 #[cfg(feature = "xlsx")]
 pub use format::Xlsx;
 pub use format::{Csv, ExportFormat, ExportedColumn, IntoExportFormats};
-pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, work_directory};
+pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, place, work_directory};
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
 use crate::http::PanelUser;
@@ -441,16 +441,26 @@ impl Export {
         self.body
     }
 
-    /// The export as the jobs of the resource `resource` write it for `user`, into a file of their own
-    /// on the action's file disk, or else on `files_disk`, the panel's.
-    pub fn into_queued<U: laravel::auth::Authenticatable>(
+    /// The export as the jobs of the resource `resource`, or of its relation manager `manager`, write
+    /// it for `user`, into a file of their own on the action's file disk, or else on `files_disk`, the
+    /// panel's.
+    pub(crate) fn into_queued<U: laravel::auth::Authenticatable>(
         self,
         resource: &str,
         user: &U,
         files_disk: Option<&str>,
+        manager: Option<crate::relation_manager::Managed>,
     ) -> QueuedExport {
         let disk = self.file_disk.or_else(|| files_disk.map(str::to_owned));
-        QueuedExport::new(resource, user, self.request, self.columns, self.format.id(), disk)
+        QueuedExport::new(
+            resource,
+            user,
+            self.request,
+            self.columns,
+            self.format.id(),
+            disk,
+            manager,
+        )
     }
 }
 

@@ -18,7 +18,7 @@ const LABELS: Record<BuiltinActionName, MessageKey> = {
     edit: 'actions.edit',
     view: 'actions.view',
     delete: 'actions.delete',
-    create: 'actions.create',
+    create: 'resources.actions.new',
     attach: 'actions.attach',
     detach: 'actions.detach',
     associate: 'actions.associate',
@@ -58,10 +58,11 @@ export function builtinName(action: Action): BuiltinActionName | undefined {
     return Object.hasOwn(LABELS, action.name) ? (action.name as BuiltinActionName) : undefined;
 }
 
-/** An action's label: the server's, or a built-in action's in the panel's own words. */
-export function actionLabel(action: Action, t: Translator, bulk = false) {
+/** An action's label: the server's, or a built-in action's in the panel's own words, a create's with `modelLabel`. */
+export function actionLabel(action: Action, t: Translator, bulk = false, modelLabel?: string) {
     const builtin = builtinName(action);
     if (!builtin) return action.label;
+    if (builtin === 'create') return modelLabel === undefined ? action.label : t(LABELS.create, { label: modelLabel });
     return t((bulk && BULK_LABELS[builtin]) || LABELS[builtin]);
 }
 

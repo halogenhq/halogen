@@ -235,6 +235,22 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     ::core::option::Option::None => reaches_nothing(query),
                 }
             }
+
+            /// The URL of `page` of `record` under the parent record whose route key is `parent`.
+            fn nested_record_url(
+                record: &ResourceModel,
+                parent: &str,
+                page: ::halogen::macro_support::RecordPage,
+            ) -> ::laravel::Result<::std::string::String> {
+                let labels = #labels;
+                let index = <#parent as ::halogen::ModelResource>::index_url()?;
+                let key = route_key(&to_json(record)?)?;
+                let page = match page {
+                    ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(key.as_str()),
+                    ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(key.as_str()),
+                };
+                ::core::result::Result::Ok(page.nested_url(&index, parent, &labels.slug))
+            }
         },
         urls: quote! {
             /// The URL of one of the resource's pages under the parent record whose route key is
@@ -263,15 +279,8 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 record: &ResourceModel,
                 page: ::halogen::macro_support::RecordPage,
             ) -> ::laravel::Result<::std::string::String> {
-                let labels = #labels;
-                let parent = ::halogen::macro_support::nested_parent(&labels.slug)?;
-                let index = <#parent as ::halogen::ModelResource>::index_url()?;
-                let key = route_key(&to_json(record)?)?;
-                let page = match page {
-                    ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(key.as_str()),
-                    ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(key.as_str()),
-                };
-                ::core::result::Result::Ok(page.nested_url(&index, parent.as_str(), &labels.slug))
+                let parent = ::halogen::macro_support::nested_parent(&(#labels).slug)?;
+                nested_record_url(record, parent.as_str(), page)
             }
         },
         resource_methods: quote! {

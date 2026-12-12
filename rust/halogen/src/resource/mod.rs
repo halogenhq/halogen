@@ -31,8 +31,8 @@ use crate::i18n::Label;
 use crate::relation_manager::{ModelQuery, Owner, scoped_query};
 use crate::schema;
 use crate::schema::names;
-use crate::schema::props::{RecordGroup, SortLevel};
-use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
+use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
+use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, TAB, read_filter_key};
 
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -200,6 +200,11 @@ impl RecordOptions {
         };
         let modified = modify(Box::new(query), user)?;
         modified.downcast().map(|query| *query).map_err(|_| laravel::abort(500))
+    }
+
+    /// Whether a `modify_query` narrows the records.
+    pub(crate) fn modifies_query(&self) -> bool {
+        self.modify_query.is_some()
     }
 
     /// The option of `record`, a related record, whose JSON is `json` and whose key column is `key`:
@@ -502,6 +507,7 @@ pub enum RecordAbility {
             `view = true`, `pub fn view(user: &User, record: &Post)`",
     note = "a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and \
             `pub fn force_delete(user: &User, record: &Post)`",
+    note = "a resource whose table is `reorderable` also has `pub fn reorder(user: &User)`",
     note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
 )]
 pub trait ResourcePolicy: sealed::Sealed {}
@@ -525,16 +531,45 @@ pub type Abilities = Vec<&'static str>;
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
-/// The list itself narrows nothing.
+/// The list itself narrows nothing, but to reload the rows of some of its records.
 #[derive(Default)]
 pub struct Narrowing {
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
     limit: Option<u64>,
+    of_widget: bool,
+    lazy_states: LazyStates,
+    keys: Option<Vec<String>>,
 }
 
 impl Narrowing {
     pub(crate) fn new(query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>, limit: Option<u64>) -> Self {
-        Self { query, limit }
+        Self {
+            query,
+            limit,
+            of_widget: true,
+            lazy_states: LazyStates::Inline,
+            keys: None,
+        }
+    }
+
+    /// The list's own narrowing, which leaves the lazy columns' values out of its rows, or reads them
+    /// alone when its page asks for them.
+    pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
+        Self {
+            lazy_states,
+            ..Self::default()
+        }
+    }
+
+    /// The list's narrowing to the rows of the records whose route keys `keys` names, which a cell's
+    /// write reloads, or whose lazy columns' values a page asks for: within the resource's query
+    /// scope and the trash filter's choice, whatever the list's search, other filters and tab.
+    pub(crate) fn of_rows(keys: Vec<String>, lazy_states: LazyStates) -> Self {
+        Self {
+            lazy_states,
+            keys: Some(keys),
+            ..Self::default()
+        }
     }
 
     /// `query`, a query of the resource's model, narrowed.
@@ -553,6 +588,22 @@ impl Narrowing {
     pub fn limit(&self) -> Option<u64> {
         self.limit
     }
+
+    /// The route keys of the records whose rows the list reads alone, if it reads only those.
+    pub fn keys(&self) -> Option<&[String]> {
+        self.keys.as_deref()
+    }
+
+    /// Whether the list reads its columns' summaries: a table widget shows none, a page that asks for
+    /// the lazy columns' values alone reads nothing else, and neither does a reload of some rows.
+    pub fn should_summarize(&self) -> bool {
+        !self.of_widget && self.lazy_states != LazyStates::Loaded && self.keys.is_none()
+    }
+
+    /// Where the list's rows find the values of the table's lazy columns.
+    pub fn lazy_states(&self) -> LazyStates {
+        self.lazy_states
+    }
 }
 
 impl fmt::Debug for Narrowing {
@@ -561,6 +612,9 @@ impl fmt::Debug for Narrowing {
             .debug_struct("Narrowing")
             .field("query", &self.query.is_some())
             .field("limit", &self.limit)
+            .field("of_widget", &self.of_widget)
+            .field("lazy_states", &self.lazy_states)
+            .field("keys", &self.keys)
             .finish()
     }
 }
@@ -584,8 +638,14 @@ pub struct IndexRecords {
     /// The version of each record that a bulk action requiring versions may select, by route key,
     /// which the run of that action sends back.
     pub record_versions: BTreeMap<String, Value>,
-    /// The groups of the page's records, in order, when the query groups them.
+    /// The groups of the page's records, in order, when the query groups them, with their
+    /// summaries when the table's columns have any.
     pub groups: Option<Vec<RecordGroup>>,
+    /// The summaries of the table's columns, when they have any.
+    pub summaries: Option<TableSummaries>,
+    /// The values of the table's lazy columns, by route key and then by column name, when the list's
+    /// page asked for them and the table has lazy columns.
+    pub lazy_states: Option<BTreeMap<String, Map<String, Value>>>,
     /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
     /// give them.
     pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,
@@ -651,6 +711,16 @@ pub enum Update {
     /// carries. The conflict holds the record's current values of the fields the edit page shows,
     /// and its current version.
     Conflict(schema::Conflict),
+}
+
+/// What [`ResourceWrites::reorder`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reordering {
+    /// It wrote each record's new position.
+    Reordered,
+    /// It wrote nothing, because the keys weren't those of every record of the user's scope, as
+    /// when a record was added or deleted since the list loaded.
+    Changed,
 }
 
 /// The version token of a record (D24), which its edit and View pages receive as `version` and a

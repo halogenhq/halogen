@@ -36,10 +36,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection,
-    FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
-    RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
-    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid,
+    FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, Range,
+    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
+    Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize,
+    ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -47,7 +48,7 @@ use halogen::widgets::{
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
-    ModelResource, PanelPage, RecordAbility, SoftDeletes, Status, Width,
+    ModelResource, PanelPage, RecordAbility, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -103,6 +104,7 @@ support::model!(Post {
     updated_at: Timestamp,
     embargo_on: Option<civil::Date>,
     reading_time: Option<i32>,
+    position: i32,
     fee: Option<f64>,
     accent_color: Option<String>,
     tags: Json<Vec<String>>,
@@ -393,6 +395,9 @@ bulk_action!(ArchiveSelected, |definition| definition
     .label("Archive selected")
     .icon(Icon::Archive));
 bulk_action!(FeatureSelected, |definition| definition.label("Feature selected"));
+bulk_action!(DraftSelected, |definition| definition
+    .label("Return to draft")
+    .optimistic(RowPatch::new().set(Post::status, "draft")));
 
 /// What a case expects the page to show: an element of `role` named `name`, as Testing Library
 /// queries it.
@@ -3370,6 +3375,22 @@ fn toolbar_actions() -> Vec<Value> {
     ]
 }
 
+fn optimistic_actions() -> Vec<Value> {
+    let mut table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .to_schema();
+    table.toolbar_actions = BulkActions::<Posts>::new().add::<DraftSelected>().to_schema();
+    vec![clicking(
+        list(
+            "a bulk action whose selected rows show its outcome at once",
+            table,
+            posts(),
+            vec![role("button", "Return to draft")],
+        ),
+        role_named("checkbox", "table.selection.select_row"),
+    )]
+}
+
 fn table_layout() -> Vec<Value> {
     let table =
         || Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Post::status).toggleable()));
@@ -3480,6 +3501,44 @@ fn table_pagination() -> Vec<Value> {
             ),
             1,
             120,
+        ),
+    ]
+}
+
+fn reordering() -> Vec<Value> {
+    let table = || {
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .without_pagination()
+            .default_sort(Post::position, halogen::table::SortDirection::Asc)
+            .reorderable(Post::position)
+            .to_schema()
+    };
+    vec![
+        list(
+            "a list whose records the user puts in order, by the button that lets them",
+            table(),
+            posts(),
+            vec![
+                role_named("button", "table.reorder.enable"),
+                role("columnheader", "Title"),
+            ],
+        ),
+        clicking(
+            list(
+                "the rows that move by their handles, which the button turns on",
+                table(),
+                posts(),
+                vec![
+                    role_named("button", "table.reorder.disable"),
+                    role_named_with(
+                        "button",
+                        "forms.fields.sortable.handle",
+                        json!({ "label": "Rust in production" }),
+                    ),
+                ],
+            ),
+            role_named("button", "table.reorder.enable"),
         ),
     ]
 }
@@ -3646,6 +3705,107 @@ fn table_chrome() -> Vec<Value> {
                 role_named("button", "table.actions.open"),
                 role("columnheader", "Status"),
             ],
+        ),
+    ]
+}
+
+fn lazy_column_state() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::computed("reach", |_: &Post| "Trending").lazy(),
+        ))
+        .to_schema();
+    vec![with_props(
+        list(
+            "a lazy column's value, which the page's lazy states hold apart from the row, and a placeholder for a row that waits for its own",
+            table,
+            posts(),
+            vec![role("columnheader", "Reach"), text("Trending")],
+        ),
+        json!({ "lazyStates": { "1": { "reach": "Trending" } } }),
+    )]
+}
+
+fn summaries() -> Vec<Value> {
+    let footer = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::new(Post::fee)
+                .money("USD")
+                .summarize((Sum::new().label("Total fees"), Average::new())),
+            TextColumn::new(Post::reading_time)
+                .numeric(0)
+                .suffix(" min")
+                .summarize(Range::new()),
+        ))
+        .to_schema();
+    let grouped = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::new(Post::fee).money("USD").summarize(Sum::new()),
+        ))
+        .groups([halogen::table::Group::new(Post::status).label("Status")])
+        .to_schema();
+    vec![
+        with_props(
+            list(
+                "a footer that sums and averages the page's fees apart from all the records', and ranges their reading times",
+                footer,
+                posts(),
+                vec![
+                    role_named("rowheader", "table.summary.page"),
+                    role_named_with("rowheader", "table.summary.all", json!({ "label": "posts" })),
+                    text("Total fees"),
+                    text("$3,750.50"),
+                    text("$1,875.25"),
+                    text("7 min to 12 min"),
+                ],
+            ),
+            json!({
+                "summaries": {
+                    "page": {
+                        "fee": { "sum": 1250.5, "average": 1250.5 },
+                        "reading_time": { "range": { "min": 7, "max": 7 } },
+                    },
+                    "all": {
+                        "fee": { "sum": 3750.5, "average": 1875.25 },
+                        "reading_time": { "range": { "min": 7, "max": 12 } },
+                    },
+                },
+            }),
+        ),
+        with_props(
+            list(
+                "a group's row of summaries under its records, over all of the group's records",
+                grouped,
+                posts(),
+                vec![
+                    role("rowheader", "Published"),
+                    role("rowheader", "Draft"),
+                    text("$0.00"),
+                ],
+            ),
+            json!({
+                "query": { "group": { "name": "status", "descending": true } },
+                "groups": [
+                    {
+                        "key": "published",
+                        "title": "Published",
+                        "start": 0,
+                        "count": 1,
+                        "summaries": { "fee": { "sum": 1250.5 } },
+                    },
+                    {
+                        "key": "draft",
+                        "title": "Draft",
+                        "start": 1,
+                        "count": 1,
+                        "summaries": { "fee": { "sum": 0 } },
+                    },
+                ],
+                "summaries": { "all": { "fee": { "sum": 1250.5 } } },
+            }),
         ),
     ]
 }
@@ -3842,7 +4002,10 @@ fn relation_manager_actions() -> Vec<Value> {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.header_actions = header.iter().map(|action| action.action().to_schema().into()).collect();
+        table.header_actions = header
+            .iter()
+            .map(|action| action.action().to_schema("post").into())
+            .collect();
         table.record_actions = rows.to_schema();
         table
     };
@@ -3855,7 +4018,7 @@ fn relation_manager_actions() -> Vec<Value> {
             ),
             json!([posts()[0].clone()]),
             vec![
-                role_named("button", "actions.create"),
+                role_named_with("button", "resources.actions.new", json!({ "label": "post" })),
                 role_named("button", "actions.attach"),
                 role_named("button", "actions.edit"),
                 role_named("button", "table.actions.open"),
@@ -4383,6 +4546,8 @@ pub fn declarations() -> Vec<Declaration> {
         ("tables/table-chrome", table_chrome),
         ("tables/table-cards", table_cards),
         ("tables/table-query", table_query),
+        ("tables/summaries", summaries),
+        ("tables/lazy-column-state", lazy_column_state),
         ("tables/table-options", table_options),
         ("actions/relation-manager-actions", relation_manager_actions),
         ("forms/select-choices", select_choices),
@@ -4394,5 +4559,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("forms/one-time-code-input", one_time_code_input),
         ("resources/soft-deletes", soft_deletes),
         ("resources/resource-names", resource_names),
+        ("actions/optimistic-actions", optimistic_actions),
+        ("tables/reordering", reordering),
     ]
 }

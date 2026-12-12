@@ -2,7 +2,8 @@
 //! imports: a reader already on the list is updated by their address, and a new one is added as an
 //! import and gets the double opt-in. The organizers keep their sheets in Excel, and send a workbook
 //! or the CSV file that Excel saves, with semicolons and in Windows-1252 on a European machine. A
-//! sheet is imported on a durable workflow, which goes on where it was when a worker stops.
+//! sheet is imported on a durable workflow, which goes on where it was when a worker stops, and which
+//! the organizer follows and can cancel among their runs.
 
 use std::sync::Mutex;
 
@@ -248,6 +249,61 @@ async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> larav
         .assert_redirect();
     workflows.assert_started_times::<<SubscriberResource as DurableImport>::Workflow>(1);
     assert_eq!(Subscriber::query().count().await?, 0, "the run writes the rows");
+    Ok(())
+}
+
+/// An organizer follows a sheet among their runs, with the share of its readers written, and cancels
+/// one sent to the wrong title before its next chunk. The run shows once more, cancelled, then leaves.
+#[laravel::test]
+async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    // The queue holds the run's first batch, so the run waits.
+    let _queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .import::<SubscriberResource>(&readers(250), ImportMapping::new())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("queuedRuns.0.label", "Import Subscribers")
+        .equals("queuedRuns.0.records", 250)
+        .equals("queuedRuns.0.progress", 0)
+        .equals("queuedRuns.0.isFinished", false)
+        .equals("queuedRuns.0.isCancelled", false);
+    let id = page
+        .prop("queuedRuns.0.id")
+        .and_then(serde_json::Value::as_str)
+        .expect("the import's run")
+        .to_owned();
+
+    app.delete(format!("/admin/forge/queued-runs/{id}"))
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    let runs = async || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<SubscriberResource>()
+            .acting_as_staff(&moderator)
+            .await
+            .assert_halogen()
+    };
+    runs().await.equals("queuedRuns.0.isCancelled", true);
+    runs().await.equals("queuedRuns", serde_json::json!([]));
+    assert_eq!(
+        Subscriber::query().count().await?,
+        0,
+        "a cancelled run writes no reader"
+    );
     Ok(())
 }
 

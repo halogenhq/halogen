@@ -52,3 +52,36 @@ type RecordURLs map[string]*string
 // requiring versions may select, by route key, which the action's run sends back for the selected
 // records.
 type RecordVersions map[string]RecordVersion
+
+// ColumnSummaries is the values of a table's summaries, by column name.
+type ColumnSummaries map[string]ColumnSummary
+
+// ColumnSummary is the values of one column's summaries, by the summarizer's kind: a sum, an
+// average or a count as a number, or as text for a Decimal or a whole number past what a JavaScript
+// number holds, and a range as its Min and Max. A summary of no values is null.
+type ColumnSummary struct {
+	// Average is the average of the values that aren't empty.
+	Average Nullable[jsontext.Value] `json:"average,omitzero"`
+	// Count is how many records have a value.
+	Count *int64 `json:"count,omitzero"`
+	// Range is the smallest and the largest value, as the records carry them.
+	Range *SummaryRange `json:"range,omitzero"`
+	// Sum is the sum of the values.
+	Sum Nullable[jsontext.Value] `json:"sum,omitzero"`
+}
+
+// SummaryRange is the smallest and the largest of a column's values, each a number, text or null.
+type SummaryRange struct {
+	Max jsontext.Value `json:"max"`
+	Min jsontext.Value `json:"min"`
+}
+
+// TableSummaries is the summaries of a list's columns: over the records of the page, when they
+// aren't all the matching records, and over all the records that the query matches.
+type TableSummaries struct {
+	// All is the summaries of all the records that the list's search, filters and tab match.
+	All ColumnSummaries `json:"all"`
+	// Page is the summaries of the page's records, which a list with one page, or one that scrolls on
+	// without pages, has none of.
+	Page ColumnSummaries `json:"page,omitzero"`
+}

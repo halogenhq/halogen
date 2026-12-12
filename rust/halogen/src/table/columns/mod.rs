@@ -37,6 +37,68 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
         .collect()
 }
 
+/// The closure of an editable column's `disabled_with`, which says for which records its cell is
+/// read-only.
+pub(crate) type DisabledFn<M> = Box<dyn Fn(&M) -> bool + Send + Sync>;
+
+/// The state of an editable column's cell of `record`: disabled when `disabled` holds for it.
+pub(crate) fn editable_cell_state<M>(disabled: Option<&DisabledFn<M>>, record: &M) -> Option<CellState> {
+    disabled.filter(|disabled| disabled(record)).map(|_| CellState {
+        disabled: true,
+        ..CellState::default()
+    })
+}
+
+/// Gives an editable column type the setters every editable column has. The type must be
+/// `$ty<M, V>`, with a `disabled: Option<DisabledFn<M>>` member and a `builtin` member whose
+/// schema has `without_optimistic`.
+macro_rules! editable {
+    ($ty:ident) => {
+        impl<M, V> $ty<M, V> {
+            /// Disables the control in the cell of each record that `disabled` holds for, which shows
+            /// the record's value, and refuses a write of that cell with a `403`, as in
+            /// `disabled_with(|comment: &Comment| comment.deleted_at.is_some())`. The closure runs on
+            /// the server, over each row the list reads and over the record that a write reaches.
+            pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+                self.disabled = Some(Box::new(disabled));
+                self
+            }
+
+            /// Shows the new value only once the server saved it, rather than at once.
+            pub fn without_optimistic(mut self) -> Self {
+                self.builtin.without_optimistic = true;
+                self
+            }
+        }
+    };
+}
+
+pub(super) use editable;
+
+/// The key of the request's context that names the editable column whose cell the request writes.
+const WRITTEN_CELL: &str = "halogen.written_cell";
+
+/// Has the current request's update refuse its write when the cell of the column `name` is
+/// read-only for the record that it reaches, through the column's `disabled_with`.
+pub(crate) fn write_cell(name: &str) {
+    laravel::context::add_hidden(WRITTEN_CELL, name);
+}
+
+/// The column whose cell the current request writes, if [`write_cell`] names one.
+fn written_cell() -> Option<String> {
+    laravel::context::Context::current()?;
+    laravel::context::get_hidden(WRITTEN_CELL)
+}
+
+/// Refuses with a `403` the write of a cell that `table` shows read-only for `record`, when the
+/// current request writes one.
+pub fn check_written_cell<M: 'static>(table: &super::Table<M>, record: &M) -> laravel::Result<()> {
+    match written_cell() {
+        Some(name) if table.is_cell_disabled(&name, record) => Err(laravel::abort(403)),
+        _ => Ok(()),
+    }
+}
+
 type CellFn<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
 
 /// The closures that give each record's cell a tooltip, a color, an icon or a description of its
@@ -67,6 +129,7 @@ impl<M> CellStates<M> {
             color: self.color.as_ref().and_then(|cell| cell(record)),
             icon: self.icon.as_ref().and_then(|cell| cell(record)),
             description: self.description.as_ref().and_then(|cell| cell(record)),
+            disabled: false,
         };
         (!state.is_empty()).then_some(state)
     }
@@ -97,5 +160,30 @@ mod tests {
         assert_eq!(problems.len(), 2);
         assert!(problems[0].starts_with("PostResource's TextInputColumn `title`"));
         assert!(problems[1].contains("`views`"));
+    }
+
+    #[test]
+    fn a_cell_that_disabled_with_holds_for_is_read_only_for_its_record() {
+        let table = Table::<Post>::new().columns((
+            ToggleColumn::new(Post::PUBLISHED).disabled_with(|_: &Post| true),
+            TextInputColumn::new(Post::TITLE).disabled_with(|_: &Post| false),
+            TextInputColumn::new(Post::VIEWS),
+        ));
+        assert!(table.is_cell_disabled("published", &Post));
+        assert!(!table.is_cell_disabled("title", &Post));
+        assert!(!table.is_cell_disabled("views", &Post));
+        assert!(!table.is_cell_disabled("body", &Post));
+        let disabled: DisabledFn<Post> = Box::new(|_| true);
+        assert_eq!(
+            serde_json::to_value(editable_cell_state(Some(&disabled), &Post)).unwrap(),
+            serde_json::json!({ "disabled": true })
+        );
+        assert_eq!(editable_cell_state(None, &Post), None);
+    }
+
+    #[test]
+    fn a_write_that_names_no_cell_refuses_nothing() {
+        let table = Table::<Post>::new().columns((ToggleColumn::new(Post::PUBLISHED).disabled_with(|_: &Post| true),));
+        assert!(check_written_cell(&table, &Post).is_ok());
     }
 }

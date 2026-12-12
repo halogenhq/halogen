@@ -11,14 +11,18 @@
 //!
 //! Each job keeps its records' outcomes in the cache, and the batch's `finally` callback sums them up
 //! in a database notification to the user who ran the action, as the toast of a run during the
-//! request would. A `Queueable` can't be generic, so `#[halogen::resource]` generates the job and the
-//! callback for each resource in the host crate, and [`QueuedActions`] names them for
-//! `halogen::testing`.
+//! request would. A `Queueable` can't be generic, so `#[halogen::resource]` and
+//! `#[halogen::relation_manager]` generate the job and the callback for each resource and manager in
+//! the host crate, and [`QueuedActions`] names them for `halogen::testing`. A manager's job binds
+//! the manager to its owner again as the owner's edit page does, so the owner's policy and the
+//! related resource's both authorize the run again.
 //!
 //! The panel's pages show the user's runs that go on in the shared `queuedRuns` prop, from
 //! `find_batch`, live on the user's channel in a panel that broadcasts, as each job tells it there,
 //! and polled otherwise. `DELETE {panel}/queued-runs/{id}` cancels one with `cancel_batch`: the jobs
 //! that haven't started are skipped, and the notification counts their records as not attempted.
+//! The prop follows the user's imports too, each by its workflow's run and the rows that its jobs
+//! wrote (see [`crate::import`]), and cancels one with `workflow::cancel`.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -28,16 +32,18 @@ use laravel::cache;
 use laravel::inertia::{LiveChannel, LiveListener};
 use laravel::queue::{self, Batch, BatchId};
 use laravel::time::ToSpan;
+use laravel::workflow::RunId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
-use crate::Notification;
 use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::origin::Origin;
 use crate::panel::AnyPanel;
+use crate::relation_manager::{Managed, reach};
 use crate::schema::{self, Status};
+use crate::{Notification, Resource};
 
 /// How long an in-request bulk run goes on before it stops between two records, well within the
 /// timeout that a proxy commonly gives a request. The records that it didn't get to are counted as
@@ -58,8 +64,8 @@ const RUNNING: &str = "halogen.queued";
 /// How long the cache keeps a run's outcomes and the list of a user's runs.
 const LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The jobs of a resource's queued actions, which `#[halogen::resource]` generates in the host
-/// crate and `halogen::testing` runs one at a time
+/// The jobs of a resource's or a relation manager's queued actions, which `#[halogen::resource]` and
+/// `#[halogen::relation_manager]` generate in the host crate and `halogen::testing` runs one at a time
 /// ([`QueueAssertions::queued_run`](crate::testing::QueueAssertions::queued_run)).
 pub trait QueuedActions {
     /// A job of a queued run: one chunk of its records.
@@ -101,6 +107,9 @@ pub struct QueuedRun {
     /// callback enter.
     #[serde(default)]
     origin: Origin,
+    /// The relation manager whose action it is, of a record of `resource`, for a run of a manager's.
+    #[serde(default)]
+    manager: Option<Managed>,
 }
 
 impl QueuedRun {
@@ -156,6 +165,16 @@ impl QueuedRun {
             success_title: None,
             failure_title: None,
             origin: Origin::current(),
+            manager: None,
+        }
+    }
+
+    /// The run of an action of the relation manager of `relation` on the record of the resource
+    /// whose route key is `owner`, the resource that the run names.
+    pub(crate) fn managed(self, owner: String, relation: String) -> Self {
+        Self {
+            manager: Some(Managed::new(&owner, &relation)),
+            ..self
         }
     }
 
@@ -184,10 +203,14 @@ impl QueuedRun {
         &self.keys
     }
 
-    /// The name of the run's batch, `halogen.action.{resource}.{action}`, which `halogen::testing`
-    /// asserts on.
+    /// The name of the run's batch, `halogen.action.{resource}.{action}`, or
+    /// `halogen.action.{resource}.{relation}.{action}` for a relation manager's, which
+    /// `halogen::testing` asserts on.
     pub fn batch_name(&self) -> String {
-        batch_name(&self.resource, &self.action)
+        match &self.manager {
+            Some(manager) => format!("{BATCH_PREFIX}{}.{}.{}", self.resource, manager.relation, self.action),
+            None => format!("{BATCH_PREFIX}{}.{}", self.resource, self.action),
+        }
     }
 
     /// How many jobs run it: one for each chunk of its keys, and one for a run on none.
@@ -229,9 +252,16 @@ impl QueuedRun {
 /// The start of the name of a queued run's batch.
 pub(crate) const BATCH_PREFIX: &str = "halogen.action.";
 
-/// The name of the batch of a run of the action `action` of the resource `resource`.
-fn batch_name(resource: &str, action: &str) -> String {
-    format!("{BATCH_PREFIX}{resource}.{action}")
+/// The names of the [queued](ActionDefinition::queued) actions of `places`, each a list's actions as
+/// the schema has them, whose runs tell their user how they went in a database notification.
+pub fn queued_actions(places: &[Vec<schema::ActionItem>]) -> Vec<String> {
+    places
+        .iter()
+        .flatten()
+        .flat_map(schema::ActionItem::actions)
+        .filter(|action| action.queued)
+        .map(|action| action.name.clone())
+        .collect()
 }
 
 /// Panics when `definition`, of the action `name`, is queued and also downloads, shows its outcome
@@ -241,7 +271,7 @@ pub(super) fn assert_queueable<M, I>(name: &str, definition: &ActionDefinition<M
         return;
     }
     assert!(
-        !definition.downloads && !definition.undoable && !definition.per_record.is_optimistic(),
+        !definition.downloads && !definition.undoable && !definition.is_optimistic(),
         "the action `{name}` runs on the queue, after the request: it can't download a file, show its \
          outcome at once or offer an undo",
     );
@@ -300,18 +330,20 @@ struct Outcomes {
 /// `user` under the panel and the tenant of the request that ran the action, once the panel's
 /// access rule still lets them in and they still belong to the tenant, through the same path as a
 /// run during the request, and keeps what it did with each record for the run's notification. A
-/// record that fails or is skipped is counted, not an error of the job.
+/// record that fails or is skipped is counted, not an error of the job. A relation manager's run
+/// binds the manager to its owner again, as the owner's edit page does.
 ///
 /// # Errors
 ///
-/// Fails when the user lost access to the panel or the tenant, the resource or the action is gone,
-/// or the cache can't keep the outcomes.
+/// Fails when the user lost access to the panel, the tenant or the manager's owner, the resource,
+/// the manager or the action is gone, or the cache can't keep the outcomes.
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
     let panel = run.origin.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
-    let resource = panel.find(&run.resource)?;
-    let related = panel.related_resources(&**resource);
+    let resource = reach(&panel, user, &run.resource, run.manager.as_ref()).await?;
+    let resource: &dyn Resource<U> = &*resource;
+    let related = panel.related_resources(resource);
     let keys = &run.keys;
     let outcomes = match &run.kind {
         QueuedKind::Bulk => {
@@ -370,7 +402,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         }
     };
     cache::put(&run.outcome_key(chunk), outcomes, LIFETIME).await?;
-    progressed(&panel, user, run).await;
+    progressed(&panel, user, &run.id).await;
     Ok(())
 }
 
@@ -404,7 +436,7 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         }
         toast = toast.or(outcomes.toast);
     }
-    progressed(&panel, user, run).await;
+    progressed(&panel, user, &run.id).await;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),
         (QueuedKind::Record { .. }, Some(toast)) => notification_of(toast),
@@ -439,10 +471,10 @@ fn notification_of(toast: schema::Notification) -> Notification {
     }
 }
 
-/// Tells the browsers of `user` that `run` went on, in a panel that broadcasts, so that their
-/// `queuedRuns` prop reloads. Progress is a hint: the run's notification tells its outcome, so a
-/// broadcast that fails doesn't fail the job.
-async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) {
+/// Tells the browsers of `user` that the run whose ID is `id`, a queued run's or an import's, went
+/// on, in a panel that broadcasts, so that their `queuedRuns` prop reloads. Progress is a hint: the
+/// run's notification tells its outcome, so a broadcast that fails doesn't fail the job.
+pub(crate) async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: &str) {
     if !crate::broadcast::is_connected(panel) {
         return;
     }
@@ -450,7 +482,7 @@ async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun
         return;
     };
     let sent = laravel::broadcast::private(crate::broadcast::user_channel(&key))
-        .send(PROGRESS_EVENT, json!({ "id": run.id }))
+        .send(PROGRESS_EVENT, json!({ "id": id }))
         .await;
     if let Err(error) = sent {
         tracing::warn!(%error, "a queued run's progress wasn't broadcast");
@@ -460,9 +492,30 @@ async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun
 /// A run of a user's that the `queuedRuns` prop follows.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Followed {
-    batch: BatchId,
+    #[serde(flatten)]
+    source: Source,
     label: String,
     records: u64,
+}
+
+/// What a followed run's progress comes from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Source {
+    /// A queued action's batch.
+    Batch { batch: BatchId },
+    /// An import, by its ID, and the workflow's run that writes it.
+    Import { import: String, run: RunId },
+}
+
+impl Followed {
+    /// The run's ID on the wire: its batch's, or its import's.
+    fn id(&self) -> String {
+        match &self.source {
+            Source::Batch { batch } => batch.to_string(),
+            Source::Import { import, .. } => import.clone(),
+        }
+    }
 }
 
 /// The cache key of the runs of the user whose files' directory is `owner`.
@@ -499,11 +552,63 @@ async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> lara
 /// Fails when the cache can't be read or written.
 pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: BatchId) -> laravel::Result<()> {
     let followed = Followed {
-        batch,
+        source: Source::Batch { batch },
         label: run.label.clone(),
         records: run.keys.len() as u64,
     };
     change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+}
+
+/// Follows the import `import` of `rows` rows, labelled `label`, whose workflow's run is `run`, among
+/// the runs of `user` that the panel's pages show.
+pub(crate) async fn follow_import<U: Authenticatable>(
+    user: &U,
+    import: &str,
+    run: RunId,
+    label: String,
+    rows: u64,
+) -> laravel::Result<()> {
+    let followed = Followed {
+        source: Source::Import {
+            import: import.to_owned(),
+            run,
+        },
+        label,
+        records: rows,
+    };
+    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+}
+
+/// How far a followed run has gone: none once its batch or its import's run is gone.
+struct Progress {
+    progress: u8,
+    is_finished: bool,
+    is_cancelled: bool,
+}
+
+impl Followed {
+    async fn progress(&self) -> laravel::Result<Option<Progress>> {
+        Ok(match &self.source {
+            Source::Batch { batch } => queue::find_batch(*batch).await?.map(|batch| Progress {
+                progress: batch.progress(),
+                is_finished: batch.is_finished(),
+                is_cancelled: batch.is_cancelled(),
+            }),
+            Source::Import { import, run } => {
+                crate::import::progress(import, *run, self.records)
+                    .await?
+                    .map(|(progress, status)| Progress {
+                        progress,
+                        is_finished: status == laravel::workflow::Status::Completed,
+                        // A run that failed stopped as a cancelled one did, which its notification says.
+                        is_cancelled: matches!(
+                            status,
+                            laravel::workflow::Status::Cancelled | laravel::workflow::Status::Failed
+                        ),
+                    })
+            }
+        })
+    }
 }
 
 /// The runs of `user` that go on, with their progress, as the `queuedRuns` prop shows them, and
@@ -520,27 +625,27 @@ pub(crate) async fn runs<U: PanelUser>(
     let mut shown = Vec::with_capacity(followed.len());
     let mut over = Vec::new();
     for run in followed {
-        let Some(batch) = queue::find_batch(run.batch).await? else {
-            over.push(run.batch);
+        let Some(progress) = run.progress().await? else {
+            over.push(run.source);
             continue;
         };
-        let is_over = batch.is_finished() || batch.is_cancelled();
+        let id = run.id();
         shown.push(schema::props::QueuedRun {
-            id: run.batch.to_string(),
+            cancel_url: panel.url(&format!("/queued-runs/{id}")),
+            id,
             label: run.label.clone(),
             records: run.records,
-            progress: batch.progress(),
-            is_finished: batch.is_finished(),
-            is_cancelled: batch.is_cancelled(),
-            cancel_url: panel.url(&format!("/queued-runs/{}", run.batch)),
+            progress: progress.progress,
+            is_finished: progress.is_finished,
+            is_cancelled: progress.is_cancelled,
         });
-        if is_over {
-            over.push(run.batch);
+        if progress.is_finished || progress.is_cancelled {
+            over.push(run.source);
         }
     }
     // Only the runs read here as over go, and a run followed since stays.
     if !over.is_empty() {
-        change_runs(&key, |runs| runs.retain(|run| !over.contains(&run.batch))).await?;
+        change_runs(&key, |runs| runs.retain(|run| !over.contains(&run.source))).await?;
     }
     Ok(shown)
 }
@@ -554,17 +659,21 @@ pub(crate) fn runs_listener(user: &Value) -> LiveListener {
     )
 }
 
-/// Cancels the run of `user` whose batch is `id`: its jobs that haven't started are skipped. A `404`
-/// for a batch that isn't one of the user's runs that go on.
+/// Cancels the run of `user` whose ID is `id`: a queued run's jobs that haven't started are
+/// skipped, and an import's run stops before its next chunk. A `404` for a run that isn't one of the
+/// user's runs that go on.
 pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::Result<()> {
-    let id: BatchId = id.parse().map_err(|_| laravel::abort(404))?;
     let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(user)))
         .await?
         .unwrap_or_default();
-    if !followed.iter().any(|run| run.batch == id) {
-        return Err(laravel::abort(404));
+    let run = followed
+        .into_iter()
+        .find(|run| run.id() == id)
+        .ok_or_else(|| laravel::abort(404))?;
+    match run.source {
+        Source::Batch { batch } => queue::cancel_batch(batch).await,
+        Source::Import { run, .. } => laravel::workflow::cancel(run).await.map(drop),
     }
-    queue::cancel_batch(id).await
 }
 
 #[cfg(test)]
@@ -586,6 +695,7 @@ mod tests {
             success_title: None,
             failure_title: None,
             origin: Origin::default(),
+            manager: None,
         }
     }
 
@@ -597,6 +707,25 @@ mod tests {
         assert_eq!(planned.chunk_keys(2), &planned.keys()[200..]);
         assert_eq!(planned.chunk_keys(3), &[] as &[String]);
         assert_eq!(planned.batch_name(), "halogen.action.subscribers.unsubscribe-selected");
+    }
+
+    #[test]
+    fn a_managers_run_names_its_batch_by_the_owners_resource_and_the_relation() {
+        let managed = run(3).managed("42".into(), "subscriptions".into());
+        assert_eq!(
+            managed.batch_name(),
+            "halogen.action.subscribers.subscriptions.unsubscribe-selected"
+        );
+        let decoded: QueuedRun = serde_json::from_value(serde_json::to_value(&managed).unwrap()).unwrap();
+        assert_eq!(decoded, managed, "a job carries the manager to bind it again");
+    }
+
+    #[test]
+    fn a_run_without_a_manager_reads_as_a_resources() {
+        let mut queued = serde_json::to_value(run(1)).unwrap();
+        queued.as_object_mut().unwrap().remove("manager");
+        let decoded: QueuedRun = serde_json::from_value(queued).unwrap();
+        assert_eq!(decoded.batch_name(), "halogen.action.subscribers.unsubscribe-selected");
     }
 
     #[test]
@@ -627,5 +756,18 @@ mod tests {
             RecordOutcome::NotAttempted(Some("out of time".into()))
         );
         assert!(!TimeBudget(None).is_spent(), "a queued run's job has no budget");
+    }
+
+    #[test]
+    fn a_followed_run_reads_back_as_a_batch_or_an_import() {
+        let uuid = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10";
+        let batch: Followed =
+            serde_json::from_value(json!({ "batch": uuid, "label": "Unsubscribe", "records": 3 })).unwrap();
+        assert!(matches!(batch.source, Source::Batch { .. }));
+        assert_eq!(batch.id(), uuid);
+        let import = json!({ "import": "01JQ", "run": uuid, "label": "Import Subscribers", "records": 250 });
+        let import: Followed = serde_json::from_value(import).unwrap();
+        assert!(matches!(import.source, Source::Import { .. }));
+        assert_eq!(import.id(), "01JQ", "an import is cancelled by its own ID");
     }
 }

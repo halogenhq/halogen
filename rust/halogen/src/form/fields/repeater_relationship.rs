@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use super::repeater::Repeater;
 use crate::form::{Form, FormInput, FormValue, relation_name};
-use crate::model_column::{HasQuery, HasRelation, ModelColumn};
+use crate::model_column::{HasQuery, HasRelation, ModelColumn, Position};
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
 
@@ -346,30 +346,6 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
             .authorize()
     }
 }
-
-/// A column type that [`Repeater::order_column`] writes each item's position to: `i16`, `i32` or
-/// `i64`.
-#[diagnostic::on_unimplemented(
-    message = "a repeater can't keep its order in a column of type `{Self}`",
-    label = "this column isn't an integer",
-    note = "`order_column` takes an `i16`, `i32` or `i64` column of the related model, which holds each item's position"
-)]
-pub trait Position: TryFrom<usize> + sealed::Sealed {}
-
-mod sealed {
-    pub trait Sealed {}
-}
-
-macro_rules! position {
-    ($($ty:ty),*) => {
-        $(
-            impl sealed::Sealed for $ty {}
-            impl Position for $ty {}
-        )*
-    };
-}
-
-position!(i16, i32, i64);
 
 /// The items of a has-many repeater, as validation keeps them: an object of each item's values.
 struct ItemValues;

@@ -119,6 +119,15 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	return action
 }
 
+// LabelCreate words a relation manager's Create for its related records'
+// model, "New post", unless its definition sets a label.
+func (a *Action) LabelCreate(model string) {
+	if a.Builtin != BuiltinCreate || a.LabelKey == "" {
+		return
+	}
+	a.LabelKey, a.LabelReplace = "resources.actions.new", map[string]string{"label": model}
+}
+
 // Action is an action bound to its resource: its schema, and what the panel
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
@@ -129,8 +138,10 @@ type Action struct {
 	// LabelKey is the catalog key of a built-in's label, which the page
 	// words in the request's locale.
 	LabelKey string
-	Builtin  Builtin
-	Kind     ActionKind
+	// LabelReplace is the values of the label's :placeholders.
+	LabelReplace map[string]string
+	Builtin      Builtin
+	Kind         ActionKind
 	// Visible, when set, says whether the action shows on record.
 	Visible func(ctx context.Context, record any) bool
 	// Disabled, when set, says whether the action shows disabled on record.

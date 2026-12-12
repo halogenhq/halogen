@@ -3192,6 +3192,15 @@ export type ResourcesIndexProps = SharedProps & {
      */
     heading?: PageHeading;
     /**
+     * The values of the table's lazy columns, by the route key of each record and then by column name,
+     * which the page asks for as its rows show: those of the page's records, or those of the records
+     * whose route keys the query string's `lazy[]` names alone, as a list asks for the rows that it
+     * appended or reloaded. `null` for a table without lazy columns.
+     */
+    lazyStates?: {
+        [k: string]: ResourceRecord;
+    } | null;
+    /**
      * The table's search, sort, group, filters, tab and page.
      */
     query: TableQuery;
@@ -3213,7 +3222,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordVersions?: RecordVersions | null;
     /**
-     * The page of records that the query asks for.
+     * The page of records that the query asks for. On a list that scrolls infinitely, a partial
+     * reload whose query string's `row` names a record's route key holds that record's row alone,
+     * which the browser matches to the row it holds by the route key, as a cell's write asks for it.
      */
     records: Records;
     /**
@@ -3240,6 +3251,10 @@ export type ResourcesIndexProps = SharedProps & {
      * or the cluster's that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The summaries of the columns that summarize their values: none for a table without any.
+     */
+    summaries?: TableSummaries | null;
     /**
      * How many records each tab with a badge keeps, by name, which load after the page: none
      * when no tab counts.
@@ -4475,6 +4490,10 @@ export interface RelationManagerTable {
      * The manager's schema, as the user may see it.
      */
     resource: Resource;
+    /**
+     * The summaries of the columns that summarize their values, when any does.
+     */
+    summaries?: TableSummaries;
 }
 /**
  * The client that asks for a user's consent, from its metadata document or its registration.
@@ -4988,6 +5007,37 @@ export interface BulkActionNames {
     [k: string]: string[];
 }
 /**
+ * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
+ * average or a count as a number, or as text for a `Decimal` or a whole number past what a
+ * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "ColumnSummaries".
+ */
+export interface ColumnSummaries {
+    [k: string]: {
+        /**
+         * The average of the values that aren't empty.
+         */
+        average?: number | string | null;
+        /**
+         * How many records have a value.
+         */
+        count?: number;
+        /**
+         * The smallest and the largest value, as the records carry them.
+         */
+        range?: {
+            max: number | string | null;
+            min: number | string | null;
+        };
+        /**
+         * The sum of the values.
+         */
+        sum?: number | string | null;
+    };
+}
+/**
  * The URLs of the files that a record's file fields hold, by field and then by path, which the
  * edit and View pages preview them with. A private file's URL is signed, and expires.
  *
@@ -5069,6 +5119,24 @@ export interface RecordVersions {
  */
 export interface ResourceRecord {
     [k: string]: unknown;
+}
+/**
+ * The summaries of a list's columns: over the records of the page, when they aren't all the
+ * matching records, and over all the records that the query matches.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "TableSummaries".
+ */
+export interface TableSummaries {
+    /**
+     * The summaries of all the records that the list's search, filters and tab match.
+     */
+    all: ColumnSummaries;
+    /**
+     * The summaries of the page's records, which a list with one page, or one that scrolls on
+     * without pages, has none of.
+     */
+    page?: ColumnSummaries;
 }
 /**
  * An entry of a list of actions: an action, or a group of them.
@@ -5430,6 +5498,11 @@ export type TextColumn = ColumnBase & {
      */
     labels?: ValueLabel[];
     /**
+     * Whether the value is one that the server computes apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds it.
+     */
+    lazy?: boolean;
+    /**
      * How many characters show before the text is cut, with the whole text on hover.
      */
     limit?: number;
@@ -5469,6 +5542,10 @@ export type TextColumn = ColumnBase & {
      * Text after the value, such as a unit.
      */
     suffix?: string;
+    /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
     /**
      * How long the time of a `format` is written, short without one, as in "2:30 PM".
      */
@@ -9009,6 +9086,13 @@ export type SplitKey = 'Tab' | ' ' | ',' | ';';
  */
 export type Status = 'success' | 'warning' | 'danger' | 'info';
 /**
+ * What a [`Summarizer`] computes over the values of its column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SummaryKind".
+ */
+export type SummaryKind = 'sum' | 'average' | 'count' | 'range';
+/**
  * A text input's `type`, when it isn't `text`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -9154,6 +9238,15 @@ export interface Action {
      * The action's wire ID.
      */
     name: string;
+    /**
+     * The values that each row the action runs on shows at once, by column name, until the server
+     * answers: what the action writes, the same on every record, for a bulk action's selected rows
+     * and a record action's row alike. A record action whose state has its own `optimistic` shows
+     * that instead. A refused run puts the rows back.
+     */
+    optimistic?: {
+        [k: string]: unknown;
+    };
     /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
@@ -10430,8 +10523,31 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
- * it under [`CELL_STATES`], and it wins over the column's own props.
+ * A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
+ * `kind`, for the page, for all the matching records and for each group.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Summarizer".
+ */
+export interface Summarizer {
+    /**
+     * What the summary computes, which also names its value.
+     */
+    kind: SummaryKind;
+    /**
+     * What the summary's value is headed by, rather than the kind's own word.
+     */
+    label?: string;
+    /**
+     * The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's
+     * or the panel's.
+     */
+    locale?: string;
+}
+/**
+ * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
+ * record's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own
+ * props.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CellState".
@@ -10445,6 +10561,11 @@ export interface CellState {
      * The text shown, smaller, below the value.
      */
     description?: string;
+    /**
+     * Whether an editable column's control is disabled in this record's cell, whose write the
+     * server refuses.
+     */
+    disabled?: boolean;
     /**
      * The icon of the cell's value.
      */
@@ -11746,6 +11867,11 @@ export interface Table {
      */
     recordClick?: RecordClick;
     /**
+     * Whether the user may put the records in order, which the list sends to
+     * `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+     */
+    reorderable?: boolean;
+    /**
      * How long the search input waits after the last keystroke before it searches, in
      * milliseconds: 500 without one.
      */
@@ -12769,7 +12895,7 @@ export interface UserMenu {
     position?: UserMenuPosition;
 }
 /**
- * A run of a queued action that the user started, as the pages show its progress.
+ * A run of a queued action or an import that the user started, as the pages show its progress.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "QueuedRun".
@@ -12780,11 +12906,11 @@ export interface QueuedRun {
      */
     cancelUrl: string;
     /**
-     * The run's batch.
+     * The run's batch, or the import's ID.
      */
     id: string;
     /**
-     * Whether the user cancelled it.
+     * Whether the user cancelled it, or an import's run failed.
      */
     isCancelled: boolean;
     /**
@@ -12792,7 +12918,7 @@ export interface QueuedRun {
      */
     isFinished: boolean;
     /**
-     * The action's label, such as "Unsubscribe".
+     * The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
      */
     label: string;
     /**
@@ -12800,7 +12926,7 @@ export interface QueuedRun {
      */
     progress: number;
     /**
-     * How many records it runs on.
+     * How many records or rows it runs on.
      */
     records: number;
 }

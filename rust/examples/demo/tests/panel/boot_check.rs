@@ -11,7 +11,7 @@ use app::admin::actions::ClearMyDrafts;
 use app::admin::components::MapPicker;
 use app::admin::pages::CalendarPage;
 use app::admin::panel;
-use app::admin::resources::PostResource;
+use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
 use halogen::custom::CustomField;
@@ -254,6 +254,30 @@ fn an_action_placed_where_it_cannot_run_fails_the_boot() {
 - the `misplaced-posts` resource's import tells its user how it went in a database notification: add \
          `database_notifications` to the panel"
     );
+}
+
+#[test]
+fn a_queued_action_on_a_panel_without_database_notifications_fails_the_boot() {
+    let report = boot_report(
+        &Panel::<User>::new(any_user)
+            .renderer::<React>()
+            .resource::<IssueResource>()
+            .resource::<SubscriberResource>(),
+    );
+
+    for (resource, action) in [
+        ("issues", "send-issue"),
+        ("subscribers", "unsubscribe-selected"),
+        ("subscribers", "email-selected-subscribers"),
+    ] {
+        assert!(
+            report.contains(&format!(
+                "- the `{resource}` resource's `{action}` runs on the queue and tells its user how it went in a \
+                 database notification: add `database_notifications` to the panel"
+            )),
+            "{report}"
+        );
+    }
 }
 
 /// Files categories under `posts`, the posts' slug.

@@ -112,13 +112,13 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
 pub(super) struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     pub(super) keys: Vec<TokenStream>,
-    /// `eager`, `relation_values`, `order`, `joined`, `sort_target` and `sort_load`, and the helpers
-    /// they and `search_condition` call.
+    /// `related_trash`, `eager`, `relation_values`, `order`, `joined`, `sort_target` and
+    /// `foreign_key`, and the helpers they and `search_condition` call.
     pub(super) fns: TokenStream,
     /// The branches of `sort_value` for the relationships' columns and the counts.
     pub(super) sort_values: TokenStream,
-    /// The checks that `new` runs on the built table: that a relationship's sortable column has a
-    /// `#[belongs_to]` relation, whose foreign key the record holds.
+    /// The checks that `new` runs on the built table: that a relationship's sortable column, and a
+    /// group by a related record, has a `#[belongs_to]` relation, whose foreign key the record holds.
     pub(super) boot_checks: TokenStream,
     /// The branches of `is_nullable` for the relationships' columns.
     pub(super) nullable: TokenStream,
@@ -133,20 +133,32 @@ pub(super) struct Relations {
 }
 
 /// The code that loads, reads, searches and sorts the table's relation columns, and loads and reads
-/// the export's `exported` ones, which the table doesn't show. Each column's value comes from its
+/// the export's `exported` ones, which the table doesn't show. An aggregate's value comes from its
 /// relation field, as in `post.comments.count()`, so a model's `serde(rename_all)` doesn't change its
-/// key. A column's relation is the field and the relation method of its name.
-pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: &[RelationColumn]) -> Relations {
+/// key, and leaves out the related records in the trash when the panel's resource of the related
+/// model soft-deletes them. A related record's column through a `#[belongs_to]` relation is read as
+/// a subquery of the list's own query, through the relation with its owner key and its `filter`,
+/// when the column's type orders, and through any other relation, or of a type that doesn't, from
+/// the related records that the relation loads. A column's relation is the field and the relation
+/// method of its name.
+pub(super) fn relations(
+    resource: &Ident,
+    user: &syn::Path,
+    columns: &[RelationColumn],
+    exported: &[RelationColumn],
+) -> Relations {
     let mut keys = Vec::new();
     let mut loads = Vec::new();
+    let mut has_titles = false;
+    let mut trashed: Vec<&Ident> = Vec::new();
     let mut values = Vec::new();
     let mut searches = Vec::new();
     let mut search_keys = Vec::new();
     let mut joins = Vec::new();
     let mut targets = Vec::new();
-    let mut sort_loads = Vec::new();
     let mut sort_values = Vec::new();
     let mut checks = Vec::new();
+    let mut group_checks = Vec::new();
     let mut nullable = Vec::new();
     let mut texts = Vec::new();
     let mut counts = Vec::new();
@@ -166,34 +178,58 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
             let RelatedColumn { model, column } = related;
             quote_spanned!(span=> ::laravel::model::Column::name(&#model::#column))
         };
+        // An aggregate over the relation's records, without those in the trash.
+        let aggregate = |method: TokenStream, column: Option<&RelatedColumn>| {
+            let column = column.map(|RelatedColumn { model, column }| quote_spanned!(span=> , #model::#column));
+            quote_spanned!(span=>
+                builder = match trash.of(#relation_name) {
+                    ::core::option::Option::Some(untrashed) => builder.#method(
+                        ::laravel::model::Relation::query(ResourceModel::#relation, |query| query.filter(untrashed)) #column
+                    ),
+                    ::core::option::Option::None => builder.#method(ResourceModel::#relation #column),
+                };
+            )
+        };
+        if !matches!(column.value, RelationValue::Column(_)) && !trashed.contains(&relation) {
+            trashed.push(relation);
+        }
         let (value, load, read) = match &column.value {
-            RelationValue::Column(related) => {
+            RelationValue::Column(related @ RelatedColumn { model, column }) => {
+                has_titles = true;
                 let title = name(related);
                 (
                     quote!(Column(#title)),
-                    quote_spanned!(span=> with(ResourceModel::#relation)),
+                    quote_spanned!(span=>
+                        builder = match foreign_key(#relation_name) {
+                            ::core::option::Option::Some(_) => (&Title(ResourceModel::#relation, #model::#column)).load_title(builder),
+                            ::core::option::Option::None => builder.with(ResourceModel::#relation),
+                        };
+                    ),
                     // A relation to many records, such as tags, holds the column of each.
                     quote_spanned!(span=>
-                        ::halogen::macro_support::to_wire(match ::halogen::json::to_value(model.#relation.try_loaded())? {
-                            Value::Array(related) => Value::Array(
-                                related
-                                    .iter()
-                                    .map(|related| related.get(#title).cloned().unwrap_or(Value::Null))
-                                    .collect(),
-                            ),
-                            related => related.get(#title).cloned().unwrap_or(Value::Null),
+                        ::halogen::macro_support::to_wire(match foreign_key(#relation_name).and_then(|_| (&TitleOf(&model.#relation, #model::#column)).read_title()) {
+                            ::core::option::Option::Some(title) => title,
+                            ::core::option::Option::None => match ::halogen::json::to_value(model.#relation.try_loaded())? {
+                                Value::Array(related) => Value::Array(
+                                    related
+                                        .iter()
+                                        .map(|related| related.get(#title).cloned().unwrap_or(Value::Null))
+                                        .collect(),
+                                ),
+                                related => related.get(#title).cloned().unwrap_or(Value::Null),
+                            },
                         })
                     ),
                 )
             }
             RelationValue::Count => (
                 quote!(Count),
-                quote_spanned!(span=> with_count(ResourceModel::#relation)),
+                aggregate(quote!(with_count), None),
                 quote_spanned!(span=> Value::from(model.#relation.count())),
             ),
             RelationValue::Exists => (
                 quote!(Exists),
-                quote_spanned!(span=> with_exists(ResourceModel::#relation)),
+                aggregate(quote!(with_exists), None),
                 quote_spanned!(span=> Value::from(model.#relation.exists())),
             ),
             RelationValue::Sum(related @ RelatedColumn { model, column }) => (
@@ -201,7 +237,7 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                     let column = name(related);
                     quote!(Sum(#column))
                 },
-                quote_spanned!(span=> with_sum(ResourceModel::#relation, #model::#column)),
+                aggregate(quote!(with_sum), Some(related)),
                 quote_spanned!(span=> ::halogen::macro_support::to_wire(::halogen::json::to_value(model.#relation.sum(#model::#column))?)),
             ),
             RelationValue::Avg(related @ RelatedColumn { model, column }) => (
@@ -209,14 +245,14 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                     let column = name(related);
                     quote!(Avg(#column))
                 },
-                quote_spanned!(span=> with_avg(ResourceModel::#relation, #model::#column)),
+                aggregate(quote!(with_avg), Some(related)),
                 quote_spanned!(span=> ::halogen::json::to_value(model.#relation.avg(#model::#column))?),
             ),
         };
         keys.push(quote_spanned!(span=>
             ::halogen::table::RelationKey::new(ResourceModel::#relation, ::halogen::table::RelationValue::#value, #key)
         ));
-        loads.push(quote!(if shown.contains(&#key) { builder = builder.#load; }));
+        loads.push(quote!(if shown.contains(&#key) { #load }));
         values.push(quote! {
             if shown.contains(&#key) {
                 values.insert(::std::string::String::from(#key), #read);
@@ -253,21 +289,23 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                         return collated(&column, name, ordering);
                     }
                 ));
-                sort_loads.push(quote_spanned!(span=>
-                    if name == #key {
-                        return builder.with(ResourceModel::#relation);
-                    }
-                ));
                 sort_values.push(quote_spanned!(span=>
                     if name == #key {
-                        let ::core::option::Option::Some(related) = model.#relation.try_loaded() else {
+                        let value = match foreign_key(#relation_name).and_then(|_| (&TitleOf(&model.#relation, #model::#column)).read_title()) {
+                            ::core::option::Option::Some(title) => ::core::option::Option::Some(title),
+                            ::core::option::Option::None => model
+                                .#relation
+                                .try_loaded()
+                                .map(::halogen::json::to_value)
+                                .transpose()?
+                                .map(|related| related.get(::laravel::model::Column::name(&#model::#column)).cloned().unwrap_or(Value::Null)),
+                        };
+                        let ::core::option::Option::Some(value) = value else {
                             return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
-                                "{} can't page after a record by `{name}` without its related record",
+                                "{} can't page after a record by `{name}` without its related record's title",
                                 ::core::stringify!(#resource),
                             )));
                         };
-                        let title = ::laravel::model::Column::name(&#model::#column);
-                        let value = ::halogen::json::to_value(related)?.get(title).cloned().unwrap_or(Value::Null);
                         return ::core::result::Result::Ok((&&Filtered(#model::#column)).literal(value));
                     }
                 ));
@@ -275,6 +313,15 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                     if name == #key && foreign_key(#relation_name).is_none() {
                         problems.push(::std::format!(
                             "{} can't sort by `{name}`: a table sorts by a related record's column through a \
+                             `#[belongs_to]` relation, whose foreign key the record holds",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                });
+                group_checks.push(quote! {
+                    if name == #key && foreign_key(#relation_name).is_none() {
+                        problems.push(::std::format!(
+                            "{} can't group by `{name}`: a table groups by a related record through a \
                              `#[belongs_to]` relation, whose foreign key the record holds",
                             ::core::stringify!(#resource),
                         ));
@@ -296,12 +343,12 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
             RelationValue::Count => {
                 targets.push(quote_spanned!(span=>
                     if name == #key {
-                        return ::laravel::db::expr(::laravel::model::Relation::count(ResourceModel::#relation));
-                    }
-                ));
-                sort_loads.push(quote_spanned!(span=>
-                    if name == #key {
-                        return builder.with_count(ResourceModel::#relation);
+                        return ::laravel::db::expr(match trash.of(#relation_name) {
+                            ::core::option::Option::Some(untrashed) => {
+                                ::laravel::model::Relation::count_where(ResourceModel::#relation, untrashed)
+                            }
+                            ::core::option::Option::None => ::laravel::model::Relation::count(ResourceModel::#relation),
+                        });
                     }
                 ));
                 sort_values.push(quote_spanned!(span=>
@@ -412,22 +459,13 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                 }
                 ::core::result::Result::Ok(::laravel::model::Relation::exists_where(relation, matches))
             }
-
-            /// The column that holds the foreign key of the model's `#[belongs_to]` relation of
-            /// that name.
-            fn foreign_key(relation: &str) -> ::core::option::Option<&'static ::laravel::model::Field<ResourceModel>> {
-                <ResourceModel as ::laravel::model::Model>::META
-                    .columns
-                    .iter()
-                    .find(|column| column.relations.iter().any(|name| *name == relation))
-            }
         }
     });
     let (eager, read) = if loads.is_empty() {
         (
             quote!(let _ = shown;),
             quote! {
-                let _ = (model, shown);
+                let _ = shown;
                 ::core::result::Result::Ok(Map::new())
             },
         )
@@ -444,13 +482,128 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
             },
         )
     };
+    let title_helpers = has_titles.then(|| {
+        quote! {
+            // A relationship's column, which a `#[belongs_to]` relation reads as a subquery of the
+            // list's own query when its type orders, and any other relation from its related records.
+            struct Title<R, C>(R, C);
+
+            trait LoadsTitleAlone {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel>;
+            }
+
+            impl<R, N, T> LoadsTitleAlone for Title<R, ::laravel::model::Column<N, T>>
+            where
+                R: ::laravel::model::IntoAggregate<ResourceModel, Related = N> + ::core::marker::Copy,
+                N: ::laravel::model::Model,
+                T: ::laravel::model::Ordered,
+            {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    builder.with_max(self.0, self.1)
+                }
+            }
+
+            trait LoadsRelated {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel>;
+            }
+
+            impl<R: ::laravel::model::IntoEager<ResourceModel> + ::core::marker::Copy, C> LoadsRelated for &Title<R, C> {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    builder.with(self.0)
+                }
+            }
+
+            // A `#[belongs_to]` field and its related record's column, whose subquery `Title` read,
+            // told apart the same way.
+            struct TitleOf<'a, F, C>(&'a F, C);
+
+            trait ReadsTitleAlone {
+                fn read_title(&self) -> ::core::option::Option<Value>;
+            }
+
+            impl<N: ::laravel::model::Model, T: ::laravel::model::Ordered> ReadsTitleAlone
+                for TitleOf<'_, ::laravel::model::BelongsTo<N>, ::laravel::model::Column<N, T>>
+            {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::Some(::halogen::json::to_value(self.0.max(self.1)).unwrap_or(Value::Null))
+                }
+            }
+
+            impl<N: ::laravel::model::Model, T: ::laravel::model::Ordered> ReadsTitleAlone
+                for TitleOf<'_, ::laravel::model::BelongsTo<::core::option::Option<N>>, ::laravel::model::Column<N, T>>
+            {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::Some(::halogen::json::to_value(self.0.max(self.1)).unwrap_or(Value::Null))
+                }
+            }
+
+            trait ReadsRelated {
+                fn read_title(&self) -> ::core::option::Option<Value>;
+            }
+
+            impl<F, C> ReadsRelated for &TitleOf<'_, F, C> {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::None
+                }
+            }
+        }
+    });
+    let trash = match trashed.is_empty() {
+        true => quote! {
+            let _ = user;
+            ::core::result::Result::Ok(RelatedTrash::default())
+        },
+        false => {
+            let names = trashed
+                .iter()
+                .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
+            quote! {
+                fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                    ::core::any::TypeId::of::<R::Related>()
+                }
+                let _ = user;
+                let mut trash = RelatedTrash::default();
+                #(
+                    let related = related_model(ResourceModel::#trashed);
+                    if let ::core::option::Option::Some(untrashed) =
+                        ::halogen::macro_support::untrashed_condition::<#user>(related).await?
+                    {
+                        trash.0.push((#names, untrashed));
+                    }
+                )*
+                ::core::result::Result::Ok(trash)
+            }
+        }
+    };
     let fns = quote! {
-        /// Loads the relations, or their aggregates, of the relation columns that the table or the
-        /// export shows.
+        /// The conditions that keep the related records of the aggregate columns' relations out of
+        /// the trash, by relation: for each relation whose related model's resource in the panel
+        /// soft-deletes its records.
+        #[derive(Clone, Default)]
+        struct RelatedTrash(::std::vec::Vec<(&'static str, ::laravel::db::Condition)>);
+
+        impl RelatedTrash {
+            /// The condition that keeps the related records of `relation` out of the trash, if any.
+            fn of(&self, relation: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                self.0.iter().find(|(name, _)| *name == relation).map(|(_, untrashed)| ::core::clone::Clone::clone(untrashed))
+            }
+        }
+
+        /// The `RelatedTrash` of the panel that serves `user`'s request, or whose request dispatched
+        /// the current job.
+        async fn related_trash(user: ::core::option::Option<&#user>) -> ::laravel::Result<RelatedTrash> {
+            #trash
+        }
+
+        /// Loads the relations, or their aggregates without the related records in `trash`, of the
+        /// relation columns that the table or the export shows: a `#[belongs_to]` relation's column
+        /// as a subquery, when its type orders.
         fn eager(
             builder: ::laravel::db::Builder<ResourceModel>,
             shown: &[&str],
+            trash: &RelatedTrash,
         ) -> ::laravel::db::Builder<ResourceModel> {
+            let _ = trash;
             #eager
             builder
         }
@@ -461,19 +614,21 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
             model: &ResourceModel,
             shown: &[&str],
         ) -> ::laravel::Result<Map<::std::string::String, Value>> {
+            let _ = model;
             #read
         }
 
         /// Orders the records by the column `name`: a relationship's column by joining its table,
-        /// and a count by its subquery.
+        /// and a count by its subquery, without the related records in `trash`.
         fn order(
             builder: ::laravel::db::Builder<ResourceModel>,
             name: &str,
             direction: ::laravel::db::Direction,
             ordering: ::core::option::Option<Ordering>,
+            trash: &RelatedTrash,
         ) -> ::laravel::db::Builder<ResourceModel> {
             let builder = joined(builder, name);
-            ordered(builder, sort_target(name, ordering), name, direction, ordering)
+            ordered(builder, sort_target(name, ordering, trash), name, direction, ordering)
         }
 
         /// `builder` with what a sort by the column `name` reads: a relationship's related table,
@@ -488,22 +643,28 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
         }
 
         /// What a sort by the column `name` orders by: a relationship's joined column, a count's
-        /// subquery, or the model's column, as `collated` compares it.
-        fn sort_target(name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
+        /// subquery without the related records in `trash`, or the model's column, as `collated`
+        /// compares it.
+        fn sort_target(
+            name: &str,
+            ordering: ::core::option::Option<Ordering>,
+            trash: &RelatedTrash,
+        ) -> ::laravel::db::Expr {
+            let _ = trash;
             #(#targets)*
             collated(&qualified(name), name, ordering)
         }
 
-        /// `builder` loading what `sort_value` reads of the column `name`: a relationship's related
-        /// record, or a count.
-        fn sort_load(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            #(#sort_loads)*
-            let _ = name;
-            builder
+        /// The column that holds the foreign key of the model's `#[belongs_to]` relation of that
+        /// name.
+        fn foreign_key(relation: &str) -> ::core::option::Option<&'static ::laravel::model::Field<ResourceModel>> {
+            <ResourceModel as ::laravel::model::Model>::META
+                .columns
+                .iter()
+                .find(|column| column.relations.iter().any(|name| *name == relation))
         }
+
+        #title_helpers
 
         #search_helpers
     };
@@ -511,6 +672,9 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
         quote! {
             for name in table.sortable_columns() {
                 #(#checks)*
+            }
+            for (name, _) in table.group_columns() {
+                #(#group_checks)*
             }
         }
     });
@@ -524,5 +688,79 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
         counts,
         searches,
         search_keys,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quote::format_ident;
+    use syn::parse_quote;
+
+    use super::*;
+
+    fn author() -> RelationColumn {
+        RelationColumn {
+            relation: format_ident!("user"),
+            value: RelationValue::Column(RelatedColumn {
+                model: parse_quote!(User),
+                column: format_ident!("name"),
+            }),
+        }
+    }
+
+    fn comments() -> RelationColumn {
+        RelationColumn {
+            relation: format_ident!("comments"),
+            value: RelationValue::Count,
+        }
+    }
+
+    #[test]
+    fn a_related_records_column_reads_its_title_through_the_relation_as_a_subquery() {
+        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[author()], &[])
+            .fns
+            .to_string();
+        // Through the declared relation, so its owner key and its filter hold, in the list's own query.
+        assert!(
+            fns.contains("(& Title (ResourceModel :: user , User :: name)) . load_title (builder)"),
+            "{fns}"
+        );
+        assert!(fns.contains("builder . with_max (self . 0 , self . 1)"), "{fns}");
+        assert!(
+            fns.contains("(& TitleOf (& model . user , User :: name)) . read_title ()"),
+            "{fns}"
+        );
+        // A relation to many records, which no foreign key of the record names, or a column whose type
+        // doesn't order, loads the related records whole.
+        assert!(
+            fns.contains(":: core :: option :: Option :: None => builder . with (ResourceModel :: user)"),
+            "{fns}"
+        );
+        assert!(fns.contains("builder . with (self . 0)"), "{fns}");
+        assert!(!fns.contains("is_in (keys)) . get ()"), "{fns}");
+        assert!(!fns.contains("untrashed_condition"), "{fns}");
+    }
+
+    #[test]
+    fn a_count_leaves_the_related_records_in_the_trash_out_of_its_value_and_its_sort() {
+        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[comments()], &[])
+            .fns
+            .to_string();
+        assert!(
+            fns.contains("untrashed_condition :: < User > (related) . await ?"),
+            "{fns}"
+        );
+        assert!(
+            fns.contains(
+                "builder . with_count (:: laravel :: model :: Relation :: query (ResourceModel :: comments , | query | \
+                 query . filter (untrashed)))"
+            ),
+            "{fns}"
+        );
+        assert!(
+            fns.contains("Relation :: count_where (ResourceModel :: comments , untrashed)"),
+            "{fns}"
+        );
+        assert!(!fns.contains("struct Title"), "{fns}");
     }
 }

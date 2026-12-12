@@ -50,8 +50,10 @@
 //! A record's View page shows its timeline to the users whom the resource's policy's optional
 //! `view_activity`, or else its `view`, allows, and the panel's Activity page, at `{panel}/activity`,
 //! lists every entry to the users whom [`activity_log_page`](crate::Panel::activity_log_page)'s
-//! ability allows. An entry keeps the changes as its event carried them, projected and masked, and
-//! each read narrows them to the fields that the viewer may see then.
+//! ability allows. [`NavigationItem::activity`](crate::NavigationItem::activity) places its item in
+//! the navigation, and [`ActivityUrl`] links to it with its filters set, such as one actor's. An
+//! entry keeps the changes as its event carried them, projected and masked, and each read narrows
+//! them to the fields that the viewer may see then.
 //!
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated
@@ -74,6 +76,7 @@ use std::sync::Arc;
 
 use laravel::time::Span;
 
+pub use self::page::ActivityUrl;
 pub use self::store::{
     ActivityLogStore, ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text,
 };

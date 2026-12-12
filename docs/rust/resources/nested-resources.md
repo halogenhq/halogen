@@ -6,6 +6,7 @@ related:
   - resources/relation-managers
   - resources/record-pages
   - resources/linking
+  - resources/global-search
   - testing/smoke-tests
 prerequisites:
   - resources
@@ -122,6 +123,8 @@ Each request finds the parent inside its scope and tenant, checks parent View, t
 
 The boundary also reaches actions, bulk actions, imports, exports, managers, widgets and sub-navigation. It accompanies live form requests, uploads, relationship options, editable cells and saved views. Child query hooks and validation narrow work within that boundary.
 
+[Global search](global-search.md#include-nested-records) finds a nested resource's records under every parent record that the user reaches through the parent's resource, makes the same parent View check as each page, and links each result under its parent.
+
 ## Reuse the declaration in a manager
 
 A manager or relation page can use the nested resource's table and policy:
@@ -138,9 +141,9 @@ Nested resources have no standalone navigation item. They reject `navigation = t
 
 Index the parent foreign key used by every child query, such as `order_items(order_id)`. Tenant-owned data also needs an index serving its tenant boundary. [The doctor](../deployment/doctor.md) reports unsupported nested sort paths.
 
-
 ## See also
 
 - How-to: [Add pages under a record](record-pages.md)
+- How-to: [Make records findable from global search](global-search.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

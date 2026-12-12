@@ -17,6 +17,9 @@ pub struct Category {
     pub slug: String,
     /// The section's accent on the website, as hex.
     pub color: Option<String>,
+    /// Where the section stands in its title's menu, from 1, as the editors order the sections.
+    #[default]
+    pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -53,6 +56,10 @@ impl CategoryPolicy {
     }
 
     pub fn delete(user: &User, _category: &Category) -> Access {
+        edits_taxonomy(user)
+    }
+
+    pub fn reorder(user: &User) -> Access {
         edits_taxonomy(user)
     }
 }

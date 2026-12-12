@@ -13,6 +13,39 @@ use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
+async fn organisers_find_the_meetups_in_a_city_by_their_venue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let viewer = staff(Role::Viewer).await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft", city: "Hanoi" }).await?;
+    let hub = create!(Venue::factory() { name: "Beach Hub", city: "Da Nang" }).await?;
+    let hanoi = create!(Meetup::factory() {
+        title: "Rust night",
+        starts_at: laravel::now().plus(1.week()).timestamp(),
+        venue: &loft,
+    })
+    .await?;
+    let danang = create!(Meetup::factory() {
+        title: "Go night",
+        starts_at: laravel::now().plus(2.weeks()).timestamp(),
+        venue: &hub,
+    })
+    .await?;
+
+    // The list shows the venue's name alone, and the search looks in its city too.
+    app.halogen()
+        .tenant(&forge)
+        .search("nang")
+        .index::<MeetupResource>()
+        .acting_as_staff(&viewer)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([danang.id])
+        .assert_can_not_see_table_records([hanoi.id])
+        .missing("records.data.0.venue__city");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;

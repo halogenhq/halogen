@@ -69,6 +69,24 @@ describe('DataTableTabs', () => {
         expect(all.getAttribute('data-halogen-state')).toBe('inactive');
     });
 
+    it("reads a badge's count past the table's count limit as the limit and more", () => {
+        render(
+            <TabsRoot value="all">
+                <DataTableTabs tabs={tabs} active="all" counts={{ drafts: 10_001 }} countLimit={10_000} label="Posts" />
+            </TabsRoot>,
+        );
+        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000+');
+    });
+
+    it('reads a count up to the limit as it is', () => {
+        render(
+            <TabsRoot value="all">
+                <DataTableTabs tabs={tabs} active="all" counts={{ drafts: 10_000 }} countLimit={10_000} label="Posts" />
+            </TabsRoot>,
+        );
+        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000');
+    });
+
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {
         render(<Tabs onChange={() => {}} />);
         await act(async () => {

@@ -419,7 +419,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         quote! {
             /// The records of the related resource's scope for `user` that the header's `action`, its
             /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-            /// yet, unless the action allows duplicates, as its `options_scope` narrows them.
+            /// yet, unless the action allows duplicates, as its `query_with` narrows them.
             fn linkable(
                 user: &#user,
                 scope: Scope<'_>,
@@ -638,6 +638,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         },
         title_option.clone(),
+        resource::bulk::RunReport {
+            version: quote!(scope.related.reads().record_version(record)),
+            changes: quote!(related_changes(scope, before, record)?),
+        },
     );
     // The panel's resource of the related model, typed by the user, which nothing else in its calls
     // would infer for a manager generic over the user.
@@ -733,6 +737,46 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #has_visibility
             }
 
+            fn queued_actions(&self) -> ::std::vec::Vec<::std::string::String> {
+                ::halogen::macro_support::queued_actions(&[
+                    self.record_actions.to_schema(),
+                    self.toolbar_actions.to_schema(),
+                ])
+            }
+
+            fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
+                self.import.as_ref().map(::halogen::import::ImportAction::importer)
+            }
+
+            fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
+                ::std::boxed::Box::pin(async move {
+                    connection()?.schema().has_table(::halogen::import::IMPORTED_ROWS_TABLE).await
+                })
+            }
+
+            fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {
+                <ResourceModel as ::laravel::model::Model>::META.connection
+            }
+
+            fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    connection()?
+                        .table(::halogen::import::IMPORTED_ROWS_TABLE)
+                        .filter(::laravel::db::col("import_id").lt(before))
+                        .delete()
+                        .await?;
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn export_file_disk(&self) -> ::core::option::Option<&str> {
+                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+            }
+
+            fn has_queued_export(&self) -> bool {
+                self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
+            }
+
             fn bind<'a>(
                 &'a self,
                 owner: ::halogen::relation_manager::Owner,
@@ -786,6 +830,18 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         impl ::core::marker::Copy for Scope<'_> {}
 
+        /// What the related resource's policy says of exporting or importing its records through the
+        /// manager.
+        async fn exchange_access(
+            user: &#user,
+            scope: Scope<'_>,
+            ability: ::halogen::ResourceAbility,
+            is_update_only: bool,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            let allowed = scope.related.authorization().policy_allows(user, ability, is_update_only).await?;
+            ::core::result::Result::Ok(::laravel::auth::Access::from(allowed))
+        }
+
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.
         struct Managed<Q>(Q);
@@ -814,6 +870,76 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         fn related_query(owner: &OwnerModel) -> ::laravel::db::Builder<ResourceModel> {
             (&Managed(OwnerModel::#relation(owner))).related_query()
         }
+
+        // A `#[belongs_to_many]` relation's join row, which its manager's join-row columns show, told
+        // apart from a relation without one as `Managed` tells the relation's query apart.
+        trait HasJoinRow {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId>;
+        }
+
+        impl<J: ::laravel::model::JoinRow> HasJoinRow
+            for Managed<::core::marker::PhantomData<::laravel::model::ManyToMany<OwnerModel, ResourceModel, J>>>
+        {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId> {
+                ::core::option::Option::Some(::core::any::TypeId::of::<J>())
+            }
+        }
+
+        trait HasNoJoinRow {
+            fn join_row(&self) -> ::core::option::Option<::core::any::TypeId> {
+                ::core::option::Option::None
+            }
+        }
+
+        impl<Q> HasNoJoinRow for &Managed<Q> {}
+
+        /// The `TypeId` of the relation's join row, for a `#[belongs_to_many]` relation with one.
+        fn join_row() -> ::core::option::Option<::core::any::TypeId> {
+            fn managed<R>(_: fn(&OwnerModel) -> R) -> Managed<::core::marker::PhantomData<R>> {
+                Managed(::core::marker::PhantomData)
+            }
+            (&managed(OwnerModel::#relation)).join_row()
+        }
+
+        trait ReadsJoinRows {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>>;
+        }
+
+        impl<J: ::laravel::model::JoinRow + ::halogen::json::Serialize> ReadsJoinRows
+            for Managed<::laravel::model::ManyToMany<OwnerModel, ResourceModel, J>>
+        {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>> {
+                let joined = ::core::clone::Clone::clone(&self.0).joined();
+                ::std::boxed::Box::pin(async move {
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let rows = joined.query(|query| query.filter(column(route_key_name).is_in(keys))).get().await?;
+                    let mut join_rows = ::std::collections::BTreeMap::new();
+                    for row in &rows {
+                        let join_row = ::halogen::macro_support::to_wire(::halogen::json::to_value(&row.join)?);
+                        join_rows.insert(route_key(&to_json(&row.model)?)?, join_row);
+                    }
+                    ::core::result::Result::Ok(join_rows)
+                })
+            }
+        }
+
+        trait ReadsNoJoinRows {
+            fn join_rows(
+                &self,
+                keys: ::std::vec::Vec<RouteKey>,
+            ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>> {
+                let _ = keys;
+                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::std::collections::BTreeMap::new()) })
+            }
+        }
+
+        impl<Q> ReadsNoJoinRows for &Managed<Q> {}
 
         /// The owner's related records that the related resource gives the user.
         fn scoped<'u>(
@@ -846,9 +972,24 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         #foreign_key_fns
         #linkable_fn
 
+        /// What a run changed in `record` since `before`, as the related resource's write events
+        /// carry it (D25): the columns of its form, so that a run in the manager reports, and undoes,
+        /// what the same run on the resource's own rows does.
+        fn related_changes(
+            scope: Scope<'_>,
+            before: &ResourceModel,
+            record: &ResourceModel,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            match scope.related.writes() {
+                ::core::option::Option::Some(writes) => writes.changes(before, record),
+                ::core::option::Option::None => changes(::core::option::Option::Some(before), ::core::option::Option::Some(record)),
+            }
+        }
+
         /// Dispatches `ActionRan` for the run of the action named `action` on `record`, with what it
-        /// changed in the form's columns since `before` (D25): linking and unlinking a record is a run
-        /// of an action too.
+        /// changed since `before`, and keeps the version that the run left `record` at, by the related
+        /// resource's rule, inside its transaction, for an undoable run's undo: linking and unlinking
+        /// a record is a run of an action too.
         async fn ran(
             scope: Scope<'_>,
             user: &#user,
@@ -857,13 +998,16 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let slug = scope.related.identity().slug();
+            let key = key_value(record)?;
+            ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(record))?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
-                resource: ::std::string::String::from(scope.related.identity().slug()),
-                key: key_value(record)?,
+                resource: ::std::string::String::from(slug),
+                key,
                 actor,
                 action: ::std::string::String::from(action),
-                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+                changes: related_changes(scope, before, record)?,
             })
             .await
         }
@@ -912,10 +1056,19 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(&self.labels.plural_model_label.text(), #title_option),
+                                entry.to_schema(
+                                    &self.labels.model_label.text(),
+                                    &self.labels.plural_model_label.text(),
+                                    #title_option,
+                                ),
                             ));
                         }
                     }
+                    let can = |ability| ::halogen::ResourceAuthorization::<#user>::can(self, user, ability);
+                    items.extend(::halogen::relation_manager::exchange_actions(
+                        can(::halogen::ResourceAbility::Export).await?,
+                        can(::halogen::ResourceAbility::Import).await?,
+                    ));
                     ::core::result::Result::Ok(items)
                 })
             }
@@ -937,6 +1090,28 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 search: ::core::option::Option<&'a str>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                 #linkable
+            }
+
+            fn add_join_rows<'a>(
+                &'a self,
+                user: &'a #user,
+                records: &'a mut Value,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    // The table as the user sees it, which a join-row column's `visible_for` decides.
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    if !table.iter_columns().any(|column| column.join_row_type().is_some()) {
+                        return ::core::result::Result::Ok(());
+                    }
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let keys: ::std::vec::Vec<RouteKey> = ::halogen::relation_manager::page_keys(records, route_key_name)
+                        .iter()
+                        .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
+                        .collect();
+                    let join_rows = (&Managed(OwnerModel::#relation(&self.owner))).join_rows(keys).await?;
+                    ::halogen::relation_manager::add_join_rows(records, route_key_name, &table, &join_rows);
+                    ::core::result::Result::Ok(())
+                })
             }
         }
     };
@@ -1122,6 +1297,33 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         access: quote!(scope.related.authorization().access(user, record, ability).await),
         boot_checks: quote! {
             #dissociate_check
+            let join_row = join_row();
+            for column in table.iter_columns() {
+                let ::core::option::Option::Some(shown) = column.join_row_type() else {
+                    continue;
+                };
+                if join_row != ::core::option::Option::Some(shown) {
+                    problems.push(::std::format!(
+                        "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
+                         the join row in the relation, as in `BelongsToMany<Category, Beat>`",
+                        ::core::stringify!(#resource),
+                        column.name(),
+                        #relation_name,
+                    ));
+                }
+                let shares_name = <ResourceModel as ::laravel::model::Model>::META
+                    .columns
+                    .iter()
+                    .any(|field| field.name == column.name());
+                if shares_name {
+                    problems.push(::std::format!(
+                        "{} can't show `{}` of a join row: its related model has a column of that name, which the \
+                         record already carries",
+                        ::core::stringify!(#resource),
+                        column.name(),
+                    ));
+                }
+            }
             problems.extend(::halogen::macro_support::form_actions_problem(
                 &form,
                 &::std::format!("{}'s form", ::core::stringify!(#resource)),
@@ -1131,4 +1333,38 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         resource_methods: TokenStream::new(),
         nested: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manager_queues_a_run_of_its_queued_actions_as_its_own_jobs() {
+        let manager = quote!(
+            impl PostsRelationManager {
+                fn form(form: Form<Post>) -> Form<Post> {
+                    form
+                }
+
+                fn table(table: Table<Post>) -> Table<Post> {
+                    table
+                }
+            }
+        );
+        let expanded = expand(quote!(relationship = User::posts), manager).unwrap().to_string();
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRun"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("pub struct PostsRelationManagerQueuedRunFinished"),
+            "{expanded}"
+        );
+        assert!(expanded.contains("fn queue_run"), "{expanded}");
+        assert!(
+            expanded.contains("fn queued_actions (& self)"),
+            "the boot asks the manager for its queued actions: {expanded}"
+        );
+    }
 }

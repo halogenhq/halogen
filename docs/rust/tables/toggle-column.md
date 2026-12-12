@@ -12,11 +12,11 @@ prerequisites:
 filament: ToggleColumn
 ---
 
-`ToggleColumn` edits a non-null boolean through a switch in the record’s row.
+`ToggleColumn` edits a non-null boolean through a switch in the record's row.
 
 ## Usage
 
-Put the product’s featured flag in the table and provide the same-named writable form field.
+Put the product's featured flag in the table and provide the same-named writable form field.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."}
 # use app::*;
@@ -81,6 +81,7 @@ ProductResource's ToggleColumn `featured` writes through the form's field of its
 | [On color](#on_color) | `on_color` | `Color` | Colors the switch while on, `Primary` by default. |
 | [Off color](#off_color) | `off_color` | `Color` | Colors the switch while off, `Gray` by default. |
 | [Save before display](#without_optimistic) | `without_optimistic` | — | Moves the switch only once the server saved. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Disables the switch of the records it holds for, and refuses their writes. |
 | [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 
 Also use the shared [column options](column-basics.md).
@@ -89,7 +90,7 @@ Also use the shared [column options](column-basics.md).
 
 ### On icon [#on_icon]
 
-Set the icon inside the switch’s thumb while the value is true.
+Set the icon inside the switch's thumb while the value is true.
 
 ```rust,standalone_crate {preview="A Featured column of switches, the headphones' on with an amber star and the earbuds' off with a crossed-out eye."}
 # use app::models::Product;
@@ -107,19 +108,19 @@ ToggleColumn::new(Product::featured)
 
 ### Off icon [#off_icon]
 
-Set the icon inside the switch’s thumb while the value is false.
+Set the icon inside the switch's thumb while the value is false.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_icon)
 
 ### On color [#on_color]
 
-Choose the switch’s enabled color with `on_color`. The default is the panel’s primary color.
+Choose the switch's enabled color with `on_color`. The default is the panel's primary color.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_color)
 
 ### Off color [#off_color]
 
-Choose the switch’s disabled color with `off_color`. The default is gray.
+Choose the switch's disabled color with `off_color`. The default is gray.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_color)
 
@@ -127,7 +128,7 @@ Choose the switch’s disabled color with `off_color`. The default is gray.
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -138,6 +139,23 @@ ToggleColumn::new(Product::featured).without_optimistic();
 ```
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.without_optimistic)
+
+### Disabled cells [#disabled_with]
+
+Call `disabled_with` to disable the switch of each record that the closure holds for. The cell shows the record's value in a disabled switch, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here an archived product stays off the home page:
+
+```rust,standalone_crate
+# use app::models::{Product, ProductStatus};
+# use halogen::table::ToggleColumn;
+# fn main() {
+ToggleColumn::new(Product::featured)
+    .disabled_with(|product: &Product| product.status == ProductStatus::Archived);
+# }
+```
+
+[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.disabled_with)
 
 ## Sorting
 

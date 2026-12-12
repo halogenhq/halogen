@@ -16,14 +16,21 @@ export type PageChange = {
 const TOTAL = 'total';
 
 /**
+ * What a count that the table's `countLimit` bounds knows when it went past the limit, as the server counts one
+ * record more than the limit: the limit, which reads as that many and more. `null` when the count is exact.
+ */
+export function cappedCount(count: number, countLimit?: number | null): number | null {
+    return countLimit != null && count > countLimit ? countLimit : null;
+}
+
+/**
  * What a list knows of its total when it knows no exact one: the table's `countLimit`, which a total past it reads as
  * that many and more, or the total of the records that a search engine found more of than the list reads, when
  * `searchCapped`. `null` when the total is exact, or the paginator has none.
  */
 export function cappedTotal(records: Records, countLimit?: number | null, searchCapped = false): number | null {
     if (!('total' in records)) return null;
-    if (countLimit != null && records.total > countLimit) return countLimit;
-    return searchCapped ? records.total : null;
+    return cappedCount(records.total, countLimit) ?? (searchCapped ? records.total : null);
 }
 
 /** The number of records across every page, which only a numbered paginator with an exact total knows. */

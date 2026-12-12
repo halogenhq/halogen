@@ -10,7 +10,6 @@ related:
 prerequisites:
   - tables
 filament: Group
-roadmap: [P49]
 ---
 
 Keep related order rows together under labelled, optionally collapsible group headings.
@@ -62,15 +61,42 @@ Construct `Group::new` over a stored column. Null values use **None**. `label` n
 
 ## Group by day
 
-Use `Group::date` over a date-capable column. Timestamp day boundaries follow the request’s time zone; civil values retain their stored interpretation. Headings are localized dates. Within a day, stored time takes precedence over the user’s sort. A text column fails the date-type bound.
+Use `Group::date` over a date-capable column. Timestamp day boundaries follow the request’s time zone; civil values retain their stored interpretation. Headings are localized dates. The records of one day follow each other by their stored time, ahead of the user’s sort, since the query orders by the column itself. A text column fails the date-type bound.
 
 ## Group by a related record
 
-Use the relationship grouping constructor with a belongs-to relation and its title column. The resource macro binds the relation path. Other relationship kinds are rejected for grouping.
+Pass a `#[belongs_to]` relation and a column of its related model to `Group::relationship`. Each related record is a group, titled by that column and ordered by it, and the records without a related record form the last group, under **None**. Two related records with the same title stay two groups, since the group's key is the foreign key. The grouping is named after the relation unless `label` names it, and the URL names it as its relationship column does, `group=category__name`.
 
-```rust,ignore
-table.groups([Group::relationship(Product::category, Category::name).collapsible()])
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Group, Table, TextColumn};
+
+use crate::models::{Category, Product, ProductPolicy};
+
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
+impl ProductResource {
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((TextInput::new(Product::name).required(),))
+    }
+
+    fn table(table: Table<Product>) -> Table<Product> {
+        table
+            .columns((
+                TextColumn::new(Product::name).sortable(),
+                TextColumn::new(Product::price).money("USD"),
+            ))
+            .groups((Group::relationship(Product::category, Category::name).collapsible(),))
+    }
+}
+# fn main() {}
 ```
+
+Write the relation and the column as paths in `table()`: the resource macro reads them to load the related records with each page and to join the related table for the order. The compiler refuses a column of another model than the related one. A relation of another kind, such as a has-many, fails boot with ``ProductResource can't group by `order_items__quantity`: a table groups by a related record through a `#[belongs_to]` relation, whose foreign key the record holds``.
 
 ## Group from the start
 
@@ -100,7 +126,7 @@ Attach column summarizers to show group totals alongside page and matching-recor
 
 ## Limits
 
-Cursor and infinite pagination require non-null group columns ordered by value; label-based group ordering fails boot. Infinite scrolling joins continued groups beneath one heading. Browser tables reject grouping. For a shared heading above columns rather than rows, use a [column group](layout.md#head-columns-together).
+Cursor and infinite pagination require non-null group columns ordered by value, so a group by an optional relation fails boot under them, and label-based group ordering fails boot. Infinite scrolling joins continued groups beneath one heading. Browser tables reject grouping. A user isn't offered a group whose table column of the same name `visible_for` hides from them. For a shared heading above columns rather than rows, use a [column group](layout.md#head-columns-together).
 
 ## See also
 

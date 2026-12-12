@@ -100,6 +100,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let infolist = &infolist.build;
     let write_checks = &saving.write_checks;
     let soft_deletes = args.soft_deletes.is_some();
+    let is_manager = declaration.manager.is_some();
     fn names(methods: &[FilterMethod]) -> Vec<&LitStr> {
         methods.iter().map(|method| &method.name).collect()
     }
@@ -180,7 +181,8 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 if let ::core::result::Result::Err(error) = form.check(&required()) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
-                let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
+                let mut table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
+                ::halogen::macro_support::index_full_text(&mut table, is_text_column);
                 #relation_checks
                 #tenancy_boot
                 if !#soft_deletes && table.has_trashed_filter() {
@@ -306,6 +308,16 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                 }
                 problems.extend(table.list_problems(::core::stringify!(#resource)));
+                if !#is_manager {
+                    for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: only a relation manager's table reads the join row \
+                             that links its records to its owner",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                        ));
+                    }
+                }
                 #boot_checks
                 let infolist = #infolist;
                 let export = #export_action;
@@ -384,7 +396,7 @@ mod tests {
                     version: &version,
                     links: &links(resource, &[]),
                     children: &has_many_code(resource, user, &[]),
-                    relations: &relations(resource, &[], &[]),
+                    relations: &relations(resource, user, &[], &[]),
                     filters: &relation_filters(declaration, &table, &[], &[]),
                     exchange: &Exchange::of(declaration).unwrap(),
                     infolist: &Infolist::of(declaration).unwrap(),

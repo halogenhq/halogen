@@ -82,6 +82,7 @@ cases! {
     lists_sort_and_pages => "lists/sort-and-pages",
     lists_per_page => "lists/per-page",
     lists_filters => "lists/filters",
+    lists_summaries => "lists/summaries",
     lists_query_filters => "lists/query-filters",
     lists_tab_counts => "lists/tab-counts",
     lists_cursor => "lists/cursor",

@@ -8,11 +8,13 @@ use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::export::{ExportRequest, owner};
+use crate::http::handlers::relation_managers::bind;
 use crate::http::{PanelUser, throttle};
+use crate::relation_manager::{Managed, scoped_query};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
 use crate::tenancy::{self, Segments};
-use crate::{Notification, Panel};
+use crate::{Notification, Panel, Resource};
 
 /// Exports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(10);
@@ -25,6 +27,8 @@ const STREAM_LIFETIME_MINUTES: i64 = 5;
 struct PendingStream {
     owner: String,
     resource: String,
+    #[serde(default)]
+    manager: Option<Managed>,
     request: ExportRequest,
 }
 
@@ -63,22 +67,55 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
-    mut request: Request,
+    request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     // A cluster's resource answers under the cluster's prefix, and its links carry its whole slug.
     let slug = resource.identity().slug().to_owned();
-    if !resource.authorization().can(&user, ResourceAbility::Export).await? {
+    start(&panel, &user, &**resource, slug, None, request).await
+}
+
+/// Starts an export of the related records of a relation manager's owner record, as [`store`] does
+/// of a resource's list: `POST {panel}/{resource}/{key}/relations/{relation}/exports`, with the owner
+/// page's query string as `query`, whose keys under the relation, such as `posts[search]`, are the
+/// manager's table's. The manager binds to the owner as the owner's edit page binds it, and exports
+/// the owner's related records alone, under the related resource's policy. The page goes back once
+/// the export is queued or refused.
+pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let managed = Managed::new(&key, &relation);
+    start(&panel, &user, &*manager, slug, Some(managed), request).await
+}
+
+/// Starts the export of `resource`, the panel's resource `slug` or its relation manager `manager`.
+async fn start<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    slug: String,
+    manager: Option<Managed>,
+    mut request: Request,
+) -> laravel::Result<Response> {
+    if !resource.authorization().can(user, ResourceAbility::Export).await? {
         return Err(laravel::abort(403));
     }
     let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
-    super::resources::refuse_read_only(&**resource, &user, "export", super::resources::Run::NoRecord).await?;
+    super::resources::refuse_read_only(resource, user, "export", super::resources::Run::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let input: StoreExport = serde_json::from_value(Value::Object(input))
         .map_err(|_| InvalidInput::new().with("format", panel.trans("exports.format.unknown", &[])))?;
-    throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
-    let query_string = input.query.unwrap_or_default();
+    throttle(panel, &format!("halogen.exports:{}", owner(user)), START_LIMIT).await?;
+    let page_query = input.query.unwrap_or_default();
+    let query_string = match &manager {
+        Some(manager) => scoped_query(&page_query, &manager.relation),
+        None => page_query.clone(),
+    };
     let export_request = ExportRequest {
         query: TableQuery::parse(&query_string).with_defaults(&resource.schema().declared().table, &query_string),
         columns: input.columns,
@@ -87,18 +124,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         except: input.except,
     };
     let export = exports
-        .export(&user, export_request.clone())
+        .export(user, export_request.clone())
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    let list = match query_string.as_str() {
-        "" => format!("/{slug}"),
-        query => format!("/{slug}?{query}"),
+    let back = || match (&manager, page_query.as_str()) {
+        (Some(_), _) => Redirect::back(),
+        (None, "") => Redirect::to(panel.url(&format!("/{slug}"))),
+        (None, query) => Redirect::to(panel.url(&format!("/{slug}?{query}"))),
     };
     if !export.is_queued() {
         let token = laravel::str::ulid().to_string();
         let pending = PendingStream {
-            owner: owner(&user),
+            owner: owner(user),
             resource: slug.clone(),
+            manager,
             request: export_request,
         };
         cache::put(&stream_key(&token), pending, STREAM_LIFETIME_MINUTES.minutes()).await?;
@@ -117,16 +156,17 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             .body(panel.trans("exports.too_many_rows.body", &[("rows", &rows), ("max", &cap)]))
             .status(Status::Danger)
             .send()?;
-        return Ok(Redirect::to(panel.url(&list)).into_response());
+        return Ok(back().into_response());
     }
-    panel.access.check(&user).await?.authorize()?;
-    let queued = export.into_queued(&slug, &user, panel.files_disk.as_deref());
-    exports.queue_export(&user, queued).await?;
+    panel.access.check(user).await?.authorize()?;
+    let to_page = back();
+    let queued = export.into_queued(&slug, user, panel.files_disk.as_deref(), manager);
+    exports.queue_export(user, queued).await?;
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
         .status(Status::Info)
         .send()?;
-    Ok(Redirect::to(panel.url(&list)).into_response())
+    Ok(to_page.into_response())
 }
 
 /// The cache key of the streamed export that the link `token` names.
@@ -143,14 +183,16 @@ pub(crate) mod streams {
     use super::{PendingStream, stream_key};
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::owner;
+    use crate::export::{owner, place};
     use crate::http::PanelUser;
+    use crate::relation_manager::reach;
 
     /// Streams the file of an export that [`store`](super::store) started: `GET
     /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
     /// for the user who started the export: a second visit, another user's or one through another
     /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
-    /// export ability, and the panel's access rule is checked before the first byte.
+    /// export ability, and the panel's access rule is checked before the first byte. A relation
+    /// manager's export binds the manager to its owner record again first.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -166,7 +208,7 @@ pub(crate) mod streams {
         if !cache::forget(&key).await? {
             return Err(laravel::abort(404));
         }
-        let resource = panel.find(&slug)?;
+        let resource = reach(&panel, &user, &slug, pending.manager.as_ref()).await?;
         let export = resource
             .exports()
             .ok_or_else(|| laravel::abort(404))?
@@ -176,12 +218,15 @@ pub(crate) mod streams {
         panel.access.check(&user).await?.authorize()?;
         dispatch_security(ExportDownloaded {
             panel: panel.path.to_string(),
-            resource: slug.clone(),
+            resource: place(&slug, pending.manager.as_ref()),
             actor: serde_json::to_value(user.auth_id())?,
             file: None,
         })
         .await;
-        let name = slug.rsplit('/').next().unwrap_or(&slug);
+        let name = match &pending.manager {
+            Some(manager) => manager.relation.as_str(),
+            None => slug.rsplit('/').next().unwrap_or(&slug),
+        };
         let file = format!("{name}.{}", export.format().extension());
         Ok(export.download(file).into_response())
     }
@@ -196,15 +241,17 @@ pub(crate) mod files {
     use laravel::prelude::*;
     use laravel::str::Ulid;
 
-    use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{file_path, origin_owner, owner};
+    use crate::export::{file_path, origin_owner, owner, place};
     use crate::form::disk;
     use crate::http::PanelUser;
+    use crate::http::handlers::relation_managers::bind;
     use crate::origin::Origin;
+    use crate::relation_manager::Managed;
     use crate::resource::ResourceAbility;
     use crate::schema::PageComponent;
     use crate::schema::props::PageError;
+    use crate::{Panel, Resource};
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
     /// of the notification that the export sent. The file sits in the user's own directory for the
@@ -216,19 +263,41 @@ pub(crate) mod files {
         Params(Segments((slug, file))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
+        let place = resource.identity().slug().to_owned();
+        file_download(&panel, &user, &**resource, &place, &slug, file).await
+    }
+
+    /// Downloads a file that a relation manager's queued export wrote, as [`show`] does a
+    /// resource's: `GET {panel}/{resource}/{key}/relations/{relation}/exports/{file}`, whose file sits
+    /// in the user's directory for that manager of that owner record.
+    pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, file))): Params<Segments<(String, String, String, String)>>,
+    ) -> laravel::Result<Response> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let place = place(&slug, Some(&Managed::new(&key, &relation)));
+        file_download(&panel, &user, &*manager, &place, &relation, file).await
+    }
+
+    /// The export's `file` of `resource`, kept under `place` and downloaded as `{name}.{extension}`.
+    async fn file_download<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        user: &U,
+        resource: &dyn Resource<U>,
+        place: &str,
+        name: &str,
+        file: String,
+    ) -> laravel::Result<Response> {
         let extension = match file.split_once('.') {
             Some((id, extension)) if is_id(id) && is_extension(extension) => extension.to_owned(),
             _ => return Err(laravel::abort(404)),
         };
-        if !resource.authorization().can(&user, ResourceAbility::Export).await? {
+        if !resource.authorization().can(user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(
-            &origin_owner(&owner(&user), &Origin::current()),
-            resource.identity().slug(),
-            &file,
-        );
-        if let Some(expired) = expired(&panel, &path) {
+        let path = file_path(&origin_owner(&owner(user), &Origin::current()), place, &file);
+        if let Some(expired) = expired(panel, &path) {
             return Ok(expired);
         }
         let download = download(
@@ -237,12 +306,12 @@ pub(crate) mod files {
                 .and_then(|exports| exports.export_file_disk())
                 .or(panel.files_disk.as_deref()),
             &path,
-            format!("{slug}.{extension}"),
+            format!("{name}.{extension}"),
         )
         .await?;
         dispatch_security(ExportDownloaded {
             panel: panel.path.to_string(),
-            resource: slug,
+            resource: place.to_owned(),
             actor: serde_json::to_value(user.auth_id())?,
             file: Some(file),
         })

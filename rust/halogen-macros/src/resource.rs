@@ -44,6 +44,7 @@ mod queued;
 mod records;
 mod relation_filters;
 mod relations;
+mod reordering;
 mod resource_impl;
 mod saving;
 mod schema;
@@ -261,7 +262,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         columns: shown,
         relations: relation_columns,
     } = shown_columns(model, table);
-    let relations = relations(resource, &relation_columns, &exchange.export_relations);
+    let relations = relations(resource, user, &relation_columns, &exchange.export_relations);
     let search_fns = search(
         &relations.searches,
         &relations.search_keys,
@@ -487,6 +488,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         search_fns,
         engine_search,
         validation,
+        filters.offered_condition,
         conditions(
             filters.related_conditions.iter(),
             filters.unrelated_conditions.iter(),

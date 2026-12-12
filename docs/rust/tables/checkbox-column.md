@@ -12,7 +12,7 @@ prerequisites:
 filament: CheckboxColumn
 ---
 
-`CheckboxColumn` edits a non-null boolean through a checkbox in the record’s row.
+`CheckboxColumn` edits a non-null boolean through a checkbox in the record's row.
 
 ## Usage
 
@@ -61,6 +61,7 @@ ProductResource's CheckboxColumn `featured` writes through the form's field of i
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Save before display](#without_optimistic) | `without_optimistic` | — | Changes the box only once the server saved. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Disables the checkbox of the records it holds for, and refuses their writes. |
 | [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 
 Also use the shared [column options](column-basics.md).
@@ -69,7 +70,7 @@ Also use the shared [column options](column-basics.md).
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -80,6 +81,23 @@ CheckboxColumn::new(Product::featured).without_optimistic();
 ```
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.without_optimistic)
+
+### Disabled cells [#disabled_with]
+
+Call `disabled_with` to disable the checkbox of each record that the closure holds for. The cell shows the record's value in a disabled checkbox, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here a draft, which the store doesn't show, can't be featured:
+
+```rust,standalone_crate
+# use app::models::{Product, ProductStatus};
+# use halogen::table::CheckboxColumn;
+# fn main() {
+CheckboxColumn::new(Product::featured)
+    .disabled_with(|product: &Product| product.status == ProductStatus::Draft);
+# }
+```
+
+[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.disabled_with)
 
 ## Sorting
 

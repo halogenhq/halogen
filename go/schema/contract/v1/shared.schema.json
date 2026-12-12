@@ -731,18 +731,18 @@
         "QueuedRun": {
             "title": "QueuedRun",
             "additionalProperties": false,
-            "description": "A run of a queued action that the user started, as the pages show its progress.",
+            "description": "A run of a queued action or an import that the user started, as the pages show its progress.",
             "properties": {
                 "cancelUrl": {
                     "description": "The URL that cancels it, with a `DELETE`.",
                     "type": "string"
                 },
                 "id": {
-                    "description": "The run's batch.",
+                    "description": "The run's batch, or the import's ID.",
                     "type": "string"
                 },
                 "isCancelled": {
-                    "description": "Whether the user cancelled it.",
+                    "description": "Whether the user cancelled it, or an import's run failed.",
                     "type": "boolean"
                 },
                 "isFinished": {
@@ -750,7 +750,7 @@
                     "type": "boolean"
                 },
                 "label": {
-                    "description": "The action's label, such as \"Unsubscribe\".",
+                    "description": "The action's label, such as \"Unsubscribe\", or the import's, such as \"Import Subscribers\".",
                     "type": "string"
                 },
                 "progress": {
@@ -760,7 +760,7 @@
                     "type": "integer"
                 },
                 "records": {
-                    "description": "How many records it runs on.",
+                    "description": "How many records or rows it runs on.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991

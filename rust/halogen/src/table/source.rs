@@ -214,6 +214,18 @@ pub fn source_problems<U, S: TableSource<U>>(owner: &str, table: &Table<S::Row>)
             .filter(|name| !S::FILTERABLE.contains(name))
             .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
     );
+    problems.extend(
+        table
+            .columns
+            .iter()
+            .filter(|column| !column.summaries().is_empty())
+            .map(|column| {
+                format!(
+                    "{owner} summarizes the `{}` column, which its source `{source}` doesn't",
+                    column.column().name()
+                )
+            }),
+    );
     problems
 }
 
@@ -294,6 +306,22 @@ mod tests {
                 TextColumn::new(CrawlError::clicks).sortable(),
             ))
             .paginated([2])
+    }
+
+    #[test]
+    fn a_source_refuses_a_summary_which_it_has_no_query_for() {
+        use crate::table::Sum;
+
+        let table = Table::new().columns((
+            TextColumn::new(CrawlError::url),
+            TextColumn::new(CrawlError::clicks).summarize(Sum::new()),
+        ));
+        let problems = source_problems::<(), Report>("The crawl errors table", &table);
+        assert!(
+            problems.iter().any(|problem| problem
+                .starts_with("The crawl errors table summarizes the `clicks` column, which its source `")),
+            "{problems:?}"
+        );
     }
 
     #[laravel::test]

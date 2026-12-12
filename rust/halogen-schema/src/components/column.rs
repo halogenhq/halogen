@@ -71,8 +71,9 @@ pub enum CardRole {
 /// column can be named so.
 pub const CELL_STATES: &str = "$cells";
 
-/// What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
-/// it under [`CELL_STATES`], and it wins over the column's own props.
+/// What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
+/// record's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own
+/// props.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CellState {
@@ -88,6 +89,10 @@ pub struct CellState {
     /// The text shown, smaller, below the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Whether an editable column's control is disabled in this record's cell, whose write the
+    /// server refuses.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disabled: bool,
 }
 
 impl CellState {

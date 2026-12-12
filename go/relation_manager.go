@@ -513,6 +513,9 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if _, ok := m.bound[resource]; ok {
 		return nil
 	}
+	for _, item := range m.headerSet {
+		item.Action.LabelCreate(resource.labels.ModelLabel)
+	}
 	inner := *m.declared
 	inner.labels = resource.labels
 	inner.policy = resource.policy

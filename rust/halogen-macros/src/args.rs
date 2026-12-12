@@ -405,13 +405,6 @@ impl Args {
             (global_results_limit, global_sort),
             split_global_search_terms,
         )?;
-        if let (Some(parent), Some(_)) = (&parent, &global_search) {
-            return Err(syn::Error::new_spanned(
-                parent,
-                "a nested resource's records are found under their parent record, which the global search \
-                 doesn't search through yet: remove `globally_searchable_attributes`",
-            ));
-        }
         let tenancy = tenancy(&model, tenant, tenant_ownership, without_tenant_scope)?;
         if let (Some(parent), true) = (&parent, simple) {
             return Err(syn::Error::new_spanned(

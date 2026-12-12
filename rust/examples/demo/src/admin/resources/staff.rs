@@ -1,7 +1,8 @@
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
-    SaveSectionAction, ViewAction,
+    SaveSectionAction, UrlAction, ViewAction,
 };
+use halogen::activity_log::ActivityUrl;
 use halogen::entries::TextEntry;
 use halogen::form::{
     CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
@@ -16,9 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
-use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
+use crate::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
 use crate::invitations;
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
+use crate::policies::AdminPolicy;
 
 /// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
 /// panel's.
@@ -228,6 +230,7 @@ impl StaffResource {
                     .wrap_header()
                     .numeric(1)
                     .suffix(" min")
+                    .tooltip("Counted from the content of their posts")
                     .toggleable(),
             ))
             .column_borders()
@@ -254,9 +257,25 @@ impl StaffResource {
         actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
     }
 
-    /// A writer's posts and the posts they review, in tabs under the form; read-only on the View page.
+    /// Admins and the board read what a colleague changed on the Activity page, filtered by them.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add_url(
+                UrlAction::new("Activity")
+                    .icon(Icon::Activity)
+                    .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
+                    .visible_for(AdminPolicy::view_activity),
+            )
+            .add::<EditAction>()
+    }
+
+    /// A writer's posts, the posts they review and their beats, in tabs under the form; read-only on the
+    /// View page.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<PostsRelationManager>().add::<ReviewsRelationManager>()
+        managers
+            .add::<PostsRelationManager>()
+            .add::<ReviewsRelationManager>()
+            .add::<BeatsRelationManager>()
     }
 
     /// A staff member's pages: their profile, its editing, their contact details, which the

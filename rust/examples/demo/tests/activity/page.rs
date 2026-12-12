@@ -1,9 +1,9 @@
 //! The Activity page, where admins review the day's changes and the board reads them: its filters by
-//! actor, resource, event and date, the entries that it leaves out of the records a viewer may not
-//! see, and those of another title.
+//! actor, resource, event and date, the link from a staff member's View page to their own entries,
+//! the entries that it leaves out of the records a viewer may not see, and those of another title.
 
 use app::admin::actions::Approve;
-use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
+use app::admin::resources::{CommentResource, PostResource, StaffResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, User};
 use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
@@ -129,6 +129,69 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
         sorted(rows(&activity(&app, admin, &posts).await)),
         [row("posts", "reindexed"), row("posts", "updated")]
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_staff_members_view_page_links_to_their_own_entries(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let staff = Masthead::hire().await?;
+    let _mail = mail::fake();
+    let post = draft(&staff.author, "Lifetimes in practice").await?;
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Lifetimes, in practice"))
+        .acting_as_staff(&staff.editor)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .tenant(&forge)
+        .store::<SubscriberResource>(
+            FormData::new()
+                .set(Subscriber::email, "mai@example.com")
+                .set(Subscriber::first_name, "Mai"),
+        )
+        .acting_as_staff(&staff.moderator)
+        .await
+        .assert_redirect();
+
+    // Admins and the board follow the editor's View page to the editor's entries alone.
+    let link = format!(
+        "http://localhost/admin/forge/activity?filter[user_id][]={}",
+        staff.editor.id
+    );
+    for reader in [&staff.admin, &staff.viewer] {
+        app.halogen()
+            .tenant(&forge)
+            .show::<StaffResource>(staff.editor.id)
+            .acting_as_staff(reader)
+            .await
+            .assert_halogen()
+            .equals("actionStates.activity.url", link.clone());
+    }
+    let page = app.get(link).acting_as_staff(&staff.admin).await.assert_halogen();
+    let actors: Vec<Value> = page
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the page lists its rows")
+        .iter()
+        .map(|row| row["user_id"].clone())
+        .collect();
+    let editor = staff.editor.id.to_string();
+    assert!(!actors.is_empty(), "the editor's update is on the page");
+    assert!(
+        actors.iter().all(|actor| actor.as_str() == Some(editor.as_str())),
+        "the page lists another member's entries: {actors:?}"
+    );
+
+    // An editor reads a colleague's profile, and has no Activity page to follow.
+    app.halogen()
+        .tenant(&forge)
+        .show::<StaffResource>(staff.author.id)
+        .acting_as_staff(&staff.editor)
+        .await
+        .assert_halogen()
+        .missing("actionStates.activity");
     Ok(())
 }
 
