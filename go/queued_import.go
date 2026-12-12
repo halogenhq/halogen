@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"path"
 	"strconv"
 
 	"github.com/oklog/ulid/v2"
@@ -116,20 +117,43 @@ func (i *queuedImport) forget(ctx context.Context) error {
 	return cache.Forget(ctx, importProgressKey(i.ID))
 }
 
-// pruneImportedRows deletes the record of the rows of the imports that
-// started more than the panel's ExportsRetention ago, which a run that
-// failed keeps for workflow:retry, in an application whose migration
-// created importedRowsTable.
-func (p *Panel[U]) pruneImportedRows(ctx context.Context) error {
+// importOfWorkFile returns the ID of the import that a work file at path
+// belongs to, {directory}/imports/{id}/{file}, as work names its directory.
+func importOfWorkFile(file string) (string, bool) {
+	directory := path.Dir(file)
+	id := path.Base(directory)
+	if path.Base(path.Dir(directory)) != "imports" {
+		return "", false
+	}
+	if _, err := ulid.ParseStrict(id); err != nil {
+		return "", false
+	}
+
+	return id, true
+}
+
+// pruneImportedRows deletes the record of the rows of the panel's imports
+// among imports, whose work files its prune found, that started more than
+// its ExportsRetention ago, which a run that failed keeps for
+// workflow:retry, in an application whose migration created
+// importedRowsTable. Another panel's imports keep theirs for as long as
+// that panel's retention says.
+func (p *Panel[U]) pruneImportedRows(ctx context.Context, imports []string) error {
+	cutoff := date.Now(ctx).Add(-p.retention())
+	var stale []any
+	for _, id := range imports {
+		if started, err := ulid.ParseStrict(id); err == nil && started.Timestamp().Before(cutoff) {
+			stale = append(stale, id)
+		}
+	}
+	if len(stale) == 0 {
+		return nil
+	}
 	exists, err := db.From(ctx).Schema().HasTable(ctx, importedRowsTable)
 	if err != nil || !exists {
 		return err
 	}
-	before, err := ulid.New(ulid.Timestamp(date.Now(ctx).Add(-p.retention())), nil)
-	if err != nil {
-		return err
-	}
-	_, err = db.Table(importedRowsTable).Where("import_id", "<", before.String()).Delete(ctx)
+	_, err = db.Table(importedRowsTable).WhereIn("import_id", stale).Delete(ctx)
 
 	return err
 }
