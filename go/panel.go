@@ -365,6 +365,12 @@ func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
 			}
 			if err := manager.boot(related); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %w", p.id, resource.Labels().Slug, manager.name(), err))
+				continue
+			}
+			if moves, ok := manager.unbound(related).(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
+				for _, transfer := range moves.notifiedTransfers() {
+					problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %s: add DatabaseNotifications to the panel", p.id, resource.Labels().Slug, manager.name(), transfer))
+				}
 			}
 		}
 	}

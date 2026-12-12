@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -187,7 +188,9 @@ func handedOver(ctx context.Context, member *models.User) error {
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
 // Posts tab. Its posts never share an address, as the posts list's don't.
-// posts is the posts resource, whose pages a published post's toasts open.
+// An admin exports one writer's posts, with the fee of each, for their fee
+// review. posts is the posts resource, whose pages a published post's
+// toasts open.
 func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
 		Icon("newspaper").
@@ -215,8 +218,13 @@ func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Rela
 				table.NewTextColumn(&p.Title).Sortable().Searchable(),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
 				table.NewIconColumn(&p.Published).Boolean(),
+				table.NewTextColumn(&p.PublishedAt).Date().Sortable(),
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
 			).SimplePaginate()
 		}).
+		// The writer's posts as the table lists them, the fee among their
+		// columns for those who see it.
+		Export(func(*models.Post) *export.Exporter { return export.New() }).
 		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{posts: posts}), action.NewDeleteAction())
 }
 

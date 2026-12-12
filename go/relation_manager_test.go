@@ -173,6 +173,21 @@ func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
 	}
 }
 
+func TestAPanelRefusesAManagersExportOrImportThatItHasNot(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		HeaderActions(action.NewExportAction(), action.NewImportAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	for _, want := range []string{
+		"its header holds the export action, but the manager has no export: give it one with Export",
+		"its header holds the import action, but the manager has no import: give it one with Import",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
 // retitle is a form action of a book's form, which only a resource's own
 // create and edit forms run.
 type retitle struct{}

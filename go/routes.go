@@ -20,7 +20,8 @@ import (
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// relations.<verb> for a record's relation managers' endpoints, the
+// relations.<verb> for a record's relation managers' endpoints, their
+// exports' and imports' among them, the
 // panel's uploads, for the endpoint that keeps a file field's upload, and
 // each custom page's halogen.<panel>.<slug>.show, actions and handlers.
 // In a panel with tenants, the dashboard and the resources' routes move
@@ -93,8 +94,9 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
 			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.fieldForm).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
 			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
-			route.Post("/fields/{field}/blocks/{block}", pages.blockPreview).Name("fields.blocks.preview")
-			route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks")).Where("preview", routing.In("preview")).
+			blocks := route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
+			blocks.Post("/{fields}/{field}/{blocks}/{block}", pages.blockPreview).Name("fields.blocks.preview")
+			blocks.Where("preview", routing.In("preview")).
 				Post("/{fields}/{field}/{blocks}/{block}/{preview}", pages.storedBlockPreview).Name("fields.blocks.stored-preview")
 			route.Get("/fields/{field}/mentions", pages.editorMentions).Name("fields.mentions")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
@@ -114,6 +116,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 				route.Post("/actions/{action}", pages.relationLink).Name("links")
 				route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
 				route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
+				p.relationTransferRoutes(route, pages)
 			})
 		})
 	}

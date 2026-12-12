@@ -86,7 +86,7 @@ func importFailuresFile(at origin, id string) string {
 // importExample answers GET {resource}/imports/example with a CSV file of
 // the import's columns' labels and examples, each kept from running as a
 // formula.
-func (r *Resource[M, U]) importExample(_ *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -103,7 +103,7 @@ func (r *Resource[M, U]) importExample(_ *Panel[U], req *web.Request) *web.Respo
 	}
 	file := "\ufeff" + r.imports.Line(labels, protected) + r.imports.Line(examples, protected)
 
-	return web.Attachment(r.labels.Slug+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
+	return web.Attachment(r.originAt(req, p).fileName(r.labels.Slug)+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
 // storeImport answers POST {resource}/imports: it reads the file, maps its
@@ -134,7 +134,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 		return web.Fail(unmapped(req, p, missing))
 	}
 	slug := r.labels.Slug
-	run := queuedImport{ID: str.ULID(), Origin: originOf(req, p, slug), Header: rows[0], Positions: positions, Rows: len(rows) - 1}
+	run := queuedImport{ID: str.ULID(), Origin: r.originAt(req, p), Header: rows[0], Positions: positions, Rows: len(rows) - 1}
 	disk := r.importFiles(p).Use(req)
 	var jobs []any
 	for chunk := range slices.Chunk(rows[1:], r.imports.ChunkSize) {
@@ -355,7 +355,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 	// Rows of chunks that run at once, and of imports that overlap, find
 	// and create their record one at a time, so that two rows of one record
 	// create it once.
-	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, resolve, value))
+	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, run.Origin.Record, run.Origin.Relation, resolve, value))
 	var written bool
 	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
@@ -610,7 +610,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
 			return err
 		}
-		link, err := urls.Route(ctx, p.routeName(r.labels.Slug, importsRoute+".failures"), routeParams(ctx, "import", run.ID)...)
+		link, err := urls.Route(ctx, p.transferRoute(run.Origin, importsRoute+".failures"), run.Origin.routeParams(ctx, "import", run.ID)...)
 		if err != nil {
 			return err
 		}
@@ -672,12 +672,13 @@ func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Resp
 	if expired := p.expired(req, id); expired != nil {
 		return expired
 	}
-	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(originOf(req, p, r.labels.Slug), id))
+	at := r.originAt(req, p)
+	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(at, id))
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	return web.Attachment(r.labels.Slug+"-failures.csv", file).WithHeader("Content-Type", "text/csv; charset=utf-8")
+	return web.Attachment(at.fileName(r.labels.Slug)+"-failures.csv", file).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
 // failImport deletes the import's chunks and the file of its failed rows,

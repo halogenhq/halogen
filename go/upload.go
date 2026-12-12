@@ -102,8 +102,8 @@ func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
 	return problems
 }
 
-// transferDisks returns the disks that the resource's export and import
-// name, each after what names it.
+// transferDisks returns the disks that the resource's export and import,
+// and its relation managers', name, each after what names it.
 func (r *Resource[M, U]) transferDisks() [][2]string {
 	var disks [][2]string
 	if r.export != nil && r.export.Disk != "" {
@@ -111,6 +111,9 @@ func (r *Resource[M, U]) transferDisks() [][2]string {
 	}
 	if r.imports != nil && r.imports.Disk != "" {
 		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.imports.Disk})
+	}
+	for _, entry := range r.managers {
+		disks = append(disks, entry.manager.transferDisks()...)
 	}
 
 	return disks

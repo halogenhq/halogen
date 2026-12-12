@@ -80,11 +80,11 @@ type exportRequest struct {
 	Except  []string `json:"except,omitzero"`
 }
 
-// pendingStream is a streamed export that waits for its link's visit.
+// pendingStream is a streamed export that waits for its link's visit,
+// where it started and what it asked for.
 type pendingStream struct {
-	Owner    string        `json:"owner"`
-	Resource string        `json:"resource"`
-	Request  exportRequest `json:"request"`
+	Origin  origin        `json:"origin"`
+	Request exportRequest `json:"request"`
 }
 
 // queuedExport is an export that a queue writes: the columns that the user
@@ -110,13 +110,15 @@ func (e *queuedExport) file() string {
 	return e.Origin.directory() + "/" + e.ID + "." + e.Extension
 }
 
-// storeExport answers POST {resource}/exports: a user whom the policy
-// doesn't let export gets a 403 before anything else is read, and starts
-// ten exports a minute. A list within the export's row cap streams its CSV
-// file from a signed link that works once, within five minutes, for the
-// user who started it; a larger list, an export that is always queued and
-// a file that doesn't stream run over a queue batch, and the list opens
-// again with a toast.
+// storeExport answers POST {resource}/exports, and a relation manager's
+// POST {record}/relations/{relation}/exports, whose query is the owner
+// page's, with the manager's table's under the relation: a user whom the
+// policy doesn't let export gets a 403 before anything else is read, and
+// starts ten exports a minute. A list within the export's row cap streams
+// its CSV file from a signed link that works once, within five minutes, for
+// the user who started it; a larger list, an export that is always queued
+// and a file that doesn't stream run over a queue batch, and the list, or
+// the owner's page, opens again with a toast.
 func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
@@ -127,6 +129,10 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	body, err := req.Bind[exportRequest]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	at, listQuery := r.originAt(req, p), body.Query
+	if at.Relation != "" {
+		body.Query = namespacedQuery(body.Query, at.Relation)
 	}
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
 		return web.Fail(err)
@@ -139,20 +145,19 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	if err != nil {
 		return web.Fail(err)
 	}
-	slug := r.labels.Slug
 	if !r.export.Queued && format.IsStreamed() && len(keys) <= r.export.MaxRows {
 		token := str.Random(40)
-		pending := pendingStream{Owner: auth.ID(req), Resource: slug, Request: body}
+		pending := pendingStream{Origin: at, Request: body}
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
 			return web.Fail(err)
 		}
-		location, err := urls.TemporarySignedRoute(req, p.routeName(slug, exportsRoute+".stream"), exportStreamLifetime, routeParams(req, "token", token)...)
+		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams(req, "token", token)...)
 		if err != nil {
 			return web.Fail(err)
 		}
 		return inertia.Location(location)
 	}
-	run := queuedExport{ID: str.ULID(), Origin: originOf(req, p, slug), Request: body, Columns: sheet.Names(), Extension: format.Extension()}
+	run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
 	if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
 		return web.Fail(err)
 	}
@@ -160,8 +165,11 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 		Body(p.trans(req, "exports.queued.body", nil)).
 		Status(StatusInfo).
 		send(req)
+	if at.Relation != "" {
+		return web.Back()
+	}
 
-	return r.backToList(req, body.Query)
+	return r.backToList(req, listQuery)
 }
 
 // backToList goes to the list with query, its query string.
@@ -362,7 +370,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Owner != auth.ID(req) || pending.Resource != r.labels.Slug:
+	case !ok || pending.Origin != r.originAt(req, p):
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
@@ -382,7 +390,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	headers, protected := sheet.Headers()
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req)})
 
-	return web.StreamDownload(r.labels.Slug+"."+format.Extension(), func(w io.Writer) error {
+	return web.StreamDownload(pending.Origin.fileName(r.labels.Slug)+"."+format.Extension(), func(w io.Writer) error {
 		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
 		defer cancel()
 		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, keys))
@@ -408,14 +416,15 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 	if expired := p.expired(req, id); expired != nil {
 		return expired
 	}
+	at := r.originAt(req, p)
 	disk := r.exportFiles(p).Use(req)
-	file, err := disk.ReadStream(req, originOf(req, p, r.labels.Slug).directory()+"/"+name)
+	file, err := disk.ReadStream(req, at.directory()+"/"+name)
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req), File: name})
 
-	return web.Attachment(r.labels.Slug+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+	return web.Attachment(at.fileName(r.labels.Slug)+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
 }
 
 // ExportsRetention keeps the files of queued exports and imports, the
@@ -667,7 +676,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	if err := disk.Put(ctx, export.file(), file.Bytes()); err != nil {
 		return err
 	}
-	link, err := urls.Route(ctx, p.routeName(r.labels.Slug, exportsRoute+".show"), routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
+	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
 	if err != nil {
 		return err
 	}

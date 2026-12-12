@@ -247,9 +247,18 @@ func addTab(tabs []schema.RelationManagerTab, entry registeredManager) []schema.
 // as the table's own: a manager's posts[page]=2&posts[filter][stage][]=draft
 // is page=2&filter[stage][]=draft under posts. Every other key is left out.
 func namespaced(r *web.Request, namespace string) *web.Request {
+	inner := r.Clone(r.Context())
+	inner.URL.RawQuery = namespacedQuery(r.URL.RawQuery, namespace)
+
+	return r.WithHTTP(inner)
+}
+
+// namespacedQuery returns the query string of the table under namespace in
+// query, as namespaced does a request's.
+func namespacedQuery(query, namespace string) string {
 	prefix := namespace + "["
 	scoped := url.Values{}
-	for _, pair := range strings.Split(r.URL.RawQuery, "&") {
+	for _, pair := range strings.Split(query, "&") {
 		key, value, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(key)
 		if err != nil {
@@ -269,10 +278,8 @@ func namespaced(r *web.Request, namespace string) *web.Request {
 		}
 		scoped.Add(name+tail, value)
 	}
-	inner := r.Clone(r.Context())
-	inner.URL.RawQuery = scoped.Encode()
 
-	return r.WithHTTP(inner)
+	return scoped.Encode()
 }
 
 // table returns the manager's table, as its tab receives it: the manager's
@@ -371,13 +378,25 @@ func viewOnly(items []schema.ActionItem) []schema.ActionItem {
 }
 
 // header returns the manager's header actions that the user may run: Create
-// for a user whom the related policy lets create a record, and Attach and
-// Associate, which link the records that the user may update.
+// for a user whom the related policy lets create a record, Export and
+// Import for one whom it lets export and import, and Attach and Associate,
+// which link the records that the user may update.
 func (mp *managed[U]) header(r *web.Request) ([]bind.ActionItem, error) {
 	var offered []bind.ActionItem
 	for _, item := range mp.manager.headerActions() {
-		if item.Action.Builtin == bind.BuiltinCreate {
+		switch item.Action.Builtin {
+		case bind.BuiltinCreate:
 			allowed, err := mp.canCreate(r)
+			if err != nil {
+				return nil, err
+			}
+			if !allowed {
+				continue
+			}
+		case bind.BuiltinExport, bind.BuiltinImport:
+			allowed, err := isAllowed(mp.resource.(interface {
+				authorizeTransfer(ctx context.Context, builtin bind.Builtin) error
+			}).authorizeTransfer(r, item.Action.Builtin))
 			if err != nil {
 				return nil, err
 			}
