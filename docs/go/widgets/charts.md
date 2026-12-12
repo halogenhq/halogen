@@ -95,7 +95,7 @@ An aggregate's `Trend` method buckets its rows by a date or time column: `widget
 
 A trend runs one aggregate query and fills the buckets without rows with zero. Timestamp buckets are in UTC. The labels follow the formatting locale, and an hour's or a minute's label is in the user's time zone. The bucket still in progress shows as a lighter bar or a hollow point, and the table labels it “so far”. An interval that `schema.Interval` doesn't name fails `Get` with an error.
 
-Each bucket's `Aggregate` is the `float64` that the chart plots, and the database computes it. An average, of a `numeric.Decimal` column too, is the database's average of the bucket's rows. A week reads its days and weighs each day's average by the day's count of values, so the week's average is that of all its rows.
+An average of a `numeric.Decimal` column, such as an order's `Total`, reads each bucket's sum and count of values, and divides them as decimals, rounded half-even to the sum's scale. A week adds up its days' sums and counts before it divides once, so no day's rounding carries into the week. An average of an integer or a float column is the database's, and a week weighs each day's average by its count of values. Each bucket's `Aggregate` is then the `float64` that the chart plots.
 
 Each trend runs its own query, so trends drawn together need the same range:
 
@@ -109,7 +109,7 @@ An aggregate's `Partition` method groups its rows by a belongs-to relationship a
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
 
-`Partition` takes the request's context, a pointer to the relationship's field of the model and the related model's text column for the labels, and runs one `GROUP BY`. The groups are ordered by their labels, and rows without a related record are left out. An average is the database's average of each group's rows. A relationship of another kind, or a label column that the related model lacks, fails the partition with an error:
+`Partition` takes the request's context, a pointer to the relationship's field of the model and the related model's text column for the labels, and runs one `GROUP BY`. The groups are ordered by their labels, and rows without a related record are left out. An average of a `numeric.Decimal` column divides each group's sum by its count of values as decimals, as a trend's does. A relationship of another kind, or a label column that the related model lacks, fails the partition with an error:
 
 ```text
 a partition's labels: Product has no title column

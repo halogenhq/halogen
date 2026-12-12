@@ -62,9 +62,13 @@ Each widget on this dashboard reads that same filters type, validated, through i
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/filters/widgets/daily_revenue.go#widgets/dashboards/6]{meta='title="admin/widgets/daily_revenue.go"'}
 
-Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option route, which answers `404` when the panel has no resource of the related model.
+Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option routes. That resource bounds the records a select offers, so a panel without a resource of the related model fails the boot:
 
-The boot refuses what a dashboard's filters can't do: the `Unique` rule, `AfterStateUpdated`, file uploads, form actions and expressions that read one another in a cycle. Use `struct{}` as the filters type for a dashboard without shared filters.
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes
+```
+
+The boot also refuses what a dashboard's filters can't do: the `Unique` rule, `AfterStateUpdated`, file uploads, form actions and expressions that read one another in a cycle. Use `struct{}` as the filters type for a dashboard without shared filters.
 
 `PersistFilters` remembers the filters per user and tenant. URL filters take precedence; clearing filters or logging out clears remembered values. `FiltersInModal` moves the form into a modal opened with **Filters** and an active count.
 
@@ -78,7 +82,7 @@ List it in the dashboard's header:
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/actions/reports.go#widgets/dashboards/8]{meta='title="admin/reports.go"'}
 
-Requests to `/admin/reports/actions/{action}` require both the dashboard's ability and the action's `Authorize`. An action that isn't a page action, an action listed twice and key bindings that clash fail the boot, as [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses) describes.
+Requests to `/admin/reports/actions/{action}` require both the dashboard's ability and the action's `Authorize`. An action that isn't a page action, an action listed twice and key bindings that clash fail the boot, as [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses) describes, and so does an action without a label.
 
 ## Choose another home destination
 

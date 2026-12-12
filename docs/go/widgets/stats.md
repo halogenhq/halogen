@@ -19,7 +19,7 @@ Build the aggregates in the widget's `Content` method, over scoped queries:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
 
-A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. An aggregate runs when you call its `Stat` method, which gives a `*widgets.Stat` whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
+A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. Configure an aggregate before you call its `Stat(ctx)` method, which runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
 
 **Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number or a string that you give `widgets.NewStat`.
 
@@ -46,7 +46,7 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 | [Counts](#counts) | `widgets.Count` | `*model.Builder[M]` | Counts records. |
 | [Numeric aggregates](#numeric-aggregates) | `widgets.Sum`, `Avg`, `Min`, `Max` | query, `func(m *M) *V` | Computes a value over a column. |
 | [Record scope](#record-scope) | `Context.Scope` | `*model.Builder[M]` | Narrows the query to the records that the user may list. |
-| [Labels](#labels) | `Aggregate.Stat` | `ctx`, label | Runs the aggregate and labels its stat. |
+| [Labels](#labels) | `Label` | text | Replaces the aggregate's label. |
 | [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, days | Compares two consecutive periods. |
 | [Money](#money) | `Money` | currency code | Formats the value as an amount. |
 | [Locale](#locale) | `Locale` | language tag | Overrides the value's formatting. |
@@ -54,7 +54,7 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 | [Descriptions](#descriptions) | `Description`, `DescriptionIcon` | text; `schema.Icon` | Adds supporting text and its icon. |
 | [Sparklines](#sparklines) | `Chart` | `...float64` | Plots a sequence under the value. |
 | [Colors](#colors) | `Color`, `DescriptionColor`, `ChartColor` | `schema.Color` | Colors the description and the sparkline. |
-| [Links](#links) | `URL` | URL | Makes the card lead to a page. |
+| [Links](#links) | `URL`; `widgets.NewListURL` | URL; resource | Makes the card lead to a page. |
 
 The setters of a widget's place, its span, its loading and who sees it belong to `widgets.Item`, which `widgets.New` returns, in the [widgets package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Item).
 
@@ -88,7 +88,7 @@ The value is any of Go's number types or a string. An integer past 2^53 travels 
 
 ### Counts
 
-`widgets.Count` takes the query whose rows it counts, and `Stat` its label:
+`widgets.Count` takes the query whose rows it counts. The model's name in the plural is the stat's label unless you give another, so a count of `models.Customer` is labelled **Customers**:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/5]{meta='title="admin/widgets/stats.go"'}
 
@@ -96,13 +96,13 @@ The value is any of Go's number types or a string. An integer past 2^53 travels 
 
 ### Numeric aggregates
 
-`widgets.Sum`, `Avg`, `Min` and `Max` take the query and a column, a function that returns the pointer to a field of the model. A sum of no records is zero, as Laravel's `sum` is, and any other aggregate of no records is a missing value:
+`widgets.Sum`, `Avg`, `Min` and `Max` take the query and a column, a function that returns the pointer to a field of the model, whose label is the stat's. A sum of no records is zero, as Laravel's `sum` is, and any other aggregate of no records is a missing value:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/6]{meta='title="admin/widgets/stats.go"'}
 
 A sum, a minimum or a maximum keeps the column's kind of number. An integer travels as a JSON number up to 2^53 and as text past it, and a `numeric.Decimal` always travels as text, which the card formats as a number with every digit kept.
 
-An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, reads the column's sum and its count of values, and Halogen divides them as decimals with `numeric.Decimal.Div`, which rounds half away from zero to the sum's scale. On PostgreSQL that scale is the column's, so the average of orders of `10.00`, `10.00` and `10.01` is `10.00`. SQLite stores a decimal as an integer or a float, so there the sum keeps a float's digits, and the same orders average `10.003333333333333`.
+An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, is exact: one query reads the column's sum and its count of values, and Halogen divides them as decimals and rounds half-even to the sum's scale. On PostgreSQL that scale is the column's, so the average of orders of `10.00` and `10.25` is `10.12`. SQLite stores a decimal as an integer or a float and sums it as a float, so there the scale is the float's: orders of `10.00`, `10.00` and `10.01` average `10.003333333333333`.
 
 [Aggregate constructors](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Sum).
 
@@ -118,22 +118,22 @@ An aggregate over `model.Query[M]()` alone reads every row of the table, whateve
 
 ### Labels
 
-An aggregate has no label of its own: `Stat(ctx, label)` names the stat as it runs the aggregate's queries. Word the label so that it names the period and the unit it measures.
+`Label` replaces the aggregate's label, the model's or the column's, before `Stat` runs its queries. Word it so that it names the period and the unit it measures.
 
-[Label API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.Stat).
+[Label API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.Label).
 
 ### Period comparisons
 
-`ComparePrevious` takes the date column and a number of days. The stat counts the last days alone and compares them with the period of the same length before them, in two queries:
+`ComparePrevious` takes the date column and a number of days. The stat counts the last days alone and compares them with the period of the same length before them, in two queries. Zero days count as one:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/8]{meta='title="admin/widgets/stats.go"'}
 
 A rise shows in the success color and a fall in the danger color. A previous value of zero, or none, leaves the comparison out. The direction alone doesn't say whether the result is good for the business, so word the label to make that plain.
 
-A comparison takes one day or more. With fewer, `Stat` returns an error, and the widget's content fails with it:
+A negative number of days makes `Stat` return an error, and the widget's content fails with it:
 
 ```text
-the New customers stat: a stat compares the last 0 days with the days before them: give ComparePrevious one day or more
+the New customers stat: a stat compares the last -30 days with the days before them: give ComparePrevious one day or more
 ```
 
 [Comparison API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.ComparePrevious).
@@ -144,11 +144,21 @@ the New customers stat: a stat compares the last 0 days with the days before the
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/9]{meta='title="admin/widgets/stats.go"'}
 
-The stat sends the code as you give it, so give a code that ISO 4217 lists. [Money API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Money).
+A code of another shape fails the overview, as an error that `Content` returns does:
+
+```text
+the currency of the Shipping, this month stat is an ISO 4217 code, such as "EUR", not "dollars"
+```
+
+[Money API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Money).
 
 ### Locale
 
-`Locale` takes a BCP 47 tag such as `vi-VN`, which formats the value in place of the page's locale. The comparison keeps the page's locale. The stat sends the tag as you give it, so write it with a hyphen, as `vi-VN` and never `vi_VN`.
+`Locale` takes a BCP 47 tag such as `vi-VN`, which formats the value in place of the page's locale. The comparison keeps the page's locale. A tag of another shape, such as `vi_VN`, fails the overview:
+
+```text
+the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
+```
 
 [Locale API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Locale).
 
@@ -192,13 +202,17 @@ The trend's methods are on the [Chart widgets](charts.md#trends) page. [Sparklin
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/pending.go#widgets/stats/14]{meta='title="admin/widgets/pending.go"'}
 
-Build the link to a resource's list from the resource rather than from a panel path written by hand. `IndexURL(ctx)` gives the list's URL in the panel and tenant of the request, and the list's query selects what it shows, as [Query strings](../../shared/query.md#query-grammar) lists: `tab` selects a tab, and `filter[name]` a filter's value:
+`widgets.NewListURL` builds the link to a resource's list from the resource, rather than from a panel path written by hand:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/15]{meta='title="admin/widgets/stats.go"'}
 
-`IndexURL` fails outside a request of the panel, with `halogen: a URL of the panel is in the panel of the request it serves, and the context carries none`.
+`Tab` selects a tab, `Filter` takes a column and `FilterNamed` names any other filter, as [Query strings](../../shared/query.md#query-grammar) lists them. `URL(ctx)` gives the list's URL in the panel and tenant of the request, and fails outside a request of the panel:
 
-[URL API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.URL).
+```text
+halogen: a URL of the panel is in the panel of the request it serves, and the context carries none
+```
+
+[List URL API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#ListURL).
 
 ## Testing
 

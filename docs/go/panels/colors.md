@@ -76,7 +76,7 @@ Register a color when a domain category needs one of its own, such as a section 
 
 ::include[../../../go/examples/shop/docs/panels/colors/register/panel.go#panels/colors/4]{meta='title="admin/panel.go"'}
 
-A component selects it with `schema.CustomColor`, wherever it takes a `schema.Color`: a column's or an entry's color, a badge's value colors, an action or a notification. Declare it once beside the builders that use it:
+A component selects it with `schema.CustomColor`, wherever it takes a `schema.Color`: a column's or an entry's color, a badge's value colors, an action, a notification or a widget's content. Declare it once beside the builders that use it:
 
 ::include[../../../go/examples/shop/docs/panels/colors/register/products.go#panels/colors/5]{meta='title="admin/products.go"'}
 
@@ -94,7 +94,7 @@ The panel doesn't boot when a resource, a relation manager, a page or a dashboar
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource names the color amber, which the panel doesn't register: add it to the panel's colors, as NewColors().Register("amber", "#0d9488")
 ```
 
-A color that a function returns for each record, such as a column's `ColorFunc`, isn't known until a request, so the boot check doesn't see it. Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Register).
+The boot check reads what the builders declare. A color that a function returns for each record, such as a column's `ColorFunc`, and one that a notification or a widget's `Content` picks as a request runs, isn't known until that request, so the boot check doesn't see it. Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Register).
 
 ## Derived shades
 

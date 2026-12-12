@@ -32,7 +32,7 @@ A built-in icon is a name of Lucide's catalog, such as `"shopping-cart"`, which 
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel names the icon "dashboard", which isn't one of Lucide 1.85.0's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon
 ```
 
-An icon that a function returns for each record, such as a column's `IconFunc`, isn't known until a request, so the boot check doesn't see it. [Icon API](https://pkg.go.dev/halogenhq.dev/halogen/schema#Icon).
+The boot check reads what the builders declare. An icon that a function returns for each record, such as a column's `IconFunc`, and one that a notification or a widget's `Content` picks as a request runs, isn't known until that request, so the boot check doesn't see it. [Icon API](https://pkg.go.dev/halogenhq.dev/halogen/schema#Icon).
 
 ## Custom shapes
 
