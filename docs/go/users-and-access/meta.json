@@ -3,6 +3,7 @@
   "pages": [
     "---Guides---",
     "panel-access",
+    "password-reset",
     "email-verification"
   ]
 }

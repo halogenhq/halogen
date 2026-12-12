@@ -48,9 +48,9 @@ var All = []db.Migration{
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
 }
 
-// createUnaccentExtension lets the panel's search ignore accents on
-// PostgreSQL through unaccent. MySQL, MariaDB and SQLite need no extension
-// for it.
+//#region reference/databases/1
+
+// PostgreSQL uses unaccent to fold accents in substring searches.
 func createUnaccentExtension(ctx context.Context) error {
 	if db.From(ctx).Dialect() != db.Postgres {
 		return nil
@@ -59,6 +59,8 @@ func createUnaccentExtension(ctx context.Context) error {
 
 	return err
 }
+
+//#endregion reference/databases/1
 
 func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
