@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
@@ -244,6 +245,7 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	view := issues + strconv.FormatInt(ready.ID, 10)
 	sent := mailtest.New(client)
 	notifications := notificationtest.New(client)
+	events := eventtest.New(client, eventtest.Only(halogen.ActionRan{}, halogen.BulkActionRan{}))
 	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
 
 	page := linh.Get(view).AssertOK().
@@ -258,6 +260,11 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == fmt.Sprintf("Sent to %d readers.", readers) && n.Status == schema.StatusSuccess
 	})
+	// The run on the queue is the issue's own, as a send during the request.
+	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
+		return e.Action == "send-issue" && e.Key == strconv.FormatInt(ready.ID, 10)
+	})
+	events.AssertNotDispatched[halogen.BulkActionRan]()
 	sent.AssertQueuedTimes[admin.IssueEmail](readers)
 	sent.AssertQueued(func(_ admin.IssueEmail, email mail.QueuedEmail) bool {
 		return email.HasTo("ada@example.com") && email.Subject == "Rust 1.92 lands" &&

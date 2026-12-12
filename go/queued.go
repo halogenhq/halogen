@@ -384,7 +384,8 @@ func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOut
 
 // runQueuedRecord runs a queued record action on its record, which a
 // denial, a missing record, a stale version or invalid input fails with
-// the reason, and its toast.
+// the reason, and its toast. Its run dispatches ActionRan, as a run during
+// the request does.
 func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
 	action, ok := pg.recordAction(run.Action)
 	if !ok {
@@ -414,7 +415,7 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 			if result, err = action.Handle(r, current, input); err != nil {
 				return err
 			}
-			return before.dispatch(r, current, slug, key, action.Schema.Name, run.ID)
+			return before.dispatch(r, current, slug, key, action.Schema.Name, "")
 		})
 	}()
 	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
