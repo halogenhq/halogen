@@ -5,6 +5,7 @@
     "tabs",
     "---Columns---",
     "relationship-columns",
+    "image-column",
     "---Filters---",
     "ternary-filter",
     "date-filter",
