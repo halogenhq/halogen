@@ -1,11 +1,11 @@
 {
     "resource": {
         "v": 1,
-        "slug": "customers",
-        "modelLabel": "customer",
-        "pluralModelLabel": "customers",
-        "navigationLabel": "Customers",
-        "recordRouteKeyName": "id",
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
         "form": {
             "columns": {
                 "default": 1,
@@ -17,9 +17,9 @@
             "columns": [
                 {
                     "component": "TextColumn",
-                    "name": "orders_count",
-                    "label": "Orders",
-                    "sortable": true,
+                    "name": "order_items_exists",
+                    "label": "Ever sold",
+                    "sortable": false,
                     "searchable": false,
                     "toggleable": false,
                     "card": "title"
@@ -80,134 +80,87 @@
     },
     "records": [
         {
-            "id": 2,
-            "name": "Ethan Carter",
-            "email": "ethan.carter@example.com",
-            "phone": "+1 415 555 0142",
-            "country": "United States",
-            "region": "California",
-            "newsletters": [
-                "new_arrivals",
-                "offers"
+            "id": 1,
+            "category_id": 5,
+            "name": "Aria Wireless Headphones",
+            "slug": "aria-wireless-headphones",
+            "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>",
+            "sku": "AUD-1001",
+            "price": "249.00",
+            "stock": 25,
+            "status": "active",
+            "featured": true,
+            "colors": [
+                "#1f2937",
+                "#e5e7eb",
+                "#1d4ed8"
             ],
-            "discount": 10,
+            "specifications": {
+                "Weight": "250 g",
+                "Battery": "40 hours",
+                "Bluetooth": "5.3"
+            },
+            "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
+            "sale_price": "199.00",
+            "sale_starts_at": "2026-11-27T00:00:00Z",
+            "sale_ends_at": "2026-11-30T23:45:00Z",
+            "cost": "118.50",
+            "keywords": "over-ear,noise cancelling,bluetooth,travel",
+            "category__name": "Headphones",
             "tags": [
-                "wholesale",
-                "vip"
+                1,
+                2,
+                3,
+                5
             ],
-            "birthday": "1988-04-12",
-            "created_at": "2025-11-03T10:15:00Z",
-            "contact_channels": [
-                "email",
-                "sms"
+            "stock_levels": [
+                10,
+                60
             ],
-            "orders_count": 7,
-            "orders_sum_total": "1149.00",
-            "orders_avg_total": "164.14",
-            "orders_exists": true,
-            "addresses": [
-                {
-                    "label": "Home",
-                    "street": "1480 Valencia Street",
-                    "postal_code": "94110",
-                    "city": "San Francisco",
-                    "country": "United States",
-                    "primary": true
-                },
-                {
-                    "label": "Office",
-                    "street": "600 Montgomery Street",
-                    "postal_code": "94111",
-                    "city": "San Francisco",
-                    "country": "United States",
-                    "primary": false
-                }
+            "images": [
+                "products/aria-front.jpg",
+                "products/aria-side.jpg",
+                "products/aria-case.jpg"
             ],
-            "orders": [
-                {
-                    "number": "10263",
-                    "status": "shipped",
-                    "total": "378.00",
-                    "placed_at": "2026-11-14T09:30:00Z"
-                },
-                {
-                    "number": "10198",
-                    "status": "delivered",
-                    "total": "129.00",
-                    "placed_at": "2026-10-02T17:41:00Z"
-                },
-                {
-                    "number": "10154",
-                    "status": "delivered",
-                    "total": "64.50",
-                    "placed_at": "2026-08-21T11:02:00Z"
-                },
-                {
-                    "number": "10121",
-                    "status": "delivered",
-                    "total": "249.00",
-                    "placed_at": "2026-07-09T15:26:00Z"
-                },
-                {
-                    "number": "10087",
-                    "status": "delivered",
-                    "total": "42.00",
-                    "placed_at": "2026-05-30T10:13:00Z"
-                },
-                {
-                    "number": "10042",
-                    "status": "delivered",
-                    "total": "199.00",
-                    "placed_at": "2026-03-12T19:48:00Z"
-                },
-                {
-                    "number": "10013",
-                    "status": "delivered",
-                    "total": "87.50",
-                    "placed_at": "2026-01-18T08:55:00Z"
-                }
-            ],
-            "orders__number": [
-                "10263",
-                "10198",
-                "10154",
-                "10121",
-                "10087",
-                "10042",
-                "10013"
-            ]
+            "order_items_exists": true
         },
         {
-            "id": 3,
-            "name": "Poppy Turner",
-            "email": "poppy.turner@example.com",
-            "phone": null,
-            "country": "United Kingdom",
-            "region": null,
-            "newsletters": [],
-            "discount": 0,
-            "tags": [],
-            "birthday": null,
-            "created_at": "2025-11-18T16:40:00Z",
-            "contact_channels": [
-                "email"
+            "id": 2,
+            "category_id": 5,
+            "name": "Pulse Sport Earbuds",
+            "slug": "pulse-sport-earbuds",
+            "description": "<p>Sweat-proof earbuds that stay put on a run.</p>",
+            "sku": "AUD-1002",
+            "price": "129.00",
+            "stock": 64,
+            "status": "active",
+            "featured": false,
+            "colors": [
+                "#111827"
             ],
-            "orders_count": 1,
-            "orders_sum_total": "129.00",
-            "orders_avg_total": "129.00",
-            "orders_exists": true,
-            "addresses": [],
-            "orders": [
-                {
-                    "number": "10264",
-                    "status": "processing",
-                    "total": "129.00",
-                    "placed_at": "2026-11-20T14:12:00Z"
-                }
+            "specifications": {
+                "Weight": "28 g",
+                "Battery": "8 hours"
+            },
+            "structured_data": null,
+            "sale_price": null,
+            "sale_starts_at": null,
+            "sale_ends_at": null,
+            "cost": "58.00",
+            "keywords": "earbuds,running,sweat-proof",
+            "category__name": "Headphones",
+            "tags": [
+                1,
+                6
             ],
-            "orders__number": [
-                "10264"
-            ]
+            "stock_levels": [
+                20,
+                120
+            ],
+            "images": [
+                "products/pulse-front.jpg"
+            ],
+            "order_items_exists": true
         }
     ]
 }
