@@ -7,19 +7,9 @@ name: bench
 # The numbers go to each job's summary, with the initial JavaScript of each page of the renderer's bundle, which the
 # bench measures in the bundle that this commit's sources build.
 
+# Every pull request runs it, with no path filter: a required check whose workflow a filter skips stays pending.
 on:
   pull_request:
-    paths:
-      - rust/halogen*/**
-      - rust/examples/demo/**
-      - packages/core/**
-      - packages/react/**
-      - package.json
-      - package-lock.json
-      - .node-version
-      - rust/Cargo.lock
-      - rust/Cargo.toml
-      - .github/workflows/bench.yml
   push:
     branches: [main]
   workflow_dispatch:
@@ -37,6 +27,8 @@ jobs:
   # The frontend built from this commit's sources: the committed output lags behind a pull request's, since the build
   # workflow commits it only after the merge.
   frontend:
+    # tests.yml's job is `frontend` too, and a required check's name is unique across the workflows.
+    name: bench frontend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
