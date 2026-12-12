@@ -871,7 +871,8 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	}
 	result, err := runFormAction(r, action, reach, state)
 	if err != nil {
-		return pg.actionFailed(r, err)
+		// The browser reads the answer itself, and shows a failure's message as a toast.
+		return web.Fail(err)
 	}
 
 	return web.JSON(result)
