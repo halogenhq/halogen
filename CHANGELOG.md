@@ -146,6 +146,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Collaboration channels, `assert_schema_snapshot` and record and bulk action write events find a nested resource by its bound slug.
 - Docs previews and the renderer's corpus test draw an infolist's suffix and header actions.
 - A cluster member's `NAVIGATION_ACTIVE_ICON` fails the boot, as `navigation_active_icon` beside `cluster` fails to compile.
+- `TextColumn::relationship` over a to-many relation leaves out the related records in the trash when the related resource soft-deletes them.
 
 ## [0.2.0] - 2026-12-10
 

@@ -76,7 +76,9 @@ Pass a relation and its related model's column as paths. The macro names the val
 
 Through a `#[belongs_to]` relation, whose foreign key the record holds, the list reads that column alone, through the relation as you declared it: its owner key and its `filter` hold. The column comes as an aggregate of the one related record, `with_max` in Laravel for Rust's terms, which the database computes as a subquery of the list's own query, or as one query for the page's foreign keys when the list's query joins another table, as a sort by a relationship does. A customer's password, token or long notes never leave the database for a list that shows their name. A column whose type doesn't order, such as a `bool`, and any other relation, such as a many-to-many, load the related records whole, one batched query for the page, and the cell holds the column of each.
 
-Sorting requires `#[belongs_to]`, and joins the related table under the column's name. Search looks through the text of other relation kinds too. `url_to_related()` links the related record's page when the user may view it. A CSV export of the column reads its values the same way, one page of the file at a time.
+When the panel's resource of the related model [soft-deletes](../resources/soft-deletes.md) its records, a relation to many records loads them without those in the trash, as a [count](#textcolumncount) leaves them out: a product's Tags cell lists the tags that the store still shows. A related model with no resource in the panel, or whose resource keeps no trash, lists every related record.
+
+Sorting requires `#[belongs_to]`, and joins the related table under the column's name. Search looks through the text of other relation kinds too. A CSV export of the column reads its values the same way, one page of the file at a time.
 
 ```rust,standalone_crate {preview="A Customer column with each order's customer: Ethan Carter, Poppy Turner and Hugo Fontaine."}
 # use app::*;
@@ -88,11 +90,7 @@ TextColumn::relationship(Order::customer, Customer::name).label("Customer")
 # fn main() {}
 ```
 
-```rust,ignore
-TextColumn::relationship(Order::customer, Customer::name).url_to_related()
-```
-
-A record without a related record, its foreign key `NULL` or naming no record that the relation's filter keeps, shows an empty cell.
+A record without a related record, its foreign key `NULL` or naming no record that the relation's filter keeps, shows an empty cell. [`url_with`](text-column.md) links a cell to a URL that a closure gives each record, such as the related record's page.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 
