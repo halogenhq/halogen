@@ -1,368 +1,509 @@
 # Changelog
 
-All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-One version covers the crates, the npm packages and, from the release that completes Go parity, the Go module, and each section here describes all of them. A section is written by hand before its release: the release workflow refuses a version that has none, and the release's GitHub page shows it.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-The [upgrade guide](docs/rust/upgrade/0-3.md) walks through its breaking changes.
+[Upgrade to 0.3](docs/rust/upgrade/0-3.md).
 
 ### Added
 
-- **The contract:** `contract/v1` describes the wire in JSON Schema 2020-12, one file per area (the schema, the pages' props, the shared props, the records, the paginators, flash data, errors, the query string, uploads, broadcasts, the catalog and the icons), with `conformance/contract`'s presence cases: for each field that may be absent or `null`, a base document and its absent, `null` and value states, which every language validates and round-trips. `halogen_schema::contract` embeds it for Rust.
-- **The contract's checks in tests:** the `contract-checks` Cargo feature validates every Inertia page's props, every flash and every JSON response that a `halogen::testing` request receives against the contract, each page's props against its own component's definition, and names the test, the page, the JSON pointer and the rule that failed. It belongs in a host's `[dev-dependencies]`, where `halogen:install` writes it, so release builds leave the validator out. A test reads a full visit with `assert_halogen()` and the response to a partial reload that it sends itself with `assert_halogen_partial_reload()`, which checks the props that the reload carries one at a time.
-- **A component's props schema:** `make:halogen-component`, `make:halogen-page --custom` and `make:halogen-plugin --element` write `resources/js/halogen/<name>.schema.json` beside the component, so `halogen:stubs` publishes 47 stubs, where it published 46.
-- **The naming rule for wire IDs:** `contract/README.md` defines how every ID and key that Halogen derives comes from a declared name or a label, the same in every language, and `conformance/vectors/names.json` holds its cases, which `halogen`'s tests derive through `halogen_schema::names`. `#[action(id = "..")]` declares an action's ID and `#[widget(name = "..")]` a widget's name. A declared action ID, widget name, or resource's, page's or cluster's slug that isn't in kebab case fails to compile, as does a derived one from a name with letters outside ASCII, which asks for a declared one, and the boot refuses any other slug that isn't in kebab case: a custom page's or a dashboard's `SLUG`, a page's slug in `page_with`, and a store-backed resource's slug from its row's `NAME`.
-- **The JSON of the panel's endpoints in tests:** `halogen::testing::AssertsHalogenJson` reads a relationship select's options (`assert_options`), its option form (`assert_option_form`), an upload's token (`assert_upload_token`) and the `422` of a JSON request (`assert_halogen_invalid`), each checked against the contract with `contract-checks`, and `TestPanel` sends an upload (`upload`, `edit_upload`) and an undo (`undo`, `forget_undo`).
-- **A custom component's props against its schema in tests:** with `contract-checks`, `halogen::testing::assert_custom_props(&panel, component, schema)` validates the props that the panel gives each custom field, column or entry and each render hook's set-once props named `component` against the component's `.schema.json`, so a prop renamed in Rust while its schema keeps the old name fails a test.
-- **The installer offers to star Halogen:** in an interactive terminal, `halogen:install` asks whether to star `halogenhq/halogen` on GitHub through the GitHub CLI, when `gh` is signed in and the repository isn't starred yet. A No is remembered in `~/.halogen/declined-stars`. Each `gh` call stops after five seconds, and nothing in it fails the installation.
-- **Nested records in the global search:** a nested resource takes `globally_searchable_attributes`. Its search finds the records under the parent records of the parent's resource scope whose parent the parent's policy lets the user view, links each result under its parent, and loads the parent for the result's details, through `ResourceGlobalSearch::search_nested`.
-- **Custom pages and dashboards in a cluster:** `CustomPage::CLUSTER` and a dashboard's `PanelPage::CLUSTER` join a cluster, as `const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<CatalogCluster>());`. The page lives under the cluster's path with its header actions and handlers, and its props carry the cluster's `breadcrumbs` and `subNavigation`, which `HostPageProps` and `DashboardProps` describe and the React renderer draws. The boot refuses the home dashboard in a cluster, and `make:halogen-cluster` prints the constant.
-- **A declared parent and an active icon:** `#[halogen::resource]` and `#[halogen::page]` take `navigation_parent_item = PostResource` and `navigation_active_icon = Icon::FolderOpen`, and `CustomPage` and `Dashboard` take `NAVIGATION_PARENT_ITEM` (a `NavigationParent`) and `NAVIGATION_ACTIVE_ICON`. A panel's `NavigationItem` keeps them unless it sets its own. The macros refuse either beside `cluster` or `navigation = false`, and the boot checks a declared parent as it checks an item's.
-- **Badges in clusters:** a member's navigation badge shows beside its item in the cluster's sub-navigation, from the deferred `subNavigationBadges` prop of the member's page, keyed by the item's URL, for the members that the user may open. `NavigationItem::cluster::<C>()` places a cluster's item, which takes a badge of its own with `badge_with`.
+- `contract/v1` defines schema, page and shared props, records, paginators, flash, errors, queries, uploads, broadcasts, catalogs and icons in JSON Schema 2020-12.
+- `conformance/contract` tests absent, null and value states through validation and round-trips in every language.
+- `halogen_schema::contract` embeds the wire contract.
+- `contract-checks` validates each page component's props, flash and JSON responses, reporting the test, page, JSON pointer and failing rule.
+- `halogen:install` enables `contract-checks` in development dependencies, excluding the validator from release builds.
+- `assert_halogen_partial_reload()` validates individual returned props; `assert_halogen()` validates full visits.
+- `make:halogen-component`, `make:halogen-page --custom` and `make:halogen-plugin --element` generate adjacent `<name>.schema.json` files; `halogen:stubs` publishes 47 stubs instead of 46.
+- `contract/README.md` defines language-neutral wire naming; `conformance/vectors/names.json` tests `halogen_schema::names` against it.
+- `#[action(id = "..")]` and `#[widget(name = "..")]` declare explicit wire names.
+- Action IDs, widget names and resource, page and cluster slugs reject non-kebab-case declarations at compilation.
+- Derived names containing non-ASCII letters require explicit IDs at compilation.
+- Boot checks reject invalid custom-page, dashboard, `page_with` and store-row slugs.
+- `AssertsHalogenJson` adds contract-checked `assert_options`, `assert_option_form`, `assert_upload_token` and `assert_halogen_invalid` for JSON 422 responses.
+- `TestPanel` adds `upload`, `edit_upload`, `undo` and `forget_undo` requests.
+- `assert_custom_props` validates custom fields, columns, entries and render hooks' set-once `component` props against their schemas when `contract-checks` is enabled.
+- `halogen:install` offers to star the repository interactively when authenticated `gh` finds it unstarred.
+- `halogen:install` remembers refusals in `~/.halogen/declined-stars`; GitHub calls time out after five seconds and never fail installation.
+- Nested resources take `globally_searchable_attributes`; results link under a parent the user may view (`ResourceGlobalSearch::search_nested`).
+- `CustomPage::CLUSTER` and a dashboard's `PanelPage::CLUSTER` place a page in a cluster, with its breadcrumbs and sub-navigation; the home dashboard can't join one.
+- `navigation_parent_item` and `navigation_active_icon` on resources and pages, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` on custom pages and dashboards.
+- Cluster members show their navigation badges in the sub-navigation (`subNavigationBadges`); `NavigationItem::cluster::<C>()` places a cluster's item.
+- `CustomField`, `CustomColumn` and `CustomEntry` declare `type Value`; the component's `.schema.json` types it as `<Name>Value`, and the props take it as `V`.
 
 ### Changed
 
-- **Wire IDs by the contract's rule.** A resource's slug and labels, an action's ID, a widget's name, a schema or custom page's and a cluster's slug and title, and a schema page's table labels derive from the declared name by `halogen_schema::names`, in place of Laravel for Rust's `Str` helpers and a type's path: a run of capitals is one word, so `HttpLog` and `HTTPLog` are both `http-log`, and every ID that a name without such a run derived is kept. The key of a tab, a wizard step and a lazy section, a relation group's name and the name of a URL, client or notification action derive from the label by the same rule, so a label with a capital or punctuation inside a word gives another key, as **GitHub** gives `git-hub` and **Editor's notes** `editor-s-notes`. A widget names itself with `#[derive(halogen::widgets::Widget)]`, which implements `WidgetName`, in place of its type's path; a row type that implements `halogen::table::Row` by hand declares its `NAME`; and an ID that two actions or two bulk actions of one list share panics at registration with a message that names both types and says to declare another.
-- **The OAuth server's names are spelt as Rust spells an acronym:** `OAuthClient`, `OAuthToken`, `OAuthError`, `OAuthStore`, `OAuthCredential`, `OAuthClientRow`, `OAuthTokenRow` and `UserOAuthStore` in `halogen::ai::oauth`, `halogen::ai::OAuth` and `Credential::OAuth`, and `halogen_schema`'s `OAuthAuthorizeProps`, `OAuthClientInfo` and `PageComponent::OAuthAuthorize` become `OauthClient`, `OauthToken`, `OauthError`, `OauthStore`, `OauthCredential`, `OauthClientRow`, `OauthTokenRow`, `UserOauthStore`, `Oauth`, `Credential::Oauth`, `OauthAuthorizeProps`, `OauthClientInfo` and `PageComponent::OauthAuthorize`, and `@halogenhq/core`'s two types follow. `halogen:install` writes the five models as `OauthClient`, `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`, the names under which `#[halogen::oauth_store]` finds them, and they keep their tables; the page's component stays `Halogen/OAuth/Authorize`, and the JSON keeps its keys.
-- **The import's routes are plural,** as a resource's other collections are: `POST {panel}/{resource}/imports` and `GET {panel}/{resource}/imports/example`, in place of `{resource}/import` and `{resource}/import/example`, beside `{resource}/imports/{import}/failures`.
-- **One setter grammar.** A builder's setter is named by what it takes, the same way in every builder: `x(value)` takes a fixed value and `x()` turns on a flag, `without_x()` turns off what is on by default, `x_on(Operation)` takes an operation, `x_when(Expression)` an expression that the browser and the server both evaluate, `x_with(closure)` a closure that the server alone runs, `x_for(ability)` a policy ability and `x_from(ContainerSize)` a container size, and a lifecycle hook starts with `on_`, `before_` or `after_`. No setter takes a `bool`. The setters that broke it take their family's name, with no alias:
-  - closures: `TextColumn`'s and `IconColumn`'s `tooltip_using`, `icon_using` and `color_using`, `TextColumn::description_using`, `Panel`'s `locale_using`, `timezone_using`, `formatting_locale_using`, `home_url_using`, `navigation_using` and `render_hook_using`, `NavigationItem::url_using`, `HookRegistration::props_using`, `FileUpload::file_name_using` and `ActionDefinition::mutate_record_data_using` end in `_with`; `disable_option_when`, which takes a closure, becomes `disabled_options_with`; `rate_limited_notification` becomes `rate_limited_notification_with`; `ActionDefinition`'s `optimistic`, `fill`, `visible` and `disabled`, `UrlAction`'s `url` and `visible`, an entry's `url` and `visible`, and `NavigationItem::badge` take `_with`; an action's `label_with`, `icon_with`, `color_with`, `badge_with`, `modal_heading_with` and `modal_description_with` and a field's `default_with` keep their names;
-  - queries: `modify_query` on `Select::relationship`, `TreeSelect` and the rich editor's `Mentions`, `ManagerModal::options_scope` and `TableWidget::query` become `query_with`;
-  - computed options and states: `Select::options_from` becomes `options_with`; `option_label`, `option_description` and `option_image` take `_with`; `format_state`, `dehydrate_state` and `mutate_dehydrated_state` take `_with`; `Table`'s `record_url` and `record_color`, `QueryFilter::indicators`, `RichContentRenderer::merge_tags`, `Panel`'s `user_name` and `user_avatar` and `PageOptions::navigation_badge` take `_with`; `ExportColumn`'s `state` and `format` and `ImportColumn::cast` take `_with`;
-  - abilities: a field's, layout's and entry's `visible_to` and a field's `editable_by` become `visible_for` and `editable_for`; `NavigationItem`'s, `MenuItem`'s and a render hook's `visible(ability)`, a table column's `visible_when(ability)` and a widget's `can_view(ability)` become `visible_for(ability)`; and `Table::read_only_when(ability)` becomes `read_only_for(ability)`;
-  - flags: `Toggle::inline(false)` becomes `without_inline()`, `DateTimePicker::close_on_date_selection(false)` becomes `without_closing_on_date_selection()`, `Table::split_search_terms(false)` becomes `without_split_search_terms()`, `GlobalSearch::split_terms(bool)` becomes `split_search_terms()` and `without_split_search_terms()`, `with_polling_toggle()` becomes `polling_toggle()`, `Textarea::disable_grammarly()` becomes `without_grammarly()`, the Markdown and rich editors' `disable_toolbar_buttons` becomes `without_toolbar_buttons`, and a filter's `always_on()` becomes `always_visible()`;
-  - other names: `Panel::boot_using` becomes `on_boot`; `Table::search_using` becomes `search_by` and `Sort::using` becomes `Sort::named`, which take a name; `Slot::with_icon` becomes `prefix_icon`, since `with_` starts only a constructor; `ActionDefinition::rate_limit` takes a `laravel::rate_limit::Limit`, as `Limit::per_minute(5)`, in place of a count of attempts a minute; `TextEntry::state(name, ..)` becomes `TextEntry::computed(name, ..)`, as `TextColumn::computed` is spelt; `TableWidget::with_actions()` becomes `record_actions()`; `Trend::week_starts_on` becomes `first_day_of_week`, as the date picker spells it; and `halogen::form::Condition<M>` becomes `Expression<M>`, with `TextCondition` as `TextOperand`, since an expression is what `visible_when` and its siblings take, in the browser and on the server, and a condition is the database's.
-- **Replaced writes are named after the record.** A resource's or a relation manager's `create_using`, `save_using` and `delete_using` become `create_record`, `save_record` and `delete_record`, beside `view_record` and `edit_record`; the built-in actions' `CreateAction::using`, `EditAction::using` and `DeleteAction::using` become `create_with`, `save_with` and `delete_with`; `CreateUsing`, `SaveUsing` and `DeleteUsing` become `ReplacedCreate`, `ReplacedSave` and `ReplacedDelete`; `RecordAction`'s `save_using()` and `delete_using()` become `replaced_save()` and `replaced_delete()`; and `HeaderAction`'s `create_using()` and `replaces_write()` become `replaced_create()` and `has_replaced_write()`.
-- **Getters, predicates and errors:** `Table::visible_to(user)` becomes `Table::for_user(user)`; `Entry::is_visible_to` becomes `is_visible_for`; `ResourceWrites::soft_deletes()` becomes `has_soft_deletes()`; `Filter::is_always_on()` becomes `is_always_visible()`; `ExportAction::may_queue()` becomes `can_queue()`; `SchemaError::ConditionCycle` becomes `ExpressionCycle`; and `ImportAction::check` returns a `halogen::import::CheckImportError`, which implements `Display` and `std::error::Error`, in place of a `String`.
-- **`halogen::macro_support` is hidden from the API docs:** it holds what the macros' generated code calls, which an application reaches only through the macros, and its `BulkRun::handles_all()` and `with_versions(..)` become `is_all_records()` and `versions(..)`.
-- **Every public type implements `Debug`:** `halogen` and `halogen_schema` warn on `missing_debug_implementations`, so a host's type that holds one of theirs derives `Debug`.
-- **Types from the contract:** `@halogenhq/core`'s wire types are generated from `contract/v1` by json-schema-to-typescript's `json2ts` into `packages/core/src/contract.gen.ts`, in place of ts-rs's `schema.gen.ts`, and core's `contract:types` script writes it and `npm run check` keeps it up to date. A host's import from `@halogenhq/core` keeps its path, and some types change with the contract: `Paginator`, `SimplePaginator` and `CursorPaginator` are concrete types over `ResourceRecord`, not generic; `JsonValue` goes for `unknown`; `Responsive<T>` becomes `ResponsiveCount`, `ResponsiveColumnSpan` and `ResponsiveOrder`; `CustomPageProps<P>` includes the shared props; `Panel.navigation`, the Resources pages' `resource`, and `SimplePaginator`'s `path`, `first_page_url` and `current_page_url` are optional; and `Panel.tenant` and `Panel.homeUrl` can be `null`.
-- **A custom component's props:** a custom field's, column's, entry's, widget's, render hook's or page's props are described by `resources/js/halogen/<name>.schema.json`, from which `json2ts` generates `<name>.schema.d.ts`, so a host's TypeScript imports them from `'../<name>.schema'` in place of `'../<name>.gen'`. `CustomWidget`, `HookComponent`, `CustomPage` and `PageHandler` put no TypeScript bound on their props, input or output.
-- **A custom field's, column's and entry's value is typed:** `CustomField`, `CustomColumn` and `CustomEntry` declare `type Value`, the type of the column they bind to without its `Option`, a `FormValue` for a field, and `new` compiles only on a column of that type or an `Option` of it. The component's `.schema.json` describes the value under `$defs` as `<Name>Value`, which `json2ts --unreachableDefinitions` generates, and `CustomFieldProps`, `CustomColumnProps`, `CustomEntryProps` and their element types take it as `V`, with `value: V | null`.
-- **Realtime names in core:** `RECORDS_CHANGED` and `RecordsChanged` move from the React renderer to `@halogenhq/core`, and collaboration's `UPDATED` and `AWARENESS` become `COLLABORATION_UPDATED` and `CARET_AWARENESS`.
-- **Three-state fields:** a field of `halogen_schema`'s types that may be absent or `null`, the pages' props in `halogen_schema::props`, `Panel::home_url`, `Panel::tenant` and `OptionForm::record`, is an `Option<Option<T>>`, which keeps the two apart.
-- **UI SDK 0.1.0-beta.25:** `@halogenhq/react` and `@halogenhq/core` take `@ui-sdk/core` and `@ui-sdk/react` 0.1.0-beta.25, which match a punctuation shortcut held with Alt or Shift by its key. The boot no longer refuses an action's `,`, `.` or `/` with Alt, or `,` or `.` with Shift, and `KeyBinding` writes Alt, Shift and Slash as `alt+shift+/`, which matches the key where ⌥ makes it type `¿`.
-- **A resource's methods belong to its capabilities.** `Resource<U>` hands the panel one object per capability, each a trait of its own that `#[halogen::resource]` implements on the resource's type: `ResourceIdentity`, the public, model-agnostic view of its slug, labels and model, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization` and `ResourceActions`, and, when the resource has them, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog` and `ResourceDiscussions`, whose accessors return an `Option`. Code that calls a resource's method directly imports its capability, as `use halogen::ResourceImports;` for `importer()`. `schema()` for the declared schema is `ResourceSchema::declared()`, `global_search(user, search)` is `ResourceGlobalSearch::search`, and `is_globally_searchable()`, `has_activity_log()` and `has_discussions()` are `global_search()`, `activity_log()` and `discussions()` on `Resource`, which are `None` without the capability. A record store that neither creates, updates nor deletes registers no writes.
-- **`widgets::Aggregates` runs its own queries:** `aggregate(query, aggregate, within)` takes an optional query and an optional `Within`, the dates that the rows fall within, in place of `query()` and `within(..)`.
-- **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. The plan checks the panel's access rule, the tenant and the policy's `export` ability again, runs for at most `halogen::export::PLAN_TIMEOUT`, 30 minutes, and when it fails sends its user the notification of a failed export and deletes the keys it froze. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
+- `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.
+- `halogen_schema::names` replaces framework `Str` helpers and type paths; `HttpLog` and `HTTPLog` both produce `http-log`, preserving IDs without capital runs.
+- Tab, wizard-step, lazy-section, relation-group, URL-action, client-action and notification-action keys follow the same label naming rule.
+- Label-derived keys split internal capitals and punctuation: `GitHub` becomes `git-hub`; `Editor's notes` becomes `editor-s-notes`.
+- `#[derive(halogen::widgets::Widget)]` implements `WidgetName`; manually implemented `Row` types declare `NAME`.
+- Duplicate action or bulk-action IDs panic at registration, naming both types and requesting distinct declarations.
+- `halogen::ai::oauth` renames `OAuthClient`, `OAuthToken`, `OAuthError`, `OAuthStore` and `OAuthCredential` to `OauthClient`, `OauthToken`, `OauthError`, `OauthStore` and `OauthCredential`.
+- `OAuthClientRow`, `OAuthTokenRow`, `UserOAuthStore`, `halogen::ai::OAuth` and `Credential::OAuth` become `OauthClientRow`, `OauthTokenRow`, `UserOauthStore`, `Oauth` and `Credential::Oauth`.
+- Schema and core types use `OauthAuthorizeProps` and `OauthClientInfo`; the page variant becomes `PageComponent::OauthAuthorize`.
+- `halogen:install` generates `OauthClient`, `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`, matching `oauth_store`; tables, JSON keys and `Halogen/OAuth/Authorize` stay unchanged.
+- Import routes become `POST {panel}/{resource}/imports` and `GET {panel}/{resource}/imports/example`, beside `imports/{import}/failures`.
+- Builder setters use `x(value)`, flag `x()`, `without_x()`, `x_on(Operation)`, `x_when(Expression)`, `x_with(closure)`, `x_for(ability)` and `x_from(ContainerSize)`, without boolean setters or aliases.
+- Expression setters evaluate in browser and server; closure setters run on the server; lifecycle hooks use `on_`, `before_` and `after_`.
+- `TextColumn` and `IconColumn` rename `tooltip_using`, `icon_using` and `color_using` to `_with`; `TextColumn::description_using` follows.
+- `Panel` renames `locale_using`, `timezone_using`, `formatting_locale_using`, `home_url_using`, `navigation_using` and `render_hook_using` to `_with`.
+- `NavigationItem::url_using`, `HookRegistration::props_using`, `FileUpload::file_name_using` and `ActionDefinition::mutate_record_data_using` become `_with` setters.
+- `disable_option_when` becomes `disabled_options_with`; `rate_limited_notification` becomes `rate_limited_notification_with`.
+- `ActionDefinition` adds `_with` to `optimistic`, `fill`, `visible` and `disabled`; `UrlAction` and entries do likewise for `url` and `visible`.
+- `NavigationItem::badge` becomes `badge_with`; action presentation callbacks and field `default_with` keep their names.
+- Relationship selects, `TreeSelect` and `Mentions` rename `modify_query` to `query_with`; `ManagerModal::options_scope` and `TableWidget::query` follow.
+- `Select::options_from` becomes `options_with`; `option_label`, `option_description` and `option_image` gain `_with`.
+- `format_state`, `dehydrate_state` and `mutate_dehydrated_state` gain `_with`.
+- `Table::record_url`, `record_color`, `QueryFilter::indicators` and `RichContentRenderer::merge_tags` gain `_with`.
+- `Panel::user_name`, `user_avatar`, `PageOptions::navigation_badge`, `ExportColumn::state`, `format` and `ImportColumn::cast` gain `_with`.
+- Fields, layouts and entries rename `visible_to` to `visible_for`; fields rename `editable_by` to `editable_for`.
+- Navigation items, menu items and render hooks rename ability-based `visible` to `visible_for`; columns' `visible_when` and widgets' `can_view` follow.
+- `Table::read_only_when(ability)` becomes `read_only_for(ability)`.
+- `Toggle::inline(false)` becomes `without_inline()`; `DateTimePicker::close_on_date_selection(false)` becomes `without_closing_on_date_selection()`.
+- `Table::split_search_terms(false)` becomes `without_split_search_terms()`; `GlobalSearch::split_terms(bool)` becomes `split_search_terms()` and `without_split_search_terms()`.
+- `with_polling_toggle` becomes `polling_toggle`; `Textarea::disable_grammarly` becomes `without_grammarly`; editors' `disable_toolbar_buttons` becomes `without_toolbar_buttons`; filters' `always_on` becomes `always_visible`.
+- `Panel::boot_using` becomes `on_boot`; named searches use `Table::search_by` instead of `search_using`, and named sorts use `Sort::named` instead of `using`.
+- `Slot::with_icon` becomes `prefix_icon`; `ActionDefinition::rate_limit` accepts `laravel::rate_limit::Limit` instead of attempts per minute.
+- `TextEntry::state` becomes `computed`; `TableWidget::with_actions` becomes `record_actions`; `Trend::week_starts_on` becomes `first_day_of_week`.
+- `halogen::form::Condition<M>` becomes `Expression<M>`; `TextCondition` becomes `TextOperand`, distinguishing field expressions from database conditions.
+- Resources and relation managers rename `create_using`, `save_using` and `delete_using` to `create_record`, `save_record` and `delete_record`.
+- `CreateAction::using`, `EditAction::using` and `DeleteAction::using` become `create_with`, `save_with` and `delete_with`.
+- `CreateUsing`, `SaveUsing` and `DeleteUsing` become `ReplacedCreate`, `ReplacedSave` and `ReplacedDelete`.
+- `RecordAction::save_using` and `delete_using` become `replaced_save` and `replaced_delete`; `HeaderAction::create_using` and `replaces_write` become `replaced_create` and `has_replaced_write`.
+- `Table::visible_to` becomes `for_user`; `Entry::is_visible_to` becomes `is_visible_for`; `ResourceWrites::soft_deletes` becomes `has_soft_deletes`.
+- `Filter::is_always_on` becomes `is_always_visible`; `ExportAction::may_queue` becomes `can_queue`; `SchemaError::ConditionCycle` becomes `ExpressionCycle`.
+- `ImportAction::check` returns `CheckImportError`, implementing `Display` and `Error`, instead of `String`.
+- `halogen::macro_support` is hidden from API docs; `BulkRun::handles_all` and `with_versions` become `is_all_records` and `versions`.
+- Every public type implements `Debug`; `halogen` and `halogen_schema` enable `missing_debug_implementations` warnings.
+- Core generates `contract.gen.ts` from JSON Schema with `json2ts`, replacing ts-rs output; `contract:types` regenerates it and `npm run check` detects drift.
+- Core import paths stay unchanged; `Paginator`, `SimplePaginator` and `CursorPaginator` become concrete over `ResourceRecord`, and `JsonValue` becomes `unknown`.
+- `Responsive<T>` becomes `ResponsiveCount`, `ResponsiveColumnSpan` and `ResponsiveOrder`; `CustomPageProps<P>` includes shared props.
+- `Panel.navigation`, resource-page `resource` and simple-paginator `path`, `first_page_url` and `current_page_url` become optional; `Panel.tenant` and `Panel.homeUrl` accept null.
+- Custom field, column, entry, widget, hook and page props use `<name>.schema.json`; `json2ts` generates `.schema.d.ts`, replacing `.gen` imports with `.schema`.
+- `CustomWidget`, `HookComponent`, `CustomPage` and `PageHandler` remove TypeScript bounds from props, input and output.
+- `RECORDS_CHANGED` and `RecordsChanged` move to core; collaboration's `UPDATED` and `AWARENESS` become `COLLABORATION_UPDATED` and `CARET_AWARENESS`.
+- Nullable schema fields, page props, `Panel::home_url`, `Panel::tenant` and `OptionForm::record` use `Option<Option<T>>` to preserve absence separately from null.
+- Core and the renderer use UI SDK 0.1.0-beta.25, matching punctuation shortcuts with Alt or Shift by key.
+- Boot accepts Alt with comma, period or slash and Shift with comma or period; `KeyBinding` emits `alt+shift+/` even where Option types `¿`.
+- `Resource<U>` exposes capability objects implemented by `#[halogen::resource]`: `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization` and `ResourceActions`.
+- `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog` and `ResourceDiscussions` become optional capabilities; direct method calls import the capability trait.
+- `ResourceIdentity` exposes model-agnostic names and model identity; `ResourceSchema::declared` replaces `schema`, and `ResourceGlobalSearch::search` replaces `global_search(user, search)`.
+- `Resource::global_search`, `activity_log` and `discussions` return optional capabilities instead of `is_globally_searchable`, `has_activity_log` and `has_discussions`; stores without writes register none.
+- `widgets::Aggregates::aggregate(query, aggregate, within)` runs queries directly, taking optional query and `Within` arguments instead of `query()` and `within()`.
+- Queued exports plan record keys in a job, avoiding request timeouts on million-record MariaDB lists before dispatching the writing batch.
+- Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
+- Queue-fake tests run `BatchAssertions::queued_export_plan` with `app.job` before `assert_export_queued` or `queued_export` can find the batch.
 
 ### Removed
 
-- **ts-rs:** `halogen-schema` and `halogen` derive no TypeScript, so `halogen::TS`, `halogen::ts_rs`, `halogen`'s `custom-components` feature (`halogen::custom` and render hooks are always built), `packages/core/src/schema.gen.ts` and `packages/core/src/paginator.ts` go: the contract describes the wire, and a component's `<name>.schema.json` its props.
-- `ActionDefinition::rate_limit_with`, which `rate_limit(Limit)` replaces.
-- `Table::searches_with()`: a table's search mode is the one that its `search_mode(..)` sets.
-- `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.
+- `halogen::TS`, `halogen::ts_rs` and ts-rs derives leave the crates; the JSON Schema contract defines wire types.
+- The `custom-components` feature is removed; `halogen::custom` and render hooks are always built.
+- `packages/core/src/schema.gen.ts` and `paginator.ts` are replaced by contract-generated types.
+- `ActionDefinition::rate_limit_with` is replaced by `rate_limit(Limit)`; `Table::searches_with` is replaced by `search_mode`.
+- `halogen::columns!` is removed; framework models receive blanket `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` implementations.
+- `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
 
 ### Fixed
 
-- **Navigation:** a `NavigationItem`'s own `badge_with` runs only for a user who sees its resource's or page's item, where it showed to a user whom the destination's policy turned away; a navigation item that names a cluster's member fails the boot, where the panel dropped it; and the boot's route checks read a custom page's and a dashboard's path as the panel serves it, under its cluster and `custom_page_with`'s slug.
-- **Full-text search:** a list that searches in `SearchMode::FullText` and withholds a column of its index from a user through `visible_for` answered `500` on MySQL and MariaDB, which have no index over the columns left to that user. Their search, and their global search, match those columns as `Contains` does, in the table's default sort.
-- **The schema types:** a field's `default`, a text column's `default` and the passkey options of the multi-factor challenge and the confirm page read `null` as a value of their own and write it back, where `halogen-schema` dropped a `null` it read.
-- **Releases:** the release workflow packs `@halogenhq/react` with its library build, where it built only the panel's bundle, which the package leaves out.
-- **Forms:** a field heading too narrow for its label and its hint, as an inline label's column can be, wraps the hint under the label, where the hint ran over the control beside it.
-- **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.
-- **Dates and times:** a date picker's calendar is a month of seven equal columns with its arrows beside the heading, where every cell shrank to its digits; a date's input and a time's segments draw a text input's focus halo and invalid ring; a time with an hours or minutes step lists its times on the formatting locale's clock, as a time without one shows them; a range with one date alone says that the other end is empty when it is left, where the form applied no range without a word; a range's zone offset stays on its controls' row under an error; and a date filter shows each end's name in its input and opens the calendar from either end.
-- **Lists:** sortable headers keep the header row's type and line up with their cells, and a sort level's number shows only while the first level has a header; a title cut to its column ends in an ellipsis with its whole text in a tooltip; a striped row and the row under the pointer differ; toolbar actions take the toolbar's height; the column manager lists the title that the table keeps first as pinned, and names its icon buttons in tooltips; on a phone a card's actions float on its first line, its badge moves under a long title, its meta pairs share a baseline and a cut value keeps its tooltip's hit area.
-- **Shell:** a control that the keyboard focuses scrolls clear of the top bar, a form's section links and the action bar, and an editor's toolbar sticks under the section links, through `--sticky-offset` and `scroll-padding-block`; the action bar takes the page's tone in Chromium too; a banner keeps its actions on its text's row where they fit; the sub-navigation fades where it scrolls and its links, and a form's section links, reach 44 px on a coarse pointer; a sidebar badge sits in its item's middle on a touch screen; avatars' rings follow their corners; the user menu opens outside the top bar's row, which WebKit widened; the tenant menu holds its place while it loads, and the loading shell's sidebar matches the app's; sheets name their close button in the panel's language; an error page leads a logged-in user home by the name of what it leads to; a render hook paints with its page, whether a custom element or a React component (`registerHalogenComponent`) draws it, where it pushed the page down as its code loaded.
-- **Fields and lists:** a Markdown editor's shortcuts take Cmd on a Mac and Ctrl elsewhere, where Ctrl+B bolded on a Mac; deleting a key-value row keeps the next rows' text and focus in their own rows; a query builder's rules keep their focus as the rules before them go; a list's tabs control the list as their panel through UI SDK's tabs; and an icon mirrored for a right-to-left page is mirrored from the first paint.
+- Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
+- Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
+- Release packaging includes `@halogenhq/react`'s library build instead of building only the excluded panel bundle.
+- Form headings wrap hints below labels when inline-label columns are too narrow.
+- `TableWidget` tabs can override the default from `filter(TAB, ..)`.
+- `TableWidget` record-action modals load records through the resource list instead of failing on dashboards.
+- Table-widget actions reload only their widget and navigation badges instead of resetting the whole dashboard to skeletons.
+- Date-picker calendars use seven equal columns and place navigation arrows beside the heading.
+- Date inputs and time segments show focus halos and invalid rings.
+- Stepped time pickers display options using the formatting locale's clock.
+- Date ranges report a missing endpoint on blur; zone offsets remain beside controls when errors appear.
+- Date filters label each endpoint and open their calendar from either input.
+- Sortable headers align typography with cells; sort-level numbers appear only when the first level has a header.
+- Truncated column titles use ellipses and full-text tooltips; striped and hovered rows remain distinguishable.
+- Toolbar actions match toolbar height; the column manager marks the fixed title as pinned and adds icon-button tooltips.
+- Phone cards place actions on the first line, move badges below long titles and align metadata baselines.
+- Truncated card values retain their tooltip hit areas.
+- Keyboard-focused controls scroll clear of sticky bars; editor toolbars stick below section links using `--sticky-offset` and `scroll-padding-block`.
+- Sticky action bars inherit the page tone in Chromium; banner actions share their text's row when space permits.
+- Scrollable sub-navigation fades at its edges; sub-navigation and section links reach 44 px on coarse pointers.
+- Sidebar badges center on touch screens; avatar rings follow their corners.
+- User menus open outside the topbar row, avoiding WebKit width changes.
+- Tenant menus retain space while loading; loading-shell sidebars match the application.
+- Sheets translate close-button labels; logged-in error pages name their home destination.
+- Render hooks paint with their page, preventing layout shifts while custom-element or registered component code loads.
+- Markdown-editor shortcuts use Cmd on macOS and Ctrl elsewhere.
+- Key-value row deletion preserves following rows' text and focus; query-builder rules retain focus when preceding rules are removed.
+- List tabs identify the list as their panel through UI SDK; right-to-left icons mirror from first paint.
+- A `NavigationItem`'s `badge_with` runs only for users who see its item; an item naming a cluster member fails the boot; route checks read clustered and `custom_page_with` paths as served.
 
 ## [0.2.0] - 2026-12-10
 
-The second preview, on Laravel for Rust 0.3. The [upgrade guide](docs/rust/upgrade/0-2.md) walks through its breaking changes.
+[Upgrade to 0.2](docs/rust/upgrade/0-2.md).
 
 ### Added
 
-- **Resource structure**
-  - `record_sub_navigation(pages)` lists a record's pages beside their content, under the name Pages: its View and edit pages, record pages, relation pages and the lists of nested resources, each shown only to a user who may open it. `Panel::sub_navigation_position(SubNavigationPosition::Top)` puts it above the content, or at its `End`, instead of its start.
-  - `#[halogen::page(resource = PostResource, record)]` declares a record page at `{resource}/{key}/{slug}`, with `components`, `mount(user, record)`, and an optional `submit` that checks the record's version, `authorize_submit` and `title`, under the record's policy and the resource's scope.
-  - `relation::<M>()` in the sub-navigation shows a relation manager on a page of its own, as `/admin/posts/{key}/comments`, whose writes need the owner's View and the related resource's policy.
-  - `#[halogen::resource(parent = MeetupResource, parent_relationship = AgendaItem::meetup)]` nests a resource under another's records, as `/admin/meetups/{meetup}/agenda-items/{key}`: every read and write is scoped and authorized through the parent, a record under another parent is a `404`, and the pages start their breadcrumbs with the parent's list and record. The boot refuses what a nested resource can't route yet, such as its exports, imports, uploads and saved views.
-  - `#[halogen::resource(simple)]` creates and edits the records in a modal over the list, which the list's URL opens (`?create=1`, `?edit=12`), through the relation managers' modal form with Precognition, the version check and "create another"; the resource has no create or edit page, and `ResourcePage::simple_url::<U, P>(slug)` links to a page as the list with its modal open. `make:halogen-resource --simple` writes one.
-  - `#[halogen::cluster]` gathers resources and schema pages that name it with `cluster = WebsiteCluster` under one navigation item, a URL prefix, a breadcrumb and a sub-navigation of its members. `make:halogen-cluster` writes one.
-- **Navigation**
-  - `NavigationItem::resource::<R>()` and `NavigationItem::page::<P>()` stand for a registered resource or page, `parent_item::<P>()` nests an item under another in its group, and `active_icon` swaps the icon while the item is current.
-  - `Panel::navigation_using(|builder, user| ..)` builds each user's navigation, `top_navigation()` draws it in the bar above the page, `without_navigation()` leaves it out, and `without_topbar()` leaves out the bar. The boot refuses a shell that can't show as set.
-- **Schema and custom pages**
-  - A schema page takes `authorize_submit(user)`, which shows the form read-only under the denial's message and refuses its submit with a `403`; `title(user, data)` and `subheading(user, data)`; `header_widgets` and `footer_widgets`; and `table()`, a `PageTable::resource(..)` or `PageTable::source(..)` under the form, whose state the query string keeps under `table`.
-  - `SettingsPage::url()` gives a page's typed URL, which `NavigationItem::url_using` and notifications take.
-  - A schema page's submit and actions run in the panel's database transaction when it has `database_transactions()`, and a custom page's handlers and actions in its own `transaction`, which the panel turns on the same way.
-  - `PageActionGroup` gathers a schema or custom page's header actions into one menu, with a label, an icon and the trigger's look.
-  - A custom page's `Query` types its URL's parameters, its `props` reload alone on a partial visit, and `handlers` lists typed `PageHandler`s at `POST {panel}/{slug}/{name}`, with a validated `Input`, an `Output` that ts-rs exports, and their own `authorize`.
-  - A custom page whose module failed to load shows the panel's error page inside the layout, naming the page and the module.
-  - `make:halogen-page --form` and `--read-only` write a page with its data, mount, submit and test. The custom-component generators write `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts and the panel's `asset_module` call when the project has no asset module yet.
-  - `@halogenhq/react` exports `useIsRequesting` to host components.
-- **Tables**
-  - `ToggleColumn`, `CheckboxColumn`, `SelectColumn` (static or enum options) and `TextInputColumn` write their record from its row through `PATCH {panel}/{resource}/{key}/columns/{column}`, under the policy's `update`, the form field's rules and the row's version. The cell shows the value at once and rolls back on a refusal, a conflict or an invalid value, unless `without_optimistic()`.
-  - `Table::search_mode(SearchMode::..)` chooses how the search matches: `Contains`, `Trigram` through trigram indexes on PostgreSQL, `FullText` through a full-text index on every engine, FTS5 on SQLite, with the most relevant records first until the user sorts, and `Engine`, the model's search engine, behind the `search` Cargo feature, capped and intersected with the list's query.
-  - `count_limit(n)` counts at most `n` records, and past it the pager shows "n+" with previous and next and no last page.
-- **Actions**
-  - `ActionDefinition::optimistic(|record| RowPatch::new().set(column, value))` shows a record action's outcome in its row before the request goes out, and rolls it back with a danger toast when the run fails.
-  - `undoable()` puts an Undo under a record or bulk action's toast, which writes back the values that the run changed, under the resource's update, and keeps those of a record that changed since.
-  - `ActionResult::undo::<A>()` offers the record action `A` under the run's toast, which then stays until the user closes it.
-- **Soft deletes**
-  - `#[halogen::resource(soft_deletes = Comment::deleted_at)]` puts a deleted record in the trash, which the lists, counts, relationship options and relation managers leave out, and requires the policy's `restore` and `force_delete`.
-  - `TrashedFilter` brings the trash back into view, and `RestoreAction`, `ForceDeleteAction` and their bulk forms serve the records in it.
-  - The delete of a soft-deleting resource skips its confirmation and offers Restore under its toast, for a record and for a selection, and a relation manager deletes its rows as the related resource does, into the trash when that resource soft-deletes.
-- **Layout by container size**
-  - `ContainerSize` (`Xs`, 20 rem, to `Xl7`, 80 rem) and `Responsive<T>`, in `halogen::form`, `halogen::table`, `halogen::widgets` and `halogen::schema`, size a component by the width of its own region: `Responsive::new(1).at(ContainerSize::Md, 2)`.
-  - `Columns` turns a bare count into as many columns as keep 14 rem each, for a form's, a layout's, a repeater's, a builder's block picker's, a list's cards' and a dashboard's columns and the filters form.
-  - `column_order` moves a field, a layout or an entry within its grid, at every size or at the sizes it names.
-  - `halogen::ScreenSize` names the window's breakpoints for what the screen itself decides, the sidebar's `breakpoint`.
-- **Lists**
-  - `card_title()`, `card_description()`, `card_badge()` and `card_meta()` place a column on the record's card below the window's `sm`, and a table that places none gets the record's title, its first badge column and two more as meta.
-  - A list's toolbar is one row: the search, the toolbar's actions with a "More" menu as it narrows, Filters, and a View button that holds "Sort by", "Group by", the column manager and the saved views, and on a narrow list the filters too.
-  - Selected records show a selection bar in the toolbar's row, with the count, "Select all", "Clear" and the bulk actions.
-- **Shell and look**
-  - `Panel::density(Density::Compact)` tightens the controls, rows, navigation items and gaps of the whole panel, which sets `data-halogen-density` on the layout's root.
-  - The bar above the page holds a search field that opens the command palette, then the bell and the user's avatar with the user menu.
-  - The design tokens add type roles (`text-small`, `text-label`, `text-section-title`, `text-page-title`, `text-stat`), layout sizes (`p-page`, `gap-sections`, `w-aside`, `h-topbar`), layers, elevation and the density's sizes beside shadcn/ui's names.
-- **Frontend**
-  - `@halogenhq/react` exports the page patterns, `PageHeader`, `Section`, `Toolbar`, `ActionButton`, `FilterTrigger`, `SelectionBar`, `EmptyState`, `Banner`, `DescriptionList`, `StickyActionBar`, `StatusBadge`, `ResponsiveDialog` and `ResponsiveDialogContent`, with their utilities in `@halogenhq/core/preset.css`, and `useIsBelow(ScreenSize)`.
-  - `@halogenhq/core` exports `COLOR_CLASSES` and `colorClass`, each schema color's classes in each of its roles, and `@halogenhq/core/page-cards` lays a page's form or infolist out in cards.
-  - The renderer's `npm run check` runs `ui:check`, which keeps `components/ui` exactly as the shadcn CLI writes it, and `values:check`, which refuses arbitrary values.
-- **Testing:** `halogen::testing` gains `update_column`, `under::<P>(key)` for a nested resource's pages, `record_page` and `submit_record_page`, and the page's `undo_url`, `toast_action_url` and `assert_no_toast_action`.
-- **Realtime**
-  - `Panel::broadcasting()` tells the other browsers of each panel write through Reverb, on private channels that the panel authorizes at `POST {panel}/broadcasting/auth` with the resource's policy. A list shows "N updated · Refresh", or refreshes on its own with `Table::auto_refresh()`, and polls without Reverb.
-  - An open edit form follows the saves of other browsers and shows who else has the record open, on a presence channel.
-  - A database notification shows a toast in each panel that its user has open, and the bell's count is live.
-- **Extension points:** render hooks for the password-reset pages, the top bar, the tenant menu, the global search, the page header, widgets, the sub-navigation, a list's tabs and table and the relation managers, scoped by resource and page, with props per visit and a visibility ability; `Panel::stylesheet`, `Panel::routes` and `authenticated_routes`, `Plugin::boot` and `Panel::boot_using`.
-- **Global search:** a resource's globally searchable columns find its records from the command palette, under the resource's query scope and policy, at `GET {panel}/global-search`.
-- **Multi-factor authentication:** an authenticator app with recovery codes, codes by email and passkeys, a challenge after the password, `required()` and `required_for(ability)`, the profile's management, and the `OneTimeCodeInput` field.
-- **Password confirmation:** `requires_password_confirmation()` on an action sends a run without a recent confirmation to `{panel}/confirm-password`, which asks for the user's second factor, or their password without one, under the login's throttles and with the `PasswordConfirmed` and `PasswordConfirmationFailed` security events, then leads back to the page, with a record action's modal open again. `Panel::password_confirmation(span)` sets how long a confirmation lasts, three hours by default, and `halogen::testing`'s `with_password_confirmed` runs a request within one.
-- **Registration:** `Panel::registration::<P>()` on a typed `Registration` signs a user up at `{panel}/register`, throttled per IP and per login, dispatches `Registered`, logs them in and hands them to email verification; the login page links to it, and `make:halogen-page --registration` writes one. The sign-up of a panel with `without_login()` links to the panel's own path, which the application's login page answers for a guest, and a guest's Inertia visit there loads that page in full.
-- **Email change verification:** `Panel::email_change_verification()` and `halogen::auth::request_email_change` keep the old address until the user opens a signed link sent to the new one, send the old address a revert link, and dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`; `halogen::testing`'s `EmailChangeLinks` reads the links from the mail fake.
-- **Social login:** `Panel::social_login([Provider::github(), ..])` signs users in through laravel-rust's social auth, links each to an account through `HasSocialLogin`, then runs the panel's access check and the second factor, with a button for each configured provider.
-- **Guest access:** `Panel::guest_access()` opens the lists and View pages of the resources whose policy's `view_any` and `view` take `Option<&User>` to visitors who haven't logged in, read-only and with a navigation of what a guest may open, and sends a guest anywhere else to the login page. A resource's `query`, `#[filter]`, `#[search]`, `#[tab]` and `#[ternary]` methods may take `Option<&User>` to run for guests; with `&User` they reach no record for a guest.
-- **Discussions:** `Panel::discussions::<S>()`, `#[halogen::discussion]`, `halogen:install --discussions` and `discussions` on a resource or a schema page give records and pages a thread of Markdown messages in a sheet beside the page, with replies, mentions that notify only those who may read the context, notifications checked again at delivery that open the page each reader reaches, by email too for the reasons that `Panel::discussion_mail([DiscussionReason::Mention])` names, from a `SendDiscussionEmail` job that checks the reader's access again as it sends, live messages, and `halogen::testing`'s discussion helpers with `DiscussionMailAssertions`.
-- **Collaborative rich text:** `RichEditor::collaborative()` lets the users who may edit a record write its content together, with each other's carets, in a shared draft (`#[halogen::collaboration_draft]`, `halogen:install --collaboration`, `Panel::collaboration_drafts`) that changes the record only when someone saves and never starts the form's autosave. Any participant's save takes the images attached in the document, and settles their paths and URLs in the draft for every open editor; joining asks the field's conditions on the record's saved values, and a refused user edits the field alone. `halogen:prune` deletes idle drafts, and `halogen::testing` asserts a draft's sync and its settled attachments.
-- **Replaceable writes:** `create_using`, `save_using` and `delete_using` on a resource, and `using` on `CreateAction`, `EditAction` and `DeleteAction`, replace the write while the policy, validation, hooks, transaction, write events and log stay.
-- **Record stores:** `halogen::store::RecordStore` describes records kept outside a model's table, with the capabilities a store offers, versioned updates that return `Stored::Stale` after another save, and `store_problems`. `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` gives a store's records a list and Create, edit and View pages, each of which `without_create_page`, `without_edit_page` or `without_view_page` leaves out, under the policy, the form's validation, the store's version check, the write events and the activity log; the boot refuses a page or an action that the store can't serve, naming both. `halogen::store::url::<R, P>(page)` links to a store-backed resource's page in a panel, and `store::current_url::<R>(page)` in the request's panel. `halogen::testing::assert_store_conforms` with `StoreFixtures` holds a store to its contract.
-- **Background work**
-  - `Action::queued()`, `BulkAction::queued()` and `BulkCollectionAction::queued()` run on the queue, authorize each record again, show their progress under the top bar with a cancel, and sum the run up in a database notification.
-  - An import runs on a durable workflow that goes on where it stopped, writes each row once, and keeps a failed run until `workflow:retry` resumes it or `halogen:prune` clears it.
-  - A queued export freezes its records' keys at dispatch, so each record is in the file once, however the list's order moves while the jobs run.
-- **Activity log:** `Panel::activity_log::<S>()` records every write, action and security event; a record's View page shows its timeline with the changes the viewer may see, and `activity_log_page(ability)` lists the panel's activity. `#[halogen::activity_log]`, `halogen:install --activity-log` and `activity_log_retention` for `halogen:prune`.
-- **Several panels**
-  - `halogen::PanelId` names a panel by a type: `Panel::new(access)` makes the panel `halogen::Admin`, and `.id::<Write>()` the panel `Write`, which the container holds as `Panel<User, Write>`, whose handlers are its own and which boots beside `/admin` with the same user type. The boot fails when two panels of one user type share an ID, or two panels a domain and a path, and when `.id` follows what is bound to the panel's ID, such as its pages.
-  - `Panel::domain("write.example.com")` mounts a panel on a host, and its URLs name it. Two panels on two hosts may share a path: each one's activity log records its own writes and its listeners broadcast them alone, and its channels' names hold its domain, as `halogen.write.example.com;admin.posts`.
-  - `PostResource::url_in::<Write>(page)`, `SettingsPage::url_in::<Write>()` and `CalendarPage::url_in::<Write>()` link into another panel than `Admin`, and a run's redirect and a resource's `index_url` and `record_url` stay in the panel of the request.
-  - `Panel::page_with::<P>(|page| ..)` and `Panel::custom_page_with::<P>(|page| ..)` register one page type in several panels, each with its own slug, navigation label, group, sort and badge (`PageOptions`), under the page's one access check. `PageOptions::without_navigation_group()` leaves the page's item out of its group in one panel.
-  - A custom page's handlers answer in each panel that registers the page, at `{panel}/{slug}/{handler}`, where a name that the page has no handler of is a `404`; `PageHandler::url()` gives a handler's URL in `Admin` and `url_in::<Write>()` in another panel, under the request's tenant.
-  - `halogen::is_panel::<Write>()` tells an action's handler, a page's hook or a resource's query which panel serves the request, or the request that dispatched the job, and a widget's `Context::is_panel::<Write>()` which panel's dashboard shows it.
-  - `Actions::in_panel::<Write>(|actions| ..)`, and the same on `BulkActions` and `PageActions`, show and run actions in that panel alone, each panel configuring one action type its own way; another panel neither shows them nor runs them. `PageActions::add_with` and `PageActionGroup::add_with` configure a page's action where it is added.
-  - Each panel delivers its own discussions' notifications and emails.
-  - `halogen:doctor` checks, and `halogen:prune` cleans, every panel of the application.
-  - `app.halogen().panel::<Write>()` sends the test kit's requests to another panel, at the path and on the domain that it registered, and reads that panel's activity log in its assertions.
-  - `make:halogen-panel` writes another panel with its ID type and registers it after the application's other providers, declaring its module among the crate's plain modules, before one under an attribute such as `#[cfg(doctest)] mod docs;`.
-  - `make:halogen-page --panel Write` writes a page into that panel's module, as `src/write/pages/`, registers it on that panel after its `id`, tests it through `app.halogen().panel::<Write>()`, and loads a custom page's asset module there.
-- **Tenancy**
-  - `Panel::tenant::<Publication>()`, over a model that implements `halogen::Tenant` and a user model that implements `HasTenants<Publication>`, answers the panel's pages, resources, dashboards, uploads and searches under `{panel}/{tenant}`. A tenant that doesn't exist, or that `can_access_tenant` denies, is a `404`; `GET {panel}` and the login lead to the user's `default_tenant`, or to the tenant registration page, or answer `403` on the panel's error page with the `tenancy.waiting` message, which tells a member of no tenant that they wait for one. `tenant_slug_attribute(Publication::slug)`, `tenant_route_prefix("publication")` and `tenant_middleware(..)` shape the routes, and the login pages, the confirmation of a password, which an action under a tenant leads to, and the user's account stay under the panel's own path.
-  - Under a tenant, the shared `panel.path` is the tenant's path, as `/admin/forge`, which the renderer builds the URLs of resources, uploads and menus on, and what the browser keeps per user (list queries, column layouts, dashboard filters, the polling pause, recent records and a discussion's last-seen) is kept per tenant.
-  - `halogen::tenancy::key::<Publication>()` reads the request's tenant's key in hooks, handlers and the jobs that the request dispatches, `halogen::tenancy::url(&publication)` gives a tenant's home, `halogen::tenancy::is_reserved_slug` names the panel's own paths, and every URL that the panel builds follows the request's tenant.
-  - `Panel::tenant_menu_items([..])` adds links and user menu actions to the tenant menu, which run at `{panel}/{tenant}/tenant-menu/actions/{name}`; `without_tenant_switcher()` and `without_tenant_menu()` trim it; `tenant_registration::<P>()` and `tenant_profile::<P>()` add the schema pages that register a tenant at `{panel}/new` and edit it at its slug under the tenant, as `{panel}/{tenant}/publication` beside the user's profile at `{panel}/{tenant}/profile`, linked from the menu for the users whom their policies allow.
-  - The activity log records the tenant of each entry, and the Activity page keeps the entries of a record that no longer exists to the tenant they were written under. A schema page's discussion is held under the tenant, one thread for each.
-  - `app.halogen().tenant(&publication)` sends the test kit's requests under a tenant, and `page_discussion::<P>()` and `post_page_message::<P>(message)` read and post in a page's discussion.
-  - The boot fails when a panel has tenants and guest access, when a tenant's setting comes without `tenant::<T>()`, and when the slug attribute is another model's column.
-  - `make:halogen-page --tenant-registration` and `--tenant-profile` write a tenant's registration and profile pages, the profile at the tenant model's name in kebab case.
-  - `Panel::home_url_using(|user| ..)` sends the panel's path, each tenant's home and the logo to a typed URL for the user, such as `DraftResource::url_in::<Write>(ResourcePage::Index)`, which follows the request's tenant, as the shared `homeUrl` does.
-  - Queued actions, queued exports, imports and discussion deliveries carry the panel and the tenant of the request that queued them, and enter them as they run, however the queue runs them, so their queries keep to the tenant and their URLs lead under it. Each job of a queued action, an export or an import checks again that the panel lets its user in and that they still belong to the tenant, and fails with a `403` otherwise.
-  - A queued export's file and an import's failed rows sit in their user's directory for the panel and the tenant that they were asked under, so a download under another tenant or through another panel, even one that the user still reaches, is a `404`.
-  - `app.halogen().tenant(&publication).scope(async || ..)` runs a test's own code, such as a resource's methods, its URLs or a stored import, under the panel and the tenant, and `assert_resource_smoke` sends its requests under the user's default tenant.
-  - Saved views are kept per tenant, under the panel's path and the tenant's key, as `/admin/1`.
-  - `halogen:doctor` takes a column-owned resource's unique index on `(tenant, column)` for its `unique()` fields, and asks for its sort indexes after the tenant's column.
-  - Resources declare whose their records are in a panel with tenants: `tenant` with `tenant_ownership_relationship` (a column of the tenant's key, a `#[belongs_to]` parent, or a `#[belongs_to_many]` join table to the tenants), or `without_tenant_scope`; a store-backed resource's store keeps to the tenant itself. Every read and write keeps to the request's tenant, creates write the tenant in, saves check it, `unique()` is per tenant, and the boot refuses undeclared or mismatched ownership.
-  - `PostResource::scoped_query(&user)` gives badges and widgets a resource's scope, and cached widgets key their data by tenant.
-  - `Panel::tenant_domain("{tenant}.example.com")` answers each tenant on a host of its own, at the panel's path, through laravel-rust's domain routing: a host whose tenant doesn't exist or that the user doesn't belong to is a `404`, a tenant's pages answer on its host alone, and the panel's own pages stay on its domain or `APP_URL`'s host. The login, the logout and the password confirmation lead from a tenant's host to the panel's own through a full page load (`inertia::location`). The boot fails when the tenant domain isn't a host with one `{tenant}` label, or comes with a slug attribute or a route prefix.
-  - `Panel::tenant_billing_provider(provider)`, over a `halogen::BillingProvider<T>` of the host's, adds the tenant's billing page at `{panel}/{tenant}/billing` (`tenant_billing_route_slug`) and the tenant menu's Billing item. `requires_tenant_subscription()` puts `RequireTenantSubscription` before the tenant's pages and writes, but its billing page, the logout, the user's account and profile, the tenant's profile and the tenant menu's actions: an unsubscribed tenant's visit or write goes to its billing page with a toast and runs nothing, and a JSON request gets a `402`. `requires_tenant_subscription = false` or `= true` on `#[halogen::resource]` and `#[halogen::page]`, and `CustomPage::REQUIRES_TENANT_SUBSCRIPTION`, say otherwise for a resource or a page. A resource's route needs the subscription when any resource that it reaches needs it: the resource nested under the record, a relation page's or a relation manager's related resource, and the related resources of a form's options and option forms. The boot fails when a subscription is required without a provider, when the provider bills another model, and when the billing page's slug is a resource's or a page's.
-  - `halogen::testing::assert_tenant_isolation::<R, _>(&app, &user, &own_tenant, &other_record)` sends every request of the panel for a record of another tenant and checks a `404`, or a list or option set without it, and that nothing was written; `assert_tenant_owns::<R, _>(..)` checks that a create with a forged ownership column saves under the request's tenant, counting the tenant's list without its filters on each of its tabs, and that one with another tenant's relationship values is refused. Both read the stored records through `StoredRecords`, which `halogen::columns!` implements.
-  - The tenant menu heads the sidebar: the current tenant, a switcher loaded on open and searchable from 10 tenants, the host's items, the profile, Billing and registration links, and the `TenantMenuBefore` and `TenantMenuAfter` render hooks. The schema carries `panel.tenant` and the optional `tenants` shared prop, and `@halogenhq/core/tenant-menu` holds the menu's logic. A link to another origin, such as another tenant's host with a tenant domain, loads its page in full, and `GET {panel}` sends an Inertia visit to the default tenant's host through `inertia::location`.
-  - Realtime keeps to the tenant: a panel with tenants names its channels after the tenant's segment, as `halogen.admin.forge.posts`, broadcasts each write on its tenant's channels alone (`RecordsChanged::tenant`), and authorizes them at `POST {panel}/{tenant}/broadcasting/auth`, under the tenant that the path identifies and that the user belongs to. The panel's own endpoint authorizes the user's channel alone.
-  - A discussion's notification and its email reach a user who still belongs to the tenant that the message was posted under (`DiscussionDelivery::tenant`), and lead under it; mentions and replies offer that tenant's members alone.
-- **Locale-aware numbers and right-to-left layouts**
-  - `Panel::formatting_locale("vi-VN")` and `formatting_locale_using(|request, user| ..)` write numbers, amounts of money and dates in a BCP 47 locale apart from the catalog's, the request's locale unless set; the page shares it as `panel.formattingLocale`, `halogen::i18n::formatting_locale()` reads it and `@halogenhq/react` exports `useFormattingLocale`. A malformed tag fails the boot.
-  - `locale(..)` on `TextEntry`, `Stat` and `ChartWidget`, as on `TextColumn`, pins one value's locale wherever it shows.
-  - `TextInput::money("VND")` takes an amount of money in the formatting locale, with its separators and the currency's symbol where the locale writes it, and a number column's input reads the locale's separators too; text that the locale can't read reaches the server as typed and fails as a field error.
-  - A catalog whose `layout.direction` is `rtl` lays the panel out from right to left: the sidebar at the inline start, menus, popovers and toasts on logical sides, and mirrored arrows, chevrons and charts. The renderer's `components/ui` come from shadcn's CLI with `rtl: true`.
-- **AI access**
-  - Scopes (`read`, `write`, `delete`, `actions`, each narrowed to a resource as `read:posts`) and one access check, `halogen::ai::can`, that intersects a credential's grant with the panel's policies.
-  - Personal access tokens: `Panel::access_tokens::<AccessToken>()` over a host model with `#[halogen::access_token(user = User)]`, which `halogen:install --ai` writes with its migration, in the `{prefix}{id}{secret}{crc}` format that secret scanners match; stored as hashes, shown once, and pruned by `halogen:prune`.
-  - The MCP resource server at `POST {panel}/mcp` with `Panel::mcp(Mcp::new())`: the `401` challenge that names the RFC 9728 metadata, the audience check, the `Origin` check and the per-address throttle.
-  - `Mcp::oauth()`, an OAuth 2.1 server profiled for MCP over a host store, `#[halogen::oauth_store(user = User)]`: authorization code with PKCE, Client ID Metadata Documents fetched by an SSRF-hardened client, optional dynamic registration, RFC 8414 metadata, rotating refresh tokens whose replay revokes the client, RFC 7009 revocation, and the panel's consent page with its step-up.
-  - Enterprise-managed authorization: with `HALOGEN_MCP_IDP_ISSUER` set, the token endpoint exchanges an identity provider's ID-JAG for a short-lived token, linking the user by subject or, the first time, by verified email.
-  - `AiAccess::new()` on the profile lists the user's tokens and connected clients, an identity provider's connections marked with it, with New token and Revoke; an admin revokes another user's from their View page under the policy's `revoke_ai_access`.
-  - The security events `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`, and `app.halogen().access_token(&user)` for tests.
+- `record_sub_navigation` lists authorized View, edit, record, relation and nested-resource pages; `sub_navigation_position` places it at the start, top or end.
+- `#[halogen::page(resource, record)]` adds scoped record pages at `{resource}/{key}/{slug}`, with `components`, `mount`, optional version-checked `submit`, `authorize_submit` and `title`.
+- `relation::<M>()` opens a manager on its own page, requiring owner View access and the related resource's write policy.
+- `#[halogen::resource(parent, parent_relationship)]` nests resources under parent records with scoped authorization, parent breadcrumbs and 404 responses across parents.
+- Nested resources reject unsupported exports, imports, uploads and saved views at boot.
+- `#[halogen::resource(simple)]` opens create/edit modals through `?create=1` and `?edit=12`, with Precognition, version checks and create-another behavior.
+- Simple resources omit create/edit pages; `ResourcePage::simple_url` links their modals and `make:halogen-resource --simple` generates them.
+- `#[halogen::cluster]` groups resources and schema pages under shared navigation, URL prefixes, breadcrumbs and sub-navigation; `make:halogen-cluster` generates one.
+- `NavigationItem::resource`, `page`, `parent_item` and `active_icon` add typed links, nested items and active-state icons.
+- `Panel::navigation_using` builds navigation per user; `top_navigation`, `without_navigation` and `without_topbar` configure the shell with boot validation.
+- Schema pages add `authorize_submit`, showing denial messages read-only and returning 403 on submission.
+- Schema pages add dynamic `title`, `subheading`, header/footer widgets and resource/source `PageTable`s with query state under `table`.
+- `SettingsPage::url` supplies typed URLs to navigation and notifications.
+- Schema-page submissions/actions use panel transactions; custom handlers/actions use their page transaction, also enabled by `database_transactions`.
+- `PageActionGroup` groups header actions with labels, icons and trigger styling.
+- Custom-page `Query` types URL parameters; partial visits reload `props` alone.
+- `PageHandler` adds authorized POST handlers with validated `Input` and ts-rs-exported `Output` at `{panel}/{slug}/{name}`.
+- Failed custom-page modules show an error inside the layout, naming the page and module.
+- `make:halogen-page --form` and `--read-only` generate data, mount, submit and tests.
+- Custom-component generators scaffold missing asset modules with `vite.halogen.config.ts`, build/watch scripts and panel registration.
+- `@halogenhq/react` exports `useIsRequesting`.
+- `ToggleColumn`, `CheckboxColumn`, static/enum `SelectColumn` and `TextInputColumn` edit rows through `PATCH {panel}/{resource}/{key}/columns/{column}`.
+- Editable columns enforce update policies, form rules and row versions, rolling back optimistic changes on failures unless `without_optimistic` disables them.
+- `Table::search_mode` adds Contains, PostgreSQL Trigram, indexed FullText on every engine including SQLite FTS5, and feature-gated model search Engine.
+- Full-text results rank by relevance until sorted; engine results are capped and intersected with the list query.
+- `count_limit(n)` caps counting, displaying `n+` with previous/next navigation and no last-page link.
+- `ActionDefinition::optimistic` applies a `RowPatch` before dispatch and rolls back failed actions with a danger toast.
+- `undoable` restores changed values under update authorization, preserving later record changes for record and bulk actions.
+- `ActionResult::undo::<A>` offers an authorized action under a toast that stays until dismissed.
+- `#[halogen::resource(soft_deletes)]` excludes trash from lists, counts, options and managers, requiring restore and force-delete policies.
+- `TrashedFilter`, `RestoreAction`, `ForceDeleteAction` and their bulk forms operate on trash.
+- Soft deletes skip confirmation and offer Restore for records and selections; relation managers follow their related resource's deletion behavior.
+- `ContainerSize` spans `Xs` at 20 rem through `Xl7` at 80 rem; `Responsive<T>` sizes form, table, widget and schema components by region.
+- `Columns` fits at least 14 rem per column in forms, layouts, repeaters, block pickers, cards, dashboards and filters.
+- `column_order` reorders fields, layouts and entries globally or at selected container sizes; `ScreenSize` names window breakpoints.
+- `card_title`, `card_description`, `card_badge` and `card_meta` place columns on phone cards; defaults use the title, first badge and two metadata columns.
+- List toolbars combine search, overflow actions, Filters and View controls for sorting, grouping, columns and saved views; narrow lists move filters into View.
+- Selection bars replace toolbar content with counts, Select all, Clear and bulk actions.
+- `Panel::density(Density::Compact)` tightens controls, rows, navigation and gaps through `data-halogen-density`.
+- The topbar adds a command-palette search field, notification bell and avatar menu.
+- Design tokens add typography roles, layout sizes, layers, elevation and density dimensions beside shadcn names.
+- Renderer exports add `PageHeader`, `Section`, `Toolbar`, `ActionButton`, `FilterTrigger`, `SelectionBar`, `EmptyState`, `Banner`, `DescriptionList`, `StickyActionBar`, `StatusBadge`, `ResponsiveDialog` and `ResponsiveDialogContent`.
+- `useIsBelow(ScreenSize)` adds breakpoint queries; core's `preset.css` provides pattern utilities.
+- Core exports `COLOR_CLASSES` and `colorClass`; `@halogenhq/core/page-cards` lays out forms and infolists as cards.
+- Renderer checks add `ui:check` for unchanged shadcn-generated primitives and `values:check` for arbitrary values.
+- The testing kit adds `update_column`, nested-resource `under`, `record_page`, `submit_record_page`, `undo_url`, `toast_action_url` and `assert_no_toast_action`.
+- `Panel::broadcasting` sends writes through Reverb private channels authorized by resource policies at `POST {panel}/broadcasting/auth`.
+- Lists show update counts and Refresh, or reload through `Table::auto_refresh`; polling covers panels without Reverb.
+- Edit forms follow other browsers' saves and show presence; database notifications update toasts and bell counts across open panels.
+- Render hooks cover password resets, topbar, tenants, global search, page headers, widgets, sub-navigation, list tabs, tables and managers.
+- Render hooks support resource/page scopes, per-visit props and visibility abilities; extensions add stylesheets, routes, authenticated routes, `Plugin::boot` and `Panel::boot_using`.
+- Global search queries declared columns through resource scopes and policies at `GET {panel}/global-search`.
+- Multi-factor authentication adds authenticator apps, recovery codes, email codes and passkeys with post-password challenges and profile management.
+- Multi-factor authentication supports `required`, `required_for` and `OneTimeCodeInput`.
+- `requires_password_confirmation` redirects actions to `{panel}/confirm-password`, using the second factor or password, login throttles and `PasswordConfirmed` and `PasswordConfirmationFailed` events.
+- Password confirmation returns to the originating page and reopens record-action modals; `password_confirmation` defaults to three hours and tests use `with_password_confirmed`.
+- `Panel::registration` adds typed signup at `{panel}/register`, throttled by IP/login, dispatching `Registered`, authenticating and proceeding to email verification.
+- `make:halogen-page --registration` generates signup; panels without login link back to the application login, loading guest Inertia visits in full.
+- `email_change_verification` and `request_email_change` retain the old address until verification, send a revert link and dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`.
+- `EmailChangeLinks` reads verification and revert URLs from the mail fake.
+- `Panel::social_login` adds provider buttons and `HasSocialLogin` account linking through framework social auth, followed by panel access and second-factor checks.
+- `Panel::guest_access` exposes authorized lists and View pages read-only, builds guest navigation and redirects other visits to login.
+- Guest policies and query/filter/search/tab/ternary callbacks accept `Option<&User>`; callbacks requiring `&User` expose no guest records.
+- `Panel::discussions`, `#[halogen::discussion]` and `halogen:install --discussions` add record/page Markdown threads in a sheet with replies and live messages.
+- Discussion mentions notify authorized readers; delivery rechecks access and links each recipient to their reachable page.
+- `discussion_mail` selects email reasons; `SendDiscussionEmail` rechecks access during sending, and `DiscussionMailAssertions` supports tests.
+- `RichEditor::collaborative` shares drafts and carets among authorized editors through `collaboration_draft`, installer scaffolding and `Panel::collaboration_drafts`.
+- Collaborative drafts change records only on save and never trigger autosave; any participant's save settles attached images for every editor.
+- Collaboration admission evaluates saved field conditions; refused users edit alone, `halogen:prune` removes idle drafts and test helpers assert sync and attachments.
+- Resource `create_using`, `save_using`, `delete_using` and built-in action `using` replace persistence while preserving policies, validation, hooks, transactions, events and logs.
+- `RecordStore` supports external records, declared capabilities, `Stored::Stale` version conflicts and `store_problems` diagnostics.
+- Store-backed resources add lists and optional Create, edit and View pages under policies, validation, versions, write events and activity logs.
+- Store boot checks name unsupported pages/actions; `store::url`, `current_url`, `assert_store_conforms` and `StoreFixtures` provide links and conformance tests.
+- `Action::queued`, `BulkAction::queued` and `BulkCollectionAction::queued` reauthorize records, show cancellable progress and summarize results in database notifications.
+- Imports use durable workflows with once-only row writes; failed runs remain resumable through `workflow:retry` until `halogen:prune` clears them.
+- Queued exports freeze record keys at dispatch to avoid duplicates when ordering changes.
+- `Panel::activity_log` records writes, actions and security events; record timelines respect field access and `activity_log_page(ability)` lists panel activity.
+- `#[halogen::activity_log]`, `halogen:install --activity-log` and `activity_log_retention` configure storage and pruning.
+- `PanelId` types distinguish panels: `Panel::new` uses `Admin`, and `id::<Write>` registers `Panel<User, Write>` with its own handlers.
+- Boot rejects duplicate panel IDs, duplicate domain/path pairs and IDs assigned after ID-bound registrations.
+- `Panel::domain` enables host-specific panels sharing paths; activity logs, broadcasts and channel names retain their panel domain.
+- Resource and page `url_in::<P>` methods link other panels; redirects and resource URLs retain the request's panel.
+- `page_with` and `custom_page_with` configure shared page types per panel with `PageOptions`, preserving the page's access check.
+- `PageOptions` controls slug, navigation label, group, sort and badge; `without_navigation_group` removes a panel-specific group.
+- Custom handlers register in each panel, reject unknown names with 404 and expose tenant-aware `PageHandler::url` and `url_in`.
+- `halogen::is_panel` identifies the request or job's panel; widget `Context::is_panel` identifies its dashboard panel.
+- `Actions`, `BulkActions` and `PageActions` support `in_panel`; other panels neither display nor run those actions.
+- `PageActions::add_with` and `PageActionGroup::add_with` configure individual placements; each panel delivers its own discussion notifications and emails.
+- `halogen:doctor` and `halogen:prune` cover every panel; test requests select registered paths/domains and activity logs through `app.halogen().panel::<P>()`.
+- `make:halogen-panel` generates an ID and registers after existing providers, placing its module before attributed modules.
+- `make:halogen-page --panel` generates, registers, tests and loads custom assets in the selected panel after its ID declaration.
+- `Panel::tenant<T>` and `HasTenants<T>` scope pages, resources, dashboards, uploads and searches under `{panel}/{tenant}`; missing or inaccessible tenants return 404.
+- Tenant entry chooses the default tenant or registration page, otherwise returning a 403 error page with `tenancy.waiting`.
+- `tenant_slug_attribute`, `tenant_route_prefix` and `tenant_middleware` customize routes; login, password confirmation and account routes retain the panel path.
+- Tenant requests share their path as `panel.path`; remembered queries, layouts, filters, polling, recent records and discussion read positions are tenant-specific.
+- `tenancy::key`, `url` and `is_reserved_slug` expose request/job keys, tenant homes and reserved paths; generated URLs retain tenant context.
+- `tenant_menu_items` adds links and actions at `{panel}/{tenant}/tenant-menu/actions/{name}`; switcher and menu visibility have opt-outs.
+- `tenant_registration` and `tenant_profile` add authorized pages at `{panel}/new` and the tenant's model-named slug, alongside the user's profile.
+- Activity logs retain tenant ownership after record deletion; schema-page discussions keep one thread per tenant.
+- Test helpers add `tenant`, `page_discussion` and `post_page_message` for tenant-scoped requests and threads.
+- Boot rejects tenant panels with guest access, tenant settings without a tenant model and slug columns belonging to another model.
+- Tenant page generators add registration/profile pages; `home_url_using` resolves typed user-specific, tenant-aware home URLs for paths and logos.
+- Queued actions, exports, imports and discussion deliveries carry panel and tenant context across queue implementations.
+- Action/export/import jobs recheck panel access and tenant membership, returning 403 when access is lost.
+- Export files and import failures are isolated by user, panel and tenant; cross-context downloads return 404.
+- Tenant test `scope` runs application code in context; `assert_resource_smoke` uses the user's default tenant.
+- Saved views use panel path and tenant key; `halogen:doctor` accepts tenant-composite unique indexes and recommends tenant-prefixed sort indexes.
+- Resources declare direct, parent or pivot ownership through `tenant` and `tenant_ownership_relationship`, or opt out with `without_tenant_scope`.
+- Tenant-scoped writes assign ownership on creation and verify it on save; uniqueness is tenant-specific and boot rejects missing or mismatched declarations.
+- Stores enforce their own tenant scope; `scoped_query` shares resource scope with badges/widgets and cached widgets include tenant keys.
+- `tenant_domain` routes tenants by host, returning 404 for missing tenants or denied membership; tenant pages answer only on that host.
+- Tenant-domain login, logout and password confirmation use full-page `inertia::location` navigation to the panel domain or application host.
+- Boot rejects tenant domains without exactly one `{tenant}` label, or combined with slug attributes or route prefixes.
+- `tenant_billing_provider` adds a billing page and menu item; `tenant_billing_route_slug` customizes its path.
+- `requires_tenant_subscription` gates tenant visits and writes, redirecting to billing with a toast or returning JSON 402 without executing the operation.
+- Subscription gates exempt billing, logout, account/profile, tenant profile and tenant-menu actions; resource/page declarations and `CustomPage::REQUIRES_TENANT_SUBSCRIPTION` can override requirements.
+- Subscription checks cover nested resources, relation pages/managers and related resources reached through options or option forms.
+- Boot rejects required subscriptions without providers, mismatched billing models and billing slugs colliding with resource/page routes.
+- `assert_tenant_isolation` verifies cross-tenant requests return 404 or omit records and perform no writes.
+- `assert_tenant_owns` checks forged creation ownership and rejects foreign relationships, counting every tab without filters; both assertions use `StoredRecords` from `columns!`.
+- Tenant menus head the sidebar, loading switchers on open and enabling search from ten tenants, with profile, billing, registration and custom items.
+- `TenantMenuBefore`, `TenantMenuAfter`, `panel.tenant`, optional `tenants` and core's tenant-menu entry support tenant menu rendering.
+- Cross-origin tenant links load fully; Inertia visits to `{panel}` use `inertia::location` for default-tenant hosts.
+- Realtime channels include tenant segments; `RecordsChanged::tenant` confines broadcasts, and tenant broadcasting-auth endpoints verify membership.
+- Panel-level broadcasting authorization permits only user channels; discussion mentions, replies and deliveries require membership and retain tenant URLs.
+- `Panel::formatting_locale` and its callback select a BCP 47 locale independently of the catalog, defaulting to request locale and rejecting malformed tags.
+- `panel.formattingLocale`, `halogen::i18n::formatting_locale` and `useFormattingLocale` expose the selected locale.
+- `TextEntry`, `Stat` and `ChartWidget` add per-value `locale`; money and numeric inputs parse local separators and report unparseable text as field errors.
+- Catalog `layout.direction = rtl` mirrors navigation, charts and directional icons with logical popup/toast placement and shadcn primitives generated with `rtl: true`.
+- `halogen::ai::can` intersects credential grants with policies for read, write, delete and action scopes, optionally narrowed to resources.
+- `Panel::access_tokens`, `#[halogen::access_token]` and `halogen:install --ai` add hashed, once-displayed tokens with scanner-compatible `{prefix}{id}{secret}{crc}` formatting and pruning.
+- `Panel::mcp(Mcp::new())` adds `POST {panel}/mcp`, RFC 9728 challenges, audience/origin validation and per-address throttling.
+- `Mcp::oauth` and `oauth_store` provide OAuth 2.1 authorization codes with PKCE, SSRF-hardened Client ID Metadata Document fetching and optional dynamic registration.
+- OAuth adds RFC 8414 metadata, rotating refresh tokens with replay revocation, RFC 7009 revocation and stepped-up consent.
+- `HALOGEN_MCP_IDP_ISSUER` enables ID-JAG exchange for short-lived tokens, linking by subject or initially verified email.
+- `AiAccess` lists tokens and clients, marks identity-provider connections and supports creation/revocation; administrators use `revoke_ai_access` on another user's View page.
+- AI access emits `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`; tests use `app.halogen().access_token`.
 
 ### Changed
 
-- **Halogen runs on Laravel for Rust 0.3.** It requires `laravel-rust` `^0.3`, 0.3.0 or later and below 0.4, and the migrations that `halogen:install` writes take `Transaction`. `halogen` enables laravel-rust's `database` feature and names no driver, which the application's driver feature completes, its fields, columns and entries take `laravel::db::Json` columns, and a `RichEditor` or a `CodeEditor` that holds any JSON binds to a `serde_json::Value` column.
-- **An expired CSRF token is laravel-rust's `TokenMismatch`,** a `403` with `X-CSRF-Error: token-mismatch`: a visit keeps its page with Halogen's toast, and a policy's `403` never shows it. A collaborative field's sync tries again after one rather than taking it as a refusal.
-- **The framework's debug page of a server error goes out under the panel's Content Security Policy,** since laravel-rust 0.3 puts the request's nonce on it.
-- **Every handler, middleware and route function takes the panel's ID type,** as `Inject<Panel<User, Write>>`, and `ResourcePage::url::<U, P>(slug)` names the panel. `Panel<User>` stays `Panel<User, Admin>`.
-- **A plugin is a plugin of a panel:** `Plugin<U, P: PanelId = Admin>` registers into `Panel<U, P>`, and a crate's plugin implements it for every `P`, as `make:halogen-plugin --crate` writes it.
-- **`app.halogen()` finds the panel `Admin` at the path that it registered,** rather than at `/admin`.
-- **A custom page declares `type Query`,** the parameters of its URL, and `props(user, query)` takes them: `type Query = ();` for a page without any.
-- **An import runs on a durable workflow,** which needs laravel-rust's workflow tables and an `imported_rows` table beside the database notifications, and tests check it through the workflow fake, as `assert_started::<<CustomerResource as DurableImport>::Workflow>()`. `QueuedImport::run_chunk` takes the workflow's `RunId`.
-- **`userStorageKey(name, owner, path)` takes the page's shared `auth` and `panel`** instead of a user ID.
-- **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
-- **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.
-- **The read path takes an optional user,** so that a guest can be checked: `Resource::{can_view_any, index_schema, index, count, view_record, lazy_entries, expansion, scope}`, `Table::visible_to`, `Table::expansion_states`, `Entry::is_visible_to`, `Infolist::access` and `Infolist::access_to` take `Option<&U>`.
-- **What a page holds lays out by its region's width.** `Flex::from`, `Split::from`, `labeled_from`, a column's and a widget's `visible_from`, `grid`, `columns`, `content_grid`, `block_picker_columns`, `FiltersGrid::new` and `filters_form_columns` take a `ContainerSize` or a `Responsive` count; `Dashboard::columns` returns `Columns`; and `Sidebar::breakpoint` takes a `ScreenSize`. A bare `column_span` and `column_start` hold at every size, a section's `aside()` sits beside its content from its `3xl` container, and `inline_label()` from the field's `sm` container.
-- **A table's filters open from a Filters button** unless `filters_layout` says otherwise, the filters form lays out in four columns under the 14 rem rule, and the layouts beside the list show from its `3xl` container, or `4xl` in an aside.
-- **A page's header fills one primary action** and outlines the others, which move into a "More" menu as they stop fitting, with destructive actions at its end.
-- **An action's modal takes its width from the schema,** medium for a confirmation or a slide-over and twice extra large with fields, content or footer actions, and shows as a bottom sheet below the window's `sm`. `modal_icon` defaults to a warning on a danger action alone, and `modal_icon_color` to the action's color.
-- **A number input over a column that isn't an `Option` is required** wherever its page writes it without a default.
-- **Numbers and dates show in the request's formatting locale** rather than the browser's, and a number column's input is a text input that reads the locale's separators. `@halogenhq/core`'s `formatNumber` takes the panel's locale and `groupTitle` the locale, after their other arguments.
-- **A page's form and View page draw in cards,** a section on its own and the fields between sections together, the table of contents marks the section in view, and read-only and disabled inputs look apart.
-- **The panel is comfortable by default,** with 36 px controls, and the user menu is the avatar at the end of the bar above the page unless `user_menu_position(UserMenuPosition::Sidebar)`.
-- **The column manager, the filters' modal, the export and import dialogs, the saved view's dialog, the shortcut sheet and a relation manager's form** show as a bottom sheet below the window's `sm`, as an action's modal does.
-- **The tokens take shadcn/ui's names,** with a control's boundary as `--input`, `text-sm` at 14 px on a 20 px line, and the radius scale from shadcn's `--radius`, 0.375 rem. The UI primitives are the shadcn registry's files for the `ui-sdk-nova` style, unedited.
-- **The documentation is one set of pages at halogenhq.dev,** from the repository's top-level `docs/`, with compiled Shop examples, each page's Markdown and `llms.txt` for coding agents. `halogen:install --agents` writes a skill that links to these pages, and the crate ships no `docs` directory and no `docs-path.sh`.
+- Halogen requires Laravel Rust `^0.3.0`; generated migrations take `Transaction`, and the application supplies a driver alongside Halogen's driver-free `database` feature.
+- Fields, columns and entries accept `laravel::db::Json`; rich/code editors holding arbitrary JSON bind to `serde_json::Value`.
+- Expired CSRF tokens use `TokenMismatch`, HTTP 403 and `X-CSRF-Error: token-mismatch`; visits retain their page with a toast, distinct from policy denials.
+- Collaborative sync retries CSRF mismatches; framework debug error pages use the request nonce under the panel's CSP.
+- Handlers, middleware and routes carry panel ID types; `ResourcePage::url` takes user/panel types and `Panel<User>` defaults to `Admin`.
+- `Plugin<U, P = Admin>` registers per panel; generated crate plugins implement every panel ID.
+- `app.halogen()` finds Admin's registered path; custom pages declare `Query` and receive it in `props`, using `()` when empty.
+- Durable imports require workflow and `imported_rows` tables alongside database notifications; tests use workflow `assert_started`, and `QueuedImport::run_chunk` takes `RunId`.
+- `userStorageKey` accepts shared `auth` and `panel` instead of a user ID.
+- Numbered lists count beside queries, reuse query-string `total` on page turns and read last pages from the end for column sorts.
+- Relationship searches match related record keys; terms parsed as column types use exact matching.
+- Resource `can_view_any`, `index_schema`, `index`, `count`, `view_record`, `lazy_entries`, `expansion` and `scope` accept optional users.
+- `Table::visible_to`, `Table::expansion_states`, `Entry::is_visible_to`, `Infolist::access` and `Infolist::access_to` accept optional users for guest authorization.
+- `Flex::from`, `Split::from`, `labeled_from`, column/widget visibility, grids, columns, cards, block pickers and filters use container sizes or responsive counts.
+- `Dashboard::columns` returns `Columns`; `Sidebar::breakpoint` takes `ScreenSize`; bare spans/starts apply at every size, aside sections at `3xl`, inline labels at `sm`.
+- Filters default to a button, use four columns under the 14 rem rule and show beside lists from `3xl`, or `4xl` in asides.
+- Page headers fill one primary action, outline others and overflow into More with destructive actions last.
+- Action modal widths follow schema, defaulting to medium confirmations/slide-overs and 2xl with fields/content/footer actions; phones use bottom sheets.
+- `modal_icon` defaults to warning only for danger actions; `modal_icon_color` follows action color.
+- Numeric fields without `Option` or defaults become required on writing pages.
+- Numbers/dates use request formatting locale; numeric text inputs parse its separators, and core `formatNumber` and `groupTitle` accept locale arguments.
+- Forms and View pages render in cards, grouping fields between sections; contents links track visible sections and disabled/read-only controls have distinct appearances.
+- Default density uses 36 px controls; the user menu moves to the topbar avatar unless positioned in the sidebar.
+- Column, filter, export/import, saved-view, shortcut and relation-manager dialogs use bottom sheets below window `sm`.
+- Tokens adopt shadcn names: `--input`, 14/20 px `text-sm` and a 0.375 rem radius scale; primitives use unedited `ui-sdk-nova` registry files.
+- Documentation moves to top-level `docs/` and halogenhq.dev, with compiled Shop examples, Markdown and `llms.txt`; installed agent skills link there.
 
 ### Fixed
 
-- **Lists:** pinned columns measure their offsets and scroll shadows on the scroller itself, so a table that mounts late or resizes keeps its pinned title clear of the checkboxes, with no header or cell cut under them; and a client-side table that matches nothing shows no "Showing 1 to 7".
-- **Forms:** a form opens without "Unsaved changes" when a field settles its value as it mounts; a wizard on a locked record moves between its steps and shows a refused validation rather than throwing, and its row of steps keeps its place when a step shows errors; the controls of one row start level whatever their required marks and affixes; both ends of a date range open the calendar, at the width that the schema gives; and the autosave starts its delay with a change on the page, never with the form's opening.
-- **Menus and toasts:** an action menu's group labels align with their items, the command palette's secondary text lines up, a modal's footer wraps its buttons on a phone with no empty icon space, and a toast rises above a form's sticky bar of buttons.
-- **Tabs:** on a touch screen each tab is as wide as its label, and a list too narrow for its tabs scrolls, where every tab took the same width and a longer label ran over its neighbours.
-- **Instant create:** a resource's create link leaves the list's background reloads behind, so the empty form shows at once even while the list's tab counts, badges or widget data are still on their way, where one answering then took the page back until the server answered.
-- **Actions:** a label given as a catalog key reads in the request's locale, where it was worded once, in English, as the panel booted.
+- Pinned table columns measure offsets and shadows on their scroller after mounting/resizing, keeping titles clear of checkboxes.
+- Empty client-side results omit misleading pagination counts.
+- Mount-time field normalization leaves forms clean; autosave delays start only after user changes.
+- Locked-record wizards navigate and show validation refusals without throwing; error displays preserve the steps row's position.
+- Form controls align despite required marks/affixes; both date-range endpoints open calendars at schema-defined widths.
+- Action-menu group labels and command-palette secondary text align; phone modal footers wrap without empty icon space and toasts clear sticky action bars.
+- Touch tabs fit their labels and scroll when space runs out.
+- Create navigation abandons list background reloads, preventing late tab, badge or widget responses from restoring the list.
+- Catalog-key action labels resolve in the request locale instead of at boot.
 
 ### Removed
 
-- The `sqlx` dependency of `halogen`, and its impls for `sqlx::types::Json`, which `laravel::db::Json` and `serde_json::Value` replace.
-- `halogen::schema::Breakpoint` and `Breakpoints<T>`, and their re-exports from `halogen::form`, `halogen::table` and `halogen::widgets`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace, in the schema's JSON and `@halogenhq/core`'s types too.
-- `TestPanel::path`, which `app.halogen().panel::<P>()` replaces.
-- `assert_import_queued` from `halogen::testing`, which the workflow fake's `assert_started` replaces, and `QueuedExport::records_of` and `write_chunk`.
-- `useIsMobile` from `@halogenhq/react`, which `useIsBelow` replaces, and `filtersLayoutOf` and `MAX_INLINE_FILTERS` from `@halogenhq/core/filters`.
-- The `--input-border` token and its `border-input-border` utility, which `--input` and `border-input` replace.
-- The `errors.page_expired` and `errors.descriptions.page_expired` messages, which only a `419` showed, and the `layout.sidebar.description` and `table.selection.more` messages.
+- Halogen removes `sqlx` and its JSON implementations in favour of `laravel::db::Json` and `serde_json::Value`.
+- `Breakpoint` and `Breakpoints<T>` leave schema, form, table and widget exports, JSON and core types, replaced by container/responsive/column/screen types.
+- `TestPanel::path` is replaced by `panel::<P>()`; `assert_import_queued` by workflow `assert_started`; `QueuedExport::records_of` and `write_chunk` are removed.
+- Renderer `useIsMobile` becomes `useIsBelow`; core filters remove `filtersLayoutOf` and `MAX_INLINE_FILTERS`.
+- `--input-border` and `border-input-border` become `--input` and `border-input`.
+- Catalog keys `errors.page_expired`, `errors.descriptions.page_expired`, `layout.sidebar.description` and `table.selection.more` are removed.
+- Crates stop shipping the docs directory and `docs-path.sh`.
 
 ## [0.1.0] - 2026-12-08
 
-The first public release.
+First public release.
 
 ### Added
 
-- **Panels**
-  - `Panel<U>`, a Laravel for Rust service provider that mounts an admin panel (`/admin` by default) with its own session, CSRF and Inertia stack.
-  - Access is gated by a required `#[policy]` method: `Panel::new(AdminPolicy::view_panel)`.
-  - Throttled login keyed on the user's `LOGIN_FIELD`, with remember-me and a return to the intended page.
-  - `without_login()` sends guests to the app's own login page instead.
-  - `login::<P>()` makes a `halogen::auth::Login` type the login page, whose `form` lays out the panel's `LoginFields` among fields and layouts of its own, with typed extra data and an `authenticate` hook that checks the request before the password. `password_reset_pages::<Q, R>()` does the same for the two password reset pages.
-  - `login_route_slug`, `request_password_reset_route_slug` and `reset_password_route_slug` move the auth pages, and the boot check refuses an invalid slug or a resource or page that takes one.
-  - The panel's password inputs reveal what was typed, which `without_revealable_passwords()` turns off.
-  - A request flashes every toast it sends, shown together in order, so a write hook's toast sits beside the save's. `Notification::markdown_body` renders sanitized Markdown, `color` tints the toast, and `NotificationAction::run::<R, A>(&key)` gives a toast a button that runs a record action under its authorization and rate limit, with `close()` to close the toast.
-  - `notifications_position(..)` places the toasts and `database_notifications_position(..)` the bell, and `@halogenhq/react` exports `toast()` and `openDatabaseNotifications()` for host components.
-- **Resources**
-  - `#[halogen::resource(model, policy)]` turns `form()` and `table()` builders into a full CRUD resource.
-  - Slugs and labels are derived from the model.
-  - Every read and write is checked against the policy.
-  - Writes go through the model's typed setters, so model hooks and events run.
-- **Forms**
-  - `TextInput` (`email`, `password`, `tel`, `url`, prefix/suffix), `Textarea`, `Select` (static options, searchable, multiple for JSON list columns), `Toggle`, `DateTimePicker` (dates or date and time).
-  - `Select::relationship`, with server-side option search authorized by the related resource.
-  - `create_option_form()` and `edit_option_form()` open the related resource's form in a modal beside a relationship select, under that resource's policy and write path; the edit modal leaves out the fields the user may not see, and its uploads target the related record.
-  - `Select::tree(key, title, parent)` chooses a record of a nested model, and with `ignore_record()` the server refuses, under row locks in the save's transaction, a parent that is the edited record or sits under it.
-  - Fields bind to typed model columns through `halogen::columns!(Model)`, so a field on the wrong column type fails to compile.
-  - Validation is declared on the builders: `required`, `required_on`, `unique`, `max_length`, `regex` and more. It produces server rules and client hints.
-  - Text is trimmed before validation, a default that `Panel::form_defaults(FormDefaults::new().without_trim())` or a field's `without_trim()` turns off, and `strip_characters([..])` removes characters as well.
-  - `Panel::form_defaults(FormDefaults::new()..)` sets the panel's form defaults, such as pickers `without_seconds()`, which a picker's `seconds()` overrides.
-  - Every field takes `default_with(|user| ..)`, a default for the user who opens the create page.
-  - `after_state_hydrated` and `mutate_dehydrated_state` change a field's value as the form fills and once it validates, typed by the column; `dehydrated_when_hidden()` keeps a hidden field's value.
-  - `Derive::Uppercase`, `Derive::Trim` and `derive_from_template(columns, "{} | {}")` join the derivations.
-  - `Form::disabled_when(..)` makes an edit form read-only over its stored record, and a resource's `form_locked(record, user)` does so with a reason, refusing a save with `409`.
-  - A required field's label carries a mark that screen readers read as "required", following `required`, `required_on` and `required_when`; `without_required_mark()` leaves it out.
-  - Every panel form is `noValidate`, so the server's errors show under each field instead of the browser's bubble, and each submit button shows a spinner and `aria-busy` while it waits, keeping its width.
-  - `live_validation()`, or the panel's `FormDefaults::live_validation()`, validates a field on blur through Precognition's `Validate-Only`, which writes nothing.
-  - `Text::markdown(..)` hints and helper text, sanitized on the server, with `hint_color` and `hint_icon_tooltip`; `inline_label()` on fields and layouts; and typed `after_label` and `below_content` slots, such as `Slot::character_count()`.
-  - `RichEditor` gains tables, `H4` to `H6`, highlight, typed `text_colors`, lead paragraphs, small print, collapsible sections and grids, with dropdowns (`ToolbarButtonGroup`) and an overflow menu in a toolbar that stays in view unless `without_sticky_toolbar()`; `floating_toolbars` per node, `min_height`, `max_height`, `resizable_images` and `link_protocols`; and `plugin::<P>()`, whose `RichEditorPlugin` names the elements, nodes and marks that the sanitizers keep beside the TipTap extensions that `registerHalogenEditorExtensions` loads on the panel's shared `@tiptap/core`. The rich editor and the tags input write at 16 px below `md`.
-  - `custom_block::<B>()` inserts a `CustomBlock` through its form, which the server validates before it answers the block's config and preview, and whose `render` draws it; a save keeps only the blocks that the editor declares. `mentions(Mentions::new(User::name))` mentions the records of the mentioned model's resource, within its scope, by `searchable_columns` and `modify_query`, and `merge_tags(..)` inserts the placeholders of a typed enum. `halogen::rich_content::render(..)` draws stored HTML or TipTap JSON for the application's own pages and emails, with its blocks, merge tags and mentions, and private images signed for 30 minutes. A `MarkdownEditor` with `AttachFiles` uploads images through the uploads' routes and tokens, and its save writes their URLs on the attachments' disk.
-  - `Repeater` lays its items out as cards, in a `grid`, as the rows of a `table` under typed `TableColumn`s (`compact` for tight rows), or as one field each with `simple`, numbers them with `item_numbers`, starts a form without a value with `default_items` (at least `min_items`), adds between two items with `add_between`, aligns its add button, confirms a delete with `requires_delete_confirmation` and runs typed `extra_item_actions` (`ClientAction`) on an item. Every list field's items, a builder's blocks, a list's files and a tags input's chips drag by a handle and move from the keyboard, each step announced, with up and down buttons through `reorderable_with_buttons()`.
-  - The items of a `Repeater` over a JSON list and a `Builder`'s blocks hold every field type, each named by its path in the form, as `speakers.headshot` or `sections.story.post_id`. A file field there uploads under a token bound to that path, and a token uploaded for another list's items, or a path that the record doesn't hold, is the item field's `422`. A `Select::relationship` serves its options from `{resource}/fields/{path}/options` through the related model's resource, which answers `403` to a user it doesn't let `view_any`, and the edit page carries the labels of the records that the items chose. `options_from` reads its parents from the item, and field policies apply to each item's fields. An option form in an item keeps the panel from booting.
-  - `distinct()` on an item field reports a later item that repeats an earlier item's value, ignoring `false`, `null` and blank text, and `disable_options_when_selected_in_sibling_repeater_items()` disables the options that sibling items chose and adds `distinct`.
-  - A `Builder` takes the list options of a `Repeater` (`add_between`, `add_action_alignment`, `requires_delete_confirmation`, `reorderable_with_buttons`) and options of its own blocks: a block's `label`, `icon`, `group` and `max_items`, as `IssueSection::sponsor.icon(Icon::BadgeDollarSign).max_items(1)`, and the builder's `block_icons`, `block_picker_columns`, `block_picker_width`, `searchable`, `without_block_numbers`, `without_block_label_truncation` and `block_previews`, which shows a block's values read-only with an Edit button.
-  - `FileUpload` works in a resource's form, an action's modal, a schema page such as the profile, and the items of a repeater over a JSON list or of a builder. Each file uploads at once to `POST {panel}/uploads` under a token bound to the session, the target and the field's path, which only that target's save, submit or run takes, and only for a user whom the policy's `create` or `update`, or the action's authorization, admits. A user uploads 60 files a minute, and `Panel::max_pending_upload_bytes` caps the bytes that wait for a save. A file field in a bulk action, a user menu's action or a `Repeater::has_many` item keeps the panel from booting, and a relation manager's forms show their file fields locked.
-  - Images: `image()`, recognized by content and never an SVG; `image_editor()` with `image_editor_aspect_ratios`, `circle_cropper()`, `automatically_crop_to`, `automatically_resize_to_width` and `avatar()`, which prepare an image in the browser, turned upright by its EXIF orientation, before it uploads. `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `min_files` and `max_files` are checked at upload and again on save. `downloadable()` and `openable()` links, signed on a private disk, `visibility`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout(PanelLayout::Grid)`, `reorderable`, `append_files`, `max_parallel_uploads`, `file_name_using`, and `store_file_names_in` for the names that the files had on the user's computer.
-  - Rules: `required_unless`, `required_with`, `required_without`, `required_if_accepted`, `starts_with`, `ends_with`, `doesnt_start_with`, `doesnt_end_with`, `not_regex`, `ascii`, `ulid`, `mac_address`, `ipv4`, `ipv6`, `different`, `exists_in(Model::col)` and `exists_in_where`, and a picker's `after_date` and `before_date` with `Date::Now` or `Date::Today`, read through Laravel for Rust's clock.
-- **Tables**
-  - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
-  - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
-  - Filters lay out in a labelled grid whose columns `filters_form_columns` sets, above the table or in a dropdown headed "Filters" with its Reset, while the toolbar keeps its search, Filters and Columns on one row. A multiple select filter checks its options and counts them in its trigger, a filter of more than seven options searches them, a list of more than a hundred renders the rows in view, and a searchable filter opens in a sheet on a phone. `DateFilter` picks its range on one calendar with presets, and `DateFilter::time()` adds a time to each end. The list's `query` prop returns the sort, page size, search and filters that applied, and the pagination hides under an empty result and brings the table's top into view on a page turn.
-  - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
-  - A wide table scrolls sideways under its pinned checkboxes, title column and row actions, with edge shadows, and its header stays in view under the top bar. `record_actions_position(RecordActionsPosition::BeforeColumns)` or `BeforeCells` moves the row actions to the start. A selected row is tinted, and the header checkbox shows a minus while some rows are selected.
-  - Column presentation: `TextColumn::markdown()` and `html()`, rendered and sanitized on the server; `words`, `size`, `weight` and `font_family`; `date_style`, `time_style`, `timezone` and the date, date-and-time, time and since tooltips; `bulleted`, `expandable_limited_list` and `separator`; `divide_by`, `locale` and `compact` numbers; `IconColumn::size`, `IconColumn::list` and `wrap`; `ImageColumn::square`, `image_width`, `image_height`, `image_size`, `ring`, `overlap` and `wrap`; and `ColorColumn`.
-  - `description_using`, `tooltip_using`, `color_using` and `icon_using` closures, run on the server for each row and returning typed colors and icons.
-  - Grouping: `groups([Group::new(Post::stage).labels(Stage::options()).collapsible()])` offers the groups that a user picks with `group=stage`, and `default_group(..)` groups the list while its query names none, with an empty `group=` for no group. `Group::date(..)` groups by the day in the request's time zone, `label` names a group and `descending` reverses it. The group orders the records before the sort, each group's records follow a row that names it, and each page carries its group boundaries. A cursor-paginated table refuses at boot to group by a nullable column or by labels.
-  - The filters form: `filters_form_schema((FiltersGrid::new(..).filters([..]), FiltersSection::new(..).description(..).collapsible()))` lays the filters out in grids and sections, beside `filters_form_columns`, `filters_form_width` and `filters_form_max_height`. `FiltersLayout` adds `Modal`, `AboveContentCollapsible`, `BelowContent`, `BeforeContent`, `BeforeContentCollapsible`, `AfterContent` and `AfterContentCollapsible`, and below `md` every layout opens its filters from a "Filters (n)" button in a sheet, with their chips kept above the list. The filters of a popover, a modal or a sheet wait for an Apply button, which `without_deferred_filters()` turns off and `defer_filters()` turns on beside the list. `always_on()` keeps a filter in view, and an "Add filter" menu offers the others. The filters load from a chunk of their own.
-  - Custom filters: `QueryFilter::schema(|form: Form<I>| ..)` gives a filter the form of a typed `Input`, whose validated value a `#[filter(name)]` method of the resource receives, and `indicators(|input| ..)` returns its chips, each `Indicator::new(..)` with `removing(field)`, which clears one field, or `removable()`, which clears the filter.
-  - `QueryBuilder::new().constraints((TextConstraint::new(..), NumberConstraint::new(..), DateConstraint::new(..), BooleanConstraint::new(..), SelectConstraint::new(..), RelationshipConstraint::new(..)))` builds rules in "and" and "or" blocks, with inverse operators, that travel as `filter[builder]` and are checked against the table's constraints. The operators follow the column's value type, so a Number constraint on a text column fails to compile, and the builder takes 100 rules and a depth of 5 unless `max_rules` and `max_depth` lower them.
-  - Searches: `searchable_individually()` gives a column a search of its own under its header, `search_columns[name]=..`, and `without_global_search()` leaves it out of the table's search. `TextColumn::computed(..).searchable_by([..])` searches a computed column in the columns it names. `search_using(name)` searches through a `#[search(name)]` method of the resource instead of the columns. `search_placeholder` sets the input's placeholder, which names the searched columns without it, `search_debounce` sets its wait (500 ms by default), and `search_on_blur()` searches only on blur or Enter.
-  - Sorts: `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])` sorts by several levels, and `Sort::using(name, direction)` sorts through a `#[sort(name)]` method. A user adds a level by shift-clicking a header, which the query string holds as `sort=-published_at,title`, up to five levels, each whitelisted.
-  - Tabs: `Tab::query(name)` keeps the records of a `#[tab(name)]` method, `Tab::constraint(column, Is::Null)` those whose column is null, set, above, below or one of some values, and `badge_color` colors a tab's count; `Table::default_tab(name)` opens another tab than the first. `TernaryFilter::query(name)` filters through a `#[ternary(name)]` method that receives an `Option<bool>`.
-  - Pages: `infinite_scroll()` pages by cursor and loads the next page as the list's end scrolls into view, where a table that another page embeds pages with previous and next. `without_pagination()` shows one page, and `all_pagination_page_option()` offers "All" after the page sizes, both holding at most `max_selectable_records` records. `extreme_pagination_links()` adds the first and the last page beside the numbered ones, and a field turns to a typed page.
-  - Selection: a shift-click on a row's checkbox selects the rows between it and the last one clicked. "Select all" followed by deselected rows sends `{ all: true, except: [..] }`, which the server resolves to every record that the list's search, column searches, filters and tab match, but those rows, under `max_selectable_records`, and an `except` key outside that scope is ignored. A change of the search, a column search or a filter clears the selection.
-  - `client_side()` sends every record at once, up to 1,000, and the browser sorts and searches them without a request, while the filters and tabs still ask the server. The panel refuses to boot when the browser can't do what the table asks: a group, a sort through a method or other columns, a search through a method or in a column that no column shows, another mode than one page, or a `max_selectable_records` above the cap.
-  - `with_polling_toggle()` lets each viewer pause and resume a table's `poll`, which the browser keeps for them, and the panel refuses to boot with it on a table that doesn't poll.
-  - `TableSource<U>` fills a `Table` of `#[derive(halogen::Row)]` rows, whose `#[row(key)]` field tells them apart, from elsewhere than a model's query, such as an API: `records` reads the page of rows that a `SourceQuery` asks for. `SORTABLE`, `SEARCHABLE` and `FILTERABLE` say what the source can do, and `source_problems` names each column or filter that claims more. Every sort ends with the row's key, and a table over pages sorts by the key even without a sort, so that no row repeats or goes missing between pages.
-  - Saved views: `Panel::saved_views::<SavedView>()` gives each resource's list a Views menu, in a chunk of its own, unless its table is `without_saved_views()`. A user saves the list's query (search, filters, sort, group, tab and page size) and its column layout under a name, then renames it, saves into it again, deletes it, or makes it the default that a visit without a query applies, writing its query to the URL. A view stays its owner's unless the resource's policy allows the optional `share_views` method; others apply a shared view or copy it, and a stored state goes through the table's whitelist each time it applies. `#[halogen::saved_view(user = User)]` makes the host's model the store, and the routes are `POST {panel}/{resource}/saved-views` and `PATCH` and `DELETE {panel}/{resource}/saved-views/{id}`, where another user's view is a `404`.
-  - `halogen::testing` gains `call_bulk_action_on_matching_except`, and `save_view`, `update_view` and `delete_view` with `SavedViewChoice` and `SavedViewChanges`, beside the page's `saved_views`, `saved_view` and `assert_saved_view_missing`.
-- **Relation managers**
-  - A manager's rows run the host's own actions, as `impl Action<PostsRelationManager> for Publish`, and `ViewAction` in a modal, and its toolbar runs `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's bulk actions.
-  - `add_with` sets a header action's modal, `slide_over()` and `modal_width`, and Attach's and Associate's picker: `preload()`, `search_columns`, `options_scope` and Attach's `allow_duplicates()`.
-  - A manager's `badge(owner)`, which the page loads after it shows, and `is_visible(owner)`.
-  - `RelationGroup` puts several managers in one tab, `combine_with_form_tabs()` puts the record's form or infolist in the first tab, and a record with one manager shows it as a section under its heading.
-  - `TestRelationManager` gains `view` and `call_bulk_action`, and its `call_action` takes the action's input.
-- **Exports and imports**
-  - `fn export` and `fn import` add the list's Export and Import buttons. `ExportColumn` writes a column's value, a relation's joined by `separator`, a `count`, `sum` or `avg`, a `state` or a `format`, with `label`, `prefix`, `suffix` and `limit`, and keeps its cells from running as formulas unless `without_formula_injection_protection()`.
-  - The export's dialog lists the columns as checkboxes, checked as the table shows them unless `without_default_selection()`, with the row count and the formats of `formats([ExportFormat::Xlsx, ExportFormat::Csv])`. A CSV file streams up to `max_rows` (50,000) within `timeout` (5 minutes), while a larger export, one marked `queued()` and an XLSX workbook run over a queue batch and link their file from a database notification. `ExportBulkAction` exports the selected records through the same dialog and caps.
-  - The import takes a CSV file, detecting its separator and its UTF-8, UTF-16 or Windows-1252 encoding, or the first sheet of an Excel workbook, read through calamine, and refuses a file with a `422` at the first cap it reaches: `max_bytes` (20 MiB), `max_rows` (10,000), 200 columns, 32 KiB in a cell, and a workbook that unpacks to more than ten times `max_bytes`. `header_offset(n)`, `update_only()`, and `ImportColumn::cast`, `fallback`, `separator`, `ignore_blank_state`, `guess`, `sensitive` and `example`. The dialog reads a CSV file's header as the server does and picks each column's matching header, and its "Download example CSV" link serves `{resource}/import/example`.
-  - `ResourceAbility::Export` and `Import` ask the policy's optional `export` and `import`, which fall back on `view_any` and `create`, on the trigger, on every request and in every job.
-  - `Panel::exports_retention(..)` keeps the files of queued exports and imports for a span of fixed length, a week unless set, and a download of an older file answers a `410` Error page that says the file expired.
-  - `halogen::testing` gains `export_with` with an `ExportChoice` of columns, format and keys, and `export_rows_with`.
-- **Dashboards and widgets**
-  - A `Dashboard` is a page of widgets with its own sidebar item, `fn authorize` and `fn header_actions`: the home page when its `SLUG` is empty, and any other registered with `Panel::dashboard::<D>()` at `{panel}/{slug}` under its `TITLE`. Its `type Filters`, a typed `Input` that `fn filters` lays out, travels in the query string and is validated before any widget runs; `SHOULD_PERSIST_FILTERS` has the browser remember it, and `HAS_FILTERS_IN_MODAL` moves it behind a Filters button. `Panel::home_url(..)` sends the panel's path to another page in place of a home dashboard.
-  - A resource's `header_widgets` and `footer_widgets` show above and below its pages, or on one of them with `on(WidgetPage::Index)`, `Edit` or `View`. Each widget's data is a prop of its own that loads after the page renders, or for a chart once it scrolls into view, and `can_view`, `eager()`, `poll`, `cache`, `column_span`, `visible_from(Breakpoint::Md)` and `placeholder_height` place and load it.
-  - Stats take `icon`, `url(ListUrl::<R>::new()..)`, `description`, `chart`, `color`, `money` and `compare_previous`, and an overview without stats shows its `EmptyState` with an action. Charts draw lines, bars, areas, pies, doughnuts, polar areas, radars, scatters and bubbles, with `stacked`, `horizontal`, `y_axis`, `max_height`, `collapsible`, `curve`, `empty_state` and a typed `chart_filter`. A `Trend` buckets a date column by the minute up to the year, reading the same on every engine, with weeks from Monday unless `week_starts_on`, and the renderer writes its buckets in the page's locale; a `Partition` groups by a foreign key in one `GROUP BY` with its `labels`. `TableWidget::<R>` shows a resource's table under its policy and scope, with `columns`, `query`, `filter`, `default_sort`, `per_page`, `limit`, `without_pagination` and `with_actions()`.
-  - `halogen::testing` gains `page_options`, which asks a dashboard's or a schema page's route for a select's options.
-- **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
-- **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts, and code splitting by page and by form control, so a page loads only the controls and layouts that its schema draws. The host app needs no Node.
-- **Commands**
-  - `halogen:install` scaffolds the panel and its access policy.
-  - `halogen:install --saved-views` writes the model and the migration of the users' saved views of the lists.
-  - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.
-  - `make:halogen-resource {model} --generate` writes a resource from the model struct.
-  - Register them with `HalogenServiceProvider::<React>`, which names the renderer that `halogen:install` writes into the panel.
+- `Panel<U>` mounts `/admin` by default as a Laravel Rust service provider with its own session, CSRF and Inertia middleware.
+- `Panel::new` requires a policy access method; login is throttled by `LOGIN_FIELD`, supports remember-me and returns to the intended page.
+- `without_login` redirects guests to application login; typed `login::<P>` supports custom layouts, extra input and pre-password authentication hooks.
+- `password_reset_pages` customizes reset forms; auth route-slug setters reject invalid or conflicting paths at boot.
+- Password inputs support reveal controls, disabled through `without_revealable_passwords`.
+- Notifications flash together in order; `markdown_body` sanitizes Markdown and `color` tints toasts.
+- `NotificationAction::run` invokes authorized, rate-limited record actions; `close` dismisses their toast.
+- `notifications_position` and `database_notifications_position` place toasts and bells; renderer exports add `toast` and `openDatabaseNotifications`.
+- `#[halogen::resource(model, policy)]` builds CRUD pages from forms/tables, deriving slugs and labels from the model.
+- Resource policies guard every read and write; typed model setters preserve hooks and events.
+- Forms add `TextInput` email/password/tel/URL modes and affixes, `Textarea`, static/searchable/multiple `Select`, `Toggle` and date/date-time `DateTimePicker`.
+- `Select::relationship` searches options under the related resource's authorization; multiple selects bind to JSON list columns.
+- `create_option_form` and `edit_option_form` open related-resource modals under their policies and write paths, respecting field visibility and record-targeted uploads.
+- `Select::tree` selects hierarchical records; `ignore_record` rejects self/descendant parents under row locks during saving.
+- `halogen::columns!` exposes typed model columns and compile-time field compatibility.
+- Builder validation adds `required`, `required_on`, `unique`, `max_length`, `regex` and other server rules with client hints.
+- Forms trim text before validation; panel/field `without_trim` disables trimming, and `strip_characters` removes selected characters.
+- `Panel::form_defaults` sets shared defaults; individual fields override them, including picker seconds.
+- `default_with` computes create-page defaults for the current user.
+- `after_state_hydrated` and `mutate_dehydrated_state` transform typed values; `dehydrated_when_hidden` retains hidden field values.
+- `Derive::Uppercase`, `Derive::Trim` and `derive_from_template` add value derivations.
+- `Form::disabled_when` makes stored records read-only; `form_locked` explains locks and rejects saves with 409.
+- Required marks follow fixed, operation-specific and expression rules, expose accessible required text and support `without_required_mark`.
+- Forms use `noValidate` for server errors; submit buttons preserve width while showing spinners and `aria-busy`.
+- `live_validation` validates fields on blur using Precognition `Validate-Only`, without writes, optionally through panel defaults.
+- `Text::markdown` sanitizes hints/helper text; `hint_color`, `hint_icon_tooltip`, inline labels and typed label/content slots customize presentation.
+- `Slot::character_count` adds counters; rich-editor toolbars add tables, H4–H6, highlight, typed text colors, lead paragraphs, small print, collapsible sections and grids.
+- `ToolbarButtonGroup`, overflow menus and sticky toolbars organize rich-editor controls; `without_sticky_toolbar` disables sticking.
+- Rich editors add node-specific floating toolbars, height bounds, resizable images and link protocols.
+- `RichEditorPlugin` declares sanitizer elements/nodes/marks alongside extensions loaded by `registerHalogenEditorExtensions` through shared `@tiptap/core`.
+- Rich editors and tags inputs use 16 px text below `md`.
+- `custom_block` validates configuration before returning previews, renders through `CustomBlock::render` and saves only declared block kinds.
+- `Mentions` searches related-resource records within scope, with configurable columns/query; enum merge tags insert placeholders.
+- `rich_content::render` renders stored HTML or TipTap JSON for pages/emails, resolving blocks, merge tags, mentions and private images signed for 30 minutes.
+- `MarkdownEditor` attachments use upload tokens and persist URLs on the attachment disk.
+- `Repeater` adds card, grid, typed-table, compact and simple-field layouts, item numbers and defaults respecting `min_items`.
+- Repeaters support insertion between items, add-button alignment, delete confirmation and typed client item actions.
+- List items, blocks, files and tags support drag handles and announced keyboard movement; `reorderable_with_buttons` adds up/down controls.
+- JSON repeaters and builders support every field type with item paths; upload tokens bound to another path produce field-level 422 errors.
+- Nested relationship selects use `{resource}/fields/{path}/options`, enforce related-resource ViewAny access and preload selected labels on edit.
+- Nested `options_from` reads item parents; field policies apply per item, and nested option forms fail boot checks.
+- `distinct` rejects repeated nonblank item values, ignoring false/null/empty text; sibling-selected option disabling also applies distinct validation.
+- Builders inherit repeater insertion, alignment, confirmation and reorder controls; blocks add labels, icons, groups and `max_items`.
+- Builder pickers add icons, columns, width, search, number/label-truncation opt-outs and read-only previews with Edit controls.
+- `FileUpload` supports resource forms, action modals, schema pages and JSON repeater/builder items through immediate `POST {panel}/uploads` requests.
+- Upload tokens bind session, target and field path; only authorized target saves, submissions or action runs consume them.
+- Uploads limit users to 60 files per minute; `max_pending_upload_bytes` caps unsaved bytes.
+- Bulk actions, user-menu actions and has-many repeaters reject file fields at boot; relation-manager file controls remain locked.
+- `FileUpload::image` identifies images by content and rejects SVG; browser preparation corrects EXIF orientation.
+- Image editors add aspect ratios, circle cropping, automatic cropping/resizing and avatars.
+- File type/size, image dimension/aspect-ratio and file-count rules run at upload and save.
+- File controls add signed private downloads/open links, visibility, preview/delete/paste opt-outs, grid layout, ordering, append mode and parallel-upload limits.
+- `file_name_using` customizes stored names; `store_file_names_in` preserves original client filenames.
+- Validation adds `required_unless`, `required_with`, `required_without`, `required_if_accepted`, prefix/suffix rules and their negative forms.
+- Validation adds `not_regex`, `ascii`, `ulid`, `mac_address`, `ipv4`, `ipv6`, `different`, `exists_in` and `exists_in_where`.
+- Pickers validate `after_date` and `before_date` with `Date::Now`/`Today` through Laravel Rust's clock.
+- Tables add `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`, `TernaryFilter` and static/relationship `SelectFilter`.
+- `filters_form_columns` configures labelled grids above tables or dropdowns with Reset; toolbar search, Filters and Columns share one row.
+- Multiple select filters show checked options and counts, search beyond seven options, virtualize beyond 100 and use sheets on phones.
+- `DateFilter` offers ranges and presets on one calendar; `time` adds endpoint times.
+- List `query` props return applied sort, page size, search and filters; empty results hide pagination and page turns scroll to table tops.
+- Tables add whitelisted searches/sorts, selection, policy-checked bulk deletion, page-size selection and cursor pagination.
+- Wide tables pin checkboxes, titles and actions with scroll shadows and sticky headers; `record_actions_position` moves actions before columns or cells.
+- Selected rows are tinted; partial selection displays an indeterminate header checkbox.
+- `TextColumn::markdown` and `html` render sanitized content on the server; `words`, `size`, `weight` and `font_family` control text.
+- Date columns add styles, time zones and date/date-time/time/since tooltips; lists add bullets, expandable limits and separators.
+- Number columns add `divide_by`, `locale` and compact formatting; icon columns add size, lists and wrapping.
+- Image columns add square sizing, width/height/size, rings, overlap and wrapping; `ColorColumn` displays colors.
+- `description_using`, `tooltip_using`, `color_using` and `icon_using` run per row with typed colors/icons.
+- `groups` offers selectable groups through `group`; `default_group` applies without a query and empty `group=` disables grouping.
+- `Group::date` groups by request-zone day; labels and descending order customize group headers and ordering before row sorts.
+- Paginated groups expose boundaries; cursor pagination rejects nullable grouping columns or label grouping at boot.
+- `filters_form_schema` adds grids/sections alongside filter column, width and height controls.
+- `FiltersLayout` adds `Modal`, `AboveContentCollapsible`, `BelowContent`, `BeforeContent`, `BeforeContentCollapsible`, `AfterContent` and `AfterContentCollapsible`.
+- Every filter layout becomes a sheet below `md`, retaining filter chips.
+- Popup/modal/sheet filters defer until Apply; `without_deferred_filters` disables it, `defer_filters` enables it inline and `always_on` bypasses Add filter.
+- Filter controls load separately; `QueryFilter::schema` validates typed input for resource filter methods.
+- `QueryFilter::indicators` creates chips; `Indicator::removing` clears one input field and `removable` clears the filter.
+- `QueryBuilder` adds typed text, number, date, boolean, select and relationship constraints with inverse operators and nested AND/OR groups.
+- Query-builder requests use `filter[builder]`, validate declared constraints and cap rules/depth at 100/5 unless lowered; incompatible constraint columns fail compilation.
+- `searchable_individually` adds `search_columns[name]`; `without_global_search` excludes columns from list search.
+- Computed columns use `searchable_by` source columns; `search_using` invokes named resource search methods.
+- Search placeholders default to searched column names; debounce defaults to 500 ms and `search_on_blur` waits for blur or Enter.
+- `default_sort_by` adds multilevel sorting; `Sort::using` invokes named methods, and shift-click adds up to five whitelisted query-string levels.
+- `Tab::query` invokes resource methods; `Tab::constraint` supports null/set/comparison/membership rules, `badge_color` styles counts and `default_tab` selects the initial tab.
+- `TernaryFilter::query` invokes a named callback with `Option<bool>`.
+- `infinite_scroll` uses cursors, while embedded tables use previous/next; `without_pagination` and All-page options respect `max_selectable_records`.
+- `extreme_pagination_links` adds first/last links; pagination also supports typed page numbers.
+- Shift-click selects row ranges; select-all exclusions resolve within search, column-search, filter and tab scope under selection caps.
+- Out-of-scope excluded keys are ignored; changing search or filters clears selections.
+- `client_side` loads at most 1,000 records for browser sorting/searching; filters and tabs still request the server.
+- Client-side boot checks reject grouping, method/alternate-column sorts, unsupported search sources, non-single-page modes and excessive selection caps.
+- `with_polling_toggle` remembers per-viewer pause state and requires polling at boot.
+- `TableSource<U>` supplies keyed `Row` records from external sources through `SourceQuery`, declaring sortable/searchable/filterable capabilities and reporting mismatches through `source_problems`.
+- Table-source sorts end with row keys; unsorted paginated sources sort by key to avoid missing or duplicated records.
+- `Panel::saved_views` adds separately loaded Views menus unless disabled per table.
+- Saved views store search, filters, sort, group, tab, page size and columns, with rename, overwrite, delete and default-view operations.
+- Default views apply only without queries and write their state to the URL; every application revalidates the table whitelist.
+- Saved views remain private unless `share_views` permits sharing; other users can apply/copy shared views, while unauthorized ownership access returns 404.
+- `#[halogen::saved_view]` supplies storage at `POST {panel}/{resource}/saved-views` and `PATCH`/`DELETE {panel}/{resource}/saved-views/{id}`.
+- Tests add `call_bulk_action_on_matching_except`, saved-view create/update/delete helpers, choice/change types and page view assertions.
+- Relation managers run custom record actions and modal View actions; toolbars add detach, dissociate, delete and custom bulk actions.
+- Relation-manager `add_with` configures header modals, slide-overs and widths; attach/associate pickers add preloading, search columns and option scopes.
+- Attach actions support duplicates; manager badges load after rendering and `is_visible(owner)` controls access to their presentation.
+- `RelationGroup` combines managers in tabs; `combine_with_form_tabs` includes form/infolist first, and lone managers appear as headed sections.
+- `TestRelationManager` adds `view` and `call_bulk_action`; `call_action` accepts input.
+- Resource `export` and `import` add toolbar buttons; `ExportColumn` supports values, joined relations, counts/sums/averages, computed/formatted states and labels/affixes/limits.
+- Export cells prevent spreadsheet formulas unless `without_formula_injection_protection` disables protection.
+- Export dialogs offer checkbox columns selected from table visibility by default, row counts and configured CSV/XLSX formats.
+- CSV exports stream up to 50,000 rows within five minutes by default; larger, explicitly queued and XLSX exports use queue batches.
+- Queued export files arrive through database notifications; `ExportBulkAction` applies the same dialog and limits to selections.
+- Imports detect CSV separators and UTF-8/UTF-16/Windows-1252 encodings, or read the first Excel sheet through calamine.
+- Imports return 422 at `max_bytes` and `max_rows`, defaulting to 20 MiB and 10,000 rows.
+- Import caps also enforce 200 columns, 32 KiB cells and workbook expansion within ten times `max_bytes`.
+- Imports add `header_offset`, `update_only` and column `cast`, `fallback`, `separator`, `ignore_blank_state`, `guess`, `sensitive` and `example` options.
+- Import dialogs parse CSV headers consistently with the server, suggest mappings and link example CSV at `{resource}/import/example`.
+- Export/import abilities use optional policies falling back to ViewAny/Create, checked at triggers, requests and every job.
+- `exports_retention` defaults to one week for queued export/import files; expired downloads return a 410 error page.
+- Export tests add `export_with`, `ExportChoice` for columns/format/keys and `export_rows_with`.
+- `Dashboard` adds authorized widget pages with header actions, titles and sidebar entries; empty slugs select home and `dashboard::<D>` registers other paths.
+- Dashboard typed filters validate queries before widgets run; `SHOULD_PERSIST_FILTERS` remembers state and `HAS_FILTERS_IN_MODAL` moves controls into a modal.
+- `Panel::home_url` redirects panel roots instead of a home dashboard.
+- Resource header/footer widgets can target Index/Edit/View; widget props defer independently and charts wait until visible.
+- Widgets add access checks, eager loading, polling, caching, column spans, breakpoint visibility and placeholder heights.
+- Stats add icons, typed list URLs, descriptions, sparklines, colors, money and previous-period comparisons; empty overviews support actionable empty states.
+- Charts add line, bar, area, pie, doughnut, polar-area, radar, scatter and bubble plots.
+- Charts add stacking, horizontal layout, axes, height, collapse, curves, empty states and typed filters.
+- `Trend` buckets dates from minutes through years consistently across engines, with localized labels and Monday weeks unless `week_starts_on` changes them.
+- `Partition` groups foreign keys in one query with labels; `TableWidget` retains resource policies/scopes and supports query, filtering, sorting, pagination and actions.
+- `page_options` tests dashboard and schema-page select endpoints.
+- `halogen-schema` defines versioned JSON (`v: 1`) and generated TypeScript types.
+- `halogen-react` embeds the prebuilt `@halogenhq/react` bundle using shadcn UI SDK components, UI SDK 0.1.0-beta.24 and TanStack Table.
+- The renderer includes persistent sidebar layouts, dark mode, toasts and page/control code splitting; applications serve it without Node.
+- `halogen:install` scaffolds panel/access policy; `--saved-views` adds its model/migration and `--agents` adds a Filament translation skill with bundled-doc lookup.
+- `make:halogen-resource --generate` derives resources from model structs; `HalogenServiceProvider::<React>` registers commands and selects the installer's renderer.
 
 ### Changed
 
-- **The renderer moved from shadcn/ui's Base UI base to its `ui-sdk` base, on UI SDK (P58, D54).** The renderer has one component library, and Base UI, cmdk and tinykeys leave it.
-  - The UI primitives that `@halogenhq/react` exports take UI SDK's API: composition with `render`, no providers, and popups that open in the browser's top layer.
-  - Toasts render in UI SDK's toast region, named Notifications, and a danger toast is announced assertively.
-  - UI SDK reads the nonce of the panel's Content Security Policy from the page's `csp-nonce` meta tag. The policy's directives are unchanged.
-  - The command palette is UI SDK's `Command`, with fuzzy matching on labels and keywords.
-  - Keyboard shortcuts run on UI SDK's shortcuts. The shortcut sheet lists them from its registry, and they pause while a dialog is open.
-  - `TagsInput` is a multiple `Combobox` with chips and free values.
-- **A form's inputs without a column are typed extra inputs.** A resource declares them with `input = PostInput` on a `#[derive(halogen::Input)]` struct, a field binds to one as to a column, such as `TextInput::new(StaffInput::password_confirmation)`, a write hook receives the struct typed before the user, and a test sets one with `FormData::set`. They replace `TextInput::virtual_field` and `FormData::set_virtual`.
-- **`Select::default_for` is `default_with`,** which every field takes.
-- **`ImageColumn::size` is `image_height`,** Filament's name, beside `image_width` and `image_size`.
-- **A relation manager's actions take the lists that a resource's take.** Its `record_actions` is an `Actions<Self>` and its `toolbar_actions` a `BulkActions<Self>`, which replace `RecordActions`, and its `header_actions` stays a `HeaderActions<Self>`.
-- **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
-- **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.
-  - A panel names its renderer with `.renderer::<halogen_react::React>()`, from the `halogen-react` crate beside `halogen`. A panel without one, or with a renderer built for another schema version, fails to boot.
-  - The commands' provider is `HalogenServiceProvider::<React>::new()`, and `halogen:install` writes the panel's renderer from it.
-  - The bundle is served at `/vendor/halogen-react/` instead of `/vendor/halogen/`, as `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`.
-  - Host code imports the schema types, the props its components receive, the custom elements' types, `formatDate`, `formatNumber` and the translator from `@halogenhq/core`, and the registry from `@halogenhq/core/registry` instead of `@halogenhq/react/registry`. `@halogenhq/react` keeps the UI primitives, the layout, the table, the form renderer and the hooks, such as `useTimeZone` and `useTranslator`, and neither package re-exports the other. The page's import map adds `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`, so a host module shares the panel's Inertia router.
-  - Precision's tokens, preset and fonts are `@halogenhq/core/tokens.css`, `preset.css` and `fonts.css`, and a theme still imports the renderer's stylesheet, `@halogenhq/react/app.css`, which `make:halogen-theme` writes from the renderer.
-  - An asset module is typed by what renders it: `AssetModule::new::<React>(url)` and `AssetModule::embedded::<React>(namespace, files, path)`, and `Panel::asset_module` takes one instead of a string. A host module of another renderer fails the boot, and an embedded module's namespace may not be `halogen` or `halogen-{id}`.
-  - The registry takes loaders and icon nodes: `registerHalogenComponent(name, () => import('./map-picker'))` instead of a `lazy` component, and `registerHalogenIcon(name, iconNode)` with lucide's icon node instead of a component.
-  - `make:halogen-page Name --custom` replaces `--react`, and the generators write the renderer's templates, which `halogen:stubs` copies beside Halogen's.
-  - A custom page declares typed header actions with `CustomPage::header_actions`, with the `PageAction` types of a schema page, which run at `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and their own. `make:halogen-action --page` writes one, and `call_page_action` tests it.
-  - A component may be a standard custom element, which every renderer hosts: an `AssetModule::new::<CustomElements>(url)` or `embedded::<CustomElements>(..)` module registers it with `registerHalogenElement(name, tag, load)`, and its Rust type stays the same. `make:halogen-component --element`, `make:halogen-page --custom --element` and `make:halogen-plugin --element` write one.
-  - `halogen::testing::assert_plugin_conforms::<User, P, R>()` names the renderer that boots the plugin, as `assert_plugin_conforms::<User, Redirects, React>()`. `assert_renderer_conforms::<R>()` checks a renderer against the contract, and `@halogenhq/conformance` runs the schema corpus and the custom elements' cases through a renderer's mount.
-- **A throttled login, password reset link request or reset is invalid input on the login field,** a `422` whose message names the seconds to wait, so the page keeps its form, instead of a `429` with a toast. A reset email that fails to queue is reported, and the reply stays the one that an unknown address gets.
-- **The page's flash holds `toasts`, a list, instead of `toast`.** `assert_notified` and `assert_notification` match any of the page's toasts, and the login page's props give `requestPasswordResetUrl` instead of `canResetPassword`.
+- The renderer replaces Base UI, cmdk and tinykeys with shadcn's UI SDK base, using one component library.
+- UI primitives use `render` composition without providers and browser-top-layer popups.
+- UI SDK's Notifications toast region announces danger toasts assertively; CSP nonces come from `csp-nonce` without changing directives.
+- The command palette uses UI SDK `Command` fuzzy matching on labels/keywords; registered shortcuts populate the help sheet and pause during dialogs.
+- `TagsInput` becomes a multiple free-value `Combobox` with chips.
+- Resource `input` declares derived typed extra inputs; fields bind them like columns, hooks receive them before the user and tests use `FormData::set`.
+- Typed extra inputs replace `TextInput::virtual_field` and `FormData::set_virtual`.
+- `Select::default_for` becomes field-wide `default_with`; `ImageColumn::size` becomes `image_height`, alongside width and combined size.
+- Relation-manager record/toolbar actions use `Actions<Self>` and `BulkActions<Self>` instead of `RecordActions`; header actions retain `HeaderActions<Self>`.
+- Action `key_bindings` use space-separated UI SDK syntax; boot rejects unsupported Alt comma/period/slash and Shift comma/period combinations.
+- Panels choose `halogen_react::React`; missing renderers or schema-version mismatches fail boot, while React remains the only renderer with unchanged panel behavior.
+- `HalogenServiceProvider::<React>::new` supplies the installer's renderer; assets move to `/vendor/halogen-react/` with JavaScript, CSS, fonts and Vite manifest.
+- Core owns schema/component/element types, formatting and translation; its registry entry replaces `@halogenhq/react/registry`.
+- The renderer retains UI primitives, layout, tables, forms and hooks; neither package re-exports the other.
+- Import maps add core, its registry and `@inertiajs/core`, sharing the panel's Inertia router.
+- Precision tokens, preset and fonts move to core; generated themes still import the renderer stylesheet.
+- `AssetModule::new` and `embedded` take renderer types; `Panel::asset_module` accepts typed modules instead of strings.
+- Boot rejects renderer-mismatched modules and embedded namespaces reserved as `halogen` or `halogen-{id}`.
+- Component registration accepts dynamic loaders instead of lazy components; icon registration accepts Lucide icon nodes instead of components.
+- `make:halogen-page --custom` replaces `--react`; generators use renderer templates and `halogen:stubs` publishes them.
+- Custom pages add typed header `PageAction`s, authorized by page and action, at `POST {panel}/{slug}/actions/{action}`.
+- `make:halogen-action --page` generates page actions; `call_page_action` tests them.
+- Standard custom elements register through typed `CustomElements` asset modules and `registerHalogenElement`, retaining server component types across renderers.
+- Component, custom-page and plugin generators add `--element`.
+- `assert_plugin_conforms` names the renderer; `assert_renderer_conforms` verifies its contract and frontend conformance runs corpus/element cases through renderer mounts.
+- Throttled login/password-reset requests return field-level 422 errors with wait times, preserving forms instead of 429 toasts.
+- Failed reset-email queueing is reported internally while preserving the same response as an unknown address.
+- Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
+- Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
 [Unreleased]: https://github.com/halogenhq/halogen/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0

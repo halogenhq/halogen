@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible problem with Halogen.
+body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Rust
+        - Go
+    validations:
+      required: true
+  - type: input
+    id: halogen-version
+    attributes:
+      label: Halogen version or commit
+    validations:
+      required: true
+  - type: input
+    id: framework-version
+    attributes:
+      label: laravel-rust or go.laravel.com version
+    validations:
+      required: true
+  - type: input
+    id: database
+    attributes:
+      label: Database engine
+      description: Include the engine and version, or write "not applicable".
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the steps from setup to the failure.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include relevant error messages or logs with secrets removed.
+    validations:
+      required: true
+  - type: input
+    id: reproduction-link
+    attributes:
+      label: Minimal reproduction link
+      description: Link a small repository or example that reproduces the problem.
+    validations:
+      required: true

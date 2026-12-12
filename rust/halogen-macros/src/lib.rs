@@ -1,4 +1,27 @@
-//! Procedural macros for Halogen's Rust edition. Use them through the `halogen` crate, as `#[halogen::resource]`.
+//! Procedural macros for Halogen's Laravel Rust resources, pages, actions and typed inputs.
+//!
+//! Applications normally use the macros re-exported by `halogen`, such as `#[halogen::resource]`.
+//! Direct imports from this crate use the same runtime traits.
+//!
+//! # Example
+//!
+//! Derive the labels shown for product statuses:
+//!
+//! ```
+//! use halogen::HasLabel;
+//!
+//! #[derive(halogen_macros::HasLabel)]
+//! enum ProductStatus {
+//!     Draft,
+//!     #[label("For sale")]
+//!     Active,
+//! }
+//!
+//! assert_eq!(ProductStatus::Active.label(), "For sale");
+//! ```
+//!
+//! Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)
+//! for model, policy and builder declarations.
 
 #![warn(missing_docs)]
 

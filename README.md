@@ -1,10 +1,15 @@
-# Halogen
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="art/halogen-dark.svg">
+    <img alt="Halogen" height="64" src="art/halogen-light.svg">
+  </picture>
+</h1>
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-Declare resources, forms and tables alongside your models, and let your policies decide who can read or change each record. Halogen serves your panel through Inertia, with search, sorting and validation built into those declarations. Both editions share one design and one schema, with a prebuilt renderer that your application serves without a Node process.
+[![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen) [![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
-[Docs](https://halogenhq.dev/docs) · [Demo](https://demo.halogenhq.dev) · [Changelog](CHANGELOG.md)
+[Docs](https://halogenhq.dev/docs) · [Demo](https://demo.halogenhq.dev) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/halogenhq/halogen/discussions)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/orders-dark.webp">
@@ -20,7 +25,30 @@ Declare resources, forms and tables alongside your models, and let your policies
   <img width="49%" alt="A dashboard of revenue, order and customer stats with trends and sparklines, a revenue chart and an orders by status chart" src="art/dashboard-light.webp">
 </picture>
 
-## Rust
+## Features
+
+The Rust edition includes:
+
+- Resources declared over typed model columns.
+- Policies guarding every read and write.
+- Forms with server validation and relationship fields.
+- Tables with search, sorting, filters and bulk actions.
+- Infolists for read-only record views.
+- Typed actions with confirmation forms and queued execution.
+- Dashboards with stats, charts and table widgets.
+- Toasts and database notifications.
+- Multiple panels with their own access rules.
+- Multi-tenancy with scoped records and tenant membership checks.
+- CSV and Excel import and export.
+- Realtime record updates and collaborative rich text.
+- Plugins for reusable panel features.
+- Themes, dark mode and translated interfaces.
+- A testing kit for panel requests, policies and side effects.
+- A prebuilt renderer that needs no Node process at runtime.
+
+## Quick start
+
+### Rust
 
 Add Halogen to your Laravel Rust application:
 
@@ -28,29 +56,30 @@ Add Halogen to your Laravel Rust application:
 cargo add halogen halogen-react
 ```
 
-This excerpt from [Shop's quickstart](docs/rust/getting-started/quickstart.md) declares a required product name and a searchable, sortable column. The resource names its model and policy; the builders take typed columns.
+This excerpt from [Shop's quickstart](docs/rust/getting-started/quickstart.md) uses Shop's `app` crate for its models and policy. It declares a required name and a searchable, sortable column.
 
 ```rust,standalone_crate
-# use app::*;
+use app::models::{self, Product, ProductPolicy};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use crate::models::{Product, ProductPolicy};
 
 #[halogen::resource(model = Product, policy = ProductPolicy)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((TextInput::new(Product::name).required().max_length(255),))
     }
+
     fn table(table: Table<Product>) -> Table<Product> {
         table.columns((TextColumn::new(Product::name).sortable().searchable(),))
     }
 }
-# fn main() {}
+
+fn main() {}
 ```
 
 Follow the [installation guide](docs/rust/getting-started/installation.md) to register the renderer and panel, set access and add the resource. Keep your model's other required fields in its form; the quickstart includes Shop's SKU, price and stock.
 
-## Go
+### Go
 
 Add the development branch to your Laravel Go application:
 
@@ -58,7 +87,7 @@ Add the development branch to your Laravel Go application:
 go get halogenhq.dev/halogen@main
 ```
 
-The same declaration uses pointers to model fields. This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus Halogen's `halogen`, `form` and `table` packages.
+This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus Halogen's `halogen`, `form` and `table` packages. Builders take pointers to model fields.
 
 ```go
 func Products() *halogen.Resource[models.Product, models.User] {
@@ -76,17 +105,34 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 ```
 
-Follow the [installation guide](docs/go/getting-started/installation.md) to register the panel and renderer. Keep the model's other required fields in the form. Go resolves field pointers to columns when the panel registers and returns configuration errors together.
+Follow the [installation guide](docs/go/getting-started/installation.md) to register the panel and renderer. Keep the model's other required fields in the form. Go resolves field pointers to columns at registration and returns configuration errors together.
+
+## Requirements
+
+- Rust 1.99 or later.
+- Laravel Rust (`laravel-rust`) 0.3.
+- Go 1.27 or later.
+- Laravel Go (`go.laravel.com`) v0.3.0 or later.
+- PostgreSQL, MySQL, MariaDB or SQLite.
+
+The [compatibility reference](docs/rust/getting-started/compatibility.md) lists the supported versions of each dependency and database.
 
 ## Status
 
-| Edition | Status |
-|---|---|
-| Rust | 0.2.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs. |
-| Go | In progress and untagged until it matches Rust. Use a commit's pseudo-version while developing. |
+Rust 0.2.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs.
+
+Go is in progress and untagged until it matches Rust. Use a commit's pseudo-version while developing.
 
 Halogen takes its naming and coverage from [Filament](https://filamentphp.com), and Filament is the PHP option if that's where you're building.
 
-Contributing: [Help with code, tests or documentation](docs/shared/contributing.md).
-Security: [Report a vulnerability privately](SECURITY.md).
-License: [MIT](LICENSE.md).
+## Contributing
+
+Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) for bugs, feature proposals and pull requests. Questions go to [GitHub Discussions](https://github.com/halogenhq/halogen/discussions).
+
+## Security
+
+Report vulnerabilities privately through the process in [SECURITY.md](SECURITY.md).
+
+## License
+
+Halogen is licensed under [MIT](LICENSE.md).
