@@ -443,8 +443,12 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         nested: &Arc<dyn Resource<U>>,
         owner: crate::relation_manager::Owner,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        crate::resource::bind_parent(nested.identity().slug(), key);
         let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
+        crate::resource::bind_parent(
+            nested.identity().slug(),
+            key,
+            &format!("{path}/{}", nested.identity().slug()),
+        );
         let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(self));
         let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {

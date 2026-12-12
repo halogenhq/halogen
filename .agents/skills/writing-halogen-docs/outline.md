@@ -20,7 +20,7 @@ Each band below groups sections in the editions' sidebar, and each section has a
 - **From** names the pages at commit `1ae687901` whose content feeds the page, by their paths under `docs/` at that commit. Read them with `git show 1ae687901:docs/<page>.md`; the last table says what became of each. A page written from them, or written again, starts from a blank file, so a source is material, never text to keep.
 - **Purpose** is the page's scope.
 
-`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), and the first five columns of each table. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page isn't written, when a page's type isn't its row's, and when a `meta.json` doesn't list the written pages in this order and these groups. It reads a `Rust only` mark in place of an entry of `docs/go/known-missing.json`, and fails when such a page has a Go page or an entry there. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
+`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), and the Page, Type, Group and Go columns of each table. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page isn't written, when a page's type isn't its row's, when a folder's `meta.json` isn't titled as its section heading, and when a `meta.json` doesn't list the written pages in this order and these groups. It reads a `Rust only` mark in place of an entry of `docs/go/known-missing.json`, and fails when such a page has a Go page or an entry there. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
 
 ## Start
 
@@ -48,7 +48,7 @@ Build a bounded Shop workflow through a controlled sequence with visible and tes
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
 | `index` | Build the Shop | tutorial |  | † | `tutorial/index` | What you'll build (a screenshot of the panel the tutorial ends with), what you need, how the chapters work. |
-| `set-up` | Set up the shop | tutorial |  | † | `tutorial/set-up` | A new Laravel for Rust app, Halogen installed, the `User` model with its `Role`, the first login, the empty dashboard. |
+| `set-up` | Set up the shop | tutorial |  | † | `tutorial/set-up` | A Laravel for Rust app from scratch, Halogen installed, the `User` model with its `Role`, the first login, the empty dashboard. |
 | `products` | Manage products and categories | tutorial |  | † | `tutorial/products`, `tutorial/relations` | The `Product` and `Category` models and migrations, the products resource with its form and searchable, sortable table, and categories chosen from a tree. |
 | `roles` | Decide who does what | tutorial |  | † | `tutorial/roles` | The `Role` enum (`Admin`, `Staff`), the catalog's policies, staff who read the catalog but don't change it; the denied cases in the browser. |
 | `customers` | Manage customers | tutorial |  | † | `tutorial/relations` | The customers resource and its relationship to orders: a relationship select and count columns. |
@@ -86,8 +86,8 @@ Register and configure the application shell, its navigation and its presentatio
 | `index` | Panels | explanation |  | † | `panels/index` | A panel as a service provider, its path, its middleware stack and its page kinds, with a map of this section. |
 | `middleware` | Add panel middleware | how-to | Guides | † | `panels/middleware` | The panel's stack and adding middleware to it. Write defaults belong to Panel configuration and upload storage to Deployment. |
 | `multiple-panels` | Run several panels | how-to | Guides | † | `panels/multiple-panels` | Panels as types, URLs between them checked at compile time, domains, reusing actions and pages per panel. |
-| `navigation` | Organize the navigation | how-to | Guides |  | `panels/navigation` | Groups, sorting, badges, items under items, the top bar, no navigation, navigation per user. |
-| `clusters` | Group resources in a cluster | how-to | Guides |  | `panels/clusters` | A cluster: resources under one navigation item and URL prefix, with its sub-navigation. |
+| `navigation` | Organize the navigation | how-to | Guides |  | `panels/navigation` | Groups, sorting, badges, items under items and their active icons, the top bar, no navigation, navigation per user. |
+| `clusters` | Group resources in a cluster | how-to | Guides |  | `panels/clusters` | A cluster: resources, schema pages, custom pages and dashboards under one navigation item and URL prefix, with its sub-navigation. |
 | `user-menu` | Customize the user menu | how-to | Guides |  | `panels/user-menu` | The user menu's items, actions and order. |
 | `branding` | Brand a panel | how-to | Guides |  | `panels/branding` | Name, logo, monogram, colors, fonts, light and dark, density. |
 | `layout` | Set content widths and navigation layout | how-to | Guides |  | `panels/layout` | Content width, sidebar behaviour, first paint. |
@@ -117,7 +117,7 @@ Define model-backed or store-backed record workflows and customize their pages. 
 | `labels-and-urls` | Set labels, URLs and navigation | how-to | Guides |  | `resources/labels-and-urls` | Model labels, slugs, the navigation item, the panel's own paths. |
 | `simple-resources` | Manage records in modals | how-to | Guides |  | `resources/simple-resources` | Simple resources: create and edit from the list. |
 | `relation-managers` | Manage related records | how-to | Guides |  | `resources/relation-managers` | Relation managers: what they declare, their actions, sections, tabs and badges. |
-| `record-pages` | Add pages under a record | how-to | Guides |  | `resources/record-pages` | Record pages and relation pages, sub-navigation. |
+| `record-pages` | Add pages under a record | how-to | Guides |  | `resources/record-pages` | Record pages, their forms and file fields, relation pages, sub-navigation. |
 | `nested-resources` | Nest a resource under its parent | how-to | Guides |  | `resources/nested-resources` | Nested resources and their URLs. |
 | `global-search` | Make records findable from global search | how-to | Guides |  | `resources/global-search` | Searchable attributes, result details, limits. |
 | `widgets` | Add widgets to resource pages | how-to | Guides |  | `resources/widgets` | Header and footer widgets on List, Edit and View. |
@@ -272,7 +272,7 @@ Define application operations, collect input, run the work and report the outcom
 | `modals` | Ask for input in a modal | how-to | Guides |  | `actions/modals` | Shaping the modal, opening on the record, file fields, steps, footer actions. |
 | `confirmation` | Confirm before running | how-to | Guides |  | `actions/confirmation` | Confirmation modals, password confirmation, what a denied user sees. Confirming a run from an MCP client is Serve an MCP server's. |
 | `results` | Return an action's result | how-to | Guides |  | `actions/results` | Choosing and returning an outcome: a notification, a redirect, a download or partial work. Notification options are Notifications' page. |
-| `optimistic` | Show the outcome at once | how-to | Guides |  | `actions/optimistic` | Optimistic runs and the record as the user saw it. |
+| `optimistic` | Show the outcome at once | how-to | Guides |  | `actions/optimistic` | Optimistic runs of record and bulk actions, a patch per record, and the record as the user saw it. |
 | `bulk-actions` | Act on many records | how-to | Guides |  | `actions/bulk-actions` | The selection bar, "all except", each record's outcome, all or nothing, collection actions. |
 | `queued-actions` | Run long actions in the background | how-to | Guides |  | `actions/queued-actions` | Queued actions, progress, cancel, the time budget. |
 | `undo` | Let users undo | how-to | Guides |  | `actions/undo` | Undoable runs and undoing with another action. |
@@ -289,7 +289,7 @@ Combine scoped data into dashboards and reusable summaries.
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
 | `index` | Dashboards and widgets | explanation |  |  | `dashboards-and-widgets/index` | The home page, more dashboards, widgets that load when shown. |
-| `dashboards` | Build a dashboard | how-to | Guides |  | `dashboards-and-widgets/dashboards` | Home page, extra dashboards, dashboard filters. |
+| `dashboards` | Build a dashboard | how-to | Guides |  | `dashboards-and-widgets/dashboards` | Home page, extra dashboards, a dashboard in a cluster, dashboard filters. |
 | `write-a-widget` | Write a widget | how-to | Guides | † | `dashboards-and-widgets/write-a-widget` | `make:halogen-widget`, placement, loading. |
 | `stats` | Stats widgets | reference | Reference |  | `dashboards-and-widgets/stats` | Stats overviews and single stats: values, descriptions, trends, comparisons, colours and links. |
 | `charts` | Chart widgets | reference | Reference |  | `dashboards-and-widgets/charts` | Trends, partitions, options, a chart's filter. |
@@ -383,7 +383,7 @@ Bind application-specific frontend parts to the edition's server declarations. T
 | `custom-components` | Integrate custom fields, columns and entries | how-to | Guides | † | `extending/custom-components` | The server half of a custom component: its declaration, typed props and registration. Drawing it is Shared's guide. |
 | `custom-elements` | Integrate custom elements | how-to | Guides | † | `extending/custom-elements`, `extending/element-contract` | Declaring a custom element on the server, its typed props and the asset module that defines it. The element's contract is in Shared. |
 | `render-hooks` | Insert content with render hooks | how-to | Guides | † | `extending/render-hooks`, `extending/render-hook-places` | Registering content at a render hook from the server. Every place is listed in Shared. |
-| `themes` | Load a custom theme | how-to | Guides | † | `extending/themes` | Generating a theme and registering it on a panel. Building and styling it is Shared's guide. |
+| `themes` | Load a custom theme | how-to | Guides | † | `extending/themes` | The edition's side of a theme: layering a theme crate over the renderer with `theme_preset`, compiling a custom theme with your components' utilities from `make:halogen-theme` and loading it with `theme`, writing a theme crate with `make:halogen-theme --crate`, checking it with `assert_theme_conforms`, and publishing the crate with its npm package. The tokens and the stylesheet's styling are Shared's guide and reference. |
 | `renderer-integration` | Package and register a renderer | how-to | Guides | † | `extending/write-a-renderer`, `extending/renderer-contract` | The edition's side of a renderer: the package that embeds its bundle, the renderer's registration and the conformance test that runs it. |
 | `generators` | Customize the generators | how-to | Guides | † | `extending/generators` | Publishing and editing stubs, shared flags. |
 | `asset-modules` | Register and serve asset modules | reference | Reference | † | `extending/asset-modules` | Registering an asset module on a panel, its targets and how the server serves and versions it. The module's contract is in Shared. |
@@ -412,15 +412,15 @@ Set up a test environment, test application behaviour and look up the test helpe
 | `set-up` | Set up tests | how-to | Guides | † | `testing/set-up` | Database per test, users per role, the prelude. |
 | `smoke-tests` | Smoke-test every resource | how-to | Guides |  | `testing/smoke-tests` | One call per resource and role; the boot check in a test. |
 | `resources` | Test resource pages and writes | how-to | Guides |  | `testing/resources` | Visiting pages, asserting on them, writing records, validation errors, stale saves, the trash. |
-| `forms` | Test forms | how-to | Guides |  | `testing/forms` | Field states, live fields, option forms, uploads. |
-| `tables` | Test tables | how-to | Guides |  | `testing/tables` | Search, sorts, groups, counts, filters, the query builder, saved views, other sources. |
+| `forms` | Test forms | how-to | Guides |  | `testing/forms` | Field states, live fields, Precognition, option forms, uploads. |
+| `tables` | Test tables | how-to | Guides |  | `testing/tables` | Search, sorts, groups, counts, filters, the query builder, saved views, lazily loaded lists, other sources. |
 | `actions` | Test actions | how-to | Guides |  | `testing/actions` | Running actions, outcomes, halts, redirects, downloads, undo, queued and form actions. |
 | `authorization` | Test authorization | how-to | Guides |  | `testing/authorization` | Denied writes, schema snapshots per role. |
-| `pages-and-widgets` | Test pages, dashboards and widgets | how-to | Guides |  | `testing/pages-and-widgets` | Schema pages, custom pages, dashboards and widget data. |
+| `pages-and-widgets` | Test pages, dashboards and widgets | how-to | Guides |  | `testing/pages-and-widgets` | Schema pages, custom pages, record pages, dashboards and widget data. |
 | `events-and-notifications` | Test events, notifications and collaboration | how-to | Guides |  | `testing/events-and-notifications` | Write and security events, database notifications, broadcasts, discussions. |
 | `accounts` | Test account flows | how-to | Guides |  | `testing/accounts` | MFA, sign-up, password confirmation, impersonation, email change, guests. |
 | `exports-and-imports` | Test exports and imports | how-to | Guides |  | `testing/exports-and-imports` | Export planning and files, import rows and workflows, under the queue fake and without it. |
-| `extensions` | Test server extensions and stores | how-to | Guides |  | `testing/extensions` | Plugins and record stores against their conformance assertions. A renderer's own suite is Shared's conformance guide. |
+| `extensions` | Test server extensions and stores | how-to | Guides |  | `testing/extensions` | Plugins, themes and record stores against their conformance assertions. A renderer's own suite is Shared's conformance guide. |
 | `tenancy` | Test tenant isolation | how-to | Guides |  | `testing/tenancy` | `assert_tenant_isolation`. |
 | `mcp` | Test the MCP server | how-to | Guides |  | `ai-and-apis/mcp-tools`, `testing/ai-and-api`, `testing/reference` | Calling the MCP tools in a test, their results, confirmations and denials, with the access-token and MCP client helpers. |
 | `http-api` | Test the HTTP API | how-to | Guides |  | `testing/ai-and-api`, `testing/reference` | Requests to the HTTP API in a test, problem details and denials, with the API client helper. |
@@ -496,7 +496,7 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 | `query` | Query strings and saved-view state | reference | Wire contract |  | `reference/schema` | The query-string grammar (`search`, `sort`, `filter[x]`, `page`, `per_page`) and a saved view's state. |
 | `routes` | HTTP routes and endpoint behavior | reference | Wire contract |  | `reference/routes` | Every route a panel answers, its method, its response and its errors. |
 | `flash-and-errors` | Flash data, validation and errors | reference | Wire contract |  | `reference/schema` | Toasts, flash keys, validation errors and error responses. |
-| `uploads` | Upload requests, tokens and values | reference | Wire contract |  | `reference/schema` | The upload request, its token, the value a field saves and the limits. |
+| `uploads` | Upload requests, tokens and values | reference | Wire contract |  | `reference/schema` | The upload request and what it is for (a resource's form or action, a schema page or a record page), its token, the value a field saves and the limits. |
 | `broadcasts` | Channels, events and broadcast payloads | reference | Wire contract |  | `reference/schema` | The channels, the events and their payloads. |
 | `expressions` | Expressions and field-state evaluation | reference | Wire contract |  | `reference/schema` | The expression language that runs in the browser and on the server, and how a field's state is evaluated. |
 | `catalog` | Message catalog and translation keys | reference | Wire contract |  | `reference/schema`, `reference/translation-keys` | The catalog's keys, placeholders and plural forms. |
@@ -514,7 +514,7 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 | `custom-components` | Draw custom fields, columns, entries and hook content | how-to | Frontend guides |  | `extending/custom-components`, `extending/build-a-plugin` | The component that draws a custom field, column, entry or hook content, its props' types and the asset module it ships in. |
 | `custom-elements` | Build a custom element | how-to | Frontend guides |  | `extending/custom-elements` | A standard custom element that every renderer hosts: properties in, `halogen-change` out. |
 | `custom-pages` | Draw a custom page | how-to | Frontend guides |  | `panels/custom-pages` | The component that draws a custom page, its props' types and its header actions. |
-| `themes` | Build and style a theme | how-to | Frontend guides |  | `extending/themes` | Tokens, Tailwind and the theme's stylesheet, light and dark, built for a panel to load. |
+| `themes` | Build and style a theme | how-to | Frontend guides |  | `extending/themes` | Tokens, Tailwind and the theme's stylesheet, light and dark, built for a panel to load or for a theme crate to ship. |
 | `write-a-renderer` | Implement a renderer | how-to | Frontend guides |  | `extending/write-a-renderer` | Building a renderer on `@halogenhq/core`: pages, the registry, the bundle and the import map. |
 | `frontend-conformance` | Test frontend contracts and accessibility | how-to | Frontend guides |  | `panels/accessibility`, `extending/write-a-renderer`, `extending/renderer-contract`, `testing/extensions` | Running `@halogenhq/conformance` against a renderer or a custom element, with its accessibility checks. |
 | `mcp-tools` | MCP tools, results and confirmation | reference | Client protocols |  | `ai-and-apis/mcp-tools` | The eight tools, their inputs, outputs and errors, confirmation and tasks. |

@@ -5,19 +5,22 @@ type: reference
 related:
   - shared/query
   - shared/flash-and-errors
+  - shared/uploads
   - shared/http-api
   - shared/mcp-tools
 ---
 
 Panel routes start at the panel path, `/admin` in Shop. A feature's routes exist when the panel enables that feature. A tenant or a cluster can add path segments.
 
-`{resource}` is a resource slug, `{key}` its record's route key, `{page}` a page slug and `{action}` an action ID. URL segments follow the [identifier rules](schema.md#identifiers). Encode each route-key segment rather than concatenating unescaped values.
+`{resource}` is a resource slug, `{key}` its record's route key, `{page}` a page slug, `{field}` a field's path and `{action}` an action's name. URL segments follow the [identifier rules](schema.md#identifiers). Encode each route-key segment rather than concatenating unescaped values.
 
 ## Responses and gates
 
 A browser GET returns HTML on the first visit and Inertia page JSON on later visits. Browser writes generally redirect to an Inertia page, carrying flash data or validation errors. JSON endpoints return their own contract definitions.
 
-The browser stack supplies encrypted cookies, the session, the locale, the appearance, Inertia props and CSRF checks. Authentication, panel access, email verification, second-factor setup and password confirmation gates apply where required. Tenant routes add tenant identification, membership and subscription checks. Precognition validates writes without running them.
+The browser stack supplies encrypted cookies, the session, the locale, the appearance, Inertia props and CSRF checks. Authentication, panel access, email verification, second-factor setup and password confirmation gates apply where required. Tenant routes add tenant identification, membership and subscription checks.
+
+A write that takes Precognition authorizes and validates its input and writes nothing when the request carries `Precognition: true`: a `204` with `Precognition-Success: true` when the input is valid, and otherwise the answer the save would give, such as a `403`, or a `422` with its errors. `Precognition-Validate-Only` narrows the check to the fields it names. Resource stores and updates, record page and schema page saves, and action runs take it.
 
 A denied operation can return `403`; a missing or out-of-scope record returns `404`. Invalid JSON input returns `422`, and throttling `429`. A stale browser save redirects with a conflict flash. [Flash and errors](flash-and-errors.md) tells these apart from the bearer API's preconditions.
 
@@ -45,6 +48,7 @@ The authentication slugs below are defaults, which configured slugs replace.
 | GET, POST | `{panel}/register` | Registration |
 | GET | `{panel}/auth/{provider}/redirect`, `…/callback` | Social sign-in |
 | POST | `{panel}/logout` | End session |
+| PUT | `{panel}/locale` | Switch the user's language, on the login page too |
 | GET, POST | `{panel}/verify-email` | Verification prompt or resend |
 | GET | `{panel}/email-change/verify`, `…/revert` | Confirm or revert email change |
 | PUT | `{panel}/password` | Profile password change |
@@ -78,12 +82,11 @@ All paths in this table begin with `{panel}/multi-factor-authentication`. `{prov
 
 A provider's management action runs for the logged-in user with its modal's input as the JSON body. An unknown provider or action returns `404`, a denied one `403` and invalid input `422`.
 
-## Panel and page routes
+## Panel routes
 
 | Method | Path | Result |
 |---|---|---|
 | GET | `{panel}` | Home dashboard |
-| GET | `{panel}/{dashboard}` | Additional dashboard |
 | GET | `{panel}/activity` | Activity page |
 | GET | `{panel}/global-search?search=…` | Authorized result groups: each resource's, then each search provider's |
 | POST | `{panel}/uploads` | Upload token |
@@ -91,15 +94,26 @@ A provider's management action runs for the logged-in user with its modal's inpu
 | POST | `{panel}/user-menu/actions/{action}` | User-menu operation |
 | PATCH, DELETE | `{panel}/database-notifications`, `…/{id}` | Mark read or remove notifications |
 | POST | `{panel}/broadcasting/auth` | Private-channel authorization |
-| GET | `{panel}/{page}` | Schema or custom page |
-| PATCH | `{panel}/{page}` | Schema-page submit |
-| POST | `{panel}/{page}/actions/{action}` | Header action |
-| POST | `{panel}/{page}/form-actions/{action}` | Form action |
-| POST | `{panel}/{page}/{handler}` | Declared custom-page handler |
-| GET | `{panel}/{dashboard}/fields/{field}/options` | Dashboard relationship options |
 | GET | `{panel}/{cluster}` | Redirect to first cluster member |
 
-The home dashboard's actions and options use `{panel}/actions/{action}` and `{panel}/fields/{field}/options`.
+An upload names what it is for in its multipart form: a resource's form or action, a schema page's form or header action, or a record page by its path on the record, such as `products/12/shelf`. [Upload requests, tokens and values](uploads.md) describes the request and the token that a save sends.
+
+## Pages and dashboards
+
+A schema page answers at its slug. A page that submits also takes its save, its form's state, its form actions and its select options:
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `{panel}/{page}` | Schema page |
+| PATCH | `{panel}/{page}` | Save the page's form, for a page that submits |
+| POST | `{panel}/{page}/actions/{action}` | Header action |
+| POST | `{panel}/{page}/form-actions/{action}` | Form action, for a page that submits |
+| POST | `{panel}/{page}/form-state` | Live field-state round trip, for a page that submits |
+| GET | `{panel}/{page}/fields/{field}/options` | Relationship options, for a page that submits |
+
+A custom page answers GET `{panel}/{page}`, runs its header actions at POST `{panel}/{page}/actions/{action}`, and its declared handlers at POST `{panel}/{page}/{handler}`.
+
+A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Each dashboard serves its filters' options at GET `…/fields/{field}/options` and runs its header actions at POST `…/actions/{action}`; the home dashboard's use `{panel}/fields/{field}/options` and `{panel}/actions/{action}`.
 
 ## Resources
 
@@ -115,6 +129,7 @@ The home dashboard's actions and options use `{panel}/actions/{action}` and `{pa
 | POST | `/{key}/actions/{action}` | Record action, including built-in delete |
 | POST | `/actions/{action}` | Resource action |
 | POST | `/bulk-actions/{action}` | Selected-record action |
+| POST | `/reorderings` | Save a new order of the dragged records |
 | POST, DELETE | `/undo/{id}` | Execute or release undo |
 | POST | `/form-state` | Live field-state round trip |
 | POST | `/form-actions/{action}` | Unsaved form operation |
@@ -136,15 +151,27 @@ The home dashboard's actions and options use `{panel}/actions/{action}` and `{pa
 
 Deletion through the browser is an action POST. The bearer API's DELETE operation is a separate protocol. An export's file carries the media type of the format that wrote it.
 
-## Relations and nested records
+## Record pages and relations
 
-Under `{panel}/{resource}/{key}/relations/{relation}`, POST creates a related record; GET and PATCH on `/{related}` load or save one. Row actions use `/{related}/actions/{action}`, bulk actions `/bulk-actions/{action}` and attach or associate actions `/actions/{action}`. Select options use `/fields/{field}/options` or `/actions/{action}/fields/{field}/options`.
+A record's own pages sit under its key. The record is found within its resource's scope and the current tenant before the page's policy runs, so a key that the user can't reach answers `404`:
 
-Record pages and relation pages use `{panel}/{resource}/{key}/{page}`. A nested resource's list and store use that same parent prefix, and every route of a resource of its own follows beneath it: `/create`, `/{record}`, `/{record}/edit`, `/{record}/actions/{action}`, `/{record}/columns/{column}`, `/bulk-actions/{action}`, `/exports`, `/imports`, `/saved-views`, `/form-state`, `/form-actions/{name}` and the select options. The parent record is checked within its resource's scope before a child record is exposed, and the nested resource's slug alone, without a parent record, answers `404`.
+| Method | Suffix after `{panel}/{resource}/{key}` | Result |
+|---|---|---|
+| GET | `/{page}` | Record page, relation page or nested resource's list |
+| PATCH | `/{page}` | Save a record page's form |
+| GET | `/{page}/fields/{field}/options` | A record page's relationship options |
+
+A record page's save carries the record's version, as the edit page's does. A relation page shows a relation manager's table on a page of the record's sub-navigation.
+
+A relation manager's routes sit under `{panel}/{resource}/{key}/relations/{relation}`. POST on it creates a related record; GET and PATCH on `/{related}` load or save one. Row actions use `/{related}/actions/{action}`, bulk actions `/bulk-actions/{action}`, and attach or associate actions `/actions/{action}`. Its form's state goes to `/form-state`, and select options come from `/fields/{field}/options` or `/actions/{action}/fields/{field}/options`. Its exports and imports use `/exports`, `/exports/{file}`, `/imports`, `/imports/example` and `/imports/{import}/failures`.
+
+## Nested resources
+
+A nested resource's list is a page of its parent record, `{panel}/{parent}/{parent_key}/{resource}`, and POST on that path stores a record. Every other route of a resource follows beneath that prefix: `/create`, `/{key}`, `/{key}/edit`, `/{key}/actions/{action}`, `/{key}/columns/{column}`, `/bulk-actions/{action}`, `/reorderings`, `/exports`, `/imports`, `/saved-views`, `/form-state`, `/form-actions/{action}`, the select and filter options, and the record pages and relation managers of its own records. The parent record is checked within its resource's scope before a child record is exposed, and the nested resource's slug alone, without a parent record, answers `404`.
 
 ## Discussions
 
-A record or page context adds `/discussion`: GET reads and POST creates a message. `/discussion/mentions` searches mention candidates; PATCH or DELETE `/discussion/{message}` edits or deletes one. Returned messages and allowed operations reflect the viewer's policy.
+A record, or a schema page with discussions, adds `/discussion` to its path: GET reads and POST creates a message. `/discussion/mentions` searches mention candidates; PATCH or DELETE `/discussion/{message}` edits or deletes one. Returned messages and allowed operations reflect the viewer's policy.
 
 ## Tenants and clusters
 
@@ -182,7 +209,8 @@ OAuth bodies are limited to 64 KB. Actions and login configuration can apply the
 
 ## See also
 
-- Reference: [Query grammar](query.md)
-- Reference: [Flash and errors](flash-and-errors.md)
-- Reference: [HTTP API](http-api.md)
-- Explanation: [Request lifecycle](../rust/concepts/request-lifecycle.md)
+- Reference: [Query strings and saved-view state](query.md)
+- Reference: [Flash data, validation and errors](flash-and-errors.md)
+- Reference: [Upload requests, tokens and values](uploads.md)
+- Reference: [HTTP API requests and responses](http-api.md)
+- Explanation: [How a panel handles a request](../rust/concepts/request-lifecycle.md)

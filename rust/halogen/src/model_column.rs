@@ -47,7 +47,8 @@ pub trait ModelColumn<M> {
     }
 }
 
-impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
+// A join row's columns are `Column`s too, which a manager's `join_row_form` names.
+impl<M: 'static, T: 'static> ModelColumn<M> for Column<M, T> {
     type Value = T;
 
     fn name(&self) -> &'static str {

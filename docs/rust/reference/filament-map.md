@@ -10,13 +10,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Use the tables to locate a Halogen concept when reading Filament examples. Read [the comparison](../getting-started/coming-from-filament.md) before translating a workflow.
+Use the tables to find the Halogen declaration behind a Filament example. Read [the comparison](../getting-started/coming-from-filament.md) before translating a whole workflow.
 
 ## The rules of the translation
 
-Keep the shared concept name, then use the language’s grammar. Rust uses typed model columns, `new` constructors and typed actions. A setter’s suffix says whether it accepts an operation, expression, callback, ability or container size. Laravel validation names retain their meaning.
+Keep the concept's name and use Rust's grammar around it. Fields, columns and entries take typed model columns, constructors are `new`, and actions are types. A setter's suffix says what it takes: an operation (`_on`), an expression (`_when`), a closure run on the server (`_with`), a policy ability (`_for`) or a container size (`_from`). Laravel's validation names keep their meaning.
 
-Filament coverage is a naming reference. Don't translate PHP overloads into a single overloaded Rust method: use the explicit setter family and verify its signature.
+Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one overloaded method, so check the signature of the one you pick.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -47,7 +47,7 @@ Each command runs as `laravel <command>`; [Console commands](commands.md) lists 
 | `make:filament-cluster` | `make:halogen-cluster` |
 | `make:filament-exporter`, `make:filament-importer` | `make:halogen-exporter`, `make:halogen-importer` |
 | `make:filament-panel` | `make:halogen-panel` |
-| `make:filament-theme` | `make:halogen-theme` |
+| `make:filament-theme` | `make:halogen-theme`, the application's own theme; with `--crate`, a theme crate that any panel layers with `.theme_preset::<T>()` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
 | A plugin's skeleton | `make:halogen-plugin`, with `--crate` |
 | Publishing stubs | `halogen:stubs` |
@@ -74,9 +74,11 @@ A panel is a value that its builder configures; [Panels](../panels/index.md) cov
 | `->colors(['primary' => Color::Indigo])` | `.colors(Colors::new().primary("#3654d5"))`, any opaque CSS color |
 | `->brandLogo()`, `->darkModeBrandLogo()`, `->brandLogoHeight()`, `->favicon()`, `->brandName()` | `.brand_logo(..)`, `.dark_mode_brand_logo(..)`, `.brand_logo_height(..)`, `.favicon(..)`, `.brand_name(..)` |
 | `->font('Inter')` | `.font(Font::new("Inter").url(".."))` |
-| `->viteTheme(..)` | `.theme("/build/halogen/theme.css")`, which `make:halogen-theme` adds |
+| `->viteTheme(..)` | `.theme("/build/halogen/theme.css")`, the stylesheet that `make:halogen-theme` writes and Tailwind compiles |
+| A theme package | `.theme_preset::<Soft>()`, a theme crate whose stylesheet the panel layers before its own `theme` |
 | `->navigationGroups([...])` | `.navigation_groups([NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart)])`, a group named by an enum's value |
 | `NavigationItem::make(..)->url(..)` | `.navigation_item(NavigationItem::new("Storefront").url(..))` |
+| `NavigationItem::make(..)->parentItem(..)`, `->activeIcon(..)` | `NavigationItem::new(..).parent_item::<ProductResource>()`, under the item of a resource or a page that the panel registers; `.active_icon(Icon::ShoppingBag)` |
 | `->navigation(fn (NavigationBuilder $b) => ..)` | `.navigation_with(\|builder, user: &User\| ..)` |
 | `->topNavigation()`, `->topbar(false)`, `->navigation(false)` | `.top_navigation()`, `.without_topbar()`, `.without_navigation()` |
 | `->userMenuItems([...])` | `.user_menu_items([..])`, with links and typed actions |
@@ -119,6 +121,7 @@ A resource is an `impl` block under `#[halogen::resource]`; [Resources](../resou
 |---|---|
 | `class OrderResource extends Resource` with `$model` | `#[halogen::resource(model = Order, policy = OrderPolicy)] impl OrderResource { .. }` |
 | `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel`, `$pluralModelLabel` | `record_title_attribute = Order::number`, `navigation_icon = Icon::ShoppingCart`, `navigation_group = Department::Sales`, `navigation_sort = 1`, `slug = ".."`, `model_label = ".."`, `plural_model_label = ".."` |
+| `$navigationParentItem`, `$activeNavigationIcon` | `navigation_parent_item = ProductResource`, the type of the resource or page whose item it nests under, and `navigation_active_icon = Icon::ShoppingBag`, on `#[halogen::resource]` and `#[halogen::page]`. A custom page or a dashboard sets `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())` and `NAVIGATION_ACTIVE_ICON`. A cluster's member takes neither. |
 | `form(Schema $schema)` | `fn form(form: Form<Order>) -> Form<Order>` |
 | `table(Table $table)` | `fn table(table: Table<Order>) -> Table<Order>` |
 | `infolist(Schema $schema)` | `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>` |
@@ -137,10 +140,10 @@ A resource is an `impl` block under `#[halogen::resource]`; [Resources](../resou
 | `getHeaderWidgets()`, `getFooterWidgets()` on a page | `fn header_widgets`, `fn footer_widgets`, on resource pages, restricted with `on(WidgetPage::Index)` |
 | `getGloballySearchableAttributes()`, `getGlobalSearchResultDetails()` | `globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]`, `fn global_search_result_details` |
 | `getRecordSubNavigation()` | `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` |
-| A custom page with `InteractsWithRecord` | `#[halogen::page(resource = OrderResource, record, title = "Packing slip")]`, a record page |
+| A custom page with `InteractsWithRecord` | `#[halogen::page(resource = OrderResource, record, title = "Packing slip")]`, a record page, whose form takes file fields like the edit page's |
 | `ManageRelatedRecords` | `SubNavigation::relation::<ItemsRelationManager>()`, a relation page |
 | `$parentResource` | `parent = OrderResource, parent_relationship = OrderItem::order` |
-| `$cluster = CatalogCluster::class` | `cluster = CatalogCluster`, on a `#[halogen::cluster(..)] pub struct CatalogCluster;` |
+| `$cluster = CatalogCluster::class` | `cluster = CatalogCluster` on a resource or a schema page, or `CLUSTER` on a custom page or a dashboard, for a `#[halogen::cluster(..)] pub struct CatalogCluster;` |
 | `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `soft_deletes = Order::deleted_at` over an `Option<Timestamp>` |
 | `restore()`, `forceDelete()` on the policy | `restore(user, record)`, `force_delete(user, record)`, required with `soft_deletes` |
 
@@ -154,7 +157,8 @@ Fields take the model's typed columns; [Forms](../forms/index.md) covers each fi
 | `->email()`, `->tel()`, `->password()->revealable()` | `.email()`, `.tel()`, `.password().revealable()` |
 | `->prefix('$')`, `->suffix('units')`, `->mask(RawJs::make(..))` | `.prefix("$")`, `.suffix("units")`, `.mask(Money { .. })` |
 | `Select::make('customer_id')->relationship('customer', 'name')` | `Select::relationship(Order::customer_id, Customer::name)` |
-| `->searchable()->preload()`, `->createOptionForm([..])` | `.searchable().preload()`, `.create_option_form()`, which opens the related resource's form |
+| `->searchable()->preload()` | `.searchable().preload()` |
+| `->createOptionForm([..])`, `->editOptionForm([..])` | `.create_option_form()`, which opens the related resource's form, or `.create_option_form_with(\|form\| ..)` with fields of its own; `.edit_option_form()` edits the selected record in the related resource's form |
 | `Select::make('status')->options(OrderStatus::class)` | `Select::new(Order::status).enum_options()` |
 | A tree select over `parent_id` | `Select::tree(Product::category_id, Category::name, Category::parent_id)` |
 | `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `new` |
@@ -206,7 +210,7 @@ Columns take the model's typed columns too; [Tables, queries and filters](../tab
 | `->persistFiltersInSession()` and siblings | The default: the browser remembers each user's last query |
 | `->records(fn () => ..)` from an API | A `TableSource` with a `#[derive(halogen::Row)]` struct |
 | `->reorderable('sort')` | `Table::reorderable(column)`, authorized by the policy's `reorder` |
-| `->summarize([Sum::make(), Average::make()])` | `.summarize([Sum::new(), Average::new()])` on a number column |
+| `->summarize([Sum::make(), Average::make()])` | `.summarize((Sum::new(), Average::new()))` on a number column, a tuple as with `components`; one summary goes alone, `.summarize(Sum::new())` |
 
 ## Filters
 
@@ -311,7 +315,8 @@ These capabilities use Halogen’s contract, compiler or SPA boundary without a 
 | A renderer chosen as a type | `.renderer::<React>()`, with the bundle embedded in the crate and served from your binary |
 | [Custom elements](../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
 | [Projection](../resources/authorization.md) | Each page sends only the columns its fields, columns and entries show |
-| [Optimistic actions](../actions/optimistic.md) and [undo](../actions/undo.md) | A row shows an action's outcome at once and rolls back on refusal; a toast takes a run back |
+| [Optimistic actions](../actions/optimistic.md) | `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` shows a run's outcome in its rows at once, or `.optimistic_with(\|record\| ..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
+| [Undo](../actions/undo.md) | A toast takes a run back |
 | [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |
 | [Smoke tests](../testing/smoke-tests.md) and schema snapshots | One call walks a resource through every page and write as allowed and denied users |
 | The [tenant isolation kit](../testing/tenancy.md) | `assert_tenant_isolation` checks that no request reaches another tenant's records |
@@ -321,5 +326,6 @@ These capabilities use Halogen’s contract, compiler or SPA boundary without a 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- How-to: [Organize the navigation](../panels/navigation.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)
