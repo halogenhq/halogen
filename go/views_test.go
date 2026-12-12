@@ -47,3 +47,27 @@ func TestAnEntryThatImportsNoChunkPreloadsNothing(t *testing.T) {
 func TestAGuestGoesToThePanelsLoginPage(t *testing.T) {
 	guestClient(t).WithoutRedirects().Get("/admin").AssertRedirect("/admin/login")
 }
+
+func TestEveryResponseCarriesThePolicyWithTheNonceOfItsTags(t *testing.T) {
+	client := guestClient(t)
+	nonces := map[string]bool{}
+	for range 2 {
+		response := client.Get("/admin/login").AssertOK()
+		policy := response.Header.Get("Content-Security-Policy")
+		_, rest, ok := strings.Cut(policy, "script-src 'nonce-")
+		nonce, _, _ := strings.Cut(rest, "'")
+		if !ok || nonce == "" {
+			t.Fatalf("the policy has no nonce: %q", policy)
+		}
+		for _, tag := range []string{`<meta property="csp-nonce" nonce="` + nonce + `">`, `app.js?id=`, `nonce="` + nonce + `"></script>`} {
+			if !strings.Contains(response.Body, tag) {
+				t.Errorf("the page doesn't hold %s:\n%s", tag, response.Body)
+			}
+		}
+		nonces[nonce] = true
+	}
+	if len(nonces) != 2 {
+		t.Errorf("two requests share the nonce %v", nonces)
+	}
+	client.WithoutRedirects().Get("/admin").AssertHeaderPresent("Content-Security-Policy")
+}

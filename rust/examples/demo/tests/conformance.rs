@@ -119,4 +119,6 @@ cases! {
     widgets_refused_widget => "widgets/refused-widget",
     notifications_mark_read => "notifications/mark-read",
     pages_schema_page_submit => "pages/schema-page-submit",
+    security_content_security_policy => "security/content-security-policy",
+    pages_custom_page_handler => "pages/custom-page-handler",
 }

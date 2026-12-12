@@ -177,6 +177,15 @@ type Action struct {
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Footers are the actions beside the modal's submit button, which run
+	// at the action's endpoint as {action}.{footer}.
+	Footers []*Action
+	// Parent is the action whose modal offers this one as a footer action,
+	// nil for another action.
+	Parent *Action
+	// FooterModal returns what a footer action's modal shows of record for
+	// the user on ctx, filled from parent, its parent's validated input.
+	FooterModal func(ctx context.Context, record any, parent any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *rate.Limit
 	// Downloads is a record action whose run answers with a file, which a

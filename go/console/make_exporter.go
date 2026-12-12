@@ -69,7 +69,7 @@ func (m *MakeExporter) Run(ctx context.Context, c *console.Console) error {
 	}
 	data["Package"], data["Module"], data["Workbook"] = m.dir, module, m.workbook
 	function := data["Function"].(string)
-	source, err := render("exporter.go.stub", data)
+	source, err := render(base, "exporter.go.stub", data)
 	if err != nil {
 		return err
 	}

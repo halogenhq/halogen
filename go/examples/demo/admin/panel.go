@@ -39,7 +39,8 @@ var vi []byte
 // at all. Posts are scheduled to the minute, so its pickers leave out the
 // seconds. The publication's settings are a page of the Administration
 // desk, and each staff member's profile leads the user menu. Staff reset a
-// forgotten password from the login page, by a link mailed to them.
+// forgotten password from the login page, by a link mailed to them. The
+// Calendar shows the month's posts and meetups at the Events desk.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
@@ -84,7 +85,8 @@ func Panel() *halogen.Panel[models.User] {
 		Resources(newsroom(posts, meetups)...).
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
-		Profile(ProfilePage())
+		Profile(ProfilePage()).
+		CustomPages(Calendar(posts, meetups))
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its

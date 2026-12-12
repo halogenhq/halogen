@@ -74,12 +74,14 @@ func (p *Panel[U]) panelPath() string {
 }
 
 // stack returns the panel's middleware stack, around every route of the
-// panel: the application's session, the user's guard, the request's locale
-// and time zone, Inertia, the root view's data, the request's toasts and the
-// CSRF check.
+// panel: the Content Security Policy with the request's nonce, the
+// application's session, the user's guard, the request's locale and time
+// zone, Inertia, the root view's data, the request's toasts and the CSRF
+// check.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
-	stack := append(session,
+	stack := append(web.Stack{web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
 		web.MiddlewareFunc(p.localize),
 		inertia.Middleware{

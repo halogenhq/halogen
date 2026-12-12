@@ -312,7 +312,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		b.entry.State = related(relation.Name, e.column)
 	case sourceComputed:
 		if e.model != probe.Type() {
-			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows a %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
+			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
 		}
 		b.entry.Name = e.name
 		compute := e.compute
@@ -334,17 +334,17 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	b.entry.VisibleFor = allowedBy(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
 	if e.visible != nil {
 		if e.visibleModel != probe.Type() {
-			problems = append(problems, fmt.Errorf("the %s entry's VisibleFunc reads a *%s, but it shows a %s: write it over *%s", name, e.visibleModel.Name(), probe.Model(), probe.Model()))
+			problems = append(problems, fmt.Errorf("the %s entry's VisibleFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.visibleModel.Name(), probe.Model(), probe.Model()))
 		}
 		b.entry.VisibleOn = e.visible
 	}
 	if e.url != nil {
 		if e.urlModel != probe.Type() {
-			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows a %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
+			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
 		}
 		link := e.url
 		b.entry.URL = func(record any) string {
-			if location := link(record); safeurl.IsSafe(location) {
+			if location := link(record); location != "" && safeurl.IsSafe(location) {
 				return location
 			}
 			return ""

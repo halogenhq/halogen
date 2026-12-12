@@ -74,7 +74,7 @@ type Callback struct {
 // filter", over another model or user than the resource's.
 func (c Callback) Check(owner string, model, user reflect.Type) error {
 	if c.Model != model || c.User != user {
-		return fmt.Errorf("%s's function narrows a *model.Builder[%s] for a *%s, but the resource lists %s for a %s: write it over *model.Builder[%s] and *%s",
+		return fmt.Errorf("%s's function narrows a *model.Builder[%s] for the user type *%s, but the resource lists %s for *%s: write it over *model.Builder[%s] and *%s",
 			owner, c.Model.Name(), c.User.Name(), model.Name(), user.Name(), model.Name(), user.Name())
 	}
 
@@ -151,7 +151,7 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 			}
 			typed, ok := narrowed.(*model.Builder[M])
 			if !ok {
-				return nil, fmt.Errorf("halogen: a list's function narrowed a %T, not the list's *model.Builder", narrowed)
+				return nil, fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
 			}
 			b = typed
 		}

@@ -69,7 +69,7 @@ func (m *MakeImporter) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	data["Package"], data["Module"] = m.dir, module
-	source, err := render("importer.go.stub", data)
+	source, err := render(base, "importer.go.stub", data)
 	if err != nil {
 		return err
 	}

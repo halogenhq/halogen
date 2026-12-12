@@ -212,7 +212,9 @@ func isForbidden(err error) bool {
 // the query string's action names shows of the record that its record
 // names, which the page asks for as the modal opens, under the run's
 // authorization. On a record's page, a relation in the query string names
-// the manager whose row action it is, on a related record.
+// the manager whose row action it is, on a related record. A footer
+// action's name follows its parent's, as publish.schedule-post, and its
+// modal starts from the parent's input that the query string's input sends.
 func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inertia.Prop {
 	query := r.URL.Query()
 	name, key, relation := query.Get("action"), query.Get("record"), query.Get(relationQuery)
@@ -237,11 +239,20 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if err := actions.offers(r, action, record); err != nil {
 			return schema.ActionModal{}, err
 		}
-		if action.Modal == nil {
-			return schema.ActionModal{}, nil
+		if action.Parent != nil {
+			return footerModal(r, action, record)
+		}
+		var modal schema.ActionModal
+		if action.Modal != nil {
+			if modal, err = action.Modal(r, record); err != nil {
+				return modal, err
+			}
+		}
+		if len(action.Footers) > 0 {
+			modal.FooterActions, err = actions.footerStates(r, action, record)
 		}
 
-		return action.Modal(r, record)
+		return modal, err
 	})
 }
 
@@ -405,6 +416,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
+		return web.Fail(err)
+	}
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -466,6 +480,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := pg.resource.Attributes(r, record)

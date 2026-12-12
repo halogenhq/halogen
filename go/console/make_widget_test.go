@@ -21,7 +21,7 @@ func TestTheWidgetStubRendersGoForEachKind(t *testing.T) {
 		},
 	} {
 		kind.data["Module"], kind.data["Widget"], kind.data["Label"] = "app", "OrdersOverview", "Orders Overview"
-		source, err := render("widget.go.stub", kind.data)
+		source, err := render(t.TempDir(), "widget.go.stub", kind.data)
 		if err != nil {
 			t.Fatal(err)
 		}

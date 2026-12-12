@@ -1,26 +1,42 @@
-package safeurl_test
+package safeurl
 
-import (
-	"testing"
+import "testing"
 
-	"halogenhq.dev/halogen/internal/safeurl"
-)
-
-func TestOnlyTheWebMailAndThePhoneOpen(t *testing.T) {
-	for location, safe := range map[string]bool{
-		"/admin/forge/posts/1":   true,
-		"https://theforge.test":  true,
-		"HTTP://theforge.test":   true,
-		"mailto:ada@example.com": true,
-		"tel:+84123":             true,
-		"javascript:alert(1)":    false,
-		"JavaScript:x":           false,
-		"data:text/html,x":       false,
-		"":                       false,
-		"%zz":                    false,
+func TestRelativeURLsAndWebMailAndPhoneSchemesAreSafe(t *testing.T) {
+	for _, location := range []string{
+		"/blog/1",
+		"blog/1",
+		"/a:b",
+		"?page=2",
+		"#top",
+		"//cdn.example.com/a.png",
+		"https://example.com",
+		"HTTP://example.com/a:b",
+		"mailto:ann@example.com",
+		"tel:+15550100",
 	} {
-		if got := safeurl.IsSafe(location); got != safe {
-			t.Errorf("IsSafe(%q) = %t, want %t", location, got, safe)
+		if !IsSafe(location) {
+			t.Errorf("%q is refused", location)
+		}
+	}
+}
+
+func TestScriptAndOtherSchemesAreRefusedHoweverTheyAreWritten(t *testing.T) {
+	for _, location := range []string{
+		"javascript:alert(1)",
+		"JavaScript:alert(1)",
+		" javascript:x",
+		"\x01javascript:x",
+		"java\tscript:x",
+		"java\nscript:x",
+		"vbscript:x",
+		"data:text/html,x",
+		"file:///etc/passwd",
+		"blob:https://example.com/1",
+		"https://",
+	} {
+		if IsSafe(location) {
+			t.Errorf("%q is safe", location)
 		}
 	}
 }

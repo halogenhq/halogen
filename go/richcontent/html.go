@@ -9,6 +9,8 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"halogenhq.dev/halogen/internal/safeurl"
 )
 
 // tags are the elements that the editor writes, which is all that its HTML
@@ -70,7 +72,7 @@ func (r *Rules) policyOf() *bluemonday.Policy {
 			p.AllowAttrs("data-color").Matching(oneOf(r.Colors)).OnElements("span")
 		}
 		p.AllowAttrs(nodeAttributes...).OnElements("div", "span")
-		p.AllowURLSchemes(slices.Concat(schemes, r.Schemes)...)
+		p.AllowURLSchemes(slices.Concat(safeurl.Schemes, r.Schemes)...)
 		p.AllowRelativeURLs(true)
 		p.RequireParseableURLs(true)
 		r.policy = p

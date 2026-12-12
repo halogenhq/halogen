@@ -262,7 +262,7 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 		RulesFunc(func(e *entry) *int64 { return &e.ID }, func(context.Context, *entry) ([]validation.Rule, error) { return nil, nil }).
 		Boot()
 	for _, want := range []string{
-		"its record title attribute: a string isn't a column of entry",
+		"its record title attribute: a field of type string isn't a column of entry",
 		"its RulesFunc checks the id column, which no field of its form writes",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -6,11 +6,15 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -32,9 +36,14 @@ type RenderHook[U auth.Authenticatable] struct {
 }
 
 // HookPage is the page that a render hook's PropsFunc computes its props
-// for: the slug of the resource whose page it is, or "".
+// for.
 type HookPage struct {
+	// Resource is the slug of the resource whose page it is, or "".
 	Resource string
+	// RecordKey is the key of the record that a view or edit page shows,
+	// such as int64(42), as the write events carry it, once the resource's
+	// policy let the user see the record; nil on another page.
+	RecordKey any
 }
 
 // NewRenderHook returns the render hook that renders component, the name
@@ -106,17 +115,24 @@ func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 // renderHookProblems returns what keeps the panel's render hooks from
 // rendering.
 func (p *Panel[U]) renderHookProblems() []error {
+	places, err := renderHookPlaces()
+	if err != nil {
+		return []error{err}
+	}
 	var problems []error
-	for _, hook := range p.renderHooks {
-		owner := fmt.Sprintf("halogen: the %s panel's render hook %s", p.id, hook.item.Hook)
+	for i, hook := range p.renderHooks {
+		owner := "halogen: " + p.owner("render hook "+string(hook.item.Hook), p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i))
 		if strings.TrimSpace(hook.item.Component) == "" {
 			problems = append(problems, fmt.Errorf("%s has no component: name the one that the asset module registers", owner))
 		}
 		if !hook.has {
 			problems = append(problems, fmt.Errorf("%s's %s has no props: give them with Props or PropsFunc", owner, hook.item.Component))
 		}
+		if !slices.Contains(places, hook.item.Hook) {
+			problems = append(problems, fmt.Errorf("%s isn't a place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd", owner))
+		}
 		for _, problem := range hook.problems {
-			problems = append(problems, fmt.Errorf("%s's %w", owner, problem))
+			problems = append(problems, fmt.Errorf("%s: %w", owner, problem))
 		}
 	}
 
@@ -146,9 +162,8 @@ func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.Rend
 }
 
 // renderHookProps returns the props of the hooks with a PropsFunc that the
-// user on ctx sees on the page of the resource whose slug is resource, by
-// their keys.
-func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[string]jsontext.Value, error) {
+// user on ctx sees on page, by their keys.
+func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
 	user := auth.User[U](ctx)
 	for _, hook := range p.renderHooks {
@@ -160,10 +175,10 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[st
 			return nil, err
 		}
 		slugs, renders := p.hookSlugs(hook)
-		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, resource) {
+		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
 			continue
 		}
-		value, err := hook.props(ctx, user, HookPage{Resource: resource})
+		value, err := hook.props(ctx, user, page)
 		if err != nil {
 			return nil, err
 		}
@@ -176,6 +191,53 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[st
 
 	return props, nil
 }
+
+// enterRecord makes the page of record, a record of resource that the
+// policy let the user see, the page that the hooks' props are computed for,
+// in place of the page of no record that the panel shares.
+func (p *Panel[U]) enterRecord(r *web.Request, resource AnyResource, record any) error {
+	if !p.hasLazyHookProps() {
+		return nil
+	}
+	key, err := resource.RecordKey(record)
+	if err != nil {
+		return err
+	}
+	page := HookPage{Resource: resource.Labels().Slug, RecordKey: key}
+	inertia.Share(r, "renderHookProps", inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
+		return p.renderHookProps(ctx, page)
+	}))
+
+	return nil
+}
+
+// renderHookPlaces returns the places of the layout that the contract's
+// RenderHook names, which an untyped string passed as a schema.RenderHook
+// may miss.
+var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
+	shared, err := fs.ReadFile(schema.Contract(), "shared.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	var contract struct {
+		Defs struct {
+			RenderHook struct {
+				OneOf []struct {
+					Const schema.RenderHook `json:"const"`
+				} `json:"oneOf"`
+			} `json:"RenderHook"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(shared, &contract); err != nil {
+		return nil, fmt.Errorf("halogen: the contract's render hooks don't read: %w", err)
+	}
+	places := make([]schema.RenderHook, len(contract.Defs.RenderHook.OneOf))
+	for i, place := range contract.Defs.RenderHook.OneOf {
+		places[i] = place.Const
+	}
+
+	return places, nil
+})
 
 // hasLazyHookProps reports whether any of the panel's render hooks computes
 // its props on each visit.

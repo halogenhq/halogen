@@ -5,7 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/inertia"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -15,6 +21,7 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, " ").Props(map[string]int{"count": 1}),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-banner"),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").Props(func() {}),
+		NewRenderHook[storyUser]("sidebarEnd", "forge-shortcuts").Props(nil),
 	)
 
 	var message strings.Builder
@@ -24,7 +31,8 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 	for _, want := range []string{
 		"render hook sidebarNavEnd has no component",
 		"render hook bodyEnd's forge-banner has no props",
-		"render hook bodyEnd's its props don't encode as JSON",
+		"render hook bodyEnd: its props don't encode as JSON",
+		"render hook sidebarEnd isn't a place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd",
 	} {
 		if !strings.Contains(message.String(), want) {
 			t.Errorf("the problems don't say %q:\n%s", want, message.String())
@@ -54,4 +62,41 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 	if key := panel.renderHooks[2].item.PropsKey; key == nil || *key != "2" || string(panel.renderHooks[2].item.Props) != "null" {
 		t.Errorf("the computed hook's props are %s under %v", panel.renderHooks[2].item.Props, key)
 	}
+}
+
+// storyPage is a record page of a story, which serves the panel's hooks the
+// page of the story it shows.
+type storyPage struct {
+	panel   *Panel[storyUser]
+	stories *Resource[story, storyUser]
+}
+
+func (s storyPage) Register(app *laravel.Registrar) error {
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Middleware(inertia.Middleware{}).Get("/stories/42", func(r *web.Request) *web.Response {
+			if err := s.panel.enterRecord(r, s.stories, &story{ID: 42}); err != nil {
+				return web.Fail(err)
+			}
+
+			return inertia.Render("Story")
+		})
+	})
+
+	return nil
+}
+
+func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
+	page := func(_ context.Context, _ *storyUser, page HookPage) (any, error) { return page, nil }
+	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).RenderHooks(
+		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
+	)
+	panel.renderHooks[0].item.PropsKey = new("0")
+	stories := &Resource[story, storyUser]{keyColumn: "id", labels: NewLabels("Story")}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{storyPage{panel, stories}}})
+
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &storyUser{ID: 1}) })
+
+	editor.WithHeader("X-Inertia", "true").Get("/stories/42").AssertOK().
+		ReloadOnly("renderHookProps").
+		AssertProp("renderHookProps.0", map[string]any{"Resource": "stories", "RecordKey": 42})
 }

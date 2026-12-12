@@ -543,10 +543,10 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	kind := valueType(column.Type).Kind()
 	list := isList(column.Type)
 	if s.multiple && !list {
-		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, a %s, can't hold: use a list column", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, of type %s, can't hold: use a list column", column.Column, column.Type))
 	}
 	if s.boolean && kind != reflect.Bool {
-		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, a %s, can't hold: use a bool column", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, of type %s, can't hold: use a bool column", column.Column, column.Type))
 	}
 	if (s.minItems > 0 || s.maxItems > 0) && !s.multiple {
 		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses: call Multiple", column.Column))
@@ -788,7 +788,7 @@ func decoratorsOf[R any](decorators []decorator) ([]func(record *R, option *sche
 	var typed []func(record *R, option *schema.SelectOption)
 	for _, d := range decorators {
 		if d.related != reflect.TypeFor[R]() {
-			return nil, fmt.Errorf("an option's function takes a %s, but the relationship's records are %s", d.related, reflect.TypeFor[R]())
+			return nil, fmt.Errorf("an option's function takes records of type %s, but the relationship's are %s", d.related, reflect.TypeFor[R]())
 		}
 		typed = append(typed, func(record *R, option *schema.SelectOption) { d.decorate(record, option) })
 	}

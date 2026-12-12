@@ -373,7 +373,7 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	text.EntryBase = b.base
 	problems := append([]error{err}, e.problems...)
 	if text.Format != "" && b.field != nil && !isMoment(b.field) {
-		problems = append(problems, fmt.Errorf("the %s entry shows a %s as a date, which only a time.Time or a date.Date column holds", b.entry.Name, b.field))
+		problems = append(problems, fmt.Errorf("the %s entry shows a value of type %s as a date, which only a time.Time or a date.Date column holds", b.entry.Name, b.field))
 	}
 	if e.rendering != renderingNone {
 		state, rendering := b.entry.State, e.rendering

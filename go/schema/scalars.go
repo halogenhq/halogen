@@ -12,6 +12,10 @@ import (
 // no number past it.
 const maxSafeInteger = 1<<53 - 1
 
+// VersionNumber is the number of the schema's version that this module writes and reads, which
+// a renderer's and a plugin's bundles are built for.
+const VersionNumber = 1
+
 // Version is the schema's version, which a schema and a resource carry as `"v": 1` in contract v1.
 // Its zero value is version 1.
 type Version struct{}

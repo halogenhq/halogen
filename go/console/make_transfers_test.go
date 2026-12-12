@@ -50,7 +50,7 @@ func TestTheImporterStubWritesAColumnForEachFieldOfTheForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	data["Package"], data["Module"] = "admin", "app"
-	source, err := render("importer.go.stub", data)
+	source, err := render(t.TempDir(), "importer.go.stub", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestTheExporterStubExportsTheTableOrWithGenerateTheModelsColumns(t *testing
 			t.Fatal(err)
 		}
 		data["Package"], data["Module"], data["Workbook"] = "admin", "app", generate
-		source, err := render("exporter.go.stub", data)
+		source, err := render(t.TempDir(), "exporter.go.stub", data)
 		if err != nil {
 			t.Fatal(err)
 		}

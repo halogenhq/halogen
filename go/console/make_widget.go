@@ -86,7 +86,7 @@ func (m *MakeWidget) Run(ctx context.Context, c *console.Console) error {
 			data["DateField"], data["Date"] = field, goType
 		}
 	}
-	source, err := render("widget.go.stub", data)
+	source, err := render(base, "widget.go.stub", data)
 	if err != nil {
 		return err
 	}
