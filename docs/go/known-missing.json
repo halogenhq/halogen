@@ -388,7 +388,7 @@
     {
       "page": "reference/boot-tables",
       "phase": "P70",
-      "reason": "the checks for TableSource, infinite scrolling and the trash filter need T70.27, T70.28 and T70.29"
+      "reason": "unblocked by T70.27"
     },
     {
       "page": "reference/commands",
@@ -533,7 +533,7 @@
     {
       "page": "tables/custom-data",
       "phase": "P70",
-      "reason": "TableSource and its source page and query types remain open (T70.27)"
+      "reason": "unblocked by T70.27"
     },
     {
       "page": "tables/editable-cells",
@@ -553,7 +553,7 @@
     {
       "page": "tables/index",
       "phase": "P70",
-      "reason": "tables need a custom data source (T70.27)"
+      "reason": "unblocked by T70.27"
     },
     {
       "page": "tables/large-tables",
@@ -646,7 +646,7 @@
     {
       "page": "testing/actions",
       "phase": "P70",
-      "reason": "the undo assertions wait on undoable runs (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "testing/assistant",
@@ -705,7 +705,7 @@
     {
       "page": "testing/tables",
       "phase": "P70",
-      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.41)"
+      "reason": "unblocked by T70.27"
     },
     {
       "page": "testing/tenancy",
