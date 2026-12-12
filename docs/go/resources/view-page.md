@@ -63,6 +63,5 @@ Test a reader who can't update the record as well as an editor. Assert that hidd
 ## See also
 
 - How-to: [Write an action](../actions/write-an-action.md)
-- Reference: [Relationship and aggregate columns](../tables/relationship-columns.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

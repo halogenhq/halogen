@@ -198,5 +198,4 @@ Read an image's URL from the list's `records` prop, which holds the URL that the
 ## See also
 
 - Reference: [FileUpload](../forms/file-upload.md)
-- Reference: [Relationship and aggregate columns](relationship-columns.md)
 - How-to: [Add tabs to a list](tabs.md)

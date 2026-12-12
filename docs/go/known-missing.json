@@ -678,6 +678,11 @@
       "phase": "P70"
     },
     {
+      "page": "resources/relation-managers",
+      "phase": "P70",
+      "reason": "it shows join-row columns and undo from the toast, which Go's relation managers don't have yet (T70.11)"
+    },
+    {
       "page": "resources/replacing-writes",
       "phase": "P70"
     },
@@ -766,6 +771,11 @@
     {
       "page": "tables/query-builder",
       "phase": "P70"
+    },
+    {
+      "page": "tables/relationship-columns",
+      "phase": "P70",
+      "reason": "it shows lazy computed columns, which Go's columns don't have yet (T70.10)"
     },
     {
       "page": "tables/reordering",

@@ -65,4 +65,3 @@ Open the list with `?tab=` and assert the records that the tab keeps and those i
 - Reference: [QueryFilter](query-filter.md)
 - Reference: [TernaryFilter](ternary-filter.md)
 - Reference: [DateFilter](date-filter.md)
-- Reference: [Relationship and aggregate columns](relationship-columns.md)

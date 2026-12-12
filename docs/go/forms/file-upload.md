@@ -294,4 +294,3 @@ Submit a value that the field refuses, then read the record again to check that 
 - Explanation: [Form values and their lifecycle](form-state.md)
 - How-to: [Transform values on the way in and out](transforming-values.md)
 - Reference: [TextInput](text-input.md)
-- Reference: [Relationship and aggregate columns](../tables/relationship-columns.md)
