@@ -90,6 +90,7 @@ cases! {
     lists_cursor => "lists/cursor",
     lists_date_filter => "lists/date-filter",
     lists_group => "lists/group",
+    lists_query_builder => "lists/query-builder",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",
