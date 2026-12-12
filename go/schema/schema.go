@@ -1696,6 +1696,9 @@ type TextColumn struct {
 	Icon Icon `json:"icon,omitzero"`
 	// Labels is the text shown for each value, in place of the value.
 	Labels []ValueLabel `json:"labels,omitzero"`
+	// Lazy is whether the value is one that the server computes apart from the record, which the cell
+	// shows a placeholder for until the page's LazyStates holds it.
+	Lazy *bool `json:"lazy,omitzero"`
 	// Limit is how many characters show before the text is cut, with the whole text on hover.
 	Limit *int64 `json:"limit,omitzero"`
 	// LimitList is how many items of a list show, followed by how many more there are.
@@ -1716,6 +1719,9 @@ type TextColumn struct {
 	Size TextSize `json:"size,omitzero"`
 	// Suffix is text after the value, such as a unit.
 	Suffix *string `json:"suffix,omitzero"`
+	// Summarizers is the summaries of the column that the table's footer and its group rows show, in
+	// order.
+	Summarizers []Summarizer `json:"summarizers,omitzero"`
 	// TimeStyle is how long the time of a `format` is written, short without one, as in "2:30 PM".
 	TimeStyle DateStyle `json:"timeStyle,omitzero"`
 	// Timezone is the IANA time zone that a timestamp shows in, rather than the panel's.
@@ -1732,6 +1738,33 @@ type TextColumn struct {
 	// Wrap is whether long text wraps onto more lines, rather than staying on one.
 	Wrap *bool `json:"wrap,omitzero"`
 }
+
+// Summarizer is a summary of a TextColumn's values, whose value the list page's summaries carry
+// under its Kind, for the page, for all the matching records and for each group.
+type Summarizer struct {
+	// Kind is what the summary computes, which also names its value.
+	Kind SummaryKind `json:"kind"`
+	// Label is what the summary's value is headed by, rather than the kind's own word.
+	Label *string `json:"label,omitzero"`
+	// Locale is the BCP 47 locale that writes the summary's value, as in "vi-VN", rather than the
+	// column's or the panel's.
+	Locale *string `json:"locale,omitzero"`
+}
+
+// SummaryKind is what a Summarizer computes over the values of its column.
+type SummaryKind string
+
+// The values of SummaryKind.
+const (
+	// The sum of the values.
+	SummaryKindSum SummaryKind = "sum"
+	// The average of the values that aren't empty.
+	SummaryKindAverage SummaryKind = "average"
+	// How many records have a value.
+	SummaryKindCount SummaryKind = "count"
+	// The smallest and the largest value.
+	SummaryKindRange SummaryKind = "range"
+)
 
 // TextInput is a single-line input of text or a number. A number input's value is a JSON number, or
 // `null` for an empty input.
