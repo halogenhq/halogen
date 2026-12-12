@@ -21,8 +21,13 @@ pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
+use std::any::Any;
+use std::sync::Arc;
+
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{
+    Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
+};
 use crate::form::expr::{all_of, any_of};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FieldAccess, FormComponent, Restriction};
@@ -100,21 +105,69 @@ pub(crate) fn hide_within(
 /// or [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`. The layout's visibility
 /// adds to that of each component it holds.
 pub trait LayoutChild {
+    /// The actions in a section's header: form actions in a form, and the resource's record actions
+    /// in an infolist.
+    type HeaderActions: Default;
+
     /// Hides the component wherever `layout` hides the layout that holds it.
     fn hide_with(&mut self, layout: &Visibility);
+
+    /// Leaves a section's header `actions` out wherever `layout` hides the section.
+    fn hide_header_actions(actions: &mut Self::HeaderActions, layout: &Visibility);
 }
 
 impl<M: 'static> LayoutChild for dyn FormComponent<M> {
+    type HeaderActions = Vec<FormActionEntry>;
+
     fn hide_with(&mut self, layout: &Visibility) {
         FormComponent::hide_with(self, layout);
     }
+
+    fn hide_header_actions(actions: &mut Self::HeaderActions, layout: &Visibility) {
+        for action in actions {
+            section::hide_action(action, layout);
+        }
+    }
 }
 
-/// Where a layout is shown: its pages and expressions, and the users that its `visible_for` allows.
+/// A layout's `visible_with` closure over the record, which an infolist checks on the record it
+/// shows. Like [`FieldAbility`], it equals itself alone, so that a page tells apart the layouts that
+/// it hides.
+#[derive(Clone)]
+pub(crate) struct RecordCheck(Arc<RecordCheckFn>);
+
+type RecordCheckFn = dyn Fn(&dyn Any) -> bool + Send + Sync;
+
+impl RecordCheck {
+    fn new<M: 'static>(check: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+        Self(Arc::new(move |record| record.downcast_ref::<M>().is_some_and(&check)))
+    }
+
+    /// Whether the closure shows the layout on `record`.
+    pub(crate) fn allows(&self, record: &dyn Any) -> bool {
+        (self.0)(record)
+    }
+}
+
+impl PartialEq for RecordCheck {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for RecordCheck {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("RecordCheck")
+    }
+}
+
+/// Where a layout is shown: its pages and expressions, the users that its `visible_for` allows, and
+/// in an infolist, the records that its `visible_with` shows it on.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shown {
     pub(crate) visibility: Visibility,
-    visible_for: Option<FieldAbility>,
+    pub(crate) visible_for: Option<FieldAbility>,
+    pub(crate) visible_with: Option<RecordCheck>,
 }
 
 impl Shown {
@@ -158,9 +211,23 @@ trait Layout {
 }
 
 /// Gives a layout `$ty<C>` that implements [`Layout`] the modifiers that show and hide it:
-/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_for` in a
-/// form.
+/// `hidden_on` and `visible_for` in a form and an infolist, `visible_when` and `hidden_when` in a
+/// form, and with `infolist`, `visible_with` in an infolist.
 macro_rules! visibility {
+    ($ty:ident, $what:literal, infolist) => {
+        $crate::form::layouts::visibility!($ty, $what);
+
+        impl<M: 'static> $ty<dyn $crate::entries::InfolistComponent<M>> {
+            #[doc = concat!("Shows the ", $what, " only on the records that `visible` returns `true` for, as an")]
+            /// entry's [`visible_with`](crate::entries::TextEntry::visible_with) does. On any other
+            /// record, the View page leaves it out with its entries, whose values it doesn't receive.
+            pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+                $crate::form::layouts::Layout::shown(&mut self).visible_with =
+                    Some($crate::form::layouts::RecordCheck::new(visible));
+                self
+            }
+        }
+    };
     ($ty:ident, $what:literal) => {
         impl<C: $crate::form::layouts::LayoutChild + ?Sized> $ty<C> {
             #[doc = concat!("Hides the ", $what, " and its components on the create, edit or View page.")]
@@ -172,6 +239,20 @@ macro_rules! visibility {
                         ..$crate::schema::Visibility::default()
                     },
                 );
+                self
+            }
+
+            #[doc = concat!("Shows the ", $what, " only to the users that `ability` allows, a `#[policy]` method")]
+            /// without a record such as `UserPolicy::manage_api_tokens`, as a field's
+            /// [`visible_for`](crate::form::TextInput::visible_for) does. For any other user, the
+            /// pages leave it out with its components: a form neither validates nor writes its
+            /// fields, and an infolist sends none of its entries' values.
+            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            where
+                U: Send + Sync + 'static,
+            {
+                $crate::form::layouts::Layout::shown(&mut self).visible_for =
+                    Some($crate::form::field::FieldAbility::new(ability));
                 self
             }
         }
@@ -201,20 +282,6 @@ macro_rules! visibility {
                         ..$crate::schema::Visibility::default()
                     },
                 );
-                self
-            }
-
-            #[doc = concat!("Shows the ", $what, " only to the users that `ability` allows, a `#[policy]` method")]
-            /// without a record such as `UserPolicy::manage_api_tokens`, as a field's
-            /// [`visible_for`](crate::form::TextInput::visible_for) does. For any other user, the
-            /// pages leave it out with its components, and the server neither validates nor writes
-            /// its fields.
-            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
-            where
-                U: Send + Sync + 'static,
-            {
-                $crate::form::layouts::Layout::shown(&mut self).visible_for =
-                    Some($crate::form::field::FieldAbility::new(ability));
                 self
             }
         }
@@ -339,6 +406,37 @@ use content;
 /// The schemas of an infolist layout's components.
 fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {
     components.iter().map(|component| component.to_schema()).collect()
+}
+
+/// The schemas of an infolist layout's components as one user may see them on one record, by their
+/// `access`. `None` when it hides the layout, which `shown` places, or every one of its components,
+/// so that the layout isn't shown empty.
+fn infolist_schema_for<M: 'static>(
+    shown: &Shown,
+    components: &[Box<dyn InfolistComponent<M>>],
+    access: &InfolistAccess,
+) -> Option<Vec<schema::Component>> {
+    if access.hides(shown) {
+        return None;
+    }
+    let children: Vec<_> = components
+        .iter()
+        .filter_map(|component| component.to_schema_for(access))
+        .collect();
+    (!children.is_empty() || components.is_empty()).then_some(children)
+}
+
+/// An infolist layout that `shown` places, with a section's heading and header actions, followed by
+/// the layouts of its components.
+fn infolist_layouts<'a, M: 'static>(
+    shown: &'a Shown,
+    components: &'a [Box<dyn InfolistComponent<M>>],
+    header: Option<(&'a str, &'a InfolistActions<M>)>,
+) -> Vec<InfolistLayout<'a, M>> {
+    let own = InfolistLayout::new(shown, infolist_entries(components), header);
+    std::iter::once(own)
+        .chain(components.iter().flat_map(|component| component.layouts()))
+        .collect()
 }
 
 /// Gives the relationship entries of an infolist layout's components their relations.

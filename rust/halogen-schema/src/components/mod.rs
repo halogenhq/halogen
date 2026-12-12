@@ -153,7 +153,7 @@ pub use rich_editor::{
     RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool, RichEditorToolbarItem, TextColor,
     ToolbarButtonGroup,
 };
-pub use section::{Section, SectionAction, SectionFooterAction};
+pub use section::{Section, SectionAction, SectionFooterAction, SectionHeaderAction};
 pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
 pub use select_column::SelectColumn;
 pub use slider::Slider;

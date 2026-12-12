@@ -41,6 +41,8 @@ type Props = {
     lazyEntries?: Record<string, EntryStates>;
     /** Renders an entry's suffix action on the record, which only a record's View page runs. */
     renderSuffixAction?: RenderSuffixAction;
+    /** Renders a record action of a section's header on the record, which only a record's View page runs. */
+    renderHeaderAction?: RenderSuffixAction;
     /**
      * Whether the infolist is a page's, which shows its entries in cards: its sections are cards, and the entries
      * between them sit in a card of their own, so that no entry stands loose on the page.
@@ -55,6 +57,7 @@ type Context = {
     lazyEntries: Record<string, EntryStates>;
     columns: grid.PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
+    renderHeaderAction?: RenderSuffixAction;
     /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
     nested?: boolean;
 };
@@ -63,7 +66,8 @@ type Context = {
  * Renders a resource's infolist on the View page: its entries, each with its value in the record, inside the same
  * sections, grids, groups, fieldsets and tabs as a form's. A lazy section shows placeholders until its entries' states
  * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
- * suffix action follows its value as `renderSuffixAction` draws it.
+ * suffix action follows its value as `renderSuffixAction` draws it, and a section's record actions sit in its header as
+ * `renderHeaderAction` draws them.
  */
 export function InfolistRenderer({
     infolist,
@@ -71,10 +75,11 @@ export function InfolistRenderer({
     entryUrls,
     lazyEntries = {},
     renderSuffixAction,
+    renderHeaderAction,
     fillsPage,
 }: Props) {
     const columns = grid.gridColumns(infolist.columns);
-    const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction };
+    const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction, renderHeaderAction };
     if (!fillsPage) {
         return (
             <grid.GridLayout columns={columns}>
@@ -222,7 +227,12 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     switch (component.component) {
         case 'Section':
             return (
-                <SectionLayout component={component} invalid={false} nested={context.nested}>
+                <SectionLayout
+                    component={component}
+                    invalid={false}
+                    nested={context.nested}
+                    renderRecordAction={context.renderHeaderAction}
+                >
                     {component.lazy ? (
                         <LazySection section={component.lazy} heading={component.heading} context={context}>
                             {(loaded) => infolistColumns(component.children, { ...loaded, nested: true })}

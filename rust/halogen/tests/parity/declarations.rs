@@ -13,8 +13,8 @@ use halogen::action::{
     RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
-    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
-    TextEntry,
+    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
+    RepeatableEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
@@ -2573,6 +2573,29 @@ fn entry_presentation() -> Vec<Value> {
     ]
 }
 
+fn infolist_section_actions() -> Vec<Value> {
+    let infolist = Infolist::<Post>::new().components((Section::new("Publishing")
+        .header_actions(
+            InfolistActions::new().add::<Feature>().add_url(
+                UrlAction::new("View on the blog")
+                    .url_with(|_: &Post| Some("https://forge.example/rust".to_owned()))
+                    .open_url_in_new_tab(),
+            ),
+        )
+        .schema((TextEntry::new(Post::title),)),));
+    let actions = Actions::<Posts>::new().add::<Feature>();
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let access = runtime
+        .block_on(infolist.access_on::<Posts>(&Editor, &Post, &[&actions], None))
+        .unwrap();
+    vec![json!({
+        "name": "a record action and a URL action in a section's header",
+        "infolist": infolist.to_schema_for(&access),
+        "record": { "title": "Rust in production" },
+        "expect": [role("heading", "Publishing"), text("Rust in production")],
+    })]
+}
+
 fn infolist_layouts() -> Vec<Value> {
     vec![infolist(
         "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
@@ -4527,6 +4550,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("infolists/key-value-entry", key_value_entry),
         ("infolists/repeatable-entry", repeatable_entry),
         ("infolists/infolist-layouts", infolist_layouts),
+        ("infolists/infolist-section-actions", infolist_section_actions),
         ("infolists/entry-presentation", entry_presentation),
         ("tables/text-column", text_column),
         ("tables/icon-column", icon_column),

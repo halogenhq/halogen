@@ -6619,9 +6619,10 @@ export type Section = Visibility & {
      */
     grow?: boolean;
     /**
-     * The form actions in the section's header, beside its heading.
+     * The actions in the section's header, beside its heading: a form section's form actions, or
+     * an infolist section's record actions with their states on the record.
      */
-    headerActions?: FormAction[];
+    headerActions?: SectionHeaderAction[];
     /**
      * The section's heading.
      */
@@ -9056,6 +9057,14 @@ export type SectionAction = 'saveSection';
  * via the `definition` "SectionFooterAction".
  */
 export type SectionFooterAction = SectionAction | FormAction;
+/**
+ * An action in a section's header: a form action in a form, or in an infolist, a record action
+ * with its state on the record that the View page shows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SectionHeaderAction".
+ */
+export type SectionHeaderAction = FormAction | EntryAction;
 /**
  * The side that the list of a [`Select`] opens on.
  *

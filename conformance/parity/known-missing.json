@@ -103,6 +103,11 @@
         },
         {
             "language": "go",
+            "declaration": "infolists/infolist-section-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "infolists/entry-presentation",
             "phase": "P70"
         },

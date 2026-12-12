@@ -1,6 +1,7 @@
 import {
     recordKey,
     recordUrl,
+    type ActionView,
     type EntryAction,
     type EntryStates,
     type FileUrls,
@@ -45,8 +46,8 @@ export function RecordView({ resource, fillsPage = true, ...props }: RecordViewP
 }
 
 /**
- * The infolist of the record, whose entries' suffix actions run on the record as its page's header actions do, with
- * the modal that they open.
+ * The infolist of the record, whose entries' suffix actions and sections' header actions run on the record as its
+ * page's header actions do, with the modal that they open.
  */
 function RecordInfolist({
     resource,
@@ -59,20 +60,22 @@ function RecordInfolist({
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner(resource.slug, base, undefined, 'resource');
-    const renderSuffixAction = ({ action, state }: EntryAction) =>
-        state && (
-            <RecordActions
-                // The page's header already binds the action's keys, which a second binding would take from it.
-                items={[{ ...action, keyBindings: undefined }]}
-                states={{ [action.name]: state }}
-                resource={resource}
-                record={record}
-                recordUrl={recordUrl(base, resource, record)}
-                resourceUrl={base}
-                runner={runner}
-                view={action.icon ? 'iconButton' : 'link'}
-            />
-        );
+    const recordAction =
+        (view?: ActionView) =>
+        ({ action, state }: EntryAction) =>
+            state && (
+                <RecordActions
+                    // The page's header already binds the action's keys, which a second binding would take from it.
+                    items={[{ ...action, keyBindings: undefined }]}
+                    states={{ [action.name]: state }}
+                    resource={resource}
+                    record={record}
+                    recordUrl={recordUrl(base, resource, record)}
+                    resourceUrl={base}
+                    runner={runner}
+                    view={view ?? (action.icon ? 'iconButton' : 'link')}
+                />
+            );
     return (
         <>
             <InfolistRenderer
@@ -80,7 +83,8 @@ function RecordInfolist({
                 record={record}
                 entryUrls={entryUrls}
                 lazyEntries={lazyEntries}
-                renderSuffixAction={renderSuffixAction}
+                renderSuffixAction={recordAction()}
+                renderHeaderAction={recordAction('button')}
                 fillsPage={fillsPage}
             />
             {runner.modal}

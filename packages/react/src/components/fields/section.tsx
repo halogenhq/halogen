@@ -1,7 +1,7 @@
-import { readStorage, writeStorage, type FormAction, type Section } from '@halogenhq/core';
+import { readStorage, writeStorage, type EntryAction, type FormAction, type Section } from '@halogenhq/core';
 import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
@@ -21,6 +21,8 @@ type Props = {
     saving?: boolean;
     /** Whether the section is inside another card, which then draws it flat, its title one level down. */
     nested?: boolean;
+    /** Renders a record action of an infolist section's header on the record, which only a record's View page runs. */
+    renderRecordAction?: (action: EntryAction) => ReactNode;
     children: ReactNode;
 };
 
@@ -32,7 +34,15 @@ type Props = {
  * components mounted, so that they still submit, and expands when one of them has an error or fails the browser's
  * validation. One that `persistCollapsed` opens as the user last left it.
  */
-export function SectionLayout({ component, invalid, onSave, saving = false, nested, children }: Props) {
+export function SectionLayout({
+    component,
+    invalid,
+    onSave,
+    saving = false,
+    nested,
+    renderRecordAction,
+    children,
+}: Props) {
     const t = useTranslator();
     const { heading, description, collapsible, collapsed, aside } = component;
     const remembered = useRememberedKey(component.persistCollapsed ? `section:${sectionId(heading)}` : null);
@@ -67,6 +77,12 @@ export function SectionLayout({ component, invalid, onSave, saving = false, nest
     const formActions = (component.footerActions ?? []).filter(
         (action): action is FormAction => action !== 'saveSection',
     );
+    const headerActions = component.headerActions ?? [];
+    const headerFormActions = headerActions.filter((action): action is FormAction => !('action' in action));
+    const headerRecordActions = renderRecordAction
+        ? headerActions.filter((action): action is EntryAction => 'action' in action)
+        : [];
+    const hasHeaderActions = headerFormActions.length > 0 || headerRecordActions.length > 0;
     const saves = !!onSave && !!component.footerActions?.includes('saveSection');
     const Heading = nested ? 'h3' : 'h2';
     const header = (
@@ -78,9 +94,12 @@ export function SectionLayout({ component, invalid, onSave, saving = false, nest
                 </Heading>
                 {description && <p className="section-description">{description}</p>}
             </div>
-            {(!!component.headerActions?.length || collapsible) && (
+            {(hasHeaderActions || collapsible) && (
                 <div className="flex shrink-0 items-center gap-2">
-                    {!!component.headerActions?.length && <ActionsRow actions={component.headerActions} />}
+                    {headerFormActions.length > 0 && <ActionsRow actions={headerFormActions} />}
+                    {headerRecordActions.map((action) => (
+                        <Fragment key={action.action.name}>{renderRecordAction?.(action)}</Fragment>
+                    ))}
                     {collapsible && (
                         <CollapsibleTrigger
                             render={
