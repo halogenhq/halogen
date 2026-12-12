@@ -230,24 +230,24 @@ func (p *Panel[U]) registerDiscussions(app *laravel.Registrar) error {
 func (p *Panel[U]) discussionFindings(ctx context.Context) []string {
 	var findings []string
 	if store := p.discussions.store; store != nil {
-		findings = append(findings, tableFinding(ctx, store.HasTable, "discussions")...)
+		findings = append(findings, tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")...)
 	}
 	if drafts := p.collaboration.drafts; drafts != nil {
-		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts")...)
+		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts", "the collaborative editors sync")...)
 	}
 
 	return findings
 }
 
-// tableFinding returns the doctor's finding of a store named name whose
-// table hasTable doesn't find.
-func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), name string) []string {
+// tableFinding returns the doctor's finding of the table of rows, which
+// use says what keeps, when hasTable doesn't find it.
+func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []string {
 	exists, err := hasTable(ctx)
 	if err != nil {
-		return []string{"Cannot read the " + name + ": " + err.Error()}
+		return []string{"The table of " + rows + " can't be read: " + err.Error()}
 	}
 	if !exists {
-		return []string{"The " + name + " have no table: run their migration."}
+		return []string{"The database has no table of " + rows + ", which " + use + ": run its migration."}
 	}
 
 	return nil
