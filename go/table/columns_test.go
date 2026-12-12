@@ -158,6 +158,12 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			func(s *story) *table.Table { return table.New(table.NewColorColumn(&s.Palette).Searchable()) },
 			"the palette column holds a list, which the search, matching text with LIKE, can't look in",
 		},
+		"a sort by a list of icons": {
+			func(s *story) *table.Table {
+				return table.New(table.NewIconColumn(&s.Palette).Icons(table.ValueIcon("#000000", "circle")).Sortable())
+			},
+			"the palette column holds a list, which the table can't sort by",
+		},
 		"a locale that isn't one": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },
 			`"vi_VN" isn't a BCP 47 language tag`,

@@ -184,6 +184,9 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.boolean {
 		icon.Boolean = new(true)
 	}
+	if c.sortable && isList(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column holds a list, which the table can't sort by: leave Sortable off", field.Column))
+	}
 	if c.wrap {
 		if !isList(field.Type) {
 			problems = append(problems, fmt.Errorf("the %s column holds one value, whose icon Wrap can't wrap", field.Column))
