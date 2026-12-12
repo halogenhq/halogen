@@ -48,7 +48,9 @@ var Vietnamese []byte
 // forgotten password from the login page, by a link mailed to them, and
 // confirm their address before they enter. The Calendar shows the month's
 // posts and meetups at the Events desk. The publication menu leads the admins
-// to launch a title and to edit the current one's profile.
+// to launch a title and to edit the current one's profile. A post's writer
+// and editors talk it over in its review thread and write its article
+// together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
@@ -130,6 +132,14 @@ func Panel() *halogen.Panel[models.User] {
 			return csp.ReportToPanel().Add(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org")
 		}).
 		DatabaseNotifications(Notifications).
+		// A mention notifies only those who may read the post or the issue,
+		// and says whom it didn't. It goes by email too, so that the editors
+		// whom a contributor asks in a review thread hear of it away from the
+		// desk; a reply stays in the bell.
+		Discussions(Discussions).
+		DiscussionMail(halogen.DiscussionReasonMention).
+		// A draft that nobody touched for a month goes with halogen:prune.
+		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
 		ActivityLog(Activity).ActivityLogPage(viewActivity()).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
