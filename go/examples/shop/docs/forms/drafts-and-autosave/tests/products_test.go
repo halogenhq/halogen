@@ -17,13 +17,17 @@ import (
 
 func TestAnAutosaveKeepsTheDescription(t *testing.T) {
 	client := tests.New(t)
-	staff := client.Create(factories.User.State(factories.Staff))
+	admin := client.Create(factories.User)
 	product := client.Create(factories.Product)
 	description := "<p>Closed-back, 40 hours a charge.</p>"
 
 	halogentest.ResourceAt("/admin/products").
-		Autosave(t, client.ActingAs(&staff).Client, product.Slug, map[string]any{
+		Autosave(t, client.ActingAs(&admin).Client, product.Slug, map[string]any{
 			"name":        product.Name,
+			"slug":        product.Slug,
+			"sku":         product.SKU,
+			"price":       product.Price.String(),
+			"category_id": product.CategoryID,
 			"description": description,
 		}).
 		AssertRedirect("/admin/products/" + product.Slug + "/edit")
