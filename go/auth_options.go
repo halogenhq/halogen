@@ -14,9 +14,13 @@ import (
 // reset link's cache and queue writes.
 const defaultTimebox = 500 * time.Millisecond
 
-// accountOptions are how the panel's account pages answer: their paths,
-// their timebox, their password inputs and the email verification gate.
+// accountOptions are how the panel's account pages answer: the host's own
+// pages in place of the panel's, their paths, their timebox, their password
+// inputs and the email verification gate.
 type accountOptions struct {
+	login                      AnyAccountPage
+	requestPasswordReset       AnyAccountPage
+	resetPassword              AnyAccountPage
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string
@@ -125,7 +129,7 @@ func (p *Panel[U]) accountSlugs() []string {
 
 // accountProblems returns what keeps the account pages from working.
 func (p *Panel[U]) accountProblems() []error {
-	return append(p.passwordResetProblems(), p.emailVerificationProblems()...)
+	return append(append(p.passwordResetProblems(), p.emailVerificationProblems()...), p.accountPageProblems()...)
 }
 
 // revealable returns whether the password inputs of the panel's own forms

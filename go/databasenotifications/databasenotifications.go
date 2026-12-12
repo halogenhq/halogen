@@ -4,7 +4,8 @@
 // application's database, and the reads and writes of the panel's bell.
 //
 // The application lists the value that New returns among its packages, once,
-// and each panel that shows the notifications takes the same value:
+// before the panels, and each panel that shows the notifications takes the
+// same value:
 //
 //	notifications := databasenotifications.New("notifications")
 //
@@ -35,6 +36,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	laravel "go.laravel.com"
@@ -56,7 +58,8 @@ const Channel = "halogen.database"
 // Notifications keeps users' notifications in a table of the application's
 // database.
 type Notifications struct {
-	table string
+	table      string
+	registered atomic.Bool
 }
 
 // New returns the notifications kept in table, which the application lists
@@ -72,8 +75,15 @@ func (n *Notifications) Register(app *laravel.Registrar) error {
 		return errors.New("databasenotifications: New takes the table that keeps the notifications, such as \"notifications\"")
 	}
 	app.NotificationChannels(notification.NewChannel(Channel, route, n.store))
+	n.registered.Store(true)
 
 	return nil
+}
+
+// IsRegistered reports whether an application lists n among its packages,
+// which a panel that takes n checks when it registers after it.
+func (n *Notifications) IsRegistered() bool {
+	return n.registered.Load()
 }
 
 // Message is a notification on its way to the user's notifications, which

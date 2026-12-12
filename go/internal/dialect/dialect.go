@@ -77,6 +77,19 @@ func Contains(d db.Dialect, column, term string, folded bool) (string, any) {
 	return "instr(" + quoted + ", ?) > 0", term
 }
 
+// Trigram returns the condition that column contains term as Contains
+// does, but that a folded match on PostgreSQL reads through
+// immutable_unaccent(column), unaccent marked immutable, which a gin_trgm_ops
+// index of pg_trgm can hold where unaccent can't be indexed. The host's
+// migration creates the function and the index.
+func Trigram(d db.Dialect, column, term string, folded bool) (string, any) {
+	if d != db.Postgres || !folded {
+		return Contains(d, column, term, folded)
+	}
+
+	return "immutable_unaccent(" + d.Quote(column) + ") ilike immutable_unaccent(?) escape '" + likeEscape + "'", Pattern(term)
+}
+
 // NullsKey returns the key that orders column's records without a value
 // apart from the others, first or else last, before the column orders the
 // rest in either direction: PostgreSQL puts NULLs last going up and first

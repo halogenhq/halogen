@@ -77,6 +77,15 @@ func TestTheBellPollsAtMostEveryMillisecond(t *testing.T) {
 	}
 }
 
+func TestAPanelsDatabaseNotificationsAreAPackageOfTheApplication(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone()).
+		Renderer(halogentest.NewFixtureRenderer()).
+		DatabaseNotifications(databasenotifications.New("notifications")))
+	if !strings.Contains(message, "halogen: the admin panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel") {
+		t.Fatalf("the boot fails with %s", message)
+	}
+}
+
 func TestANotificationsActionRunsOverHTTPAlone(t *testing.T) {
 	run := halogen.NewNotificationAction("Approve").Label("Approve it").RunURL("/admin/comments/4/actions/approve").Close()
 	toast := halogen.NewNotification("New comment").Actions(run).Toast()

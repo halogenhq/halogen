@@ -123,7 +123,7 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	login.Autofocus = new(true)
 
 	return render(pageRequestPasswordReset, schema.AuthRequestPasswordResetProps{
-		Form:     authForm(login),
+		Form:     accountForm(p.account.requestPasswordReset, authForm(login)),
 		URL:      urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
 		LoginURL: urls.To(r, p.path+"/"+p.loginSlug()),
 	}, nil)
@@ -160,6 +160,9 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 func (p *Panel[U]) requestResetLink(r *web.Request) error {
 	login, err := p.validatedLogin(r)
 	if err != nil {
+		return err
+	}
+	if err := checkAccount(r, p.account.requestPasswordReset); err != nil {
 		return err
 	}
 	dispatch(r, PasswordResetRequested{Panel: p.path, Login: login, IP: r.IP()})
@@ -218,7 +221,7 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	password.Autofocus = new(true)
 
 	return render(pageResetPassword, schema.AuthResetPasswordProps{
-		Form:                    authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation")),
+		Form:                    accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation"))),
 		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),
 		Token:                   token,
 		Login:                   login,
@@ -262,6 +265,9 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	}
 	login, err := p.validatedLogin(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := checkAccount(r, p.account.resetPassword); err != nil {
 		return web.Fail(err)
 	}
 	invalid := web.Invalid(p.loginField, p.trans(r, "auth.password_reset.reset.invalid", nil))

@@ -89,11 +89,13 @@ type ResourceReads interface {
 
 // Listing is a page of a resource's records: as the list's records prop
 // sends them, each with its route key and its table's columns, and as the
-// resource reads them, with the chips that say what its filters keep.
+// resource reads them, with the chips that say what its filters keep and
+// whether a search engine found more records than the list reads.
 type Listing struct {
 	Records          schema.Records
 	Rows             []any
 	FilterIndicators map[string][]schema.FilterIndicator
+	SearchCapped     bool
 }
 
 // ResourceWrites is how a resource writes its records, from a form's

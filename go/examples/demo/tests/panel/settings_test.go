@@ -31,23 +31,23 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	}
 
 	viewer := actAs(client.Client.NewBrowser(), "viewer")
-	page := viewer.Get("/admin/forge/settings").AssertOK().Prop[schema.Page]("page")
+	page := viewer.Get("/admin/forge/website/settings").AssertOK().Prop[schema.Page]("page")
 	if *page.HasSubmit || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings." {
 		t.Fatalf("a viewer's settings page submits %v, under %v", *page.HasSubmit, page.SubmitDenial)
 	}
-	viewer.PatchJSON("/admin/forge/settings", settings).AssertForbidden()
-	if !sidebarHas(viewer.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Settings") {
+	viewer.PatchJSON("/admin/forge/website/settings", settings).AssertForbidden()
+	if !sidebarHas(viewer.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Website") {
 		t.Error("the sidebar hides the settings from a viewer, who reads them")
 	}
 
 	moderator := actAs(client.Client.NewBrowser(), "moderator")
-	moderator.Get("/admin/forge/settings").AssertForbidden()
-	if sidebarHas(moderator.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Settings") {
+	moderator.Get("/admin/forge/website/settings").AssertForbidden()
+	if sidebarHas(moderator.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Website") {
 		t.Error("the sidebar shows the settings to a moderator, who may not open them")
 	}
 
 	editor := actAs(client.Client.NewBrowser(), "editor")
-	editor.WithoutRedirects().PatchJSON("/admin/forge/settings", settings).AssertRedirect("/admin/forge/settings")
+	editor.WithoutRedirects().PatchJSON("/admin/forge/website/settings", settings).AssertRedirect("/admin/forge/website/settings")
 	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	if setting.SiteName != "The Forge Weekly" || setting.Tagline != nil || *setting.CommentsEnabledByDefault {
 		t.Errorf("the save stored %+v", setting)
 	}
-	editor.PatchJSON("/admin/forge/settings", map[string]any{"site_name": "", "contact_email": "newsroom"}).AssertUnprocessable()
+	editor.PatchJSON("/admin/forge/website/settings", map[string]any{"site_name": "", "contact_email": "newsroom"}).AssertUnprocessable()
 }
 
 func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
@@ -67,7 +67,7 @@ func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
 			Upload("/admin/forge/uploads", url.Values{"page": {page}, "field": {field}}, webtest.FakeImage("file", "portrait.png", 400, 400))
 	}
 
-	upload("settings", "site_name").AssertForbidden()
+	upload("website/settings", "site_name").AssertForbidden()
 	upload("profile", "bio").AssertNotFound()
 	token := upload("profile", "avatar").AssertOK().JSON[map[string]string]()["token"]
 
@@ -91,7 +91,7 @@ func TestTheSettingsToolsShowAsTheEditorsMayRunThem(t *testing.T) {
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
 	editor := actAs(client.Client.NewBrowser(), "editor")
-	page := editor.Get("/admin/forge/settings")
+	page := editor.Get("/admin/forge/website/settings")
 	halogentest.ReadFormPage(t, page)
 	page.AssertOK().
 		// The tools share one menu.
@@ -105,7 +105,7 @@ func TestTheSettingsToolsShowAsTheEditorsMayRunThem(t *testing.T) {
 	// A viewer reads the settings, and sees the purge disabled under the
 	// submit's reason, and no test email to send.
 	viewer := actAs(client.Client.NewBrowser(), "viewer")
-	viewer.Get("/admin/forge/settings").AssertOK().
+	viewer.Get("/admin/forge/website/settings").AssertOK().
 		AssertProp("actionStates.purge-cache", map[string]any{"disabled": true, "tooltip": "Only editors change the settings."}).
 		AssertProp("formActions", map[string]any{})
 }
@@ -123,19 +123,19 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 		return value
 	}
 
-	editor := actAs(client.Client.NewBrowser(), "editor").From("/admin/forge/settings")
-	purged := halogentest.CallResourceAction(editor, "/admin/forge/settings", "purge-cache", nil)
+	editor := actAs(client.Client.NewBrowser(), "editor").From("/admin/forge/website/settings")
+	purged := halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "purge-cache", nil)
 	halogentest.AssertNotified(t, purged, schema.StatusSuccess, "The website's cache was purged.")
 	if got := generation(); got != 1 {
 		t.Fatalf("the website's pages are of generation %d", got)
 	}
-	halogentest.CallResourceAction(editor, "/admin/forge/settings", "purge-cache", nil).AssertOK()
+	halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "purge-cache", nil).AssertOK()
 	if got := generation(); got != 2 {
 		t.Fatalf("the website's pages are of generation %d", got)
 	}
 
 	viewer := actAs(client.Client.NewBrowser(), "viewer")
-	halogentest.CallResourceAction(viewer, "/admin/forge/settings", "purge-cache", nil).AssertForbidden()
+	halogentest.CallResourceAction(viewer, "/admin/forge/website/settings", "purge-cache", nil).AssertForbidden()
 	if got := generation(); got != 2 {
 		t.Errorf("a viewer's purge left the pages of generation %d", got)
 	}
@@ -145,7 +145,7 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 // form's state with the contact address from.
 func sendTestEmail(t *testing.T, browser *webtest.Client, from string) *webtest.Response {
 	t.Helper()
-	response := browser.PostJSON("/admin/forge/settings/form-actions/send-test-email", map[string]any{
+	response := browser.PostJSON("/admin/forge/website/settings/form-actions/send-test-email", map[string]any{
 		"state": map[string]any{"site_name": "The Forge", "contact_email": from},
 	})
 	if response.Status == http.StatusOK {

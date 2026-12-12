@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/language"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
@@ -40,7 +41,8 @@ var vi []byte
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
 // seconds. The publication's settings are a page of the Administration
-// desk, and each staff member's profile leads the user menu. Staff reset a
+// desk, and each staff member's profile leads the user menu. The login page
+// tells whoever lands on it that the panel is the staff's. Staff reset a
 // forgotten password from the login page, by a link mailed to them, and
 // confirm their address before they enter. The Calendar shows the month's
 // posts and meetups at the Events desk.
@@ -48,6 +50,10 @@ func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
 	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+	agenda := AgendaItems(meetups)
+	// A meetup's pages: its details, its logistics, and its programme, whose
+	// slots are records of their own under the meetup.
+	meetups.RecordSubNavigation(halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agenda))
 
 	renderer := react.New()
 
@@ -76,6 +82,7 @@ func Panel() *halogen.Panel[models.User] {
 		// and verify their email before they use the panel.
 		PasswordReset().
 		EmailVerification().
+		Login(StaffLogin()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		UserAvatarFunc(avatar).
@@ -118,7 +125,7 @@ func Panel() *halogen.Panel[models.User] {
 		DatabaseNotifications(Notifications).
 		SavedViews(SavedViews).
 		Broadcasting().
-		Resources(newsroom(posts, meetups)...).
+		Resources(newsroom(posts, meetups, agenda)...).
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -147,15 +154,16 @@ func avatar(u *models.User) *string {
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
 // desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which lead the sidebar, the meetups and their
-// venues at Events, the subscribers and the newsletter's issues at Audience,
+// under their item, the tags, which lead the sidebar, the meetups, with
+// their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
 		meetups,
+		agenda,
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogen.WidgetPageView)),
 		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
@@ -180,4 +188,15 @@ func locale(r *web.Request, user *models.User) (string, error) {
 	}
 
 	return languages[0].String(), nil
+}
+
+// StaffLogin is the panel's login page: the login form under a notice that
+// the panel is for the magazine's staff, which reminds a new colleague that
+// their invitation sets their password.
+func StaffLogin() *halogen.AccountPage[struct{}] {
+	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
+		return form.New(form.NewCallout("For The Forge's staff").
+			Description("New colleagues set their password from the link in their invitation.").
+			Status(halogen.StatusInfo))
+	})
 }

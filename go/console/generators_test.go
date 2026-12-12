@@ -151,3 +151,34 @@ func TestMakePluginWritesAPluginBuiltForThisSchema(t *testing.T) {
 		"func (SeoTools) Register(*halogen.Panel[models.User]) {}",
 	)
 }
+
+func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "models/user.go"), []byte("package models\n\ntype User struct {\n\tID int64\n\tEmail string\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/database_notifications.go`.").
+		AssertErrorOutputContains("to `All` in `database/migrations/migrations.go`, then run `migrate`.").
+		AssertErrorOutputContains("`Packages: []laravel.Package{renderer.New(), admin.Notifications, admin.Panel()}`")
+	assertHolds(t, read(t, base, "admin/panel.go"), "DatabaseNotifications(Notifications)")
+	assertHolds(t, read(t, base, "admin/database_notifications.go"), `var Notifications = databasenotifications.New("notifications")`)
+	migrations, err := filepath.Glob(filepath.Join(base, "database/migrations/*_create_notifications_table.go"))
+	if err != nil || len(migrations) != 1 {
+		t.Fatalf("the migrations are %v", migrations)
+	}
+	migration, err := os.ReadFile(migrations[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`)
+
+	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
+		AssertErrorOutputContains("Show the notifications with `.DatabaseNotifications(Notifications)` in `admin/panel.go`.").
+		AssertErrorOutputContains("The notifications are at `admin/database_notifications.go` already.").
+		AssertErrorOutputContains("The notifications' table has its migration at `database/migrations/")
+}

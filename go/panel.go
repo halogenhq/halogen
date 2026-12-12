@@ -86,7 +86,10 @@ type Panel[U auth.Authenticatable] struct {
 // A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
-	return &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p.shell.clusterTarget = p.clusterTarget
+
+	return p
 }
 
 // Path serves the panel at path, such as /admin, in place of /id.
@@ -244,6 +247,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
+	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {
+		return fmt.Errorf("halogen: the %s panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel, as Packages: []laravel.Package{notifications, panel}", p.id)
+	}
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
@@ -313,6 +319,7 @@ func (p *Panel[U]) problems() []error {
 			continue
 		}
 		booted[resource] = true
+		slug = resource.Labels().Slug
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
@@ -323,11 +330,15 @@ func (p *Panel[U]) problems() []error {
 				problems = append(problems, fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer))
 			}
 		}
-		if slugs[slug] {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
+		if parentOf(resource) != nil {
+			problems = append(problems, p.nestedProblems(resource, owner)...)
+		} else {
+			if slugs[slug] {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
+			}
+			slugs[slug] = true
+			owned = append(owned, [2]string{slug, owner})
 		}
-		slugs[slug] = true
-		owned = append(owned, [2]string{slug, owner})
 		if p.tenancy == nil {
 			continue
 		}
@@ -343,6 +354,7 @@ func (p *Panel[U]) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
+	problems = append(problems, p.clusterProblems()...)
 
 	return append(problems, p.managerProblems(booted)...)
 }

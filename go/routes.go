@@ -2,6 +2,8 @@ package halogen
 
 import (
 	"context"
+	"net/http"
+	"strings"
 
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
@@ -68,61 +70,133 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	})
 }
 
-// resourceRoutes registers each resource's routes under its slug.
+// resourceRoutes registers each resource's routes under its slug, a nested
+// resource's under its parent's records, and each cluster's own path.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 	p.dashboardRoutes(route)
+	p.clusterRoutes(route)
 	for _, resource := range p.resources {
+		if parentOf(resource) != nil {
+			continue
+		}
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
-		route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
-			route.Get("/", pages.index).Name("index")
-			p.savedViewRoutes(route, pages)
-			p.transferRoutes(route, resource)
-			route.Get("/create", pages.create).Name("create")
-			route.Post("/", pages.store).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
-			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
-			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Post("/actions/{action}", pages.resourceAction).Name("resource-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Post("/reorderings", pages.reorderings).Name("reorderings")
-			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
-			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
-			// The router finds /fields/{field}/option-form as specific as
-			// /{record}/actions/{action}, and a block's routes as specific as
-			// a relation manager's, so these name their fixed segments as
-			// parameters that In keeps to them. An option form's edit and a
-			// custom block's form take one shape, so they share a route.
-			optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
-			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
-			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.fieldForm).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
-			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
-			blocks := route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
-			blocks.Post("/{fields}/{field}/{blocks}/{block}", pages.blockPreview).Name("fields.blocks.preview")
-			blocks.Where("preview", routing.In("preview")).
-				Post("/{fields}/{field}/{blocks}/{block}/{preview}", pages.storedBlockPreview).Name("fields.blocks.stored-preview")
-			route.Get("/fields/{field}/mentions", pages.editorMentions).Name("fields.mentions")
-			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
-			route.Get("/{record}", pages.show).Name("show")
-			route.Get("/{record}/edit", pages.edit).Name("edit")
-			route.Patch("/{record}", pages.update).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Post("/{record}/actions/{action}", pages.action).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-			route.Patch("/{record}/columns/{column}", pages.updateColumn).Name("columns.update")
-			// A fixed segment would make the link's route as specific as
-			// /fields/{field}/options, so In keeps a parameter to it.
-			route.Get("/{record}/{downloads}/{token}", pages.actionDownload).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
-			route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
-				route.Post("/", pages.relationStore).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-				route.Get("/{related}", pages.relationEdit).Name("edit")
-				route.Patch("/{related}", pages.relationUpdate).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-				route.Post("/{related}/actions/{action}", pages.relationAction).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-				route.Post("/bulk-actions/{action}", pages.relationBulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
-				route.Post("/actions/{action}", pages.relationLink).Name("links")
-				route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
-				route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
-				p.relationTransferRoutes(route, pages)
-			})
+		route.Prefix("/" + slug).Name(dotted(slug) + ".").Group(func(route *routing.Router) {
+			p.recordRoutes(route, func(*web.Request) (*resourcePages[U], error) { return pages, nil }, pages)
+			p.nestedRoutes(route, resource)
 		})
 	}
+}
+
+// recordRoutes registers a resource's routes, whose handlers answer
+// through the pages that resolve returns for the request. A nested
+// resource's, which has no own pages, leave out its create's and its records' View
+// pages, which answer through its parent's record routes, its exports and
+// imports, and its relation managers.
+func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Request) (*resourcePages[U], error), pages *resourcePages[U]) {
+	handle := func(handler func(*resourcePages[U], *web.Request) *web.Response) web.Handler {
+		return func(r *web.Request) *web.Response {
+			pages, err := resolve(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			return handler(pages, r)
+		}
+	}
+	precognitive := web.MiddlewareFunc(handlePrecognitiveRequests)
+	route.Get("/", handle((*resourcePages[U]).index)).Name("index")
+	route.Get("/create", handle((*resourcePages[U]).create)).Name("create")
+	route.Post("/form-state", handle((*resourcePages[U]).formState)).Name("form-state").Middleware(precognitionThrottle)
+	route.Post("/form-actions/{action}", handle((*resourcePages[U]).formAction)).Name("form-actions")
+	route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).bulkAction)).Name("bulk-actions").Middleware(precognitive)
+	route.Post("/actions/{action}", handle((*resourcePages[U]).resourceAction)).Name("resource-actions").Middleware(precognitive)
+	route.Post("/reorderings", handle((*resourcePages[U]).reorderings)).Name("reorderings")
+	route.Patch("/{record}/columns/{column}", handle((*resourcePages[U]).updateColumn)).Name("columns.update")
+	route.Get("/fields/{field}/options", handle((*resourcePages[U]).fieldOptions)).Name("fields.options")
+	route.Get("/fields/{field}/option-form", handle((*resourcePages[U]).optionFormCreate)).Name("fields.option-form.create")
+	// The router finds /fields/{field}/option-form as specific as
+	// /{record}/actions/{action}, and a block's routes as specific as a
+	// relation manager's, so these name their fixed segments as parameters
+	// that In keeps to them. An option form's edit and a custom block's form
+	// take one shape, so they share a route.
+	optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
+	optionForm.Post("/{fields}/{field}/{form}", handle((*resourcePages[U]).optionFormStore)).Name("fields.option-form.store")
+	optionForm.Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
+	optionForm.Patch("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).optionFormUpdate)).Name("fields.option-form.update")
+	blocks := route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
+	blocks.Post("/{fields}/{field}/{blocks}/{block}", handle((*resourcePages[U]).blockPreview)).Name("fields.blocks.preview")
+	blocks.Where("preview", routing.In("preview")).
+		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages[U]).storedBlockPreview)).Name("fields.blocks.stored-preview")
+	route.Get("/fields/{field}/mentions", handle((*resourcePages[U]).editorMentions)).Name("fields.mentions")
+	route.Get("/filters/{filter}/options", handle((*resourcePages[U]).filterOptions)).Name("filters.options")
+	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
+	route.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update").Middleware(precognitive)
+	route.Post("/{record}/actions/{action}", handle((*resourcePages[U]).action)).Name("actions").Middleware(precognitive)
+	if pages == nil {
+		// A fixed segment would make the link's route as specific as
+		// /fields/{field}/options, so In keeps a parameter to it.
+		route.Get("/{record}/{downloads}/{token}", handle((*resourcePages[U]).actionDownload)).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
+		return
+	}
+	route.Post("/", pages.store).Name("store").Middleware(precognitive)
+	route.Get("/{record}", pages.show).Name("show")
+	p.savedViewRoutes(route, pages)
+	p.transferRoutes(route, pages)
+	p.childRoutes(route, pages)
+	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
+		route.Post("/", pages.relationStore).Name("store").Middleware(precognitive)
+		route.Get("/{related}", pages.relationEdit).Name("edit")
+		route.Patch("/{related}", pages.relationUpdate).Name("update").Middleware(precognitive)
+		route.Post("/{related}/actions/{action}", pages.relationAction).Name("actions").Middleware(precognitive)
+		route.Post("/bulk-actions/{action}", pages.relationBulkAction).Name("bulk-actions").Middleware(precognitive)
+		route.Post("/actions/{action}", pages.relationLink).Name("links")
+		route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
+		route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
+		p.relationTransferRoutes(route, pages)
+	})
+}
+
+// childRoutes registers the routes of a record that a resource's nested
+// resources share the shape of: the one-time link of a record action's
+// download, which a nested resource's records' View pages share, and the
+// create of a nested resource's record, which answers under its parent
+// record. In keeps each to its fixed segment and the nested resources'
+// slugs.
+func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
+	children := p.nestedUnder(pages.resource)
+	slugs := make([]string, len(children))
+	for i, child := range children {
+		slugs[i] = child.Labels().Slug
+	}
+	route.Get("/{record}/{downloads}/{token}", func(r *web.Request) *web.Response {
+		if r.PathValue("downloads") == "action-downloads" {
+			return pages.actionDownload(r)
+		}
+		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages[U]).show)
+	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, slugs...)...))
+	if len(children) > 0 {
+		route.Post("/{record}/{child}", func(r *web.Request) *web.Response {
+			return p.asChild(r, pages, r.PathValue("child"), "", (*resourcePages[U]).store)
+		}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests)).Where("child", routing.In(slugs...))
+	}
+}
+
+// asChild answers r through the pages of the resource nested under pages'
+// at slug, bound to the record that r's record names, for its record whose
+// route key is key, if any.
+func (p *Panel[U]) asChild(r *web.Request, pages *resourcePages[U], slug, key string, handler func(*resourcePages[U], *web.Request) *web.Response) *web.Response {
+	child := p.nestedChild(pages.resource, slug)
+	if child == nil {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	r.SetPathValue("parent", r.PathValue("record"))
+	r.SetPathValue("record", key)
+	nested, err := p.nestedPages(child)(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return handler(nested, r)
 }
 
 // customPageRoutes registers each custom page's routes under its slug.
@@ -132,9 +206,16 @@ func (p *Panel[U]) customPageRoutes(route *routing.Router) {
 	}
 }
 
-// routeName returns the name of a resource's route.
+// routeName returns the name of the route verb of the resource or the page
+// at slug.
 func (p *Panel[U]) routeName(slug, verb string) string {
-	return "halogen." + p.id + "." + slug + "." + verb
+	return "halogen." + p.id + "." + dotted(slug) + "." + verb
+}
+
+// dotted returns the name of the routes of the resource or the page at
+// slug, whose segments, such as a cluster's, are dotted as website.settings.
+func dotted(slug string) string {
+	return strings.ReplaceAll(slug, "/", ".")
 }
 
 // routeParams returns params, a route's parameters, with the request's

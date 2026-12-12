@@ -308,7 +308,7 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 		verb = "edit"
 	}
 
-	location, err := urls.Route(r, pg.panel.routeName(pg.resource.Labels().Slug, verb), routeParams(r, "record", key)...)
+	location, err := pageURL(r, pg.resource, verb, key)
 	if err != nil {
 		return "", err
 	}
@@ -483,7 +483,7 @@ func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, ke
 	if err := cache.Put(r, downloadKey(token), pending, downloadLifetime); err != nil {
 		return web.Fail(err)
 	}
-	location, err := urls.TemporarySignedRoute(r, pg.panel.routeName(slug, "action-downloads"), downloadLifetime, routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
+	location, err := urls.TemporarySignedRoute(r, pg.routeName("action-downloads"), downloadLifetime, pg.routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -613,7 +613,7 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 	}
 	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
 
-	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
+	return pg.redirect(r, "index", "")
 }
 
 // offers checks that record offers action to the user: a 403 for one that

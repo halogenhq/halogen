@@ -154,7 +154,10 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 			return parsed, nil
 		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			b := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			b, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			if err != nil {
+				return nil, err
+			}
 			found, err := OrderBy(ctx, b, choices.Title, false).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
 			if err != nil {
 				return nil, err

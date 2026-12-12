@@ -81,11 +81,14 @@ type Table struct {
 	emptyDescription      string
 	emptyIcon             schema.Icon
 	presentation
-	filtersForm  filtersForm
-	groups       []*Group
-	defaultGroup *Group
-	problems     []error
-	reorder      reorder
+	filtersForm    filtersForm
+	groups         []*Group
+	defaultGroup   *Group
+	problems       []error
+	reorder        reorder
+	countLimit     int
+	searchMode     schema.SearchMode
+	searchLanguage string
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -454,6 +457,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.searchPlaceholder != "" {
 		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
 	}
+	if t.countLimit > 0 {
+		table.CountLimit, table.Schema.CountLimit = t.countLimit, new(int64(t.countLimit))
+		problems = append(problems, t.countProblem())
+	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
 	}
@@ -516,7 +523,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem())
+	t.searching(&table)
 
 	return table, errors.Join(problems...)
 }
@@ -557,6 +565,19 @@ func list(table *bind.Table, column bound) error {
 	}
 	if column.base.Searchable && shown.related == nil && shown.computed == nil {
 		table.Searchable = append(table.Searchable, name)
+	}
+	if individually := column.base.SearchableIndividually; individually != nil && *individually {
+		if table.Individual == nil {
+			table.Individual = map[string]bind.Searched{}
+		}
+		switch {
+		case shown.related != nil:
+			table.Individual[name] = bind.Searched{Related: []bind.RelatedColumn{*shown.related}}
+		case shown.computed != nil:
+			table.Individual[name] = bind.Searched{Columns: shown.searchBy}
+		default:
+			table.Individual[name] = bind.Searched{Columns: []string{name}}
+		}
 	}
 	switch {
 	case shown.count != "":

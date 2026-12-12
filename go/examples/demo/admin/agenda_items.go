@@ -1,0 +1,50 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// AgendaItems is the slots of a meetup's programme, nested under the
+// meetup: its Agenda page lists them at /meetups/{meetup}/agenda-items, and
+// each slot's pages follow, under the meetup's breadcrumbs, and the
+// agenda's policy authorizes each slot.
+func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Resource[models.AgendaItem, models.User] {
+	return halogen.NewResource[models.AgendaItem, models.User]().
+		WithoutTenantScope().
+		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
+		NavigationLabel("Agenda").
+		NavigationIcon("list-ordered").
+		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
+		Policy(halogen.Policy[models.AgendaItem, models.User]{
+			ViewAny: policies.ViewAnyAgendaItems,
+			Create:  policies.CreateAgendaItem,
+			Update:  policies.UpdateAgendaItem,
+			Delete:  policies.DeleteAgendaItem,
+		}).
+		Form(func(a *models.AgendaItem) *form.Form {
+			return form.New(
+				form.NewTextInput(&a.Title).Required().MaxLength(255),
+				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
+				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
+				form.NewToggle(&a.Confirmed).HelperText("Agreed with its speaker: it can move, but not go."),
+			)
+		}).
+		Table(func(a *models.AgendaItem) *table.Table {
+			return table.New(
+				table.NewTextColumn(&a.Position).Label("#"),
+				table.NewTextColumn(&a.Title).Searchable(),
+				table.NewTextColumn(&a.StartsAt),
+				table.NewTextColumn(&a.Minutes).Numeric(0),
+				table.NewIconColumn(&a.Confirmed).Boolean(),
+			).DefaultSort(&a.Position, table.SortDirectionAsc)
+		}).
+		// The editors clear the slots that fell through in one go; the
+		// policy keeps each confirmed one.
+		ToolbarActions(action.NewDeleteBulkAction())
+}
