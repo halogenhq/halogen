@@ -1283,11 +1283,12 @@ async fn held_item_files<'a>(
 ) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
     let mut held: BTreeMap<String, HeldFiles<'a>> = BTreeMap::new();
     for item in item_fields(lists, record) {
-        let Some(upload) = item.field.upload() else {
+        // An item that the save rewrites in part holds only the values it keeps.
+        let (Some(upload), Some(value)) = (item.field.upload(), item.values.get(item.field.name())) else {
             continue;
         };
         let base = upload.base().await?;
-        let paths = upload.paths(&item.values[item.field.name()], base.as_deref());
+        let paths = upload.paths(value, base.as_deref());
         let entry = held.entry(item.path).or_insert_with(|| HeldFiles {
             upload,
             paths: BTreeSet::new(),
@@ -1295,7 +1296,7 @@ async fn held_item_files<'a>(
         });
         if let Some(column) = upload.names {
             let retained: Vec<String> = paths.iter().cloned().collect();
-            for (path, name) in stored_names(&item.values[column], &retained) {
+            for (path, name) in stored_names(item.values.get(column).unwrap_or(&Value::Null), &retained) {
                 entry.names.insert(path, Value::String(name));
             }
         }
