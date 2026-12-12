@@ -101,7 +101,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "toasts": [{ "status": "danger", "title": "Danh sách đã thay đổi kể từ khi tải. Hãy sắp xếp lại.", "$etc": true }]
+                    "toasts": [{ "status": "danger", "title": "The list changed since it loaded. Reorder it again.", "$etc": true }]
                 },
                 "props": {
                     "records": {
