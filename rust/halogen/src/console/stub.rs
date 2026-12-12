@@ -112,6 +112,8 @@ pub(super) struct RelationManager<'a> {
     /// Whether to choose the fields and columns from the related model's fields.
     pub generate: bool,
     pub relations: &'a [Relation],
+    /// The related model's table, when `--generate` could read it.
+    pub table: Option<&'a Table>,
 }
 
 impl RelationManager<'_> {
@@ -130,7 +132,7 @@ impl RelationManager<'_> {
             self.relations,
             self.generate,
             &skip,
-            None,
+            self.table,
         );
         body.uses(self.owner_module, self.owner);
         let title = self.related.title_column();

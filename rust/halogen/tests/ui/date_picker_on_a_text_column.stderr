@@ -6,9 +6,9 @@ error[E0277]: a date component can't show a column of type `String`
   |                                             |
   |                                             required by a bound introduced by this call
   |
-  = help: the trait `DateTime` is not implemented for `String`
+  = help: the trait `halogen::DateTime` is not implemented for `String`
   = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
-help: the following other types implement trait `DateTime`
+help: the following other types implement trait `halogen::DateTime`
  --> src/model_column.rs
   |
   | impl DateTime for Timestamp {

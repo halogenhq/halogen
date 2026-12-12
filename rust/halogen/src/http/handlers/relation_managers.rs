@@ -757,9 +757,10 @@ pub(crate) mod links {
     }
 
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
-    /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
-    /// record, or one that the action may not link, is a `422`. A Precognition request finds and
-    /// authorizes each record as the run does, and links nothing (D29).
+    /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. An
+    /// attach takes the values of the manager's `join_row_form` beside the records. No record, or one
+    /// that the action may not link, is a `422`. A Precognition request finds and authorizes each
+    /// record as the run does, and links nothing (D29).
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -777,7 +778,9 @@ pub(crate) mod links {
             Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
             _ => Vec::new(),
         };
-        let linked = manager.link(&user, &action, &keys, panel.database_transactions).await;
+        let linked = manager
+            .link(&user, &action, &keys, &input, panel.database_transactions)
+            .await;
         if Precognition::current().is_some() {
             return precognition::respond(linked);
         }

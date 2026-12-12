@@ -55,7 +55,14 @@ pub(super) async fn make_resource(
             .into_iter()
             .filter(|model| !is_reserved(model))
             .collect();
-        let (tables, mut notes) = read_tables(&base, &models, None, flags.generate).await;
+        let (mut tables, mut notes) = read_tables(&base, &models, None, flags.generate).await;
+        let related: Vec<String> = managed_models(&base, &models, None)
+            .into_iter()
+            .filter(|related| !models.contains(related))
+            .collect();
+        let (related, related_notes) = read_tables(&base, &related, None, flags.generate).await;
+        tables.extend(related);
+        notes.extend(related_notes);
         options.tables = Some(&tables);
         let made = make_all(&base, &options).map(|made| {
             notes.extend(made);
@@ -75,7 +82,14 @@ pub(super) async fn make_resource(
         }
         Err(error) => return Ok(report(console, Err(error))),
     };
-    let (tables, mut notes) = read_tables(&base, std::slice::from_ref(&model), options.path, flags.generate).await;
+    let (mut tables, mut notes) = read_tables(&base, std::slice::from_ref(&model), options.path, flags.generate).await;
+    let related: Vec<String> = managed_models(&base, std::slice::from_ref(&model), options.path)
+        .into_iter()
+        .filter(|related| related.studly() != model.studly())
+        .collect();
+    let (related, related_notes) = read_tables(&base, &related, None, flags.generate).await;
+    tables.extend(related);
+    notes.extend(related_notes);
     options.tables = Some(&tables);
     let made = make(&base, &model, &options).map(|made| {
         notes.extend(made);
@@ -123,6 +137,21 @@ pub(crate) async fn read_tables(
         }
     }
     (tables, notes)
+}
+
+/// The models that the relation managers of `models` relate to, which `--generate` writes beside
+/// their resources, each once.
+fn managed_models(base: &Path, models: &[String], path: Option<&Path>) -> BTreeSet<String> {
+    let krate = Crate::read(base);
+    models
+        .iter()
+        .filter_map(|name| model::find(base, &krate, &name.studly(), path).ok())
+        .flat_map(|found| found.model.fields)
+        .filter_map(|field| field.relation)
+        .filter(|relation| matches!(relation.kind.as_str(), "has_many" | "belongs_to_many"))
+        .filter_map(|relation| relation.related)
+        .filter(|related| krate.find(related).is_some_and(|declared| declared.is_model))
+        .collect()
 }
 
 /// Whether the slug of `model`'s resource is one of the panel's own paths.
@@ -264,7 +293,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         ..Flags::default()
     };
     for relation in &managers {
-        notes.extend(make_relation_manager::make(base, &name, relation, &flags)?);
+        notes.extend(make_relation_manager::make(base, &name, relation, &flags, tables)?);
     }
     if generate {
         project.test(&krate, &found, &test_file, &mut notes)?;

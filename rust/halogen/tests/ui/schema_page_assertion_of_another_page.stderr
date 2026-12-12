@@ -1,0 +1,24 @@
+error[E0277]: the trait bound `Profile: halogen::macro_support::InputOf<Settings>` is not satisfied
+  --> tests/ui/schema_page_assertion_of_another_page.rs:17:33
+   |
+17 |     page.assert_has_form_errors([Profile::name]);
+   |          ---------------------- ^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `IntoModelColumns<Settings>` is not implemented for `[InputField<Profile, std::string::String>; 1]`
+      but trait `IntoModelColumns<Profile>` is implemented for it
+  --> src/model_column.rs
+   |
+   | impl<M, C: ModelColumn<M>, const N: usize> IntoModelColumns<M> for [C; N] {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Profile`, found `Settings`
+   = note: required for `InputField<Profile, std::string::String>` to implement `ModelColumn<Settings>`
+   = note: required for `[InputField<Profile, std::string::String>; 1]` to implement `IntoModelColumns<Settings>`
+note: required by a bound in `halogen::testing::page::form::<impl AssertableHalogenPage<PageOf<P>>>::assert_has_form_errors`
+  --> src/testing/page/form.rs
+   |
+   | impl<P: Page> AssertableHalogenPage<PageOf<P>> {
+...
+   |     pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<P::Data>) -> &Self {
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::testing::page::form::<impl AssertableHalogenPage<PageOf<P>>>::assert_has_form_errors`

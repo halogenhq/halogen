@@ -11,7 +11,7 @@ use halogen_redirects::{Redirect, RedirectStatus};
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
@@ -93,11 +93,16 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         .expect("an editor gets the notice");
     assert_eq!(notice["hook"], "sidebarNavEnd");
     assert_eq!(notice["props"], json!(null), "each visit computes its props");
-    let key = notice["propsKey"].as_str().expect("its props' key").to_owned();
     page.missing("renderHookProps");
-    page.reload_only(&["renderHookProps"]).await.equals(
-        &format!("renderHookProps.{key}"),
-        json!({ "count": 1, "url": "http://localhost/admin/redirects/broken-links" }),
+    let props = page
+        .assert_render_hook_props(
+            "BrokenLinksNotice",
+            include_str!("../../plugins/redirects/resources/js/halogen/broken-links-notice.schema.json"),
+        )
+        .await;
+    assert_eq!(
+        props,
+        json!({ "count": 1, "url": "http://localhost/admin/redirects/broken-links" })
     );
 
     // A writer keeps no links, so neither the notice nor its props are theirs.
@@ -110,23 +115,6 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         .await
         .equals("renderHookProps", json!({}));
     Ok(())
-}
-
-/// The props of the hook whose component is `component` on `page`, which each visit computes.
-async fn hook_props(page: &AssertableHalogenPage, component: &str) -> Value {
-    let hooks = page.prop("panel.renderHooks").cloned().unwrap_or_default();
-    let hook = hooks
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|hook| hook["component"] == component)
-        .unwrap_or_else(|| panic!("the page renders `{component}`"));
-    let key = hook["propsKey"].as_str().expect("its props' key").to_owned();
-    let reload = page.reload_only(&["renderHookProps"]).await;
-    reload
-        .prop(&format!("renderHookProps.{key}"))
-        .cloned()
-        .unwrap_or_default()
 }
 
 #[laravel::test]
@@ -156,9 +144,15 @@ async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_link
         .acting_as_staff(&author)
         .await
         .assert_halogen();
+    let props = edit
+        .assert_render_hook_props(
+            "RedirectsNotice",
+            include_str!("../../plugins/redirects/resources/js/halogen/redirects-notice.schema.json"),
+        )
+        .await;
     assert_eq!(
-        hook_props(&edit, "RedirectsNotice").await,
-        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] }),
+        props,
+        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] })
     );
 
     // The banner renders on the pages of posts alone, so the dashboard computes no props for it.
