@@ -120,19 +120,20 @@ Density attributes restate variables so a comfortable table can sit inside a com
 
 | Utility | Size / line height | Weight |
 |---|---|---|
+| `text-count` | 11 / 11px | 500 |
 | `text-small` | 12 / 16px | Inherited |
 | `text-label` | 14 / 20px | 500 |
 | `text-section-title` | 16 / 24px | 600 |
 | `text-page-title` | 24 / 32px | 600 |
 | `text-stat` | 30 / 36px | 600 |
 
-The page-header pattern reduces page titles to 20 / 28px on phones. `--font-sans`, `--font-mono` and `--font-serif` supply the type families. Use tabular figures for comparable numbers.
+`text-count` is the count on a trigger's corner, such as an action's badge or the unread notifications. The page-header pattern reduces page titles to 20 / 28px on phones. `--font-sans`, `--font-mono` and `--font-serif` supply the type families. Use tabular figures for comparable numbers.
 
 ## Motion and depth
 
-Durations are `--duration-fast: 100ms`, `--duration-base: 160ms` and `--duration-slow: 220ms`. Reduced motion caps base and slow at the fast duration and removes slide, zoom and spin effects.
+Durations are `--duration-fast: 100ms`, `--duration-base: 160ms` and `--duration-slow: 220ms`. Reduced motion caps base and slow at the fast duration and removes slide, zoom and spin effects. `--control-transition` lists what a control's hover, focus and invalid states change, its color, border color and ring, for `transition-(--control-transition)`.
 
-`--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg` provide theme-specific shadows. Dark surfaces also separate by lightness. Layer tokens are raised 1, sticky 10, shell 20, overlay 40 and toast 50. Menus and dialogs using the browser's top layer don't need arbitrary larger z-index values.
+`--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg` provide theme-specific shadows. Dark surfaces also separate by lightness. `shadow-scrim` dims the page around a box with `--overlay`, as the image editor does around its crop. Layer tokens are raised 1, sticky 10, shell 20, overlay 40 and toast 50. Menus and dialogs using the browser's top layer don't need arbitrary larger z-index values.
 
 ## Styling primitives
 

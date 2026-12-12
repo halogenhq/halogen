@@ -33,9 +33,8 @@ const statuses: Record<Status, typeof InfoIcon> = {
  * above a form's sticky actions (`--toast-offset-bottom`), and on the top edge its toasts drop from it instead.
  */
 const REGION =
-    'group/toast-region bottom-(--toast-offset-bottom) z-(--layer-toast) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-4 sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:inset-x-0 sm:data-[align=center]:mx-auto';
-const TOP =
-    'end-0 group-data-[side=top]/toast-region:top-0 group-data-[side=top]/toast-region:bottom-auto group-data-[side=top]/toast-region:origin-top group-data-[side=top]/toast-region:[--offset-y:calc(var(--toast-offset,0px)+var(--toast-index)*var(--gap)+var(--toast-swipe-y,0px))] group-data-[side=top]/toast-region:[transform:translateX(var(--toast-swipe-x,0px))_translateY(calc(var(--toast-swipe-y,0px)+var(--toast-index)*var(--peek)+var(--shrink)*var(--height)))_scale(var(--scale))] group-data-[side=top]/toast-region:data-expanded:[transform:translateX(var(--toast-swipe-x,0px))_translateY(var(--offset-y))] group-data-[side=top]/toast-region:data-starting-style:[transform:translateY(-150%)] group-data-[side=top]/toast-region:[&[data-ending-style]:not([data-swipe-direction])]:[transform:translateY(-150%)] group-data-[side=top]/toast-region:after:top-auto group-data-[side=top]/toast-region:after:bottom-full';
+    'bottom-(--toast-offset-bottom) z-(--layer-toast) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-4 sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:inset-x-0 sm:data-[align=center]:mx-auto';
+const TOP = 'end-0 toast-top';
 
 /**
  * The panel's toasts, where the panel places them (`Panel::notifications_position`), the bottom end unless it says, on a
