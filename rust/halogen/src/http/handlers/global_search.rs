@@ -138,12 +138,20 @@ async fn groups<U: PanelUser>(
 }
 
 /// The panel's searchable resources in the order their groups show: by `global_search_sort`, a
-/// resource without one at 0, and then as the panel registered them.
+/// resource without one at 0, and then as the panel registered them. A resource that the panel
+/// registers more than once, with a configuration, is searched in its first registration alone, so
+/// that a record shows once.
 fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
     let mut resources: Vec<_> = panel
         .resources
         .iter()
         .filter(|resource| resource.global_search().is_some())
+        .filter(|resource| {
+            panel
+                .resource_slugs
+                .values()
+                .any(|slug| slug == resource.identity().slug())
+        })
         .collect();
     resources.sort_by_key(|resource| {
         resource

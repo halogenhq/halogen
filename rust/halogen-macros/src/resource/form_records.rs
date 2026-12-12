@@ -49,7 +49,8 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         /// states of the form's entries that `operation`'s page shows, or on the View page of a
         /// resource with an infolist, only its route key, its title and the states of the
         /// infolist's entries outside lazy sections, with the infolist as the user may see it on
-        /// the record. The user may `view` the record when `can_view`.
+        /// the record, and the title that the resource's `record_title` gives it. The user may
+        /// `view` the record when `can_view`.
         async fn form_record(
             resource: &#resource,
             user: &#user,
@@ -85,6 +86,9 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             };
             if let Value::Object(record) = &mut record {
                 record.extend(entries.values);
+                if let ::core::option::Option::Some(title) = own_title(model) {
+                    record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
+                }
             }
             let entry_urls = entries.urls;
             let locked_form = match operation {
@@ -122,6 +126,9 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 .collect();
             let entries = infolist.entry_states(model, &attributes, &access).await?;
             record.extend(entries.values);
+            if let ::core::option::Option::Some(title) = own_title(model) {
+                record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
+            }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
                 key: attributes
                     .get(<ResourceModel as ::laravel::model::Model>::META.key.name())

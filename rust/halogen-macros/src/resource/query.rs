@@ -10,9 +10,11 @@ use super::hooks::{hook_call, takes_guests};
 use super::methods::{MarkedCalls, Marks};
 
 /// The resource's `query`, which narrows its model's queries to the user's scope, called on `query`
-/// with `user`. A relation manager's records are its related resource's, whose `query` narrows them.
+/// with `user`, and with `configuration` when it takes the resource's configuration third. A relation
+/// manager's records are its related resource's, whose `query` narrows them.
 pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
     let Declaration {
+        args,
         resource,
         model_name,
         manager,
@@ -35,12 +37,23 @@ pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
                 ),
             ));
         }
+        Some(function) if function.sig.inputs.len() == 3 && args.configuration.is_none() => {
+            return Err(syn::Error::new_spanned(
+                &function.sig.inputs,
+                format!(
+                    "`query` takes the resource's configuration third, which needs \
+                     `#[halogen::resource(.., configuration = Shelf)]`: \
+                     `fn query(query: Builder<{model_name}>, user: &User, shelf: &Shelf) -> Builder<{model_name}>`"
+                ),
+            ));
+        }
         Some(function) => {
             let name = &function.sig.ident;
+            let configuration = (function.sig.inputs.len() == 3).then(|| quote!(, configuration));
             hook_call(
                 takes_guests(function),
                 quote!(query),
-                quote!(#resource::#name(query, user)),
+                quote!(#resource::#name(query, user #configuration)),
             )
         }
         None => quote!({
@@ -435,6 +448,32 @@ mod tests {
         declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
             let narrow = narrow(declaration).unwrap().to_string();
             assert!(narrow.contains("None => reaches_nothing (query)"), "{narrow}");
+        });
+    }
+
+    #[test]
+    fn a_query_takes_the_configuration_of_a_configurable_resource() {
+        let query = quote!(
+            impl PostResource {
+                fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
+                    query
+                }
+            }
+        );
+        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
+        declared(args, query.clone(), |declaration| {
+            let narrow = narrow(declaration).unwrap().to_string();
+            assert!(
+                narrow.contains("PostResource :: query (query , user , configuration)"),
+                "{narrow}"
+            );
+        });
+        declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
+            let error = narrow(declaration).unwrap_err().to_string();
+            assert!(
+                error.starts_with("`query` takes the resource's configuration third"),
+                "{error}"
+            );
         });
     }
 }

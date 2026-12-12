@@ -1,17 +1,150 @@
 //! What a resource's own pages show beside its records: the widgets, the record's sub-navigation and
-//! title, and the modals, uploads and runs of the actions in the pages' headers and the list's rows.
-//! A relation manager's tab has no pages of its own, so it opens its rows' modals alone.
+//! title, the pages' headings, and the modals, uploads and runs of the actions in the pages' headers
+//! and the list's rows. A relation manager's tab has no pages of its own, so it opens its rows'
+//! modals alone.
 
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
 
-/// The `Resource` methods of the pages' parts, with `title_column` the column of the record's title.
-pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream) -> TokenStream {
+/// `own_title`, the title that the resource's `record_title` gives a record, which none gives
+/// without one, and `record_states`, what a list's row carries beside the record's attributes: the
+/// values of the table's computed columns, and the record's own title under `RECORD_TITLE`. The hook
+/// reads the record as it is, so it is neither `async` nor a relation manager's, whose records are the
+/// related model's resource's.
+pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStream> {
+    let Declaration {
+        resource,
+        model_name,
+        manager,
+        ..
+    } = *declaration;
+    let own_title = match declaration.function("record_title") {
+        Some(hook) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &hook.sig.ident,
+                "a relation manager's records take their titles from the related model's resource: declare \
+                 `record_title` there",
+            ));
+        }
+        Some(hook) if hook.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                hook.sig.asyncness,
+                format!(
+                    "`record_title` names the record from what it holds, so it isn't `async`: \
+                     `fn record_title(record: &{model_name}) -> String`"
+                ),
+            ));
+        }
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            quote!(::core::option::Option::Some(#resource::#name(record)))
+        }
+        None => quote!({
+            let _ = record;
+            ::core::option::Option::None
+        }),
+    };
+    Ok(quote! {
+        /// The title that the resource's `record_title` gives `record`, which its pages' records carry.
+        fn own_title(record: &ResourceModel) -> ::core::option::Option<::std::string::String> {
+            #own_title
+        }
+
+        /// What the list's row of `model` carries beside its attributes: the values of the table's
+        /// computed columns, as `lazy` says, and the record's own title.
+        fn record_states(
+            table: &::halogen::table::Table<ResourceModel>,
+            model: &ResourceModel,
+            lazy: ::halogen::table::LazyStates,
+        ) -> Map<::std::string::String, Value> {
+            let mut states = table.computed_states(model, lazy);
+            if let ::core::option::Option::Some(title) = own_title(model) {
+                states.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
+            }
+            states
+        }
+    })
+}
+
+/// The `page_heading` and `has_record_headings` of a resource with a `page_heading` hook, which takes
+/// the page, with the record of the edit and View pages, and the user, and the registration's
+/// configuration third when the resource has one. The hook may be `async`, to query the database.
+fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
+    let Declaration {
+        args,
+        resource,
+        model_name,
+        manager,
+        ..
+    } = *declaration;
+    let Some(hook) = declaration.function("page_heading") else {
+        return Ok(TokenStream::new());
+    };
+    if manager.is_some() {
+        return Err(syn::Error::new_spanned(
+            &hook.sig.ident,
+            "a relation manager has no pages of its own, so it has no `page_heading`: declare it in the related \
+             model's resource",
+        ));
+    }
+    let configuration = match (hook.sig.inputs.len(), &args.configuration) {
+        (3, Some(_)) => quote!(, &self.configuration),
+        (3, None) => {
+            return Err(syn::Error::new_spanned(
+                &hook.sig.inputs,
+                format!(
+                    "`page_heading` takes the resource's configuration third, which needs \
+                     `#[halogen::resource(.., configuration = Shelf)]`: \
+                     `fn page_heading(page: HeadingPage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
+                     laravel::Result<PageHeading>`"
+                ),
+            ));
+        }
+        _ => TokenStream::new(),
+    };
+    let name = &hook.sig.ident;
+    let call = quote!(#resource::#name(page, user #configuration));
+    let call = match hook.sig.asyncness {
+        Some(_) => quote!(#call.await),
+        None => call,
+    };
     let user = declaration.user;
-    match declaration.manager {
+    Ok(quote! {
+        fn page_heading<'a>(
+            &'a self,
+            user: &'a #user,
+            page: ::halogen::HeadingPage<'a>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
+            ::std::boxed::Box::pin(async move {
+                let downcast = |record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync)| {
+                    record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))
+                };
+                let page: ::halogen::HeadingPage<'a, ResourceModel> = match page {
+                    ::halogen::HeadingPage::Index => ::halogen::HeadingPage::Index,
+                    ::halogen::HeadingPage::Create => ::halogen::HeadingPage::Create,
+                    ::halogen::HeadingPage::Edit(record) => ::halogen::HeadingPage::Edit(downcast(record)?),
+                    ::halogen::HeadingPage::View(record) => ::halogen::HeadingPage::View(downcast(record)?),
+                };
+                #call
+            })
+        }
+
+        fn has_record_headings(&self) -> bool {
+            true
+        }
+    })
+}
+
+/// The `Resource` methods of the pages' parts, with `title_column` the column of the record's title.
+pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream) -> syn::Result<TokenStream> {
+    let user = declaration.user;
+    let page_heading = page_heading(declaration)?;
+    Ok(match declaration.manager {
         None => quote! {
+            #page_heading
+
             fn header_widgets(&self) -> &[::halogen::widgets::WidgetConfiguration<#user>] {
                 &self.header_widgets
             }
@@ -29,6 +162,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
             ) -> ::laravel::Result<::std::string::String> {
                 let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                if let ::core::option::Option::Some(title) = own_title(record) {
+                    return ::core::result::Result::Ok(title);
+                }
                 let record = to_json(record)?;
                 let title = #title_column.unwrap_or(<ResourceModel as ::laravel::model::Model>::META.route_key);
                 ::core::result::Result::Ok(::halogen::macro_support::option_text(&record[title]).unwrap_or_default())
@@ -189,7 +325,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 })
             }
         },
-    }
+    })
 }
 
 #[cfg(test)]
@@ -203,7 +339,7 @@ mod tests {
             quote!(model = Post, policy = PostPolicy),
             quote!(impl PostResource {}),
             |declaration| {
-                let code = page_methods(declaration, &quote!(None)).to_string();
+                let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
                 for method in [
                     "fn header_widgets",
                     "fn record_title",
@@ -212,7 +348,71 @@ mod tests {
                 ] {
                     assert!(code.contains(method), "{method} in {code}");
                 }
+                assert!(!code.contains("fn page_heading"), "{code}");
             },
         );
+    }
+
+    #[test]
+    fn a_records_title_comes_from_the_resources_record_title() {
+        let hook = quote!(
+            impl CommentResource {
+                fn record_title(comment: &Comment) -> String {
+                    comment.author_name.clone()
+                }
+            }
+        );
+        declared(quote!(model = Comment, policy = CommentPolicy), hook, |declaration| {
+            let code = record_titles(declaration).unwrap().to_string();
+            assert!(
+                code.contains("Some (CommentResource :: record_title (record))"),
+                "{code}"
+            );
+            assert!(code.contains(":: halogen :: schema :: RECORD_TITLE"), "{code}");
+        });
+        let hook = quote!(
+            impl CommentResource {
+                async fn record_title(comment: &Comment) -> String {
+                    comment.author_name.clone()
+                }
+            }
+        );
+        declared(quote!(model = Comment, policy = CommentPolicy), hook, |declaration| {
+            let error = record_titles(declaration).unwrap_err().to_string();
+            assert!(
+                error.starts_with("`record_title` names the record from what it holds"),
+                "{error}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_page_heading_reads_the_record_and_the_configuration() {
+        let hook = quote!(
+            impl PostResource {
+                async fn page_heading(page: HeadingPage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            }
+        );
+        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
+        declared(args, hook.clone(), |declaration| {
+            let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
+            assert!(
+                code.contains("PostResource :: page_heading (page , user , & self . configuration) . await"),
+                "{code}"
+            );
+            assert!(
+                code.contains("fn has_record_headings (& self) -> bool { true }"),
+                "{code}"
+            );
+        });
+        declared(quote!(model = Post, policy = PostPolicy), hook, |declaration| {
+            let error = page_methods(declaration, &quote!(None)).unwrap_err().to_string();
+            assert!(
+                error.starts_with("`page_heading` takes the resource's configuration third"),
+                "{error}"
+            );
+        });
     }
 }

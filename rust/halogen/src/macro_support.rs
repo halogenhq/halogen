@@ -22,8 +22,8 @@ pub use crate::model_database::{connection, is_null, quote_column, settle, text_
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
-    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
-    edit_attributes, index_attributes, nested_parent, parse_key, version_token,
+    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update,
+    configured_labels, decode_key, edit_attributes, index_attributes, nested_parent, parse_key, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
