@@ -721,13 +721,20 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
-// it sends a toast that tells when to try again, and is a 429.
-func (pg *resourcePages[U]) throttle(r *web.Request, limit *rate.Limit, scope string) error {
+// it sends the action's toast, or one that tells when to try again, and is a
+// 429.
+func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
 	}
-	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), *limit)
+	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		if limit.Notification != nil {
+			if sent := limit.Notification(r, tooMany.RetryAfter); sent != nil {
+				return sent
+			}
+			return err
+		}
 		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
