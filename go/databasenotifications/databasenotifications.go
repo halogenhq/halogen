@@ -74,7 +74,7 @@ func (n *Notifications) Register(app *laravel.Registrar) error {
 	if n.table == "" {
 		return errors.New("databasenotifications: New takes the table that keeps the notifications, such as \"notifications\"")
 	}
-	app.NotificationChannels(notification.NewChannel(Channel, route, n.store))
+	app.NotificationChannels(notification.NewChannel(Channel, route, n.Store))
 	n.registered.Store(true)
 
 	return nil
@@ -112,8 +112,10 @@ func route(user auth.Authenticatable) string {
 	return user.AuthIdentifier()
 }
 
-// store keeps message in user's notifications, unread.
-func (n *Notifications) store(ctx context.Context, user string, message Message) error {
+// Store keeps message in the notifications of the user whose key is user,
+// unread, at once: what the channel does as it delivers a notification, and
+// a delivery that checked its user's access itself, as a discussion's does.
+func (n *Notifications) Store(ctx context.Context, user string, message Message) error {
 	return db.Table(n.table).Insert(ctx, db.Values{
 		"id":         str.ULID(),
 		"user_id":    user,

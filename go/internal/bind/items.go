@@ -101,6 +101,9 @@ type Content struct {
 	Format   richcontent.Format
 	Rules    *richcontent.Rules
 	Mentions *Mentions
+	// Collaborative is whether the users who may edit a record write the
+	// editor together, in a draft that a save takes.
+	Collaborative bool
 }
 
 // Block returns the custom block of the editor whose ID is id, when it has

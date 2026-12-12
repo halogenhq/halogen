@@ -459,8 +459,10 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 // exports and imports last written more than its ExportsRetention ago, on
 // the panel's files disk and each disk that an export's or an import's
 // FileDisk names, with the record of the rows of its imports that started
-// as long ago. The panel runs it every hour on the application's schedule,
-// and halogen:prune at once.
+// as long ago. It deletes the discussions' messages of the records that no
+// longer exist, and the collaborative drafts left idle past their
+// retention, too. The panel runs it every hour on the application's
+// schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
 	if err != nil {
@@ -503,6 +505,13 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 				return deleted, err
 			}
 		}
+	}
+
+	if err := p.pruneDiscussions(ctx); err != nil {
+		return deleted, err
+	}
+	if err := p.pruneDrafts(ctx); err != nil {
+		return deleted, err
 	}
 
 	return deleted, p.pruneActivity(ctx)

@@ -29,10 +29,12 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // Issues is the newsletter's issues, which the editors compose step by step:
 // each step validates before the next opens, and an issue that exists has
 // been through them, so its edit page opens any step at once. The readers
-// already have a sent issue, so its form no longer changes it.
+// already have a sent issue, so its form no longer changes it. The editors
+// plan each issue in its own thread.
 func Issues() *halogen.Resource[models.Issue, models.User] {
 	return halogen.NewResource[models.Issue, models.User]().
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
+		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		Policy(halogen.Policy[models.Issue, models.User]{
 			ViewAny: policies.ViewAnyIssues,

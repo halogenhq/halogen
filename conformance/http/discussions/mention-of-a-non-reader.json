@@ -1,0 +1,49 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Bao, a contributor, asks in the review thread of his post 6. His mention of Minh, an editor who reads the post, notifies her; An, an author whose scope keeps out Bao's post, and a user who doesn't exist are named back as unnotified. An doesn't reach the thread, and the mention picker offers Minh alone of the two.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": { "body": "@Minh Nguyen, can I cut the intro? @An Pham did last week.", "mentions": [2, 3, 999] }
+            },
+            "response": {
+                "status": 201,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "message": { "isOwn": true, "canEdit": true, "canDelete": true, "$etc": true },
+                    "unnotified": [3, 999]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion/mentions",
+                "query": { "search": "An Pham" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion/mentions",
+                "query": { "search": "Minh" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "id": 2, "$etc": true }] }
+        }
+    ]
+}

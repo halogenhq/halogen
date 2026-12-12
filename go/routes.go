@@ -163,6 +163,8 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 		p.childRoutes(route, pages)
 	}
 	p.transferRoutes(route, pages)
+	p.discussionRoutes(route, pages)
+	p.collaborationRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
 		route.Post("/", handle((*resourcePages[U]).relationStore)).Name("store").Middleware(precognitive)
 		route.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
@@ -178,26 +180,36 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 
 // childRoutes registers the routes of a record that a resource's nested
 // resources share the shape of: the one-time link of a record action's
-// download, which a nested resource's records' View pages share, and the
+// download, which a nested resource's records' View pages share, the
 // create of a nested resource's record, which answers under its parent
-// record. In keeps each to its fixed segment and the nested resources'
-// slugs.
+// record, and a discussion's post and mention picker. In keeps each to its
+// fixed segment and the nested resources' slugs.
 func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
 	for i, child := range children {
 		slugs[i] = child.Labels().Slug
 	}
+	segments := slugs
+	if p.hasRecordDiscussions(pages.resource) {
+		segments = append([]string{discussionSegment}, slugs...)
+	}
 	route.Get("/{record}/{downloads}/{token}", func(r *web.Request) *web.Response {
-		if r.PathValue("downloads") == "action-downloads" {
+		switch r.PathValue("downloads") {
+		case "action-downloads":
 			return pages.actionDownload(r)
+		case discussionSegment:
+			return p.discussionChild(r, pages, r.PathValue("token"))
 		}
 		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages[U]).show)
-	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, slugs...)...))
-	if len(children) > 0 {
+	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, segments...)...))
+	if len(segments) > 0 {
 		route.Post("/{record}/{child}", func(r *web.Request) *web.Response {
+			if r.PathValue("child") == discussionSegment {
+				return p.discussionChild(r, pages, "")
+			}
 			return p.asChild(r, pages, r.PathValue("child"), "", (*resourcePages[U]).store)
-		}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests)).Where("child", routing.In(slugs...))
+		}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests)).Where("child", routing.In(segments...))
 	}
 }
 

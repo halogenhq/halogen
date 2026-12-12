@@ -52,7 +52,8 @@ import (
 // a date goes out at once, and a save of a live post tells whoever saved it
 // that readers see it at once. Two posts of a title never share an address:
 // a save that would give a post another one's slug writes nothing, its tags
-// included.
+// included. A post's writer and the editors talk it over in its review
+// thread, which the board and the moderators read.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	posts := halogen.NewResource[models.Post, models.User]()
 
@@ -97,7 +98,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			Delete:  policies.DeletePost,
 			// Editors share their views of the posts with the newsroom.
 			ShareViews: policies.ShareViewsOfPosts,
+			Discuss:    policies.DiscussPost,
 		}).
+		Discussions().
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				// The policy sees a post as it was before the write, so it
