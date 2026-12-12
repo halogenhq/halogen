@@ -125,7 +125,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows)
+			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(declared.Table))
 		}),
 		"filterIndicators": loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
 			read, err := rows()
@@ -145,6 +145,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
 	pg.listProps(r, query, rows, lazy, lazyLoaded)
+	scrollProps(declared, rows, lazy)
 	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)
 	if lazyLoaded {
 		lazy["query"] = inertia.Defer(func(context.Context) (*schema.TableQuery, error) {
@@ -222,6 +223,9 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		if read.bulkActions[key], err = pg.bulkNames(r, row); err != nil {
 			return indexRows{}, err
 		}
+	}
+	if err := pg.labelCells(r, listing.Records); err != nil {
+		return indexRows{}, err
 	}
 	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
 		return indexRows{}, err
@@ -978,11 +982,10 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	return abilities, nil
 }
 
-// recordVersions returns the version of each of rows that a toolbar action
-// requiring versions may select, none when no toolbar action requires them.
-func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any) (schema.Nullable[schema.RecordVersions], error) {
+// recordVersions supplies versions for editable cells and actions that check them.
+func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	locks, ok := pg.resource.(recordLocks)
-	if !ok || !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+	if !ok || !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}

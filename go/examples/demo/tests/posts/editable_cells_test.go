@@ -121,3 +121,51 @@ func TestClosingCommentsOverANewerSaveWritesNothing(t *testing.T) {
 func equalMinutes(a, b *int32) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
+
+func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	list := editor.Get("/admin/forge/posts?sort=id").AssertOK()
+	halogentest.AssertCellLabel(t, list, 1, "category_id", "News")
+	log.take()
+	list.ReloadOnly("records").AssertOK()
+	readsOfSections := 0
+	for _, query := range log.take() {
+		if reads(query, "categories") {
+			readsOfSections++
+		}
+	}
+	if readsOfSections != 1 {
+		t.Errorf("read sections %d times for one page", readsOfSections)
+	}
+	section, err := model.Query[models.Category]().WhereEq("name", "Databases").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := model.Query[models.Category]().WhereEq("name", "Firmware").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	halogentest.UpdateColumn(editor.WithoutRedirects(), "/admin/forge/posts/1", "category_id", foreign.ID, nil).AssertUnprocessable().AssertInvalid("category_id")
+	halogentest.UpdateColumn(editor.From("/admin/forge/posts").WithoutRedirects(), "/admin/forge/posts/9", "category_id", section.ID, halogentest.TableRecordVersion(t, list, 9)).AssertFound()
+	halogentest.AssertCellLabel(t, editor.Get("/admin/forge/posts?sort=id").AssertOK(), 9, "category_id", "Databases")
+}
+
+func TestACategoryCopyKeepsTheWritersScopeAndRejectsAnOversizedSelection(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	target := draftBy(t, ctx, writer, "Part two")
+	other := draftBy(t, ctx, halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "contributor"), "Part three")
+	run := func(posts []int64) *webtest.Response {
+		return halogentest.CallAction(writer.WithoutRedirects(), "/admin/forge/posts/1", "copy-category-to-selected", map[string]any{"posts": posts})
+	}
+	run(make([]int64, 1001)).AssertStatus(413)
+	run([]int64{target.ID, other.ID}).AssertFound()
+	got := postWithID(t, ctx, target.ID)
+	if got.CategoryID == nil || *got.CategoryID != *postWithID(t, ctx, 1).CategoryID || postWithID(t, ctx, other.ID).CategoryID != nil {
+		t.Error("the copy did not keep to the writer's posts")
+	}
+}

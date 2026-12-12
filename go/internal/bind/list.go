@@ -268,6 +268,7 @@ func (c RelatedColumn) held() *db.Query {
 
 // Searched are the columns that a search looks in, and how it matches them.
 type Searched struct {
+	Whole bool
 	// Columns are the model's columns.
 	Columns []string
 	// Exact are those of Columns whose search matches their exact text,
@@ -303,7 +304,13 @@ const (
 // contained in one of the columns, ignoring case and accents but in its
 // exact columns, and the user's text matches literally.
 func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) (*model.Builder[M], bool, error) {
-	words := searchTerms(search)
+	var words []string
+	if !searched.Whole {
+		words = searchTerms(search)
+	} else if strings.TrimSpace(search) != "" {
+		phrase := []rune(strings.TrimSpace(search))
+		words = []string{string(phrase[:min(len(phrase), maxSearchLength)])}
+	}
 	if len(words) == 0 {
 		return b, false, nil
 	}

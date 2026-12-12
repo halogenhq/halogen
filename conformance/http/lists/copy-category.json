@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor files a selected post under the first post's section. Duplicate and missing keys add no copies, and the list labels the chosen category.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST", "path": "/admin/forge/posts/1/actions/copy-category-to-selected",
+                "headers": { "Accept": "application/json" }, "from": "/admin/forge/posts", "json": { "posts": ["4", 4, "999999", "invalid"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true, "query": { "search": "PostgreSQL 18 in practice" } },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Copied the category to 1 posts.", "$etc": true }], "$etc": true },
+                "props": {
+                    "records": { "data": [{ "id": 4, "$cells": { "category_id": { "label": "News", "$etc": true }, "$etc": true }, "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/posts/1/actions/copy-category-to-selected", "headers": { "Accept": "application/json" }, "json": { "posts": 4 } },
+            "response": { "status": 422 }
+        }
+    ]
+}
