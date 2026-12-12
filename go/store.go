@@ -449,8 +449,3 @@ func (r *Resource[M, U]) storedVersion(record *M) (schema.RecordVersion, bool) {
 func (r *Resource[M, U]) storedListing(req *web.Request, query schema.TableQuery) (Listing, error) {
 	return r.records.table.read(req, query, "page")
 }
-
-// isStored reports whether the resource's records live in a record store.
-func (r *Resource[M, U]) isStored() bool {
-	return r.records != nil
-}

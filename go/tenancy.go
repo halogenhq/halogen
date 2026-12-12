@@ -169,7 +169,7 @@ type tenantOptions[U auth.Authenticatable] struct {
 // digits, - and _.
 func isSegment(segment string) bool {
 	return segment != "" && !strings.ContainsFunc(segment, func(c rune) bool {
-		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_')
+		return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_'
 	})
 }
 
