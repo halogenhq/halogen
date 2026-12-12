@@ -30,7 +30,7 @@ Add a range of days that the orders were placed in to the orders list. Either en
 `laravel.New` returns, for Shop's products with a date filter on their stock:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the stock date filter keeps a int column, which only a time.Time or a date.Date column is
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the stock date filter keeps its column, whose type int is neither a time.Time nor a date.Date
 ```
 
 </details>

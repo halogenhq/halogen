@@ -80,7 +80,7 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	days := held == reflect.TypeFor[date.Date]()
 	switch {
 	case !days && held != reflect.TypeFor[time.Time]():
-		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter keeps a %s column, which only a time.Time or a date.Date column is", field.Column, field.Type)
+		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter keeps its column, whose type %s is neither a time.Time nor a date.Date", field.Column, field.Type)
 	case days && f.time:
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter takes no time: its column holds dates, so drop Time", field.Column)
 	}
