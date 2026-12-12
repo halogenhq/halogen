@@ -273,6 +273,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
 		}
+		if problem := bind.FormActionsProblem(bound.Actions, fmt.Sprintf("the %s action's modal", name)); problem != nil {
+			problems = append(problems, problem)
+		}
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs

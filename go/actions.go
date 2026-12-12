@@ -253,10 +253,11 @@ func uploadProblem(action *bind.Action) string {
 	return ""
 }
 
-// managedUploadProblems refuses the actions of a relation manager's
-// resource whose modal uploads files: the upload route takes files only for
-// a resource's own actions.
-func (r *Resource[M, U]) managedUploadProblems() error {
+// managedProblems refuses what a relation manager's resource can't run: an
+// action whose modal uploads files, since the upload route takes files only
+// for a resource's own actions, and a form action that the server runs,
+// since only a resource's own create and edit forms run them.
+func (r *Resource[M, U]) managedProblems() error {
 	var problems []error
 	for place := range places {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
@@ -264,6 +265,9 @@ func (r *Resource[M, U]) managedUploadProblems() error {
 				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
 			}
 		}
+	}
+	if problem := bind.FormActionsProblem(r.actions.form, "its form"); problem != nil {
+		problems = append(problems, problem)
 	}
 
 	return errors.Join(problems...)

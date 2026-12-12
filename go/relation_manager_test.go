@@ -147,3 +147,66 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
+
+// retitle is a form action of a book's form, which only a resource's own
+// create and edit forms run.
+type retitle struct{}
+
+func (retitle) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
+	return d
+}
+
+func (retitle) Authorize(context.Context, *user, *book) error { return nil }
+
+func (retitle) Handle(context.Context, *form.State, *book, *user) (*action.Result, error) {
+	return action.None(), nil
+}
+
+// guess is a form action of the photograph modal's input.
+type guess struct{}
+
+func (guess) Definition(d *action.Definition[photo, struct{}]) *action.Definition[photo, struct{}] {
+	return d
+}
+
+func (guess) Authorize(context.Context, *user, *photo) error { return nil }
+
+func (guess) Handle(context.Context, *form.State, *photo, *user) (*action.Result, error) {
+	return action.None(), nil
+}
+
+// caption is a record action whose modal shows a form action, which no
+// route runs.
+type caption struct{}
+
+func (caption) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {
+	return d.Schema(func(in *photo) []form.Component {
+		return []form.Component{form.NewTextInput(&in.Path).SuffixAction(action.NewFormAction(guess{}))}
+	})
+}
+
+func (caption) Authorize(context.Context, *user, *book) error { return nil }
+
+func (caption) Handle(context.Context, *book, *user, photo) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
+	err := books().RecordActions(action.NewRecordAction(caption{})).Boot()
+	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms run them"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a modal with a form action boots with %v", err)
+	}
+}
+
+func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Form(func(b *book) *form.Form {
+			return form.New(form.NewTextInput(&b.Title).Required().SuffixAction(action.NewFormAction(retitle{})))
+		}).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms run them"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
