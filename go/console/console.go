@@ -2,9 +2,11 @@
 // scaffolds an application's admin panel, make:halogen-resource, which
 // writes a resource over a model, make:halogen-action, which writes an
 // action of its rows or its table's selection, make:halogen-relation-manager,
-// which writes the manager of a model's relation, and make:halogen-user,
-// which creates a user who logs in to the panels. The application lists them in
-// laravel.Options.Commands, once for its user type:
+// which writes the manager of a model's relation, make:halogen-exporter and
+// make:halogen-importer, which write a resource's export and import, and
+// make:halogen-user, which creates a user who logs in to the panels. The
+// application lists them in laravel.Options.Commands, once for its user
+// type:
 //
 //	Commands: console.Commands[models.User](),
 //
@@ -42,7 +44,7 @@ const panelDir = "admin"
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands.
 func Commands[U auth.Authenticatable]() []laravel.Command {
-	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeRelationManager{}, &MakeUser[U]{}}
+	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeRelationManager{}, &MakeExporter{}, &MakeImporter{}, &MakeUser[U]{}}
 }
 
 // modulePath returns the module path that base's go.mod declares, which the
