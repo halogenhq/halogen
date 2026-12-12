@@ -3,6 +3,7 @@
     "missing": [
         { "case": "imports/example", "phase": "P70" },
         { "case": "imports/import", "phase": "P70" },
+        { "case": "imports/refused", "phase": "P70" },
         { "case": "lists/cell-write-row", "phase": "P70" },
         { "case": "lists/date-filter", "phase": "P70" },
         { "case": "lists/reorderings", "phase": "P70" },

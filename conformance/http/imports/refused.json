@@ -1,0 +1,26 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The policy decides who may import before the file is checked, as a form request authorizes before it validates: a viewer, who writes no posts, gets the policy's 403 for a file of a type that no import reads, and an editor, who may import posts, gets the file's 422 for the same file.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/imports",
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "notes.exe", "content": "MZ" } }
+            },
+            "response": { "status": 403, "json": { "message": "$any", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/imports",
+                "persona": "editor",
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "notes.exe", "content": "MZ" } }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "file": ["$any"] } } }
+        }
+    ]
+}
