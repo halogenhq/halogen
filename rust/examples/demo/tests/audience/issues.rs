@@ -8,7 +8,7 @@ use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, StoryBlock, Subscriber, SubscriberStatus,
-    User,
+    User, Visibility,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -551,6 +551,69 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_public_storys_address_is_its_page_on_the_website(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "Async Rust in production",
+        canonical_url: Some("https://partners.example/async-rust".to_owned()),
+    })
+    .await?;
+    let filled = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .form_state::<IssueResource>(draft_issue(post.id))
+        .set_block_item(
+            Issue::sections,
+            1,
+            IssueSection::story,
+            StoryBlock::post_id,
+            Some(post.id),
+        )
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .json();
+    let url = filled["state"]["sections.1.data.url"]
+        .as_str()
+        .expect("the story's address")
+        .to_owned();
+    let path = format!("/{}/posts/{}", forge.slug, post.slug);
+    assert!(
+        url.ends_with(&path),
+        "the story links to the post's page, not where it first ran: {url}"
+    );
+
+    // Anyone reads the page; a draft, a members' post and another title's address are not found.
+    let page = app.get(path.as_str()).await;
+    page.assert_ok();
+    assert!(
+        page.text().contains("<h1>Async Rust in production</h1>"),
+        "{}",
+        page.text()
+    );
+    let draft = create!(Post::factory() { publication: &forge, user: &editor, title: "Unfinished" }).await?;
+    let members = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "For members",
+        visibility: Visibility::Members,
+    })
+    .await?;
+    let anvil = anvil().await?;
+    for hidden in [
+        format!("/{}/posts/{}", forge.slug, draft.slug),
+        format!("/{}/posts/{}", forge.slug, members.slug),
+        format!("/{}/posts/{}", anvil.slug, post.slug),
+    ] {
+        app.get(hidden.as_str()).await.assert_not_found();
+    }
     Ok(())
 }
 
