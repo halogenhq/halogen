@@ -110,13 +110,14 @@ pub fn check_written_cell<M: 'static>(table: &super::Table<M>, record: &M) -> la
 
 type CellFn<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
 
-/// The closures that give each record's cell a tooltip, a color, an icon or a description of its
-/// own, such as `TextColumn::tooltip_with`. The list evaluates them on the server, into each row.
+/// The closures that give each record's cell a tooltip, a color, an icon, a description or a URL of
+/// its own, such as `TextColumn::tooltip_with`. The list evaluates them on the server, into each row.
 pub(crate) struct CellStates<M> {
     pub(crate) tooltip: Option<CellFn<M, String>>,
     pub(crate) color: Option<CellFn<M, Color>>,
     pub(crate) icon: Option<CellFn<M, Icon>>,
     pub(crate) description: Option<CellFn<M, String>>,
+    pub(crate) url: Option<CellFn<M, String>>,
 }
 
 impl<M> Default for CellStates<M> {
@@ -126,6 +127,7 @@ impl<M> Default for CellStates<M> {
             color: None,
             icon: None,
             description: None,
+            url: None,
         }
     }
 }
@@ -138,6 +140,7 @@ impl<M> CellStates<M> {
             color: self.color.as_ref().and_then(|cell| cell(record)),
             icon: self.icon.as_ref().and_then(|cell| cell(record)),
             description: self.description.as_ref().and_then(|cell| cell(record)),
+            url: self.url.as_ref().and_then(|cell| cell(record)),
             ..CellState::default()
         };
         (!state.is_empty()).then_some(state)

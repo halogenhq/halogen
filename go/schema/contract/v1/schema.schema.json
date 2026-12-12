@@ -2261,6 +2261,10 @@
                 "tooltip": {
                     "description": "The text shown on hover or focus of the cell.",
                     "type": "string"
+                },
+                "url": {
+                    "description": "The URL that the cell's value links to, in place of the row's link.",
+                    "type": "string"
                 }
             },
             "type": "object",
@@ -6029,6 +6033,10 @@
                                 "$ref": "#/$defs/ValueLabel"
                             },
                             "type": "array"
+                        },
+                        "openUrlInNewTab": {
+                            "description": "Whether the URL that a row carries for the cell opens in a new tab.",
+                            "type": "boolean"
                         },
                         "size": {
                             "description": "The size of each icon. It defaults to large.",
@@ -10852,6 +10860,10 @@
                                     "$ref": "#/$defs/NumberFormat"
                                 }
                             ]
+                        },
+                        "openUrlInNewTab": {
+                            "description": "Whether the URL that a row carries for the cell opens in a new tab.",
+                            "type": "boolean"
                         },
                         "placeholder": {
                             "description": "The text shown, muted, for a missing value.",

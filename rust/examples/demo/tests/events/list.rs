@@ -149,3 +149,44 @@ async fn the_list_finds_a_meetup_by_its_title_or_venue(app: Application) -> lara
     }
     Ok(())
 }
+
+#[laravel::test]
+async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let viewer = staff(Role::Viewer).await?;
+    create!(Meetup::factory() {
+        title: "Rust night",
+        starts_at: laravel::now().plus(1.week()).timestamp(),
+        online: true,
+        stream_url: Some("https://stream.example/rust-night".to_owned()),
+    })
+    .await?;
+    create!(Meetup::factory() {
+        title: "Go night",
+        starts_at: laravel::now().plus(2.weeks()).timestamp(),
+        online: false,
+        stream_url: Some("https://stream.example/go-night".to_owned()),
+    })
+    .await?;
+
+    // The camera links to the stream, in a new tab; a meetup in the room only keeps its row's link.
+    let index = app
+        .halogen()
+        .tenant(&forge)
+        .index::<MeetupResource>()
+        .acting_as_staff(&viewer)
+        .await
+        .assert_halogen();
+    index
+        .equals("records.data.0.title", "Rust night")
+        .equals("records.data.0.$cells.online.url", "https://stream.example/rust-night")
+        .equals("records.data.1.title", "Go night")
+        .missing("records.data.1.$cells.online");
+    let place = index
+        .prop("resource.table.columns")
+        .and_then(|columns| columns.as_array())
+        .and_then(|columns| columns.iter().find(|column| column["name"] == "online"))
+        .expect("the Where column");
+    assert_eq!(place["openUrlInNewTab"], json!(true));
+    Ok(())
+}

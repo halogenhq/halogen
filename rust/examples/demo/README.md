@@ -758,6 +758,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `column_group(ColumnGroup::new("Publishing", ..))` | Posts: published, published at and expires on | | [Columns](../../../docs/rust/tables/layout.md) |
 | `IconColumn::boolean` | Post `published` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `true_icon`, `false_icon`, `true_color`, `false_color`, `IconColumn::labels`, `icon_only` | Meetup `online` (`Icon::Video`, `Icon::MapPin`), named "Streamed" or "In the room only" on hover; `tests/events/list.rs` | An organiser tells a streamed meetup from a room-only one without a column of words, and a screen reader hears which. | [Columns](../../../docs/rust/tables/icon-column.md) |
+| `url_with`, `open_url_in_new_tab`, a cell that links to its row's URL in place of the row's link | Meetup `online`, whose camera opens a streamed meetup's stream in a new tab; `tests/events/list.rs` | An organiser checks that a meetup's stream is up from the list, and keeps the list open beside it. | [Columns](../../../docs/rust/tables/icon-column.md) |
 | `IconColumn::icons`, `colors` | Meetup `kind` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `IconColumn::list`, `icons`, `size(IconSize::Small)` | Meetup `audiences` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `ImageColumn::alt`, `disk`, `image_width(48)`, `image_height(32)` | Post `cover` | Covers are landscape, as the website crops them. | [Columns](../../../docs/rust/tables/image-column.md) |

@@ -97,6 +97,9 @@ pub struct CellState {
     /// of the related record that a relationship select column's value keys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The URL that the cell's value links to, in place of the row's link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 impl CellState {

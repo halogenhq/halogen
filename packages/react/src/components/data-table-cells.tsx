@@ -1,4 +1,4 @@
-import { isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
@@ -87,7 +87,14 @@ export function DataCell({
     const target = rows.target(record);
     const action =
         'action' in column && typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
-    const wrap = action
+    const url = cellState(record, column.name)?.url;
+    const wrap = url
+        ? (content: ReactNode) => (
+              <CellLink url={url} newTab={'openUrlInNewTab' in column && column.openUrlInNewTab === true}>
+                  {content}
+              </CellLink>
+          )
+        : action
         ? (content: ReactNode) => (
               <button
                   type="button"
@@ -112,6 +119,7 @@ export function DataCell({
           : undefined;
     const editable = isEditableColumn(column);
     const title = column.name === rows.title;
+    const ownClick = withoutClick(column) || editable || !!url;
     const cell = (
         <ColumnCell
             column={column}
@@ -122,7 +130,7 @@ export function DataCell({
             truncate={truncate || title}
         />
     );
-    const kept = withoutClick(column) || editable ? <div data-without-click="">{cell}</div> : cell;
+    const kept = ownClick ? <div data-without-click="">{cell}</div> : cell;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw.
@@ -194,6 +202,31 @@ export function Fixed({ width, children }: { width: number | undefined; children
         <div className="truncate" style={{ maxWidth: width - CELL_PADDING }}>
             {children}
         </div>
+    );
+}
+
+/**
+ * The link of a cell to the URL that its row carries for it, in place of the row's link: an Inertia visit into the
+ * panel, a plain link anywhere else, and to a new tab when the column says so.
+ */
+function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
+    const rows = use(RowsContext)!;
+    const className =
+        'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+    if (newTab)
+        return (
+            <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
+                {children}
+            </a>
+        );
+    return isPanelUrl(url, rows.panelPath) ? (
+        <Link href={url} className={className}>
+            {children}
+        </Link>
+    ) : (
+        <a href={url} className={className}>
+            {children}
+        </a>
     );
 }
 

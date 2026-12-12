@@ -648,6 +648,21 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
+    /// Links each record's cell to the URL that `url` gives it, or to its row's page for `None`, as
+    /// in `url_with(|post: &Post| StaffResource::url(ResourcePage::View(&post.user_id)).ok())`. The
+    /// list runs it on the server, for each row. A URL into the panel opens as a visit of the panel,
+    /// and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).
+    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.cells.url = Some(Box::new(url));
+        self
+    }
+
+    /// Opens the URL of [`url_with`](Self::url_with) in a new tab.
+    pub fn open_url_in_new_tab(mut self) -> Self {
+        self.builtin.open_url_in_new_tab = true;
+        self
+    }
+
     /// Colors each record's value with the color that `color` gives it, in place of
     /// [`colors`](Self::colors) and [`color`](Self::color), as in
     /// `color_with(|meetup: &Meetup| meetup.is_full().then_some(Color::Danger))`. The list runs it on

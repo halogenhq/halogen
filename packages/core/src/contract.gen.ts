@@ -5633,6 +5633,10 @@ export type TextColumn = ColumnBase & {
      */
     numeric?: NumberFormat;
     /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * The text shown, muted, for a missing value.
      */
     placeholder?: string;
@@ -5722,6 +5726,10 @@ export type IconColumn = ColumnBase & {
      * focus of them. They also name the icons to assistive technology.
      */
     labels?: ValueLabel[];
+    /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
     /**
      * The size of each icon. It defaults to large.
      */
@@ -10715,6 +10723,10 @@ export interface CellState {
      * The text shown on hover or focus of the cell.
      */
     tooltip?: string;
+    /**
+     * The URL that the cell's value links to, in place of the row's link.
+     */
+    url?: string;
 }
 /**
  * The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble
