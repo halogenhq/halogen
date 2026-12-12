@@ -12,19 +12,17 @@ prerequisites:
 filament: Dashboard
 ---
 
-Give related widgets a page where the team can filter and read their data together.
-
-Before you start, read [Dashboards and widgets](index.md) and define the content with a [stats overview](stats.md) or a [chart](charts.md).
+Put related widgets on one page so the team can filter them together. Start with [Dashboards and widgets](index.md) and prepare a [stats overview](stats.md) or a [chart](charts.md).
 
 ## Set the home page
 
-Build the dashboard with `halogen.NewDashboard`, which takes the panel's user type, the filters type and the slug, then list its widgets:
+Pass the panel's user type, the shared filters type and an empty slug to `halogen.NewDashboard`. Register each widget with `halogenwidgets.New` and use `Eager` for a widget that should load with the page.
 
 ::include[../../../go/examples/shop/admin/dashboard.go#widgets/dashboards/1]{meta='title="admin/dashboard.go"'}
 
-List it on the panel with `Dashboards(ShopDashboard())`. The empty slug places it at `/admin`, or the current tenant's panel path. The logo, **Dashboard** item and home links lead there. `Title` replaces the translated home heading.
+Register the dashboard on the panel with `Dashboards(ShopDashboard())`. The empty slug gives it the panel's path, such as `/admin`, within the current tenant when there is one. The logo, **Dashboard** item and home links lead there. Set `Title` to replace the translated heading.
 
-`halogenwidgets.New` registers a widget with default loading, and its setters, such as `Eager`, configure that registration. A widget listed twice fails the boot:
+Register each widget once. A duplicate stops the panel from booting.
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its widgets place the revenue-per-week widget twice: place it once
@@ -32,61 +30,63 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Arrange the grid
 
-The default fits two columns when each has at least 14 rem available. Stats overviews and tables span the grid; charts occupy one column. `Columns` sets the most columns, and `ResponsiveColumns` sets explicit counts by container size:
+The grid fits two columns when each has at least 14 rem of space. Stats overviews and tables fill a row by default. Charts take one column. Set the maximum with `Columns` or specify counts by container size with `ResponsiveColumns`.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/columns/dashboard.go#widgets/dashboards/2]{meta='title="admin/dashboard.go"'}
 
-Each widget's registration can set `ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan` or `VisibleFrom`. Container widths, rather than the browser width alone, determine the layout.
+On each widget registration, choose a span with `ColumnSpan`, `ColumnSpanFull` or `ResponsiveColumnSpan`. Use `VisibleFrom` to show the widget only when its container is wide enough.
 
 ## Add an authorized reports page
 
-A nonempty slug and title produce an additional dashboard:
+Give the reports dashboard a slug and title and register it beside the home dashboard.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/reports/reports.go#widgets/dashboards/3]{meta='title="admin/reports.go"'}
 
-List it on the panel beside the home dashboard. **Reports** opens at `/admin/reports`. `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` choose its sidebar item's label, icon, group and order; `WithoutNavigation` keeps the routes without an item. Dashboards don't belong to clusters.
+**Reports** opens at `/admin/reports`. Set the sidebar item's label, icon, group and order with `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort`. Use `WithoutNavigation` to keep the routes and omit the item.
 
-Every user of the panel may open a dashboard unless `VisibleFor` names an ability. A denial hides the sidebar and palette entries and returns `403`, with the ability's message, on a direct visit. Header-action and filter-option requests check the ability again.
+By default every panel user can open the page. With `VisibleFor`, a user who lacks the ability sees neither a sidebar item nor a palette entry. A direct visit returns `403` with the denial message. Header actions and filter options check the ability on every request.
 
 ## Filter the widgets
 
-Declare the shared filter values as a struct with JSON names. A relationship select needs the relationship's field beside its key:
+Define the shared values in the widgets' package as a struct with JSON names. For a relationship select, include the relationship field alongside its key.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/filters/widgets/report_filters.go#widgets/dashboards/4]{meta='title="admin/widgets/report_filters.go"'}
 
-The struct lives in the widgets' package, which the dashboard's package imports. Name it as the dashboard's filters type and build their form with `Filters`:
+Import that package in the dashboard, pass the struct as the filters type and build the form with `Filters`.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/filters/admin/reports.go#widgets/dashboards/5]{meta='title="admin/reports.go"'}
 
-Each widget on this dashboard reads that same filters type, validated, through its context's `Filters`:
+Read the validated values from `Filters` on the widget's context.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/filters/widgets/daily_revenue.go#widgets/dashboards/6]{meta='title="admin/widgets/daily_revenue.go"'}
 
-Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option route, which answers `404` when the panel has no resource of the related model.
+The query string carries values such as `filters[from]=2026-11-01`. Invalid input shows errors on the form and gives the widgets default values. The dashboard's field-option route applies the related resource's policy and scope. It returns `404` if the panel has no resource for that model.
 
-The boot refuses what a dashboard's filters can't do: the `Unique` rule, `AfterStateUpdated`, file uploads, form actions and expressions that read one another in a cycle. Use `struct{}` as the filters type for a dashboard without shared filters.
+The boot check rejects `Unique`, `AfterStateUpdated`, file uploads, form actions and cycles between expressions in a dashboard's filters. Use `struct{}` for a dashboard without filters.
 
-`PersistFilters` remembers the filters per user and tenant. URL filters take precedence; clearing filters or logging out clears remembered values. `FiltersInModal` moves the form into a modal opened with **Filters** and an active count.
+`PersistFilters` remembers values for each user and tenant. URL values take precedence. Clearing the filters or logging out clears the saved values. With `FiltersInModal`, the **Filters** button shows the active count and opens the form in a modal.
 
 ## Add header actions
 
-Write a page action for the dashboard, an action that runs on no record. This one cancels pending orders older than seven days:
+Use a page action for work that runs without a record. This action cancels pending orders older than seven days.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/actions/cancel_unpaid_orders.go#widgets/dashboards/7]{meta='title="admin/cancel_unpaid_orders.go"'}
 
-List it in the dashboard's header:
+Register the action in the dashboard's header.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/actions/reports.go#widgets/dashboards/8]{meta='title="admin/reports.go"'}
 
-Requests to `/admin/reports/actions/{action}` require both the dashboard's ability and the action's `Authorize`. An action that isn't a page action, an action listed twice and key bindings that clash fail the boot, as [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses) describes.
+Requests to `/admin/reports/actions/{action}` must pass both the dashboard's ability check and the action's `Authorize`. The panel rejects record actions, duplicate registrations and conflicting key bindings at boot. See [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses).
 
 ## Choose another home destination
 
-To open the orders list, omit the empty-slug dashboard and set a home URL:
+To open the orders list from the panel's path, leave out the empty-slug dashboard and set the home URL.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/home/panel.go#widgets/dashboards/9]{meta='title="admin/panel.go"'}
 
-`HomeURLFunc` receives the request's context and the acting user. The resource's `IndexURL` follows the request's tenant. Use `HomeURL` for a fixed destination. A visit to the panel's path redirects there, the logo leads there, and the sidebar has no **Dashboard** item. Without a home dashboard or URL, the panel's home offers a card for each page of its navigation.
+`HomeURLFunc` receives the request context and the acting user. The resource's `IndexURL` follows the current tenant. For a fixed address, use `HomeURL`.
+
+Visits to the panel's path redirect to the destination. The logo links there and the sidebar omits **Dashboard**. Without a home dashboard or a home URL, the panel displays a card for each page in its navigation.
 
 ## Troubleshooting
 
@@ -96,7 +96,7 @@ To open the orders list, omit the empty-slug dashboard and set a home URL:
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": it is at reports and has no title, which its page and sidebar item show: give it one with Title
 ```
 
-Set `Title` for every dashboard with a nonempty slug.
+Give every dashboard with a nonempty slug a `Title` for its heading and sidebar item.
 
 ### Conflicting home destinations
 
@@ -104,7 +104,11 @@ Set `Title` for every dashboard with a nonempty slug.
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel has a home dashboard and a HomeURL, which both claim the panel's own path: give the dashboard a slug, or drop the HomeURL
 ```
 
-Choose the home dashboard or a home URL. Give an additional dashboard a slug.
+Keep one destination at the panel's path. To keep the home URL, give the dashboard its own slug.
+
+### The home dashboard in a cluster
+
+The home dashboard stays at the panel's path. Go dashboards do not belong to clusters. To place an additional dashboard beside related sidebar items, give it a slug and set `NavigationGroup`.
 
 ### Resource placement on a dashboard
 
@@ -112,18 +116,18 @@ Choose the home dashboard or a home URL. Give an additional dashboard a slug.
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its widget revenue-per-week is placed on a resource's page with On, but a dashboard shows each of its widgets: leave On to a resource's header and footer widgets
 ```
 
-Remove `On` from the dashboard's widget registrations. It selects resource page kinds; dashboards display every registered widget.
+Remove `On` from the registration. Dashboards show every registered widget. Use `On` to select which resource pages display a header or footer widget.
 
-A widget whose filters type isn't its dashboard's fails the boot too:
+Check the widget's filters type if the panel reports a mismatch.
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its widget: the daily-revenue widget reads ReportFilters filters, which its page doesn't have: a dashboard's widgets read its filters, and a resource's page has none
 ```
 
-Match each widget's filters type to the dashboard's. A widget that reads no filters takes `struct{}`, and fits any dashboard.
+Use the dashboard's filters type for each widget that reads filters. A widget that takes `struct{}` reads no filters and can appear on any dashboard.
 
 ## See also
 
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
-- Reference: [Chart widgets](charts.md)
-- Reference: [Table widgets](table-widgets.md)
+- [Add widgets to resource pages](../resources/widgets.md)
+- [Chart widgets](charts.md)
+- [Table widgets](table-widgets.md)
