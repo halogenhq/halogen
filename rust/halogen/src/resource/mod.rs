@@ -26,7 +26,8 @@ pub use self::capabilities::{
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
     ResourceTenancy, ResourceWrites,
 };
-pub use self::configuration::{ResourceConfiguration, configured_labels};
+pub(crate) use self::configuration::bind_registration;
+pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
 use crate::Notification;
 use crate::form::{FieldAccess, FormData};
 use crate::i18n::Label;

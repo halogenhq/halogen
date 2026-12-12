@@ -85,6 +85,7 @@ const CAPABILITIES: [Capability; 13] = [
             "parent_model",
             "cluster",
             "is_simple",
+            "default_registration_slug",
         ],
     ),
     Capability::of(

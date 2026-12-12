@@ -1,7 +1,7 @@
 //! The configurations of a resource that a panel registers more than once, each under a slug, labels
 //! and query scope of its own.
 
-use super::Labels;
+use super::{Labels, Resource};
 use crate::i18n::Label;
 
 /// A value that configures one registration of a resource, which `#[halogen::resource(configuration =
@@ -81,6 +81,31 @@ pub fn configured_labels(labels: Labels, configuration: &impl ResourceConfigurat
         Some(slug) => labels.slug(slug),
         None => labels,
     }
+}
+
+/// The prefix of the keys of the request's context under which the registration that the request
+/// reaches a configurable resource through is kept, by the slug of its `Default` registration.
+const REGISTRATION: &str = "halogen.registration.";
+
+/// Keeps in the request's context that the request reaches `resource` through its registration, when
+/// it is a configurable resource's, so that the URLs of its type's built-in actions name that
+/// registration.
+pub(crate) fn bind_registration<U>(resource: &dyn Resource<U>) {
+    let identity = resource.identity();
+    if let Some(default) = identity.default_registration_slug()
+        && laravel::context::Context::current().is_some()
+    {
+        laravel::context::add_hidden(&format!("{REGISTRATION}{default}"), identity.slug());
+    }
+}
+
+/// The slug of the registration that the current request reaches the configurable resource whose
+/// `Default` registration is at `slug` through, or else `slug`: what its View and Edit actions link
+/// to and its delete redirects to.
+pub fn registration_slug(slug: &str) -> String {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden(&format!("{REGISTRATION}{slug}")))
+        .unwrap_or_else(|| slug.to_owned())
 }
 
 #[cfg(test)]

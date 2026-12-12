@@ -71,6 +71,11 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             true => (quote!(simple_url), quote!(true)),
             false => (quote!(url), quote!(false)),
         };
+        // A built-in action's URL names the registration that the request reaches the resource through.
+        let registration_slug = match &args.configuration {
+            Some(_) => quote!(&::halogen::macro_support::registration_slug(&#labels.slug)),
+            None => quote!(&#labels.slug),
+        };
         let scope_items = match &args.configuration {
             None => quote! {
                 /// A resource reaches its records through its `query` alone.
@@ -161,7 +166,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 fn index_url() -> ::laravel::Result<::std::string::String> {
                     ::halogen::macro_support::current_url::<#user, RouteKey>(
                         ::halogen::ResourcePage::Index,
-                        &#labels.slug,
+                        #registration_slug,
                         #simple,
                     )
                 }
@@ -175,7 +180,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                         ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
                         ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(&key),
                     };
-                    ::halogen::macro_support::current_url::<#user, RouteKey>(page, &#labels.slug, #simple)
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(page, #registration_slug, #simple)
                 }
             },
             resource_methods: TokenStream::new(),

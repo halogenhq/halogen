@@ -23,7 +23,8 @@ pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
     RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update,
-    configured_labels, decode_key, edit_attributes, index_attributes, nested_parent, parse_key, version_token,
+    configured_labels, decode_key, edit_attributes, index_attributes, nested_parent, parse_key, registration_slug,
+    version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;

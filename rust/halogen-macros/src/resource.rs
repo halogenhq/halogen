@@ -927,11 +927,14 @@ mod tests {
             "pub fn configured_url (configuration : & Shelf",
             "struct Scope < 'a > (:: core :: option :: Option < & 'a Shelf >)",
             ":: halogen :: ResourceConfiguration :: has_create_page (& self . configuration)",
+            "fn default_registration_slug (& self)",
+            ":: halogen :: macro_support :: registration_slug (& labels_of",
         ] {
             assert!(tokens.contains(code), "{code} in {tokens}");
         }
         let tokens = post(TokenStream::new()).unwrap().to_string();
         assert!(!tokens.contains("with_configuration"), "{tokens}");
+        assert!(!tokens.contains("registration_slug"), "{tokens}");
 
         let error = post(quote!(
             configuration = Shelf,

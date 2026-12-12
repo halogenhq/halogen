@@ -844,7 +844,7 @@ struct Configured {
 
 impl Configured {
     fn of(args: &Args, context: &Context) -> Self {
-        let Context { user, .. } = *context;
+        let Context { user, labels, .. } = *context;
         let Some(configuration) = &args.configuration else {
             return Self {
                 urls: TokenStream::new(),
@@ -887,7 +887,13 @@ impl Configured {
             creates: Some(quote!(::halogen::ResourceConfiguration::has_create_page(
                 &self.configuration
             ))),
-            methods: quote!(#has_create_page),
+            methods: quote! {
+                #has_create_page
+
+                fn default_registration_slug(&self) -> ::core::option::Option<::std::string::String> {
+                    ::core::option::Option::Some(#labels.slug)
+                }
+            },
         }
     }
 }

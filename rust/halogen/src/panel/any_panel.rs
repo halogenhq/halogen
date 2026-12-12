@@ -377,16 +377,21 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 
     /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
     /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
-    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix.
+    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix. The
+    /// request keeps the registration of a configurable resource that it finds, whose type's built-in
+    /// actions link to it.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         let path = match crate::cluster::current() {
             Some(cluster) => format!("{cluster}/{slug}"),
             None => slug.to_owned(),
         };
-        self.resources
+        let resource = self
+            .resources
             .iter()
             .find(|r| r.identity().slug() == path && r.identity().parent_model().is_none())
-            .ok_or_else(|| laravel::abort(404))
+            .ok_or_else(|| laravel::abort(404))?;
+        crate::resource::bind_registration(&**resource);
+        Ok(resource)
     }
 
     /// The resource at `slug` nested under `parent`'s records.

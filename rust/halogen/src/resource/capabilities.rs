@@ -216,6 +216,13 @@ pub trait ResourceIdentity<U>: Send + Sync {
     fn is_simple(&self) -> bool {
         false
     }
+
+    /// The slug of a configurable resource's registration with its configuration's `Default`, which
+    /// the type's URLs name where no request reaches it through another registration, or none for a
+    /// resource without a configuration.
+    fn default_registration_slug(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A resource's item in the sidebar and the headings of its pages.
