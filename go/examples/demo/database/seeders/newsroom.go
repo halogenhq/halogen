@@ -238,6 +238,9 @@ func newsroom(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := store(ctx, "local", covers...); err != nil {
+		return err
+	}
 
 	team := make([]models.User, len(writers))
 	for i, email := range writers {
