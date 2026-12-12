@@ -6,7 +6,7 @@ import (
 	"shop/models"
 )
 
-//#region tables/relationship-columns/5
+//#region tables/relationship-columns/4
 
 // EverSoldTable lists the products with whether any order holds them.
 func EverSoldTable(p *models.Product) *table.Table {
@@ -15,4 +15,4 @@ func EverSoldTable(p *models.Product) *table.Table {
 	)
 }
 
-//#endregion tables/relationship-columns/5
+//#endregion tables/relationship-columns/4
