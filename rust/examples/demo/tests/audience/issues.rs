@@ -485,11 +485,22 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     Ok(())
 }
 
-/// A live change of the story block's post in an issue's create form, whose sections are `sections`.
-fn pick_post(app: &Application, editor: &User, sections: Value, field: &str) -> TestRequest {
-    app.post("/admin/forge/issues/form-state")
-        .json(json!({ "action": "create", "field": field, "state": { "number": 16, "sections": sections } }))
-        .acting_as_staff(editor)
+/// An issue's create form whose sections open on a heading and a story of the post `post_id`.
+fn draft_issue(post_id: i64) -> FormData<Issue> {
+    FormData::new().set(Issue::number, 16).set(
+        Issue::sections,
+        Json(vec![
+            IssueSection::Heading(HeadingBlock {
+                content: "This week".to_owned(),
+            }),
+            IssueSection::Story(StoryBlock {
+                post_id: Some(post_id),
+                title: String::new(),
+                summary: String::new(),
+                url: String::new(),
+            }),
+        ]),
+    )
 }
 
 #[laravel::test]
@@ -504,14 +515,21 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
     })
     .recycle(&forge)
     .await?;
-    let sections = |post_id: i64| {
-        json!([
-            { "type": "heading", "data": { "content": "This week" } },
-            { "type": "story", "data": { "post_id": post_id, "title": "", "summary": "", "url": "" } },
-        ])
+    let issues = || app.halogen::<User>().tenant(&forge);
+    let pick_post = |post_id: i64, index: usize| {
+        issues()
+            .form_state::<IssueResource>(draft_issue(post_id))
+            .set_block_item(
+                Issue::sections,
+                index,
+                IssueSection::story,
+                StoryBlock::post_id,
+                Some(post_id),
+            )
+            .acting_as_staff(&editor)
     };
 
-    pick_post(&app, &editor, sections(post.id), "sections.1.data.post_id")
+    pick_post(post.id, 1)
         .await
         .assert_ok()
         .assert_exact_json(json!({ "state": {
@@ -525,14 +543,12 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
     let theirs = create!(Post::factory() { user: &editor, title: "The Anvil's lead" })
         .recycle(&anvil().await?)
         .await?;
-    pick_post(&app, &editor, sections(theirs.id), "sections.1.data.post_id")
-        .await
-        .assert_ok()
-        .assert_exact_json(json!({}));
-    pick_post(&app, &editor, sections(post.id), "sections.0.data.post_id")
-        .await
-        .assert_not_found();
-    pick_post(&app, &editor, sections(post.id), "sections.1.data.title")
+    pick_post(theirs.id, 1).await.assert_ok().assert_exact_json(json!({}));
+    pick_post(post.id, 0).await.assert_not_found();
+    issues()
+        .form_state::<IssueResource>(draft_issue(post.id))
+        .set_block_item(Issue::sections, 1, IssueSection::story, StoryBlock::title, "Async Rust")
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     Ok(())

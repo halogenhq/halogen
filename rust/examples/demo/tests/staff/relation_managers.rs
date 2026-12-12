@@ -14,7 +14,6 @@ use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::civil;
 use serde_json::Value;
 
@@ -396,22 +395,30 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
         .halogen::<User>()
         .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
-    let precognitive = |request: TestRequest, user: &User| {
-        request
-            .acting_as_staff(user)
-            .header("accept", "application/json")
-            .header("precognition", "true")
-    };
-
-    let associate = precognitive(reviews.link::<AssociateAction>([unreviewed.id]), &editor).await;
-    assert_step(&associate, &[]);
-    let dissociate = precognitive(reviews.call_action::<DissociateAction>(own.id, ()), &editor).await;
-    assert_step(&dissociate, &[]);
+    reviews
+        .link::<AssociateAction>([unreviewed.id])
+        .acting_as_staff(&editor)
+        .precognitive()
+        .await
+        .assert_precognition_valid();
+    reviews
+        .call_action::<DissociateAction>(own.id, ())
+        .acting_as_staff(&editor)
+        .precognitive()
+        .await
+        .assert_precognition_valid();
     // A post that the author reviews already is no post to associate, as the run finds it.
-    let reviewed = precognitive(reviews.link::<AssociateAction>([own.id]), &editor).await;
-    assert_step(&reviewed, &["records"]);
+    reviews
+        .link::<AssociateAction>([own.id])
+        .acting_as_staff(&editor)
+        .precognitive()
+        .await
+        .assert_precognition_invalid(&["records"]);
     // The author, whom the post policy denies the choice, is refused as the run is.
-    precognitive(reviews.link::<AssociateAction>([unreviewed.id]), &author)
+    reviews
+        .link::<AssociateAction>([unreviewed.id])
+        .acting_as_staff(&author)
+        .precognitive()
         .await
         .assert_forbidden();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
@@ -421,36 +428,30 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
 
 #[laravel::test]
 async fn a_managers_live_change_is_authorized_as_its_save(app: Application) -> laravel::Result<()> {
-    forge().await?;
+    let forge = forge().await?;
     let owner = staff(Role::Author).await?;
     let post = draft(&owner, "Before").await?;
     let editor = staff(Role::Editor).await?;
     let viewer = staff(Role::Viewer).await?;
-    let url = format!("/admin/forge/staff/{}/relations/posts/form-state", owner.id);
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
     let change = |key: Option<i64>| {
-        json!({
-            "action": if key.is_some() { "update" } else { "create" },
-            "key": key.map(|key| key.to_string()),
-            "field": "title",
-            "state": { "title": "After" },
-        })
+        let change = posts.form_state(FormData::new()).set(Post::title, "After");
+        match key {
+            Some(key) => change.record(key),
+            None => change,
+        }
     };
 
     // The manager's forms have no live field, so a change that the save allows finds none.
     for key in [None, Some(post.id)] {
-        app.post(&url)
-            .json(change(key))
-            .acting_as_staff(&editor)
-            .await
-            .assert_not_found();
+        change(key).acting_as_staff(&editor).await.assert_not_found();
     }
     // A viewer, who neither creates nor edits the writer's posts, is refused before any field.
     for key in [None, Some(post.id)] {
-        app.post(&url)
-            .json(change(key))
-            .acting_as_staff(&viewer)
-            .await
-            .assert_forbidden();
+        change(key).acting_as_staff(&viewer).await.assert_forbidden();
     }
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Before");
     Ok(())
@@ -763,27 +764,6 @@ async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Resu
     Ok(())
 }
 
-/// A modal step's request: a Precognition request that validates only `fields`.
-fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
-    request
-        .acting_as_staff(user)
-        .header("accept", "application/json")
-        .header("precognition", "true")
-        .header("precognition-validate-only", fields)
-}
-
-#[track_caller]
-fn assert_step(response: &TestResponse, invalid: &[&str]) {
-    response.assert_header("precognition", "true");
-    if invalid.is_empty() {
-        response
-            .assert_no_content()
-            .assert_header("precognition-success", "true");
-    } else {
-        response.assert_status(422).assert_invalid(invalid);
-    }
-}
-
 #[laravel::test]
 async fn a_managers_modal_validates_without_writing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -796,23 +776,32 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     let events = event::fake();
 
     // The create modal's fields, on the manager's `store` route.
-    let store = |title: &str| posts.store(FormData::new().set(Post::title, title));
-    assert_step(&step(store(""), &owner, "title").await, &["title"]);
-    assert_step(&step(store("Draft"), &owner, "title").await, &[]);
+    let store = |title: &str| {
+        posts
+            .store(FormData::new().set(Post::title, title))
+            .acting_as_staff(&owner)
+            .precognitive_only([Post::title])
+    };
+    store("").await.assert_precognition_invalid(&["title"]);
+    store("Draft").await.assert_precognition_valid();
 
     // The edit modal's, on its `update` route, where an older version is no conflict yet.
-    let update = |title: &str| posts.update(post.id, FormData::new().set(Post::title, title).version(json!(-1)));
-    assert_step(&step(update(""), &owner, "title").await, &["title"]);
-    assert_step(&step(update("After"), &owner, "title").await, &[]);
+    let update = |title: &str| {
+        posts
+            .update(post.id, FormData::new().set(Post::title, title).version(json!(-1)))
+            .acting_as_staff(&owner)
+            .precognitive_only([Post::title])
+    };
+    update("").await.assert_precognition_invalid(&["title"]);
+    update("After").await.assert_precognition_valid();
 
     // A row's Delete, which has no modal, is authorized and stops before it deletes.
-    let delete = posts
+    posts
         .call_action::<DeleteAction>(post.id, ())
         .acting_as_staff(&owner)
-        .header("accept", "application/json")
-        .header("precognition", "true")
-        .await;
-    assert_step(&delete, &[]);
+        .precognitive()
+        .await
+        .assert_precognition_valid();
 
     assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
     assert_eq!(

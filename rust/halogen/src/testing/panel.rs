@@ -11,6 +11,7 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use super::form_state::Target;
 use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
@@ -485,7 +486,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
+        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input, Target::Record)
     }
 
     /// Runs the form action `A` of the create form, whose state is `input`:
@@ -989,6 +990,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.page_url::<P>()).json(input.into_values())
     }
 
+    /// Changes a live field of the schema page `P`'s form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`: `page_form_state::<SettingsPage>(FormData::new())`,
+    /// then [`set`](TestFormState::set) with the field's new value.
+    #[track_caller]
+    pub fn page_form_state<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestFormState<P::Data> {
+        let url = format!("{}/form-state", self.page_url::<P>());
+        TestFormState::new(self.app.post(url), input, Target::Page)
+    }
+
     /// Runs the action `A` in the header of the page `P`, schema or custom, with the `input` its modal
     /// collects: `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
@@ -1269,6 +1279,14 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     #[track_caller]
     pub fn store(&self, input: FormData<M::Model>) -> TestRequest {
         self.app.post(self.url("")).json(input.into_values())
+    }
+
+    /// Changes a live field of the create modal's form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`, as [`TestPanel::form_state`] does for a
+    /// resource's: [`record`](TestFormState::record) for the edit modal's.
+    #[track_caller]
+    pub fn form_state(&self, input: FormData<M::Model>) -> TestFormState<M::Model> {
+        TestFormState::new(self.app.post(self.url("/form-state")), input, Target::Record)
     }
 
     /// Fetches the edit modal's record, whose route key is `key`.
