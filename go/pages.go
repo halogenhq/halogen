@@ -239,16 +239,22 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if err := actions.offers(r, action, record); err != nil {
 			return schema.ActionModal{}, err
 		}
-		if action.Parent != nil {
-			return footerModal(r, action, record)
-		}
 		var modal schema.ActionModal
-		if action.Modal != nil {
-			if modal, err = action.Modal(r, record); err != nil {
+		switch {
+		case action.Parent != nil:
+			modal, err = footerModal(r, action, record)
+		case action.Modal != nil:
+			modal, err = action.Modal(r, record)
+		}
+		if err != nil {
+			return modal, err
+		}
+		if action.Content != nil {
+			if modal.Content, err = modalContent(r, action.Content, record); err != nil {
 				return modal, err
 			}
 		}
-		if len(action.Footers) > 0 {
+		if action.Parent == nil && len(action.Footers) > 0 {
 			modal.FooterActions, err = actions.footerStates(r, action, record)
 		}
 

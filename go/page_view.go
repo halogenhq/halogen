@@ -189,12 +189,20 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 	if err := loadRelations(ctx, stored, relations); err != nil {
 		return states, err
 	}
-	attributes, err := wireRecord(stored)
+
+	return entryStates(ctx, stored, shown)
+}
+
+// entryStates returns the states and URLs of the entries of shown on
+// record.
+func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
+	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
+	attributes, err := wireRecord(record)
 	if err != nil {
 		return states, err
 	}
 	for _, entry := range shown {
-		value, err := entry.State(ctx, stored, attributes)
+		value, err := entry.State(ctx, record, attributes)
 		if err != nil {
 			return states, err
 		}
@@ -204,13 +212,32 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 		}
 		states.Values[entry.Name] = encoded
 		if entry.URL != nil {
-			if location := entry.URL(stored); location != "" {
+			if location := entry.URL(record); location != "" {
 				states.URLs[entry.Name] = location
 			}
 		}
 	}
 
 	return states, nil
+}
+
+// modalContent returns the states of the entries of content, the infolist
+// of an action's modal, on record, but those that the user on ctx may not
+// see or that record doesn't show.
+func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
+	hidden, err := hiddenEntries(ctx, content.Entries, record)
+	if err != nil {
+		return nil, err
+	}
+	var shown []bind.Entry
+	for _, entry := range content.Entries {
+		if !hidden[entry.Name] {
+			shown = append(shown, entry)
+		}
+	}
+	states, err := entryStates(ctx, record, shown)
+
+	return &states, err
 }
 
 // loadRelations loads relations into stored, each through the panel's

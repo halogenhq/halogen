@@ -177,6 +177,9 @@ type Action struct {
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Content is the infolist that the action's modal shows of its record,
+	// above its fields, nil for none.
+	Content *Infolist
 	// Footers are the actions beside the modal's submit button, which run
 	// at the action's endpoint as {action}.{footer}.
 	Footers []*Action

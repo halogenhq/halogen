@@ -145,6 +145,9 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	if definition.downloads {
 		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records: only a record action downloads", bound.Schema.Name)
 	}
+	if bound.Content != nil {
+		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records, so its modal shows no one record's content: remove its Content", bound.Schema.Name)
+	}
 	a.trigger.apply(&bound.Schema, "")
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionBulk

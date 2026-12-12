@@ -44,6 +44,7 @@ type Definition[M, I any] struct {
 	modalHeading         func(record *M) string
 	modalDescription     func(record *M) string
 	fill                 func(ctx context.Context, record *M) (I, error)
+	content              func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	inputs               []bind.Input
 }
 
@@ -213,8 +214,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.downloads:
 		return "downloads no file: only a record action downloads"
-	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
-		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
+	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil || d.content != nil:
+		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc, ModalDescriptionFunc and Content are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
 
 	return ""
@@ -310,6 +311,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	if err := d.bindContent(action); err != nil {
+		problems = append(problems, err)
+	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {
