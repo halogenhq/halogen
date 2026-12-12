@@ -315,7 +315,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
-	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple || t.presentation.clientSide}
+	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple || t.clientSide}
 	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
@@ -382,7 +382,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		defaultSize = t.defaultPageSize
 	}
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
-	if t.presentation.clientSide {
+	if t.clientSide {
 		// The browser sorts and searches one page of every record.
 		table.PageSizes = []int{maxSelectable}
 	}
@@ -403,7 +403,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
-		&table.Schema.WithoutPagination:       t.presentation.clientSide,
+		&table.Schema.WithoutPagination:       t.clientSide,
 	} {
 		if set {
 			*flag = new(true)

@@ -237,10 +237,10 @@ const maxClientSideRecords = 1000
 
 // bindExpansion binds what the table's rows expand to into table.
 func (t *Table) bindExpansion(probe *bind.Probe, table *bind.Table) error {
-	if t.presentation.expansion == nil {
+	if t.expansion == nil {
 		return nil
 	}
-	expansion, err := t.presentation.expansion.BindInfolist(probe)
+	expansion, err := t.expansion.BindInfolist(probe)
 	if err != nil {
 		return fmt.Errorf("the table's expansion: %w", err)
 	}
@@ -255,7 +255,7 @@ func (t *Table) bindExpansion(probe *bind.Probe, table *bind.Table) error {
 // column other than by its own values, or search a column that no column
 // shows.
 func (t *Table) clientSideProblems(table *bind.Table, maxSelectable int, shown map[Column]string) []error {
-	if !t.presentation.clientSide {
+	if !t.clientSide {
 		return nil
 	}
 	var problems []error
