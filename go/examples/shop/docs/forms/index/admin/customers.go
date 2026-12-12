@@ -1,0 +1,39 @@
+// Package admin holds the customers' resource of the Go edition's page
+// "Forms" (docs/go/forms/index.md).
+package admin
+
+//#region forms/index/2
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Customers is the people who buy from the shop, whose form writes each
+// one's name, email address, phone number and country.
+func Customers() *halogen.Resource[models.Customer, models.User] {
+	return halogen.NewResource[models.Customer, models.User]().
+		Policy(halogen.Policy[models.Customer, models.User]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		}).
+		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		Form(func(c *models.Customer) *form.Form {
+			return form.New(
+				form.NewTextInput(&c.Name).Required().MaxLength(255),
+				form.NewTextInput(&c.Email).Email().Required().Unique(),
+				form.NewTextInput(&c.Phone).Tel().MaxLength(32),
+				form.NewTextInput(&c.Country).Required().MaxLength(100),
+			)
+		}).
+		Table(func(c *models.Customer) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name).Searchable())
+		})
+}
+
+//#endregion forms/index/2

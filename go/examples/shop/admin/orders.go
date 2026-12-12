@@ -13,8 +13,8 @@ import (
 )
 
 // Orders is the customers' orders, newest first, which the team works
-// through by status from the list's tabs and ships from each row or a
-// selection. An order is written beside an aside that keeps where it is on
+// through by status from the list's tabs, exports as the list shows them,
+// and ships from each row or a selection. An order is written beside an aside that keeps where it is on
 // its way in view, and read on its View page with what the customer ordered
 // under it.
 func Orders() *halogen.Resource[models.Order, models.User] {
@@ -128,6 +128,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 				),
 			))
 		}).
+		Export(ordersExport).
 		RelationManagers(OrderItemsManager()).
 		RecordActions(
 			action.NewRecordAction(MarkAsShipped{}),
