@@ -31,6 +31,7 @@ import (
 	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	filterbasics "shop/docs/tables/filter-basics/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	"shop/models"
 	"shop/policies"
@@ -88,6 +89,7 @@ var scenes = map[string]func() resource{
 	"layouts/grid-and-flex/2":    product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":    customer(gridandflex.CustomerForm),
 	"layouts/grid-and-flex/4":    product(gridandflex.DetailsBesideStatusForm),
+	"tables/filter-basics/1":     orderTable(filterbasics.OrdersTable),
 	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
 }
 

@@ -759,10 +759,6 @@
       "reason": "tables have no EmptyStateAction, which waits on the list page's header actions (T70.9), and no custom empty state (render hooks with T70.15)"
     },
     {
-      "page": "tables/filter-basics",
-      "phase": "P70"
-    },
-    {
       "page": "tables/filter-layout",
       "phase": "P70"
     },

@@ -2,6 +2,7 @@
   "title": "Tables",
   "pages": [
     "---Filters---",
+    "filter-basics",
     "ternary-filter",
     "query-filter"
   ]
