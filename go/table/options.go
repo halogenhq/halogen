@@ -266,10 +266,7 @@ func (t *Table) clientSideProblems(table *bind.Table, maxSelectable int, shown m
 		problems = append(problems, errors.New("the table can't group its records in the browser: drop its Groups or ClientSide"))
 	}
 	for _, name := range table.Sortable {
-		_, counted := table.Counts[name]
-		_, related := table.Related[name]
-		columns, computed := table.SortBy[name]
-		if counted || related || computed && !slices.Equal(columns, []string{name}) {
+		if columns, computed := table.SortBy[name]; computed && !slices.Equal(columns, []string{name}) {
 			problems = append(problems, fmt.Errorf("the table can't sort by %s in the browser, which sorts a column by its own values: drop its sort or ClientSide", name))
 		}
 	}
