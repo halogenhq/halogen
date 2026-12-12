@@ -38,6 +38,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 		ModelLabel("staff member").
 		PluralModelLabel("staff").
 		NavigationLabel("Staff").
+		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 			if user.Role.IsWriter() {
@@ -53,8 +54,9 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			Delete:  policies.DeleteStaffMember,
 		}).
 		BeforeDelete(handedOver).
+		ViewHeaderActions(staffActivity()).
 		Form(func(u *models.User) *form.Form {
-			return form.New(
+			return staffForm(
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),
@@ -102,6 +104,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewViewAction(),
 			action.NewEditAction(),
 			action.NewRecordAction(DownloadFeeStatement{}),
+			action.NewRecordAction(ResetMultiFactorAuthentication{}),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews()).

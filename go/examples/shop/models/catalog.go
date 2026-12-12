@@ -23,6 +23,8 @@ type Category struct {
 	// Image is the path of the shelf's banner on the public disk.
 	Image *string `json:"image"`
 
+	Position int32 `json:"position" db:",default"`
+
 	Parent        *Category `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
 	Products      []Product `json:"products,omitzero" model:"has_many"`
 	ProductsCount *int64    `json:"products_count,omitzero" model:"count"`

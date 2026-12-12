@@ -13,7 +13,11 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 
@@ -24,12 +28,40 @@ import (
 // cases is the directory of the HTTP cases, read where it lives.
 var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 
+// reverb is The Forge's broadcasting through Reverb, which the realtime
+// cases subscribe to the channels of.
+var reverb = map[string]string{
+	"BROADCAST_CONNECTION": "reverb",
+	"REVERB_APP_ID":        "forge",
+	"REVERB_APP_KEY":       "forge-key",
+	"REVERB_APP_SECRET":    "forge-secret",
+	"REVERB_HOST":          "ws.theforge.test",
+	"REVERB_PORT":          "443",
+	"REVERB_SCHEME":        "https",
+}
+
 func TestTheForgeAnswersEveryCase(t *testing.T) {
 	all := halogentest.ReadHTTPCases(t, cases)
 	forge := slices.DeleteFunc(all.Names(), func(name string) bool { return strings.HasPrefix(name, "smoke/") })
 	missing := halogentest.ReadKnownMissing(t, "known-missing.json")
 	all.RunEach(t, forge, missing, func(t *testing.T) (*laraveltest.Client, halogentest.ActAs) {
-		client := tests.New(t)
+		var with []laraveltest.Option
+		if strings.Contains(t.Name(), "/realtime/") {
+			with = append(with, laraveltest.Env(reverb))
+		}
+		client := tests.New(t, with...)
+		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") {
+			ctx := client.Context()
+			digest, err := hash.Make(ctx, "forgeadmin-singlecode")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := model.Query[models.User]().WhereEq("role", models.RoleAdmin).Update(ctx, db.Values{
+				"app_authentication_recovery_codes": crypt.NewEncrypted([]string{digest}),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
 
 		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	})

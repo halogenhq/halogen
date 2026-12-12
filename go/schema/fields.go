@@ -483,6 +483,14 @@ const (
 	PanelLayoutGrid PanelLayout = "grid"
 )
 
+// OneTimeCodeInput is a code of exactly Length digits.
+type OneTimeCodeInput struct {
+	FieldBase
+	Length             uint8 `json:"length"`
+	Nullable           *bool `json:"nullable,omitzero"`
+	SubmitOnCompletion *bool `json:"submitOnCompletion,omitzero"`
+}
+
 // Radio is a choice of one option among radio buttons, all shown at once.
 type Radio struct {
 	FieldBase

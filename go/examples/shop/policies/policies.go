@@ -70,6 +70,11 @@ func DeleteCategory(*models.Category) auth.Ability[models.User] {
 	return keepsCatalog
 }
 
+// ReorderCategories lets admins arrange the store's menu.
+func ReorderCategories() auth.Ability[models.User] {
+	return keepsCatalog
+}
+
 // ViewAnyTags lets the whole team list the tags.
 func ViewAnyTags() auth.Ability[models.User] {
 	return everyone
@@ -120,6 +125,17 @@ func DeleteCustomer(*models.Customer) auth.Ability[models.User] {
 func ViewAnyOrders() auth.Ability[models.User] {
 	return everyone
 }
+
+//#region tables/saved-views/4
+
+// ShareOrderViews lets admins share their order queues with the team.
+func ShareOrderViews() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
+//#endregion tables/saved-views/4
 
 // CreateOrder lets the whole team take an order.
 func CreateOrder() auth.Ability[models.User] {

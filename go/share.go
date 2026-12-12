@@ -41,7 +41,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	member := false
 	// The verification prompt and a denied user's error page share these
 	// props too, so the user's data goes only to a user the panel lets in.
-	if logged != nil && p.mayUsePanel(logged) {
+	if logged != nil && p.mayUsePanel(logged) && p.factorGate(r, logged) == "" {
 		allowed, err := isAllowed(auth.Authorize(r, p.access))
 		if err != nil {
 			return nil, err
@@ -74,7 +74,8 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
-	p.notifications.shell(&panel, member, panel.Path)
+	p.notifications.shell(&panel)
+	p.broadcasting.shell(&panel, member, panel.Path)
 	shared, err := propsOf(panel)
 	if err != nil {
 		return nil, err
@@ -96,13 +97,16 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		})
 	}
 	if member {
-		p.notifications.share(r, props, (*logged).AuthIdentifier())
+		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
-		props["navigationBadges"] = inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
+		if props["navigationBadges"], err = p.liveBadges(r, badges); err != nil {
+			return nil, err
+		}
 	}
 
 	return props, nil
@@ -373,6 +377,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	} else if p.tenancy != nil {
 		return panel, "", nil
 	}
+	panel.GlobalSearch = p.paletteOptions()
 	if !deref(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
 		panel.HasNavigationBadges = new(true)
 	}

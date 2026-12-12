@@ -20,6 +20,7 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		NavigationLabel("Agenda").
 		NavigationIcon("list-ordered").
+		GloballySearchableAttributes(func(p *models.AgendaItem) []any { return []any{&p.Title} }).GlobalSearchResultDetailsFunc(searchAgendaItemDetails).
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
 		Policy(halogen.Policy[models.AgendaItem, models.User]{
 			ViewAny: policies.ViewAnyAgendaItems,

@@ -152,6 +152,9 @@ type subNavigationItem struct {
 	item  schema.SubNavigationItem
 	sort  *int64
 	badge func(ctx context.Context) (*schema.NavigationBadge, error)
+	// resource is the resource whose badge the item shows, whose writes
+	// reload it in a panel that broadcasts.
+	resource AnyResource
 }
 
 // subNavigation returns the items of c's sub-navigation that the user on
@@ -166,6 +169,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 			continue
 		}
 		var entry navigationEntry
+		var badged AnyResource
 		var ok bool
 		var err error
 		switch member := member.(type) {
@@ -175,8 +179,8 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 			}
 			if ok, err = isAllowed(member.AuthorizeViewAny(ctx)); ok {
 				entry.item = member.NavigationItem(base)
-				if badged, has := member.(ResourceNavigationBadge); has && badged.HasNavigationBadge() {
-					entry.badge = badged.NavigationBadge
+				if counted, has := member.(ResourceNavigationBadge); has && counted.HasNavigationBadge() {
+					entry.badge, badged = counted.NavigationBadge, member
 				}
 			}
 		case *RegisteredPage[U]:
@@ -200,7 +204,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 		if active != "" && item.URL == base+"/"+active {
 			item.IsActive = new(true)
 		}
-		items = append(items, subNavigationItem{item: item, sort: entry.item.Sort, badge: entry.badge})
+		items = append(items, subNavigationItem{item: item, sort: entry.item.Sort, badge: entry.badge, resource: badged})
 	}
 	slices.SortStableFunc(items, func(a, b subNavigationItem) int {
 		switch {
@@ -219,7 +223,9 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 
 // clusterProps returns the props of c's member page at path under base: its
 // sub-navigation, and its items' badges as the deferred subNavigationBadges
-// when one of them has a badge, which the page loads after it shows.
+// when one of them has a badge, which the page loads after it shows, and
+// which the writes of the resources whose badges it shows reload in a panel
+// that broadcasts.
 func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, inertia.Props, error) {
 	base := p.base(r)
 	items, err := p.subNavigation(r, c, base, path)
@@ -228,15 +234,23 @@ func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]sche
 	}
 	shown := make([]schema.SubNavigationItem, len(items))
 	badged := false
+	var listeners []liveListener
 	for i, item := range items {
 		shown[i] = item.item
 		badged = badged || item.badge != nil
+		if item.resource != nil {
+			listeners = append(listeners, p.resourceListeners(r, item.resource)...)
+		}
 	}
 	props := inertia.Props{}
 	if badged {
-		props["subNavigationBadges"] = inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		badges := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return subNavigationBadges(ctx, items)
 		})
+		if len(listeners) > 0 {
+			badges = live(badges, listeners)
+		}
+		props["subNavigationBadges"] = badges
 	}
 
 	return shown, props, nil

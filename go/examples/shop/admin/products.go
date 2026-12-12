@@ -190,14 +190,11 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					Limit(3),
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
-				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
+				table.NewTextInputColumn(&p.Stock).Suffix("units").Width("8rem").Sortable(),
 				table.NewColorColumn(&p.Colors).Label("Comes in").Copyable().Wrap(),
-				table.NewTextColumn(&p.Status).
-					Badge().
-					Labels(statusLabels(models.ProductStatuses)...).
-					Colors(statusColors(models.ProductStatuses)...).
-					Sortable(),
-			).Filters(
+				table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...).Sortable(),
+				table.NewToggleColumn(&p.Featured).OnIcon("star").OnColor(schema.ColorWarning),
+			).Groups(table.NewRelationshipGroup(&p.Category, "name").Collapsible()).Filters(
 				table.NewSelectFilter(&p.Status).Options(statusOptions(models.ProductStatuses)...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
 				// The products to reorder, below 10 units.

@@ -377,6 +377,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		FileURLs:  schema.FileURLs{},
 		IsProfile: p.profile == PanelPage[U](pg),
 	}
+	p.profileFactors(r, &props)
 	if data != nil {
 		record, err := pg.record(data, access)
 		if err != nil {

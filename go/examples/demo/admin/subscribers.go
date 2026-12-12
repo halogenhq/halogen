@@ -24,6 +24,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 	return halogen.NewResource[models.Subscriber, models.User]().
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
+		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
 		RecordTitleAttribute(func(s *models.Subscriber) *string { return &s.Email }).
 		Policy(halogen.Policy[models.Subscriber, models.User]{
 			ViewAny: policies.ManageSubscribers,

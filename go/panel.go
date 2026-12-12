@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
+	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/savedviews"
@@ -29,6 +30,8 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
+	activity              panelActivity[U]
+	palette               searchPalette
 	id                    string
 	path                  string
 	brandName             string
@@ -58,15 +61,18 @@ type Panel[U auth.Authenticatable] struct {
 	boundWidgets          []bind.Widget
 	home                  *homeURL[U]
 	notifications         panelNotifications
+	broadcasting          panelBroadcasting
 	savedViews            *savedviews.Views
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
+	mfa                   *factors.MultiFactorAuthentication[U]
 	passwordReset         bool
 	account               accountOptions
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
 	errorNotifications    errorNotifications
 	checks                bootChecks
+	extensions            panelExtensions
 	look                  panelLook[U]
 
 	// What Register sets up.
@@ -265,19 +271,23 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
-	p.notifications.register(app.Config())
+	p.broadcasting.register(app.Config())
 	p.served = p.csp.clone()
-	if p.notifications.connection != nil {
-		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.notifications.connection))
+	if p.broadcasting.connection != nil {
+		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
+	}
+	if p.broadcasting.enabled {
+		app.Listeners(p.recordListeners()...)
 	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
+	p.listenForActivity(app)
 	p.schedulePrune(app)
 	p.registerTransfers(app)
 
-	return nil
+	return p.bootExtensions()
 }
 
 // viewNamespace returns the namespace of the panel's root view, one of each
@@ -320,6 +330,7 @@ func (p *Panel[U]) problems() []error {
 		}
 		booted[resource] = true
 		slug = resource.Labels().Slug
+		problems = append(problems, p.liveChannelProblems(resource, owner)...)
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))

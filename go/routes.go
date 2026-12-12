@@ -49,7 +49,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		})
 		signedIn := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
 		signedIn.Post("/logout", p.logout).Name("logout")
-		member := p.emailVerificationRoutes(signedIn)
+		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
+		p.extensionRoutes(route, member)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
@@ -73,6 +74,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 // resourceRoutes registers each resource's routes under its slug, a nested
 // resource's under its parent's records, and each cluster's own path.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+	p.searchRoute(route)
+	p.activityRoute(route)
 	p.dashboardRoutes(route)
 	p.clusterRoutes(route)
 	for _, resource := range p.resources {

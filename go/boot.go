@@ -20,7 +20,7 @@ import (
 var reservedSlugs = []string{
 	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
+	"global-search", activitySlug, "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
 	"user-menu", "tenant-menu", "csp-reports", "ready",
 }
 
@@ -37,6 +37,7 @@ type bootChecks struct {
 // ranges of the panel's resources, render hooks and custom pages that it
 // added.
 type installedPlugin struct {
+	value     any
 	id        string
 	name      string
 	resources [2]int
@@ -73,6 +74,8 @@ func (p *Panel[U]) Check() error {
 	problems := append(p.problems(), p.notifications.problems(p.id)...)
 	problems = append(problems, p.pageProblems()...)
 	problems = append(problems, p.accountProblems()...)
+	problems = append(problems, p.factorProblems()...)
+	problems = append(problems, p.extensionProblems()...)
 	for _, problem := range p.languages.boot() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
