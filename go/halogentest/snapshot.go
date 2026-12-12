@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"net/http"
@@ -38,10 +39,11 @@ const redacted = "[redacted]"
 //   - a date and time, such as a field's default of now, reads [timestamp];
 //   - the value of a CSRF token, a password, a secret or an API key, by its key, such as _token,
 //     csrfToken, password, client_secret or api_key, reads [redacted], and so does a URL's
-//     signature.
+//     signature;
+//   - the default that a field's DefaultFunc gives the request, such as the user's own key as a
+//     post's author, reads [DefaultFunc].
 //
-// A field's DefaultFunc gives the user's own default, which the snapshot holds as it is, so a test
-// acts as a seeded user, whose keys hold from run to run.
+// A test acts as a seeded user of the role:
 //
 //	func TestAnEditorSeesThePostWithoutItsFee(t *testing.T) {
 //		client := tests.New(t)
@@ -68,7 +70,11 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	for _, problem := range checkPage(p, false) {
 		t.Errorf("the %s list: %s", slug, problem)
 	}
-	snapshot, err := redact(p.Props["resource"], strings.TrimSuffix(config.From(client.Context()).App.URL, "/"))
+	declared, err := redactDefaultFuncs(p.Props["resource"], resource.DefaultFuncColumns())
+	if err != nil {
+		t.Fatalf("the %s schema: %v", slug, err)
+	}
+	snapshot, err := redact(declared, strings.TrimSuffix(config.From(client.Context()).App.URL, "/"))
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}
@@ -88,6 +94,74 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 		t.Fatal(err)
 	}
 	t.Errorf("%s %s; review and commit it", path, what)
+}
+
+// redactDefaultFuncs returns schema, a resource's, with the default of each field of its form
+// over one of columns, whose DefaultFunc gives it for the request, redacted.
+func redactDefaultFuncs(schema jsontext.Value, columns []string) (jsontext.Value, error) {
+	if len(columns) == 0 {
+		return schema, nil
+	}
+	var resource map[string]jsontext.Value
+	if err := json.Unmarshal(schema, &resource); err != nil {
+		return nil, err
+	}
+	form, ok := resource["form"]
+	if !ok {
+		return schema, nil
+	}
+	form, err := redactDefaults(form, columns)
+	if err != nil {
+		return nil, err
+	}
+	resource["form"] = form
+
+	return json.Marshal(resource, json.Deterministic(true))
+}
+
+// redactDefaults returns value, a part of a form, with the default of each field over one of
+// columns redacted.
+func redactDefaults(value jsontext.Value, columns []string) (jsontext.Value, error) {
+	switch value.Kind() {
+	case '{':
+		var object map[string]jsontext.Value
+		if err := json.Unmarshal(value, &object); err != nil {
+			return nil, err
+		}
+		var name string
+		if raw, ok := object["name"]; ok && raw.Kind() == '"' {
+			if err := json.Unmarshal(raw, &name); err != nil {
+				return nil, err
+			}
+		}
+		for key, member := range object {
+			if key == "default" && slices.Contains(columns, name) {
+				object[key] = jsontext.Value(`"[DefaultFunc]"`)
+				continue
+			}
+			redacted, err := redactDefaults(member, columns)
+			if err != nil {
+				return nil, err
+			}
+			object[key] = redacted
+		}
+		return json.Marshal(object, json.Deterministic(true))
+	case '[':
+		var items []jsontext.Value
+		if err := json.Unmarshal(value, &items); err != nil {
+			return nil, err
+		}
+		for i, item := range items {
+			redacted, err := redactDefaults(item, columns)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = redacted
+		}
+		return json.Marshal(items)
+	}
+
+	return value, nil
 }
 
 // redact returns value, indented, with its host URLs, timestamps and secrets redacted (see
