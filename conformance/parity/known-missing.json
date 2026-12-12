@@ -8,11 +8,6 @@
         },
         {
             "language": "go",
-            "declaration": "forms/list-modes",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
         },
