@@ -92,8 +92,8 @@ type Input struct {
 	// nil.
 	Related reflect.Type
 	// Exists is a relationship select's rule that its value is a record of
-	// the related model, which the resource checks when the panel has no
-	// resource of that model, whose scope it checks otherwise.
+	// the related model, which a write outside a panel checks, where no
+	// resource of that model bounds the records with its scope.
 	Exists validation.Rule
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.

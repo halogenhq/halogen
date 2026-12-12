@@ -87,6 +87,7 @@ func (p *Panel[U]) Check() error {
 	}
 	problems = append(problems, p.moduleProblems(booted)...)
 	problems = append(problems, p.schemaProblems(booted)...)
+	problems = append(problems, p.partProblems(booted)...)
 
 	return errors.Join(problems...)
 }

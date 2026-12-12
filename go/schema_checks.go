@@ -4,10 +4,12 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -236,3 +238,157 @@ var lucideIcons = sync.OnceValues(func() ([]string, error) {
 
 	return icons.Defs.LucideIcon.Enum, nil
 })
+
+// labeledParts is what holds actions and relationship selects that the
+// panel checks at boot: a resource's, a page's or a dashboard's.
+type labeledParts struct {
+	owner   string
+	actions []bind.ActionItem
+	inputs  []bind.Input
+}
+
+// partsOf returns the actions and form fields of the panel's resources that
+// booted, their relation managers, its pages, custom pages and dashboards.
+func (p *Panel[U]) partsOf(booted map[AnyResource]bool) []labeledParts {
+	var parts []labeledParts
+	add := func(owner string, resource any) {
+		part := labeledParts{owner: owner}
+		if lists, ok := resource.(actionLists); ok {
+			for place := range places {
+				part.actions = append(part.actions, lists.boundActions(actionPlace(place))...)
+			}
+		}
+		if form, ok := resource.(interface{ formInputs() []bind.Input }); ok {
+			part.inputs = form.formInputs()
+		}
+		parts = append(parts, part)
+	}
+	for i, resource := range p.resources {
+		if !booted[resource] {
+			continue
+		}
+		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
+		owner := p.owner(resource.Labels().Slug+" resource", plugin)
+		add(owner, resource)
+		if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
+			for _, entry := range managed.relationManagers() {
+				if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
+					add(owner+"'s "+entry.manager.name()+" relation manager", entry.manager.unbound(related))
+				}
+			}
+		}
+	}
+	for _, page := range p.pages {
+		if schemaPage, ok := page.(interface {
+			boundHeaderActions() []bind.ActionItem
+			formInputs() []bind.Input
+		}); ok {
+			parts = append(parts, labeledParts{p.owner(page.pageSlug()+" page", ""), schemaPage.boundHeaderActions(), schemaPage.formInputs()})
+		}
+	}
+	for i, page := range p.customPages {
+		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i)
+		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), actions: page.bound})
+	}
+	for _, dashboard := range p.dashboards {
+		if d, ok := dashboard.(interface {
+			boundHeaderActions() []bind.ActionItem
+			formInputs() []bind.Input
+		}); ok {
+			parts = append(parts, labeledParts{p.owner(dashboardName(dashboard)+" dashboard", ""), d.boundHeaderActions(), d.formInputs()})
+		}
+	}
+
+	return parts
+}
+
+// formInputs returns the fields of the page's form.
+func (pg *Page[D, U]) formInputs() []bind.Input { return pg.inputs }
+
+// boundHeaderActions returns the page's header actions.
+func (pg *Page[D, U]) boundHeaderActions() []bind.ActionItem { return pg.boundHeader }
+
+// formInputs returns the fields of the dashboard's filters.
+func (d *Dashboard[U, F]) formInputs() []bind.Input { return d.form.Inputs }
+
+// boundHeaderActions returns the dashboard's header actions.
+func (d *Dashboard[U, F]) boundHeaderActions() []bind.ActionItem { return d.boundActions }
+
+// partProblems returns the actions with an empty label, and the fields of
+// their modals, and the relationship selects over a model that the panel
+// has no resource of, whose scope and policy would bound what they offer.
+func (p *Panel[U]) partProblems(booted map[AnyResource]bool) []error {
+	var problems []error
+	for _, part := range p.partsOf(booted) {
+		var unlabeled []string
+		for _, action := range bind.Actions(part.actions) {
+			owner := "the action " + action.Schema.Name
+			for _, component := range action.Schema.Schema {
+				unlabeled = append(unlabeled, unlabeledFields(component, owner+"'s modal")...)
+			}
+			if strings.TrimSpace(action.Schema.Label) == "" && action.LabelKey == "" {
+				unlabeled = append(unlabeled, owner)
+			}
+		}
+		if len(unlabeled) > 0 {
+			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
+		}
+		for _, field := range unrelatedSelects(part.inputs, func(related reflect.Type) bool { _, ok := p.resourceOf(related); return ok }) {
+			problems = append(problems, fmt.Errorf("halogen: %s's %s relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
+		}
+	}
+
+	return problems
+}
+
+// unrelatedSelects returns the relationship selects of inputs, and of their
+// repeaters' and builders' items, whose related model has no resource.
+func unrelatedSelects(inputs []bind.Input, hasResource func(reflect.Type) bool) []bind.Input {
+	var found []bind.Input
+	for _, input := range inputs {
+		if input.Related != nil && !hasResource(input.Related) {
+			found = append(found, input)
+		}
+		if input.Items != nil {
+			for _, kind := range input.Items.Kinds {
+				found = append(found, unrelatedSelects(kind.Inputs, hasResource)...)
+			}
+		}
+	}
+
+	return found
+}
+
+// unlabeledFields returns component, a field with an empty label, and the
+// fields under it with one, each named with owner. A Hidden field shows
+// nothing, so it needs no label.
+func unlabeledFields(component schema.Component, owner string) []string {
+	encoded, err := json.Marshal(component)
+	if err != nil {
+		return nil
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		return nil
+	}
+	var found []string
+	var walk func(value any)
+	walk = func(value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			name, hasName := value["name"].(string)
+			label, hasLabel := value["label"].(string)
+			if kind, _ := value["component"].(string); hasName && hasLabel && kind != "Hidden" && strings.TrimSpace(label) == "" {
+				found = append(found, fmt.Sprintf("%s's %s (%s)", owner, name, kind))
+			}
+			if children, ok := value["children"].([]any); ok {
+				for _, child := range children {
+					walk(child)
+				}
+			}
+		}
+	}
+	walk(decoded)
+
+	return found
+}

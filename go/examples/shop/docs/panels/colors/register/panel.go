@@ -16,8 +16,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
-		Colors(halogen.NewColors().Primary("#3654d5").Register("teal", "#0d9488")).
-		Resources(Products())
+		Colors(halogen.NewColors().Primary("#3654d5").Register("teal", "#0d9488"))
 }
 
 //#endregion panels/colors/4

@@ -795,8 +795,8 @@ func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M
 // chosen returns the rule of a relationship select's value, or nil for
 // another field: one of the records that the related model's resource in
 // the panel lets the user reach, as the select's options are, or the value
-// that record holds, or else, in a panel without that resource, a record of
-// the related model. A tree select that leaves the record out refuses the
+// that record holds, or else, outside a panel, a record of the related
+// model, since the panel refuses at boot a select without that resource. A tree select that leaves the record out refuses the
 // record and every record under it too.
 func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
