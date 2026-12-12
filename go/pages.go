@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -47,45 +48,16 @@ type resourcePages[U auth.Authenticatable] struct {
 // string asks for, with what the user may do with each, and for a simple
 // resource the modal that creates and edits its records, which the list
 // asks for as it opens, or at once when the URL names it with ?create or
-// ?edit={key}.
+// ?edit={key}. The records and what goes with them are lazy props over one
+// read of the page, so that a partial reload that asks for none of them,
+// such as the bell's, a badge's or a widget's, reads no record.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
 	if err := resource.AuthorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
 	query := resource.Query(r)
-	listing, err := resource.Index(r, query)
-	if err != nil {
-		return web.Fail(err)
-	}
-	can := schema.RecordAbilities{}
-	recordActions, bulkActions := schema.RecordActionStates{}, schema.BulkActionNames{}
-	for _, row := range listing.Rows {
-		key, err := resource.RouteKey(row)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if can[key], err = pg.abilities(r, row); err != nil {
-			return web.Fail(err)
-		}
-		if recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
-			return web.Fail(err)
-		}
-		if bulkActions[key], err = pg.bulkNames(r, row); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if err := pg.imageURLs(r, &listing.Records, can); err != nil {
-		return web.Fail(err)
-	}
-	versions, err := pg.recordVersions(r, listing.Rows)
-	if err != nil {
-		return web.Fail(err)
-	}
-	canCreate, err := pg.canCreate(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
 	if err != nil {
@@ -100,24 +72,49 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.ResourcesIndexProps{
-		Records:          listing.Records,
-		Query:            &query,
-		Can:              can,
-		CanCreate:        canCreate,
-		ActionStates:     headerStates,
-		RecordActions:    schema.NewNullable(recordActions),
-		BulkActions:      schema.NewNullable(bulkActions),
-		RecordVersions:   versions,
-		HeaderActions:    headerActions,
-		HeaderWidgets:    headerWidgets,
-		FooterWidgets:    footerWidgets,
-		FilterIndicators: listing.FilterIndicators,
+		Query:         &query,
+		ActionStates:  headerStates,
+		HeaderActions: headerActions,
+		HeaderWidgets: headerWidgets,
+		FooterWidgets: footerWidgets,
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	lazy := inertia.Props{"resource": resourceProp, "tabCounts": nil, "filters": nil}
+	lazy := inertia.Props{
+		"resource":  resourceProp,
+		"tabCounts": nil,
+		"filters":   nil,
+		"records": inertia.Lazy(func(context.Context) (schema.Records, error) {
+			read, err := rows()
+			return read.listing.Records, err
+		}),
+		"can": inertia.Lazy(func(context.Context) (schema.RecordAbilities, error) {
+			read, err := rows()
+			return read.can, err
+		}),
+		"recordActions": inertia.Lazy(func(context.Context) (schema.RecordActionStates, error) {
+			read, err := rows()
+			return read.recordActions, err
+		}),
+		"bulkActions": inertia.Lazy(func(context.Context) (schema.BulkActionNames, error) {
+			read, err := rows()
+			return read.bulkActions, err
+		}),
+		"recordVersions": inertia.Lazy(func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
+			read, err := rows()
+			if err != nil {
+				return schema.Nullable[schema.RecordVersions]{}, err
+			}
+			return pg.recordVersions(r, read.listing.Rows)
+		}),
+		"filterIndicators": inertia.Lazy(func(context.Context) (map[string][]schema.FilterIndicator, error) {
+			read, err := rows()
+			return read.listing.FilterIndicators, err
+		}),
+		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
+	}
 	declared, err := resource.Declared(r)
 	if err != nil {
 		return web.Fail(err)
@@ -136,6 +133,46 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	maps.Copy(lazy, widgetProps)
 
 	return render(pageIndex, page, lazy)
+}
+
+// indexRows is what the list's page reads of its records, once for the
+// props that send them: the page of records, and what the user may do with
+// each, by its route key.
+type indexRows struct {
+	listing       Listing
+	can           schema.RecordAbilities
+	recordActions schema.RecordActionStates
+	bulkActions   schema.BulkActionNames
+}
+
+// rows reads the page of records that query asks for, with what the user
+// may do with each, and the URLs of the images that the user may see.
+func (pg *resourcePages[U]) rows(r *web.Request, query schema.TableQuery) (indexRows, error) {
+	listing, err := pg.resource.Index(r, query)
+	if err != nil {
+		return indexRows{}, err
+	}
+	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
+	for _, row := range listing.Rows {
+		key, err := pg.resource.RouteKey(row)
+		if err != nil {
+			return indexRows{}, err
+		}
+		if read.can[key], err = pg.abilities(r, row); err != nil {
+			return indexRows{}, err
+		}
+		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
+			return indexRows{}, err
+		}
+		if read.bulkActions[key], err = pg.bulkNames(r, row); err != nil {
+			return indexRows{}, err
+		}
+	}
+	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
+		return indexRows{}, err
+	}
+
+	return read, nil
 }
 
 // filtersProp returns the list's filters with the first options of each
