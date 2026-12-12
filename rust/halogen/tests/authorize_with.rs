@@ -1,11 +1,13 @@
 //! `Panel::authorize_with`, which no page of the reference app uses until a roles plugin does: its
-//! hooks answer before the panel's policy checks, a denial wins over a policy that allows, and a
-//! hook that lets the policy decide changes nothing.
+//! hooks answer before the panel's policy checks and a custom page's `authorize`, a denial wins over
+//! a policy that allows, and a hook that lets the policy decide changes nothing.
 
+use halogen::custom::CustomPage;
 use halogen::form::Form;
+use halogen::i18n::Label;
 use halogen::testing::prelude::*;
-use halogen::{AbilitySubject, Page, Panel, PolicyAbility, Renderer, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider, policy};
+use halogen::{AbilitySubject, AssetModule, Page, Panel, PolicyAbility, Renderer, any_user, schema};
+use laravel::auth::{Access, Authenticatable, UserProvider, policy};
 use laravel::embed::Embedded;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
@@ -83,10 +85,35 @@ impl ReportPage {
     }
 }
 
-/// Denies the user 7 the report, and lets the policy decide the rest.
+/// A custom page that lets everyone in, drawn by the fixture's `Reports` component.
+struct DeskPage;
+
+impl CustomPage for DeskPage {
+    type User = User;
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
+    const SLUG: &'static str = "desk";
+
+    fn title() -> Label {
+        "Desk".into()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+/// Denies the user 7 the report and the desk, and lets the policy decide the rest.
 async fn denies_the_report(user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
-    let is_report = ability == PolicyAbility::new("ReportPolicy", "view");
-    Ok((is_report && user.id == DENIED.id).then_some(false))
+    let is_denied =
+        ability == PolicyAbility::new("ReportPolicy", "view") || ability == PolicyAbility::new("DeskPage", "authorize");
+    Ok((is_denied && user.id == DENIED.id).then_some(false))
 }
 
 /// A hook that lets the policy decide every ability.
@@ -98,6 +125,15 @@ fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .page::<ReportPage>()
+        .custom_page::<DeskPage>()
+        .asset_module(
+            AssetModule::embedded::<Fixture>(
+                "extensions",
+                laravel::embed!("tests/support/renderer/extensions"),
+                "extensions.js",
+            )
+            .pages(["Reports"]),
+        )
         .authorize_with(passes)
         .authorize_with(denies_the_report)
 }
@@ -132,13 +168,15 @@ async fn a_hook_that_denies_wins_over_a_policy_that_allows(app: Application) {
         .acting_as(&DECIDED_BY_POLICY)
         .await
         .assert_ok();
+    app.get("/admin/desk").acting_as(&DENIED).await.assert_status(403);
+    app.get("/admin/desk").acting_as(&DECIDED_BY_POLICY).await.assert_ok();
 }
 
 #[laravel::test(app = create)]
 async fn the_panel_lists_the_pages_ability(_app: Application) {
     let panel = laravel::resolve::<Panel<User>>().await.unwrap();
     let abilities = panel.abilities();
-    assert_eq!(abilities.len(), 1);
+    assert_eq!(abilities.len(), 2);
     assert_eq!(abilities[0].subject(), &AbilitySubject::Page("report".to_owned()));
     assert_eq!(abilities[0].ability(), PolicyAbility::new("ReportPolicy", "view"));
     assert_eq!(panel.allows(&DENIED, &abilities[0]).await.unwrap(), Some(false));
@@ -147,4 +185,13 @@ async fn the_panel_lists_the_pages_ability(_app: Application) {
         Some(true)
     );
     assert_eq!(ReportPage::ABILITY, Some(PolicyAbility::new("ReportPolicy", "view")));
+
+    // A custom page lists its own `authorize`, by its type.
+    assert_eq!(abilities[1].subject(), &AbilitySubject::Page("desk".to_owned()));
+    assert_eq!(abilities[1].ability(), PolicyAbility::new("DeskPage", "authorize"));
+    assert_eq!(panel.allows(&DENIED, &abilities[1]).await.unwrap(), Some(false));
+    assert_eq!(
+        panel.allows(&DECIDED_BY_POLICY, &abilities[1]).await.unwrap(),
+        Some(true)
+    );
 }
