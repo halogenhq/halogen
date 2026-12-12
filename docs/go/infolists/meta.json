@@ -1,9 +1,11 @@
 {
   "title": "Infolists",
   "pages": [
+    "index",
     "icon-entry",
     "color-entry",
     "code-entry",
-    "key-value-entry"
+    "key-value-entry",
+    "repeatable-entry"
   ]
 }

@@ -49,6 +49,7 @@ import (
 	colorentry "shop/docs/infolists/color-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
+	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
@@ -166,6 +167,9 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/10":       productInfolist(iconentry.MediumFeaturedInfolist),
 	"infolists/key-value-entry/1":   productInfolist(keyvalueentry.SpecificationsInfolist),
 	"infolists/key-value-entry/4":   productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
+	"infolists/repeatable-entry/1":  customerInfolist(repeatableentry.OrdersInfolist),
+	"infolists/repeatable-entry/4":  customerInfolist(repeatableentry.AddressesInfolist),
+	"infolists/repeatable-entry/7":  customerInfolist(repeatableentry.PlainAddressesInfolist),
 	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
