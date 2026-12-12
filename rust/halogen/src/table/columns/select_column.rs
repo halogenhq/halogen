@@ -150,7 +150,20 @@ impl<M, V> SelectColumn<M, V> {
 
     /// Shows the options whose value `disabled` holds for, as text, but keeps them from being
     /// chosen, and a write from choosing them.
+    ///
+    /// # Panics
+    ///
+    /// On a [`relationship`](SelectColumn::relationship) column, whose options the server loads as
+    /// the user searches, so that the panel fails to boot. The form's
+    /// [`Select::query_with`](crate::form::Select::query_with) of the column narrows the related
+    /// records that a write may choose.
+    #[track_caller]
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        assert!(
+            self.relationship.is_none(),
+            "the `{}` select column chooses related records, so it can't disable some",
+            self.column.name()
+        );
         self.disabled_options = Some(Box::new(disabled));
         self
     }
@@ -345,5 +358,11 @@ mod tests {
         assert_eq!(author["searchableOptions"], json!(true));
         assert!(author.get("options").is_none());
         assert!(SelectColumn::new(Stage).enum_options().relationship().is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the `id` select column chooses related records, so it can't disable some")]
+    fn a_relationship_disables_no_related_record() {
+        let _ = SelectColumn::relationship(Post::ID, User::NAME).disabled_options_with(|key| key == "1");
     }
 }

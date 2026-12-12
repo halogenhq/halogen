@@ -22,7 +22,8 @@ use crate::{Notification, Panel, Resource};
 /// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
 /// `editable_for`, the column's `disabled_with` on the record, the hooks and events of a save, and
 /// the row's version, so that a write over a change made since the list loaded writes nothing. A
-/// select column's value must be one of its options but the disabled ones.
+/// select column's value must be one of its options but the disabled ones, or a related record's
+/// key, and `null` only where the column may be cleared.
 ///
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
 /// changed. Back on a list that scrolls infinitely, the query string's `row` names the record, so
@@ -45,9 +46,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
-    // A relationship select's choice is checked by the form's relationship select that writes it.
     if let BuiltinColumn::SelectColumn(select) = &schema
-        && select.relationship.is_none()
         && !is_option(select, update.get("value").unwrap_or(&Value::Null))
     {
         // laravel-rust's own wording of its `in` rule, as the form's choices word it.
@@ -180,7 +179,8 @@ async fn editable_column<U: PanelUser>(
 }
 
 /// Whether `value` is one of the select column's options but the disabled ones, or `null` on a
-/// nullable column whose choice may be cleared.
+/// nullable column whose choice may be cleared. A relationship column's key passes, since the
+/// form's relationship select that writes it checks the record it chooses.
 fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
     let value = match value {
         Value::Null => return select.nullable && !select.without_selectable_placeholder,
@@ -188,7 +188,8 @@ fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
         Value::Number(number) => number.to_string(),
         _ => return false,
     };
-    select.options.iter().any(|option| option.value == value) && !select.disabled_options.contains(&value)
+    select.relationship.is_some()
+        || (select.options.iter().any(|option| option.value == value) && !select.disabled_options.contains(&value))
 }
 
 #[cfg(test)]
@@ -196,7 +197,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::schema::{ColumnBase, SelectOption};
+    use crate::schema::{ColumnBase, Relationship, SelectOption};
 
     fn status(nullable: bool) -> schema::SelectColumn {
         schema::SelectColumn {
@@ -229,5 +230,25 @@ mod tests {
             ..status(true)
         };
         assert!(!is_option(&placeholderless, &Value::Null));
+    }
+
+    #[test]
+    fn a_relationship_column_clears_its_choice_only_where_a_static_one_would() {
+        let category = |nullable: bool, without_selectable_placeholder: bool| schema::SelectColumn {
+            column: ColumnBase {
+                name: "category_id".into(),
+                ..ColumnBase::default()
+            },
+            relationship: Some(Relationship::default()),
+            nullable,
+            without_selectable_placeholder,
+            ..schema::SelectColumn::default()
+        };
+        assert!(is_option(&category(false, false), &json!(7)));
+        assert!(is_option(&category(false, false), &json!("7")));
+        assert!(!is_option(&category(false, false), &json!(true)));
+        assert!(!is_option(&category(false, false), &Value::Null));
+        assert!(!is_option(&category(true, true), &Value::Null));
+        assert!(is_option(&category(true, false), &Value::Null));
     }
 }

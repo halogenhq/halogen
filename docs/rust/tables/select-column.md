@@ -137,6 +137,14 @@ SelectColumn::new(Order::status)
 # }
 ```
 
+A column of [related records](#selectcolumnrelationship) loads its options as the user searches, so it disables none of them, and `disabled_options_with` on it panics while the table is built:
+
+```text
+the `category_id` select column chooses related records, so it can't disable some
+```
+
+Narrow the records that its write may choose with the form's [`query_with`](../forms/relationship-select.md#query_with) instead.
+
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disabled_options_with)
 
 ## Related records [#selectcolumnrelationship]
@@ -155,9 +163,9 @@ SelectColumn::relationship(Product::category_id, Category::name)
 
 The options are the records of the related model's resource in the panel, in its query scope, ordered by title and then by key. The cell loads the first 50 from `GET {panel}/{resource}/columns/{column}/options` as it opens and the next 50 as the list reaches its end, and with `searchable_options()` the server searches the title column as the user types. The user must be allowed to `view_any` the related resource, or the endpoint answers `403`.
 
-Each row carries the title of the record its key names, so the cell shows the category's name rather than its key before it opens. One `in (..)` query reads the titles of the whole page. A row whose key is `null` shows the [placeholder](#placeholder).
+Each row carries the title of the record its key names, so the cell shows the category's name rather than its key before it opens. One `in (..)` query reads the titles of the whole page. A row whose key is `null` shows the [placeholder](#placeholder). The cell keeps the title of each record it has shown, so a write that fails puts the earlier record back under its own name, and a reload's titles replace the ones it knew.
 
-The write goes through the form's `Select::relationship` over the same column, which checks the chosen key as an edit does. The panel refuses to boot when the form's field of the column's name chooses no related record:
+The write goes through the form's `Select::relationship` over the same column, which checks the chosen key as an edit does. The cell clears its choice only where a column of fixed options would: the column must be nullable and allow [clearing](#without_selectable_placeholder), or the server rejects the `null`. The panel refuses to boot when the form's field of the column's name chooses no related record:
 
 ```text
 ProductResource's SelectColumn `category_id` chooses a related record, so the form's field of its name must be a `Select::relationship` over the same column
@@ -183,7 +191,7 @@ Name the empty choice with `placeholder`. Choosing it clears a nullable value un
 
 ### Clearing opt-out [#without_selectable_placeholder]
 
-Call `without_selectable_placeholder()` to prevent clearing a choice once one is made, even when the stored column is nullable.
+Call `without_selectable_placeholder()` to prevent clearing a choice once one is made, even when the stored column is nullable. The cell offers no empty choice, and the server rejects a `null` write, for fixed options and related records alike.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.without_selectable_placeholder)
 
