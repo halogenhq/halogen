@@ -17,7 +17,8 @@ use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
-    FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, item_form_fields, store_files, upload_rules,
+    FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, item_form_fields, store_files,
+    upload_rules,
 };
 use crate::http::PanelUser;
 use crate::http::handlers::field_options::{form_options, related_models, related_resources};
@@ -843,6 +844,7 @@ impl<P: Page> Registered<P> {
             &mut values,
             stored.as_ref(),
             None,
+            &ItemKeys::default(),
         )
         .await?;
         for (name, value) in mounted.into_iter().flatten() {
@@ -1167,7 +1169,15 @@ where
         let mut values = validated.into_values();
         let stored = Value::Object(mounted.clone());
         let target = UploadTarget::RecordPage(path.to_owned());
-        let files = store_files(&self.form, &target, &mut values, Some(&stored), None).await?;
+        let files = store_files(
+            &self.form,
+            &target,
+            &mut values,
+            Some(&stored),
+            None,
+            &ItemKeys::default(),
+        )
+        .await?;
         for (name, value) in mounted {
             values.entry(name).or_insert(value);
         }

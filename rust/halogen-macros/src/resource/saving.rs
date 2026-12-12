@@ -279,6 +279,8 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
     } = links;
     let HasManyCode {
         keys: child_keys,
+        keys_ref: child_keys_ref,
+        stored: stored_children,
         take: take_children,
         write_create: write_create_children,
         write_update: write_update_children,
@@ -333,7 +335,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                             .await?;
                         #take_extra_input
                         files = form
-                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
+                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None, #child_keys_ref)
                             .await?;
                         #take_links
                         #take_children
@@ -410,8 +412,9 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                             .await?;
                         #take_extra_input
                         let stored = to_json(&record)?;
+                        #stored_children
                         files = form
-                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?))
+                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?), #child_keys_ref)
                             .await?;
                         #take_links
                         #take_children
