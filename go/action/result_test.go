@@ -55,3 +55,32 @@ func TestAPartialResultKeepsItsStepsInOrder(t *testing.T) {
 		t.Errorf("the result is %+v", bound)
 	}
 }
+
+func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
+	for _, run := range []struct {
+		result *Result
+		url    string
+		leads  bind.Leads
+	}{
+		{Success("Opened.").Redirect("/admin/posts/5/edit"), "/admin/posts/5/edit", bind.LeadsVisit},
+		{Success("Paid.").RedirectExternal("https://pay.example/checkout/1"), "https://pay.example/checkout/1", bind.LeadsExternal},
+		{Success("Exported.").Redirect("/admin/exports/1").OpenInNewTab(), "/admin/exports/1", bind.LeadsNewTab},
+		{Success("Opened.").RedirectExternal("https://forge.example").OpenInNewTab(), "https://forge.example", bind.LeadsNewTab},
+		// With no redirect, the page stays: there is no URL to open.
+		{Success("Done.").OpenInNewTab(), "", bind.LeadsVisit},
+	} {
+		if bound := run.result.bound(); bound.Redirect != run.url || bound.Leads != run.leads {
+			t.Errorf("the result leads to %q as %d, not %q as %d", bound.Redirect, bound.Leads, run.url, run.leads)
+		}
+	}
+}
+
+func TestAResultCarriesItsDataAsJSON(t *testing.T) {
+	bound := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"}).bound()
+	if string(bound.Data) != `{"published_at":"2026-12-12T09:00:00Z"}` || bound.DataErr != nil {
+		t.Errorf("the data is %s, %v", bound.Data, bound.DataErr)
+	}
+	if bound := None().Data(func() {}).bound(); bound.DataErr == nil || bound.Data != nil {
+		t.Errorf("a function's data encodes as %s", bound.Data)
+	}
+}

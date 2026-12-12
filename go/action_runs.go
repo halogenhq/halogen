@@ -672,14 +672,22 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 }
 
 // respond sends result's toast in the panel's words and goes where it
-// leads, or back. A file, which only a download action's link answers
-// with, fails the run with a 500.
+// leads, or back: with an Inertia visit, a full page load, or a new tab that
+// the page opens while it stays. A URL that isn't relative, nor over the
+// web, mail or the phone, data that doesn't encode and a file, which only
+// a download action's link answers with, fail the run with a 500.
 func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
 	if result.Download != nil {
 		return web.Fail(errors.New("the action answered with a download: set Downloads in its definition"))
+	}
+	if result.DataErr != nil {
+		return web.Fail(fmt.Errorf("the action's data doesn't encode: %w", result.DataErr))
+	}
+	if result.Leads != bind.LeadsVisit && !safeurl.IsSafe(result.Redirect) {
+		return web.Fail(fmt.Errorf("an action can't lead to %q: only to a relative URL, or one whose scheme is http, https, mailto or tel", result.Redirect))
 	}
 	if toast := p.toastOf(r, result); toast != nil {
 		if err := toast.Send(r); err != nil {
@@ -690,11 +698,17 @@ func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if result.Redirect != "" {
-		return web.Redirect(result.Redirect)
+	switch {
+	case result.Redirect == "":
+		return web.Back()
+	case result.Leads == bind.LeadsExternal:
+		return inertia.Location(result.Redirect)
+	case result.Leads == bind.LeadsNewTab:
+		inertia.Flash(r, "openUrl", result.Redirect)
+		return web.Back()
 	}
 
-	return web.Back()
+	return web.Redirect(result.Redirect)
 }
 
 // toastOf returns the toast of a run that did part of its work: a warning
@@ -1126,6 +1140,12 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
 	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
 	answer := schema.FormActionResult{FormStatePatch: patch}
+	if result != nil && (result.Download != nil || result.Leads != bind.LeadsVisit) {
+		return answer, errors.New("this action can only visit a page: a full page load, a new tab or a download needs a page's action")
+	}
+	if result != nil && result.DataErr != nil {
+		return answer, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)
+	}
 	if result != nil {
 		answer.Notification = result.Notification
 		if toast := p.toastOf(r, result); toast != nil {

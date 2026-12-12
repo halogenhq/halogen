@@ -1,6 +1,8 @@
 package action
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 
 	"go.laravel.com/web"
@@ -15,8 +17,11 @@ import (
 type Result struct {
 	notification *halogen.Notification
 	redirect     string
+	leads        bind.Leads
 	download     *web.Response
 	partial      *bind.Partial
+	data         jsontext.Value
+	dataErr      error
 }
 
 // Success returns a run's result whose toast is a success titled title, as
@@ -87,10 +92,48 @@ func (s *Step) Reason(reason string) *Step {
 	return s
 }
 
-// Redirect goes to url once the action has run, such as the record's edit
-// page.
+// Redirect goes to url once the action has run, with an Inertia visit, such
+// as the record's edit page.
 func (r *Result) Redirect(url string) *Result {
-	r.redirect = url
+	r.redirect, r.leads = url, bind.LeadsVisit
+
+	return r
+}
+
+// RedirectExternal goes to url once the action has run, with a full page
+// load, as another site's page needs, such as a payment provider's. A URL
+// that isn't relative, nor over the web, mail or the phone, fails the run
+// with a 500.
+func (r *Result) RedirectExternal(url string) *Result {
+	r.redirect, r.leads = url, bind.LeadsExternal
+
+	return r
+}
+
+// OpenInNewTab opens the URL that Redirect or RedirectExternal set in a new
+// tab instead, while the page that the action ran from stays and shows the
+// run's toast.
+func (r *Result) OpenInNewTab() *Result {
+	if r.redirect != "" {
+		r.leads = bind.LeadsNewTab
+	}
+
+	return r
+}
+
+// Data carries value, the action's application data, such as the time a
+// post was published, beside the run's presentation. The panel's toast,
+// redirect and download don't show it; what reads a run's outcome rather
+// than its words returns it. A value that doesn't encode as JSON fails the
+// run with a 500.
+func (r *Result) Data(value any) *Result {
+	r.data, r.dataErr = nil, nil
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		r.dataErr = err
+		return r
+	}
+	r.data = encoded
 
 	return r
 }
@@ -100,7 +143,7 @@ func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	result := &bind.Result{Redirect: r.redirect, Download: r.download, Partial: r.partial}
+	result := &bind.Result{Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 	if r.notification != nil {
 		toast := r.notification.Toast()
 		result.Notification = &toast

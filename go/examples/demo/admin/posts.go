@@ -681,11 +681,11 @@ func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 func openOriginal() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Open original").
 		Icon("external-link").
-		URLFunc(func(post *models.Post) string {
+		URLFunc(func(_ context.Context, post *models.Post) (string, error) {
 			if post.CanonicalURL == nil {
-				return ""
+				return "", nil
 			}
-			return *post.CanonicalURL
+			return *post.CanonicalURL, nil
 		}).
 		OpenURLInNewTab()
 }

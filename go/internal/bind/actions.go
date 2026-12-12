@@ -237,16 +237,35 @@ const (
 )
 
 // Result is what a run leads to: its toast, which Send sends on the
-// request, its toast as the page reads it, and where it goes.
+// request, its toast as the page reads it, and where it goes, as Leads
+// says.
 type Result struct {
 	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
+	Leads        Leads
+	// Data is the run's application data as JSON, which no page shows, or
+	// DataErr why it doesn't encode.
+	Data    jsontext.Value
+	DataErr error
 	// Download is the file that a download action's run answers with.
 	Download *web.Response
 	// Partial is the steps of a run that did part of its work.
 	Partial *Partial
 }
+
+// Leads is how a run goes to its Redirect.
+type Leads int
+
+// The ways a run goes to its Redirect.
+const (
+	// LeadsVisit visits the page, as an Inertia visit.
+	LeadsVisit Leads = iota
+	// LeadsExternal loads the page whole, as another site's page needs.
+	LeadsExternal
+	// LeadsNewTab opens the page in a new tab, while the run's page stays.
+	LeadsNewTab
+)
 
 // Partial is the steps of a run that finished and those that didn't.
 type Partial struct {

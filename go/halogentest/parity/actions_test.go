@@ -241,7 +241,7 @@ func recordActions(t testing.TB) []any {
 				action.NewRecordAction(Pin{}),
 				action.NewRecordAction(Archive{}),
 				action.NewURLAction[post]("View on the blog").
-					URLFunc(func(*post) string { return "https://forge.example/rust" }).
+					URLFunc(func(context.Context, *post) (string, error) { return "https://forge.example/rust", nil }).
 					OpenURLInNewTab(),
 			), first,
 			role("menuitem", "Pin"), role("menuitem", "Archive"), role("menuitem", "View on the blog"),
@@ -258,7 +258,7 @@ func recordActions(t testing.TB) []any {
 			onRows(action.NewActionGroup(
 				action.NewRecordAction(Unpublish{}),
 				action.NewRecordAction(Duplicate{}),
-				action.NewURLAction[post]("Preview").URLFunc(func(*post) string { return "/preview/1" }),
+				action.NewURLAction[post]("Preview").URLFunc(func(context.Context, *post) (string, error) { return "/preview/1", nil }),
 			)), first,
 			role("menuitem", "Unpublish"), role("menuitem", "Duplicate"), role("menuitem", "Preview"),
 		), openRowActions),
