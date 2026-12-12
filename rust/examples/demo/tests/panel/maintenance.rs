@@ -9,7 +9,7 @@ use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, log_in, staff};
+use crate::support::{ActingAsStaff, log_in, script_nonce, staff};
 
 /// The Forge with its cache in the database, which the deploy's command shares with the web servers.
 fn with_database_cache() -> Application {
@@ -34,6 +34,15 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
         .assert_halogen()
         .component("Halogen/Error")
         .equals("error.status", 503);
+    // The page runs under the panel's policy, as every other page does.
+    let nonce = script_nonce(&visit);
+    assert!(
+        visit
+            .text()
+            .contains(&format!(r#"<meta property="csp-nonce" nonce="{nonce}""#)),
+        "{}",
+        visit.text()
+    );
     let version = visit.assert_inertia().page().version.clone();
     app.get("/admin/login")
         .header("x-inertia", "true")
