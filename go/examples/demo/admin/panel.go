@@ -47,7 +47,8 @@ var Vietnamese []byte
 // tells whoever lands on it that the panel is the staff's. Staff reset a
 // forgotten password from the login page, by a link mailed to them, and
 // confirm their address before they enter. The Calendar shows the month's
-// posts and meetups at the Events desk.
+// posts and meetups at the Events desk. The publication menu leads the admins
+// to launch a title and to edit the current one's profile.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
@@ -90,6 +91,8 @@ func Panel() *halogen.Panel[models.User] {
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		UserAvatarFunc(avatar).
 		Tenant[models.Publication]().
+		TenantRegistration(RegisterPublication()).
+		TenantProfile(EditPublicationProfile()).
 		Timezone("Asia/Ho_Chi_Minh").
 		TimezoneFunc(func(u *models.User) string {
 			if u.Timezone == nil {
