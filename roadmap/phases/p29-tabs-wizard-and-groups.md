@@ -1,6 +1,6 @@
 # P29: Layouts II: Tabs, Wizard, Fieldset, Group
 
-- **Status:** in progress
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T29.4–T29.7, and the earlier tasks stay done.
 - **Effort:** 4 d (+8 d for the v1 audit additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`
