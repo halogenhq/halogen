@@ -332,6 +332,7 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
     // Neither the section, its entry nor the value reaches the editor, whose infolist goes on with
     // Publishing.
     view.missing("record.fee")
+        .assert_infolist_entry_hidden("fee")
         .equals("resource.infolist.components.12.component", "Section")
         .equals("resource.infolist.components.12.heading", "Publishing");
     let infolist = view.prop("resource.infolist.components").expect("the infolist");

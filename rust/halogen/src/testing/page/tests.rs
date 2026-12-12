@@ -461,7 +461,25 @@ fn entries_are_found_in_the_view_pages_infolist_with_their_states() {
     );
     view.assert_infolist_entry_exists("word_count")
         .assert_infolist_entry_hidden("created_at")
+        .assert_infolist_entry_hidden("fee")
         .assert_infolist_entry_state("title", "Hello");
+}
+
+#[test]
+#[should_panic(
+    expected = "expected the page to hide the entry `title`, but it shows it among [\"title\", \"word_count\"]"
+)]
+fn a_shown_entry_names_the_entries_that_show() {
+    let infolist = json!({ "components": [
+        { "component": "TextEntry", "name": "title" },
+        { "component": "TextEntry", "name": "created_at", "hiddenOn": ["view"] },
+        { "component": "Section", "heading": "Words", "children": [{ "component": "TextEntry", "name": "word_count" }] },
+    ] });
+    page_of(
+        "Halogen/Resources/View",
+        json!({ "resource": { "infolist": infolist }, "record": { "title": "Hello" } }),
+    )
+    .assert_infolist_entry_hidden("title");
 }
 
 #[test]
