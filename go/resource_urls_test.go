@@ -52,7 +52,8 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		RecordActions(action.NewRecordAction(markAsShipped{}))
-	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts}))
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts})).
+		AssetModules(testModule(renderer).Pages("Links"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 

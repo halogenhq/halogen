@@ -419,6 +419,7 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
+	p.shareLook(r, &panel)
 	if !member {
 		return panel, nil
 	}
@@ -441,6 +442,9 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	}
 	if err := p.shell.member(r, base, p.resources, p.sidebarPages(), p.customPages, shown, &panel); err != nil {
 		return schema.Panel{}, err
+	}
+	if p.look.withoutUserMenu {
+		panel.UserMenu = nil
 	}
 
 	return panel, creatable(r, base, p.resources, &panel)
@@ -481,5 +485,5 @@ func (p *Panel[U]) panelUser(user *U) (schema.PanelUser, error) {
 		name = *login
 	}
 
-	return schema.PanelUser{ID: id, Name: name, Email: text("email"), AvatarURL: text("avatar_url")}, nil
+	return schema.PanelUser{ID: id, Name: name, Email: text("email"), AvatarURL: p.avatarOf(user, text("avatar_url"))}, nil
 }

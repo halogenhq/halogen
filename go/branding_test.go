@@ -1,0 +1,118 @@
+package halogen_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+)
+
+// brandedClient returns a guest's client of a panel with branding.
+func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen.Panel[user]) *laraveltest.Client {
+	t.Helper()
+	renderer := halogentest.NewFixtureRenderer()
+	panel := brand(halogen.NewPanel("admin", everyone()).Renderer(renderer).BrandName("The Forge"))
+
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+}
+
+func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
+	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
+		return panel.Favicon("/favicon.ico").TouchIcon("/apple-touch-icon.png").Manifest().
+			ThemeColor(halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11")).
+			Colors(halogen.NewColors().Primary("#1447e6")).
+			Font(halogen.NewFont("Lexend").URL("/fonts/lexend.css"))
+	})
+	body := client.Get("/admin/login").AssertOK().Body
+	for _, want := range []string{
+		`<link rel="icon" href="/favicon.ico">`,
+		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
+		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
+		`<meta name="theme-color" content="#f8f9fb" data-light="#f8f9fb" data-dark="#0d0e11">`,
+		`<link rel="stylesheet" href="/fonts/lexend.css">`,
+		`:root{--font-sans:&#34;Lexend&#34;`,
+		`--primary:#`,
+	} {
+		if !strings.Contains(body, want) && !strings.Contains(body, strings.ReplaceAll(want, "&#34;", `"`)) {
+			t.Errorf("the page doesn't hold %s:\n%s", want, body)
+		}
+	}
+	client.SetCookie("appearance", "dark")
+	dark := client.Get("/admin/login").AssertOK()
+	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#0d0e11"`) {
+		t.Errorf("the user's dark choice doesn't paint the page dark:\n%s", dark.Body)
+	}
+	if dark.Header.Get("Accept-CH") != "Sec-CH-Prefers-Color-Scheme" {
+		t.Errorf("the page doesn't ask for the color scheme's hint: %v", dark.Header)
+	}
+}
+
+func TestTheSystemChoiceFollowsTheHintUnlessThePanelForcesAMode(t *testing.T) {
+	system := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel })
+	if body := system.WithHeader("Sec-CH-Prefers-Color-Scheme", `"dark"`).Get("/admin/login").Body; !strings.Contains(body, `class="h-full dark" data-appearance="system"`) {
+		t.Errorf("the system's dark scheme doesn't paint the page dark:\n%s", body)
+	}
+	forced := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel.WithoutDarkMode() })
+	forced.SetCookie("appearance", "dark")
+	page := forced.Get("/admin/login").Body
+	if !strings.Contains(page, `class="h-full" data-appearance="light"`) {
+		t.Errorf("a panel without dark mode paints a page dark:\n%s", page)
+	}
+	if !strings.Contains(page, `"defaultThemeMode":"light"`) || !strings.Contains(page, `"withoutThemeSwitcher":true`) {
+		t.Errorf("the panel prop doesn't say the page is light without a choice:\n%s", page)
+	}
+}
+
+func TestTheManifestInstallsThePanelAsAnApp(t *testing.T) {
+	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
+		return panel.TouchIcon("/apple-touch-icon.png").Manifest().ThemeColor(halogen.NewThemeColor("#f8f9fb"))
+	})
+	response := client.Get("/admin/manifest.webmanifest").AssertOK()
+	if got := response.Header.Get("Content-Type"); got != "application/manifest+json" {
+		t.Errorf("the manifest is served as %q", got)
+	}
+	for _, want := range []string{`"name":"The Forge"`, `"start_url":"/admin"`, `"scope":"/admin"`, `"display":"standalone"`, `"icons":[{"sizes":"180x180","src":"/apple-touch-icon.png"}]`, `"theme_color":"#f8f9fb"`} {
+		if !strings.Contains(response.Body, want) {
+			t.Errorf("the manifest doesn't hold %s: %s", want, response.Body)
+		}
+	}
+	brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel }).Get("/admin/manifest.webmanifest").AssertStatus(http.StatusNotFound)
+}
+
+func TestTheSidebarCollapsesAsItsCookieSays(t *testing.T) {
+	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
+		return panel.Sidebar(halogen.NewSidebar().FullyCollapsible().Width("18rem").Breakpoint(schema.ScreenSizeMD))
+	})
+	client.SetCookie("sidebar_state", "false")
+	if body := client.Get("/admin/login").Body; !strings.Contains(body, `"sidebar":{"breakpoint":"md","collapsible":"offcanvas","isCollapsed":true,"width":"18rem"}`) {
+		t.Errorf("the sidebar isn't collapsed as its cookie says:\n%s", body)
+	}
+}
+
+func TestTheBootRefusesBrandingThatBreaksOutOfItsTags(t *testing.T) {
+	err := halogen.NewPanel("admin", everyone()).Renderer(halogentest.NewFixtureRenderer()).
+		ThemeColor(halogen.NewThemeColor("red;}")).
+		Font(halogen.NewFont(`Lexend"`)).
+		Colors(halogen.NewColors().Primary("cobalt").Register("primary", "#000")).
+		Sidebar(halogen.NewSidebar().Width("18rem}")).
+		Theme("build/theme.css").
+		Check()
+	for _, want := range []string{
+		`"red;}" isn't a CSS color`,
+		`"Lexend\"" isn't a font family`,
+		`"cobalt" isn't a brand color`,
+		`the color primary is one of the panel's own`,
+		`the sidebar's width "18rem}" isn't a CSS length`,
+		`the theme "build/theme.css" isn't a path of the public directory`,
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
+		}
+	}
+}

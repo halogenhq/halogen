@@ -27,6 +27,8 @@ import (
 // default tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
+	// The browser fetches the manifest without the user's cookies.
+	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")

@@ -54,11 +54,12 @@ type Panel[U auth.Authenticatable] struct {
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
 	checks                bootChecks
+	look                  panelLook[U]
 
 	// What Register sets up.
-	web      *laravel.Middleware
-	version  string
-	preloads []string
+	web     *laravel.Middleware
+	version string
+	assets  *panelAssets
 	// served is csp as the responses carry it, with the broadcast server
 	// that the browser connects to.
 	served *ContentSecurityPolicy
@@ -231,15 +232,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		return err
 	}
 
-	version, err := bundleVersion(p.renderer)
-	if err != nil {
-		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
+	if err := p.registerAssets(app); err != nil {
+		return err
 	}
-	preloads, err := entryImports(p.renderer)
-	if err != nil {
-		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
-	}
-	p.version, p.preloads = version, preloads
 	if p.brandName == "" {
 		p.brandName = app.Config().App.Name
 	}

@@ -5,6 +5,8 @@ import (
 	"encoding/json/v2"
 	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 )
 
@@ -23,6 +26,29 @@ type member struct{}
 func (member) AuthIdentifier() string    { return "" }
 func (member) AuthPassword() string      { return "" }
 func (member) AuthRememberToken() string { return "" }
+
+func TestTheRendererConforms(t *testing.T) {
+	halogentest.AssertRendererConforms(t, react.New())
+}
+
+// The stubs are the Rust crate's, which the generators of both editions
+// write from.
+func TestTheStubsAreTheRustCrates(t *testing.T) {
+	stubs := react.New().Stubs()
+	for _, name := range halogen.StubNames {
+		matches, err := filepath.Glob(filepath.Join("..", "..", "rust", "halogen-react", "stubs", name+".*stub"))
+		if err != nil || len(matches) != 1 {
+			t.Fatalf("the Rust crate has no %s stub: %v", name, err)
+		}
+		rust, err := os.ReadFile(matches[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stubs[name] != string(rust) {
+			t.Errorf("the %s stub differs from %s", name, matches[0])
+		}
+	}
+}
 
 func TestTheBundleIsServedWithNoNode(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{react.New()}})
@@ -62,7 +88,7 @@ func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 		}
 	}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
-	for _, module := range slices.Concat(react.HalogenModules, renderer.SharedModules()) {
+	for _, module := range slices.Concat(halogen.HalogenModules, renderer.SharedModules()) {
 		if !slices.Contains(entries, module.Entry) {
 			t.Errorf("the manifest has no entry %s, of %s", module.Entry, module.Specifier)
 		}
@@ -98,7 +124,7 @@ func TestTheStylesheetIsAFileOfThePackage(t *testing.T) {
 	}
 }
 
-func TestThePanelPreloadsTheChunksThatTheEntryImports(t *testing.T) {
+func TestThePanelPreloadsTheChunksThatTheEntryAndThePageImport(t *testing.T) {
 	renderer := react.New()
 	manifest, err := fs.ReadFile(renderer.Assets(), "manifest.json")
 	if err != nil {
@@ -121,11 +147,22 @@ func TestThePanelPreloadsTheChunksThatTheEntryImports(t *testing.T) {
 	if len(imports) == 0 {
 		t.Fatal("the bundle's entry imports no chunk")
 	}
+	login := chunks["src/pages/Auth/Login.tsx"]
+	if login.File == "" {
+		t.Fatal("the bundle has no login page")
+	}
+	imports = append(imports, login.Imports...)
 
 	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	body := client.Get("/admin/login").AssertOK().Body
+	if !regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/` + react.Namespace + `/` + regexp.QuoteMeta(login.File) + `"`).MatchString(body) {
+		t.Errorf("the page doesn't preload its own chunk %s:\n%s", login.File, body)
+	}
 	for _, name := range imports {
+		if chunks[name].IsEntry {
+			continue
+		}
 		// The URL that the entry's import resolves to, with no ?id=, so the browser fetches the
 		// chunk once.
 		want := regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/` + react.Namespace + `/` + regexp.QuoteMeta(chunks[name].File) + `"`)

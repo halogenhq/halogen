@@ -77,12 +77,15 @@ func (p *Panel[U]) Check() error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
 	if p.renderer != nil {
-		if _, err := bundleVersion(p.renderer); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err))
-		} else if _, err := entryImports(p.renderer); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err))
+		for _, problem := range rendererProblems(p.renderer) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 		}
 	}
+	booted := map[AnyResource]bool{}
+	for _, resource := range p.resources {
+		booted[resource] = resource.Boot() == nil
+	}
+	problems = append(problems, p.moduleProblems(booted)...)
 
 	return errors.Join(problems...)
 }
