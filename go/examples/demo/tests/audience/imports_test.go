@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 
@@ -97,4 +98,65 @@ func TestAnImportRefusesAFileItCantTakeAndAMappingWithoutItsRequiredColumns(t *t
 	author := actAs(client.Client.NewBrowser(), "author")
 	halogentest.Import(author, list, "names.csv", []byte("Email,First name\r\nann@example.com,Ann\r\n"), nil).AssertForbidden()
 	author.Get(list + "/imports/example").AssertForbidden()
+}
+
+func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	before, err := model.Query[models.Subscriber]().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := queuetest.New(client)
+
+	// The organizer's workbook keeps the sign-ups on its first sheet and
+	// the venue's notes on another, which is no list.
+	workbook := excelize.NewFile()
+	t.Cleanup(func() {
+		if err := workbook.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := workbook.SetSheetName("Sheet1", "Sign-ups"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workbook.NewSheet("Notes"); err != nil {
+		t.Fatal(err)
+	}
+	for cell, value := range map[string]string{
+		"Sign-ups!A1": "Email address", "Sign-ups!B1": "First name", "Sign-ups!C1": "Editions",
+		"Sign-ups!A2": "Mai@Example.com", "Sign-ups!B2": "Mai", "Sign-ups!C2": "events",
+		"Notes!A1": "Doors at 18:30",
+	} {
+		sheet, at, _ := strings.Cut(cell, "!")
+		if err := workbook.SetCellValue(sheet, at, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file, err := workbook.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	halogentest.Import(moderator.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.xlsx", file.Bytes(), nil).
+		AssertRedirect("/admin/forge/subscribers")
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedImportFinish(t, fake, "subscribers")).AssertSucceeded()
+
+	mai, err := model.Query[models.Subscriber]().WhereEq("email", "mai@example.com").First(ctx)
+	if err != nil {
+		t.Fatalf("Mai isn't on the list: %v", err)
+	}
+	if mai.FirstName != "Mai" || !reflect.DeepEqual(mai.Interests.V, []string{"events"}) {
+		t.Errorf("Mai is %+v", mai)
+	}
+	if after, err := model.Query[models.Subscriber]().Count(ctx); err != nil || after != before+1 {
+		t.Errorf("the list holds %d readers, %v, want %d: the other sheet is no list", after, err, before+1)
+	}
 }

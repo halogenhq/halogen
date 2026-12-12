@@ -199,6 +199,8 @@ func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *we
 		switch refused.Reason {
 		case "too_large":
 			replace["max"] = strconv.FormatInt(max(r.imports.MaxBytes>>20, 1), 10)
+		case "too_large_unpacked":
+			replace["max"] = strconv.FormatInt(max(r.imports.MaxUnpackedBytes>>20, 1), 10)
 		case "too_many_rows":
 			replace["max"] = strconv.Itoa(r.imports.MaxRows)
 		case "too_many_columns":

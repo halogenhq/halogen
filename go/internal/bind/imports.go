@@ -12,11 +12,13 @@ import (
 
 // Importer is a resource's import once its columns are resolved.
 type Importer struct {
-	Columns      []ImportColumn
-	MaxRows      int
-	ChunkSize    int
-	MaxBytes     int64
-	HeaderOffset int
+	Columns   []ImportColumn
+	MaxRows   int
+	ChunkSize int
+	MaxBytes  int64
+	// MaxUnpackedBytes is how many bytes a workbook's files may unpack to.
+	MaxUnpackedBytes int64
+	HeaderOffset     int
 	// Resolve is the column whose value finds the record that a row
 	// updates, or "" for an import that creates every row.
 	Resolve    string
@@ -60,8 +62,8 @@ type RelatedTitle struct {
 }
 
 // ImportRefusal is why an import refuses a file: unreadable, too_large,
-// empty, too_many_rows, too_many_columns or cell_too_long, with the row of
-// a cell too long.
+// too_large_unpacked, empty, too_many_rows, too_many_columns or
+// cell_too_long, with the row of a cell too long.
 type ImportRefusal struct {
 	Reason string
 	Row    int
