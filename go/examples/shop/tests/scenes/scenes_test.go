@@ -32,6 +32,8 @@ import (
 	toggle "shop/docs/forms/toggle/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
+	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
+	tabs "shop/docs/tables/tabs/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -44,51 +46,59 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 // tables/ sample declares, or that lists an actions/ sample's action on its
 // records.
 var scenes = map[string]func() resource{
-	"actions/write-an-action/2":  orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
-	"forms/checkbox-list/1":      func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":      customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":      customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":      customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":      customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":      customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":      customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10":     product(checkboxlist.TagsForm),
-	"forms/code-editor/1":        func() resource { return codeeditor.Products() },
-	"forms/date-range-picker/1":  func() resource { return daterangepicker.Products() },
-	"forms/date-range-picker/3":  product(daterangepicker.SaleWindowForm),
-	"forms/date-range-picker/4":  product(daterangepicker.SaleForm),
-	"forms/date-range-picker/5":  product(daterangepicker.RequiredSaleForm),
-	"forms/date-range-picker/6":  product(daterangepicker.SaleDaysForm),
-	"forms/date-range-picker/7":  product(daterangepicker.SaleMinutesForm),
-	"forms/date-range-picker/9":  product(daterangepicker.NewYorkSaleForm),
-	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
-	"forms/key-value/1":          func() resource { return keyvalue.Products() },
-	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":             func() resource { return slider.Customers() },
-	"forms/slider/4":             product(slider.StockLevelsForm),
-	"forms/tags-input/1":         func() resource { return tagsinput.Customers() },
-	"forms/tags-input/3":         product(tagsinput.KeywordsForm),
-	"forms/tags-input/5":         customer(tagsinput.HashTagsForm),
-	"forms/tags-input/6":         customer(tagsinput.CustomerTagsForm),
-	"forms/tags-input/7":         customer(tagsinput.ColoredTagsForm),
-	"forms/tags-input/9":         customer(tagsinput.OrderedTagsForm),
-	"forms/tags-input/10":        customer(tagsinput.MovableTagsForm),
-	"forms/text-input/1":         func() resource { return textinput.Customers() },
-	"forms/text-input/17":        order(textinput.NumberForm),
-	"forms/text-input/18":        product(textinput.UnitsForm),
-	"forms/text-input/19":        customer(textinput.EmailIconForm),
-	"forms/text-input/20":        customer(textinput.CountryIconForm),
-	"forms/text-input/23":        product(textinput.GeneratedSlugForm),
-	"forms/text-input/24":        product(textinput.DollarsForm),
-	"forms/toggle/1":             func() resource { return toggle.Products() },
-	"forms/toggle/5":             product(toggle.StarredForm),
-	"forms/toggle/6":             product(toggle.ColoredForm),
-	"forms/toggle/7":             product(toggle.LabelAboveForm),
-	"layouts/grid-and-flex/1":    func() resource { return gridandflex.Products() },
-	"layouts/grid-and-flex/2":    product(gridandflex.NameAndSKUForm),
-	"layouts/grid-and-flex/3":    customer(gridandflex.CustomerForm),
-	"layouts/grid-and-flex/4":    product(gridandflex.DetailsBesideStatusForm),
-	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
+	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":         customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":         customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":         customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":         customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":         customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":        product(checkboxlist.TagsForm),
+	"forms/code-editor/1":           func() resource { return codeeditor.Products() },
+	"forms/date-range-picker/1":     func() resource { return daterangepicker.Products() },
+	"forms/date-range-picker/3":     product(daterangepicker.SaleWindowForm),
+	"forms/date-range-picker/4":     product(daterangepicker.SaleForm),
+	"forms/date-range-picker/5":     product(daterangepicker.RequiredSaleForm),
+	"forms/date-range-picker/6":     product(daterangepicker.SaleDaysForm),
+	"forms/date-range-picker/7":     product(daterangepicker.SaleMinutesForm),
+	"forms/date-range-picker/9":     product(daterangepicker.NewYorkSaleForm),
+	"forms/date-range-picker/12":    product(daterangepicker.PricedSaleForm),
+	"forms/key-value/1":             func() resource { return keyvalue.Products() },
+	"forms/key-value/3":             product(keyvalue.FixedSpecificationsForm),
+	"forms/slider/1":                func() resource { return slider.Customers() },
+	"forms/slider/4":                product(slider.StockLevelsForm),
+	"forms/tags-input/1":            func() resource { return tagsinput.Customers() },
+	"forms/tags-input/3":            product(tagsinput.KeywordsForm),
+	"forms/tags-input/5":            customer(tagsinput.HashTagsForm),
+	"forms/tags-input/6":            customer(tagsinput.CustomerTagsForm),
+	"forms/tags-input/7":            customer(tagsinput.ColoredTagsForm),
+	"forms/tags-input/9":            customer(tagsinput.OrderedTagsForm),
+	"forms/tags-input/10":           customer(tagsinput.MovableTagsForm),
+	"forms/text-input/1":            func() resource { return textinput.Customers() },
+	"forms/text-input/17":           order(textinput.NumberForm),
+	"forms/text-input/18":           product(textinput.UnitsForm),
+	"forms/text-input/19":           customer(textinput.EmailIconForm),
+	"forms/text-input/20":           customer(textinput.CountryIconForm),
+	"forms/text-input/23":           product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":           product(textinput.DollarsForm),
+	"forms/toggle/1":                func() resource { return toggle.Products() },
+	"forms/toggle/5":                product(toggle.StarredForm),
+	"forms/toggle/6":                product(toggle.ColoredForm),
+	"forms/toggle/7":                product(toggle.LabelAboveForm),
+	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
+	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
+	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
+	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
+	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
+	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
+	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
+	"tables/relationship-columns/4": customerTable(relationshipcolumns.OrdersTable),
+	"tables/relationship-columns/5": productTable(relationshipcolumns.EverSoldTable),
+	"tables/relationship-columns/6": customerTable(relationshipcolumns.SpentTable),
+	"tables/relationship-columns/7": customerTable(relationshipcolumns.AverageOrderTable),
+	"tables/tabs/1":                 func() resource { return tabs.Orders() },
+	"tables/tabs/4":                 orderTable(tabs.AllFirstTable),
 }
 
 // inputScenes builds the fields of each previewed Go sample over an input
@@ -218,33 +228,63 @@ func read(t *testing.T, path string, value any) {
 	}
 }
 
+// customers returns the resource of customers, under the shop's policies,
+// that a sample completes.
+func customers() *halogen.Resource[models.Customer, models.User] {
+	return halogen.NewResource[models.Customer, models.User]().
+		Policy(halogen.Policy[models.Customer, models.User]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		})
+}
+
 // customer returns the resource of a sample's form of a customer.
 func customer(build func(c *models.Customer) *form.Form) func() resource {
 	return func() resource {
-		return halogen.NewResource[models.Customer, models.User]().
-			Policy(halogen.Policy[models.Customer, models.User]{
-				ViewAny: policies.ViewAnyCustomers,
-				Create:  policies.CreateCustomer,
-				Update:  policies.UpdateCustomer,
-				Delete:  policies.DeleteCustomer,
-			}).
+		return customers().
 			Form(build).
 			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	}
 }
 
+// customerTable returns the resource of a sample's table of customers.
+func customerTable(build func(c *models.Customer) *table.Table) func() resource {
+	return func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(build)
+	}
+}
+
+// products returns the resource of products, under the shop's policies,
+// that a sample completes.
+func products() *halogen.Resource[models.Product, models.User] {
+	return halogen.NewResource[models.Product, models.User]().
+		Policy(halogen.Policy[models.Product, models.User]{
+			ViewAny: policies.ViewAnyProducts,
+			Create:  policies.CreateProduct,
+			Update:  policies.UpdateProduct,
+			Delete:  policies.DeleteProduct,
+		})
+}
+
 // product returns the resource of a sample's form of a product.
 func product(build func(p *models.Product) *form.Form) func() resource {
 	return func() resource {
-		return halogen.NewResource[models.Product, models.User]().
-			Policy(halogen.Policy[models.Product, models.User]{
-				ViewAny: policies.ViewAnyProducts,
-				Create:  policies.CreateProduct,
-				Update:  policies.UpdateProduct,
-				Delete:  policies.DeleteProduct,
-			}).
+		return products().
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+}
+
+// productTable returns the resource of a sample's table of products.
+func productTable(build func(p *models.Product) *table.Table) func() resource {
+	return func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			Table(build)
 	}
 }
 

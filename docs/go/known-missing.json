@@ -745,11 +745,6 @@
       "phase": "P70"
     },
     {
-      "page": "tables/date-filter",
-      "phase": "P70",
-      "reason": "its samples read a Placed date filter on Go Shop's orders, which their table doesn't have"
-    },
-    {
       "page": "tables/editable-cells",
       "phase": "P70"
     },
@@ -799,11 +794,6 @@
       "phase": "P70"
     },
     {
-      "page": "tables/relationship-columns",
-      "phase": "P70",
-      "reason": "its samples read Go Shop's categories' ProductsCount and customers' OrdersCount, which its models don't have"
-    },
-    {
       "page": "tables/reordering",
       "phase": "P70"
     },
@@ -830,10 +820,6 @@
     },
     {
       "page": "tables/summaries",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/tabs",
       "phase": "P70"
     },
     {
