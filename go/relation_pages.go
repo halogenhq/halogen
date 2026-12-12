@@ -658,6 +658,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 		if err := mp.offers(r, action, record); err != nil {
 			return web.Fail(err)
 		}
+		pg.placeManaged(r, mp)
 		return mp.runAction(r, action, key, record)
 	}
 	if _, ok := precognitionOf(r); ok {
@@ -725,7 +726,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 }
 
 // runAction runs a host's action on a manager's related record, as a
-// record's own action runs.
+// record's own action runs, or queues it, as a record's queued action.
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
 	input, err := mp.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
@@ -737,6 +738,9 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 	slug := mp.resource.Labels().Slug
 	if err := mp.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return web.Fail(err)
+	}
+	if isQueued(action) {
+		return mp.queue(r, action, queuedRecord, []string{key}, nil)
 	}
 	var result *bind.Result
 	err = mp.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
@@ -767,6 +771,7 @@ func (pg *resourcePages[U]) relationBulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	pg.placeManaged(r, mp)
 
 	return mp.bulkAction(r)
 }
