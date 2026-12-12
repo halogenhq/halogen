@@ -601,6 +601,13 @@ func (p *Panel[U]) renderedComponents(booted map[AnyResource]bool) []renderedCom
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i)
 		rendered = append(rendered, renderedComponent{p.owner(page.slug+" page", plugin), page.component, true, plugin})
 	}
+	for _, page := range p.pages {
+		if withComponents, ok := page.(interface{ hostComponents() []string }); ok {
+			for _, component := range withComponents.hostComponents() {
+				rendered = append(rendered, renderedComponent{owner: p.owner(page.pageSlug()+" page", ""), component: component})
+			}
+		}
+	}
 
 	return rendered
 }
@@ -729,7 +736,19 @@ func (p *Panel[U]) moduleOwner(module *AssetModule) string {
 // hostComponents returns the host's components that the resource's form,
 // table and infolist render, each once.
 func (r *Resource[M, U]) hostComponents() []string {
-	encoded, err := json.Marshal(r.declared)
+	return hostComponentsOf(r.declared)
+}
+
+// hostComponents returns the host's components that the page's form
+// renders, each once.
+func (pg *Page[D, U]) hostComponents() []string {
+	return hostComponentsOf(pg.declared)
+}
+
+// hostComponentsOf returns the host's components that declared, a schema,
+// renders, each once.
+func hostComponentsOf(declared any) []string {
+	encoded, err := json.Marshal(declared)
 	if err != nil {
 		return nil
 	}

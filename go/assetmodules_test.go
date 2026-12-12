@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	infolist "halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 )
@@ -80,6 +82,9 @@ func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 	other := otherRenderer{halogentest.NewFixtureRenderer()}
 	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
 		RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "ForgeBanner")).
+		Pages(halogen.NewPage[preferences, user]("Preferences", everyone).Form(func(p *preferences) *form.Form {
+			return form.New(infolist.NewCustomEntry(&p.Theme, "ThemeSwatch"))
+		})).
 		AssetModules(
 			halogen.NewAssetModule(renderer, "build/extensions.js"),
 			halogen.NewEmbeddedAssetModule(renderer, "halogen-tools", fstest.MapFS{}, "tools.js"),
@@ -97,6 +102,7 @@ func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 		`the admin panel's asset module tests/tests.js lists schema version 2, but this Halogen's is version 1`,
 		`the admin panel's asset module tests/tests.js and asset module tests/tests.js both list ForgeClock`,
 		`the admin panel's bodyEnd render hook renders the component ForgeBanner, which none of the panel's asset modules lists: register it in one, and list it, as in NewAssetModule(renderer, url).Components("ForgeBanner")`,
+		`the admin panel's preferences page renders the component ThemeSwatch, which none of the panel's asset modules lists`,
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
