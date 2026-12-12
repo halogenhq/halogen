@@ -1,9 +1,10 @@
 // Package migrations creates Shop's tables: its team, their sessions and
-// their notifications, the queue's jobs and batches, which its imports run
-// on, the customers, the catalog's categories, products and tags, the orders
-// and their items, and the store's settings, under the names and in the order
-// of Rust Shop's migrations of those tables, and the queue's under the name
-// that Laravel for Go gives them. On PostgreSQL, it installs unaccent, which
+// their notifications, the queue's jobs and batches, the customers, the
+// catalog's categories, products and tags, the orders and their items, the
+// store's settings, and the workflows' runs and the imported rows, which its
+// imports run on, under the names and in the order of Rust Shop's migrations
+// of those tables, and the queue's under the name that Laravel for Go gives
+// them. On PostgreSQL, it installs unaccent, which
 // the panel's search folds accents with.
 package migrations
 
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
+	"go.laravel.com/workflow"
 )
 
 // All are Shop's migrations, in order.
@@ -46,7 +48,17 @@ var All = []db.Migration{
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
+	workflowTables,
+	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 }
+
+//#region deployment/workers/3
+
+// workflowTables creates the tables where the workflows keep their runs,
+// which the imports run in.
+var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
+
+//#endregion deployment/workers/3
 
 // createUnaccentExtension lets the panel's search ignore accents on
 // PostgreSQL through unaccent. MySQL, MariaDB and SQLite need no extension
@@ -348,3 +360,19 @@ func createSavedViewsTable(ctx context.Context) error {
 }
 
 //#endregion tables/saved-views/2
+
+//#region deployment/workers/4
+
+// createImportedRowsTable creates the rows that each running import has
+// written, which each write records in its own transaction, so that a chunk
+// of the import that runs again skips them.
+func createImportedRowsTable(ctx context.Context) error {
+	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {
+		table.String("import_id").Length(26)
+		table.BigInteger("line")
+
+		table.Primary("import_id", "line")
+	})
+}
+
+//#endregion deployment/workers/4
