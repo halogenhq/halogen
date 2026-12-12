@@ -46,7 +46,7 @@ func footerModal(r *web.Request, footer *bind.Action, record any) (schema.Action
 	submitted.Method, submitted.URL.RawQuery = http.MethodPost, ""
 	submitted.Body, submitted.ContentLength = io.NopCloser(strings.NewReader(body)), int64(len(body))
 	submitted.Header.Set("Content-Type", "application/json")
-	parent, err := footer.Parent.Prepare(web.NewRequest(submitted))
+	parent, err := footer.Parent.Prepare(builtRequest(submitted))
 	if err != nil {
 		return schema.ActionModal{}, err
 	}
