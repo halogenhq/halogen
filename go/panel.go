@@ -289,7 +289,7 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	problems = append(problems, p.setterProblems()...)
-	problems = append(problems, p.shell.problems(p.resources)...)
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}

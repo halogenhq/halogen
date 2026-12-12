@@ -170,7 +170,7 @@ type PanelPage[U auth.Authenticatable] interface {
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
-	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	navigationPage
 	routes(p *Panel[U], route *routing.Router)
 	uploadField(ctx context.Context, path string) (bind.Input, error)
 }
@@ -182,6 +182,10 @@ func (pg *Page[D, U]) uploadInputs() []bind.Input { return pg.inputs }
 func (pg *Page[D, U]) pageTitle() string { return pg.title }
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
+
+func (pg *Page[D, U]) sidebarPlace() (name, group string) {
+	return "the " + pg.slug + " page", pg.navigation.group
+}
 
 // boot resolves the page's form over its data, once.
 func (pg *Page[D, U]) boot() error {

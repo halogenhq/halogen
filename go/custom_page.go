@@ -327,6 +327,10 @@ func (c *RegisteredPage[U]) navigationEntry(ctx context.Context, base string) (n
 	}}, true, nil
 }
 
+func (c *RegisteredPage[U]) sidebarPlace() (name, group string) {
+	return "the " + c.slug + " page", c.navigation.group
+}
+
 // navigationBadge returns the badge of the page's item for the user on ctx,
 // with the item's URL under base, or nil.
 func (c *RegisteredPage[U]) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
