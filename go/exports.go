@@ -10,6 +10,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -491,7 +492,39 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 		}
 	}
 	for _, disk := range disks {
-		pruned, err := files.PruneOlder(ctx, files.Storage{Disk: disk}, filesDirectory, p.retention())
+		pruned, err := p.pruneTransfers(ctx, files.Storage{Disk: disk})
+		deleted += pruned
+		if err != nil {
+			return deleted, err
+		}
+	}
+
+	return deleted, nil
+}
+
+// pruneTransfers deletes the files of the panel's queued exports and
+// imports on storage last written more than its ExportsRetention ago. It
+// reads only the panel's own directories: a panel that shares the disk
+// keeps its files for as long as its own retention says.
+func (p *Panel[U]) pruneTransfers(ctx context.Context, storage files.Storage) (int, error) {
+	disk := storage.Use(ctx)
+	var directories []string
+	for owner, err := range disk.Directories(ctx, filesDirectory) {
+		if err != nil {
+			return 0, err
+		}
+		for directory, err := range disk.Directories(ctx, owner) {
+			if err != nil {
+				return 0, err
+			}
+			if isPanelDirectory(path.Base(directory), p.id) {
+				directories = append(directories, directory)
+			}
+		}
+	}
+	deleted := 0
+	for _, directory := range directories {
+		pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
 		deleted += pruned
 		if err != nil {
 			return deleted, err

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"weak"
 
@@ -364,12 +365,26 @@ func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
 // another tenant that the user may still reach, finds nothing, and a
 // relation manager's under its owner record.
 func (o origin) directory() string {
-	directory := filesDirectory + "/" + files.Owner(o.Owner) + "/" + hex.EncodeToString([]byte(o.Panel+" "+o.TenantKey)) + "/" + o.Resource
+	directory := filesDirectory + "/" + files.Owner(o.Owner) + "/" + panelDirectory(o.Panel, o.TenantKey) + "/" + o.Resource
 	if o.Relation != "" {
 		directory += "/relations/" + hex.EncodeToString([]byte(o.Record)) + "/" + o.Relation
 	}
 
 	return directory
+}
+
+// panelDirectory names the directory, under a user's, of their runs in the
+// panel id under the tenant whose key is key.
+func panelDirectory(id, key string) string {
+	return hex.EncodeToString([]byte(id + " " + key))
+}
+
+// isPanelDirectory reports whether name, a directory under a user's, holds
+// their runs in the panel id, under any tenant. A panel's ID has no space.
+func isPanelDirectory(name, id string) bool {
+	decoded, err := hex.DecodeString(name)
+
+	return err == nil && strings.HasPrefix(string(decoded), id+" ")
 }
 
 // fileName returns the name that the run's files download under, before
