@@ -240,6 +240,9 @@ func (pg *resourcePages[U]) placeManaged(r *web.Request, mp *managed[U]) {
 
 // actionLabel returns action's label in the request's words.
 func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string {
+	if action.LabelFunc != nil {
+		return action.LabelFunc(ctx)
+	}
 	if action.LabelKey != "" {
 		return p.trans(ctx, action.LabelKey, action.LabelReplace)
 	}

@@ -54,10 +54,10 @@ func (r *SourceResource[R, U]) NavigationSort(sort int) *SourceResource[R, U] {
 	return r
 }
 
-// NavigationItem returns the link to the list.
-func (r *SourceResource[R, U]) NavigationItem(base string) schema.NavigationItem {
+// NavigationItem returns the link to the list, in the locale of ctx.
+func (r *SourceResource[R, U]) NavigationItem(ctx context.Context, base string) schema.NavigationItem {
 	url := base + "/" + r.labels.Slug
-	return schema.NavigationItem{URL: url, ActivePattern: url + "*", Label: r.labels.NavigationLabel, Icon: r.navigation.icon, Sort: r.navigation.sort}
+	return schema.NavigationItem{URL: url, ActivePattern: url + "*", Label: r.labels.In(ctx).NavigationLabel, Icon: r.navigation.icon, Sort: r.navigation.sort}
 }
 
 // NavigationPlace returns the list's sidebar group.

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -205,24 +206,28 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 	return r
 }
 
-// ModelLabel sets the name of one record, such as "product".
-func (r *Resource[M, U]) ModelLabel(label string) *Resource[M, U] {
-	r.labels.ModelLabel = label
+// ModelLabel sets the name of one record, such as "product": words, or a
+// catalog's label, which reads in the request's locale:
+//
+//	drafts.ModelLabel(portal.Label(PortalPost))
+func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.ModelLabel, r.labels.catalog.model = wordsOf(label)
 
 	return r
 }
 
-// PluralModelLabel sets the name of several records, such as "products".
-func (r *Resource[M, U]) PluralModelLabel(label string) *Resource[M, U] {
-	r.labels.PluralModelLabel = label
+// PluralModelLabel sets the name of several records, such as "products":
+// words, or a catalog's label.
+func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
 
 	return r
 }
 
 // NavigationLabel sets the label of the resource's item in the panel's
-// navigation, such as "Products".
-func (r *Resource[M, U]) NavigationLabel(label string) *Resource[M, U] {
-	r.labels.NavigationLabel = label
+// navigation, such as "Products": words, or a catalog's label.
+func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
 
 	return r
 }
@@ -1090,6 +1095,8 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
+	labels := r.labels.In(ctx)
+	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = labels.ModelLabel, labels.PluralModelLabel, labels.NavigationLabel
 	if err := r.declareActions(ctx, &declared); err != nil {
 		return schema.Resource{}, err
 	}

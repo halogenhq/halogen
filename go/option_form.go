@@ -166,7 +166,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	labels := related.resource.Labels()
+	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
 		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
@@ -252,7 +252,7 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	labels := related.resource.Labels()
+	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
 		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),

@@ -1029,7 +1029,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	if created {
 		message = "resources.notifications.created"
 	}
-	labels := pg.resource.Labels()
+	labels := pg.resource.Labels().In(r)
 	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)

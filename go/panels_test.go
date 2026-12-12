@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,9 @@ import (
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestTwoPanelsOfOneUserServeTheirOwnRoutesSideBySide(t *testing.T) {
@@ -116,5 +120,33 @@ func TestAPanelRefusesALayoutThatLeavesAPartNoPlace(t *testing.T) {
 		if message := boot(t, panel); strings.Contains(message, "no place") || strings.Contains(message, "drop one of them") || strings.Contains(message, "shows in the topbar") {
 			t.Errorf("the panel refuses a layout that leaves every part a place:\n%s", message)
 		}
+	}
+}
+
+func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
+	words := i18n.NewCatalog("newsroom", "article", "articles", "docs").
+		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`)).
+		Messages("vi", []byte(`{"article": "bài báo", "articles": "Bài báo", "docs": "Tài liệu"}`))
+	articles := lister("articles", anyone).ModelLabel(words.Label("article")).NavigationLabel(words.Label("articles"))
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).Resources(articles).Pages(preferences).
+			NavigationItems(navigation.NewItem[staffer](words.Label("docs")).URL("https://docs.example"))
+	})
+
+	page := as(1).Get("/admin/preferences").AssertOK()
+	var labels []string
+	for _, group := range page.Prop[[]schema.NavigationGroup]("panel.navigation") {
+		for _, item := range group.Items {
+			labels = append(labels, item.Label)
+		}
+	}
+	if !slices.Contains(labels, "Bài báo") || !slices.Contains(labels, "Tài liệu") {
+		t.Errorf("the sidebar reads %q", labels)
+	}
+	if creatable := page.Prop[[]schema.CreatableResource]("panel.creatableResources"); len(creatable) != 1 || creatable[0].ModelLabel != "bài báo" {
+		t.Errorf("the palette creates %+v", creatable)
+	}
+	if labels := articles.Labels(); labels.ModelLabel != "article" || labels.In(i18n.WithLocale(context.Background(), "vi")).NavigationLabel != "Bài báo" {
+		t.Errorf("the resource's labels are %+v at boot", labels)
 	}
 }

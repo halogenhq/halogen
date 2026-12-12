@@ -84,7 +84,7 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 				if err != nil || !allowed {
 					return navigationEntry{}, false, err
 				}
-				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.NavigationItem(base)}
+				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.NavigationItem(ctx, base)}
 				if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
 					entry.badge = badged.NavigationBadge
 				}

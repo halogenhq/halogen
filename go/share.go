@@ -158,7 +158,7 @@ func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.C
 		if !creates {
 			continue
 		}
-		labels := resource.Labels()
+		labels := resource.Labels().In(r)
 		url := base + "/" + labels.Slug + "/create"
 		if resource.IsSimple() {
 			url = base + "/" + labels.Slug + "?create=1"
