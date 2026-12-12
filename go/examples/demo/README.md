@@ -8,7 +8,7 @@ It is a nested module that uses the module in this repository (`replace halogenh
 
 | Path | Contents |
 |---|---|
-| `bootstrap/app.go` | The application: SQLite or PostgreSQL, the migrations, the seed, the views, and the packages, which are the React renderer, the staff's database notifications and the admin panel |
+| `bootstrap/app.go` | The application: PostgreSQL, MySQL, MariaDB or SQLite, the migrations, the seed, the views, the packages, which are the React renderer, the staff's database notifications and the admin panel, and Halogen's commands, whose `halogen:doctor` checks the panel |
 | `models` | The whole domain, as the Rust edition's models and enums: the staff (`User` with its `Role`, the titles each works for, the posts each writes and reviews, and the language and time zone each reads the panel in) and the titles (`Publication`); the newsroom's `Category`, `Tag`, `Post` (whose hooks keep its slug in step with its headline and leave its reviewer to an editor, and whose `Stage` and `Visibility` label, color and describe themselves) and `Comment`; the events desk's `Venue` (whose `Amenity` labels itself and names its icon), `Meetup` with its `Speaker`s, and `AgendaItem`; the audience desk's `Subscriber` and `Issue` with its blocks; the `Setting` row, the website's `Redirect` and the lists' `SavedView`. `Slug` writes a slug the way Laravel's `Str::slug` does |
 | `policies` | What each `Role` may do in the panel, as the Rust edition's policies say it: with the posts, their publishing and their fees, the post form's fields, the sections, the tags, the meetups, the venues and their door codes, the subscribers and their export, the issues, the staff, the settings, the style guide and the analytics |
 | `database/migrations` | Every table of the Rust edition, in its order and with its indexes: the domain's tables, the framework's sessions, cache, queue and workflow tables, Halogen's activity log, notifications, saved views, imported rows, collaborative drafts and discussions, and the search indexes on each engine |
@@ -17,6 +17,7 @@ It is a nested module that uses the module in this repository (`replace halogenh
 | `public` | The magazine's logos: its wordmark for each theme and the anvil alone |
 | `resources/views` | The views that the admin panel renders on the server, embedded: the meetup card that a post's content inserts (`blocks/meetup-card.html`) |
 | `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; the smoke tests of the newsroom's resources in `tests/smoke`; and the feature tests by area, in `tests/panel`, `tests/pages`, `tests/posts`, `tests/taxonomy`, `tests/staff`, `tests/events` and `tests/audience` |
+| `bench` | The request bench: the subscribers list at its defaults, searched and sorted, and the posts list's bell reload, over `BENCH_ROWS` readers, with each visit's latency, queries and response size |
 
 ## Logins
 
@@ -42,7 +43,9 @@ laravel migrate:fresh --seed
 laravel serve
 ```
 
-`DATABASE_URL` names the database, either in the environment or in `.env`. It can be a SQLite file, as above, or a PostgreSQL URL such as `postgres://postgres@127.0.0.1/halogen_demo`. The seed writes its covers, photos, deck and portraits under `storage/app`, which git ignores. Open `/admin` and sign in as a staff member, and the panel opens the first title they joined.
+`DATABASE_URL` names the database, either in the environment or in `.env`. It can be a SQLite file, as above, or a PostgreSQL, MySQL or MariaDB URL such as `postgres://postgres@127.0.0.1/halogen_demo`, `mysql://root@127.0.0.1:3306/halogen_demo` or `mariadb://root@127.0.0.1:3306/halogen_demo`. The seed writes its covers, photos, deck and portraits under `storage/app`, which git ignores. Open `/admin` and sign in as a staff member, and the panel opens the first title they joined.
+
+`laravel halogen:doctor` checks the panel's resources against the database's tables and the panel's settings, and `/admin/ready` answers `204` while those checks pass, which a deploy's readiness probe reads.
 
 ## Testing it
 
@@ -51,7 +54,7 @@ go vet ./...
 go test ./...
 ```
 
-The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`, and fakes the `local` and `public` disks. The Anvil has sections and tags with The Forge's slugs, so a test that reads one by its slug names its title too.
+The tests run on SQLite in memory, or on PostgreSQL, MySQL or MariaDB when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`, and fakes the `local` and `public` disks. The Anvil has sections and tags with The Forge's slugs, so a test that reads one by its slug names its title too.
 
 The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass. `pages/schema-page-submit` is on the list: it saves the settings at `/admin/forge/website/settings`, under the Website cluster, which waits on clusters (T70.29), while the Go edition's Settings page sits at `/admin/forge/settings`.
 
@@ -59,13 +62,15 @@ The conformance runner in `tests/conformance` sends every case of `conformance/h
 
 The feature tests sit in the area where their feature lives:
 
-- `tests/panel`: the panel in each staff member's language and time zone, the Vietnamese messages for every message of Halogen's, the sidebar's desks and items, the user menu, the alert before leaving unsaved changes, the magazine's logos and the anvil of the way home, the Content Security Policy, the Settings page, the profile with its portrait and its password change, and the password reset.
+- `tests/panel`: `halogen:doctor` and the readiness route, the panel in each staff member's language and time zone, the Vietnamese messages for every message of Halogen's, the sidebar's desks and items, the user menu, the alert before leaving unsaved changes, the magazine's logos and the anvil of the way home, the Content Security Policy, the Settings page, the profile with its portrait and its password change, and the password reset.
 - `tests/pages`: the home dashboard and the audience desk's, their widgets, filters and cache, and the removal of the bounced readers.
-- `tests/posts`: the post form's layout, defaults, rules, tags and what each role may change; the content's blocks, mentions, tables and images; the cover and its licence; the View page; the list's columns and filters, and the chart above it; the post's Tags manager; the actions and their runs; the author's notification; the export and import; and the saves, their hooks, events and versions. A few run on a panel that the test adds beside the admin panel, without the panel's transactions or with a post's `updated_at` as its version, as a hostile configuration and a race need.
+- `tests/posts`: the post form's layout, defaults, rules, tags and what each role may change; the content's blocks, mentions, tables and images; the cover and its licence; the View page; the list's columns and filters, and the chart above it; the post's Tags manager; the actions and their runs; the author's notification; the export and import; the saves, their hooks, events, versions and spans; the queries of the list's partial reloads; each role's snapshot of the posts' schema; and the drafts without a date and the headlines in any case, in the list's order. A few run on a panel that the test adds beside the admin panel, without the panel's transactions or with a post's `updated_at` as its version, as a hostile configuration and a race need.
 - `tests/taxonomy`: the sections' names, tree and accents, and a tag created from the post form.
 - `tests/staff`: the staff list's columns and filter, the profile's entries, the managers under a staff record, and a freelancer's fee statement.
 - `tests/events`: a meetup's speakers, their headshots and the cap on them, its decks and "Upload slides", the venues, the venue select's option forms, the venue's activity below its View page, and the Calendar.
-- `tests/audience`: a reader added by the community team, the readers' export and import from the request to the finishing job that writes the file and tells its reader, an export that fails once its moderator leaves the community team, the charts above their list, an issue's sections and its sponsor's logo, and a sent issue's lock, with a save whose send races it on a panel of contested issues that the test adds.
+- `tests/audience`: a reader added by the community team, a reader found by their name with or without its accents, the readers' export and import from the request to the finishing job that writes the file and tells its reader, an export that fails once its moderator leaves the community team, the charts above their list, an issue's sections and its sponsor's logo, and a sent issue's lock, with a save whose send races it on a panel of contested issues that the test adds.
+
+`bench` measures the panel's busiest visits at the Rust bench's scales, 10,000 readers by default and 1,000,000 with `BENCH_ROWS`, through Go's benchmarks: `BENCH_ROWS=1000000 go test ./bench -run '^$' -bench . -benchtime 50x`. Each visit reports its median and 99th percentile latency, its queries, and its response's size, whole and gzipped. It runs on SQLite, or on a server database whose name holds `bench`.
 
 ## Coverage map
 
@@ -114,6 +119,10 @@ Each row names a feature, its place in the Go edition and the test that covers i
 | Uploads that need `create`, or `update` of the record they name, or the action or page that they serve, the per-user throttle, `FilesDisk("local")` for the uploads that wait, and `MaxPendingUploadBytes` | The post's cover and the images in its content, the venues' photos, the speakers' headshots, the sponsors' logos, the meetups' decks, "Upload slides" and the profile's portrait; 64 MB for each writer; the cases `uploads/cover` and `uploads/private-cover`, `tests/posts/uploads_test.go`, `tests/events/slides_test.go`, `tests/panel/settings_test.go` | Viewers read every post but upload nothing, an upload serves the field, the action and the page that it was made for alone, and abandoned drafts can't fill the newsroom's disk |
 | An upload that a save takes only from the session that made it, within its day | The post's cover; `tests/posts/uploads_test.go` | A token copied out of one writer's browser fills nobody else's post |
 | Encrypted columns under a fixed test key | `models.User`'s second factor, `tests.New` | A seeded copy left by an earlier run still decrypts in the next one |
+| PostgreSQL, MySQL, MariaDB and SQLite, through the drivers that the application lists (`laravel.Options.Drivers`), with Halogen's search, sort and date buckets per engine | `bootstrap/app.go`; CI's `go-databases` job, on the oldest and the latest release of each server | The publisher hosts the magazine on whichever database its host offers |
+| `halogen:doctor`, with `--strict` and `--json`, and the readiness route (`console.Commands`, `ReadinessRoute`) | `bootstrap/app.go`, `admin/panel.go`; `tests/panel/doctor_test.go` | The deploy sends traffic to a release once its tables and its queue pass the checks |
+| A request's stages in spans of their own, `halogen.authorize`, `halogen.validate`, `halogen.write` and `halogen.query`, through Laravel for Go's tracing | Every resource's pages and actions; `tests/posts/trace_test.go` | A slow save shows which stage took the time, and never the post's words |
+| The list's records and what goes with them as lazy props over one read | The posts list; `tests/posts/query_counts_test.go` | The bell, the badges and the weekly chart reload without reading a post |
 | Engine-specific DDL (`unaccent`, the posts' full-text index, the subscribers' trigram indexes, `posts_fts` on SQLite, the redirects' binary collation on MySQL and MariaDB) | `database/migrations/search.go`, `newsroom.go`, `halogen.go` | The lists' searches read them, as the Rust edition's do |
 | A deterministic seed with the Rust edition's keys, the discussions' rows keyed by their moment, and the files that its rows name stored on their disks | `database/seeders`; `tests/conformance` | A case names record keys, slugs and counts that hold in both editions, the review and planning threads keep the Rust edition's ULIDs, and every seeded cover, photo, deck and portrait opens |
 
@@ -247,12 +256,15 @@ Each row names a feature, its place in the Go edition and the test that covers i
 |---|---|---|
 | Tabs that narrow the list by a filter, a constraint or a query, with their counts in a deferred prop (`NewTab`, `Filter`, `Constraint` with `table.IsNull`, `QueryFunc`, `BadgeCount`, `BadgeColor`) | The posts' All, Needs review and Scheduled; the case `lists/tab-counts` | The editors' queue is the posts in review that no editor took on yet, and the week's plan is the posts still to go out |
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | The posts, by stage, then the latest published; the case `lists/sort-and-pages` | An editor reads the list in the workflow's stages, the latest first within each |
+| The records without a value last, whichever way the column sorts, on every engine | The posts by publication date; `tests/posts/list_test.go` | A draft has no date yet, and an editor sorting by date wants the dated posts first either way |
+| Text sorted without regard to case, the default collation | The posts by headline; `tests/posts/list_test.go` | A headline that starts with a lowercase brand name sorts among the others |
 
 ### Search
 
 | Feature | Place | Why it belongs there |
 |---|---|---|
-| Searchable columns, through a belongs-to relation too | The posts by headline and author, the staff by name and email, the sections, tags, venues, issues and subscribers; the case `lists/search` | Each list finds a record by the words the newsroom remembers it by |
+| Searchable columns, through a belongs-to relation too, and a column that the table doesn't show (`Searchable`) | The posts by headline and author, the staff by name and email, the sections, tags, venues, issues and subscribers, these by their last name too; the case `lists/search` | Each list finds a record by the words the newsroom remembers it by |
+| A search that folds case and accents: `unaccent` on PostgreSQL, the accent-insensitive collations of MySQL and MariaDB, and ASCII letters alone on SQLite until LG9 | The subscribers by name; `tests/audience/subscribers_test.go` | Readers' Vietnamese names are typed with and without their accents |
 
 ### Pagination and counts
 
@@ -375,6 +387,7 @@ Each row names a feature, its place in the Go edition and the test that covers i
 | `halogentest.ReadHTTPCases`, `ReadKnownMissing` and `ActAs` | `tests/conformance/conformance_test.go` |
 | `halogentest.AssertResourceSmoke` | `tests/smoke/smoke_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go`, `tests/audience/sections_test.go` |
 | `halogentest.ResourceAt` | `tests/posts/runs_test.go` |
+| `halogentest.AssertSchemaSnapshot` | `tests/posts/snapshots_test.go` |
 | `halogentest.ReadFormPage` and its field assertions | `tests/posts/uploads_test.go`, `tests/taxonomy/tags_test.go`, `tests/audience/issues_test.go`, `tests/events/slides_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go` |
 | `halogentest.Validate` | `tests/taxonomy/tags_test.go`, `tests/events/venues_test.go` |
 | `halogentest.AssertTableColumnExists`, `AssertTableFilterExists`, `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords` and `AssertCountTableRecords` | `tests/posts/list_test.go`, `tests/posts/columns_test.go`, `tests/staff/columns_test.go` |
@@ -419,7 +432,7 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The demo's asset module**, which registers the Calendar's component in the browser, so the Go edition serves the Calendar's props and handler while the page draws once asset modules come: `admin/panel.go`, T70.25.
 - **The venue's map** (the `MapPicker` custom field, the location column in the list's collapsible panel and the location entry on its View page), **Locate on map**, the form action under its Address that drops a pin from OpenStreetMap, and the map's tiles in the Content Security Policy: `admin/venues.go` and `admin/panel.go`, with custom components, T70.25.
 - **The Content Security Policy's reports**, which the panel logs (`report_to_panel`): `admin/panel.go`, T70.20.
-- **The Redirects plugin**, with its resource, Check a link, its render hooks (the banner on a post's edit page and the notice at the end of the sidebar), its stylesheet and the download of the redirects that lead nowhere: a plugin of its own, T70.40.
+- **The Redirects plugin**, with its resource, whose paths search exactly and sort by their bytes (`WithoutSearchFolding`, `SortCollation(table.CollationBinary)`), Check a link, its render hooks (the banner on a post's edit page and the notice at the end of the sidebar), its stylesheet and the download of the redirects that lead nowhere: a plugin of its own, T70.40.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): `admin/meetups.go`, T70.42.
 - **The meetups' other actions and fields**: Add speakers, Add speakers to the selected meetups, Replicate in a group, the stream's key and URL, the programme's agenda items, the languages and audiences: `admin/meetups.go`, T70.9 and T70.42.
 - **The venues' card layout** (`Split` and `Stack`, the content grid, and a list sorted and searched in the browser): `admin/venues.go`, T70.27.
