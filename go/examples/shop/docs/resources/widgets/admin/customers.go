@@ -1,0 +1,64 @@
+package admin
+
+//#region resources/widgets/2
+import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// CustomerOrders is the orders a customer placed and what they spent,
+// cancelled orders left out.
+type CustomerOrders struct{}
+
+func (CustomerOrders) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	customer, err := strconv.ParseInt(c.RecordKey(), 10, 64)
+	if err != nil {
+		return widgets.NewStatsOverview(), nil
+	}
+	paid := c.Scope(model.Query[models.Order]()).
+		WhereEq("customer_id", customer).
+		WhereNe("status", models.OrderStatusCancelled)
+	orders, err := widgets.Count(paid).Stat(ctx, "Orders")
+	if err != nil {
+		return nil, err
+	}
+	spent, err := widgets.Sum(paid, func(o *models.Order) *numeric.Decimal { return &o.Total }).Stat(ctx, "Spent")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(orders, spent.Money("USD")), nil
+}
+
+// Customers is the shop's customers, with their orders under the edit and
+// View pages.
+func Customers() *halogen.Resource[models.Customer, models.User] {
+	return halogen.NewResource[models.Customer, models.User]().
+		Policy(halogen.Policy[models.Customer, models.User]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		}).
+		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		FooterWidgets(widgets.New(CustomerOrders{}).On(halogen.WidgetPageEdit, halogen.WidgetPageView)).
+		Form(func(c *models.Customer) *form.Form {
+			return form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))
+		}).
+		Table(func(c *models.Customer) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name).Sortable().Searchable())
+		})
+}
+
+//#endregion resources/widgets/2

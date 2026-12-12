@@ -424,17 +424,17 @@
     {
       "page": "pages/custom-pages",
       "phase": "P70",
-      "reason": "panels have no custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
+      "reason": "the panel loads no asset module that registers a page's component (T70.25), and a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
     },
     {
       "page": "pages/index",
       "phase": "P70",
-      "reason": "panels have no custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
+      "reason": "resources have no record pages (T70.29), and schema pages no table or widgets beside the form (T70.17)"
     },
     {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "schema pages have no table or widgets beside the form (T70.17), no header actions and no `make:halogen-page` (T70.20), and Go Shop has no settings page (T70.16)"
+      "reason": "schema pages have no table or widgets beside the form (T70.17), no header actions (T70.20), no heading, subheading or submit label for each user (T70.15), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
     },
     {
       "page": "panels/branding",
@@ -482,7 +482,7 @@
     {
       "page": "panels/layout",
       "phase": "P70",
-      "reason": "panels have no sidebar settings (T70.25), and no custom pages (T70.20) to give their own width"
+      "reason": "panels have no sidebar settings (T70.25), and resources no record pages to give their own width (T70.29)"
     },
     {
       "page": "panels/middleware",
@@ -495,7 +495,7 @@
     {
       "page": "panels/navigation",
       "phase": "P70",
-      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, and no navigation item stands for a resource or a page, as NavigationItem::resource does (T70.15)"
+      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, no navigation item stands for a resource or a page, as NavigationItem::resource does, and a resource's item has no active icon (T70.15)"
     },
     {
       "page": "panels/user-menu",
@@ -705,10 +705,6 @@
       "phase": "P70"
     },
     {
-      "page": "resources/widgets",
-      "phase": "P70"
-    },
-    {
       "page": "tables/checkbox-column",
       "phase": "P70"
     },
@@ -904,7 +900,8 @@
     },
     {
       "page": "testing/pages-and-widgets",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "schema pages have no header actions (T70.20), and there are no record pages (T70.29) and no second panel (T70.38)"
     },
     {
       "page": "testing/reference",
@@ -1039,28 +1036,24 @@
       "phase": "P70"
     },
     {
-      "page": "widgets/charts",
-      "phase": "P70"
-    },
-    {
       "page": "widgets/dashboards",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a dashboard's Columns takes one count rather than a count per container size, and the panel has no home URL in place of a home dashboard, as Rust's home_url and home_url_with give (T70.17)"
     },
     {
       "page": "widgets/index",
-      "phase": "P70"
-    },
-    {
-      "page": "widgets/stats",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a widget can't show a resource's table (TableWidget, T70.17), and a schema page has no widgets (T70.17)"
     },
     {
       "page": "widgets/table-widgets",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no table widget (TableWidget, T70.17)"
     },
     {
       "page": "widgets/write-a-widget",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a widget takes its name from its type alone, with no name of its own (T70.17), has no live refresh (T70.31) and no custom component (T70.25)"
     }
   ]
 }
