@@ -187,6 +187,9 @@ func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.W
 		}
 		run := run
 		run.Query = scopedQuery(r.URL.RawQuery, widget.Name)
+		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
+			return p.tableData(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
+		}
 		schemas = append(schemas, widgetSchema(r, widget, run))
 		data := func(ctx context.Context) (jsontext.Value, error) { return p.widgetData(ctx, widget, run) }
 		var prop *inertia.Prop

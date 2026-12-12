@@ -58,6 +58,17 @@ func ChartData[W any](t testing.TB, response *webtest.Response) schema.Chart {
 	return loadWidget[W, schema.Chart](t, response, "schema.schema.json#/$defs/Chart")
 }
 
+// TableWidgetData returns the data of the table widget W that the page
+// shows: its resource's schema, the page of its records that the page's
+// query string asks for under W's name, and what the user may do to each.
+// It is the page's own when W is eager, or else that of the partial reload
+// of the page for W's prop that the browser sends.
+func TableWidgetData[W any](t testing.TB, response *webtest.Response) schema.TableWidgetData {
+	t.Helper()
+
+	return loadWidget[W, schema.TableWidgetData](t, response, "schema.schema.json#/$defs/TableWidgetData")
+}
+
 func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition string) D {
 	t.Helper()
 	name := widgetName[W]()

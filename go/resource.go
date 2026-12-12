@@ -1138,12 +1138,18 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
+	return r.index(req, r.scoped(req), query, 0)
+}
+
+// index returns the page of scoped's records that query asks for, as Index
+// does, or with a limit the first limit of them, as a page without a pager.
+func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (Listing, error) {
 	list, withheld, err := r.list.For(req)
 	if err != nil {
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	builder, err := bind.List(req, scoped, list, query, r.keyColumn)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1154,6 +1160,16 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	}
 	page := req.Page(int(*query.PerPage))
 	switch {
+	case limit > 0:
+		page.Number, page.Size = 1, limit
+		paginator, err := builder.SimplePaginate(req, page)
+		if err != nil {
+			return Listing{}, err
+		}
+		records := &schema.SimplePaginator{}
+		rows, err := r.listed(list, columns, paginator, paginator.Items(), records, &records.Data)
+
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
 	case r.list.Cursor:
 		paginator, err := builder.CursorPaginate(req, page)
 		if err != nil {

@@ -20,7 +20,7 @@ import (
 )
 
 // Content is what a widget shows: a *StatsOverview, a *Chart or a
-// *TableWidget.
+// *TableWidget[M].
 type Content interface {
 	component() string
 	whenVisible() bool
@@ -263,7 +263,7 @@ func (i *Item) Cache(fresh, stale time.Duration) *Item {
 }
 
 // ColumnSpan sets how many of the grid's columns the widget takes: one, or
-// every one for a stats overview, unless set.
+// every one for a stats overview or a table, unless set.
 func (i *Item) ColumnSpan(columns int) *Item {
 	return i.ResponsiveColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))})
 }
