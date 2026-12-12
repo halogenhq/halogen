@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -121,7 +122,7 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 		}
 		colors, icons := map[string]bool{}, map[string]bool{}
 		walkLooks(decoded, colors, icons)
-		for _, color := range slices.Sorted(mapsKeys(colors)) {
+		for _, color := range slices.Sorted(maps.Keys(colors)) {
 			name, custom := strings.CutPrefix(color, "custom:")
 			switch {
 			case !custom || slices.Contains(registered, name):
@@ -131,7 +132,7 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 				problems = append(problems, fmt.Errorf("halogen: %s names the color %s, which the panel doesn't register: add it to the panel's colors, as NewColors().Register(%q, \"#0d9488\")", declared.owner, name, name))
 			}
 		}
-		for _, icon := range slices.Sorted(mapsKeys(icons)) {
+		for _, icon := range slices.Sorted(maps.Keys(icons)) {
 			name, custom := strings.CutPrefix(icon, "custom:")
 			switch {
 			case custom && !IsKebab(name):
@@ -143,17 +144,6 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 	}
 
 	return problems
-}
-
-// mapsKeys returns the keys of set.
-func mapsKeys(set map[string]bool) func(yield func(string) bool) {
-	return func(yield func(string) bool) {
-		for key := range set {
-			if !yield(key) {
-				return
-			}
-		}
-	}
 }
 
 // iconKeys are the schema's properties that hold an icon, or a list or a
@@ -178,9 +168,9 @@ func walkLooks(value any, colors, icons map[string]bool) {
 					continue
 				}
 			case key == "colors":
-				strings_(nested, colors)
+				addTexts(nested, colors)
 			case slices.Contains(iconKeys, key):
-				if strings_(nested, icons) {
+				if addTexts(nested, icons) {
 					continue
 				}
 			}
@@ -193,9 +183,9 @@ func walkLooks(value any, colors, icons map[string]bool) {
 	}
 }
 
-// strings_ adds to found the text of value, a text, or the texts of a list
+// addTexts adds to found the text of value, a text, or the texts of a list
 // or a map of them, and reports whether value held only text.
-func strings_(value any, found map[string]bool) bool {
+func addTexts(value any, found map[string]bool) bool {
 	switch value := value.(type) {
 	case string:
 		found[value] = true
