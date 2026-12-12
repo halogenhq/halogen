@@ -76,7 +76,7 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 		p.checks.problem(fmt.Errorf("the plugin %s's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as redirects", name, id))
 		return
 	}
-	p.checks.plugins = append(p.checks.plugins, installedPlugin{id: id, name: name})
+	p.checks.plugins = append(p.checks.plugins, installedPlugin{id: id, name: name, value: plugin})
 	index := len(p.checks.plugins) - 1
 	if built := plugin.Schema(); built != schema.VersionNumber {
 		p.checks.problem(fmt.Errorf("the %s plugin (%s) was built for schema version %d, but this Halogen's is version %d: update it to a release built for version %d", id, name, built, schema.VersionNumber, schema.VersionNumber))

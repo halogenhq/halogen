@@ -13,7 +13,11 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 
@@ -30,6 +34,18 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 	missing := halogentest.ReadKnownMissing(t, "known-missing.json")
 	all.RunEach(t, forge, missing, func(t *testing.T) (*laraveltest.Client, halogentest.ActAs) {
 		client := tests.New(t)
+		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") {
+			ctx := client.Context()
+			digest, err := hash.Make(ctx, "forgeadmin-singlecode")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := model.Query[models.User]().WhereEq("role", models.RoleAdmin).Update(ctx, db.Values{
+				"app_authentication_recovery_codes": crypt.NewEncrypted([]string{digest}),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
 
 		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	})

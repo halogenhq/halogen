@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/language"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -130,6 +131,9 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
+		MultiFactorAuthentication(auth.NewMultiFactorAuthentication[models.User]().
+			App(auth.NewAppAuthentication().Recoverable()).Email(auth.NewEmailAuthentication()).
+			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() })).
 		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust edition's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its

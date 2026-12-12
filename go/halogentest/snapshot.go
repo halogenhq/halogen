@@ -56,7 +56,7 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	}
 	slug := resource.Labels().Slug
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return auth.WithUser(ctx, user)
+		return WithMultiFactorChallengePassed(ctx, user)
 	})
 	list := newResourceURLs(t, client.Context(), browser, panel, slug, resource.IsSimple()).route("index")
 	response := browser.Get(list)

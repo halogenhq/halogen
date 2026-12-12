@@ -31,25 +31,26 @@ type Column struct {
 // BuiltinComponent is a component that Halogen ships, a field, a layout or an entry, with typed
 // props, which the renderer tells apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
-	Checkbox        *Checkbox
-	CheckboxList    *CheckboxList
-	CodeEditor      *CodeEditor
-	ColorPicker     *ColorPicker
-	DateRangePicker *DateRangePicker
-	DateTimePicker  *DateTimePicker
-	FileUpload      *FileUpload
-	Hidden          *Hidden
-	KeyValue        *KeyValue
-	Radio           *Radio
-	Select          *Select
-	Slider          *Slider
-	TagsInput       *TagsInput
-	Textarea        *Textarea
-	TextInput       *TextInput
-	TimePicker      *TimePicker
-	Toggle          *Toggle
-	ToggleButtons   *ToggleButtons
-	TreeSelect      *TreeSelect
+	Checkbox         *Checkbox
+	CheckboxList     *CheckboxList
+	CodeEditor       *CodeEditor
+	ColorPicker      *ColorPicker
+	DateRangePicker  *DateRangePicker
+	DateTimePicker   *DateTimePicker
+	FileUpload       *FileUpload
+	Hidden           *Hidden
+	KeyValue         *KeyValue
+	OneTimeCodeInput *OneTimeCodeInput
+	Radio            *Radio
+	Select           *Select
+	Slider           *Slider
+	TagsInput        *TagsInput
+	Textarea         *Textarea
+	TextInput        *TextInput
+	TimePicker       *TimePicker
+	Toggle           *Toggle
+	ToggleButtons    *ToggleButtons
+	TreeSelect       *TreeSelect
 
 	Builder        *Builder
 	MarkdownEditor *MarkdownEditor
@@ -114,6 +115,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "Hidden", b.Hidden)
 	case b.KeyValue != nil:
 		return encodeTagged(enc, "KeyValue", b.KeyValue)
+	case b.OneTimeCodeInput != nil:
+		return encodeTagged(enc, "OneTimeCodeInput", b.OneTimeCodeInput)
 	case b.Radio != nil:
 		return encodeTagged(enc, "Radio", b.Radio)
 	case b.Select != nil:
@@ -227,6 +230,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "KeyValue":
 		*b = BuiltinComponent{KeyValue: new(KeyValue)}
 		return decodeTagged(value, b.KeyValue)
+	case "OneTimeCodeInput":
+		*b = BuiltinComponent{OneTimeCodeInput: new(OneTimeCodeInput)}
+		return decodeTagged(value, b.OneTimeCodeInput)
 	case "Radio":
 		*b = BuiltinComponent{Radio: new(Radio)}
 		return decodeTagged(value, b.Radio)

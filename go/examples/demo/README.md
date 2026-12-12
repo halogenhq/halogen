@@ -1,12 +1,12 @@
 # The Forge in Go
 
-The Forge runs a software magazine and its community. Staff work across titles, publish posts, moderate discussions and organise meetups. The Go and Rust apps share the same domain, seed and HTTP cases. The [coverage map](#coverage-map) shows where each feature fits in the magazine.
+The Forge is a software magazine and a community. Its staff publish articles across titles, moderate discussions and organise meetups. Both editions of The Forge share a seed and answer the same HTTP cases. The [coverage map](#coverage-map) connects each feature with the work it supports.
 
 ## Running it
 
-Run the commands below from `go/examples/demo`. This nested module uses the checkout through `replace halogenhq.dev/halogen => ../..`. The panel reads its theme and asset module from `public/build`, which links to the Rust demo's build. If the files are missing, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` at the repository root first.
+Work in `go/examples/demo`. The module uses the checkout through `replace halogenhq.dev/halogen => ../..`. Its `public/build` links to the Rust demo's theme and asset module. If either is missing, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` from the repository root.
 
-Choose a disposable database. The migration command recreates its tables and the seed writes media to `storage/app`. You can set `DATABASE_URL` in the environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
+Use a disposable database. The migration recreates the tables and the seed writes media to `storage/app`. Set `DATABASE_URL` in the environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
 
 ```sh
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -14,11 +14,11 @@ laravel migrate:fresh --seed
 laravel serve --port=8001
 ```
 
-Open `/admin`. The panel takes each staff member to the first title they joined. Run `laravel halogen:doctor` to check the database, panel configuration and storage. A successful readiness check returns HTTP 204 at `/admin/ready`.
+Visit `/admin` to open the first title you joined. Run `laravel halogen:doctor` to check the database, panel configuration and storage. The readiness check at `/admin/ready` returns HTTP 204 on success.
 
 ## Logins
 
-Use `password` at `/admin/login`. The seed encrypts the admin and editor authenticator secrets with the app key. A conformance persona selects the first seeded staff member with that role.
+Use `password` at `/admin/login`. Admins and editors must also enter a code. For either seeded account, add its setup key from [the staff seed](database/seeders/staff.go) to an authenticator app. The seed encrypts these demo keys with the application key. Staff can manage their factors on their profile.
 
 | Name | Email | Role | Titles | Language | Time zone |
 |---|---|---|---|---|---|
@@ -49,25 +49,25 @@ go vet ./...
 DATABASE_URL='sqlite::memory:' go test ./...
 ```
 
-The test client sets `APP_BASE_PATH` and uses the key that decrypts the seed's records. Tests use `laraveltest.SeedOnce` with `RefreshDatabase`, fake the local and public disks and get an isolated database. To use a server, point `DATABASE_URL` at a dedicated test database. When finding a section or tag by slug, include the title. The Anvil shares slugs with The Forge.
+The test client sets `APP_BASE_PATH` and the key that decrypts the seed records. Each test uses `laraveltest.RefreshDatabase` with `SeedOnce` and fake local and public disks. For server tests, point `DATABASE_URL` at a dedicated test database. Include the title in a section or tag lookup because The Anvil and The Forge share slugs.
 
-The runner in `tests/conformance` checks the HTTP cases outside `smoke/` against the contract. It reports a failure when a case listed in `known-missing.json` passes, so remove the entry with the change that makes it pass. `tests/smoke` walks posts, sections and tags as the editor. The events and audience tests run the same resource checks on meetups, venues and issues.
+The runner in `tests/conformance` checks the HTTP cases outside `smoke/` against the contract. Each persona acts as the first seeded staff member with its role after the challenge. The sign-in cases use guest browsers. Only the recovery case gives the admin a recovery code. A passing case listed in `known-missing.json` fails the run until its entry is removed.
 
-Look in `tests/panel`, `tests/security` and `tests/pages` for readiness, permissions, localisation and dashboards. The editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The remaining desks have suites in `tests/staff`, `tests/events` and `tests/audience`.
+The editor exercises posts, sections and tags in `tests/smoke`. The events and audience suites run the same checks on meetups, venues and issues. Look in `tests/panel`, `tests/security` and `tests/pages` for readiness, permissions, localisation and dashboards. The editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The other desks have suites in `tests/staff`, `tests/events` and `tests/audience`.
 
 ### Benchmarks
 
-Use SQLite or a dedicated server database with `bench` in its name. The default scale is 10,000 subscribers and 10,000 posts. To run two scales, use the following command.
+Use SQLite or a dedicated server database with `bench` in its name. The suite defaults to 10,000 subscribers and 10,000 posts. This command measures two sizes.
 
 ```sh
 BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x
 ```
 
-The suite measures lists, bulk deletion, the bell reload and post exports. Above the streaming limit, it runs the export plan, ranges and finishing job. It reports median and 99th percentile latency, query counts and response sizes before and after gzip compression.
+The benchmarks cover lists, bulk deletion, the bell reload and post exports. Above the streaming limit, they run the export plan, ranges and finishing job. Results include median and 99th percentile latency, query counts and response sizes before and after gzip compression.
 
 ## Coverage map
 
-Use the feature to find its declaration or test. The last column explains why the magazine uses it. [Not placed](#not-placed) tracks features that still need a home in the Go app.
+Find a feature by area to see its declaration, its tests and why staff use it. [Not placed](#not-placed) tracks the work that still needs a home in the Go app.
 
 ### The panel and its shell
 
@@ -336,6 +336,7 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| `ResetMultiFactorAuthentication` and a computed badge | The Security section and record actions in Staff, `admin/mfa.go` and `tests/staff/mfa_test.go` | An admin can help a colleague who lost a device and the recovery codes. Staff manage their own factors on their profile. |
 | A record action as a type, with an icon, a color, a confirmation, a modal's field, a description over the record and a key binding, shown on the records that a function keeps (`action.NewRecordAction`, `ModalDescriptionFunc`, `KeyBindings`, `VisibleFunc`) | Publish, on each unpublished post's row and in its pages' headers. the case `actions/record-action`, `tests/posts/actions_test.go` | An editor publishes a writer's post at once, or at the time the modal sets, with the headline that readers will see in front of them |
 | An action that the policy authorizes for each record, hidden from a user it denies, whose run answers the policy's own words | Publish (`policies.PublishPost`). the case `actions/denied-action`, `tests/posts/actions_test.go` | An editor publishes any post and an author their own, while a contributor's post waits for an editor |
 | An extra action in a record action's modal footer, opened on the input that the modal holds (`ExtraFooterAction`, `Fill`) | Schedule instead (`SchedulePost`) beside Publish. `tests/posts/actions_test.go` | An editor about to publish plans the post for later from the same modal, at the time they had chosen |
@@ -416,6 +417,7 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Feature | Place and coverage | Why the magazine uses it |
 |---|---|---|
+| A challenge for each session with an authenticator app, recovery codes or email codes | Staff sign-in, required setup and the profile in `admin/panel.go`. The cases `authentication/challenge` and `authentication/recovery-code`, and `tests/staff/mfa_test.go` | Admins and editors can publish or manage staff, so a password alone cannot open their desks. Other staff can opt in. A writer without a phone can receive codes by email. |
 | Database notifications (`databasenotifications.New("notifications")` among the application's packages before the panel, which the panel's boot checks, and `DatabaseNotifications`), stored in the action's transaction (`SendToDatabase`), with a link that marks them read, the bell and its unread count | Publish of another writer's post tells its author, "Published", with a link to the post's edit page. `bootstrap/app.go`, the case `notifications/mark-read`, `tests/posts/notifications_test.go` | Editors publish the contributors' posts, and the contributors need to know, while a publish that rolls back notifies nobody |
 | The same notification as a toast on every page of the panel that its user has open (`Broadcasting`, `Broadcast`) | Publish. `tests/posts/notifications_test.go` | The author learns at once that their post is out |
 | A toast that stays until the user closes it, with an action (`Notification.Persistent`, `NewNotificationAction`) | Publish's "Published.", with the post's headline and "View post". `tests/posts/notifications_test.go` | The editor reads which post went out, and opens it or moves on |
@@ -426,6 +428,7 @@ Use the feature to find its declaration or test. The last column explains why th
 
 | Helper | Test |
 |---|---|
+| `halogentest.AppAuthenticationCode`, `EmailAuthenticationCode` and `WithMultiFactorChallengePassed` | The test clock, queued mail and signed-in visits in `tests/staff/mfa_test.go` and the staff browser in `tests/staff/relation_managers_test.go` |
 | `halogentest.ActAsFirst` | Every test that acts as a persona, and the conformance runner |
 | `halogentest.ReadHTTPCases`, `ReadKnownMissing` and `ActAs` | `tests/conformance/conformance_test.go` |
 | `halogentest.AssertResourceSmoke` | `tests/smoke/smoke_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go`, `tests/audience/sections_test.go` |
@@ -461,7 +464,7 @@ Use the feature to find its declaration or test. The last column explains why th
 | Panel | Show the tenant menu and title name. Give contributors their own panel at `/write`, draft home, catalog, Calendar and registration. Move tags out of the sidebar when Activity takes their place. | T70.38, T70.36, T70.33 |
 | Navigation | Search posts, staff, subscribers, meetups, agenda items and venues globally. Record post reindexing in the activity log after a save. | T70.33 |
 | Settings | Invite staff from Tools behind password confirmation. Give a throttled test email its own toast. | T70.36, T70.23 |
-| Staff | Replace create with an invitation, confirm role changes, verify changed addresses and offer multi-factor challenges and recovery. Set login defaults and the public deployment notice. | T70.36, T70.34, T70.18 |
+| Staff | Replace create with an invitation, confirm role changes and verify changed addresses. Set login defaults and the public deployment notice. | T70.36, T70.18 |
 | Staff profiles | Add vertical tabs, a time zone select and an Access page listing the member's abilities. | T70.7, T70.29 |
 | Audience | Give subscribers a View page, a smoke test and a queued action to email the selected collection. | T70.15, T70.28 |
 | Posts | Show Comments, Tags and the SEO preview in record navigation. Give archived posts a separate shelf. | T70.29 |

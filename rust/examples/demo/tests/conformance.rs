@@ -41,6 +41,13 @@ async fn member(persona: &str) -> User {
 }
 
 async fn passes(app: &Application, name: &str) {
+    if name == "authentication/recovery-code" {
+        halogen::auth::AppAuthentication::new()
+            .recoverable()
+            .save_recovery_codes(&mut member("admin").await, &["forgeadmin-singlecode".to_owned()])
+            .await
+            .unwrap();
+    }
     cases()
         .case(name)
         .assert_passes(app, async |request: TestRequest, persona: &str| {
@@ -74,6 +81,8 @@ macro_rules! cases {
 }
 
 cases! {
+    authentication_challenge => "authentication/challenge",
+    authentication_recovery_code => "authentication/recovery-code",
     authentication_login => "authentication/login",
     authentication_logout => "authentication/logout",
     authentication_throttle => "authentication/throttle",

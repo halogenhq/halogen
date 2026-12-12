@@ -226,12 +226,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	if err := rate.Clear(r, buckets[0].key); err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.Login(r, user, *remember); err != nil {
-		return web.Fail(err)
-	}
-	dispatch(r, LoggedIn{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
-
-	return p.redirectIntended(r)
+	return p.afterPassword(r, user, *remember)
 }
 
 // throttled returns the message of a login over its limit, which names the
