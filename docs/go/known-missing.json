@@ -7,21 +7,6 @@
       "reason": "copying a record with ReplicateAction and replacing the built-in edit and delete writes need T70.9"
     },
     {
-      "page": "actions/bulk-actions",
-      "phase": "P70",
-      "reason": "unblocked by T70.28"
-    },
-    {
-      "page": "actions/confirmation",
-      "phase": "P70",
-      "reason": "unblocked by T70.36"
-    },
-    {
-      "page": "actions/index",
-      "phase": "P70",
-      "reason": "unblocked by T70.28"
-    },
-    {
       "page": "actions/modals",
       "phase": "P70",
       "reason": "the wizard in a modal still needs a test of its steps (T70.9)"
@@ -39,7 +24,7 @@
     {
       "page": "actions/reference",
       "phase": "P70",
-      "reason": "undo (T70.29), a bulk handler over the whole selection (T70.28) and ResourceURLAction with its count badge (T70.17) remain open"
+      "reason": "ResourceURLAction and per-request count badges need T70.17, and per-record trigger styling, fallback denial messages, bulk notification headings and readers for result data and partial outcomes need T70.9"
     },
     {
       "page": "actions/results",
@@ -79,11 +64,6 @@
       "page": "deployment/index",
       "phase": "P70",
       "reason": "it leads to the deployment checklist, whose Go page waits too"
-    },
-    {
-      "page": "deployment/observability",
-      "phase": "P70",
-      "reason": "unblocked by T70.36"
     },
     {
       "page": "deployment/performance",
@@ -285,7 +265,7 @@
     {
       "page": "panels/configuration",
       "phase": "P70",
-      "reason": "registration, social login and impersonation (T70.36), tenant billing and per-panel page options (T70.38) are missing"
+      "reason": "per-panel page options, tenant domains and billing need T70.38, and discussions and collaborative drafts need T70.37"
     },
     {
       "page": "panels/index",
@@ -351,14 +331,9 @@
       "reason": "its field-level collaborative editing waits on T70.37"
     },
     {
-      "page": "reference/boot-actions",
-      "phase": "P70",
-      "reason": "unblocked by T70.36"
-    },
-    {
       "page": "reference/boot-configuration",
       "phase": "P70",
-      "reason": "the boot checks for social login providers (T70.36), discussions (T70.37) and panel domains (T70.38) need those features"
+      "reason": "stylesheet origin checks need T70.25, discussion checks T70.37, and checks for panel domains and disabling the login page T70.38"
     },
     {
       "page": "reference/boot-errors",
@@ -378,7 +353,7 @@
     {
       "page": "reference/boot-tables",
       "phase": "P70",
-      "reason": "the checks for TableSource, infinite scrolling and the trash filter need T70.27, T70.28 and T70.29"
+      "reason": "TableSource and custom search checks need T70.27, and the empty-state action check needs T70.10"
     },
     {
       "page": "reference/commands",
@@ -388,12 +363,12 @@
     {
       "page": "reference/configuration",
       "phase": "P70",
-      "reason": "social login settings need T70.36, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
+      "reason": "panel and tenant domains need T70.38, passkeys T70.41, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
     },
     {
       "page": "reference/events",
       "phase": "P70",
-      "reason": "the account events (T70.36) and the discussions' events (T70.37) remain open"
+      "reason": "the DiscussionChanged event needs T70.37"
     },
     {
       "page": "reference/filament-map",
@@ -518,17 +493,12 @@
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "URLFunc and URLToRelated wait on P26, which the Rust page ignores and T70.28 ports"
+      "reason": "column URL callbacks and links to a related record need T70.10"
     },
     {
       "page": "tables/custom-data",
       "phase": "P70",
       "reason": "TableSource and its source page and query types remain open (T70.27)"
-    },
-    {
-      "page": "tables/editable-cells",
-      "phase": "P70",
-      "reason": "unblocked by T70.28"
     },
     {
       "page": "tables/empty-state",
@@ -548,17 +518,12 @@
     {
       "page": "tables/large-tables",
       "phase": "P70",
-      "reason": "the index checks in the doctor, streamed keyset exports, infinite scrolling and single-row reloads need T70.24 and T70.28"
+      "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
     },
     {
       "page": "tables/layout",
       "phase": "P70",
       "reason": "the row color function and the ability that makes a table read-only remain open (T70.27)"
-    },
-    {
-      "page": "tables/pagination",
-      "phase": "P70",
-      "reason": "unblocked by T70.28"
     },
     {
       "page": "tables/relationship-columns",
@@ -568,17 +533,12 @@
     {
       "page": "tables/reordering",
       "phase": "P70",
-      "reason": "the position write has no before or after reorder hook (T70.28)"
+      "reason": "the position write needs before and after reorder hooks (T70.41)"
     },
     {
       "page": "tables/search",
       "phase": "P70",
-      "reason": "custom search functions and whole-input search remain open (T70.27, T70.28)"
-    },
-    {
-      "page": "tables/select-column",
-      "phase": "P70",
-      "reason": "unblocked by T70.28"
+      "reason": "a custom table search function, search on blur and searching an unlisted related column need T70.27"
     },
     {
       "page": "tables/select-filter",
@@ -598,7 +558,7 @@
     {
       "page": "tables/text-input-column",
       "phase": "P70",
-      "reason": "unblocked by T70.28"
+      "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
     },
     {
       "page": "tenancy/billing",
@@ -638,11 +598,6 @@
       "phase": "P56"
     },
     {
-      "page": "testing/authorization",
-      "phase": "P70",
-      "reason": "the page checks the restore and force-delete controls (T70.29) and a guest-access panel's reads (T70.36)"
-    },
-    {
       "page": "testing/events-and-notifications",
       "phase": "P70"
     },
@@ -670,7 +625,7 @@
     {
       "page": "testing/reference",
       "phase": "P70",
-      "reason": "the account helpers need impersonation and email change assertions (T70.36), the extension checks need store conformance (T70.38) and the fakes need discussion assertions (T70.37)"
+      "reason": "discussion and shared draft assertions need T70.37, record store conformance T70.38, plugin and custom second-factor fakes T70.40 and global search provider fakes T70.41"
     },
     {
       "page": "testing/set-up",
@@ -709,11 +664,6 @@
       "phase": "P70"
     },
     {
-      "page": "users-and-access/index",
-      "phase": "P70",
-      "reason": "unblocked by T70.36"
-    },
-    {
       "page": "users-and-access/login",
       "phase": "P70",
       "reason": "the panel has no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
@@ -730,12 +680,12 @@
     {
       "page": "users-and-access/policies",
       "phase": "P70",
-      "reason": "impersonation and guest abilities need T70.36, and discussion and moderation abilities need T70.37"
+      "reason": "discussion and moderation abilities need T70.37"
     },
     {
       "page": "users-and-access/profile",
       "phase": "P70",
-      "reason": "make:halogen-page writes no profile (T70.20), the profile can't request an email change (T70.36), and there are no second factors (T70.34)"
+      "reason": "make:halogen-page --profile and managing passkeys on the profile need T70.41"
     },
     {
       "page": "users-and-access/registration",

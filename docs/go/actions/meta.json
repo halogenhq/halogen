@@ -1,8 +1,11 @@
 {
   "title": "Actions",
   "pages": [
+    "index",
     "---Guides---",
     "write-an-action",
+    "confirmation",
+    "bulk-actions",
     "queued-actions",
     "undo",
     "rate-limits",

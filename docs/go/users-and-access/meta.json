@@ -1,6 +1,7 @@
 {
   "title": "Users and access",
   "pages": [
+    "index",
     "---Guides---",
     "panel-access",
     "password-reset",
