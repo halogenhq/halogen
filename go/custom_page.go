@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -289,8 +290,6 @@ func (c *RegisteredPage[U]) boot() []error {
 			switch {
 			case action.Kind != bind.ActionPage:
 				problems = append(problems, fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name))
-			case slices.ContainsFunc(action.Inputs, takesUploads):
-				problems = append(problems, fmt.Errorf("its header actions hold the %s action, whose modal uploads files, which a custom page's header actions take none of yet", name))
 			case seen[name]:
 				problems = append(problems, fmt.Errorf("its header actions hold the %s action twice: show it once", name))
 			}
@@ -441,12 +440,18 @@ func (c *RegisteredPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response
 	if err != nil {
 		return web.Fail(err)
 	}
+	input, stored, err := storeActionFiles(r, files.PageActionTarget(c.slug, r.PathValue("action")), action, input)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var result *bind.Result
 	err = c.transaction(p, r, func(r *web.Request) error {
+		// The action may write the stored files before it fails.
+		stored.hold(r)
 		result, err = action.Handle(r, nil, input)
 		return err
 	})
-	if err != nil {
+	if err = stored.settle(r, err); err != nil {
 		return pages.actionFailed(r, err)
 	}
 

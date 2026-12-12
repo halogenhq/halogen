@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -272,11 +273,8 @@ func (d *Dashboard[U, F]) boot() error {
 			continue
 		}
 		for _, action := range bind.Actions([]bind.ActionItem{bound}) {
-			switch {
-			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
+			if action.Kind != bind.ActionPage && action.Kind != bind.ActionURL {
 				problems = append(problems, fmt.Errorf("its header action %s runs on a record, but a dashboard has none: use action.NewPageAction", action.Schema.Name))
-			case slices.ContainsFunc(action.Inputs, takesUploads):
-				problems = append(problems, fmt.Errorf("its header action %s's modal uploads files, which a dashboard's header action takes none of", action.Schema.Name))
 			}
 		}
 		d.boundActions = append(d.boundActions, bound)
@@ -594,8 +592,14 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := action.Handle(r, nil, input)
+	input, stored, err := storeActionFiles(r, files.PageActionTarget(d.slug, r.PathValue("action")), action, input)
 	if err != nil {
+		return web.Fail(err)
+	}
+	// The action may write the stored files before it fails.
+	stored.hold(r)
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 

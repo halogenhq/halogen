@@ -167,12 +167,13 @@ func (p *Panel[U]) pruneUploads(app *laravel.Registrar) {
 // uploadRequest is the body of POST {panel}/uploads, as the contract's
 // UploadRequest describes it, with the file.
 type uploadRequest struct {
-	Resource string      `json:"resource"`
-	Page     string      `json:"page"`
-	Action   string      `json:"action"`
-	Field    string      `json:"field"`
-	Record   string      `json:"record"`
-	File     *web.Upload `json:"file"`
+	Resource string `json:"resource"`
+	// Page is the page's path under the panel, empty for the home dashboard.
+	Page   validation.Sometimes[*string] `json:"page"`
+	Action string                        `json:"action"`
+	Field  string                        `json:"field"`
+	Record string                        `json:"record"`
+	File   *web.Upload                   `json:"file"`
 }
 
 // resourceUploads is a resource with file fields.
@@ -250,20 +251,37 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 }
 
 // uploadTarget returns the file field that sent names, of a resource's form
-// or action's modal, or of a schema page's form, and where its uploads go.
+// or action's modal, of a schema page's form, or of the modal of a custom
+// page's or a dashboard's header action, and where its uploads go.
 func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if sent.Field == "" {
 		return bind.Input{}, "", notFound
 	}
-	if sent.Page != "" {
-		page := p.pageBySlug(sent.Page)
-		if page == nil || sent.Resource != "" || sent.Action != "" {
+	if sentPath, ok := sent.Page.Get(); ok {
+		path := ""
+		if sentPath != nil {
+			path = *sentPath
+		}
+		if sent.Resource != "" {
+			return bind.Input{}, "", notFound
+		}
+		if sent.Action != "" {
+			page := p.headerActionPage(path)
+			if page == nil {
+				return bind.Input{}, "", notFound
+			}
+			field, err := page.actionUploadField(r, p, sent.Action, sent.Field)
+
+			return field, files.PageActionTarget(path, sent.Action), err
+		}
+		page := p.pageBySlug(path)
+		if page == nil {
 			return bind.Input{}, "", notFound
 		}
 		field, err := page.uploadField(r, sent.Field)
 
-		return field, files.PageTarget(sent.Page), err
+		return field, files.PageTarget(path), err
 	}
 	resource := p.resourceBySlug(sent.Resource)
 	if resource == nil {
@@ -280,18 +298,25 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 }
 
 // uploadRoute lets the uploads route take the largest file that a file
-// field of the panel's resources, of their actions' modals or of its pages'
-// forms allows, with a mebibyte for the request's other fields, when that is
-// more than Laravel for Go's 16 MiB for a request with files (web/kernel.go),
-// which a field without a MaxSize keeps.
+// field of the panel's resources, of their actions' modals, of its pages'
+// forms or of its pages' header actions' modals allows, with a mebibyte for
+// the request's other fields, when that is more than Laravel for Go's 16 MiB
+// for a request with files (web/kernel.go), which a field without a MaxSize
+// keeps.
 func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	var largest int64
-	owners := make([]any, 0, len(p.resources)+len(p.pages))
+	owners := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages)+len(p.dashboards))
 	for _, resource := range p.resources {
 		owners = append(owners, resource)
 	}
 	for _, page := range p.pages {
 		owners = append(owners, page)
+	}
+	for _, page := range p.customPages {
+		owners = append(owners, page)
+	}
+	for _, dashboard := range p.dashboards {
+		owners = append(owners, dashboard)
 	}
 	for _, owner := range owners {
 		if uploads, ok := owner.(interface{ uploadInputs() []bind.Input }); ok {
@@ -741,19 +766,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 // input with the stored paths in place of their tokens, and the files, which
 // the run settles: committed once it succeeds, and deleted when it fails.
 func (pg *resourcePages[U]) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *storedFiles, error) {
-	if !slices.ContainsFunc(action.Inputs, takesUploads) {
-		return input, nil, nil
-	}
-	value := reflect.New(reflect.TypeOf(input))
-	value.Elem().Set(reflect.ValueOf(input))
-	target := files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name)
-	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, OperationCreate) }
-	settled, _, err := storeForm(r, target, action.Inputs, names, value, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return value.Elem().Interface(), settled, nil
+	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
 // storeForm stores the uploads that written, the fields that a save or a
