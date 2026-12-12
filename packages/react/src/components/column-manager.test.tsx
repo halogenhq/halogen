@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defaultLayout, type Column } from '@halogenhq/core';
+import { defaultLayout, type Column, type TableLayout } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColumnManager } from '@/components/column-manager';
@@ -58,7 +58,7 @@ describe('ColumnManager', () => {
     it('hands the table the draft once Apply has closed the manager', async () => {
         const layout = defaultLayout(columns);
         let expanded: string | null = null;
-        const onApply = vi.fn(() => {
+        const onApply = vi.fn<(layout: TableLayout) => void>(() => {
             expanded = screen.getByRole('button', { name: 'Columns' }).getAttribute('aria-expanded');
         });
         render(

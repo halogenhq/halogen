@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 /** A block of the list: its type's name, and the values of that type's fields. */
@@ -269,6 +270,7 @@ type PickerProps = {
  */
 function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps) {
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const [open, setOpen] = useState(false);
     const groups = blockGroups(component.blocks);
     const layout = choiceLayout(gridColumns(component.blockPickerColumns ?? {}));
@@ -311,7 +313,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger render={trigger}>{face}</PopoverTrigger>
             <PopoverContent align="start" className={cn(content, 'p-0')}>
-                <Command>
+                <Command announcement={announcement}>
                     <CommandInput
                         aria-label={t('forms.fields.builder.search')}
                         placeholder={t('forms.fields.builder.search')}

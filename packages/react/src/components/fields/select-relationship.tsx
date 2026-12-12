@@ -8,6 +8,7 @@ import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
 import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 const OptionFormDialog = lazy(() =>
@@ -46,6 +47,7 @@ export function RelationshipSingle({
     );
     const related = useRelatedSearch(search, known);
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
@@ -59,6 +61,7 @@ export function RelationshipSingle({
         >
             <Combobox
                 {...related.props}
+                announcement={announcement}
                 itemToLabel={(key) => labelOf([...known, ...related.options], key)}
                 name={choice.name}
                 required={choice.required}
@@ -102,6 +105,7 @@ export function RelationshipMultiple({
     const [known, setKnown] = useState(labels);
     const related = useRelatedSearch(search, []);
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const label = (key: string) => labelOf([...known, ...related.options], key);
@@ -118,6 +122,7 @@ export function RelationshipMultiple({
             <Combobox
                 {...related.props}
                 multiple
+                announcement={announcement}
                 itemToLabel={label}
                 maxSelected={choice.maxItems ?? undefined}
                 name={choice.name}

@@ -15,6 +15,7 @@ import {
     ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 /** What a cleared choice reads as, unless the column has a placeholder of its own. */
@@ -40,6 +41,7 @@ export function SelectColumnCell({
 
 function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const { error, save, disabled } = useCellWrite(write);
     const [button, setButton] = useState<HTMLButtonElement | null>(null);
     const placeholder = column.placeholder ?? DASH;
@@ -58,6 +60,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
         return (
             <CellControl error={error}>
                 <Combobox<string>
+                    announcement={announcement}
                     items={items.map((item) => item.value)}
                     itemToLabel={(key: string) => labels[key] ?? key}
                     value={chosen}
@@ -131,6 +134,7 @@ function RelationshipCell({
     optionsUrl,
 }: ColumnCellProps<SelectColumn> & { optionsUrl?: string }) {
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const { error, save, disabled } = useCellWrite(write);
     const [button, setButton] = useState<HTMLButtonElement | null>(null);
     const placeholder = column.placeholder ?? DASH;
@@ -156,6 +160,7 @@ function RelationshipCell({
         <CellControl error={error}>
             <Combobox<string>
                 {...related.props}
+                announcement={announcement}
                 items={items.map((item) => item.value)}
                 itemToLabel={labelFor}
                 value={chosen}

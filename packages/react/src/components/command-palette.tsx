@@ -22,6 +22,7 @@ import {
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -87,6 +88,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const { props, url } = usePage();
     const { panel, auth } = props;
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
     const actions = pageKeyBindings(bindings).filter((binding) => !binding.row);
@@ -133,7 +135,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             description={t('command_palette.description')}
             className="sm:max-w-lg"
         >
-            <Command filter={filter} status={search.status} onQueryChange={search.setQuery}>
+            <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
                 <CommandInput placeholder={t('command_palette.placeholder')} />
                 {search.isEnabled && (
                     <CommandStatus
