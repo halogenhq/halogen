@@ -56,7 +56,8 @@ func (p *Panel[U]) factorRoutes(route, member *routing.Router) *routing.Router {
 	challenged.Get(setupPath, p.showSetup).Name("multi-factor-authentication.set-up")
 	p.factorManagement(challenged)
 	if p.tenancy != nil {
-		p.factorManagement(challenged.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)))
+		// The profile posts under its page's path, which is the tenant's.
+		p.tenantGroup(challenged, p.factorManagement)
 	}
 	return challenged.Middleware(web.MiddlewareFunc(p.requireSetup))
 }
