@@ -1,10 +1,15 @@
 // Package console holds Halogen's console commands: halogen:install, which
-// scaffolds an application's admin panel, make:halogen-resource, which
-// writes a resource over a model, make:halogen-action, which writes an
-// action of its rows or its table's selection, make:halogen-relation-manager,
-// which writes the manager of a model's relation, and make:halogen-user,
-// which creates a user who logs in to the panels. The application lists them in
-// laravel.Options.Commands, once for its user type:
+// scaffolds an application's admin panel and the test that it boots,
+// halogen:stubs, which copies the generators' templates into the
+// application, make:halogen-resource, which writes a resource over a model,
+// make:halogen-action, which writes an action of its rows or its table's
+// selection, make:halogen-relation-manager, which writes the manager of a
+// model's relation, make:halogen-page, which writes a custom page,
+// make:halogen-component, which writes a custom entry or a render hook's
+// component, make:halogen-plugin, which writes a plugin of the application's
+// own, and make:halogen-user, which creates a user who logs in to the
+// panels. The application lists them in laravel.Options.Commands, once for
+// its user type:
 //
 //	Commands: console.Commands[models.User](),
 //
@@ -33,16 +38,25 @@ import (
 //go:embed stubs
 var stubs embed.FS
 
-// panelDir is where halogen:install writes the panel, make:halogen-resource
-// its resources, make:halogen-action their actions and
-// make:halogen-relation-manager their relation managers, relative to the
+// panelDir is the panel's package, where halogen:install writes the panel
+// and the make:halogen-* commands what they make, relative to the
 // application's base path, unless their --dir flag says otherwise.
 const panelDir = "admin"
 
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands.
 func Commands[U auth.Authenticatable]() []laravel.Command {
-	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeRelationManager{}, &MakeUser[U]{}}
+	return []laravel.Command{
+		&Install{},
+		&Stubs{},
+		&MakeResource{},
+		&MakeAction{},
+		&MakeRelationManager{},
+		&MakePage{},
+		&MakeComponent{},
+		&MakePlugin{},
+		&MakeUser[U]{},
+	}
 }
 
 // modulePath returns the module path that base's go.mod declares, which the
@@ -62,16 +76,30 @@ func modulePath(base string) (string, error) {
 	return "", errors.New("the application's go.mod declares no module")
 }
 
-// render renders the stub name with data as Go source, formatted as gofmt
-// formats it.
-func render(name string, data any) ([]byte, error) {
-	stub, err := template.ParseFS(stubs, "stubs/"+name)
+// stubsDir is where halogen:stubs copies the generators' templates, under
+// the application's base path, which the generators prefer to their own.
+const stubsDir = "stubs/halogen"
+
+// render renders the stub name with data: the application's copy under
+// base, or else Halogen's own. A Go stub renders as gofmt formats it.
+func render(base, name string, data any) ([]byte, error) {
+	text, err := os.ReadFile(filepath.Join(base, stubsDir, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		text, err = stubs.ReadFile("stubs/" + name)
+	}
 	if err != nil {
 		return nil, err
+	}
+	stub, err := template.New(name).Parse(string(text))
+	if err != nil {
+		return nil, fmt.Errorf("the %s stub: %w", name, err)
 	}
 	var out bytes.Buffer
 	if err := stub.Execute(&out, data); err != nil {
 		return nil, err
+	}
+	if !strings.HasSuffix(name, ".go.stub") {
+		return out.Bytes(), nil
 	}
 	source, err := format.Source(out.Bytes())
 	if err != nil {

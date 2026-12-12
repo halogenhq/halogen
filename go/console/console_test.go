@@ -87,7 +87,7 @@ func TestATextColumnIsATextareaOrAnInputBoundedByItsLength(t *testing.T) {
 }
 
 func TestThePanelStubRendersGo(t *testing.T) {
-	source, err := render("panel.go.stub", map[string]string{
+	source, err := render(t.TempDir(), "panel.go.stub", map[string]string{
 		"Package":      "admin",
 		"Module":       "app",
 		"Renderer":     "example.com/renderer",
@@ -106,7 +106,7 @@ func TestThePanelStubRendersGo(t *testing.T) {
 }
 
 func TestTheResourceStubRendersGo(t *testing.T) {
-	source, err := render("resource.go.stub", map[string]any{
+	source, err := render(t.TempDir(), "resource.go.stub", map[string]any{
 		"Package":  "admin",
 		"Module":   "app",
 		"Model":    "Post",
@@ -132,7 +132,7 @@ func TestTheActionStubRendersGo(t *testing.T) {
 		{"Bulk": true, "Input": false, "InputType": "struct{}"},
 	} {
 		data["Package"], data["Module"], data["Action"], data["Model"], data["Label"] = "admin", "app", "Publish", "Post", "post"
-		source, err := render("action.go.stub", data)
+		source, err := render(t.TempDir(), "action.go.stub", data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +172,7 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 			t.Fatal(err)
 		}
 		data["Package"], data["Module"] = "admin", "app"
-		source, err := render("relation_manager.go.stub", data)
+		source, err := render(t.TempDir(), "relation_manager.go.stub", data)
 		if err != nil {
 			t.Fatal(err)
 		}

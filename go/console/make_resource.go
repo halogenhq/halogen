@@ -75,7 +75,7 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 			c.Warnf("The %s column is left out: no field of Halogen's edits a %s yet.", skipped.column, skipped.goType)
 		}
 	}
-	source, err := render("resource.go.stub", data)
+	source, err := render(base, "resource.go.stub", data)
 	if err != nil {
 		return err
 	}
