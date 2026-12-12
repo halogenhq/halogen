@@ -1,0 +1,16 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A guest asking for the tenant's staff list must sign in. Only panels without tenants can admit guests.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/login"
+            }
+        }
+    ]
+}

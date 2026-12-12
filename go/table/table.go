@@ -12,6 +12,8 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/broadcast"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -68,6 +70,9 @@ type Table struct {
 	searchable            []any
 	defaultSort           []*Sort
 	poll                  time.Duration
+	pollingToggle         bool
+	autoRefresh           bool
+	liveEvents            []bind.LiveEvent
 	pageSizes             []int
 	pages                 paging
 	withoutPagination     bool
@@ -92,6 +97,8 @@ type Table struct {
 	searchMode     schema.SearchMode
 	searchLanguage string
 	lazyLoaded     bool
+	infiniteScroll bool
+	wholeSearch    bool
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -183,6 +190,50 @@ func (t *Table) Poll(interval time.Duration) *Table {
 		t.problems = append(t.problems, fmt.Errorf("the table polls every %s, more often than once a second", interval))
 	}
 	t.poll = interval
+
+	return t
+}
+
+// PollingToggle lets each viewer pause the polling and resume it, from a
+// switch above the list, which the browser keeps per user: a moderator who
+// reads a long comment stops the queue from moving under them. The panel
+// fails to register when the table doesn't Poll.
+func (t *Table) PollingToggle() *Table {
+	t.pollingToggle = true
+
+	return t
+}
+
+// AutoRefresh refreshes the list at once when its records change in another
+// browser, rather than offering a "N updated, Refresh" pill, as a
+// moderation queue does whose moderators work it together. It takes effect
+// in a panel that broadcasts its writes.
+func (t *Table) AutoRefresh() *Table {
+	t.autoRefresh = true
+
+	return t
+}
+
+// LiveOnChannel refreshes the list on the host's broadcast event E too,
+// which the host broadcasts on the private channel channel for a write
+// outside the panel, such as a reader's comment that the website saves:
+// LiveOnChannel[events.CommentPosted]("comments.{tenant}"). The list takes it
+// as it takes its records' writes in the panel, behind the refresh pill
+// unless it refreshes at once (AutoRefresh), and so do the resource's
+// navigation badge and the widgets that follow its records. It listens under
+// broadcast.EventName's name for E, in a panel that broadcasts.
+//
+// In a panel with tenants, the channel's {tenant} segment is the list's
+// tenant's, as the panel's URLs name it, so that a tenant's lists hear their
+// own tenant's events alone. The panel's broadcasting endpoint lets a user
+// subscribe to the channel when the policy of a resource whose list follows
+// it lets them list its records, so the event carries IDs alone. The panel
+// fails to register when the channel is one of its own (halogen. and
+// halogen-), isn't a channel's name or holds another segment in braces, and
+// in a panel with tenants when it lacks {tenant}.
+func (t *Table) LiveOnChannel[E broadcast.Event](channel string) *Table {
+	var event E
+	t.liveEvents = append(t.liveEvents, bind.LiveEvent{Channel: channel, Event: event})
 
 	return t
 }
@@ -338,7 +389,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
-	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
+	table := bind.Table{WholeSearch: t.wholeSearch, Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
@@ -443,6 +494,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
 		&table.Schema.WithoutPagination:       t.withoutPagination,
+		&table.Schema.InfiniteScroll:          t.infiniteScroll,
 		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
@@ -476,6 +528,16 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
 	}
+	switch {
+	case t.pollingToggle && t.poll > 0:
+		table.Schema.PollingToggle = new(true)
+	case t.pollingToggle:
+		problems = append(problems, errors.New("the table's PollingToggle toggles nothing: add Poll to the table"))
+	}
+	if t.autoRefresh {
+		table.Schema.Live = &schema.Live{Auto: new(true)}
+	}
+	table.LiveEvents = t.liveEvents
 	table.Schema.SearchDebounce = t.searchDebounce
 	if t.searchPlaceholder != "" {
 		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
@@ -550,7 +612,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem())
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	t.searching(&table)
 
 	return table, errors.Join(problems...)
@@ -607,14 +669,6 @@ func list(table *bind.Table, column bound) error {
 		}
 	}
 	switch {
-	case shown.count != "":
-		if column.base.Sortable && table.Cursor {
-			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
-		}
-		if table.Counts == nil {
-			table.Counts = map[string]string{}
-		}
-		table.Counts[name] = shown.count
 	case shown.related != nil:
 		if column.base.Sortable && table.Cursor {
 			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a related record's: leave it unsortable, or page by number", name)
@@ -627,6 +681,15 @@ func list(table *bind.Table, column bound) error {
 			table.SearchRelated = append(table.SearchRelated, *shown.related)
 		}
 	case shown.aggregate != nil:
+		if shown.aggregate.Fn == "count" {
+			if column.base.Sortable && table.Cursor {
+				return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
+			}
+			if table.Counts == nil {
+				table.Counts = map[string]string{}
+			}
+			table.Counts[name] = shown.aggregate.Relation.Name
+		}
 		table.Aggregates = append(table.Aggregates, *shown.aggregate)
 	case shown.computed != nil:
 		table.Computed = append(table.Computed, *shown.computed)

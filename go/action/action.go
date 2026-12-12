@@ -124,7 +124,7 @@ type BulkAction[M, U, I any] struct {
 	trigger[*BulkAction[M, U, I]]
 	modal[*BulkAction[M, U, I]]
 
-	action Bulk[M, U, I]
+	action bulkDefinition[M, U, I]
 }
 
 // NewBulkAction returns the bulk action that action declares.
@@ -169,8 +169,8 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
 	}
-	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
-		return nil, a.action.Handle(ctx, record.(*M), auth.User[U](ctx), input.(I))
+	if err := a.bindBulkHandler(bound); err != nil {
+		return bind.ActionItem{}, err
 	}
 
 	return bind.ActionItem{Action: bound}, nil
@@ -212,6 +212,9 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 	}
 	if model := reflect.TypeFor[M]().Name(); probe.Model() != model {
 		return bind.FormAction{}, fmt.Errorf("the %s form action runs on the form of the model %s, not %s", name, model, probe.Model())
+	}
+	if definition.queued {
+		return bind.FormAction{}, fmt.Errorf("the %s form action runs beside a field, as the form changes: only a record or bulk action runs on the queue", name)
 	}
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	"halogenhq.dev/halogen/schema"
 
@@ -149,6 +150,20 @@ var angles = [][2]string{
 // writers are the writers, in the order their posts rotate.
 var writers = []string{"author@example.com", "contributor@example.com", "editor@example.com", "test@example.com"}
 
+// ArticleImages puts the meetup photos on the newsroom's private disk.
+func ArticleImages(ctx context.Context) error {
+	for i, name := range []string{"room", "crowd"} {
+		image, err := media.ReadFile(fmt.Sprintf("media/venues/hanoi-%d.jpg", i+1))
+		if err != nil {
+			return err
+		}
+		if err := storage.Use("local").Put(ctx, "posts/hanoi-meetup-"+name+".jpg", image); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // covers are the paths of the licensed covers on the private local disk.
 var covers = []string{
 	"covers/rust-release.jpg",
@@ -239,6 +254,10 @@ func newsroom(ctx context.Context) error {
 		return err
 	}
 	if err := store(ctx, "local", covers...); err != nil {
+		return err
+	}
+
+	if err := ArticleImages(ctx); err != nil {
 		return err
 	}
 

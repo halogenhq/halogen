@@ -1,0 +1,76 @@
+---
+title: Summarize columns
+description: Show sums, averages, counts and ranges for the current page, all matching records and individual groups.
+type: how-to
+related:
+  - tables/grouping
+  - tables/filter-basics
+  - tables/tabs
+  - testing/tables
+prerequisites:
+  - tables
+filament: Summarizer
+---
+
+Show the warehouse how many units to pick and the average quantity on an order line. Halogen calculates both over the records the user can list.
+
+## Add a summary to a column
+
+Pass one or more summaries to `Summarize` on a `TextColumn`. Use this table function on the order items resource.
+
+::include[../../../go/examples/shop/docs/tables/summaries/admin/orders.go#tables/summaries/1]{meta='title="admin/order_items.go"'}
+
+The footer shows **Sum** and **Average** under **Quantity**. A second call to `Summarize` adds to the first. Each kind can appear only once on a column. Choose a stored field of the table's model for the calculation.
+
+## Pick the summaries
+
+| Constructor | Result | Field |
+|---|---|---|
+| `table.NewSum()` | Total of the values | Integer or floating point |
+| `table.NewAverage()` | Mean of the values present | Integer or floating point |
+| `table.NewCount()` | Number of rows with a value | Any stored column |
+| `table.NewRange()` | Smallest and largest values | Number, text, date or timestamp |
+
+A nullable field can be a pointer. On the orders list, count the shipment timestamps to find how many orders have shipped. A range on the placement dates shows the period the orders cover.
+
+::include[../../../go/examples/shop/docs/tables/summaries/admin/orders.go#tables/summaries/2]{meta='title="admin/orders.go"'}
+
+Choose an integer quantity for a sum. Shop's order total is a `numeric.Decimal`, which the numeric summaries don't accept. Its order number is text. Trying to sum that number in the first column gives this boot error.
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the number column, whose type is string, holds no number, which its sum summary needs
+```
+
+## Label a summary and pin its locale
+
+Use `Label` to tell the reader what the value measures. `Locale` fixes the formatting for this summary even when users choose different locales. The panel checks the BCP 47 language tag at boot.
+
+::include[../../../go/examples/shop/docs/tables/summaries/admin/orders.go#tables/summaries/4]{meta='title="admin/order_items.go"'}
+
+## How the values are counted
+
+Halogen asks the database for all the aggregates of a given set of rows in one query. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
+
+An integer sum outside the safe integer range of a JavaScript number travels as text. Floating-point sums and averages travel as numbers. A range keeps the column's value type at both ends.
+
+## Summaries of the page and of all records
+
+The last footer row covers every match after the resource scope, [filters](filter-basics.md), search and [tab](tabs.md) apply. If a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.
+
+## Summaries of each group
+
+[Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. Collapsing the group hides its summary too. Groups by day have no summary row.
+
+## Who sees a summary
+
+A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen omits its aggregates from the response for that user.
+
+## Testing
+
+Read the page with the same filter the team uses. On Shop's orders list, compare `summaries.all.number.count` with the total that passes the filter. On a list with several pages, compare `summaries.page.number.count` with the number of rows in view. For `?group=status`, check the first group's title and `groups.0.summaries.number.count` together.
+
+## See also
+
+- How-to: [Save and share views](saved-views.md)
+- Reference: [QueryBuilder](query-builder.md)
+- Reference: [DateFilter](date-filter.md)

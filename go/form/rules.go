@@ -86,6 +86,31 @@ func (f *field[F]) ValidationMessage(kind RuleKind, message string) F {
 	return f.self
 }
 
+// UniqueIn checks a model column, ignoring the record being edited on its record page.
+func (f *field[F]) UniqueIn[M, V any](column func(*M) *V) F {
+	return f.UniqueInWhere(column, nil)
+}
+
+// UniqueInWhere limits UniqueIn to the records kept by scope.
+func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model.Builder[M]) *model.Builder[M]) F {
+	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
+		probe, p := bind.NewProbe[M]()
+		field, err := probe.Resolve(column(p))
+		if err != nil {
+			return nil, err
+		}
+		unique := model.Unique[M](field.Column)
+		if scope != nil {
+			unique = unique.WhereGroup(scope)
+		}
+		return rule.Func(func(ctx context.Context, v validation.Field) error {
+			record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
+			return unique.Ignore(record).Validate(ctx, v)
+		}), nil
+	})
+	return f.self
+}
+
 // UniqueWhere requires a value that no other record holds among the rows
 // that scope keeps, a narrowing of the query of the resource's model M, as
 // in the sections whose parent is none:

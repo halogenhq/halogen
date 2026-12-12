@@ -1,0 +1,334 @@
+package audience
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
+	"go.laravel.com/queuetest"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/admin"
+	"demo/models"
+	"demo/tests"
+)
+
+const subscribersList = "/admin/forge/subscribers"
+
+// closedList adds count subscribed readers of a partner's closed list to
+// The Forge, reader0@closed-list.example on, and returns their route keys.
+func closedList(t *testing.T, ctx context.Context, count int) []string {
+	t.Helper()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, count)
+	for i := range count {
+		reader := models.Subscriber{
+			PublicationID: forge.ID,
+			Email:         fmt.Sprintf("reader%d@closed-list.example", i),
+			FirstName:     "Reader",
+			Status:        models.SubscriberStatusSubscribed,
+		}
+		if err := model.Create(ctx, &reader); err != nil {
+			t.Fatal(err)
+		}
+		keys[i] = strconv.FormatInt(reader.ID, 10)
+	}
+
+	return keys
+}
+
+// unsubscribed returns how many readers of the closed list no longer get
+// the newsletter.
+func unsubscribed(t *testing.T, ctx context.Context) int {
+	t.Helper()
+	count, err := model.Query[models.Subscriber]().
+		Where("email", "like", "%@closed-list.example").
+		WhereEq("status", models.SubscriberStatusUnsubscribed).
+		Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return count
+}
+
+// member returns the staff member who first took role.
+func member(t *testing.T, ctx context.Context, role models.Role) *models.User {
+	t.Helper()
+	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &user
+}
+
+// Unsubscribing a partner's closed list selects more readers than a request
+// writes in time, so it runs on the queue: a job for each chunk of 100
+// readers, each of which checks the policy and the action again, and a
+// notification that tells the admin what it did.
+func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	keys := closedList(t, ctx, 250)
+	queue := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+
+	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
+		AssertRedirect(subscribersList).
+		AssertFlash("toasts.0.title", "Unsubscribe is running in the background.").
+		AssertFlash("toasts.0.body", "You'll get a notification when it's done.").
+		AssertFlash("toasts.0.status", "info")
+	halogentest.AssertActionQueued(t, queue, "subscribers", "unsubscribe-selected")
+	halogentest.AssertBulkBatch(t, queue, 3)
+	if count := unsubscribed(t, ctx); count != 0 {
+		t.Fatalf("the request unsubscribed %d readers", count)
+	}
+
+	// Support unsubscribed one of them meanwhile, so the job that reaches
+	// them skips them.
+	gone, err := model.Query[models.Subscriber]().WhereEq("email", "reader120@closed-list.example").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &gone, db.Values{"status": models.SubscriberStatusUnsubscribed}); err != nil {
+		t.Fatal(err)
+	}
+	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+
+	if count := unsubscribed(t, ctx); count != 250 {
+		t.Errorf("the run left %d of 250 readers unsubscribed", count)
+	}
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Title == "Unsubscribe: done for 249, skipped 1." && n.Status == schema.StatusWarning
+	})
+}
+
+// A moderator who leaves The Forge while their run waits on the queue takes
+// its authority with them: each job checks that they still work for the
+// title before it writes, and unsubscribes no one.
+func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	keys := closedList(t, ctx, 150)
+	queue := queuetest.New(client)
+	moderator := member(t, ctx, models.RoleModerator)
+	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+
+	halogentest.CallBulkAction(browser.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
+		AssertRedirect(subscribersList)
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Detach(ctx, moderator, "publications", forge.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertFailed()
+	}
+	if count := unsubscribed(t, ctx); count != 0 {
+		t.Errorf("the run unsubscribed %d readers after its moderator left", count)
+	}
+}
+
+// The admin cancels a run that went to the wrong list: the jobs that hadn't
+// started never run, and the notification counts their readers as not
+// attempted. The pages show the run with its progress until it ends, and
+// once more after, and only the admin who started it cancels it.
+func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
+	client := tests.New(t, laraveltest.Queue("database"))
+	ctx := client.Context()
+	keys := closedList(t, ctx, 250)
+	notifications := notificationtest.New(client)
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	linh := actAs(client.Client.NewBrowser(), "admin")
+
+	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
+		AssertRedirect(subscribersList)
+	page := linh.Get(subscribersList).
+		AssertOK().
+		AssertProp("queuedRuns.0.label", "Unsubscribe").
+		AssertProp("queuedRuns.0.records", 250).
+		AssertProp("queuedRuns.0.progress", 0).
+		AssertProp("queuedRuns.0.isFinished", false).
+		AssertProp("queuedRuns.0.isCancelled", false)
+	id := page.Prop[string]("queuedRuns.0.id")
+	cancel := "/admin/forge/queued-runs/" + id
+	if url := page.Prop[string]("queuedRuns.0.cancelUrl"); !strings.HasSuffix(url, cancel) {
+		t.Errorf("the run cancels at %s, want %s", url, cancel)
+	}
+
+	actAs(client.Client.NewBrowser(), "moderator").Delete(cancel).AssertNotFound()
+	linh.WithoutRedirects().From(subscribersList).Delete(cancel).AssertRedirect(subscribersList)
+	linh.Get(subscribersList).AssertProp("queuedRuns.0.isCancelled", true)
+
+	client.Command("queue:work --stop-when-empty").AssertSuccessful()
+	if count := unsubscribed(t, ctx); count != 0 {
+		t.Errorf("the cancelled run unsubscribed %d readers", count)
+	}
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Title == "Unsubscribe: done for 0, skipped 250." && n.Body != nil && *n.Body == "250 not attempted: the run was cancelled."
+	})
+	// A cancelled run shows once more, then leaves the pages.
+	linh.Get(subscribersList).AssertProp("queuedRuns", []any{})
+}
+
+// The editor sends an issue from its View page to every subscribed reader
+// of the title, each greeted by their own name, on the queue, which the
+// tests run at once, and a notification tells them how many it reached. A
+// sent issue goes out once, and one without a section never.
+func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, reader := range []models.Subscriber{
+		{Email: "ada@example.com", FirstName: "Ada", Status: models.SubscriberStatusSubscribed},
+		{Email: "linus@example.com", FirstName: "Linus", Status: models.SubscriberStatusUnsubscribed},
+	} {
+		reader.PublicationID = forge.ID
+		if err := model.Create(ctx, &reader); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readers, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", forge.ID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	greeting := `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span>, the release is here.</p>`
+	empty := models.Issue{PublicationID: forge.ID, Number: 101, Subject: "Empty"}
+	ready := models.Issue{
+		PublicationID: forge.ID,
+		Number:        102,
+		Subject:       "Rust 1.92 lands",
+		Intro:         &greeting,
+		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
+			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
+			{Type: models.IssueSectionStory, Data: map[string]any{"title": "Rust 1.92", "summary": "What happened.", "url": "https://theforge.example/posts/1"}},
+		}},
+	}
+	for _, issue := range []*models.Issue{&empty, &ready} {
+		if err := model.Create(ctx, issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	issues := "/admin/forge/issues/"
+	view := issues + strconv.FormatInt(ready.ID, 10)
+	sent := mailtest.New(client)
+	notifications := notificationtest.New(client)
+	events := eventtest.New(client, eventtest.Only(halogen.ActionRan{}, halogen.BulkActionRan{}))
+	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+
+	page := linh.Get(view).AssertOK().
+		AssertProp("headerActions.0.name", "send-issue").
+		AssertProp("headerActions.0.requiresConfirmation", true)
+	halogentest.AssertRecordActionEnabled(t, page, "", "send-issue")
+	halogentest.AssertRecordActionDisabled(t, linh.Get(issues+strconv.FormatInt(empty.ID, 10)), "", "send-issue", "")
+
+	halogentest.CallAction(linh.From(view), view, "send-issue", nil).
+		AssertRedirect(view).
+		AssertFlash("toasts.0.title", "Send is running in the background.")
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Title == fmt.Sprintf("Sent to %d readers.", readers) && n.Status == schema.StatusSuccess
+	})
+	// The run on the queue is the issue's own, as a send during the request.
+	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
+		return e.Action == "send-issue" && e.Key == strconv.FormatInt(ready.ID, 10)
+	})
+	events.AssertNotDispatched[halogen.BulkActionRan]()
+	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+	sent.AssertQueued(func(_ admin.IssueEmail, email mail.QueuedEmail) bool {
+		return email.HasTo("ada@example.com") && email.Subject == "Rust 1.92 lands" &&
+			strings.Contains(email.HTML, "<p>Hi Ada, the release is here.</p>")
+	})
+	issue, err := model.Query[models.Issue]().Find(ctx, ready.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issue.Status != models.IssueStatusSent || issue.SentAt == nil {
+		t.Errorf("the issue is %s, sent at %v", issue.Status, issue.SentAt)
+	}
+
+	// A sent issue goes out once.
+	halogentest.AssertRecordActionHidden(t, linh.Get(view), "", "send-issue")
+	halogentest.CallAction(linh, view, "send-issue", nil).AssertForbidden()
+	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+}
+
+// Two editors who send the same issue at once both find it unsent, and
+// both runs go on the queue: the first run that marks it sent mails the
+// readers, and the other is refused.
+func TestOfTwoSendsOfAnIssueAtOnceOneMailsTheReaders(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := models.Subscriber{PublicationID: forge.ID, Email: "ada@example.com", FirstName: "Ada", Status: models.SubscriberStatusSubscribed}
+	if err := model.Create(ctx, &reader); err != nil {
+		t.Fatal(err)
+	}
+	readers, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", forge.ID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := models.Issue{
+		PublicationID: forge.ID,
+		Number:        103,
+		Subject:       "Go 1.27 lands",
+		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
+			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
+		}},
+	}
+	if err := model.Create(ctx, &issue); err != nil {
+		t.Fatal(err)
+	}
+	first, second := issue, issue
+	sent := mailtest.New(client)
+
+	if _, err := (admin.SendIssue{}).Handle(ctx, &first, nil, struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (admin.SendIssue{}).Handle(ctx, &second, nil, struct{}{}); web.StatusOf(err) != http.StatusForbidden {
+		t.Errorf("the second send fails with %v, want a 403", err)
+	}
+	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+	if first.Status != models.IssueStatusSent || first.SentAt == nil {
+		t.Errorf("the sent issue is %s, sent at %v", first.Status, first.SentAt)
+	}
+}

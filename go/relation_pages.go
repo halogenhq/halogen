@@ -118,6 +118,9 @@ func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page r
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	manager := pg.registeredManagers()[at].manager
+	if pg.relationPage(name) != nil {
+		page = recordView
+	}
 	owner, err := pg.owner(r, r.PathValue("record"), page)
 	if err != nil {
 		return nil, err
@@ -161,6 +164,9 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 	var badged []relationManaging
 	for _, entry := range pg.registeredManagers() {
 		manager := entry.manager
+		if pg.relationPage(manager.name()) != nil {
+			continue
+		}
 		related, ok := pg.panel.resourceOf(manager.relatedModel())
 		if !ok {
 			continue
@@ -305,6 +311,9 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	if err := mp.labelCells(r, listing.Records); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	table := schema.RelationManagerTable{
 		Resource:      declared,
 		OptionLabels:  schema.OptionLabels{},
@@ -356,7 +365,7 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		table.Resource.Table.ToolbarActions = []schema.ActionItem{}
 		return table, nil
 	}
-	versions, err := mp.recordVersions(r, listing.Rows)
+	versions, err := mp.recordVersions(r, listing.Rows, hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
@@ -646,7 +655,8 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	}
 	key := r.PathValue("related")
 	message := map[bind.Builtin]string{
-		bind.BuiltinDelete:     "resources.deleted",
+		bind.BuiltinDelete:  "resources.deleted",
+		bind.BuiltinRestore: "resources.restored", bind.BuiltinForceDelete: "resources.force_deleted",
 		bind.BuiltinDetach:     "relation_managers.detached",
 		bind.BuiltinDissociate: "relation_managers.dissociated",
 	}[action.Builtin]
@@ -658,6 +668,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 		if err := mp.offers(r, action, record); err != nil {
 			return web.Fail(err)
 		}
+		pg.placeManaged(r, mp)
 		return mp.runAction(r, action, key, record)
 	}
 	if _, ok := precognitionOf(r); ok {
@@ -696,7 +707,13 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
+	if action.Builtin == bind.BuiltinDelete {
+		if err := mp.deletedToast(r, key); err != nil {
+			return web.Fail(err)
+		}
+	} else {
+		NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
+	}
 
 	return web.Back()
 }
@@ -704,12 +721,15 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 // runBuiltin runs a manager's built-in Delete, Detach or Dissociate on
 // record, and dispatches its run's event.
 func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string, record any) error {
+	if action.Builtin == bind.BuiltinRestore || action.Builtin == bind.BuiltinForceDelete {
+		return mp.runRecovery(r, action, record, "")
+	}
 	if action.Builtin == bind.BuiltinDelete {
 		writes, ok := mp.resource.(ResourceWrites)
 		if !ok {
 			return auth.DenyAsNotFound()
 		}
-		return writes.Delete(r, record)
+		return mp.deleteWithEvent(r, writes, record, action.Schema.Name, "")
 	}
 	unlinks, ok := mp.resource.(interface {
 		unlink(ctx context.Context, builtin bind.Builtin, record any) error
@@ -725,7 +745,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 }
 
 // runAction runs a host's action on a manager's related record, as a
-// record's own action runs.
+// record's own action runs, or queues it, as a record's queued action.
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
 	input, err := mp.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
@@ -738,23 +758,28 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 	if err := mp.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return web.Fail(err)
 	}
+	if isQueued(action) {
+		return mp.queue(r, action, queuedRecord, []string{key}, nil)
+	}
+	r = mp.collectUndo(r, action)
 	var result *bind.Result
-	err = mp.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+	err = mp.runTransaction(r, mp.lockForRun(action), func(r *web.Request) error {
 		current, err := mp.current(r, action, record, r.URL.Query())
 		if err != nil {
 			return err
 		}
+		before := snapshotOf(mp.resource, current)
 		result, err = action.Handle(r, current, input)
 		if err != nil {
 			return err
 		}
-		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+		return before.dispatch(r, current, slug, key, action.Schema.Name, "")
 	})
 	if err != nil {
 		return mp.actionFailed(r, err)
 	}
 
-	return mp.panel.respond(r, result)
+	return mp.respondWithUndo(r, action, result, key)
 }
 
 // relationBulkAction runs a toolbar action on the manager's selected
@@ -766,6 +791,7 @@ func (pg *resourcePages[U]) relationBulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	pg.placeManaged(r, mp)
 
 	return mp.bulkAction(r)
 }

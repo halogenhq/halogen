@@ -1,0 +1,70 @@
+package comments
+
+import (
+	"testing"
+	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+	"demo/tests"
+)
+
+// A list without projection or a manager must still keep trashed comments out of every aggregate.
+type thread struct {
+	ID             int64            `json:"id"`
+	PublicationID  int64            `json:"publication_id"`
+	Comments       []models.Comment `json:"comments,omitzero" model:"has_many,foreign_key=post_id"`
+	CommentsCount  *int64           `json:"comments_count,omitzero" model:"count"`
+	CommentsExists *bool            `json:"comments_exists,omitzero" model:"exists=comments"`
+	CommentsSumID  *int64           `json:"comments_sum_id,omitzero" model:"sum=comments.id"`
+	CommentsAvgID  *float64         `json:"comments_avg_id,omitzero" model:"avg=comments.id"`
+}
+
+func (thread) TableName() string { return "posts" }
+
+func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
+	each := func(*thread) auth.Ability[models.User] { return policies.ViewAnyPosts() }
+	posts := halogen.NewResource[thread, models.User]().WithoutCreatePage().WithoutProjection().
+		TenantOwnershipRelationship(func(p *thread) *int64 { return &p.PublicationID }).
+		Policy(halogen.Policy[thread, models.User]{ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: each, Delete: each}).
+		Table(func(p *thread) *table.Table {
+			return table.New(
+				table.NewCountTextColumn(&p.Comments).Sortable(),
+				table.NewExistsTextColumn(&p.Comments),
+				table.NewSumTextColumn(&p.Comments, "id"),
+				table.NewAvgTextColumn(&p.Comments, "id"),
+			).Paginated(100)
+		})
+	comments := halogen.NewResource[models.Comment, models.User]().WithoutCreatePage().
+		TenantOwnershipThrough(func(c *models.Comment) **models.Post { return &c.Post }, func(p *models.Post) *int64 { return &p.PublicationID }).
+		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+		Policy(halogen.Policy[models.Comment, models.User]{
+			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
+		}).Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.Body)) })
+	panel := halogen.NewPanel("audit", policies.ViewPanel()).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) { options.Packages = append(options.Packages, panel) }))
+	admin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "admin")
+	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "delete", nil).AssertFound()
+	page := admin.Get("/audit/forge/threads?sort=-comments_count").AssertOK()
+	rows := page.Prop[[]thread]("records.data")
+	if len(rows) != 60 {
+		t.Fatalf("got %d threads", len(rows))
+	}
+	// The first article keeps comments 31, 61, 91 and 121 after all 29 complete threads.
+	row := rows[29]
+	if row.ID != 1 || *row.CommentsCount != 4 || !*row.CommentsExists || *row.CommentsSumID != 304 || *row.CommentsAvgID != 76 {
+		t.Fatalf("first article's aggregates: %+v", page.Prop[any]("records.data.29"))
+	}
+	if *rows[30].CommentsExists || *rows[30].CommentsCount != 0 || rows[30].CommentsAvgID != nil {
+		t.Fatalf("an empty thread's aggregates: %+v", page.Prop[any]("records.data.30"))
+	}
+}

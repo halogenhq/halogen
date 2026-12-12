@@ -21,6 +21,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,
 			Delete:  policies.DeleteCategory,
+			Reorder: policies.ReorderCategories,
 		}).
 		NavigationIcon("folder-tree").
 		NavigationGroup(catalog).
@@ -34,6 +35,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					Required().
 					MaxLength(255).
 					Unique(),
+				form.NewColorPicker(&c.Color).HelperText("The shelf's accent on the store."),
 				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
 					Label("Parent").
 					IgnoreRecord(),
@@ -46,6 +48,8 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					Label("Parent").
 					Placeholder("Top level"),
 				table.NewCountTextColumn(&c.Products).Label("Products").Sortable(),
-			)
+			).WithoutPagination().
+				DefaultSort(&c.Position, table.SortDirectionAsc).
+				Reorderable(&c.Position)
 		})
 }

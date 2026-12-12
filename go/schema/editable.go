@@ -38,7 +38,8 @@ type SelectColumn struct {
 	// Options is the options, in the order they are shown.
 	Options []SelectOption `json:"options,omitzero"`
 	// Placeholder is the text shown while nothing is chosen, in place of the catalog's.
-	Placeholder *string `json:"placeholder,omitzero"`
+	Placeholder  *string       `json:"placeholder,omitzero"`
+	Relationship *Relationship `json:"relationship,omitzero"`
 	// SearchableOptions is whether the user can filter the options by typing.
 	SearchableOptions *bool `json:"searchableOptions,omitzero"`
 	// WithoutOptimistic is whether the cell shows the new value only once the server saved it.

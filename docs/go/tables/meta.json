@@ -2,14 +2,27 @@
   "title": "Tables",
   "pages": [
     "---Guides---",
+    "pagination",
     "tabs",
+    "grouping",
+    "summaries",
+    "editable-cells",
+    "saved-views",
+    "client-side",
+    "filter-layout",
     "---Columns---",
+    "text-column",
     "image-column",
     "color-column",
+    "toggle-column",
+    "checkbox-column",
+    "select-column",
     "---Filters---",
     "filter-basics",
     "ternary-filter",
     "date-filter",
-    "query-filter"
+    "trashed-filter",
+    "query-filter",
+    "query-builder"
   ]
 }

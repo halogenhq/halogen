@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -59,7 +58,7 @@ func newcomer(t *testing.T, client *laraveltest.Client, role models.Role, email 
 // as returns a browser of its own that sends its requests as user.
 func as(client *laraveltest.Client, user *models.User) *webtest.Client {
 	return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return auth.WithUser(ctx, user)
+		return halogentest.WithMultiFactorChallengePassed(ctx, user)
 	})
 }
 

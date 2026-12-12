@@ -1,7 +1,14 @@
 {
   "title": "Server reference",
   "pages": [
+    "index",
     "---Guides---",
-    "contributing"
+    "contributing",
+    "---Reference---",
+    "optional-features",
+    "databases",
+    "---Diagnostics---",
+    "boot-actions",
+    "compile-errors"
   ]
 }

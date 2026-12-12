@@ -1,5 +1,6 @@
 package admin
 
+//#region tutorial/view-page/4
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -41,8 +42,10 @@ func OrderItems() *halogen.Resource[models.OrderItem, models.User] {
 			return table.New(
 				table.NewRelationshipTextColumn(&i.Order, "number").Label("Order").Prefix("#"),
 				table.NewRelationshipTextColumn(&i.Product, "name").Label("Product"),
-				table.NewTextColumn(&i.Quantity).Numeric(0),
+				table.NewTextColumn(&i.Quantity).Numeric(0).Summarize(table.NewSum(), table.NewAverage()),
 				table.NewTextColumn(&i.UnitPrice).Money("USD"),
 			)
 		})
 }
+
+//#endregion tutorial/view-page/4

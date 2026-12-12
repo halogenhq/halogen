@@ -17,6 +17,7 @@ type AspectRatio struct {
 // CellState is what a column's functions, such as a text column's TooltipFunc or an editable
 // column's DisabledFunc, give one record's cell. The list's row carries it under [CellStates], and it wins over the column's own props.
 type CellState struct {
+	Label *string `json:"label,omitzero"`
 	// Color is the color of the cell's value.
 	Color Color `json:"color,omitzero"`
 	// Description is the text shown, smaller, below the value.
@@ -482,6 +483,14 @@ const (
 	// Large thumbnails side by side, for photos.
 	PanelLayoutGrid PanelLayout = "grid"
 )
+
+// OneTimeCodeInput is a code of exactly Length digits.
+type OneTimeCodeInput struct {
+	FieldBase
+	Length             uint8 `json:"length"`
+	Nullable           *bool `json:"nullable,omitzero"`
+	SubmitOnCompletion *bool `json:"submitOnCompletion,omitzero"`
+}
 
 // Radio is a choice of one option among radio buttons, all shown at once.
 type Radio struct {

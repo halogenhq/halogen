@@ -23,7 +23,7 @@ func TestOnlyTheProfileTellsWhenTheEmailWasVerified(t *testing.T) {
 		t.Error("the editor's profile doesn't tell when their email was verified")
 	}
 	var shown map[string]any
-	for _, component := range verified.Prop[[]any]("resource.form.components") {
+	for _, component := range verified.Prop[[]any]("resource.form.components.0.children.0.children") {
 		if component := component.(map[string]any); component["name"] == "email_verified_at" {
 			shown = component
 		}

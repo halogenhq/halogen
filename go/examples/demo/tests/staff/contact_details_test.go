@@ -36,10 +36,12 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 		t.Errorf("the breadcrumbs are %+v", crumbs)
 	}
 	items := page.Prop[[]schema.SubNavigationItem]("subNavigation")
-	if len(items) != 3 || items[2].IsActive == nil || !*items[2].IsActive {
+	if len(items) != 4 || items[3].Label != "Access" || items[2].IsActive == nil || !*items[2].IsActive {
 		t.Errorf("the sub-navigation is %+v", items)
 	}
 
+	editor.From(path).PatchJSON(path, map[string]any{"email": writer.Email, "timezone": "Europe/Berlin"}).AssertRedirect(path)
+	editor.From(path).PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "A colleague already has this address.")
 	editor.From(path).PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Europe/Berlin"}).
 		AssertRedirect(path)
 	moved, err := model.Find[models.User](client.Context(), writer.ID)

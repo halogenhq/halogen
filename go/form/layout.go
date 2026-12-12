@@ -159,8 +159,8 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 			continue
 		}
 		gate(&child, component, outer)
-		// A field that fills its value on create shows on no page.
-		if !slices.ContainsFunc(bound, func(input bind.Input) bool { return input.FillOnCreate != nil }) {
+		// A layout's bound inputs include those of all its descendants.
+		if hidden, ok := component.(*Hidden); !ok || hidden.fill == nil {
 			children = append(children, child)
 		}
 		inputs = append(inputs, bound...)

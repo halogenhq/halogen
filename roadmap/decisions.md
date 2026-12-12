@@ -718,6 +718,14 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 **Verification:** screenshots at 390, 768, 1024, 1280, 1440 and 1920 px in both themes, of every page kind, overlay and state, and layout assertions on every page: no overflow, no overlapping controls, no clipped text, touch targets of at least 44 px on touch and 24 px with a mouse, and aligned form rows.
 
+### D64: The panel keeps its look and gets a detail polish
+
+On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups (`roadmap/research/panel-redesign-2026-12-12.md`). Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
+
+- **The look stays.** D45's colours, Inter and JetBrains Mono, the shell, section cards, the type scale, the radius and the layout stay. No new direction, no change of identity.
+- **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
+- **Accessibility holds.** Text fields keep their 3:1 boundary, as `contrast.json` requires; dark mode drops the translucent fill that muddies them. A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone.
+
 ### D54: The renderer on shadcn's UI SDK base
 
 On 2026-12-05 the maintainer decided to move the renderer's primitives from shadcn on Base UI (`@base-ui/react`, style `base-nova`) to shadcn's UI SDK base: Vercel's UI SDK (`@ui-sdk/react` and `@ui-sdk/core`, [ui-sdk.dev](https://ui-sdk.dev), [vercel-labs/ui](https://github.com/vercel-labs/ui)), which shadcn CLI 4.24.0 ships as `--base ui-sdk` with the `ui-sdk-nova` style ([shadcn-ui/ui#12942](https://github.com/shadcn-ui/ui/pull/12942)). In the maintainer's words, "diem ko hop co the chap nhan duoc" (the downsides are acceptable).

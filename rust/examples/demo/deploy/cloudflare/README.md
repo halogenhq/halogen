@@ -14,33 +14,26 @@ A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the reque
 
 ## Deploying
 
-The app is a release build of `halogen-demo` for x86-64 Linux, cross-compiled from the Halogen commit being deployed. The build runs in Docker, from an archive of that commit, in the Cargo workspace's directory, `rust/`, with its target directory in the volume `halogen-xbuild-target`:
+The `demo` workflow (`.github/workflows/demo.yml`) deploys main's latest commit each time the `build` workflow completes on main. `build` runs on every push that changes the crates, The Forge or the frontend it embeds, and commits the renderer's bundle and the demo's theme first, so the deploy always builds on that commit's output. A newer run cancels one in progress.
 
-```sh
-cd path/to/halogen
-git archive --format=tar HEAD |
-  docker run -i --rm -v halogen-xbuild-target:/target -v halogen-xbuild-cargo:/usr/local/cargo/registry rust:1.100-trixie bash -c '
-    set -e
-    mkdir -p /src && tar -x -C /src
-    apt-get update -qq && apt-get install -y -qq gcc-x86-64-linux-gnu libc6-dev-amd64-cross
-    rustup target add x86_64-unknown-linux-gnu
-    cd /src/rust/examples/demo
-    export CARGO_TARGET_DIR=/target CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
-      CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc AR_x86_64_unknown_linux_gnu=x86_64-linux-gnu-ar \
-      CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_BUILD_JOBS=1 CARGO_PROFILE_RELEASE_STRIP=symbols
-    cargo build --release --locked -p halogen-demo --no-default-features --features sqlite --target x86_64-unknown-linux-gnu'
-```
+The workflow:
 
-Opt-level 1 and one job keep the build within a small Docker VM's memory: compiling The Forge's crate beside another takes more than 6 GiB.
+1. Builds `halogen-demo` in release mode with the `sqlite` feature on GitHub's x86-64 Linux runner.
+2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents into `container/app`: the binary, and The Forge's `public`, `resources` and `storage` at the checked-out commit.
+3. Runs `npx cf deploy` here, which builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker. Each version carries the commit as its tag.
 
-Then, in this directory:
+Run the workflow from the Actions tab to deploy without a push.
 
-```sh
-npm ci
-./container/prepare.sh
-npx cf deploy --secrets-file .secrets.env
-```
+### Settings
 
-- `prepare.sh` gathers the image's contents into `container/app`: the binary from the volume, plus The Forge's `public`, `resources` and `storage` at the checkout's `HEAD`, the commit the build archived.
-- `.secrets.env` holds `APP_KEY` and is never committed.
-- When `docker push` stalls, push the saved image with `crane` instead, after logging in with `cf containers registries credentials generate`. `cf deploy` then skips the push.
+The workflow runs in the `demo` environment, which only `main` may deploy to:
+
+| Name | Kind | Value |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | An account API token with Workers Editor on the account and Workers Routes Write on the `halogenhq.dev` zone |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account's ID |
+| `APP_KEY` | Secret | The demo's application key, which `cf deploy` uploads as the Worker's secret |
+
+### Images
+
+Cloudflare's registry holds 50 GB per account and keeps every image until it's deleted. `npx cf containers images list` lists them and `npx cf containers images delete <image>:<tag>` deletes one. A Worker version whose image is deleted can't be rolled back to.

@@ -70,6 +70,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// A writer's edit saves itself once they pause, and an editor's save
 		// between two of them conflicts as a save by hand would.
 		Autosave(5*time.Second).
+		GloballySearchableAttributes(func(p *models.Post) []any { return []any{&p.Title, &p.Excerpt} }).ModifyGlobalSearchQueryFunc(searchPosts).GlobalSearchResultDetailsFunc(searchPostDetails).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		MutateBeforeFill(fillReadingTime).
 		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {
@@ -83,7 +84,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// The model's hooks derive the slug from the title as they write, so
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
-		AfterSave(uniqueSlug).
+		AfterSave(reindexAfterSave).
 		AfterDelete(deleteCover).
 		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
 			return savedPost(ctx, posts, post), nil
@@ -223,7 +224,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
@@ -315,7 +316,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		RecordActions(
 			publish(posts),
 			action.NewActionGroup(
-				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts})).Label("Editorial"),
+				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),
@@ -355,7 +356,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// they're reading or editing, as from its row.
 		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
 		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
-		RelationManagers(PostTags())
+		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
 
 // dayFirst reads a day written day first, as 31/12/2026, as the date

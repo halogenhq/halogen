@@ -101,7 +101,7 @@ func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
 		return query
 	}
 
-	return r.narrow(ctx, builder)
+	return r.untrashed(r.narrow(ctx, builder))
 }
 
 // bindWidgets binds items over target, refusing a widget placed twice and
@@ -172,8 +172,9 @@ func (pg *resourcePages[U]) widgets(r *web.Request, page WidgetPage, query *sche
 // widgetProps returns the schemas of the widgets that the user may see, and
 // adds the props of their data to props: loaded with the page for an eager
 // widget, on its own reload for one that loads when it scrolls into view,
-// and in its own deferred group for any other. A widget whose data fails is
-// left out of the page, which says so, rather than failing it.
+// and in its own deferred group for any other, each live on the writes that
+// it follows in a panel that broadcasts. A widget whose data fails is left
+// out of the page, which says so, rather than failing it.
 func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
 	run.Scope = p.scopeWidgetQuery
@@ -190,7 +191,16 @@ func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.W
 		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
 			return p.tableData(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
 		}
-		schemas = append(schemas, widgetSchema(r, widget, run))
+		listeners, err := p.widgetListeners(r, widget)
+		if err != nil {
+			return nil, err
+		}
+		shown := widgetSchema(r, widget, run)
+		if len(listeners) > 0 {
+			// A live widget reloads on the writes that it follows rather than on an interval.
+			shown.PollingInterval = nil
+		}
+		schemas = append(schemas, shown)
 		data := func(ctx context.Context) (jsontext.Value, error) { return p.widgetData(ctx, widget, run) }
 		var prop *inertia.Prop
 		switch {
@@ -200,6 +210,9 @@ func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.W
 			prop = inertia.Optional(data)
 		default:
 			prop = inertia.Defer(data, widget.Name)
+		}
+		if len(listeners) > 0 {
+			prop = live(prop, listeners)
 		}
 		props[widgetProp(widget.Name)] = prop.Rescue()
 	}

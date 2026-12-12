@@ -1,6 +1,10 @@
 package admin
 
 import (
+	"context"
+
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
@@ -20,10 +24,11 @@ import (
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return halogen.NewResource[models.Order, models.User]().
 		Policy(halogen.Policy[models.Order, models.User]{
-			ViewAny: policies.ViewAnyOrders,
-			Create:  policies.CreateOrder,
-			Update:  policies.UpdateOrder,
-			Delete:  policies.DeleteOrder,
+			ViewAny:    policies.ViewAnyOrders,
+			Create:     policies.CreateOrder,
+			Update:     policies.UpdateOrder,
+			Delete:     policies.DeleteOrder,
+			ShareViews: policies.ShareOrderViews,
 		}).
 		NavigationIcon("shopping-cart").
 		NavigationGroup(sales).
@@ -56,6 +61,13 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 						MaxTime("20:00").
 						MinutesStep(30).
 						HelperText("When the customer is home to take the parcel."),
+					form.NewHidden(&o.UserID).FillOnCreateFunc(func(ctx context.Context) (*int64, error) {
+						return &auth.User[models.User](ctx).ID, nil
+					}),
+					form.NewRadio(&o.ShippingMethod).
+						EnumOptions(models.ShippingMethodStandard, models.ShippingMethodExpress, models.ShippingMethodPickup).
+						Default(models.ShippingMethodStandard),
+					form.NewCheckbox(&o.GiftWrap).HelperText("Ships without its prices on the packing slip."),
 					form.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),
 				),
 				form.NewSection("Status").WithoutGrow().Schema(
@@ -71,7 +83,12 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		}).
 		Table(func(o *models.Order) *table.Table {
 			return table.New(
-				table.NewTextColumn(&o.Number).Label("Order").Prefix("#").Sortable().Searchable(),
+				table.NewTextColumn(&o.Number).
+					Label("Order").
+					Prefix("#").
+					Sortable().
+					Searchable().
+					Summarize(table.NewCount().Label("Orders")),
 				table.NewRelationshipTextColumn(&o.Customer, "name").
 					Label("Customer").
 					Description(&o.ShippingCountry).
@@ -102,7 +119,11 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 				table.NewTab("delivered").Icon("package-check").Filter(&o.Status, models.OrderStatusDelivered),
 				table.NewTab("cancelled").Icon("circle-x").Filter(&o.Status, models.OrderStatusCancelled),
 			).
-				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed")).
+				Groups(
+					table.NewGroup(&o.Status).Labels(statusLabels(models.OrderStatuses)...).Collapsible(),
+					table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending(),
+				).
+				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed"), orderSegment(o)).
 				SearchPlaceholder("Search by order number or customer").
 				DefaultSort(&o.PlacedAt, table.SortDirectionDesc)
 		}).
@@ -134,5 +155,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			action.NewRecordAction(MarkAsShipped{}),
 			action.NewActionGroup(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()),
 		).
+		//#region actions/bulk-actions/2
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
+	//#endregion actions/bulk-actions/2
 }

@@ -63,7 +63,7 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 }
 
 func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (*model.Builder[M], error) {
-	matched, _, err := bind.Searches(ctx, r.scoped(ctx), list, query)
+	matched, _, err := bind.Searches(ctx, r.trashScope(ctx, query), list, query)
 	if err != nil {
 		return nil, err
 	}

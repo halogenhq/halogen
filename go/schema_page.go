@@ -44,6 +44,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	subheading      string
 	submitLabel     string
 	maxContentWidth schema.Width
+	abilityName     string
 	access          func() auth.Ability[U]
 	submitAccess    func() auth.Ability[U]
 	navigation      pageNavigation
@@ -64,6 +65,8 @@ type Page[D any, U auth.Authenticatable] struct {
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
 	boundWidgets [2][]bind.Widget
+	tableProblem error
+	table        func(*web.Request) (schema.TableWidgetData, error)
 }
 
 // pageNavigation is where the sidebar shows a page's item.
@@ -246,6 +249,9 @@ func (pg *Page[D, U]) boot() error {
 		}
 		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
 	}
+	if pg.tableProblem != nil {
+		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
+	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
 
@@ -377,6 +383,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		FileURLs:  schema.FileURLs{},
 		IsProfile: p.profile == PanelPage[U](pg),
 	}
+	p.profileFactors(r, &props)
 	if data != nil {
 		record, err := pg.record(data, access)
 		if err != nil {
@@ -393,6 +400,10 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
 		props.Page.Slug, props.Breadcrumbs, props.SubNavigation = frame.path, frame.breadcrumbs, frame.items
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		maps.Copy(widgets, frame.badges)
 	}
 	if pg.in != nil {
 		items, badges, err := p.clusterProps(r, pg.in, pg.path())
@@ -407,6 +418,12 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		maps.Copy(widgets, badges)
 	}
 
+	if pg.table != nil {
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		widgets["table"] = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+	}
 	return render(pageShow, props, widgets)
 }
 
@@ -488,7 +505,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	var notification *Notification
 	submit := func(r *web.Request) error {
 		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
-		settled, _, err := storeForm(r, files.PageTarget(pg.path()), pg.inputs, names, reflect.ValueOf(&input), stored)
+		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
 			return err
 		}

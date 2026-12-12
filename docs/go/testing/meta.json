@@ -1,7 +1,11 @@
 {
   "title": "Testing",
   "pages": [
+    "index",
     "---Guides---",
-    "forms"
+    "resources",
+    "forms",
+    "authorization",
+    "browser-tests"
   ]
 }

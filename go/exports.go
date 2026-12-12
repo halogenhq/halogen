@@ -45,8 +45,8 @@ const filesDirectory = "halogen-files"
 // exports and imports, unless ExportsRetention sets another.
 const defaultExportsRetention = 7 * 24 * time.Hour
 
-// finishTries is how many times the job that finishes a queued export or
-// import runs before the user is told that it failed, finishBackoff apart.
+// finishTries is how many times the job that finishes a queued export or a
+// queued action's run runs, finishBackoff apart.
 const (
 	finishTries   = 3
 	finishBackoff = time.Minute
@@ -243,7 +243,8 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	}
 	query := bind.ParseQuery(body.Query, list)
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, _, err := bind.List(ctx, r.scoped(ctx), list, query, r.keyColumn)
+	filtered := r.aggregateQueries(ctx, list.Aggregates)
+	builder, _, err := bind.List(ctx, r.trashScope(ctx, query), list, query, r.keyColumn, filtered)
 	if err != nil {
 		return nil, err
 	}
@@ -282,22 +283,15 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 			if relations := slices.Compact(slices.Sorted(slices.Values(append(list.Relations(), r.export.Relations...)))); len(relations) > 0 {
 				builder = builder.With(relations...)
 			}
-			counts := slices.Concat(slices.Collect(mapValues(list.Counts)), slices.Collect(mapValues(r.export.Counts)))
-			if len(counts) > 0 {
-				builder = builder.WithCount(slices.Compact(slices.Sorted(slices.Values(counts)))...)
-			}
-			for _, aggregate := range slices.Concat(list.Aggregates, r.export.Aggregates) {
-				switch aggregate.Fn {
-				case "exists":
-					builder = builder.WithExists(aggregate.Relation)
-				case "sum":
-					builder = builder.WithSum(aggregate.Relation, aggregate.Column)
-				case "avg":
-					builder = builder.WithAvg(aggregate.Relation, aggregate.Column)
-				}
-			}
+			aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
+			filtered := r.aggregateQueries(ctx, aggregates)
+			builder = bind.WithAggregates(builder, aggregates, filtered)
 			records, err := builder.Get(ctx)
 			if err != nil {
+				yield(nil, err)
+				return
+			}
+			if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
 				yield(nil, err)
 				return
 			}
@@ -335,16 +329,6 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 	}
 }
 
-func mapValues(values map[string]string) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for _, value := range values {
-			if !yield(value) {
-				return
-			}
-		}
-	}
-}
-
 // keyOf returns a key's JSON as the text that fmt.Sprint writes of the key
 // that a query plucks.
 func keyOf(value jsontext.Value) string {
@@ -371,7 +355,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Origin != r.originAt(req, p):
+	case !ok || pending.Origin.withoutLocale() != r.originAt(req, p).withoutLocale():
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
@@ -474,8 +458,9 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 // the uploads that no save took within their day, and the files of queued
 // exports and imports last written more than its ExportsRetention ago, on
 // the panel's files disk and each disk that an export's or an import's
-// FileDisk names. The panel runs it every hour on the application's
-// schedule, and halogen:prune at once.
+// FileDisk names, with the record of the rows of its imports that started
+// as long ago. The panel runs it every hour on the application's schedule,
+// and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
 	if err != nil {
@@ -491,47 +476,81 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	for _, disk := range disks {
-		pruned, err := p.pruneTransfers(ctx, files.Storage{Disk: disk})
-		deleted += pruned
+	storages := make([]files.Storage, len(disks))
+	directories := make([][]string, len(disks))
+	var imports []string
+	for i, disk := range disks {
+		storages[i] = files.Storage{Disk: disk}
+		if directories[i], err = p.transferDirectories(ctx, storages[i]); err != nil {
+			return deleted, err
+		}
+		found, err := importsIn(ctx, storages[i], directories[i])
 		if err != nil {
 			return deleted, err
 		}
+		imports = append(imports, found...)
+	}
+	// The receipts go first: the work files are how the panel tells its own
+	// imports from another panel's.
+	if err := p.pruneImportedRows(ctx, imports); err != nil {
+		return deleted, err
+	}
+	for i, storage := range storages {
+		for _, directory := range directories[i] {
+			pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
+			deleted += pruned
+			if err != nil {
+				return deleted, err
+			}
+		}
 	}
 
-	return deleted, nil
+	return deleted, p.pruneActivity(ctx)
 }
 
-// pruneTransfers deletes the files of the panel's queued exports and
-// imports on storage last written more than its ExportsRetention ago. It
-// reads only the panel's own directories: a panel that shares the disk
-// keeps its files for as long as its own retention says.
-func (p *Panel[U]) pruneTransfers(ctx context.Context, storage files.Storage) (int, error) {
+// transferDirectories returns the directories of the panel's queued exports
+// and imports on storage, one under each user's. A panel that shares the
+// disk reads only its own, and keeps its files for as long as its own
+// retention says.
+func (p *Panel[U]) transferDirectories(ctx context.Context, storage files.Storage) ([]string, error) {
 	disk := storage.Use(ctx)
 	var directories []string
 	for owner, err := range disk.Directories(ctx, filesDirectory) {
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		for directory, err := range disk.Directories(ctx, owner) {
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
 			if isPanelDirectory(path.Base(directory), p.id) {
 				directories = append(directories, directory)
 			}
 		}
 	}
-	deleted := 0
+
+	return directories, nil
+}
+
+// importsIn returns the IDs of the imports whose work files are under
+// directories on storage, each once.
+func importsIn(ctx context.Context, storage files.Storage, directories []string) ([]string, error) {
+	disk := storage.Use(ctx)
+	var imports []string
+	found := map[string]bool{}
 	for _, directory := range directories {
-		pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
-		deleted += pruned
-		if err != nil {
-			return deleted, err
+		for file, err := range disk.AllFiles(ctx, directory) {
+			if err != nil {
+				return nil, err
+			}
+			if id, ok := importOfWorkFile(file); ok && !found[id] {
+				found[id] = true
+				imports = append(imports, id)
+			}
 		}
 	}
 
-	return deleted, nil
+	return imports, nil
 }
 
 // schedulePrune runs Prune every hour on the application's schedule.

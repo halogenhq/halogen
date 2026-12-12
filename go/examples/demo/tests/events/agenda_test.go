@@ -32,6 +32,13 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 		t.Errorf("the meetup's sub-navigation is %v", got)
 	}
 	list := editor.Get(base + "/agenda-items").AssertOK()
+	for _, path := range []string{base, base + "/edit", base + "/agenda-items"} {
+		page := editor.Get(path).AssertOK().AssertPropMissing("subNavigationBadges")
+		badges := page.ReloadOnly("subNavigationBadges").AssertOK().Prop[map[string]schema.NavigationBadge]("subNavigationBadges")
+		if badge := badges[base+"/agenda-items"]; len(badges) != 1 || badge.Label != "3" || badge.Color != schema.ColorWarning {
+			t.Errorf("%s agenda badge = %+v", path, badges)
+		}
+	}
 	resource := list.Prop[schema.Resource]("resource")
 	if resource.Slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" || len(resource.Breadcrumbs) != 2 || resource.Breadcrumbs[0].Title != "Meetups" || resource.Breadcrumbs[1].Title != meetup.Title {
 		t.Errorf("the Agenda is %q under %+v", resource.Slug, resource.Breadcrumbs)
@@ -100,11 +107,18 @@ func subURLs(items []schema.SubNavigationItem) []string {
 	return found
 }
 
-func TestEachMeetupKeepsItsOwnDefaultAgendaView(t *testing.T) {
+func TestAgendaViewsFollowTheResourceAcrossMeetups(t *testing.T) {
 	client := tests.New(t)
 	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
 	const agenda = "/admin/forge/meetups/6/agenda-items"
 	halogentest.ResourceAt(agenda).SaveView(t, editor.From(agenda), halogentest.View{Name: "Talks", Query: "search=web", IsDefault: true}).AssertFound()
 	editor.Get(agenda).AssertRedirect(agenda + "?search=web")
-	halogentest.AssertSavedViewMissing(t, editor.Get("/admin/forge/meetups/7/agenda-items").AssertOK(), "Talks")
+	const other = "/admin/forge/meetups/7/agenda-items"
+	editor.Get(other).AssertRedirect(other + "?search=web")
+	view := halogentest.SavedView(t, editor.Get(other+"?search=web").AssertOK(), "Talks")
+	resource := halogentest.ResourceAt(other)
+	resource.UpdateView(t, editor.From(other), view.ID, map[string]any{"name": "Sessions"}).AssertFound()
+	halogentest.SavedView(t, editor.Get(agenda+"?search=web").AssertOK(), "Sessions")
+	resource.DeleteView(t, editor.From(other), view.ID).AssertFound()
+	halogentest.AssertSavedViewMissing(t, editor.Get(agenda).AssertOK(), "Sessions")
 }

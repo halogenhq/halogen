@@ -1,0 +1,38 @@
+package halogen_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/table"
+)
+
+type discarded struct {
+	ID        int64
+	Title     string
+	DeletedAt *time.Time
+}
+
+func TestTrashRequiresAColumnAndRecoveryPolicy(t *testing.T) {
+	resource := func() *halogen.Resource[discarded, user] {
+		return halogen.NewResource[discarded, user]().Policy(open[discarded]()).Table(func(d *discarded) *table.Table {
+			return table.New(table.NewTextColumn(&d.Title)).Filters(table.NewTrashedFilter())
+		})
+	}
+	plain := resource().RecordActions(action.NewRestoreAction(), action.NewForceDeleteAction())
+	soft := resource().SoftDeletes(func(d *discarded) **time.Time { return &d.DeletedAt })
+	for r, want := range map[*halogen.Resource[discarded, user]][]string{
+		plain: {"TrashedFilter needs SoftDeletes", "restore needs SoftDeletes", "force-delete needs SoftDeletes"},
+		soft:  {"SoftDeletes needs both Restore and ForceDelete"},
+	} {
+		err := r.Boot()
+		for _, part := range want {
+			if err == nil || !strings.Contains(err.Error(), part) {
+				t.Errorf("boot error = %v, want %q", err, part)
+			}
+		}
+	}
+}

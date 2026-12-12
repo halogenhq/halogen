@@ -1,0 +1,218 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/pagination"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// TableSource reads one page of rows for the current user without querying a model.
+type TableSource[R, U any] interface {
+	Capabilities() SourceCapabilities
+	Records(context.Context, SourceQuery, *U) (SourcePage[R], error)
+}
+
+// SourceCapabilities names the sorts, search and filters a source supports.
+type SourceCapabilities struct {
+	Sortable   []string
+	Searchable bool
+	Filterable []string
+}
+
+// SourceQuery holds the requested page and the operations the table offers.
+type SourceQuery struct {
+	Search        string
+	Sort          []schema.SortLevel
+	Filters       map[string]schema.FilterValue
+	Page, PerPage int
+}
+
+// Offset returns the number of rows before the page.
+func (q SourceQuery) Offset() int {
+	if q.Page <= 1 || q.PerPage <= 0 {
+		return 0
+	}
+	if q.Page-1 > math.MaxInt/q.PerPage {
+		return math.MaxInt
+	}
+	return (q.Page - 1) * q.PerPage
+}
+
+// SourcePage holds the rows in order. Without a total a full page offers a next page.
+type SourcePage[R any] struct {
+	Rows  []R
+	Total *int
+}
+
+// SourceTable binds a table to a source and a field that uniquely identifies each row.
+type SourceTable[R any, U auth.Authenticatable] struct {
+	source  TableSource[R, U]
+	key     string
+	list    bind.Table
+	problem error
+}
+
+// NewSourceTable builds a table over rows of R. Every paginated sort ends with the key.
+func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source TableSource[R, U], key func(*R) *K, build func(*R) T) *SourceTable[R, U] {
+	probe, p := bind.NewProbe[R]()
+	field, keyErr := probe.Resolve(key(p))
+	list, err := build(p).BindTable(probe, field.Column)
+	t := &SourceTable[R, U]{source: source, key: field.Column, list: list}
+	t.problem = errors.Join(keyErr, err, t.check(source.Capabilities()))
+	return t
+}
+
+func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
+	var problems []error
+	list := &t.list
+	if list.Cursor {
+		problems = append(problems, errors.New("a table source takes numbered pages, so remove cursor pagination"))
+	}
+	sortable := slices.Clone(list.Sortable)
+	if first := list.Schema.DefaultSort; first != nil {
+		for _, level := range append([]schema.DefaultSort{*first}, list.Schema.DefaultSortThen...) {
+			if !slices.Contains(sortable, level.Column) {
+				sortable = append(sortable, level.Column)
+			}
+		}
+	}
+	for _, column := range sortable {
+		if !slices.Contains(c.Sortable, column) {
+			problems = append(problems, fmt.Errorf("the source cannot sort by %s", column))
+		}
+	}
+	if (!deref(list.Schema.WithoutPagination) || len(c.Sortable) > 0) && !slices.Contains(c.Sortable, t.key) {
+		problems = append(problems, fmt.Errorf("the source must sort by the row key %s to keep rows in order", t.key))
+	}
+	if len(list.Searchable) > 0 && !c.Searchable {
+		problems = append(problems, errors.New("the source cannot search"))
+	}
+	for _, filter := range list.Filters {
+		if !slices.Contains(c.Filterable, filter.Name) {
+			problems = append(problems, fmt.Errorf("the source cannot apply filter %s", filter.Name))
+		}
+	}
+	for column := range list.Summaries {
+		problems = append(problems, fmt.Errorf("the source cannot summarize %s", column))
+	}
+	return errors.Join(problems...)
+}
+
+func (t *SourceTable[R, U]) declared(ctx context.Context, labels Labels) (schema.Resource, error) {
+	list, hidden, err := t.list.For(ctx)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	table, err := bind.AdjustTable(ctx, list.Adjustments, list.Schema)
+	return schema.Resource{Slug: labels.Slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: list.Withhold(table, hidden)}, err
+}
+
+// Query reads the list state from the request.
+func (t *SourceTable[R, U]) Query(r *web.Request) schema.TableQuery {
+	return bind.ParseQuery(r.URL.RawQuery, &t.list)
+}
+
+func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.TableQuery) SourceQuery {
+	asked := SourceQuery{Page: max(1, int(deref(q.Page))), PerPage: list.PageSizes[0], Filters: map[string]schema.FilterValue{}}
+	if size := int(deref(q.PerPage)); slices.Contains(list.PageSizes, size) {
+		asked.PerPage = size
+	}
+	if len(list.Searchable) > 0 {
+		asked.Search = bind.SearchPhrase(deref(q.Search))
+	}
+	for _, filter := range list.Filters {
+		if v, ok := q.Filters[filter.Name]; ok {
+			asked.Filters[filter.Name] = v
+		}
+	}
+	for _, level := range q.Sort {
+		if slices.Contains(list.Sortable, level.Name) {
+			asked.Sort = append(asked.Sort, level)
+		}
+	}
+	if first := list.Schema.DefaultSort; len(asked.Sort) == 0 && first != nil {
+		for _, level := range append([]schema.DefaultSort{*first}, list.Schema.DefaultSortThen...) {
+			if !slices.Contains(hidden, level.Column) {
+				asked.Sort = append(asked.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
+			}
+		}
+	}
+	if (len(asked.Sort) > 0 || !deref(list.Schema.WithoutPagination)) && !slices.ContainsFunc(asked.Sort, func(l schema.SortLevel) bool { return l.Name == t.key }) {
+		asked.Sort = append(asked.Sort, schema.SortLevel{Name: t.key})
+	}
+	return asked
+}
+
+func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name string) (Listing, error) {
+	list, hidden, err := t.list.For(r)
+	if err != nil {
+		return Listing{}, err
+	}
+	asked := t.query(list, hidden, query)
+	page, err := t.source.Records(r, asked, auth.User[U](r))
+	if err != nil {
+		return Listing{}, err
+	}
+	columns := indexColumns(t.key, "", list.Withhold(list.Schema, hidden))
+	rows := make([]schema.ResourceRecord, len(page.Rows))
+	listing := Listing{Rows: make([]any, len(rows)), FilterIndicators: map[string][]schema.FilterIndicator{}}
+	for i := range page.Rows {
+		row := &page.Rows[i]
+		attrs, err := wireRecord(row)
+		if err != nil {
+			return Listing{}, err
+		}
+		rows[i] = list.Row(row, attrs, columns)
+		listing.Rows[i] = row
+	}
+	if page.Total != nil {
+		paginator := pagination.New(rows, *page.Total, pagination.Page{Number: asked.Page, Size: asked.PerPage, Name: name, URL: r.URL}).WithQueryString()
+		encoded, err := json.Marshal(paginator)
+		if err != nil {
+			return Listing{}, err
+		}
+		listing.Records.Paginator = &schema.Paginator{}
+		return listing, json.Unmarshal(encoded, listing.Records.Paginator)
+	}
+	simple := &schema.SimplePaginator{CurrentPage: int64(asked.Page), PerPage: int64(asked.PerPage), Data: rows}
+	if len(rows) > 0 {
+		simple.From = new(int64(asked.Offset() + 1))
+		simple.To = new(int64(asked.Offset() + len(rows)))
+	}
+	if len(rows) >= asked.PerPage {
+		simple.NextPageURL = new(fmt.Sprintf("?%s=%d", name, asked.Page+1))
+	}
+	if asked.Page > 1 {
+		simple.PrevPageURL = new(fmt.Sprintf("?%s=%d", name, asked.Page-1))
+	}
+	listing.Records.Simple = simple
+	return listing, nil
+}
+
+// Table places a source table below the page's form. Its query lives under table.
+func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
+	pg.tableProblem = t.problem
+	pg.table = func(r *web.Request) (schema.TableWidgetData, error) {
+		labels := NewLabels(reflect.TypeFor[R]().Name())
+		labels.Slug = pg.path()
+		declared, err := t.declared(r, labels)
+		if err != nil {
+			return schema.TableWidgetData{}, err
+		}
+		query := t.Query(namespaced(r, "table"))
+		listing, err := t.read(r, query, "table[page]")
+		return schema.TableWidgetData{Resource: declared, Records: listing.Records, Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !deref(declared.Table.WithoutPagination)}, err
+	}
+	return pg
+}

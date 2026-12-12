@@ -1,0 +1,18 @@
+// Package models holds the contact in Manage customers.
+package models
+
+//#region tutorial/customers/2
+import "time"
+
+// Customer is a contact in the store.
+type Customer struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	Phone     *string   `json:"phone"`
+	Country   string    `json:"country"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+//#endregion tutorial/customers/2

@@ -11,6 +11,7 @@ import {
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { isPanelUrl } from '@/components/actions/action-trigger';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -300,8 +301,11 @@ export function linkElement(path: string, item: NavLink, describedBy?: string) {
         'aria-current': item.active ? ('page' as const) : undefined,
     };
     if (item.newTab) return <a {...props} target="_blank" rel="noopener noreferrer" />;
-    const inPanel = item.url === path || item.url.startsWith(`${path}/`);
-    return inPanel ? <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} /> : <a {...props} />;
+    return isPanelUrl(item.url, path) ? (
+        <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} />
+    ) : (
+        <a {...props} />
+    );
 }
 
 /**

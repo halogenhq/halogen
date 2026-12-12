@@ -1,0 +1,67 @@
+package scenes
+
+import (
+	"testing"
+
+	"halogenhq.dev/halogen/action"
+
+	checkbox "shop/docs/forms/checkbox/admin"
+	colorpicker "shop/docs/forms/color-picker/admin"
+	datetimepicker "shop/docs/forms/date-time-picker/admin"
+	access "shop/docs/forms/field-authorization/admin"
+	hidden "shop/docs/forms/hidden/admin"
+	phone "shop/docs/forms/one-time-code-input/admin"
+	radio "shop/docs/forms/radio/admin"
+	textarea "shop/docs/forms/textarea/admin"
+	timepicker "shop/docs/forms/time-picker/admin"
+	trees "shop/docs/forms/tree-selects/admin"
+	compose "shop/docs/layouts/compose/admin"
+)
+
+func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
+	for id, build := range map[string]func() resource{
+		"forms/checkbox/3":            order(checkbox.WrappedByDefault),
+		"forms/checkbox/4":            orderActions(action.NewRecordAction(checkbox.CancelOrder{})),
+		"forms/color-picker/3":        category(colorpicker.ThemeAccent),
+		"forms/color-picker/4":        category(colorpicker.ShelfColors),
+		"forms/color-picker/5":        category(colorpicker.BlueAccent),
+		"forms/date-time-picker/4":    product(datetimepicker.SaleDay),
+		"forms/date-time-picker/5":    order(datetimepicker.PhoneOrder),
+		"forms/date-time-picker/7":    order(datetimepicker.SinceOpening),
+		"forms/date-time-picker/8":    product(datetimepicker.FutureSale),
+		"forms/date-time-picker/9":    product(datetimepicker.SaleDates),
+		"forms/date-time-picker/10":   order(datetimepicker.CarrierHolidays),
+		"forms/date-time-picker/11":   product(datetimepicker.QuarterHours),
+		"forms/date-time-picker/12":   order(datetimepicker.WorkingWeek),
+		"forms/field-authorization/1": func() resource { return access.Orders() },
+		"forms/field-authorization/2": order(access.Shipment),
+		"forms/field-authorization/3": order(access.StatusSection),
+		"forms/field-authorization/4": order(access.Placement),
+		"forms/field-authorization/5": func() resource { return access.LockDeliveredOrders() },
+		"forms/hidden/1":              func() resource { return hidden.Orders() },
+		"forms/hidden/2":              product(hidden.ManualForm),
+		"forms/hidden/3":              order(hidden.CounterForm),
+		"forms/one-time-code-input/3": inputForm(phone.SubmitCode),
+		"forms/radio/6":               order(radio.Counter),
+		"forms/textarea/4":            order(textarea.GrowingNotes),
+		"forms/textarea/6":            order(textarea.PackingNotes),
+		"forms/textarea/7":            order(textarea.TrimmedNotes),
+		"forms/textarea/8":            order(textarea.GiftMessage),
+		"forms/textarea/9":            order(textarea.CleanNotes),
+		"forms/textarea/10":           order(textarea.DeliveryNotes),
+		"forms/textarea/11":           order(textarea.Reception),
+		"forms/textarea/12":           order(textarea.PhoneOrder),
+		"forms/time-picker/3":         order(timepicker.AfterWork),
+		"forms/time-picker/6":         order(timepicker.QuarterHours),
+		"forms/tree-selects/1":        func() resource { return trees.Categories() },
+		"forms/tree-selects/2":        func() resource { return trees.Products() },
+		"forms/tree-selects/3":        product(trees.ExpandedCategories),
+		"layouts/compose/6":           customer(compose.NarrowForm),
+	} {
+		t.Run(id, func(t *testing.T) {
+			if err := build().Boot(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

@@ -18,6 +18,7 @@ import (
 func Venues() *halogen.Resource[models.Venue, models.User] {
 	return halogen.NewResource[models.Venue, models.User]().
 		WithoutTenantScope().
+		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
 		Policy(halogen.Policy[models.Venue, models.User]{
 			ViewAny: policies.ViewAnyVenues,

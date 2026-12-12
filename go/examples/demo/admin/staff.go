@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -38,6 +39,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 		ModelLabel("staff member").
 		PluralModelLabel("staff").
 		NavigationLabel("Staff").
+		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 			if user.Role.IsWriter() {
@@ -53,8 +55,9 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			Delete:  policies.DeleteStaffMember,
 		}).
 		BeforeDelete(handedOver).
+		ViewHeaderActions(staffActivity()).
 		Form(func(u *models.User) *form.Form {
-			return form.New(
+			return staffForm(
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),
@@ -102,13 +105,15 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewViewAction(),
 			action.NewEditAction(),
 			action.NewRecordAction(DownloadFeeStatement{}),
+			action.NewRecordAction(ResetMultiFactorAuthentication{}),
+			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction[models.User](),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
 		// their own.
-		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()))
+		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
 }
 
 // roles are the magazine's roles, in the order the role's select lists them.

@@ -430,7 +430,7 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 		return err
 	}
 	declared.Infolist = shown.infolist
-	resourceProp, err := onceSchema(declared)
+	resourceProp, err := pg.panel.onceSchema(declared)
 	if err != nil {
 		return err
 	}

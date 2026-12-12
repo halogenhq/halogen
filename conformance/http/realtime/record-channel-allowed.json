@@ -1,0 +1,18 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor, whom the post's policy lets open it, subscribes to the private channel of the author's post 5 under The Forge, its primary key's, at the tenant's broadcasting endpoint, which answers Reverb's grant signed with the app's key and secret.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.posts.5" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "auth": "forge-key:a296a7acc7c76b994e4ec64af4c89232c4832fe9e281494abfd5ea5295266eae" }
+            }
+        }
+    ]
+}

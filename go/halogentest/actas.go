@@ -19,7 +19,7 @@ import (
 //	func(browser *webtest.Client, persona string) *webtest.Client {
 //		user := staff[persona]
 //		return browser.WithContext(func(ctx context.Context) context.Context {
-//			return auth.WithUser(ctx, user)
+//			return WithMultiFactorChallengePassed(ctx, user)
 //		})
 //	}
 type ActAs func(browser *webtest.Client, persona string) *webtest.Client
@@ -39,7 +39,7 @@ func ActAsFirst[U auth.Authenticatable](t testing.TB, ctx context.Context, colum
 		}
 
 		return browser.WithContext(func(ctx context.Context) context.Context {
-			return auth.WithUser(ctx, &user)
+			return WithMultiFactorChallengePassed(ctx, &user)
 		})
 	}
 }

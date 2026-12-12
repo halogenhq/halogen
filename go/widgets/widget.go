@@ -246,6 +246,21 @@ func (i *Item) Poll(interval time.Duration) *Item {
 	return i
 }
 
+// Live reloads the widget's data whenever another browser writes a record
+// of M's resource, in a panel that broadcasts, such as a stat that counts the
+// comments waiting for a moderator: widgets.New(PendingComments{}).Live[models.Comment]().
+// The reload is a partial reload of the widget's prop alone, throttled,
+// which runs its content for the user again, in place of Poll's interval. A
+// table widget reloads on its own resource's writes without it, and Poll
+// stays for data that comes from no resource.
+func (i *Item) Live[M any]() *Item {
+	if model := reflect.TypeFor[M](); !slices.Contains(i.bound.Live, model) {
+		i.bound.Live = append(i.bound.Live, model)
+	}
+
+	return i
+}
+
 // Eager loads the widget's data with its page, rather than after it.
 func (i *Item) Eager() *Item {
 	i.bound.Eager = true

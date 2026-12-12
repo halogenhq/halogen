@@ -3,6 +3,7 @@
   "pages": [
     "---Start---",
     "getting-started",
+    "tutorial",
     "concepts",
     "---Build---",
     "panels",
@@ -16,12 +17,14 @@
     "notifications",
     "---Connect people and clients---",
     "users-and-access",
+    "realtime",
     "---Extend---",
     "extending",
     "---Verify and operate---",
     "testing",
     "deployment",
     "---Look up and maintain---",
-    "reference"
+    "reference",
+    "upgrade"
   ]
 }

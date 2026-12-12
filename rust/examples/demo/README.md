@@ -190,7 +190,7 @@ Rust declares the panels and behavior; the asset module supplies the app's compo
   - `install.rs`: `halogen:install` and the generators, run on the skeleton in `tests/fixtures`.
 - `e2e/`: the browser scenarios, which drive the served app in headless Chromium once for each renderer that the panel runs on.
 - `benches/panel/`: the benchmark, which grows The Forge to the scale you choose and times the requests that its staff make most often.
-- `deploy/cloudflare/`: the public deployment at demo.halogenhq.dev, whose README describes the cross-build and the deploy.
+- `deploy/cloudflare/`: the public deployment at demo.halogenhq.dev, which the `demo` workflow deploys from main and whose README describes.
 
 ## Running the tests
 

@@ -1,6 +1,6 @@
 // Package bootstrap configures Shop: its database, its seed, Halogen's
 // console commands, its admin panel, which React draws and halogen:doctor
-// checks, and the team's notifications.
+// checks, the team's notifications, and its schedule.
 package bootstrap
 
 //#region getting-started/installation/2
@@ -22,8 +22,9 @@ import (
 
 // Options returns Shop's application: PostgreSQL, MySQL, MariaDB or SQLite,
 // as DATABASE_URL says, the admin panel at /admin with the renderer whose
-// bundle it serves and the notifications under its bell, and Halogen's
-// commands for its users, whose halogen:doctor checks the panel.
+// bundle it serves and the notifications under its bell, Halogen's
+// commands for its users, whose halogen:doctor checks the panel, and the
+// tasks that its scheduler runs.
 func Options() laravel.Options {
 	panel := admin.Panel()
 
@@ -34,6 +35,7 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Commands:   console.Commands[models.User](panel),
 		Packages:   []laravel.Package{react.New(), admin.Notifications, panel},
+		Schedule:   Schedule,
 	}
 }
 

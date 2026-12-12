@@ -14,6 +14,18 @@ const (
 	CommentStatusSpam     CommentStatus = "spam"
 )
 
+// Label names the moderation status in the queue.
+func (s CommentStatus) Label() string {
+	switch s {
+	case CommentStatusApproved:
+		return "Approved"
+	case CommentStatusSpam:
+		return "Spam"
+	default:
+		return "Pending"
+	}
+}
+
 // Comment is a reader's comment on a post, written on the website and
 // moderated in the panel.
 type Comment struct {

@@ -384,8 +384,6 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 // it, by the column's name, and where the list reads it from.
 type source struct {
 	field bind.Field
-	// count is the relationship whose records the column counts, if any.
-	count string
 	// related is the related record's column that the column shows, if any.
 	related *bind.RelatedColumn
 	// aggregate is the aggregate that the column shows, if any.
@@ -423,7 +421,7 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 		if c.searchable {
 			return source{}, fmt.Errorf("the %s column counts records, which a search can't look in: leave Searchable off", field.Column)
 		}
-		return source{field: field, count: relation.Name}, nil
+		return source{field: field, aggregate: &bind.Aggregate{Fn: "count", Relation: relation, Field: field}}, nil
 	case kindRelated:
 		return c.relatedSource(probe, relation)
 	}
@@ -441,7 +439,7 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 		return source{}, fmt.Errorf("the %s column aggregates records, which the list neither sorts nor searches by: leave Sortable and Searchable off", field.Column)
 	}
 
-	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation.Name, Column: c.relatedColumn}}, nil
+	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation, Field: field, Column: c.relatedColumn}}, nil
 }
 
 // relatedSource returns the column of the record that relation relates to

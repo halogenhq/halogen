@@ -4,7 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -71,5 +74,41 @@ func TestAnEditableColumnSendsWhatItWritesAndWhichCellsAreReadOnly(t *testing.T)
 	}
 	if _, ok := bound.Editable["title"]; ok {
 		t.Error("a text column writes its column")
+	}
+}
+
+func TestRelationshipChoicesRequireTheRightKeyAndTitle(t *testing.T) {
+	for name, build := range map[string]func(*story) *table.SelectColumn{
+		"other key": func(s *story) *table.SelectColumn {
+			return table.NewSelectColumn(&s.ID).Relationship(&s.Writer, "name")
+		},
+		"other title": func(s *story) *table.SelectColumn {
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "missing")
+		},
+		"fixed choices": func(s *story) *table.SelectColumn {
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").Options(form.Option("1", "Ada"))
+		},
+		"disabled choices": func(s *story) *table.SelectColumn {
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").DisabledOptionsFunc(func(string) bool { return true })
+		},
+	} {
+		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func TestAPriceCellWritesADecimal(t *testing.T) {
+	type product struct {
+		ID    int64           `json:"id"`
+		Price numeric.Decimal `json:"price"`
+	}
+	probe, p := bind.NewProbe[product]()
+	list, err := table.New(table.NewTextInputColumn(&p.Price).Step(0.01)).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(list.Schema.Columns[0].Props["type"]) != `"number"` {
+		t.Error("the price input must accept numbers")
 	}
 }

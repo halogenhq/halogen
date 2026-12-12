@@ -1,0 +1,47 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The admin has one recovery code for this case. It completes sign-in to the requested page and cannot be used again.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "test@example.com", "password": "password" } },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/challenge" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/multi-factor-authentication/challenge" },
+            "response": { "status": 200, "component": "Halogen/Auth/MultiFactorChallenge", "props": { "hasRecovery": true, "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/multi-factor-authentication/challenge", "json": { "recovery_code": "forgeadmin-singlecode" } },
+            "response": { "status": 302, "redirect": "/admin/forge" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "auth": { "user": { "name": "Linh Tran (Admin)", "$etc": true } }, "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/logout" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "test@example.com", "password": "password" } },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/challenge" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/multi-factor-authentication/challenge", "inertia": true, "from": "/admin/multi-factor-authentication/challenge", "json": { "recovery_code": "forgeadmin-singlecode" } },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/challenge" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/multi-factor-authentication/challenge", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/MultiFactorChallenge",
+                "errors": { "recovery_code": "This recovery code is invalid or has been used." },
+                "props": { "hasRecovery": false, "$etc": true }
+            }
+        }
+    ]
+}

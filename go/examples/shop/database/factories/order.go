@@ -1,5 +1,6 @@
 package factories
 
+//#region tutorial/orders/3
 import (
 	"strconv"
 	"time"
@@ -20,3 +21,5 @@ var Order = factory.New(func(fake *factory.Faker) models.Order {
 		PlacedAt:        fake.Past(30 * 24 * time.Hour),
 	}
 }).For("customer", Customer)
+
+//#endregion tutorial/orders/3

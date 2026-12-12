@@ -1,0 +1,27 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An administrator sees an author's grants on the staff Access page. Record decisions need a specific record.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/access" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "record": {
+                        "abilities": {
+                            "posts · PostPolicy::create": "Allowed",
+                            "staff · UserPolicy::create": "Denied",
+                            "comments · CommentPolicy::restore": "Depends on the record",
+                            "calendar · CalendarPage::authorize": "Allowed",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

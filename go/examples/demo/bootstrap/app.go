@@ -40,7 +40,8 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{react.New(), admin.Notifications, panel},
+		Packages:   []laravel.Package{react.New(), admin.Notifications, panel, admin.Portal()},
+		Jobs:       []any{admin.ReindexPost{}},
 		Commands:   console.Commands[models.User](panel),
 	}
 }

@@ -2,10 +2,6 @@
 	"name": "halogen-demo-cf",
 	"private": true,
 	"type": "module",
-	"scripts": {
-		"prepare-image": "./container/prepare.sh",
-		"deploy": "npm run prepare-image && cf deploy --secrets-file .secrets.env"
-	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "2.0.0-rc.10",
 		"cf": "1.0.0-rc.8",

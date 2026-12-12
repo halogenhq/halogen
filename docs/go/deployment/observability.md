@@ -1,0 +1,78 @@
+---
+title: Trace requests and audit security
+description: Trace time spent in panel requests, find account events in the logs and send a lockout alert from a listener.
+type: how-to
+related:
+  - concepts/security
+  - concepts/request-lifecycle
+  - users-and-access
+  - testing/authorization
+prerequisites:
+  - concepts/schema-and-renderers
+---
+
+Use a request trace to investigate a slow orders list. Use the panel's event log to follow a sign-in attempt or a refused write.
+
+## Export traces
+
+Set the service name and the address of your OTLP collector in the application's environment. For a local collector accepting HTTP, use these settings.
+
+```ini {title=".env"}
+OTEL_SERVICE_NAME=shop
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+```
+
+Laravel sends traces to `/v1/traces` under the endpoint. Open a request in the collector and group its panel spans by `halogen.resource` and `halogen.action`. These attributes identify the operation without including the record's values.
+
+| Span | Where to look |
+|---|---|
+| `halogen.authorize` | A policy or action access check |
+| `halogen.validate` | Validation before a save |
+| `halogen.write` | A record write, deletion or action handler |
+| `halogen.query` | Reading a record or loading a list and its count |
+
+## Read the security events in the logs
+
+Filter by panel first. Look for the login and IP before authentication, then the actor's identifier after sign-in. Restrict access to retained logs since paths, identifiers and addresses can identify someone. Configure trusted proxies so the logged address identifies the client.
+
+The following events belong to [halogen](https://pkg.go.dev/halogenhq.dev/halogen). Each carries the panel name.
+
+| Event | When to look for it | Other fields | Level |
+|---|---|---|---|
+| `LoginFailed` | Sign-in refused | Login, IP | Warn |
+| `Lockout` | Login or IP limit reached | Login, IP | Warn |
+| `LoggedIn` | Sign-in succeeded | Actor, IP | Info |
+| `LoggedOut` | Sign-out | Actor | Info |
+| `PasswordResetRequested` | A reset link was requested, even for an unknown account | Login, IP | Info |
+| `PasswordReset` | A link was used to reset a password | Actor, IP | Info |
+| `AuthorizationDenied` | An authenticated request returned `403` or a save reported a denial in a toast | Actor, method, path without query | Warn |
+| `ExportDownloaded` | An export was downloaded | Actor, resource, file for a queued export | Info |
+| `ImportStarted` | An import was queued | Actor, resource, row count | Info |
+
+The [auth package](https://pkg.go.dev/halogenhq.dev/halogen/auth) logs account events at Info. Match the event name to distinguish a refused confirmation from a successful one.
+
+| Event | Other fields besides the panel |
+|---|---|
+| `Registered`, `PasswordConfirmed`, `PasswordConfirmationFailed` | Actor, IP |
+| `EmailChangeRequested` | Actor |
+| `EmailChanged`, `EmailChangeReverted` | Actor, IP |
+| `ImpersonationStarted` | Actor, impersonated user, IP |
+| `ImpersonationStopped` | Actor, impersonated user |
+
+## Act on an event
+
+Pass `listeners.All` to `laravel.Options.Listeners` to flag a lockout for review. The listener can route the alert without repeating the submitted login.
+
+::include[../../../go/examples/shop/docs/deployment/observability/listeners/lockouts.go#deployment/observability/3]{meta='title="listeners/lockouts.go"'}
+
+Halogen logs the event before dispatch. It reports listener errors separately so a failure to deliver an alert doesn't change the request's result.
+
+## Test the trail
+
+Install the event fake with `eventtest.New(client)`. Exercise a refused login and use [halogentest.AssertSecurityEvent](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertSecurityEvent) to match the panel and submitted login on `halogen.LoginFailed`. Test the listener separately to check what reaches the alert channel.
+
+## See also
+
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)
+- How-to: [Test authorization](../testing/authorization.md)
+- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)

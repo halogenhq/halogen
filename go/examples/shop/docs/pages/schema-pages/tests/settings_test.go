@@ -23,7 +23,11 @@ func TestTheTeamReadsTheSettingsThatAnAdminChanges(t *testing.T) {
 		"free_shipping_threshold": "50.00",
 	}
 
-	read := client.ActingAs(&staff).Get("/admin/settings").AssertOK().AssertInertia("Halogen/Pages/Show")
+	const settingsURL = "/admin/store/settings"
+	client.ActingAs(&staff).WithoutRedirects().Get("/admin/store").AssertRedirect(settingsURL)
+	read := client.ActingAs(&staff).Get(settingsURL).AssertOK().AssertInertia("Halogen/Pages/Show")
+	read.AssertProp("subNavigation.0.url", settingsURL).AssertProp("subNavigation.0.isActive", true)
+	read.AssertProp("breadcrumbs.0.title", "Store")
 	page := read.Prop[schema.Page]("page")
 	if page.HasSubmit != nil && *page.HasSubmit || page.SubmitDenial == nil || *page.SubmitDenial != "Only an admin changes the store's settings." {
 		t.Fatalf("the staff's settings page submits %v, under %v", page.HasSubmit, page.SubmitDenial)
@@ -31,9 +35,9 @@ func TestTheTeamReadsTheSettingsThatAnAdminChanges(t *testing.T) {
 	if name := read.Prop[string]("record.store_name"); name != "Shop" {
 		t.Errorf("the page opens on the store name %q, want the default Shop", name)
 	}
-	client.ActingAs(&staff).PatchJSON("/admin/settings", settings).AssertForbidden()
+	client.ActingAs(&staff).PatchJSON(settingsURL, settings).AssertForbidden()
 
-	client.ActingAs(&admin).WithoutRedirects().PatchJSON("/admin/settings", settings).AssertRedirect("/admin/settings")
+	client.ActingAs(&admin).WithoutRedirects().PatchJSON(settingsURL, settings).AssertRedirect(settingsURL)
 	setting, err := models.CurrentSetting(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +47,7 @@ func TestTheTeamReadsTheSettingsThatAnAdminChanges(t *testing.T) {
 		t.Errorf("the save stored %+v", setting)
 	}
 
-	client.ActingAs(&admin).PatchJSON("/admin/settings", map[string]any{
+	client.ActingAs(&admin).PatchJSON(settingsURL, map[string]any{
 		"store_name": "", "support_email": "help", "free_shipping_threshold": "-1",
 	}).AssertUnprocessable()
 }

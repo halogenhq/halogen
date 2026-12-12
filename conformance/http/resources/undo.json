@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator can undo an approval from its toast. An editor can restore a selection from the same kind of one-use endpoint.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/approve", "from": "/admin/forge/comments", "json": {} },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "approved" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "title": "Comment approved.", "actions": [{ "name": "undo", "label": "Hoàn tác", "runUrl": "$any", "shouldClose": true, "$etc": true }], "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/comments/bulk-actions/delete", "persona": "editor", "from": "/admin/forge/comments", "json": { "keys": ["2", "3"], "input": {} } },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "actions": [{ "name": "undo", "label": "Khôi phục", "runUrl": "$any", "shouldClose": true, "$etc": true }], "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/comments/undo/unknown", "json": {} },
+            "response": { "status": 404 }
+        }
+    ]
+}

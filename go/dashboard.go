@@ -33,6 +33,7 @@ import (
 //
 //	halogen.NewDashboard[models.User, AudienceFilters]("audience").Title("Audience")
 type Dashboard[U auth.Authenticatable, F any] struct {
+	in                *Cluster
 	slug              string
 	title             string
 	navigationLabel   string
@@ -244,6 +245,9 @@ func (d *Dashboard[U, F]) boot() error {
 	if !d.isHome() && strings.TrimSpace(d.title) == "" {
 		problems = append(problems, fmt.Errorf("it is at %s and has no title, which its page and sidebar item show: give it one with Title", d.slug))
 	}
+	if d.in != nil && d.isHome() {
+		problems = append(problems, fmt.Errorf("a home dashboard cannot join a cluster"))
+	}
 	if d.slug != "" && !IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, Kebab(d.slug)))
 	}
@@ -304,6 +308,9 @@ func (d *Dashboard[U, F]) path() string {
 		return ""
 	}
 
+	if d.in != nil {
+		return "/" + d.in.path(d.slug)
+	}
 	return "/" + d.slug
 }
 
@@ -469,7 +476,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 		page.OptionLabels = schema.NewNullable(labels)
 	}
 
-	return render(pageDashboard, page, lazy)
+	return d.renderDashboard(r, panel, page, lazy)
 }
 
 // homeWidgets returns the panel's widgets that its home dashboard shows

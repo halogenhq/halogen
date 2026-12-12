@@ -539,17 +539,16 @@
         "toggleable": false
       },
       {
-        "alignment": "end",
         "card": "meta",
-        "component": "TextColumn",
+        "component": "TextInputColumn",
         "label": "Stock",
         "name": "stock",
-        "numeric": {
-          "decimalPlaces": 0
-        },
         "searchable": false,
         "sortable": true,
-        "toggleable": false
+        "suffix": "units",
+        "toggleable": false,
+        "type": "number",
+        "width": "8rem"
       },
       {
         "component": "ColorColumn",
@@ -562,25 +561,10 @@
         "wrap": true
       },
       {
-        "badge": true,
-        "card": "badge",
-        "colors": [
-          {
-            "color": "gray",
-            "value": "draft"
-          },
-          {
-            "color": "success",
-            "value": "active"
-          },
-          {
-            "color": "warning",
-            "value": "archived"
-          }
-        ],
-        "component": "TextColumn",
+        "component": "SelectColumn",
         "label": "Status",
-        "labels": [
+        "name": "status",
+        "options": [
           {
             "label": "Draft",
             "value": "draft"
@@ -594,9 +578,18 @@
             "value": "archived"
           }
         ],
-        "name": "status",
         "searchable": false,
         "sortable": true,
+        "toggleable": false
+      },
+      {
+        "component": "ToggleColumn",
+        "label": "Featured",
+        "name": "featured",
+        "onColor": "warning",
+        "onIcon": "star",
+        "searchable": false,
+        "sortable": false,
         "toggleable": false
       }
     ],
@@ -637,6 +630,13 @@
     },
     "filtersFormWidth": "sm",
     "filtersLayout": "dropdown",
+    "groups": [
+      {
+        "collapsible": true,
+        "label": "Category",
+        "name": "category__name"
+      }
+    ],
     "headerActions": [],
     "maxSelectableRecords": 1000,
     "paginationPageOptions": [

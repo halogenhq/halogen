@@ -47,8 +47,8 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
 	admin := sidebar(t, actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts").AssertOK())
-	if got := urls(admin[""].Items); !slices.Equal(got, []string{"/admin/forge/tags"}) {
-		t.Errorf("the sidebar leads with %v", got)
+	if got := urls(admin[""].Items); len(got) != 0 {
+		t.Errorf("tags belong under posts, unexpected leading items %v", got)
 	}
 	newsroom := admin["Newsroom"]
 	if newsroom.Icon != "newspaper" || newsroom.Collapsible == nil || !*newsroom.Collapsible {
@@ -57,7 +57,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	// Writers start a post from the sidebar, beside the posts, which file
 	// their categories under them. The posts' create URL is the route's,
 	// with the application's host.
-	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "http://example.com/admin/forge/posts/create"}) {
+	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/archived-posts", "http://example.com/admin/forge/posts/create", "/admin/forge/comments", "/admin/forge/media"}) {
 		t.Errorf("the Newsroom holds %v", got)
 	}
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
@@ -66,7 +66,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	// The Website cluster, which holds the settings, follows the
 	// resources, and the panel's own items follow it.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example", "http://example.com/admin/forge/activity"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
 	if analytics := administration.Items[2]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
@@ -86,7 +86,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if posts := desks["Newsroom"].Items[0]; len(posts.Children) > 0 {
 		t.Errorf("the contributor's posts hold %v", urls(posts.Children))
 	}
-	if got := urls(desks["Administration"].Items); slices.Contains(got, "https://analytics.theforge.example") {
+	if got := urls(desks["Administration"].Items); slices.Contains(got, "https://analytics.theforge.example") || slices.Contains(got, "http://example.com/admin/forge/activity") {
 		t.Errorf("the contributor's Administration holds %v", got)
 	}
 }

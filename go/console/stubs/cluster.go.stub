@@ -1,0 +1,6 @@
+package {{.Package}}
+
+import "halogenhq.dev/halogen"
+
+// {{.Name}} groups the panel's {{.Title}} pages under /{{.Slug}}.
+var {{.Name}} = halogen.NewCluster("{{.Title}}").NavigationIcon("layout-grid")

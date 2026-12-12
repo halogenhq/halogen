@@ -1,0 +1,122 @@
+package halogen
+
+import (
+	"context"
+	"reflect"
+
+	"go.laravel.com/auth"
+)
+
+// PanelAbility identifies a check on a resource or page in a panel.
+type PanelAbility struct {
+	Subject     string
+	Name        string
+	TakesRecord bool
+	Page        bool
+}
+
+type abilityCheck[U any] struct {
+	ability PanelAbility
+	check   auth.Ability[U]
+}
+
+// Abilities lists the policy checks made by the panel's resources and pages.
+func (p *Panel[U]) Abilities() []PanelAbility {
+	var result []PanelAbility
+	for _, item := range p.abilityChecks() {
+		result = append(result, item.ability)
+	}
+	return result
+}
+
+// Allows evaluates a listed ability for user, returning nil for an unknown or record-specific check.
+func (p *Panel[U]) Allows(ctx context.Context, user *U, ability PanelAbility) (*bool, error) {
+	if ability.TakesRecord {
+		return nil, nil
+	}
+	for _, item := range p.abilityChecks() {
+		if item.ability == ability {
+			allowed, err := isAllowed(item.check(ctx, user))
+			return &allowed, err
+		}
+	}
+	return nil, nil
+}
+
+func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
+	var result []abilityCheck[U]
+	for _, res := range p.resources {
+		if source, ok := res.(interface{ resourceChecks() []abilityCheck[U] }); ok {
+			result = append(result, source.resourceChecks()...)
+		}
+	}
+	for _, pg := range p.pages {
+		if source, ok := pg.(interface{ pageCheck() abilityCheck[U] }); ok {
+			result = append(result, source.pageCheck())
+		}
+	}
+	for _, pg := range p.customPages {
+		result = append(result, abilityCheck[U]{PanelAbility{Subject: pg.slug, Page: true, Name: pg.component + "Page::authorize"}, pg.authorize})
+	}
+	return result
+}
+
+// AccessAbility names the page's access check in the panel inventory.
+func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] { pg.abilityName = name; return pg }
+
+func (pg *Page[D, U]) pageCheck() abilityCheck[U] {
+	name := pg.abilityName
+	if name == "" {
+		name = pg.title + "::authorize"
+	}
+	return abilityCheck[U]{PanelAbility{Subject: pg.path(), Page: true, Name: name}, pg.access()}
+}
+
+func (r *Resource[M, U]) resourceChecks() []abilityCheck[U] {
+	var result []abilityCheck[U]
+	add := func(name string, check auth.Ability[U]) {
+		result = append(result, abilityCheck[U]{PanelAbility{Subject: r.labels.Slug, Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: check == nil}, check})
+	}
+	add("view_any", r.policy.ViewAny())
+	add("create", r.policy.Create())
+	if r.policy.View != nil {
+		add("view", nil)
+	}
+	add("update", nil)
+	add("delete", nil)
+	if r.HasSoftDeletes() {
+		add("restore", nil)
+		add("force_delete", nil)
+	}
+	if r.export != nil {
+		add("export", func(ctx context.Context, user *U) error {
+			if err := r.policy.ViewAny()(ctx, user); err != nil {
+				return err
+			}
+			if r.policy.Export != nil {
+				return r.policy.Export()(ctx, user)
+			}
+			return nil
+		})
+	}
+	if r.imports != nil {
+		check := r.policy.Import
+		if check == nil {
+			check = r.policy.Create
+			if r.imports.UpdateOnly {
+				check = r.policy.ViewAny
+			}
+		}
+		add("import", check())
+	}
+	if r.list.Reorder != nil {
+		add("reorder", r.policy.Reorder())
+	}
+	return result
+}
+
+// CurrentPanel returns the panel serving this request, or nil outside its context.
+func CurrentPanel[U auth.Authenticatable](ctx context.Context) *Panel[U] {
+	panel, _ := ctx.Value(panelKey{}).(*Panel[U])
+	return panel
+}

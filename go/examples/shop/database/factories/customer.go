@@ -1,5 +1,6 @@
 package factories
 
+//#region tutorial/customers/2
 import (
 	"go.laravel.com/factory"
 
@@ -14,3 +15,5 @@ var Customer = factory.New(func(fake *factory.Faker) models.Customer {
 		Country: "United States",
 	}
 })
+
+//#endregion tutorial/customers/2

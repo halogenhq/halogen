@@ -58,9 +58,7 @@ type Exporter struct {
 	// Relations are the relationships whose records the export's own
 	// columns read, which it loads.
 	Relations []string
-	// Counts and Aggregates are what the export's own columns count and
-	// aggregate, as a table's do.
-	Counts     map[string]string
+	// Aggregates are the calculations requested by the export.
 	Aggregates []Aggregate
 }
 

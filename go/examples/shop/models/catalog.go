@@ -23,6 +23,8 @@ type Category struct {
 	// Image is the path of the shelf's banner on the public disk.
 	Image *string `json:"image"`
 
+	Position int32 `json:"position" db:",default"`
+
 	Parent        *Category `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
 	Products      []Product `json:"products,omitzero" model:"has_many"`
 	ProductsCount *int64    `json:"products_count,omitzero" model:"count"`
@@ -102,6 +104,7 @@ type Product struct {
 	Featured    bool            `json:"featured" db:",default"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+	DeletedAt   *time.Time      `json:"deleted_at"`
 	// StockLevels is the stock the warehouse keeps: it reorders below the
 	// low end, up to the high end.
 	StockLevels *db.JSON[[2]int] `json:"stock_levels"`
@@ -134,9 +137,11 @@ type Product struct {
 	// "#1f2937".
 	Colors *db.JSON[[]string] `json:"colors"`
 
-	Category   *Category   `json:"category,omitzero" model:"belongs_to"`
-	Tags       []Tag       `json:"tags,omitzero" model:"belongs_to_many"`
+	Category *Category `json:"category,omitzero" model:"belongs_to"`
+	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
+	//#region tutorial/orders/5
 	OrderItems []OrderItem `json:"order_items,omitzero" model:"has_many"`
+	//#endregion tutorial/orders/5
 	// OrderItemsExists is whether any order holds the product.
 	OrderItemsExists *bool `json:"order_items_exists,omitzero" model:"exists=order_items"`
 }

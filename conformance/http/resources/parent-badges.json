@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The WebAssembly meetup and its Agenda both defer the count of slots awaiting confirmation.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6",
+                "partial": { "component": "Halogen/Resources/View", "only": ["subNavigationBadges"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "subNavigationBadges": "$any", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["subNavigationBadges"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "subNavigationBadges": "$any", "$etc": true }
+            }
+        }
+    ]
+}

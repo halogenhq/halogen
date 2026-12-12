@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -44,13 +45,20 @@ type TableSchema interface {
 // Reorder decides who puts the records of a reorderable table in order, and
 // such a table refuses to boot without it.
 type Policy[M any, U auth.Authenticatable] struct {
-	ViewAny func() auth.Ability[U]
-	Create  func() auth.Ability[U]
-	View    func(record *M) auth.Ability[U]
-	Update  func(record *M) auth.Ability[U]
-	Delete  func(record *M) auth.Ability[U]
-	Export  func() auth.Ability[U]
-	Import  func() auth.Ability[U]
+	GuestViewAny func() auth.GuestAbility[U]
+	GuestView    func(record *M) auth.GuestAbility[U]
+
+	ViewAny     func() auth.Ability[U]
+	Create      func() auth.Ability[U]
+	View        func(record *M) auth.Ability[U]
+	Update      func(record *M) auth.Ability[U]
+	Delete      func(record *M) auth.Ability[U]
+	Restore     func(record *M) auth.Ability[U]
+	ForceDelete func(record *M) auth.Ability[U]
+	Export      func() auth.Ability[U]
+	Import      func() auth.Ability[U]
+	// ViewActivity can further restrict a record's timeline.
+	ViewActivity func(record *M) auth.Ability[U]
 	// ShareViews lets a user share their views of the list with the team.
 	ShareViews func() auth.Ability[U]
 	Reorder    func() auth.Ability[U]
@@ -66,12 +74,19 @@ type Policy[M any, U auth.Authenticatable] struct {
 //
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
+	trash               trash[M]
+	tenantThrough       func(*bind.Probe, *M) (func(*model.Builder[M], any) *model.Builder[M], error)
+	through             func(*model.Builder[M], any) *model.Builder[M]
+	withoutActivityLog  bool
+	search              globalSearch[M]
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
 	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	navigation          resourceNavigation
 	widgets             resourceWidgets
+	parentBadge         func(context.Context, any) (*schema.NavigationBadge, error)
+	parentType          reflect.Type
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
@@ -109,7 +124,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	autosave                 *time.Duration
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
-	relation *relationBinding[M]
+	relation       *relationBinding[M]
+	activitySource *Resource[M, U]
 	// in is the cluster that the resource joins, nested the parent resource
 	// whose records its own live under, and subNavigation its record pages'
 	// sub-navigation.
@@ -119,6 +135,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// withoutCreate keeps a registration that creates nothing from offering
 	// a create.
 	withoutCreate bool
+	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
 
 	// What Boot resolves, once.
 	booted       bool
@@ -855,6 +872,15 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	problems = append(problems, r.nestedProblems(probe, p)...)
 	problems = append(problems, r.subNavigationProblems()...)
+	if r.tenantThrough != nil {
+		if r.owner != nil || r.shared {
+			problems = append(problems, fmt.Errorf("TenantOwnershipThrough conflicts with another tenant scope"))
+		}
+		r.through, err = r.tenantThrough(probe, p)
+		if err != nil {
+			problems = append(problems, err)
+		}
+	}
 	if r.owner != nil && r.shared {
 		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
 	}
@@ -932,8 +958,10 @@ func (r *Resource[M, U]) boot() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootSearch(probe, p)...)
 	problems = append(problems, r.bootTransfers(probe, p, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootTrash(probe, p)...)
 	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
@@ -950,7 +978,7 @@ func (r *Resource[M, U]) policyProblems() []error {
 		name string
 		set  bool
 	}{
-		{"ViewAny", r.policy.ViewAny != nil},
+		{"ViewAny", r.policy.ViewAny != nil || r.policy.GuestViewAny != nil},
 		{"Create", r.policy.Create != nil},
 		{"Update", r.policy.Update != nil},
 		{"Delete", r.policy.Delete != nil},
@@ -1048,7 +1076,7 @@ func (r *Resource[M, U]) IsSimple() bool {
 // HasTenantOwnership reports whether the resource names its tenant's column
 // or shares its records across tenants.
 func (r *Resource[M, U]) HasTenantOwnership() bool {
-	return r.owner != nil || r.shared
+	return r.owner != nil || r.shared || r.tenantThrough != nil
 }
 
 // Declared returns the resource's schema as the user on ctx sees it:
@@ -1073,6 +1101,9 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared.Table = list.Withhold(declared.Table, withheld)
+	if accounts.IsGuest(ctx) {
+		return accounts.GuestSchema(declared), nil
+	}
 	if r.list.Reorder != nil {
 		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
 		if err != nil {
@@ -1165,6 +1196,10 @@ func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
 // scoped returns the query of the records that the user may reach in ctx's
 // request: the records of its tenant, within the resource's scope.
 func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
+	return r.trashScope(ctx, schema.TableQuery{})
+}
+
+func (r *Resource[M, U]) includingTrash(ctx context.Context) *model.Builder[M] {
 	builder := r.scope(ctx)
 	if r.relation != nil {
 		builder = builder.WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
@@ -1193,6 +1228,9 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
 	}
+	if tenant, ok := tenantOf(ctx); ok && r.through != nil {
+		builder = r.through(builder, tenant.key)
+	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))
 	}
@@ -1205,7 +1243,7 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 // page or cursor, and per_page, with the table's defaults where it asks for
 // none, and without what the table doesn't allow.
 func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
-	return bind.ParseQuery(req.URL.RawQuery, &r.list)
+	return listQuery(req, &r.list)
 }
 
 // Index returns the page of records that query asks for, within the
@@ -1215,7 +1253,7 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	return r.index(req, r.scoped(req), query, 0)
+	return r.index(req, r.trashScope(req, query), query, 0)
 }
 
 // index returns the page of scoped's records that query asks for, as Index
@@ -1226,7 +1264,8 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, capped, err := bind.List(req, scoped, list, query, r.keyColumn)
+	filtered := r.aggregateQueries(req, list.Aggregates)
+	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1244,25 +1283,25 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(list, columns, paginator, paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator, paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
-		paginator, err := builder.CursorPaginate(req, page)
+		paginator, err := r.cursorPage(req, builder, page, query)
 		if err != nil {
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
-		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		return Listing{Records: schema.Records{Cursor: records}, scroll: paginator.ScrollMetadata(), Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
 		paginator, err := builder.SimplePaginate(req, page)
 		if err != nil {
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	}
@@ -1271,7 +1310,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	records := &schema.Paginator{}
-	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+	rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 }
@@ -1358,7 +1397,7 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 	if err != nil {
 		return nil, err
 	}
-	builder, _, err := bind.Searches(ctx, r.scoped(ctx), list, query)
+	builder, _, err := bind.Searches(ctx, r.trashScope(ctx, query), list, query)
 	if err != nil {
 		return nil, err
 	}
@@ -1370,7 +1409,10 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 // records prop sends it, with each of its data, the page's records, as the
 // browser receives it, its route key and the table's columns alone, and
 // returns the items as the list's rows.
-func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(paginator)
 	if err != nil {
 		return nil, err
@@ -1408,7 +1450,7 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 // Find returns the record whose route key is key, within the resource's
 // scope.
 func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
-	record, err := r.scoped(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
+	record, err := r.includingTrash(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -1527,7 +1569,7 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 // AuthorizeViewAny returns nil when the user may list the resource's
 // records, or the policy's denial.
 func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
-	return authorizeWith(ctx, r.policy.ViewAny)
+	return accounts.AuthorizeList(ctx, r.policy.GuestViewAny, r.policy.ViewAny)
 }
 
 // AuthorizeCreate returns nil when the user may create a record, or the
@@ -1544,6 +1586,12 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 // the policy's denial, with the status and message that the policy gives it.
 // A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
+	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
+		return auth.Deny("Forbidden")
+	}
+	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {
+		return auth.Authorize(ctx, r.policy.GuestView(record.(*M)))
+	}
 	var of func(*M) auth.Ability[U]
 	switch ability {
 	case schema.RecordAbilityView:

@@ -1,9 +1,10 @@
 // Package migrations creates Shop's tables: its team, their sessions and
-// their notifications, the queue's jobs and batches, which its imports run
-// on, the customers, the catalog's categories, products and tags, the orders
-// and their items, and the store's settings, under the names and in the order
-// of Rust Shop's migrations of those tables, and the queue's under the name
-// that Laravel for Go gives them. On PostgreSQL, it installs unaccent, which
+// their notifications, the queue's jobs and batches, the customers, the
+// catalog's categories, products and tags, the orders and their items, the
+// store's settings, and the workflows' runs and the imported rows, which its
+// imports run on, under the names and in the order of Rust Shop's migrations
+// of those tables, and the queue's under the name that Laravel for Go gives
+// them. On PostgreSQL, it installs unaccent, which
 // the panel's search folds accents with.
 package migrations
 
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
+	"go.laravel.com/workflow"
 )
 
 // All are Shop's migrations, in order.
@@ -38,17 +40,32 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_008000_add_position_to_categories_table", Run: addPositionToCategoriesTable},
+	{Name: "2026_12_10_009000_add_deleted_at_to_products_table", Run: addDeletedAtToProductsTable},
 	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
 	{Name: "2026_12_10_009002_add_contact_channels_to_customers_table", Run: addContactChannelsToCustomersTable},
 	{Name: "2026_12_10_010000_add_cost_to_products_table", Run: addCostToProductsTable},
 	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
+	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
+	workflowTables,
+	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 }
 
-// createUnaccentExtension lets the panel's search ignore accents on
-// PostgreSQL through unaccent. MySQL, MariaDB and SQLite need no extension
-// for it.
+//#region deployment/workers/3
+
+// workflowTables creates the tables where the workflows keep their runs,
+// which the imports run in.
+var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
+
+//#endregion deployment/workers/3
+
+//#region reference/databases/1
+
+//#region tutorial/products/4
+
+// PostgreSQL uses unaccent to fold accents in substring searches.
 func createUnaccentExtension(ctx context.Context) error {
 	if db.From(ctx).Dialect() != db.Postgres {
 		return nil
@@ -57,6 +74,12 @@ func createUnaccentExtension(ctx context.Context) error {
 
 	return err
 }
+
+//#endregion tutorial/products/4
+
+//#endregion reference/databases/1
+
+//#region tutorial/set-up/5
 
 func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
@@ -70,6 +93,10 @@ func createUsersTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
+
+//#endregion tutorial/set-up/5
+
+//#region tutorial/customers/1
 
 func createCustomersTable(ctx context.Context) error {
 	return schema.Create(ctx, "customers", func(table *schema.Blueprint) {
@@ -86,6 +113,10 @@ func createCustomersTable(ctx context.Context) error {
 	})
 }
 
+//#endregion tutorial/customers/1
+
+//#region tutorial/products/2
+
 func createCategoriesTable(ctx context.Context) error {
 	return schema.Create(ctx, "categories", func(table *schema.Blueprint) {
 		table.ID()
@@ -96,6 +127,10 @@ func createCategoriesTable(ctx context.Context) error {
 		table.Index("parent_id")
 	})
 }
+
+//#endregion tutorial/products/2
+
+//#region tutorial/products/3
 
 func createProductsTable(ctx context.Context) error {
 	return schema.Create(ctx, "products", func(table *schema.Blueprint) {
@@ -114,6 +149,10 @@ func createProductsTable(ctx context.Context) error {
 		table.Index("name")
 	})
 }
+
+//#endregion tutorial/products/3
+
+//#region tutorial/orders/1
 
 func createOrdersTable(ctx context.Context) error {
 	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
@@ -134,6 +173,10 @@ func createOrdersTable(ctx context.Context) error {
 	})
 }
 
+//#endregion tutorial/orders/1
+
+//#region tutorial/orders/2
+
 func createOrderItemsTable(ctx context.Context) error {
 	return schema.Create(ctx, "order_items", func(table *schema.Blueprint) {
 		table.ID()
@@ -144,6 +187,10 @@ func createOrderItemsTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
+
+//#endregion tutorial/orders/2
+
+//#region tutorial/ship/3
 
 // indexTheListsAndRelations adds the indexes that halogen:doctor asks of the
 // panel: the key of each relation, which the counts, the filters and the
@@ -171,6 +218,8 @@ func indexTheListsAndRelations(ctx context.Context) error {
 
 	return nil
 }
+
+//#endregion tutorial/ship/3
 
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
@@ -263,6 +312,18 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	})
 }
 
+func addPositionToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.Integer("position").Default(0)
+	})
+}
+
+func addDeletedAtToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Timestamp("deleted_at").Nullable()
+	})
+}
+
 // addColorsToProductsTable adds the colors a product comes in, as CSS
 // colors.
 func addColorsToProductsTable(ctx context.Context) error {
@@ -320,3 +381,39 @@ func addLocaleAndTimezoneToUsersTable(ctx context.Context) error {
 		table.String("timezone").Length(64).Nullable()
 	})
 }
+
+//#region tables/saved-views/2
+
+func createSavedViewsTable(ctx context.Context) error {
+	return schema.Create(ctx, "saved_views", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("resource")
+		table.String("name")
+		table.JSON("state")
+		table.Boolean("shared").Default(false)
+		table.Boolean("is_default").Default(false)
+		table.Timestamps()
+		table.Index("user_id")
+		table.Index("panel", "resource", "user_id")
+	})
+}
+
+//#endregion tables/saved-views/2
+
+//#region deployment/workers/4
+
+// createImportedRowsTable creates the rows that each running import has
+// written, which each write records in its own transaction, so that a chunk
+// of the import that runs again skips them.
+func createImportedRowsTable(ctx context.Context) error {
+	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {
+		table.String("import_id").Length(26)
+		table.BigInteger("line")
+
+		table.Primary("import_id", "line")
+	})
+}
+
+//#endregion deployment/workers/4

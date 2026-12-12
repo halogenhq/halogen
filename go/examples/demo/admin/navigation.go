@@ -52,6 +52,7 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 			Icon("chart-line").
 			Group(deskAdministration).
 			VisibleFor(policies.ViewAnalytics),
+		activityItem(),
 	}
 }
 

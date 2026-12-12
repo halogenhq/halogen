@@ -1,0 +1,30 @@
+package admin
+
+//#region concepts/authorization/2
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/form"
+
+	"shop/models"
+)
+
+func viewPhone() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
+// ContactForm shows the customer's phone number to admins.
+func ContactForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTextInput(&c.Name).Required().MaxLength(255),
+		form.NewTextInput(&c.Email).Email().Required().Unique(),
+		form.NewTextInput(&c.Country).Required(),
+		form.NewTextInput(&c.Phone).Tel().MaxLength(32).VisibleFor(viewPhone),
+	)
+}
+
+//#endregion concepts/authorization/2

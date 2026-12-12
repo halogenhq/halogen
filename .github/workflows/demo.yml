@@ -1,0 +1,66 @@
+name: demo
+
+# Deploys The Forge to demo.halogenhq.dev from main's latest commit, after the build workflow has committed the bundle
+# and the theme that its binary embeds and serves. The build workflow runs on every change to what the demo is built
+# from, so each of them reaches the demo once its build output is in place. rust/examples/demo/deploy/cloudflare's
+# README describes the deploy.
+
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The latest commit is the only one worth deploying, so a newer run cancels the one in progress.
+concurrency:
+  group: demo
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: demo
+      url: https://demo.halogenhq.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          key: demo-release
+      # The container runs the demo on SQLite, which it migrates and seeds as it starts.
+      - run: cargo build --release --locked -p halogen-demo --no-default-features --features sqlite
+        working-directory: rust
+      - run: ./container/prepare.sh ../../../../target/release/halogen-demo
+        working-directory: rust/examples/demo/deploy/cloudflare
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: rust/examples/demo/deploy/cloudflare/package-lock.json
+      - run: npm ci
+        working-directory: rust/examples/demo/deploy/cloudflare
+      # cf builds the image with the runner's Docker and pushes the layers the registry lacks. The secrets file names
+      # APP_KEY, whose value cf takes from the environment.
+      - name: Deploy
+        working-directory: rust/examples/demo/deploy/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          echo 'APP_KEY=' > "$RUNNER_TEMP/demo.env"
+          commit=$(git rev-parse --short=12 HEAD)
+          npx cf deploy --secrets-file "$RUNNER_TEMP/demo.env" --tag "$commit" --message "main at $commit"

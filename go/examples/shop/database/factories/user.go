@@ -3,6 +3,7 @@
 // Go's factories make them.
 package factories
 
+//#region tutorial/set-up/4
 import (
 	"go.laravel.com/factory"
 
@@ -25,3 +26,5 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 func Staff(_ *factory.Faker, user *models.User) {
 	user.Role = models.RoleStaff
 }
+
+//#endregion tutorial/set-up/4

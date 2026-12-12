@@ -207,7 +207,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		if err != nil {
 			return err
 		}
-		current, err := r.scoped(req).Where(r.keyColumn, "=", key).LockForUpdate().First(req)
+		current, err := r.includingTrash(req).Where(r.keyColumn, "=", key).LockForUpdate().First(req)
 		if err != nil {
 			return err
 		}
@@ -348,14 +348,14 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 			return err
 		}
 	}
-	if err := model.Delete(ctx, deleted); err != nil {
+	if err := r.deleteRecord(ctx, deleted); err != nil {
 		return err
 	}
 	key, err := model.RouteKey(deleted, r.keyColumn)
 	if err != nil {
 		return err
 	}
-	if err := event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)}); err != nil {
+	if err := r.dispatchDeleted(ctx, deleted, key); err != nil {
 		return err
 	}
 	if r.afterDelete != nil {
@@ -590,7 +590,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			return written{}, err
 		}
 	}
-	if err := r.checkDependentOptions(req, validated, input, stored); err != nil {
+	if err := r.checkDependentOptions(req, choicesToCheck(req, fields, validated), input, stored); err != nil {
 		return written{}, err
 	}
 	if precognitive {

@@ -206,3 +206,12 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		`halogentest.AssertSchemaSnapshot(t, client, "admin", admin.BlogPosts(), &user, "user")`,
 	)
 }
+
+func TestMakeClusterWritesOneSharedClusterInThePanelPackage(t *testing.T) {
+	client, base := application(t)
+	client.Command("make:halogen-cluster SiteSettingsCluster --dir staff").AssertSuccessful().AssertErrorOutputContains(".Cluster(SiteSettingsCluster)")
+	assertHolds(t, read(t, base, "staff/site_settings_cluster.go"), "package staff", "/site-settings", `var SiteSettingsCluster = halogen.NewCluster("Site Settings").NavigationIcon("layout-grid")`)
+	client.Command("make:halogen-cluster SiteSettings --dir staff").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-cluster SiteSettings --dir staff --force").AssertSuccessful()
+	client.Command("make:halogen-cluster Website --dir ../admin").AssertFailed()
+}

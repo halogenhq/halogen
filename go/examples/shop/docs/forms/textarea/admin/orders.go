@@ -1,0 +1,156 @@
+// Package admin holds the forms/textarea examples for Go Shop.
+package admin
+
+//#region forms/textarea/1
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Orders lets packers edit instructions on existing orders.
+func Orders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		WithoutCreatePage().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Form(func(o *models.Order) *form.Form {
+			return form.New(
+				form.NewTextInput(&o.Number).Prefix("#").Required().MaxLength(20),
+				form.NewTextarea(&o.Notes).Rows(3).Autosize().MaxLength(1000).
+					HelperText("Gift wrapping or delivery instructions for the packer.").
+					BelowContent(form.NewCharacterCountSlot()),
+			)
+		}).
+		Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number).Searchable())
+		})
+}
+
+//#endregion forms/textarea/1
+
+//#region forms/textarea/3
+
+// FiveLines builds the order form.
+func FiveLines(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Rows(5),
+	)
+}
+
+//#endregion forms/textarea/3
+
+//#region forms/textarea/4
+
+// GrowingNotes builds the order form.
+func GrowingNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Rows(2).Autosize(),
+	)
+}
+
+//#endregion forms/textarea/4
+
+//#region forms/textarea/5
+
+// NarrowNotes builds the order form.
+func NarrowNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Cols(60),
+	)
+}
+
+//#endregion forms/textarea/5
+
+//#region forms/textarea/6
+
+// PackingNotes builds the order form.
+func PackingNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Rows(12).WithoutGrammarly(),
+	)
+}
+
+//#endregion forms/textarea/6
+
+//#region forms/textarea/7
+
+// TrimmedNotes builds the order form.
+func TrimmedNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Trim(),
+	)
+}
+
+//#endregion forms/textarea/7
+
+//#region forms/textarea/8
+
+// GiftMessage builds the order form.
+func GiftMessage(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).WithoutTrim(),
+	)
+}
+
+//#endregion forms/textarea/8
+
+//#region forms/textarea/9
+
+// CleanNotes builds the order form.
+func CleanNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).StripCharacters("\u200b"),
+	)
+}
+
+//#endregion forms/textarea/9
+
+//#region forms/textarea/10
+
+// DeliveryNotes builds the order form.
+func DeliveryNotes(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextInput(&o.ShippingCountry),
+		form.NewTextarea(&o.Notes).DeriveFrom(&o.ShippingCountry, schema.DeriveTransformTrim),
+	)
+}
+
+//#endregion forms/textarea/10
+
+//#region forms/textarea/11
+
+// Reception builds the order form.
+func Reception(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).Default("Leave at the front desk."),
+	)
+}
+
+//#endregion forms/textarea/11
+
+//#region forms/textarea/12
+
+// PhoneOrder builds the order form.
+func PhoneOrder(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextarea(&o.Notes).DefaultFunc(func(ctx context.Context) (string, error) {
+			return "Taken by " + auth.User[models.User](ctx).Name + " by phone.", nil
+		}),
+	)
+}
+
+//#endregion forms/textarea/12

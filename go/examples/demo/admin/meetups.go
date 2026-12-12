@@ -22,6 +22,7 @@ const meetupZone = "Asia/Ho_Chi_Minh"
 func Meetups() *halogen.Resource[models.Meetup, models.User] {
 	return halogen.NewResource[models.Meetup, models.User]().
 		WithoutTenantScope().
+		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(halogen.Policy[models.Meetup, models.User]{
 			ViewAny: policies.ViewAnyMeetups,
