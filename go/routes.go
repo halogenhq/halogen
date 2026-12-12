@@ -83,6 +83,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/actions/{action}", pages.resourceAction).Name("resource-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Post("/reorderings", pages.reorderings).Name("reorderings")
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
 			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
 			// The router finds /fields/{field}/option-form as specific as

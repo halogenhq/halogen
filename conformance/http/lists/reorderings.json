@@ -34,7 +34,7 @@
                 "from": "/admin/forge/categories",
                 "json": { "keys": ["opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
             },
-            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
@@ -88,11 +88,15 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/categories/reorderings",
+                "persona": "admin",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "followRedirects": true,
                 "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases"] }
             },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "persona": "admin", "inertia": true },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",

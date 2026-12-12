@@ -81,6 +81,7 @@ type Table struct {
 	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
+	reorder               reorder
 	problems              []error
 }
 
@@ -491,7 +492,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, settled(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table))
 
 	return table, errors.Join(problems...)
 }

@@ -268,6 +268,9 @@ type Table struct {
 	ClickActions []string
 	// Editable are the columns whose cells write their column, by name.
 	Editable map[string]Editable
+	// Reorder, when set, is the column that keeps the order that the user
+	// puts the records in.
+	Reorder *Reorder
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
@@ -398,6 +401,25 @@ func (e Editable) LabelIn(ctx context.Context) string {
 	}
 
 	return e.Label
+}
+
+// Reorder is the integer column that keeps a reorderable table's order,
+// each record's position from 1, which runs from the last record down when
+// Descending.
+type Reorder struct {
+	Column     string
+	Index      []int
+	Descending bool
+}
+
+// Position returns the position of the record at index in an order of count
+// records.
+func (o Reorder) Position(index, count int) int64 {
+	if o.Descending {
+		return int64(count - index)
+	}
+
+	return int64(index + 1)
 }
 
 // ImageColumn is an image column whose values are paths on Storage.

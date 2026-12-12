@@ -40,6 +40,8 @@ type TableSchema interface {
 // out ViewAny, Create, Update or Delete, so that no operation is open by
 // omission; one that its users may all do takes an ability that returns
 // nil. View may be left out: the users view the records they may update.
+// Reorder decides who puts the records of a reorderable table in order, and
+// such a table refuses to boot without it.
 type Policy[M any, U auth.Authenticatable] struct {
 	ViewAny func() auth.Ability[U]
 	Create  func() auth.Ability[U]
@@ -48,6 +50,7 @@ type Policy[M any, U auth.Authenticatable] struct {
 	Delete  func(record *M) auth.Ability[U]
 	Export  func() auth.Ability[U]
 	Import  func() auth.Ability[U]
+	Reorder func() auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -848,6 +851,9 @@ func (r *Resource[M, U]) boot() []error {
 	problems = append(problems, checkCallbacks[M, U](table)...)
 	r.inputs, r.list = form.Inputs, table
 	problems = append(problems, r.editableProblems()...)
+	if table.Reorder != nil && r.policy.Reorder == nil {
+		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
+	}
 	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
