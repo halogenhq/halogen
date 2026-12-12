@@ -20,7 +20,7 @@ const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M
 
 // Products is the catalog: a list that searches the products by name, sorts
 // them and filters them by status and category, with each one's photos,
-// price, stock and status, and the form that writes them, which an admin
+// price, stock, colors and status, and the form that writes them, which an admin
 // alone saves. A product is written in a wide column, with its photos, its
 // manual, its specifications and what search engines read of it, beside a
 // narrow one that keeps its status and its place in the catalog in view.
@@ -191,6 +191,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
+				table.NewColorColumn(&p.Colors).Label("Comes in").Copyable().Wrap(),
 				table.NewTextColumn(&p.Status).
 					Badge().
 					Labels(statusLabels(models.ProductStatuses)...).

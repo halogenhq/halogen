@@ -10,6 +10,7 @@
     "forms",
     "layouts",
     "tables",
+    "infolists",
     "actions",
     "---Connect people and clients---",
     "users-and-access",

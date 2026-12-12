@@ -5,6 +5,7 @@
     "tabs",
     "---Columns---",
     "image-column",
+    "color-column",
     "---Filters---",
     "filter-basics",
     "ternary-filter",
