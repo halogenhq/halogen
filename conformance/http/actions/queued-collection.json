@@ -1,0 +1,26 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The newsletter desk sends one message to selected readers. The panel returns to the list with a background run notification.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST", "path": "/admin/forge/subscribers/bulk-actions/email-selected-subscribers",
+                "inertia": true, "from": "/admin/forge/subscribers",
+                "json": { "keys": ["1", "2"], "input": { "subject": "Next issue", "message": "It arrives on Friday." } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "title": "Email the selected subscribers is running in the background.", "status": "info", "$etc": true }], "$etc": true }
+            }
+        }
+    ]
+}
