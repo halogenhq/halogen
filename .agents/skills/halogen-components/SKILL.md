@@ -5,7 +5,7 @@ description: Adds or changes a Halogen form field, layout, table column (editabl
 
 # Building Halogen components
 
-A field, a layout, a column, a filter, an entry, a widget, an action or a resource feature runs through every layer of Halogen, and a lane delivers all of them together, in one commit:
+Deliver a field, layout, column, filter, entry, widget, action or resource feature in one commit. Follow it through every layer, from the builder to the tests and documentation. Leave the [build output](#build-output) to CI.
 
 - the typed Rust builder, named by Halogen's vocabulary and setter grammar, and the schema it emits;
 - the contract's description of that schema, and the TypeScript types generated from it;
@@ -291,7 +291,7 @@ A column is a case of `ColumnCell` in `columns/column-cell.tsx` over its file in
 
 ### The list
 
-The list is `data-table.tsx`, which holds the table's state, its column definitions and the toolbar, over the files beside it: its query, which `hooks/use-list-query.ts` runs over core's `@halogenhq/core/table` (the visits, the searches as the inputs hold them, the announced summary and the query that the browser keeps), the scrolling of `hooks/use-table-scrolling.ts` (the sticky header, the scroll's shadows and the pinned columns' offsets), the grid of rows in `data-table-grid.tsx`, whose rows are `RecordRows` and `RecordRow` from `data-table-row.tsx` over core's `rows`, the cells and the rows' behavior that the grid and the cards share in `data-table-cells.tsx`, which `RowsContext` hands them, so that a visit renders fresh rows without rebuilding the columns, and a reorderable table's drop in `data-table-reorder.tsx`, which shows the new order at once with core's `withRecordOrder`. The posts list's first load sits close to its budget, and a part that moves out of `data-table.tsx` into a component of its own costs its props' names in that chunk, so the toolbar stays in it.
+The list is `data-table.tsx`, which holds the table's state, its column definitions and the toolbar, over the files beside it: its query, which `hooks/use-list-query.ts` runs over core's `@halogenhq/core/table` (the visits, the searches as the inputs hold them, the announced summary and the query that the browser keeps), the scrolling of `hooks/use-table-scrolling.ts` (the sticky header, the scroll's shadows and the pinned columns' offsets), the grid of rows in `data-table-grid.tsx`, whose rows are `RecordRows` and `RecordRow` from `data-table-row.tsx` over core's `rows`, the cells and the rows' behavior that the grid and the cards share in `data-table-cells.tsx`, which `RowsContext` hands them, so that a visit renders fresh rows without rebuilding the columns, and a reorderable table's drop in `data-table-reorder.tsx`, which shows the reordered rows at once with core's `withRecordOrder`. The posts list's first load sits close to its budget, and a part that moves out of `data-table.tsx` into a component of its own costs its props' names in that chunk, so the toolbar stays in it.
 
 ### An entry and its column look alike
 
@@ -583,15 +583,33 @@ Complete each applicable item before the lane finishes:
 8. Build locally with root `npm run build`, then `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen`, and copy what the backends embed. Run root `npm run check`, `types:check` and `test` after building, since the renderer's bundle and tree checks read `dist` (`halogen-frontend`). Core's Vitest covers the logic that the feature adds there; the renderer's tests cover the component's `value` and `onChange` (`fields/fields.test.tsx` for a field, `columns/columns.test.tsx` for a column and an editable cell, `entries/entry.test.tsx` for an entry and a field's View presentation, `form-renderer.test.tsx` for a layout, `data-table.test.tsx`, `filters/query-builder.test.tsx` and the hooks' tests for a list's parts, `actions/record-actions.test.tsx` for an action's run, `widgets/widget.test.tsx` and `widgets/chart.test.tsx` for a widget); and `src/corpus.test.tsx` renders its corpus cases through `@halogenhq/conformance` under axe. `npm run size --workspace @halogenhq/react` checks the bundle's budgets.
 9. Keep the local build for feature tests and the browser suite, using a rebuilt demo binary or `APP_DEBUG=true` for disk reads. The phase integrator in `.claude/workflows/halogen-phase.js` keeps its build until the browser suite finishes. For behavior that the browser decides, add a scenario to `conformance/browser`, which finds its elements by role, label and text (`testing-halogen`). Visual baselines belong to each renderer project: update intended React changes with `npx playwright test --project=react visual --update-snapshots` from `conformance/browser`, in its Playwright Linux Docker image, and inspect the images. Hide or mask clock- and weekday-dependent content.
 10. Rewrite every affected user docs page whole under `AGENTS.md`, the coverage map included, and for a breaking change write its entry in the upgrade guide of the minor that ships it (`docs/rust/upgrade/`).
-11. Immediately before committing, after every test that needs the local build, restore the build output as below. Commit sources and reviewed generated contracts and baselines; pull requests and agent branches contain no build output.
+11. Keep reviewed generated contracts and baselines with their sources. After the last test that uses the local build, restore the five paths below before committing. Leave build output out of agent branches and pull requests.
 
 ### Build output
 
-CI alone commits the build output and the copies that the backends embed: the renderer's bundle in `rust/halogen-react/dist` and `go/react/dist`, copied from `packages/react/dist/panel`, the catalog in `rust/halogen/resources/lang/en.json` and `go/lang/en.json`, copied from `packages/core/lang/en.json`, and The Forge's theme and asset module in `rust/examples/demo/public/build`. After a merge to `main` that changes their sources, `.github/workflows/build.yml` builds, copies and commits them as github-actions[bot]; the `tests` workflow builds and copies them afresh before any job reads them, and fails when a copy differs from its source. Restore local builds to `HEAD` and remove added chunks immediately before committing:
+CI alone commits the files the backends embed and The Forge's theme and asset module in `rust/examples/demo/public/build`. For a component change, edit the renderer or the catalog at its source. Use these copies for local tests.
+
+| Source | Rust copy | Go copy |
+|---|---|---|
+| `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+
+Commit the contract's copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`. The `tests` workflow builds the frontend and prepares the backend copies before the jobs that use them. It fails if a bundle, catalog or contract copy differs from its source.
+
+Restore the local build to `HEAD` and remove any added chunks just before committing.
 
 ```shell
 git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
 git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
 ```
 
-The contract's copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` are no build output: a change to `contract/v1` commits them with it, and CI fails when one differs.
+On a push to `main`, the `build` workflow watches the inputs to both the frontend and The Forge's binary.
+
+- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
+- The root files are `package.json`, `package-lock.json` and `.node-version`.
+- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
+- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
+
+The workflow uses the `halogen-bot` GitHub App token to check out the latest commit on `main` and push any changed output. It commits as `halogen-bot[bot]` with `[skip ci]` in the message, so the push starts no workflow.
+
+Completion of `build` on `main` triggers `demo` in `.github/workflows/demo.yml`. It deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev) only if the build succeeded, even when the output was unchanged. Both workflows also accept manual runs on `main`. The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand outside this repository.
