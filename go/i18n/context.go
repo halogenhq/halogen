@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/log"
+	"go.laravel.com/web"
 	"golang.org/x/text/language"
 )
 
@@ -19,6 +20,24 @@ const (
 	timezoneKey         = "halogen.timezone"
 	formattingLocaleKey = "halogen.formatting_locale"
 )
+
+// LocaleCookie is the cookie that keeps the locale that a user chose in a
+// panel's user menu, under the panel's path.
+const LocaleCookie = "halogen_locale"
+
+// ChosenLocale returns the locale that the user chose in the panel's user
+// menu, which the browser keeps, or "" for none: what a panel's LocaleFunc
+// reads for a guest, or for a user whose own setting is unset.
+//
+//	panel.LocaleFunc(func(r *web.Request, user *models.User) (string, error) {
+//		if user != nil && user.Locale != nil {
+//			return *user.Locale, nil
+//		}
+//		return i18n.ChosenLocale(r), nil
+//	})
+func ChosenLocale(r *web.Request) string {
+	return r.CookieValue(LocaleCookie)
+}
 
 // WithLocale returns a copy of ctx whose locale is tag.
 func WithLocale(ctx context.Context, tag string) context.Context {
@@ -108,4 +127,15 @@ func CheckTag(tag string) error {
 	}
 
 	return nil
+}
+
+// CheckCurrency returns code, an ISO 4217 currency code such as VND, in
+// upper case, as Intl.NumberFormat names it, and fails when it isn't three
+// ASCII letters.
+func CheckCurrency(code string) (string, error) {
+	if len(code) != 3 || strings.ContainsFunc(code, func(c rune) bool { return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') }) {
+		return "", fmt.Errorf("%q isn't an ISO 4217 currency code of three letters, such as \"VND\" or \"USD\"", code)
+	}
+
+	return strings.ToUpper(code), nil
 }
