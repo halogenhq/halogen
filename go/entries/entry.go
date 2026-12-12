@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -537,6 +538,27 @@ func isMoment(t reflect.Type) bool {
 	}
 
 	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
+}
+
+// joinProps returns the props that every one of props gives for a request,
+// or nil when none gives any.
+func joinProps(props ...func(ctx context.Context) (map[string]any, error)) func(ctx context.Context) (map[string]any, error) {
+	props = slices.DeleteFunc(props, func(give func(ctx context.Context) (map[string]any, error)) bool { return give == nil })
+	if len(props) == 0 {
+		return nil
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		joined := map[string]any{}
+		for _, give := range props {
+			set, err := give(ctx)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(joined, set)
+		}
+		return joined, nil
+	}
 }
 
 // joinErrors joins problems, nil without any.

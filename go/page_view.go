@@ -133,7 +133,7 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 			actions[entry.Name] = *action
 		}
 	}
-	components, err := shownComponents(adjusted.Components, hidden, actions)
+	components, err := bind.ShownComponents(adjusted.Components, hidden, actions)
 	if err != nil {
 		return shown, err
 	}
@@ -236,59 +236,6 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 	}
 
 	return hidden, nil
-}
-
-// shownComponents returns components without the hidden entries and the
-// layouts that they leave empty, with each entry's suffix action of
-// actions.
-func shownComponents(components []schema.Component, hidden map[string]bool, actions map[string]schema.EntryAction) ([]schema.Component, error) {
-	shown := make([]schema.Component, 0, len(components))
-	for _, component := range components {
-		if value, ok := component.Props["name"]; ok {
-			var name string
-			if err := json.Unmarshal(value, &name); err != nil {
-				return nil, err
-			}
-			if hidden[name] {
-				continue
-			}
-			if action, ok := actions[name]; ok {
-				encoded, err := json.Marshal(action)
-				if err != nil {
-					return nil, err
-				}
-				component.Props = maps.Clone(component.Props)
-				component.Props["suffixAction"] = encoded
-			}
-			shown = append(shown, component)
-			continue
-		}
-		value, ok := component.Props["children"]
-		if !ok {
-			shown = append(shown, component)
-			continue
-		}
-		var children []schema.Component
-		if err := json.Unmarshal(value, &children); err != nil {
-			return nil, err
-		}
-		kept, err := shownComponents(children, hidden, actions)
-		if err != nil {
-			return nil, err
-		}
-		if len(children) > 0 && len(kept) == 0 {
-			continue
-		}
-		encoded, err := json.Marshal(kept)
-		if err != nil {
-			return nil, err
-		}
-		component.Props = maps.Clone(component.Props)
-		component.Props["children"] = encoded
-		shown = append(shown, component)
-	}
-
-	return shown, nil
 }
 
 // viewEntries gives props, a record's View page, its entries. With an

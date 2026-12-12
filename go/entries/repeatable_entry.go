@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 
 	"go.laravel.com/web"
 
@@ -167,6 +168,17 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 			break
 		}
 	}
+	// The page loads the relationships that the items' entries read with
+	// the items themselves.
+	for _, child := range items.Entries {
+		for _, nested := range child.Relations {
+			if b.relation == nil {
+				problems = append(problems, fmt.Errorf("%s's items are a JSON column's, which relate to no records: its %s entry can't read the %s relationship", what, child.Name, nested))
+				continue
+			}
+			b.entry.Relations = append(b.entry.Relations, b.relation.Name+"."+nested)
+		}
+	}
 	if len(e.table) > 0 && len(e.table) != len(repeatable.Children) {
 		problems = append(problems, fmt.Errorf("%s's table has %d columns for %d components: give it a column for each component of its Schema", what, len(e.table), len(repeatable.Children)))
 	}
@@ -199,9 +211,13 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if maxItems > 0 && len(list) > maxItems {
 			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)
 		}
+		denied, err := deniedEntries(ctx, items.Entries)
+		if err != nil {
+			return nil, err
+		}
 		states := make([]schema.EntryStates, 0, len(list))
 		for _, item := range list {
-			itemStates, err := statesOf(ctx, items.Entries, item)
+			itemStates, err := statesOf(ctx, items.Entries, denied, item)
 			if err != nil {
 				return nil, err
 			}
@@ -209,8 +225,79 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		}
 		return states, nil
 	}
+	component, labels, err := e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
 
-	return e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
+	return component, joinProps(labels, shownItems(items, repeatable.Table)), err
+}
+
+// shownItems returns the props that the entry takes for each request when
+// its items' entries or layouts vary by user or locale: its children, and
+// its table's columns, as the user sees them, without the entries that their
+// VisibleFor hides from the user and the layouts that those leave empty.
+func shownItems(items bind.Infolist, table []schema.RepeatableEntryColumn) func(ctx context.Context) (map[string]any, error) {
+	if len(items.Adjustments) == 0 && !slices.ContainsFunc(items.Entries, func(entry bind.Entry) bool { return entry.VisibleFor != nil }) {
+		return nil
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		denied, err := deniedEntries(ctx, items.Entries)
+		if err != nil {
+			return nil, err
+		}
+		children := []schema.Component{}
+		var columns []schema.RepeatableEntryColumn
+		for i, component := range items.Schema.Components {
+			// Each of the item's components is adjusted alone, so that a
+			// table keeps the column of each that stays.
+			var own []bind.Adjustment
+			for _, adjustment := range items.Adjustments {
+				if adjustment.Path[0] == i {
+					adjustment.Path = append([]int{0}, adjustment.Path[1:]...)
+					own = append(own, adjustment)
+				}
+			}
+			adjusted, err := bind.Adjust(ctx, own, schema.Form{Components: []schema.Component{component}})
+			if err != nil {
+				return nil, err
+			}
+			kept, err := bind.ShownComponents(adjusted.Components, denied, nil)
+			if err != nil {
+				return nil, err
+			}
+			if len(kept) == 0 {
+				continue
+			}
+			children = append(children, kept[0])
+			if len(table) > 0 {
+				columns = append(columns, table[i])
+			}
+		}
+		props := map[string]any{"children": children}
+		if len(table) > 0 {
+			props["table"] = columns
+		}
+		return props, nil
+	}
+}
+
+// deniedEntries returns the names of the entries among entries that their
+// VisibleFor, or their layouts', hides from the user on ctx.
+func deniedEntries(ctx context.Context, entries []bind.Entry) (map[string]bool, error) {
+	denied := map[string]bool{}
+	for _, entry := range entries {
+		if entry.VisibleFor == nil {
+			continue
+		}
+		visible, err := entry.VisibleFor(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
+			denied[entry.Name] = true
+		}
+	}
+
+	return denied, nil
 }
 
 // bindItems binds the entry's base, and refuses a relationship whose
@@ -225,8 +312,9 @@ func (e *RepeatableEntry) bindItems(probe *bind.Probe, place bind.EntryPlace) (b
 }
 
 // statesOf returns the states of entries, the item's, on item, as the View
-// page shows them.
-func statesOf(ctx context.Context, entries []bind.Entry, item any) (schema.EntryStates, error) {
+// page shows them: none of an entry that the user may not see, denied, or
+// that its VisibleFunc hides on the item.
+func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool, item any) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	encoded, err := json.Marshal(item)
 	if err != nil {
@@ -238,7 +326,7 @@ func statesOf(ctx context.Context, entries []bind.Entry, item any) (schema.Entry
 	}
 	var problems []error
 	for _, entry := range entries {
-		if entry.IsHiddenOn(halogen.OperationView) {
+		if denied[entry.Name] || entry.IsHiddenOn(halogen.OperationView) || entry.VisibleOn != nil && !entry.VisibleOn(item) {
 			continue
 		}
 		value, err := entry.State(ctx, item, attributes)

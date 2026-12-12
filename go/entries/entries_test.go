@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -24,20 +25,23 @@ type author struct {
 }
 
 type comment struct {
-	ID     int64  `json:"id"`
-	PostID int64  `json:"post_id"`
-	Body   string `json:"body"`
+	ID       int64   `json:"id"`
+	PostID   int64   `json:"post_id"`
+	Body     string  `json:"body"`
+	AuthorID int64   `json:"author_id"`
+	Author   *author `json:"author,omitzero" model:"belongs_to"`
 }
 
 type post struct {
-	ID       int64     `json:"id"`
-	Title    string    `json:"title"`
-	Slug     string    `json:"slug"`
-	Content  string    `json:"content"`
-	Cover    *string   `json:"cover"`
-	AuthorID int64     `json:"author_id"`
-	Author   *author   `json:"author,omitzero" model:"belongs_to"`
-	Comments []comment `json:"comments,omitzero" model:"has_many"`
+	ID       int64              `json:"id"`
+	Title    string             `json:"title"`
+	Slug     string             `json:"slug"`
+	Content  string             `json:"content"`
+	Cover    *string            `json:"cover"`
+	AuthorID int64              `json:"author_id"`
+	Author   *author            `json:"author,omitzero" model:"belongs_to"`
+	Comments []comment          `json:"comments,omitzero" model:"has_many"`
+	Pinned   db.JSON[[]comment] `json:"pinned"`
 }
 
 type user struct{ ID int64 }
@@ -256,4 +260,68 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 
 	wantProblem(t, err, "has 2 columns for 1 components")
+}
+
+func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
+	never := func() auth.Ability[user] {
+		return func(context.Context, *user) error { return auth.Deny("Moderators alone.") }
+	}
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component {
+				return []form.Component{
+					entries.NewTextEntry(&c.Body),
+					form.NewSection("Moderation").Schema(entries.NewTextEntry(&c.AuthorID).VisibleFor(never)),
+					entries.NewTextEntry(&c.PostID).VisibleFunc(func(c *comment) bool { return c.ID == 1 }),
+				}
+			}).
+			Table(entries.NewTableColumn("Body"), entries.NewTableColumn("Moderation"), entries.NewTableColumn("Post")))
+	})
+	ctx := auth.WithUser(context.Background(), &user{ID: 1})
+
+	value, err := shown.Entries[0].State(ctx, &post{Comments: []comment{{ID: 1, Body: "First", AuthorID: 7}, {ID: 2, Body: "Second", AuthorID: 7}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, _ := json.Marshal(value, json.Deterministic(true))
+	if want := `[{"urls":{},"values":{"body":"First","post_id":0}},{"urls":{},"values":{"body":"Second"}}]`; string(states) != want {
+		t.Errorf("the items are %s, want %s", states, want)
+	}
+	adjusted, err := bind.Adjust(ctx, shown.Adjustments, schema.Form{Components: shown.Schema.Components})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var repeatable struct {
+		Children []struct {
+			Name string `json:"name"`
+		} `json:"children"`
+		Table []struct {
+			Label string `json:"label"`
+		} `json:"table"`
+	}
+	encoded, _ := json.Marshal(adjusted.Components[0])
+	if err := json.Unmarshal(encoded, &repeatable); err != nil {
+		t.Fatal(err)
+	}
+	if len(repeatable.Children) != 2 || repeatable.Children[1].Name != "post_id" || len(repeatable.Table) != 2 || repeatable.Table[1].Label != "Post" {
+		t.Errorf("the items show %s", encoded)
+	}
+}
+
+func TestARepeatableEntryLoadsTheRelationshipsThatItsItemsRead(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
+			return []form.Component{entries.NewTextEntry(&c.Body), entries.NewRelationshipTextEntry(&c.Author, "name")}
+		}))
+	})
+
+	if got := strings.Join(shown.Entries[0].Relations, " "); got != "comments comments.author" {
+		t.Errorf("the entry loads %s", got)
+	}
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(c *comment) []form.Component {
+			return []form.Component{entries.NewRelationshipTextEntry(&c.Author, "name")}
+		}))
+	})
+	wantProblem(t, err, "which relate to no records")
 }

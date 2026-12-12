@@ -2,6 +2,8 @@ package bind
 
 import (
 	"context"
+	"encoding/json/v2"
+	"maps"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -77,4 +79,57 @@ func (p *Probe) TakeEntries() []Entry {
 	p.entries = nil
 
 	return entries
+}
+
+// ShownComponents returns components without the hidden entries and the
+// layouts that they leave empty, with each entry's suffix action of
+// actions.
+func ShownComponents(components []schema.Component, hidden map[string]bool, actions map[string]schema.EntryAction) ([]schema.Component, error) {
+	shown := make([]schema.Component, 0, len(components))
+	for _, component := range components {
+		if value, ok := component.Props["name"]; ok {
+			var name string
+			if err := json.Unmarshal(value, &name); err != nil {
+				return nil, err
+			}
+			if hidden[name] {
+				continue
+			}
+			if action, ok := actions[name]; ok {
+				encoded, err := json.Marshal(action)
+				if err != nil {
+					return nil, err
+				}
+				component.Props = maps.Clone(component.Props)
+				component.Props["suffixAction"] = encoded
+			}
+			shown = append(shown, component)
+			continue
+		}
+		value, ok := component.Props["children"]
+		if !ok {
+			shown = append(shown, component)
+			continue
+		}
+		var children []schema.Component
+		if err := json.Unmarshal(value, &children); err != nil {
+			return nil, err
+		}
+		kept, err := ShownComponents(children, hidden, actions)
+		if err != nil {
+			return nil, err
+		}
+		if len(children) > 0 && len(kept) == 0 {
+			continue
+		}
+		encoded, err := json.Marshal(kept)
+		if err != nil {
+			return nil, err
+		}
+		component.Props = maps.Clone(component.Props)
+		component.Props["children"] = encoded
+		shown = append(shown, component)
+	}
+
+	return shown, nil
 }
