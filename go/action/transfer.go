@@ -20,7 +20,7 @@ func NewExportAction() *ExportAction {
 
 // BindAction binds the action over its resource.
 func (a *ExportAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: recordLessBuiltin(a.bind(bind.ActionPage))}, nil
+	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
 }
 
 // ImportAction is the built-in action that opens the dialog of the
@@ -40,7 +40,7 @@ func NewImportAction() *ImportAction {
 
 // BindAction binds the action over its resource.
 func (a *ImportAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: recordLessBuiltin(a.bind(bind.ActionPage))}, nil
+	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
 }
 
 // ExportBulkAction is the built-in bulk action that opens the dialog of the
@@ -60,11 +60,4 @@ func NewExportBulkAction() *ExportBulkAction {
 // BindAction binds the action over its resource.
 func (a *ExportBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
-}
-
-// recordLessBuiltin marks action as one that runs on no record.
-func recordLessBuiltin(action *bind.Action) *bind.Action {
-	action.Schema.IsResourceAction = new(true)
-
-	return action
 }

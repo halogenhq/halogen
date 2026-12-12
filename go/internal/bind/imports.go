@@ -136,6 +136,12 @@ func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
 	for field != nil && field.Kind() == reflect.Pointer {
 		field = field.Elem()
 	}
+	// Laravel for Go's db.JSON holds its value in V.
+	if field != nil && field.Kind() == reflect.Struct && field.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(field.Name(), "JSON[") {
+		if value, ok := field.FieldByName("V"); ok {
+			field = value.Type
+		}
+	}
 	if field != nil && field.Kind() == reflect.Slice && field.Elem().Kind() != reflect.Uint8 {
 		separator := ","
 		if c.Separator != nil {

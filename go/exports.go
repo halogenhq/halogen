@@ -130,7 +130,7 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
 			return web.Fail(err)
 		}
-		location, err := urls.TemporarySignedRoute(req, p.routeName(slug, "exports.stream"), exportStreamLifetime, routeParams(req, "token", token)...)
+		location, err := urls.TemporarySignedRoute(req, p.routeName(slug, exportsRoute+".stream"), exportStreamLifetime, routeParams(req, "token", token)...)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -397,7 +397,7 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 
 func isAlphanumeric(text string) bool {
 	for _, char := range text {
-		if !('0' <= char && char <= '9' || 'A' <= char && char <= 'Z' || 'a' <= char && char <= 'z') {
+		if (char < '0' || char > '9') && (char < 'A' || char > 'Z') && (char < 'a' || char > 'z') {
 			return false
 		}
 	}
@@ -529,7 +529,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
 		return err
 	}
-	link, err := urls.Route(ctx, p.routeName(r.labels.Slug, "exports.show"), routeParams(ctx, "exports", "exports", "file", export.ID+"."+format.Extension())...)
+	link, err := urls.Route(ctx, p.routeName(r.labels.Slug, exportsRoute+".show"), routeParams(ctx, "exports", "exports", "file", export.ID+"."+format.Extension())...)
 	if err != nil {
 		return err
 	}
@@ -575,6 +575,9 @@ type exportPlan[U auth.Authenticatable] struct {
 	User   *U           `json:"user" queue:"model"`
 }
 
+// Resource returns the slug of the resource that the job exports.
+func (j exportPlan[U]) Resource() string { return j.Export.Origin.Resource }
+
 // JobName names the job for the panel's user type.
 func (exportPlan[U]) JobName() string { return "halogen.exports.plan:" + userTypeName[U]() }
 
@@ -585,16 +588,16 @@ func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: 
 func (j exportPlan[U]) Handle(ctx context.Context) error {
 	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
 	if err != nil {
-		return err
+		return jobError(err)
 	}
 	if err := resource.planExport(ctx, p, &j.Export); err != nil {
-		return err
+		return jobError(err)
 	}
 	jobs := make([]any, j.Export.Ranges)
 	for i := range jobs {
 		jobs[i] = exportRange[U]{Export: j.Export, Range: i, User: j.User}
 	}
-	done := exportDone[U]{Export: j.Export, User: j.User}
+	done := exportDone[U](j)
 	_, err = queue.NewBatch(jobs...).Name("halogen.export." + j.Export.Origin.Resource).Then(done).Catch(done).Dispatch(ctx)
 
 	return err
@@ -618,6 +621,9 @@ type exportRange[U auth.Authenticatable] struct {
 	User   *U           `json:"user" queue:"model"`
 }
 
+// Resource returns the slug of the resource that the job exports.
+func (j exportRange[U]) Resource() string { return j.Export.Origin.Resource }
+
 // JobName names the job for the panel's user type.
 func (exportRange[U]) JobName() string { return "halogen.exports.range:" + userTypeName[U]() }
 
@@ -625,10 +631,10 @@ func (exportRange[U]) JobName() string { return "halogen.exports.range:" + userT
 func (j exportRange[U]) Handle(ctx context.Context) error {
 	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
 	if err != nil {
-		return err
+		return jobError(err)
 	}
 
-	return resource.writeExportRange(ctx, p, &j.Export, j.Range)
+	return jobError(resource.writeExportRange(ctx, p, &j.Export, j.Range))
 }
 
 // exportDone is the callback of a queued export's batch: it writes the file
@@ -637,6 +643,9 @@ type exportDone[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
 	User   *U           `json:"user" queue:"model"`
 }
+
+// Resource returns the slug of the resource that the job exports.
+func (j exportDone[U]) Resource() string { return j.Export.Origin.Resource }
 
 // JobName names the callback for the panel's user type.
 func (exportDone[U]) JobName() string { return "halogen.exports.done:" + userTypeName[U]() }

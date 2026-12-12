@@ -14,6 +14,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/queue"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -86,6 +87,9 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 		if column.Label == "" {
 			importer.Columns[i].Label = form.Inputs[at].Label
 		}
+		if column.Related == nil {
+			importer.Columns[i].Type = form.Inputs[at].WireType()
+		}
 	}
 	r.imports = &importer
 
@@ -109,6 +113,28 @@ func (r *Resource[M, U]) bindTransfer(action *bind.Action) string {
 	}
 
 	return ""
+}
+
+// defaultTransfers returns the actions that place shows by default beside
+// its own: the list's header shows the import and the export that the
+// resource has, unless the toolbar shows them.
+func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
+	if place != placeIndexHeader {
+		return nil
+	}
+	var items []bind.ActionItem
+	toolbar := bind.Actions(r.actions.bound[placeToolbar])
+	for _, builtin := range []bind.Builtin{bind.BuiltinImport, bind.BuiltinExport} {
+		if builtin == bind.BuiltinImport && r.importer == nil || builtin == bind.BuiltinExport && r.exporter == nil ||
+			slices.ContainsFunc(toolbar, func(action *bind.Action) bool { return action.Builtin == builtin }) {
+			continue
+		}
+		action := bind.NewBuiltinAction(builtin, bind.ActionPage)
+		r.bindTransfer(action)
+		items = append(items, bind.ActionItem{Action: action})
+	}
+
+	return items
 }
 
 // declareTransfers adds the export, with the columns of the table that the
@@ -181,13 +207,24 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, resource AnyResource) {
 	handle := func(handler func(*Panel[U], *web.Request) *web.Response) web.Handler {
 		return func(r *web.Request) *web.Response { return handler(p, r) }
 	}
-	route.Post("/exports", handle(moves.storeExport)).Name("exports.store")
-	route.Get("/exports/streams/{token}", handle(moves.streamExport)).Name("exports.stream")
-	route.Get("/{exports}/{file}", handle(moves.downloadExport)).Name("exports.show").Where("exports", routing.In("exports"))
-	route.Get("/imports/example", handle(moves.importExample)).Name("imports.example")
-	p.importRoute(route.Post("/imports", handle(moves.storeImport)).Name("imports.store"), resource)
-	route.Get("/imports/{import}/failures", handle(moves.importFailures)).Name("imports.failures")
+	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
+		route.Post("/exports", handle(moves.storeExport)).Name("store")
+		route.Get("/exports/streams/{token}", handle(moves.streamExport)).Name("stream")
+		route.Get("/{exports}/{file}", handle(moves.downloadExport)).Name("show").Where("exports", routing.In("exports"))
+	})
+	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
+		route.Get("/imports/example", handle(moves.importExample)).Name("example")
+		p.importRoute(route.Post("/imports", handle(moves.storeImport)).Name("store"), resource)
+		route.Get("/imports/{import}/failures", handle(moves.importFailures)).Name("failures")
+	})
 }
+
+// The names of an export's and an import's routes under their resource's,
+// as exports.store.
+const (
+	exportsRoute = "exports"
+	importsRoute = "imports"
+)
 
 // importRoute lets the import's route take a file as large as the
 // resource's import reads.
@@ -195,6 +232,10 @@ func (p *Panel[U]) importRoute(route *routing.Route, resource AnyResource) {
 	if limited, ok := resource.(interface{ importBytes() int64 }); ok && limited.importBytes() > 0 {
 		route.Limits(web.Limits{Uploads: limited.importBytes() + 1<<20})
 	}
+}
+
+func (r *Resource[M, U]) hasTransfers() bool {
+	return r.exporter != nil || r.importer != nil
 }
 
 func (r *Resource[M, U]) importBytes() int64 {
@@ -208,6 +249,12 @@ func (r *Resource[M, U]) importBytes() int64 {
 // registerTransfers registers the jobs of the queued exports and imports,
 // and the panel for them to find.
 func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
+	if !slices.ContainsFunc(p.resources, func(resource AnyResource) bool {
+		moves, ok := resource.(interface{ hasTransfers() bool })
+		return ok && moves.hasTransfers()
+	}) {
+		return
+	}
 	p.remember(app.Config())
 	app.Jobs(exportPlan[U]{}, exportRange[U]{}, exportDone[U]{}, importChunk[U]{}, importDone[U]{})
 }
@@ -285,7 +332,7 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	req := web.NewRequest(request)
+	req := jobRequest(request)
 	req.SetPathValue("tenant", at.Tenant)
 	resolved, err := p.languages.resolve(req, user)
 	if err != nil {
@@ -306,13 +353,24 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	return p, resource, ctx, nil
 }
 
-// isPermanent reports whether err ends a run for good, as a denial or a
-// missing record does, rather than one that a retry may get past.
-func isPermanent(err error) bool {
-	if _, ok := errors.AsType[*auth.Denial](err); ok {
-		return true
-	}
-	status := web.StatusOf(err)
+// jobRequest wraps request, which a job builds on its own context, as the
+// request that the resource's reads and writes take. Its context stays the
+// job's, which carries the application, where web.NewRequest's carries a
+// bare kernel's.
+func jobRequest(request *http.Request) *web.Request {
+	return web.NewRequest(request).WithContext(request.Context())
+}
 
-	return status >= 400 && status < 500
+// jobError returns err as a job of an export or an import returns it: a
+// denial or a missing record fails the job for good, since no retry gets
+// past it.
+func jobError(err error) error {
+	if _, ok := errors.AsType[*auth.Denial](err); ok {
+		return queue.Fail(err)
+	}
+	if status := web.StatusOf(err); err != nil && status >= 400 && status < 500 {
+		return queue.Fail(err)
+	}
+
+	return err
 }

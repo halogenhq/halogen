@@ -118,6 +118,8 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.LabelKey = "table." + string(builtin)
 		if kind == ActionBulk {
 			action.Schema.Icon = "download"
+		} else {
+			action.Schema.IsResourceAction = new(true)
 		}
 	}
 	if kind == ActionBulk {

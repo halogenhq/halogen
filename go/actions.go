@@ -102,7 +102,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	var problems []error
 	for place := range places {
 		if !r.actions.set[place] {
-			r.actions.bound[place] = defaults[place]
+			r.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
 			continue
 		}
 		r.actions.bound[place] = nil

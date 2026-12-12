@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +26,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // importLimit is how many imports a user starts a minute.
@@ -174,8 +177,10 @@ func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *we
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, r.imports.MaxBytes+1))
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -275,10 +280,12 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 		input[column.Name] = value
 	}
 	var record *M
-	if resolve := r.imports.Resolve; resolve != "" && input[resolve].Kind() != 'n' && len(input[resolve]) > 0 {
-		var value any
-		if err := json.Unmarshal(input[resolve], &value); err != nil {
-			return false, "", err
+	if resolve := r.imports.Resolve; resolve != "" && len(input[resolve]) > 0 && input[resolve].Kind() != 'n' {
+		value, err := r.writtenValue(ctx, resolve, input[resolve])
+		if err != nil {
+			// A value that the field can't take matches no record, and the
+			// create's validation says why.
+			value = nil
 		}
 		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(ctx)
 		if err != nil {
@@ -305,6 +312,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 		return false, "", err
 	}
 	write := func(ctx context.Context) error {
+		ctx = context.WithValue(ctx, importedKey{}, slices.Collect(maps.Keys(input)))
 		method := http.MethodPost
 		if record != nil {
 			method = http.MethodPatch
@@ -318,7 +326,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 		}
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json")
-		req := web.NewRequest(request)
+		req := jobRequest(request)
 		if record == nil {
 			if err := r.AuthorizeCreate(req); err != nil {
 				return err
@@ -326,7 +334,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 			_, err := r.Store(req)
 			return err
 		}
-		if err := r.Authorize(req, "update", record); err != nil {
+		if err := r.Authorize(req, schema.RecordAbilityUpdate, record); err != nil {
 			return err
 		}
 		return r.Update(req, record)
@@ -344,6 +352,61 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 	}
 
 	return false, "", err
+}
+
+// writtenValue returns the value that the form's field of column writes
+// of value, as its record holds it, such as an address lowercased, which
+// the import finds its record by.
+func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
+	field, ok := r.input(column, OperationCreate)
+	var state any
+	if err := json.Unmarshal(value, &state); err != nil || !ok {
+		return state, err
+	}
+	if field.Clean != nil {
+		state = field.Clean(ctx, state)
+	}
+	cleaned, err := json.Marshal(state)
+	if err != nil {
+		return nil, err
+	}
+	wire := reflect.New(field.WireType()).Elem()
+	if err := json.Unmarshal(cleaned, wire.Addr().Interface()); err != nil {
+		return nil, err
+	}
+	written := reflect.New(field.Field.Type).Elem()
+	if field.Dehydrate == nil {
+		written.Set(wire)
+	} else if err := field.Dehydrate(wire, written); err != nil {
+		return nil, err
+	}
+	for written.Kind() == reflect.Pointer && !written.IsNil() {
+		written = written.Elem()
+	}
+
+	return written.Interface(), nil
+}
+
+// importedKey is the context key of a row of an import, which holds the
+// columns that the row writes.
+type importedKey struct{}
+
+// imported returns fields as the request on ctx writes them: a row of an
+// import writes its columns even when the page shows their fields disabled
+// or read-only, as a column that only an import sets.
+func imported(ctx context.Context, fields []bind.Input) []bind.Input {
+	columns, ok := ctx.Value(importedKey{}).([]string)
+	if !ok {
+		return fields
+	}
+	fields = slices.Clone(fields)
+	for i, field := range fields {
+		if slices.Contains(columns, field.Field.Column) {
+			fields[i].Unwritten = slices.Clone(field.HiddenOn)
+		}
+	}
+
+	return fields
 }
 
 // relatedKey returns, as JSON, the key of the record of column's related
@@ -429,7 +492,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		if err := disk.Put(ctx, importFailuresFile(run.Origin.Owner, run.Origin.Resource, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
 			return err
 		}
-		link, err := urls.Route(ctx, p.routeName(r.labels.Slug, "imports.failures"), routeParams(ctx, "import", run.ID)...)
+		link, err := urls.Route(ctx, p.routeName(r.labels.Slug, importsRoute+".failures"), routeParams(ctx, "import", run.ID)...)
 		if err != nil {
 			return err
 		}
@@ -516,6 +579,9 @@ type importChunk[U auth.Authenticatable] struct {
 	User   *U           `json:"user" queue:"model"`
 }
 
+// Resource returns the slug of the resource that the job imports into.
+func (j importChunk[U]) Resource() string { return j.Import.Origin.Resource }
+
 // JobName names the job for the panel's user type.
 func (importChunk[U]) JobName() string { return "halogen.imports.chunk:" + userTypeName[U]() }
 
@@ -523,10 +589,10 @@ func (importChunk[U]) JobName() string { return "halogen.imports.chunk:" + userT
 func (j importChunk[U]) Handle(ctx context.Context) error {
 	p, resource, ctx, err := resume(ctx, j.Import.Origin, j.User)
 	if err != nil {
-		return err
+		return jobError(err)
 	}
 
-	return resource.importChunk(ctx, p, &j.Import, j.Chunk)
+	return jobError(resource.importChunk(ctx, p, &j.Import, j.Chunk))
 }
 
 // importDone is the callback of an import's batch: it tells the user what
@@ -535,6 +601,9 @@ type importDone[U auth.Authenticatable] struct {
 	Import queuedImport `json:"import"`
 	User   *U           `json:"user" queue:"model"`
 }
+
+// Resource returns the slug of the resource that the job imports into.
+func (j importDone[U]) Resource() string { return j.Import.Origin.Resource }
 
 // JobName names the callback for the panel's user type.
 func (importDone[U]) JobName() string { return "halogen.imports.done:" + userTypeName[U]() }
