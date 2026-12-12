@@ -70,6 +70,8 @@ type Table struct {
 	poll                  time.Duration
 	pageSizes             []int
 	pages                 paging
+	withoutPagination     bool
+	searchDebounce        *int64
 	allPageOption         bool
 	defaultPageSize       int
 	extremeLinks          bool
@@ -283,6 +285,22 @@ func (t *Table) WithoutCreateAnother() *Table {
 	return t
 }
 
+// WithoutPagination shows up to MaxSelectableRecords at once, with no page size menu.
+func (t *Table) WithoutPagination() *Table {
+	t.withoutPagination = true
+	t.pages = pagingSimple
+	return t
+}
+
+// SearchDebounce sets how long to wait after typing before searching.
+func (t *Table) SearchDebounce(delay time.Duration) *Table {
+	if delay < 0 {
+		t.problems = append(t.problems, errors.New("the search delay cannot be negative"))
+	}
+	t.searchDebounce = new(delay.Milliseconds())
+	return t
+}
+
 // SearchPlaceholder sets the search input's placeholder, in place of the
 // one that names the searched columns, as in "Search title or slug".
 func (t *Table) SearchPlaceholder(placeholder string) *Table {
@@ -320,7 +338,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
-	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple || t.clientSide}
+	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
@@ -401,8 +419,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		defaultSize = t.defaultPageSize
 	}
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
-	if t.clientSide {
-		// The browser sorts and searches one page of every record.
+	if t.withoutPagination {
+		if cursor {
+			problems = append(problems, errors.New("a table without pagination cannot use CursorPaginate"))
+		}
 		table.PageSizes = []int{maxSelectable}
 	}
 	table.Schema = schema.Table{
@@ -422,7 +442,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
-		&table.Schema.WithoutPagination:       t.clientSide,
+		&table.Schema.WithoutPagination:       t.withoutPagination,
 		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
@@ -456,6 +476,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
 	}
+	table.Schema.SearchDebounce = t.searchDebounce
 	if t.searchPlaceholder != "" {
 		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
 	}

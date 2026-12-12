@@ -40,7 +40,7 @@ func TestAReorderableTableListsItsRecordsByTheirPositionsAlone(t *testing.T) {
 		t.Errorf("a direction without an order binds with %v", err)
 	}
 	probe, s = bindProbe[slot]()
-	bound, err := table.New(table.NewTextColumn(&s.Title)).
+	bound, err := table.New(table.NewTextColumn(&s.Title)).WithoutPagination().
 		DefaultSortBy(table.NewSort(&s.Position, table.SortDirectionDesc)).
 		Reorderable(&s.Position).
 		ReorderDirection(table.SortDirectionDesc).
@@ -55,4 +55,15 @@ func TestAReorderableTableListsItsRecordsByTheirPositionsAlone(t *testing.T) {
 
 func bindProbe[M any]() (*bind.Probe, *M) {
 	return bind.NewProbe[M]()
+}
+
+func TestReorderRequiresAnUngroupedListOnOnePage(t *testing.T) {
+	probe, s := bindProbe[slot]()
+	list := table.New(table.NewTextColumn(&s.Title)).DefaultSort(&s.Position, table.SortDirectionAsc).Reorderable(&s.Position)
+	if _, err := list.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "WithoutPagination") {
+		t.Errorf("paged reorder: %v", err)
+	}
+	if _, err := list.WithoutPagination().Groups(table.NewGroup(&s.Title)).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "grouped") {
+		t.Errorf("grouped reorder: %v", err)
+	}
 }

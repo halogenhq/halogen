@@ -191,7 +191,7 @@ func (t *Table) RecordActionsPosition(position schema.RecordActionsPosition) *Ta
 func (t *Table) ClientSide() *Table {
 	t.clientSide = true
 
-	return t
+	return t.WithoutPagination()
 }
 
 // present writes the table's presentation into its schema, with names, the

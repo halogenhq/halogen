@@ -18,7 +18,7 @@ type reorder struct {
 // the records in order, by dragging a row's handle or with the keyboard,
 // and keeps each record's position, from 1, in the integer column of field:
 //
-//	table.New(...).DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).Reorderable(&c.Position)
+//	table.New(...).WithoutPagination().DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).Reorderable(&c.Position)
 //
 // The list sends the order of every record of the resource's scope to
 // POST {panel}/{resource}/reorderings, which writes the positions in one
@@ -74,6 +74,12 @@ func (o reorder) bind(probe *bind.Probe, table *bind.Table, defaultSort []*Sort)
 			name = "Desc"
 		}
 		return fmt.Errorf("it keeps its order in the %s column, so it lists its records by it: set DefaultSortBy(table.NewSort(&...%s, table.SortDirection%s)) alone as its default sort", field.Column, field.Column, name)
+	}
+	if table.Schema.WithoutPagination == nil {
+		return errors.New("a reorderable table shows every record on one page: add WithoutPagination or ClientSide")
+	}
+	if len(table.Groups) > 0 {
+		return errors.New("a grouped table cannot be reordered: remove Groups or Reorderable")
 	}
 	table.Reorder = &bind.Reorder{Column: field.Column, Index: field.Index, Descending: direction == SortDirectionDesc}
 	table.Schema.Reorderable = new(true)

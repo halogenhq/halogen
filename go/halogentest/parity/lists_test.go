@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"testing"
+	"time"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -24,6 +25,9 @@ func init() {
 		"tables/table-cards":    tableCards,
 		"tables/table-options":  tableOptions,
 		"tables/saved-views":    savedViews,
+		"tables/reordering":     reordering,
+		"tables/table-query":    tableQuery,
+		"tables/summaries":      summaries,
 	})
 }
 
@@ -289,5 +293,70 @@ func savedViews(t testing.TB) []any {
 				{ID: "01JE0000000000000000000002", Name: "This week's tutorials", State: schema.TableState{Query: "sort=-title"}, Shared: true},
 			},
 		}}), roleNamed("button", "table.view"), roleNamed("button", "table.views.label")),
+	}
+}
+
+func reordering(t testing.TB) []any {
+	build := func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title)).WithoutPagination().DefaultSort(&p.Position, table.SortDirectionAsc).Reorderable(&p.Position)
+	}
+	enable := roleNamed("button", "table.reorder.enable")
+	return []any{
+		listCase(t, "a list whose records the user puts in order, by the button that lets them", build, posts, enable, role("columnheader", "Title")),
+		clicking(listCase(t, "the rows that move by their handles, which the button turns on", build, posts,
+			roleNamed("button", "table.reorder.disable"), roleNamedWith("button", "forms.fields.sortable.handle", map[string]any{"label": "Rust in production"})), enable),
+	}
+}
+
+func tableQuery(t testing.TB) []any {
+	grouped := func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status).Sortable()).Groups(table.NewGroup(&p.Status).Label("Status").Collapsible())
+	}
+	groups := []schema.RecordGroup{
+		{Key: new("published"), Title: new("Published"), Count: 1},
+		{Key: new("draft"), Title: new("Draft"), Start: 1, Count: 1},
+	}
+	sorted := listCase(t, "a list grouped by status under collapsible group rows, sorted by two columns in turn", grouped, posts,
+		role("button", "Published"), role("button", "Draft"), roleNamed("combobox", "table.group.label"), role("columnheader", "Title"), text("Rust in production"))
+	collapsed := listCase(t, "a group row that collapses its records", grouped, posts, role("button", "Draft"), text("Draft: async traits"))
+	tabs := listCase(t, "tabs whose badges take their colors, opening on the default tab", func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title)).Tabs(table.NewTab("all").Label("All"),
+			table.NewTab("drafts").Label("Drafts").Filter(&p.Status, "draft").BadgeCount().BadgeColor(schema.ColorWarning)).DefaultTab("drafts")
+	}, posts, role("tab", "All"), map[string]any{"role": "tab"}, text("7"))
+	return []any{
+		clicking(withProps(sorted, map[string]any{"groups": groups, "query": map[string]any{
+			"group": schema.SortLevel{Name: "status", Descending: true}, "sort": []schema.SortLevel{{Name: "status"}, {Name: "title", Descending: true}},
+		}}), roleNamed("button", "table.view")),
+		clicking(withProps(collapsed, map[string]any{"groups": groups, "query": map[string]any{"group": schema.SortLevel{Name: "status"}}}), role("button", "Published")),
+		withProps(tabs, map[string]any{"tabCounts": map[string]int{"drafts": 7}}),
+		listCase(t, "a search that names its columns, beside a column's search of its own", func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title).Searchable(), table.NewTextColumn(&p.Status).SearchableIndividually()).SearchDebounce(250 * time.Millisecond)
+		}, posts, roleNamed("textbox", "table.search"), roleNamedWith("textbox", "table.search_column", map[string]any{"label": "Status"})),
+	}
+}
+
+func summaries(t testing.TB) []any {
+	footer := listCase(t, "a footer that sums and averages the page's fees apart from all the records', and ranges their reading times", func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title),
+			table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewSum().Label("Total fees"), table.NewAverage()),
+			table.NewTextColumn(&p.ReadingTime).Numeric(0).Suffix(" min").Summarize(table.NewRange()))
+	}, posts, roleNamed("rowheader", "table.summary.page"), roleNamedWith("rowheader", "table.summary.all", map[string]any{"label": "posts"}),
+		text("Total fees"), text("$3,750.50"), text("$1,875.25"), text("7 min to 12 min"))
+	grouped := listCase(t, "a group's row of summaries under its records, over all of the group's records", func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewSum())).Groups(table.NewGroup(&p.Status).Label("Status"))
+	}, posts, role("rowheader", "Published"), role("rowheader", "Draft"), text("$0.00"))
+	return []any{
+		withProps(footer, map[string]any{"summaries": map[string]any{
+			"page": map[string]any{"fee": map[string]float64{"sum": 1250.5, "average": 1250.5}, "reading_time": map[string]any{"range": map[string]int{"min": 7, "max": 7}}},
+			"all":  map[string]any{"fee": map[string]float64{"sum": 3750.5, "average": 1875.25}, "reading_time": map[string]any{"range": map[string]int{"min": 7, "max": 12}}},
+		}}),
+		withProps(grouped, map[string]any{
+			"query": map[string]any{"group": schema.SortLevel{Name: "status", Descending: true}},
+			"groups": []schema.RecordGroup{
+				{Key: new("published"), Title: new("Published"), Count: 1, Summaries: map[string]jsontext.Value{"fee": jsontext.Value(`{"sum":1250.5}`)}},
+				{Key: new("draft"), Title: new("Draft"), Start: 1, Count: 1, Summaries: map[string]jsontext.Value{"fee": jsontext.Value(`{"sum":0}`)}},
+			},
+			"summaries": map[string]any{"all": map[string]any{"fee": map[string]float64{"sum": 1250.5}}},
+		}),
 	}
 }
