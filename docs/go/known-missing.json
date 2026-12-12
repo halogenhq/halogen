@@ -4,7 +4,7 @@
     {
       "page": "actions/built-in-actions",
       "phase": "P70",
-      "reason": "the built-in restore and force-delete actions need soft deletes (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "actions/bulk-actions",
@@ -49,7 +49,7 @@
     {
       "page": "actions/undo",
       "phase": "P70",
-      "reason": "inverse patches, the Undo endpoint and restore remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "actions/url-actions",
@@ -59,7 +59,7 @@
     {
       "page": "concepts/authorization",
       "phase": "P70",
-      "reason": "halogen.Policy has no Restore or ForceDelete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "concepts/performance",
@@ -280,12 +280,12 @@
     {
       "page": "panels/breadcrumbs",
       "phase": "P70",
-      "reason": "the examples need page headings (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "panels/clusters",
       "phase": "P70",
-      "reason": "schema and custom pages can join a cluster, but resources and dashboards lack a public cluster setter (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "panels/command-palette",
@@ -483,12 +483,12 @@
     {
       "page": "resources/nested-resources",
       "phase": "P70",
-      "reason": "parent badges, nested exports, imports and relation managers remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/record-pages",
       "phase": "P70",
-      "reason": "record page uploads and relation pages remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/record-stores",
@@ -518,7 +518,7 @@
     {
       "page": "resources/soft-deletes",
       "phase": "P70",
-      "reason": "the trash, restore and force delete need soft deletes (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/stale-saves",
@@ -613,7 +613,7 @@
     {
       "page": "tables/trashed-filter",
       "phase": "P70",
-      "reason": "the filter needs soft deletes, restore and force delete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "tenancy/billing",
@@ -690,7 +690,7 @@
     {
       "page": "testing/resources",
       "phase": "P70",
-      "reason": "the trash tests need restore and force delete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "testing/set-up",

@@ -89,6 +89,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		HeaderWidgets: headerWidgets,
 		FooterWidgets: footerWidgets,
 	}
+	if page.Heading, err = pg.heading(r, RecordLessPageIndex); err != nil {
+		return web.Fail(err)
+	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
@@ -435,13 +438,21 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render(pageCreate, inertia.Props{
+	props := inertia.Props{
 		"resource":      resourceProp,
 		"actionStates":  actionStates,
 		"formActions":   formActions,
 		"headerActions": headerActions,
 		"optionLabels":  schema.OptionLabels{},
-	})
+	}
+	heading, err := pg.heading(r, RecordLessPageCreate)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if heading != nil {
+		props["heading"] = heading
+	}
+	return inertia.Render(pageCreate, props)
 }
 
 // formFilling is a resource whose create page starts its form with the
@@ -833,7 +844,7 @@ func (pg *resourcePages[U]) listSubNavigation(r *web.Request, lazy inertia.Props
 	}); ok {
 		if resource, record, key, slug := parent.parentRecord(); resource != nil {
 			owner := &resourcePages[U]{panel: pg.panel, resource: resource}
-			return owner.recordSubNavigation(r, record, key, slug)
+			return owner.recordNavigation(r, record, key, slug, lazy)
 		}
 	}
 	c := clusterOf(pg.resource)
@@ -855,7 +866,7 @@ func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active
 		if err != nil {
 			return nil, err
 		}
-		return pg.recordSubNavigation(r, record, key, active)
+		return pg.recordNavigation(r, record, key, active, lazy)
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {

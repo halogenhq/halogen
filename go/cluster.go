@@ -136,6 +136,9 @@ func (p *Panel[U]) clusterMembers() []any {
 	for _, resource := range p.resources {
 		members = append(members, resource)
 	}
+	for _, dashboard := range p.dashboards {
+		members = append(members, dashboard)
+	}
 	for _, page := range p.pages {
 		members = append(members, page)
 	}
@@ -338,4 +341,30 @@ func (p *Panel[U]) clusterProblems() []error {
 	}
 
 	return problems
+}
+
+// Cluster places the dashboard under a cluster's prefix and navigation.
+func (d *Dashboard[U, F]) Cluster(c *Cluster) *Dashboard[U, F] {
+	d.in = c
+	return d
+}
+
+func (d *Dashboard[U, F]) cluster() *Cluster { return d.in }
+
+func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page schema.DashboardProps, lazy inertia.Props) *web.Response {
+	if d.in != nil {
+		items, badges, err := p.clusterProps(r, d.in, d.in.path(d.slug))
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.SubNavigation = items
+		page.Breadcrumbs = []schema.Breadcrumb{d.in.crumb(p.base(r)), {Title: d.title}}
+		if lazy == nil {
+			lazy = inertia.Props{}
+		}
+		for name, value := range badges {
+			lazy[name] = value
+		}
+	}
+	return render(pageDashboard, page, lazy)
 }

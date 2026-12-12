@@ -66,7 +66,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 		records = listing.Rows
 	} else {
 		query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-		builder, _, err := bind.List(req, r.scoped(req).WhereIn(r.routeKey, keys), list, query, r.keyColumn)
+		builder, _, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, r.withCount)
 		if err != nil {
 			return nil, err
 		}

@@ -36,7 +36,7 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 		t.Errorf("the breadcrumbs are %+v", crumbs)
 	}
 	items := page.Prop[[]schema.SubNavigationItem]("subNavigation")
-	if len(items) != 3 || items[2].IsActive == nil || !*items[2].IsActive {
+	if len(items) != 4 || items[3].Label != "Access" || items[2].IsActive == nil || !*items[2].IsActive {
 		t.Errorf("the sub-navigation is %+v", items)
 	}
 

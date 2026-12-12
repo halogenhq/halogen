@@ -210,23 +210,21 @@ type transfers[U auth.Authenticatable] interface {
 // file, the import's example, POST imports and an import's failed rows.
 func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]) {
 	resource := pages.resource
-	moves, ok := resource.(transfers[U])
+	_, ok := resource.(transfers[U])
 	if !ok {
 		p.recordPageRoutes(route, pages, nil)
 		return
 	}
-	handle := func(handler func(*Panel[U], *web.Request) *web.Response) web.Handler {
-		return func(r *web.Request) *web.Response { return handler(p, r) }
-	}
+	handle := pages.transferHandler(false)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", handle(moves.storeExport)).Name("store")
-		route.Get("/exports/streams/{token}", handle(moves.streamExport)).Name("stream")
+		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
+		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
 	})
-	p.recordPageRoutes(route, pages, handle(moves.downloadExport))
+	p.recordPageRoutes(route, pages, handle(transfers[U].downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
-		route.Get("/imports/example", handle(moves.importExample)).Name("example")
-		p.importRoute(route.Post("/imports", handle(moves.storeImport)).Name("store"), resource)
-		route.Get("/imports/{import}/failures", handle(moves.importFailures)).Name("failures")
+		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
+		p.importRoute(route.Post("/imports", handle(transfers[U].storeImport)).Name("store"), resource)
+		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
 	})
 }
 
@@ -344,7 +342,7 @@ func (p *Panel[U]) panelID() string { return p.id }
 // that at names, before it is bound to its owner record, which tells where
 // the manager's export and import keep their files.
 func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
-	pages := &resourcePages[U]{panel: p, resource: p.resourceBySlug(at.Resource)}
+	pages := &resourcePages[U]{panel: p, resource: p.transferResource(at)}
 	if pages.resource == nil {
 		return nil, false
 	}
@@ -377,7 +375,9 @@ func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (t
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	resource.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: relation})
+	at := resourceOrigin(r, pg.panel, pg.resource)
+	at.Record, at.Relation = r.PathValue("record"), relation
+	resource.placeTransfers(at)
 
 	return resource, nil
 }
@@ -392,15 +392,7 @@ func (r *Resource[M, U]) placeTransfers(at origin) {
 // of each relation manager of pages' resource under
 // {record}/relations/{relation}, as transferRoutes does a resource's.
 func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resourcePages[U]) {
-	handle := func(handler func(transfers[U], *Panel[U], *web.Request) *web.Response) web.Handler {
-		return func(r *web.Request) *web.Response {
-			resource, err := pages.managedTransfers(r, r.PathValue("relation"))
-			if err != nil {
-				return web.Fail(err)
-			}
-			return handler(resource, p, r)
-		}
-	}
+	handle := pages.transferHandler(true)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
 		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
 		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")

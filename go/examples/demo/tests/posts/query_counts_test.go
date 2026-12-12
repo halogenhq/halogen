@@ -100,8 +100,8 @@ func TestTheBellCountsOnlyTheUnreadNotifications(t *testing.T) {
 func TestTheBadgesCountOnlyWhatTheyShow(t *testing.T) {
 	log, list := postsList(t)
 	list.ReloadOnly("navigationBadges").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("navigationBadges").Etc() })
-	// The Calendar's badge counts this week's meetups.
-	log.assertRead(t, "meetups")
+	// The calendar counts this week's meetups and the queue counts pending comments under this title's posts.
+	log.assertRead(t, "meetups", "comments", "posts")
 }
 
 func TestTheWeeklyChartCountsOnlyItsPosts(t *testing.T) {

@@ -85,21 +85,17 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
 		route.Prefix("/" + slug).Name(dotted(slug) + ".").Group(func(route *routing.Router) {
-			p.recordRoutes(route, func(*web.Request) (*resourcePages[U], error) { return pages, nil }, pages)
+			p.recordRoutes(route, pages)
 			p.nestedRoutes(route, resource)
 		})
 	}
 }
 
-// recordRoutes registers a resource's routes, whose handlers answer
-// through the pages that resolve returns for the request. A nested
-// resource's, which has no own pages, leave out its create's and its records' View
-// pages, which answer through its parent's record routes, its exports and
-// imports, and its relation managers.
-func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Request) (*resourcePages[U], error), pages *resourcePages[U]) {
+// A nested resource shares store and show with its parent's routes.
+func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) {
 	handle := func(handler func(*resourcePages[U], *web.Request) *web.Response) web.Handler {
 		return func(r *web.Request) *web.Response {
-			pages, err := resolve(r)
+			pages, err := pages.resolve(r)
 			if err != nil {
 				return web.Fail(err)
 			}
@@ -111,6 +107,8 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Reque
 	route.Get("/create", handle((*resourcePages[U]).create)).Name("create")
 	route.Post("/form-state", handle((*resourcePages[U]).formState)).Name("form-state").Middleware(precognitionThrottle)
 	route.Post("/form-actions/{action}", handle((*resourcePages[U]).formAction)).Name("form-actions")
+	route.Post("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo")
+	route.Delete("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo.destroy")
 	route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).bulkAction)).Name("bulk-actions").Middleware(precognitive)
 	route.Post("/actions/{action}", handle((*resourcePages[U]).resourceAction)).Name("resource-actions").Middleware(precognitive)
 	if p.savedViews != nil {
@@ -140,25 +138,25 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Reque
 	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
 	route.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update").Middleware(precognitive)
 	route.Post("/{record}/actions/{action}", handle((*resourcePages[U]).action)).Name("actions").Middleware(precognitive)
-	if pages == nil {
+	if parentOf(pages.resource) != nil {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
 		route.Get("/{record}/{downloads}/{token}", handle((*resourcePages[U]).actionDownload)).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
-		return
+	} else {
+		route.Post("/", pages.store).Name("store").Middleware(precognitive)
+		route.Get("/{record}", pages.show).Name("show")
+		p.childRoutes(route, pages)
 	}
-	route.Post("/", pages.store).Name("store").Middleware(precognitive)
-	route.Get("/{record}", pages.show).Name("show")
 	p.transferRoutes(route, pages)
-	p.childRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
-		route.Post("/", pages.relationStore).Name("store").Middleware(precognitive)
-		route.Get("/{related}", pages.relationEdit).Name("edit")
-		route.Patch("/{related}", pages.relationUpdate).Name("update").Middleware(precognitive)
-		route.Post("/{related}/actions/{action}", pages.relationAction).Name("actions").Middleware(precognitive)
-		route.Post("/bulk-actions/{action}", pages.relationBulkAction).Name("bulk-actions").Middleware(precognitive)
-		route.Post("/actions/{action}", pages.relationLink).Name("links")
-		route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
-		route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
+		route.Post("/", handle((*resourcePages[U]).relationStore)).Name("store").Middleware(precognitive)
+		route.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
+		route.Patch("/{related}", handle((*resourcePages[U]).relationUpdate)).Name("update").Middleware(precognitive)
+		route.Post("/{related}/actions/{action}", handle((*resourcePages[U]).relationAction)).Name("actions").Middleware(precognitive)
+		route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).relationBulkAction)).Name("bulk-actions").Middleware(precognitive)
+		route.Post("/actions/{action}", handle((*resourcePages[U]).relationLink)).Name("links")
+		route.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages[U]).relationLinkOptions)).Name("links.options")
+		route.Get("/fields/{field}/options", handle((*resourcePages[U]).relationFieldOptions)).Name("fields.options")
 		p.relationTransferRoutes(route, pages)
 	})
 }

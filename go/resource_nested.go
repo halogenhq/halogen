@@ -88,8 +88,17 @@ func parentOf(resource AnyResource) AnyResource {
 // nestedProblems resolves the relationship that a nested resource's records
 // belong to their parent's through.
 func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
+	if r.parentBadge != nil && (r.nested == nil || r.parentType != r.nested.parent.(interface{ modelType() reflect.Type }).modelType()) {
+		return []error{fmt.Errorf("ParentNavigationBadgeFunc needs the model of its ParentResource")}
+	}
 	if r.nested == nil {
 		return nil
+	}
+	if r.badge != nil {
+		return []error{fmt.Errorf("a nested resource needs ParentNavigationBadgeFunc instead of NavigationBadgeFunc")}
+	}
+	if r.IsSimple() {
+		return []error{fmt.Errorf("a nested resource cannot be simple")}
 	}
 	relation, err := r.nested.relationship(probe, p)
 	if err != nil {
@@ -219,9 +228,9 @@ type nestedResource interface {
 func (p *Panel[U]) nestedRoutes(route *routing.Router, parent AnyResource) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
-		pages := p.nestedPages(child)
+		pages := &resourcePages[U]{panel: p, resource: child}
 		route.Prefix("/{parent}/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
-			p.recordRoutes(route, pages, nil)
+			p.recordRoutes(route, pages)
 		})
 	}
 }
@@ -271,4 +280,11 @@ func (r *Resource[M, U]) parentRecord() (AnyResource, any, string, string) {
 	}
 
 	return r.nested.parent, r.nested.record, r.nested.key, r.nested.slug
+}
+
+func (pg *resourcePages[U]) resolve(r *web.Request) (*resourcePages[U], error) {
+	if parentOf(pg.resource) == nil {
+		return pg, nil
+	}
+	return pg.panel.nestedPages(pg.resource)(r)
 }

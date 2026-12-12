@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -19,8 +20,9 @@ import (
 )
 
 // origin is where a run of background work started: the panel, the
-// tenant's segment and key, the resource and the user who started it, for
-// a relation manager's the owner record's route key and the relation, and
+// tenant's segment and key, the resource and the user who started it, a
+// nested resource's parent record, for a relation manager's the owner
+// record's route key and the relation, and
 // the locale, the time zone and the formatting locale of the request, which
 // the run's jobs, callbacks and workflow steps write their messages in.
 type origin struct {
@@ -28,6 +30,7 @@ type origin struct {
 	Tenant           string `json:"tenant,omitzero"`
 	TenantKey        string `json:"tenantKey,omitzero"`
 	Resource         string `json:"resource"`
+	Parent           string `json:"parent,omitzero"`
 	Record           string `json:"record,omitzero"`
 	Relation         string `json:"relation,omitzero"`
 	Owner            string `json:"owner"`
@@ -57,10 +60,10 @@ func originOf(req *web.Request, p interface{ panelID() string }, slug string) or
 // list, or the relation manager that r's records are bound to.
 func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
 	if r.relation == nil || r.relation.at.Relation == "" {
-		return originOf(req, p, r.labels.Slug)
+		return resourceOrigin(req, p, r)
 	}
 	at := originOf(req, p, r.relation.at.Resource)
-	at.Record, at.Relation = r.relation.at.Record, r.relation.at.Relation
+	at.Parent, at.Record, at.Relation = r.relation.at.Parent, r.relation.at.Record, r.relation.at.Relation
 
 	return at
 }
@@ -78,6 +81,9 @@ func (o origin) withoutLocale() origin {
 // relation manager's owner record and relation.
 func (o origin) path() string {
 	path := panelDirectory(o.Panel, o.TenantKey) + "/" + o.Resource
+	if o.Parent != "" {
+		path += "/parents/" + hex.EncodeToString([]byte(o.Parent))
+	}
 	if o.Relation != "" {
 		path += "/relations/" + hex.EncodeToString([]byte(o.Record)) + "/" + o.Relation
 	}
@@ -108,22 +114,28 @@ func isPanelDirectory(name, id string) bool {
 }
 
 // fileName returns the name that the run's files download under, before
-// their extension: the resource's slug, or the relation manager's
-// relation.
+// their extension: the resource's slug, a nested resource's own segment,
+// or the relation manager's relation.
 func (o origin) fileName(slug string) string {
 	if o.Relation != "" {
 		return o.Relation
+	}
+	if o.Parent != "" {
+		return path.Base(slug)
 	}
 
 	return slug
 }
 
 // routeParams returns params, the parameters of a route of the run's list
-// or relation manager, after the tenant's, and the owner record's and the
-// relation's.
+// or relation manager, after the tenant's, the parent record's, and the
+// owner record's and the relation's.
 func (o origin) routeParams(ctx context.Context, params ...any) []any {
 	if o.Relation != "" {
 		params = append([]any{"record", o.Record, "relation", o.Relation}, params...)
+	}
+	if o.Parent != "" {
+		params = append([]any{"parent", o.Parent}, params...)
 	}
 
 	return routeParams(ctx, params...)
@@ -163,6 +175,7 @@ func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user
 	req := builtRequest(request)
 	req.SetPathValue("tenant", at.Tenant)
 	req.SetPathValue("record", at.Record)
+	req.SetPathValue("parent", at.Parent)
 	resolved := at.enter(req)
 	if at.Locale == "" {
 		if resolved, err = p.languages.resolve(req, user); err != nil {
@@ -198,7 +211,7 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	resource, ok := p.resourceBySlug(at.Resource).(transfers[U])
+	resource, ok := p.transferResource(at).(transfers[U])
 	if at.Relation != "" {
 		resource, ok = p.managerTransfers(at)
 	}
@@ -222,9 +235,9 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	if ctx, err = p.admitAgain(req, user); err != nil {
 		return nil, nil, nil, err
 	}
-	if at.Relation != "" {
-		pages := &resourcePages[U]{panel: p, resource: p.resourceBySlug(at.Resource)}
-		if resource, err = pages.managedTransfers(req.WithContext(ctx), at.Relation); err != nil {
+	if at.Parent != "" || at.Relation != "" {
+		pages := &resourcePages[U]{panel: p, resource: p.transferResource(at)}
+		if resource, err = pages.resolveTransfer(req.WithContext(ctx), at.Relation); err != nil {
 			return nil, nil, nil, err
 		}
 	}

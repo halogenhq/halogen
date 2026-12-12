@@ -104,7 +104,9 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 		}}
 	}
 	for _, dashboard := range s.pages {
-		targets = append(targets, page(dashboard, nil))
+		if !clustered(dashboard) {
+			targets = append(targets, page(dashboard, nil))
+		}
 	}
 	for _, schemaPage := range pages {
 		if !clustered(schemaPage) {

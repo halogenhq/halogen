@@ -101,7 +101,7 @@ func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
 		return query
 	}
 
-	return r.narrow(ctx, builder)
+	return r.untrashed(r.narrow(ctx, builder))
 }
 
 // bindWidgets binds items over target, refusing a widget placed twice and
