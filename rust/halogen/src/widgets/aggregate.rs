@@ -384,7 +384,24 @@ fn is_exact_average(aggregate: Aggregate) -> bool {
 pub(crate) fn decimal_average(sum: Option<Decimal>, count: i64) -> Option<Decimal> {
     let sum = sum.filter(|_| count > 0)?;
     let scale = sum.fractional_digit_count().max(0);
-    Some((&sum / Decimal::from(count)).round(scale))
+    Some(round_half_even(&sum / Decimal::from(count), scale))
+}
+
+// laravel-rust's `Decimal::round` breaks a tie to the even digit in 0.3.0 and away from zero on its 0.x branch.
+fn round_half_even(value: Decimal, scale: i64) -> Decimal {
+    let toward_zero = value.with_scale(scale);
+    let twice = &value + &value;
+    // A tie lies halfway between two values of the scale, so its double is a value of the scale.
+    if toward_zero == value || twice.with_scale(scale) != twice {
+        return value.round(scale);
+    }
+    let away = (&twice - &toward_zero).with_scale(scale);
+    let step = (&away - &toward_zero).abs();
+    if (&toward_zero / (&step + &step)).is_integer() {
+        toward_zero
+    } else {
+        away
+    }
 }
 
 /// The exact average of `column`'s values among `query`'s rows, from their sum and their count, which
@@ -1276,6 +1293,12 @@ mod tests {
         assert_eq!(decimal_average(Some(decimal("10.00")), 3), Some(decimal("3.33")));
         assert_eq!(decimal_average(Some(decimal("0.05")), 2), Some(decimal("0.02")));
         assert_eq!(decimal_average(Some(decimal("0.07")), 2), Some(decimal("0.04")));
+        assert_eq!(decimal_average(Some(decimal("-0.05")), 2), Some(decimal("-0.02")));
+        assert_eq!(decimal_average(Some(decimal("-0.07")), 2), Some(decimal("-0.04")));
+        assert_eq!(
+            decimal_average(Some(decimal("0.07")), 2).map(|average| average.to_string()),
+            Some("0.04".into())
+        );
         assert_eq!(decimal_average(Some(decimal("7")), 2), Some(decimal("4")));
         assert_eq!(decimal_average(Some(decimal("-10.00")), 4), Some(decimal("-2.50")));
     }
