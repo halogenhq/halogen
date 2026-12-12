@@ -643,7 +643,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     return ::core::result::Result::Err(::laravel::abort(500));
                 };
                 let input = replica.input(values, &record);
-                let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
+                let saved = self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
             let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);

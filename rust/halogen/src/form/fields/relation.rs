@@ -140,6 +140,18 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
         self
     }
 
+    /// Lets the user create a record of the related model in a modal, as
+    /// [`create_option_form`](Self::create_option_form) does, through the form that `form` builds
+    /// in place of its resource's, as in
+    /// `create_option_form_with(|form: Form<Venue>| form.components((TextInput::new(Venue::name).required(),)))`.
+    /// The record is saved through the related resource's write path, under its policy, with its
+    /// hooks and events. The panel fails to boot when the form has a field that the resource's own
+    /// form hasn't, or leaves out a column that a create needs.
+    pub fn create_option_form_with(mut self, form: impl FnOnce(Form<R>) -> Form<R>) -> Self {
+        self.options_mut().set_create_form(form(Form::new()));
+        self
+    }
+
     /// Lets the user edit the chosen record of the related model in a modal, through the form of its
     /// resource in the panel, under that resource's policy's `update`, and relabels it.
     pub fn edit_option_form(mut self) -> Self {
@@ -332,7 +344,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{FieldAccess, FormComponent, Operation, OptionFormGrant};
+    use crate::form::{FieldAccess, FormComponent, Operation, OptionFormGrant, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
@@ -443,6 +455,17 @@ mod tests {
             },
         );
         assert_eq!(shown(&access), (None, Some(json!(true))));
+    }
+
+    #[test]
+    fn a_create_option_form_of_its_own_offers_the_create_modal_with_its_form() {
+        let select = Select::relationship(Post::ID, User::NAME)
+            .create_option_form_with(|form: Form<User>| form.components((TextInput::new(User::NAME).required(),)));
+        let options = select.field.relationship().unwrap();
+        assert!(options.has_create_option_form() && !options.has_edit_option_form());
+        let form = options.create_form().expect("the select's own form");
+        let form = form.downcast_ref::<Form<User>>().expect("a form of the related model");
+        assert_eq!(form.fields().map(Field::name).collect::<Vec<_>>(), ["name"]);
     }
 
     #[test]

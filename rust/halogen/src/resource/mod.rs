@@ -140,6 +140,7 @@ pub struct RecordOptions {
     option_image: Option<Arc<LabelFn>>,
     parent: Option<&'static str>,
     create_option_form: bool,
+    create_form: Option<Arc<dyn Any + Send + Sync>>,
     edit_option_form: bool,
     ignore_record: bool,
     search: Option<String>,
@@ -164,6 +165,7 @@ impl RecordOptions {
             option_image: None,
             parent: None,
             create_option_form: false,
+            create_form: None,
             edit_option_form: false,
             ignore_record: false,
             search: None,
@@ -311,6 +313,18 @@ impl RecordOptions {
         self.create_option_form = true;
     }
 
+    /// The `Form` of the related model that the create option form shows and saves in place of its
+    /// resource's, when the select sets one (see
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)).
+    pub(crate) fn create_form(&self) -> Option<Arc<dyn Any + Send + Sync>> {
+        self.create_form.clone()
+    }
+
+    pub(crate) fn set_create_form<R: 'static>(&mut self, form: crate::form::Form<R>) {
+        self.create_option_form = true;
+        self.create_form = Some(Arc::new(form));
+    }
+
     pub(crate) fn set_edit_option_form(&mut self) {
         self.edit_option_form = true;
     }
@@ -362,6 +376,7 @@ impl fmt::Debug for RecordOptions {
             .field("search_columns", &self.search_columns)
             .field("parent", &self.parent)
             .field("create_option_form", &self.create_option_form)
+            .field("create_form", &self.create_form.is_some())
             .field("edit_option_form", &self.edit_option_form)
             .field("ignore_record", &self.ignore_record)
             .field("search", &self.search)

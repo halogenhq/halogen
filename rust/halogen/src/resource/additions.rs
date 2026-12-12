@@ -559,6 +559,18 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().create_form_for(user, fill)
     }
 
+    fn create_option_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        form: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        self.inner.schema().create_option_form_for(user, form)
+    }
+
+    fn create_option_form_problems(&self, form: &(dyn Any + Send + Sync)) -> Vec<String> {
+        self.inner.schema().create_option_form_problems(form)
+    }
+
     fn form_fields(&self) -> Vec<&Field> {
         self.inner.schema().form_fields()
     }

@@ -34,6 +34,8 @@ pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, pos
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
+use std::any::Any;
+
 use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
 
@@ -176,6 +178,14 @@ pub async fn form_for<M: 'static, U: PanelUser>(
     let mut access = form.access(user).await?;
     grant_option_forms(resource, form, user, &mut access).await?;
     Ok((form.to_schema_for(&access), access))
+}
+
+/// `form`, a create option form's (see
+/// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as the
+/// `Form` of `M` that a resource of `M` saves it through.
+pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&Form<M>> {
+    form.downcast_ref::<Form<M>>()
+        .ok_or_else(|| laravel::abort_with(500, "a create option form is a form of another model"))
 }
 
 /// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting

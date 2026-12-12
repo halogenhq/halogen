@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -163,7 +163,10 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
-    let (form, _) = related.schema().create_form_for(&user, Map::new()).await?;
+    let (form, _) = match create_form(&panel, &user, &slug, &field).await? {
+        Some(form) => related.schema().create_option_form_for(&user, &*form).await?,
+        None => related.schema().create_form_for(&user, Map::new()).await?,
+    };
     let schema = related.schema().declared();
     Ok(Json(OptionForm {
         heading: panel
@@ -187,16 +190,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
-    let saved = related
-        .writes()
-        .ok_or_else(|| laravel::abort(404))?
-        .store(
-            &user,
-            input,
-            &panel.related_resources(related),
-            panel.database_transactions,
-        )
-        .await;
+    let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
+    let resources = panel.related_resources(related);
+    let saved = match create_form(&panel, &user, &slug, &field).await? {
+        Some(form) => {
+            writes
+                .store_with_form(&user, &*form, input, &resources, panel.database_transactions)
+                .await
+        }
+        None => {
+            writes
+                .store(&user, input, &resources, panel.database_transactions)
+                .await
+        }
+    };
     let option = match saved {
         Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
         Err(error) => Err(error),
@@ -315,6 +322,25 @@ async fn option_form<'p, U: PanelUser>(
         .related(user, &*resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
+}
+
+/// The form that the relationship select `field` of the resource `slug` creates its related record
+/// through, in place of the related resource's own, when it sets one (see
+/// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)).
+async fn create_form<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    field: &str,
+) -> laravel::Result<Option<Arc<dyn Any + Send + Sync>>> {
+    let resource = panel.resource_at(user, slug).await?;
+    Ok(resource
+        .schema()
+        .form_fields()
+        .into_iter()
+        .filter(|candidate| candidate.name() == field)
+        .find_map(Field::relationship)
+        .and_then(RecordOptions::create_form))
 }
 
 /// The route key of the related record whose key is `key`, as a select holds it, which the related
