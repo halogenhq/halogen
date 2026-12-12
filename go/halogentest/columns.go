@@ -28,6 +28,15 @@ func UpdateColumn(browser *webtest.Client, record, name string, value any, versi
 	return browser.PatchJSON(record+"/columns/"+url.PathEscape(name), body)
 }
 
+// Reorder puts the records of the reorderable list at resource, such as
+// /admin/forge/categories, in the order of keys, their route keys, as the
+// list sends the order once the user drops a row:
+//
+//	halogentest.Reorder(editor.From("/admin/forge/categories"), "/admin/forge/categories", "releases", "news").AssertFound()
+func Reorder(browser *webtest.Client, resource string, keys ...string) *webtest.Response {
+	return browser.PostJSON(resource+"/reorderings", map[string]any{"keys": keys})
+}
+
 // TableRecordVersion returns the version of the record whose route key is
 // key as response, a list page, carries it in its recordVersions, which a
 // cell's write sends back, failing t when the list carries none.

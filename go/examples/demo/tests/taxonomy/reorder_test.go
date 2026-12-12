@@ -19,8 +19,7 @@ func TestAnEditorMovesASectionUpTheMenu(t *testing.T) {
 	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
 	events := eventtest.New(client)
 
-	editor.From("/admin/forge/categories").
-		PostJSON("/admin/forge/categories/reorderings", map[string]any{"keys": []string{"releases", "news", "industry", "tutorials", "databases", "web", "opinion"}}).
+	halogentest.Reorder(editor.From("/admin/forge/categories"), "/admin/forge/categories", "releases", "news", "industry", "tutorials", "databases", "web", "opinion").
 		AssertFound()
 
 	sections, err := model.Query[models.Category]().WhereEq("publication_id", 1).OrderBy("position").Get(ctx)
@@ -51,9 +50,9 @@ func TestAReorderNamesEverySectionOnce(t *testing.T) {
 	client := tests.New(t)
 	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
 
-	editor.PostJSON("/admin/forge/categories/reorderings", map[string]any{"keys": []string{}}).
+	halogentest.Reorder(editor, "/admin/forge/categories").
 		AssertUnprocessable().
 		AssertInvalid("keys")
-	editor.PostJSON("/admin/forge/categories/reorderings", map[string]any{"keys": []string{"news", "news", "releases", "industry", "tutorials", "databases", "web"}}).
+	halogentest.Reorder(editor, "/admin/forge/categories", "news", "news", "releases", "industry", "tutorials", "databases", "web").
 		AssertUnprocessable()
 }
