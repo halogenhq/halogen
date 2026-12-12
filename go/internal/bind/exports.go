@@ -207,6 +207,26 @@ func (s Sheet) Select(names []string) (Sheet, string, bool) {
 	return chosen, "", len(chosen) > 0
 }
 
+// Frozen returns the sheet's columns that names hold, the names of a choice
+// that Select resolved before, and false unless the sheet has each of them
+// still, and no more of them, in the same order: rows written under that
+// choice can't take another choice's header.
+func (s Sheet) Frozen(names []string) (Sheet, bool) {
+	chosen, _, ok := s.Select(names)
+
+	return chosen, ok && slices.Equal(chosen.Names(), names)
+}
+
+// Names returns the names of the sheet's columns, in order.
+func (s Sheet) Names() []string {
+	names := make([]string, len(s))
+	for i, column := range s {
+		names[i] = column.Name
+	}
+
+	return names
+}
+
 // Headers returns the columns' headers, and whether each is kept from
 // running as a formula.
 func (s Sheet) Headers() ([]string, []bool) {

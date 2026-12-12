@@ -3,6 +3,8 @@ package halogen
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -14,8 +16,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 	"go.laravel.com/rate"
@@ -70,11 +74,13 @@ type importFailure struct {
 }
 
 func (i *queuedImport) work() string {
-	return filesDirectory + "/" + files.Owner(i.Origin.Owner) + "/" + i.Origin.Resource + "/imports/" + i.ID
+	return i.Origin.directory() + "/imports/" + i.ID
 }
 
-func importFailuresFile(owner, slug, id string) string {
-	return filesDirectory + "/" + files.Owner(owner) + "/" + slug + "/" + id + "-failures.csv"
+// importFailuresFile is the path of the failed rows' file of the import id
+// that started at at.
+func importFailuresFile(at origin, id string) string {
+	return at.directory() + "/" + id + "-failures.csv"
 }
 
 // importExample answers GET {resource}/imports/example with a CSV file of
@@ -252,10 +258,9 @@ func (r *Resource[M, U]) importChunk(ctx context.Context, p *Panel[U], run *queu
 }
 
 // importRow writes cells, a row of the file: it updates the record that the
-// import's ResolveRecord column finds, with the file's columns alone, or
-// creates one with the import's FillOnCreate values, as the resource's form
-// does, with its policy, validation, hooks and events. It returns false
-// with the reason that a row failed, or an error that isn't the row's.
+// import's ResolveRecord column finds in the resource's scope, or creates
+// one, as writeImported does. It returns false with the reason that a row
+// failed, or an error that isn't the row's.
 func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queuedImport, cells []string) (bool, string, error) {
 	input := map[string]jsontext.Value{}
 	for _, column := range r.imports.Columns {
@@ -279,22 +284,50 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 		}
 		input[column.Name] = value
 	}
-	var record *M
-	if resolve := r.imports.Resolve; resolve != "" && len(input[resolve]) > 0 && input[resolve].Kind() != 'n' {
-		value, err := r.writtenValue(ctx, resolve, input[resolve])
-		if err != nil {
-			// A value that the field can't take matches no record, and the
-			// create's validation says why.
-			value = nil
-		}
+	resolve := r.imports.Resolve
+	if resolve == "" || len(input[resolve]) == 0 || input[resolve].Kind() == 'n' {
+		return r.writeImported(ctx, p, input, nil)
+	}
+	value, err := r.writtenValue(ctx, resolve, input[resolve])
+	if err != nil {
+		// A value that the field can't take matches no record, and the
+		// create's validation says why.
+		value = nil
+	}
+	// Rows of chunks that run at once, and of imports that overlap, find
+	// and create their record one at a time, so that two rows of one record
+	// create it once.
+	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, resolve, value))
+	var written bool
+	var reason string
+	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
 		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(ctx)
 		if err != nil {
-			return false, "", err
+			return err
 		}
+		var record *M
 		if len(found) > 0 {
 			record = &found[0]
 		}
+		written, reason, err = r.writeImported(ctx, p, input, record)
+		return err
+	})
+	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
+		return false, "", fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
 	}
+
+	return written, reason, locked
+}
+
+// importRowLock is how long a row of an import waits for another row of
+// the same record, and holds it at most.
+const importRowLock = time.Minute
+
+// writeImported writes input, a row of the import: it updates record, with
+// the file's columns alone, or creates one with the import's FillOnCreate
+// values when record is nil, as the resource's form does, with its policy,
+// validation, hooks and events.
+func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input map[string]jsontext.Value, record *M) (bool, string, error) {
 	if record == nil && r.imports.UpdateOnly {
 		return false, p.trans(ctx, "imports.row.no_record", nil), nil
 	}
@@ -326,7 +359,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 		}
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json")
-		req := jobRequest(request)
+		req := builtRequest(request)
 		if record == nil {
 			if err := r.AuthorizeCreate(req); err != nil {
 				return err
@@ -410,7 +443,9 @@ func imported(ctx context.Context, fields []bind.Input) []bind.Input {
 }
 
 // relatedKey returns, as JSON, the key of the record of column's related
-// model whose title is value, or the fallback's when none is.
+// model whose title is value, or the fallback's when none is: among the
+// records that the related model's resource in the panel lets the user
+// reach, or else, in a panel without that resource, among the model's.
 func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
 	var title string
 	if err := json.Unmarshal(value, &title); err != nil {
@@ -421,8 +456,18 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 		titles = append(titles, *column.Fallback)
 	}
 	related := column.Related
+	var scoped scopedResource
+	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+		scoped, _ = panel.resourceOf(related.Model)
+	}
 	for _, title := range titles {
-		keys, err := db.Table(related.Table).Where(related.Title, "=", title).Limit(1).Pluck[any](ctx, related.Key)
+		var keys []any
+		var err error
+		if scoped != nil {
+			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, title)
+		} else {
+			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(1).Pluck[any](ctx, related.Key)
+		}
 		if err != nil {
 			return nil, false, err
 		}
@@ -437,6 +482,12 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 	}
 
 	return nil, false, nil
+}
+
+// keysByTitle returns the key column's value of the first record in the
+// resource's scope for the user on ctx whose title column holds title.
+func (r *Resource[M, U]) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
+	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck[any](ctx, key)
 }
 
 // rowReason returns why a row failed, as the file of the failed rows says
@@ -468,10 +519,19 @@ func (r *Resource[M, U]) rowReason(ctx context.Context, p *Panel[U], err error) 
 	return p.trans(ctx, "imports.row.failed", nil), false
 }
 
-// finishImport writes the file of the rows that failed, if any, deletes
-// the chunks, and tells the user who started the import what it wrote.
+// finishImport writes the file of the rows that failed, if any, tells the
+// user who started the import what it wrote, then deletes the chunks. A
+// retry after the notification only deletes them.
 func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error {
 	disk := r.importFiles(p).Use(ctx)
+	notified := run.work() + "/notified"
+	done, err := disk.Exists(ctx, notified)
+	switch {
+	case err != nil:
+		return err
+	case done:
+		return disk.DeleteDirectory(ctx, run.work())
+	}
 	written := 0
 	var failures []importFailure
 	for chunk := range run.Chunks {
@@ -489,7 +549,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 	notification := NewNotification(p.trans(ctx, "imports.completed.title", nil)).Status(StatusSuccess)
 	body := p.transChoice(ctx, "imports.completed.body", written)
 	if failed := run.Rows - written; failed > 0 {
-		if err := disk.Put(ctx, importFailuresFile(run.Origin.Owner, run.Origin.Resource, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
+		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
 			return err
 		}
 		link, err := urls.Route(ctx, p.routeName(r.labels.Slug, importsRoute+".failures"), routeParams(ctx, "import", run.ID)...)
@@ -499,11 +559,14 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		body += " " + p.transChoice(ctx, "imports.completed.failed", failed)
 		notification.Status(StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	}
-	if err := disk.DeleteDirectory(ctx, run.work()); err != nil {
+	if err := p.notifyQueued(ctx, notification.Body(body)); err != nil {
+		return err
+	}
+	if err := disk.Put(ctx, notified, nil); err != nil {
 		return err
 	}
 
-	return p.notifyQueued(ctx, notification.Body(body))
+	return disk.DeleteDirectory(ctx, run.work())
 }
 
 // failuresCSV returns the file of the rows that failed: the file's columns
@@ -538,7 +601,8 @@ func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queu
 }
 
 // importFailures answers the link to an import's failed rows, for the user
-// who started it, while they may import.
+// who started it, through this resource, in this panel and under this
+// tenant, while they may import.
 func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
@@ -547,7 +611,7 @@ func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Resp
 	if len(id) != 26 || !isAlphanumeric(id) || r.authorizeImport(req) != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(auth.ID(req), r.labels.Slug, id))
+	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(originOf(req, p, r.labels.Slug), id))
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -555,14 +619,17 @@ func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Resp
 	return web.Attachment(r.labels.Slug+"-failures.csv", file).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-// failImport deletes the import's chunks and tells the user who started it
-// that it stopped.
+// failImport deletes the import's chunks and the file of its failed rows,
+// and tells the user who started it that it stopped.
 func failImport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resource transfers[U], run *queuedImport) error {
 	disk := p.files().Use(ctx)
 	if storage, ok := resource.(interface{ importFiles(*Panel[U]) files.Storage }); ok {
 		disk = storage.importFiles(p).Use(ctx)
 	}
 	if err := disk.DeleteDirectory(ctx, run.work()); err != nil {
+		return err
+	}
+	if err := disk.Delete(ctx, importFailuresFile(run.Origin, run.ID)); err != nil {
 		return err
 	}
 	notification := NewNotification(p.trans(ctx, "imports.failed.title", nil)).
@@ -595,8 +662,9 @@ func (j importChunk[U]) Handle(ctx context.Context) error {
 	return jobError(resource.importChunk(ctx, p, &j.Import, j.Chunk))
 }
 
-// importDone is the callback of an import's batch: it tells the user what
-// the import wrote, or that it stopped.
+// importDone is the callback of an import's batch. A callback runs once, and
+// the queue only logs its error, so it queues importFinish, which the queue
+// runs again when it fails.
 type importDone[U auth.Authenticatable] struct {
 	Import queuedImport `json:"import"`
 	User   *U           `json:"user" queue:"model"`
@@ -608,22 +676,67 @@ func (j importDone[U]) Resource() string { return j.Import.Origin.Resource }
 // JobName names the callback for the panel's user type.
 func (importDone[U]) JobName() string { return "halogen.imports.done:" + userTypeName[U]() }
 
-// Then writes the failed rows' file and tells the user what was written.
+// Then queues the job that writes the failed rows' file and tells the user
+// what was written.
 func (j importDone[U]) Then(ctx context.Context) error {
-	p, resource, ctx, err := resume(ctx, j.Import.Origin, j.User)
-	if err != nil {
-		return err
-	}
+	_, err := queue.Dispatch(ctx, importFinish[U]{Import: j.Import, User: j.User})
 
-	return resource.finishImport(ctx, p, &j.Import)
+	return err
 }
 
-// Catch tells the user that the import stopped.
+// Catch queues the job that tells the user that the import stopped.
 func (j importDone[U]) Catch(ctx context.Context, _ error) error {
+	_, err := queue.Dispatch(ctx, importFinish[U]{Import: j.Import, Abandoned: true, User: j.User})
+
+	return err
+}
+
+// importFinish is the job that finishes an import once its batch has run:
+// it writes the failed rows' file and tells the user what was written, or,
+// after a batch that failed, deletes what the import wrote and tells the
+// user that it stopped.
+type importFinish[U auth.Authenticatable] struct {
+	Import queuedImport `json:"import"`
+	// Abandoned says that the batch failed.
+	Abandoned bool `json:"abandoned,omitzero"`
+	User      *U   `json:"user" queue:"model"`
+}
+
+// Resource returns the slug of the resource that the job imports into.
+func (j importFinish[U]) Resource() string { return j.Import.Origin.Resource }
+
+// JobName names the job for the panel's user type.
+func (importFinish[U]) JobName() string { return "halogen.imports.finish:" + userTypeName[U]() }
+
+// JobOptions retries the job.
+func (importFinish[U]) JobOptions() queue.Options {
+	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}}
+}
+
+// Handle writes the failed rows' file and tells the user what was written,
+// or tells them that the import stopped.
+func (j importFinish[U]) Handle(ctx context.Context) error {
+	if j.Abandoned {
+		p, resource, req, err := restore(ctx, j.Import.Origin, j.User)
+		if err != nil {
+			return jobError(err)
+		}
+		return failImport(req.Context(), p, resource, &j.Import)
+	}
 	p, resource, ctx, err := resume(ctx, j.Import.Origin, j.User)
 	if err != nil {
-		return err
+		return jobError(err)
 	}
 
-	return failImport(ctx, p, resource, &j.Import)
+	return jobError(resource.finishImport(ctx, p, &j.Import))
+}
+
+// Failed tells the user that the import stopped, whether the panel still
+// admits them or not, once the import can't be finished.
+func (j importFinish[U]) Failed(ctx context.Context, _ error) error {
+	if j.Abandoned {
+		return nil
+	}
+
+	return importFinish[U]{Import: j.Import, Abandoned: true, User: j.User}.Handle(ctx)
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,12 +64,33 @@ func ReadCSV(t testing.TB, file []byte) [][]string {
 // AssertExportQueued then finds.
 func QueuedExportPlan(t testing.TB, fake *queuetest.Fake, slug string) any {
 	t.Helper()
-	for _, pushed := range fake.Pushed[any]() {
-		if plan, ok := pushed.Job.(transferJob); ok && strings.HasPrefix(plan.JobName(), "halogen.exports.plan:") && plan.Resource() == slug {
-			return pushed.Job
+
+	return queuedTransfer(t, fake, "halogen.exports.plan:", slug, "no export of %s was queued")
+}
+
+// QueuedExportFinish returns the job that finishes the export of the
+// resource whose slug is slug, which fake recorded once RunBatchThen or
+// RunBatchCatch ran its batch's callback, and which client.Attempt runs: it
+// writes the file and sends its link, or, after RunBatchCatch, deletes what
+// the export wrote and tells the user that it failed.
+func QueuedExportFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
+	t.Helper()
+
+	return queuedTransfer(t, fake, "halogen.exports.finish:", slug, "no export of %s was finished: run its batch's callback with RunBatchThen or RunBatchCatch")
+}
+
+// queuedTransfer returns the last job whose name starts with prefix that
+// fake recorded for the resource whose slug is slug, or fails the test
+// with missing.
+func queuedTransfer(t testing.TB, fake *queuetest.Fake, prefix, slug, missing string) any {
+	t.Helper()
+	pushed := fake.Pushed[any]()
+	for _, job := range slices.Backward(pushed) {
+		if transfer, ok := job.Job.(transferJob); ok && strings.HasPrefix(transfer.JobName(), prefix) && transfer.Resource() == slug {
+			return job.Job
 		}
 	}
-	t.Fatalf("halogentest: no export of %s was queued", slug)
+	t.Fatalf("halogentest: "+missing, slug)
 
 	return nil
 }
@@ -76,7 +98,8 @@ func QueuedExportPlan(t testing.TB, fake *queuetest.Fake, slug string) any {
 // AssertExportQueued fails the test unless fake recorded the batch of a
 // queued export of the resource whose slug is slug, with a job for each of
 // ranges ranges of its keys, and returns it: client.Attempt runs each of
-// its Jobs, and RunBatchThen writes the file once they have run.
+// its Jobs, RunBatchThen then queues the job that QueuedExportFinish
+// returns, which writes the file.
 func AssertExportQueued(t testing.TB, fake *queuetest.Fake, slug string, ranges int) queue.Batched {
 	t.Helper()
 	for _, batch := range fake.Batches() {
@@ -94,7 +117,9 @@ func AssertExportQueued(t testing.TB, fake *queuetest.Fake, slug string, ranges 
 }
 
 // RunBatchThen runs the Then callbacks of batch on ctx, such as the
-// client's, as the queue runs them once each of its jobs succeeded.
+// client's, as the queue runs them once each of its jobs succeeded. An
+// export's or an import's callback queues the job that finishes it, which
+// QueuedExportFinish or QueuedImportFinish returns.
 func RunBatchThen(t testing.TB, ctx context.Context, batch queue.Batched) {
 	t.Helper()
 	for _, callback := range batch.Then {
@@ -109,7 +134,9 @@ func RunBatchThen(t testing.TB, ctx context.Context, batch queue.Batched) {
 }
 
 // RunBatchCatch runs the Catch callbacks of batch on ctx with err, as the
-// queue runs them once one of its jobs failed for good.
+// queue runs them once one of its jobs failed for good. An export's or an
+// import's callback queues the job that deletes what it wrote and tells the
+// user, which QueuedExportFinish or QueuedImportFinish returns.
 func RunBatchCatch(t testing.TB, ctx context.Context, batch queue.Batched, err error) {
 	t.Helper()
 	if err == nil {

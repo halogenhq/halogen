@@ -9,9 +9,12 @@ import (
 
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -52,6 +55,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		client.Attempt(job).AssertSucceeded()
 	}
 	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
 
 	files := client.Disk("local")
 	var written []string
@@ -80,9 +84,12 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		t.Errorf("the workbook holds %q, want %q", rows, want)
 	}
 
-	// The file is the admin's alone.
+	// The file is the admin's alone, and The Forge's: the admin works for
+	// The Anvil too, whose readers' list doesn't lead to it.
 	actAs(client.Client.NewBrowser(), "moderator").Get("/admin/forge/subscribers/exports/" + name).AssertNotFound()
 	editor.Get("/admin/forge/subscribers/exports/" + name).AssertForbidden()
+	admin.Get("/admin/anvil/subscribers").AssertOK()
+	admin.Get("/admin/anvil/subscribers/exports/" + name).AssertNotFound()
 }
 
 func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *testing.T) {
@@ -109,6 +116,40 @@ func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *test
 	for path := range client.Disk("local").AllFiles(ctx, "halogen-files") {
 		t.Errorf("the plan wrote %s", path)
 	}
+}
+
+func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	fake := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	halogentest.Export(moderator, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}}).AssertRedirect("/admin/forge/subscribers")
+	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
+	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
+
+	// Once the moderator helps the editors, who don't export the readers,
+	// the range writes none of them, and the export fails.
+	member, err := model.Query[models.User]().WhereEq("role", models.RoleModerator).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member.Role = models.RoleEditor
+	if err := model.Save(ctx, &member); err != nil {
+		t.Fatal(err)
+	}
+	client.Attempt(batch.Jobs[0]).AssertFailed()
+	halogentest.RunBatchCatch(t, ctx, batch, nil)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+
+	// The frozen keys go, and the member is told, in their language.
+	for path := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		t.Errorf("the failed export left %s behind", path)
+	}
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &member, func(n schema.Notification) bool {
+		return n.Title == "Xuất thất bại" && n.Status == schema.StatusDanger
+	})
 }
 
 func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {

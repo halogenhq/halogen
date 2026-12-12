@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -440,6 +439,21 @@ func downloadKey(token string) string {
 	return "halogen.actions.download:" + token
 }
 
+// claimOnce claims the one-time link whose pending entry is key, kept for
+// lifetime, or fails with a 404 when a visit claimed it before: the cache
+// adds the claim atomically, so of visits at the same time only one goes on.
+func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
+	claimed, err := cache.Add(ctx, key+":claimed", true, lifetime)
+	switch {
+	case err != nil:
+		return err
+	case !claimed:
+		return web.Errorf(http.StatusNotFound, "Not Found")
+	}
+
+	return cache.Forget(ctx, key)
+}
+
 // pendDownload answers a download action's run, whose input is valid, with
 // a full page load of a one-time link for the user, where the action runs
 // and streams its file while the page stays.
@@ -486,9 +500,8 @@ func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 	case !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
 		return web.Abort(http.StatusNotFound)
 	}
-	// Of visits at the same time, only the one that pulls the entry goes on.
-	if _, ok, err := cache.Pull[pendingDownload](r, key); err != nil || !ok {
-		return web.Fail(cmp.Or(err, web.Errorf(http.StatusNotFound, "Not Found")))
+	if err := claimOnce(r, key, downloadLifetime); err != nil {
+		return web.Fail(err)
 	}
 	action, ok := pg.recordAction(pending.Action)
 	if !ok || !action.Downloads {
@@ -510,7 +523,7 @@ func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	run := jobRequest(request)
+	run := builtRequest(request)
 	input, err := action.Prepare(run)
 	if err != nil {
 		return web.Fail(err)

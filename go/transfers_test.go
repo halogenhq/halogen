@@ -1,0 +1,66 @@
+package halogen
+
+import (
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/cache"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
+)
+
+func TestARunsFilesSitUnderThePanelAndTheTenantItStartedIn(t *testing.T) {
+	forge := origin{Panel: "admin", Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "7"}
+	for name, other := range map[string]origin{
+		"another panel":    {Panel: "write", Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "7"},
+		"another tenant":   {Panel: "admin", Tenant: "anvil", TenantKey: "2", Resource: "subscribers", Owner: "7"},
+		"another resource": {Panel: "admin", Tenant: "forge", TenantKey: "1", Resource: "posts", Owner: "7"},
+		"another user":     {Panel: "admin", Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "8"},
+	} {
+		if forge.directory() == other.directory() {
+			t.Errorf("a run in %s keeps its files in %s too", name, forge.directory())
+		}
+	}
+	// A tenant whose segment changed since keeps its files.
+	renamed := forge
+	renamed.Tenant = "the-forge"
+	if forge.directory() != renamed.directory() {
+		t.Errorf("a renamed tenant's files moved from %s to %s", forge.directory(), renamed.directory())
+	}
+}
+
+func TestOfVisitsToAOneTimeLinkAtTheSameTimeOneGoesOn(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{})
+	ctx := client.Context()
+	key := downloadKey("token")
+	if err := cache.Put(ctx, key, pendingDownload{Owner: "7"}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+
+	var claimed, refused atomic.Int32
+	var visits sync.WaitGroup
+	for range 8 {
+		visits.Go(func() {
+			err := claimOnce(ctx, key, time.Minute)
+			switch {
+			case err == nil:
+				claimed.Add(1)
+			case web.StatusOf(err) == http.StatusNotFound:
+				refused.Add(1)
+			default:
+				t.Error(err)
+			}
+		})
+	}
+	visits.Wait()
+	if claimed.Load() != 1 || refused.Load() != 7 {
+		t.Errorf("%d visits claimed the link and %d were refused", claimed.Load(), refused.Load())
+	}
+	if _, ok, err := cache.Get[pendingDownload](ctx, key); err != nil || ok {
+		t.Errorf("the claimed link's entry stays: %v", err)
+	}
+}

@@ -28,7 +28,8 @@ func Import(browser *webtest.Client, resource, name string, file []byte, mapping
 // AssertImportQueued fails the test unless fake recorded the batch of an
 // import into the resource whose slug is slug, with a job for each of
 // chunks chunks of its rows, and returns it: client.Attempt runs each of its
-// Jobs, and RunBatchThen tells the user what was written.
+// Jobs, RunBatchThen then queues the job that QueuedImportFinish returns,
+// which tells the user what was written.
 func AssertImportQueued(t testing.TB, fake *queuetest.Fake, slug string, chunks int) queue.Batched {
 	t.Helper()
 	for _, batch := range fake.Batches() {
@@ -43,4 +44,15 @@ func AssertImportQueued(t testing.TB, fake *queuetest.Fake, slug string, chunks 
 	t.Fatalf("halogentest: no import into %s was batched", slug)
 
 	return queue.Batched{}
+}
+
+// QueuedImportFinish returns the job that finishes the import into the
+// resource whose slug is slug, which fake recorded once RunBatchThen or
+// RunBatchCatch ran its batch's callback, and which client.Attempt runs: it
+// writes the failed rows' file and tells the user what was written, or,
+// after RunBatchCatch, tells them that the import stopped.
+func QueuedImportFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
+	t.Helper()
+
+	return queuedTransfer(t, fake, "halogen.imports.finish:", slug, "no import into %s was finished: run its batch's callback with RunBatchThen or RunBatchCatch")
 }

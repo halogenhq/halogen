@@ -44,6 +44,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 		client.Attempt(job).AssertSucceeded()
 	}
 	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedImportFinish(t, fake, "subscribers")).AssertSucceeded()
 
 	updated, err := model.Query[models.Subscriber]().Find(ctx, known.ID)
 	if err != nil {

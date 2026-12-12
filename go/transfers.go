@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -256,7 +258,7 @@ func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
 		return
 	}
 	p.remember(app.Config())
-	app.Jobs(exportPlan[U]{}, exportRange[U]{}, exportDone[U]{}, importChunk[U]{}, importDone[U]{})
+	app.Jobs(exportPlan[U]{}, exportRange[U]{}, exportDone[U]{}, exportFinish[U]{}, importChunk[U]{}, importDone[U]{}, importFinish[U]{})
 }
 
 // panels holds each application's panels, by its configuration and the
@@ -293,30 +295,40 @@ func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U]
 }
 
 // origin is where a queued export or import started: the panel, the
-// tenant's segment, the resource and the user's locale.
+// tenant's segment and key, the resource and the user who started it.
 type origin struct {
-	Panel    string `json:"panel"`
-	Tenant   string `json:"tenant,omitzero"`
-	Resource string `json:"resource"`
-	Owner    string `json:"owner"`
+	Panel     string `json:"panel"`
+	Tenant    string `json:"tenant,omitzero"`
+	TenantKey string `json:"tenantKey,omitzero"`
+	Resource  string `json:"resource"`
+	Owner     string `json:"owner"`
 }
 
 // originOf returns the origin of a run that req starts on resource.
 func originOf(req *web.Request, p interface{ panelID() string }, slug string) origin {
 	at := origin{Panel: p.panelID(), Resource: slug, Owner: auth.ID(req)}
 	if tenant, ok := tenantOf(req); ok {
-		at.Tenant = tenant.segment
+		at.Tenant, at.TenantKey = tenant.segment, fmt.Sprint(tenant.key)
 	}
 
 	return at
 }
 
+// directory is where the files that the run's user exports or imports
+// through its resource are kept: their own directory, then one of the
+// panel and the tenant, so that a download through another panel, or under
+// another tenant that the user may still reach, finds nothing.
+func (o origin) directory() string {
+	return filesDirectory + "/" + files.Owner(o.Owner) + "/" + hex.EncodeToString([]byte(o.Panel+" "+o.TenantKey)) + "/" + o.Resource
+}
+
 func (p *Panel[U]) panelID() string { return p.id }
 
-// resume returns the panel, the resource and a context as the request that
-// started a run had them: the panel, the user, their locale and the tenant,
-// whom the panel admits still.
-func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], context.Context, error) {
+// restore returns the panel, the resource and a request on ctx as the one
+// that started a run had them: the panel, the user and their locale,
+// whether the panel admits the user still or not, as a run's failure needs
+// them to tell the user and delete what the run wrote.
+func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], *web.Request, error) {
 	if user == nil {
 		return nil, nil, nil, auth.DenyAsNotFound()
 	}
@@ -332,18 +344,30 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	req := jobRequest(request)
+	req := builtRequest(request)
 	req.SetPathValue("tenant", at.Tenant)
 	resolved, err := p.languages.resolve(req, user)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	ctx = context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, requestPanel(p))
+
+	return p, resource, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, requestPanel(p))), nil
+}
+
+// resume returns the panel, the resource and a context as the request that
+// started a run had them, as restore does, with the tenant, once the panel
+// admits the user still and they may still access the tenant.
+func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], context.Context, error) {
+	p, resource, req, err := restore(ctx, at, user)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ctx = req.Context()
 	if err := auth.Authorize(ctx, p.access); err != nil {
 		return nil, nil, nil, err
 	}
 	if p.tenancy != nil {
-		tenant, err := p.tenancy.identify(req.WithContext(ctx), user)
+		tenant, err := p.tenancy.identify(req, user)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -353,11 +377,11 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	return p, resource, ctx, nil
 }
 
-// jobRequest wraps request, which a job builds on its own context, as the
-// request that the resource's reads and writes take. Its context stays the
-// job's, which carries the application, where web.NewRequest's carries a
-// bare kernel's.
-func jobRequest(request *http.Request) *web.Request {
+// builtRequest wraps request, which Halogen builds on a context of the
+// application's, such as a job's, as the request that the resource's reads
+// and writes take. Its context stays the application's, where
+// web.NewRequest's carries a bare kernel's, whose services shadow it.
+func builtRequest(request *http.Request) *web.Request {
 	return web.NewRequest(request).WithContext(request.Context())
 }
 
