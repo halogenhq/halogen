@@ -14,7 +14,8 @@ import (
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
 // that runs a record's action, bulk-actions for the one that runs a toolbar
-// action on the selected records, form-actions for the one that runs a
+// action on the selected records, resource-actions for the one that runs an
+// action on no record, form-actions for the one that runs a
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
@@ -58,6 +59,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Post("/actions/{action}", pages.resourceAction).Name("resource-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
 			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
 			// The router finds /fields/{field}/option-form as specific as

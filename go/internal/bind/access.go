@@ -116,17 +116,24 @@ func Defaults(ctx context.Context, inputs []Input, form schema.Form) (schema.For
 		}
 		defaults[input.Field.Column] = value
 	}
-	if len(defaults) == 0 {
-		return form, nil
+
+	return Fill(form, defaults), nil
+}
+
+// Fill returns form with values, by column, as the defaults of its fields,
+// which the create page starts with.
+func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
+	if len(values) == 0 {
+		return form
 	}
 	form.Components = eachField(form.Components, func(column string, component *schema.Component) bool {
-		if value, ok := defaults[column]; ok {
+		if value, ok := values[column]; ok {
 			setProp(component, "default", value)
 		}
 		return true
 	})
 
-	return form, nil
+	return form
 }
 
 // eachField returns components with change applied to each field of the

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 
 	"halogenhq.dev/halogen/i18n"
@@ -29,6 +30,8 @@ const (
 	placeToolbar
 	placeEditHeader
 	placeViewHeader
+	placeIndexHeader
+	placeCreateHeader
 	places
 )
 
@@ -67,6 +70,19 @@ func (r *Resource[M, U]) ViewHeaderActions(items ...ActionItem) *Resource[M, U] 
 	return r.placeActions(placeViewHeader, items)
 }
 
+// IndexHeaderActions sets the actions in the header of the resource's list,
+// which run on no record, such as an action.NewResourceAction. It shows none
+// by default.
+func (r *Resource[M, U]) IndexHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeIndexHeader, items)
+}
+
+// CreateHeaderActions sets the actions in the header of the resource's
+// create page, which run on no record. It shows none by default.
+func (r *Resource[M, U]) CreateHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeCreateHeader, items)
+}
+
 func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Resource[M, U] {
 	r.actions.declared[place], r.actions.set[place] = items, true
 
@@ -75,11 +91,13 @@ func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Re
 
 // bootActions binds the resource's actions over its model's probe, and the
 // actions of its form, which form holds: a place that the host doesn't set
-// shows its defaults.
+// shows its defaults. Each action shows where it can run: a record action
+// where there is a record, a bulk action in the toolbar, and an action that
+// runs on no record in a header or the toolbar.
 func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	defaults := defaultActions()
-	what := [places]string{"record", "toolbar", "edit page's header", "View page's header"}
+	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
 	for place := range places {
 		if !r.actions.set[place] {
@@ -97,9 +115,8 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		}
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.actions.bound[place]) {
-			bulk := action.Kind == bind.ActionBulk
-			if bulk != (place == placeToolbar) {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, which runs on %s: move it to %s", what[place], action.Schema.Name, map[bool]string{true: "the selected records", false: "one record"}[bulk], map[bool]string{true: "ToolbarActions", false: "RecordActions or a page's header"}[bulk]))
+			if problem := placeProblem(place, action); problem != "" {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
 			if seen[action.Schema.Name] {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
@@ -113,6 +130,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			problems = append(problems, fmt.Errorf("its table's column runs the %s action on a click, which isn't among its RecordActions", name))
 		}
 	}
+	problems = append(problems, r.keyBindingProblems()...)
 	r.actions.form = form.Actions
 	names := map[string]bool{}
 	for _, action := range form.Actions {
@@ -129,6 +147,120 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	}
 
 	return problems
+}
+
+// keyBindingProblems returns what is wrong with the key bindings of the
+// resource's pages: those of the list's record and header actions that
+// clash, those of its toolbar's bulk actions, which no shortcut runs since
+// they run on a selection, and those of each other page's header actions
+// that clash, the create and edit pages' taking their form's save.
+func (r *Resource[M, U]) keyBindingProblems() []error {
+	schemas := func(places ...actionPlace) []schema.Action {
+		var found []schema.Action
+		for _, place := range places {
+			for _, action := range bind.Actions(r.actions.bound[place]) {
+				found = append(found, action.Schema)
+			}
+		}
+		return found
+	}
+	problems := keyBindingClashes("list", append(schemas(placeRecord, placeIndexHeader), flatActions(r.declared.Table.HeaderActions)...), nil)
+	for _, action := range schemas(placeToolbar) {
+		if action.KeyBindings != nil {
+			problems = append(problems, fmt.Errorf("its toolbar's %s action has key bindings, which no shortcut runs: an action of the toolbar runs on the selected records, so remove them", action.Name))
+		}
+	}
+	for _, page := range []struct {
+		name  string
+		place actionPlace
+		taken map[string]string
+	}{
+		{"create page", placeCreateHeader, formSave},
+		{"edit page", placeEditHeader, formSave},
+		{"View page", placeViewHeader, nil},
+	} {
+		problems = append(problems, keyBindingClashes(page.name, schemas(page.place), page.taken)...)
+	}
+
+	return problems
+}
+
+// flatActions returns the actions of items, those of their groups included.
+func flatActions(items []schema.ActionItem) []schema.Action {
+	var actions []schema.Action
+	for _, item := range items {
+		switch {
+		case item.Action != nil:
+			actions = append(actions, *item.Action)
+		case item.Group != nil:
+			actions = append(actions, flatActions(item.Group.Group)...)
+		}
+	}
+
+	return actions
+}
+
+// panelKeyBindings are the panel's own shortcuts, which no action may take,
+// with what each does.
+var panelKeyBindings = map[string]string{"mod+k": "opens the command palette", "?": "opens the keyboard shortcuts sheet"}
+
+// formSave is the shortcut of the create and edit pages' save.
+var formSave = map[string]string{"mod+s": "saves the form"}
+
+// keyBindingClashes returns what is wrong with the key bindings of the
+// actions of one page: two actions that share one, one that the panel or
+// the page takes, and Enter without mod or alt, which would also press the
+// focused button.
+func keyBindingClashes(page string, actions []schema.Action, taken map[string]string) []error {
+	var problems []error
+	bound := map[string]string{}
+	for _, action := range actions {
+		if action.KeyBindings == nil {
+			continue
+		}
+		for _, binding := range strings.Fields(*action.KeyBindings) {
+			if strings.HasSuffix(binding, "enter") && !strings.Contains(binding, "mod+") && !strings.Contains(binding, "alt+") {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which also presses the focused button: hold mod or alt with it, as in action.NewKeyBinding(action.KeyEnter).Primary()", page, action.Name, binding))
+			}
+			if what, ok := panelKeyBindings[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which %s: give it another key", page, action.Name, binding, what))
+			}
+			if what, ok := taken[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which %s: give it another key", page, action.Name, binding, what))
+			}
+			if other, ok := bound[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's actions %s and %s both bind %s: give each its own", page, other, action.Name, binding))
+				continue
+			}
+			bound[binding] = action.Name
+		}
+	}
+
+	return problems
+}
+
+// placeProblem says why place can't show action, or "" when it can.
+func placeProblem(place actionPlace, action *bind.Action) string {
+	recordLess := place == placeIndexHeader || place == placeCreateHeader
+	switch action.Kind {
+	case bind.ActionBulk:
+		if place != placeToolbar {
+			return "which runs on the selected records: move it to ToolbarActions"
+		}
+	case bind.ActionPage:
+		if place == placeRecord {
+			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
+		}
+	default:
+		if place == placeToolbar {
+			return "which runs on one record: move it to RecordActions or a page's header"
+		}
+		if recordLess {
+			return "which runs on a record, and the page has none: show it in RecordActions, EditHeaderActions or ViewHeaderActions"
+		}
+	}
+
+	return ""
 }
 
 // defaultActions returns the actions that each place shows unless its

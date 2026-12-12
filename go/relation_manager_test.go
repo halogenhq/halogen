@@ -14,10 +14,11 @@ import (
 // pickers have no title to show.
 
 type shelf struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Books []book `json:"books,omitzero" model:"has_many"`
-	Pins  []pin  `json:"pins,omitzero" model:"has_many"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Books  []book `json:"books,omitzero" model:"has_many"`
+	Pins   []pin  `json:"pins,omitzero" model:"has_many"`
+	Plaque *pin   `json:"plaque,omitzero" model:"has_one"`
 }
 
 type book struct {
@@ -53,11 +54,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 	pins := halogen.NewRelationManager[user](func(s *shelf) *[]pin { return &s.Pins }).
 		RecordActions(action.NewDissociateAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf, pins), books()))
+	plaque := halogen.NewHasOneRelationManager[user](func(s *shelf) **pin { return &s.Plaque }).
+		RecordActions(action.NewDetachAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf, pins, plaque), books()))
 	for _, want := range []string{
 		"its attach action links through a join table, which the books relation, a has_many, has none of: use action.NewAssociateAction",
 		"its detach action links through a join table, which the books relation, a has_many, has none of: use action.NewDissociateAction",
 		"it can't dissociate a record: its foreign key shelf_id holds no NULL",
+		"its detach action links through a join table, which the plaque relation, a has_one, has none of: use action.NewDissociateAction",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

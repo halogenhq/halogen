@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -29,7 +30,7 @@ import (
 //
 //	halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts })
 type RelationManager[O, R any, U auth.Authenticatable] struct {
-	relation func(owner *O) *[]R
+	relation func(owner *O) any
 	declared *Resource[R, U]
 	label    string
 	icon     schema.Icon
@@ -56,11 +57,21 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 // creates a record, and its rows edit and delete one, unless it sets its own
 // actions.
 func NewRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) *[]R) *RelationManager[O, R, U] {
-	declared := NewResource[R, U]().ToolbarActions()
+	return newRelationManager[U, O, R](func(owner *O) any { return relation(owner) })
+}
 
+// NewHasOneRelationManager returns the manager of relation, the owner's
+// field of a has_one relationship, as NewRelationManager does of a has_many
+// one: its table holds the owner's one related record, which its foreign
+// key relates.
+func NewHasOneRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) **R) *RelationManager[O, R, U] {
+	return newRelationManager[U, O, R](func(owner *O) any { return relation(owner) })
+}
+
+func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) any) *RelationManager[O, R, U] {
 	return &RelationManager[O, R, U]{
 		relation: relation,
-		declared: declared,
+		declared: NewResource[R, U]().ToolbarActions(),
 		header:   []ActionItem{createAction{}},
 		bound:    map[*Resource[R, U]]*Resource[R, U]{},
 	}
@@ -135,6 +146,65 @@ func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *Relat
 // Table sets the manager's table, over a probe of R.
 func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *RelationManager[O, R, U] {
 	m.declared.Table(build)
+
+	return m
+}
+
+// RulesFunc adds the rules that rules returns, for the user and the record,
+// to the field of the manager's form that writes field's column, as a
+// resource's RulesFunc does.
+func (m *RelationManager[O, R, U]) RulesFunc[V any](field func(p *R) *V, rules func(ctx context.Context, record *R) ([]validation.Rule, error)) *RelationManager[O, R, U] {
+	m.declared.RulesFunc(field, rules)
+
+	return m
+}
+
+// FormLockedFunc locks the manager's edit modal on the related records that
+// locked gives a reason for, as a resource's FormLockedFunc locks its edit
+// page.
+func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Context, record *R) (string, error)) *RelationManager[O, R, U] {
+	m.declared.FormLockedFunc(locked)
+
+	return m
+}
+
+// MutateBeforeFill changes the values that the manager's edit modal starts
+// from, as a resource's MutateBeforeFill does.
+func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Context, data *FormData[R], record *R) error) *RelationManager[O, R, U] {
+	m.declared.MutateBeforeFill(hook)
+
+	return m
+}
+
+// MutateBeforeCreate changes the values that the manager's create modal
+// writes, as a resource's MutateBeforeCreate does.
+func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Context, data *FormData[R]) error) *RelationManager[O, R, U] {
+	m.declared.MutateBeforeCreate(hook)
+
+	return m
+}
+
+// MutateBeforeSave changes the values that the manager's edit modal writes,
+// as a resource's MutateBeforeSave does.
+func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Context, data *FormData[R], record *R) error) *RelationManager[O, R, U] {
+	m.declared.MutateBeforeSave(hook)
+
+	return m
+}
+
+// CreatedNotificationFunc sets the toast of a record that the manager's
+// create modal created, or none for nil, in place of the panel's
+// "Created".
+func (m *RelationManager[O, R, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
+	m.declared.CreatedNotificationFunc(notification)
+
+	return m
+}
+
+// SavedNotificationFunc sets the toast of a record that the manager's edit
+// modal saved, or none for nil, in place of the panel's "Saved".
+func (m *RelationManager[O, R, U]) SavedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
+	m.declared.SavedNotificationFunc(notification)
 
 	return m
 }
@@ -291,11 +361,11 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 		return []error{err}
 	}
 	m.resolved = relation
-	if relation.Kind != "has_many" && relation.Kind != "belongs_to_many" {
-		return []error{fmt.Errorf("its %s relation is a %s: a relation manager takes a has_many or a belongs_to_many", relation.Name, relation.Kind)}
+	if !slices.Contains([]string{"has_one", "has_many", "belongs_to_many"}, relation.Kind) {
+		return []error{fmt.Errorf("its %s relation is a %s: a relation manager takes a has_one, a has_many or a belongs_to_many", relation.Name, relation.Kind)}
 	}
 	var problems []error
-	if relation.Kind == "has_many" {
+	if relation.Kind != "belongs_to_many" {
 		ownerFields, relatedFields := db.Fields(reflect.TypeFor[O]()), db.Fields(reflect.TypeFor[R]())
 		local := slices.IndexFunc(ownerFields, func(f db.Field) bool { return f.Column == relation.LocalKey })
 		foreign := slices.IndexFunc(relatedFields, func(f db.Field) bool { return f.Column == relation.ForeignKey })
@@ -327,6 +397,9 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 		seen[name] = true
 		switch action.Builtin {
 		case bind.BuiltinCreate:
+			if write, ok := action.Create.(func(context.Context, *R) (*R, error)); ok {
+				m.declared.createRecord = write
+			}
 		case bind.BuiltinAttach, bind.BuiltinAssociate:
 			if problem := m.linkProblem(action.Builtin); problem != nil {
 				problems = append(problems, problem)
@@ -377,7 +450,8 @@ func (m *RelationManager[O, R, U]) rowActions() []*bind.Action {
 
 // linkProblem refuses a built-in that the relation's kind can't run:
 // attaching and detaching need a belongs_to_many, associating and
-// dissociating a has_many, and dissociating a foreign key that holds NULL.
+// dissociating a has_one or a has_many, and dissociating a foreign key that
+// holds NULL.
 func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
 	relation := m.resolved
 	switch builtin {
@@ -386,7 +460,7 @@ func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
 			return fmt.Errorf("its %s action links through a join table, which the %s relation, a %s, has none of: use action.New%sAction", builtin, relation.Name, relation.Kind, map[bind.Builtin]string{bind.BuiltinAttach: "Associate", bind.BuiltinDetach: "Dissociate"}[builtin])
 		}
 	case bind.BuiltinAssociate, bind.BuiltinDissociate:
-		if relation.Kind != "has_many" {
+		if relation.Kind == "belongs_to_many" {
 			return fmt.Errorf("its %s action sets a foreign key, which the %s relation, a %s, has none of: use action.New%sAction", builtin, relation.Name, relation.Kind, map[bind.Builtin]string{bind.BuiltinAssociate: "Attach", bind.BuiltinDissociate: "Detach"}[builtin])
 		}
 		if builtin == bind.BuiltinDissociate && !m.nullable {
@@ -476,7 +550,7 @@ func (m *RelationManager[O, R, U]) binding(owner *O) *relationBinding[R] {
 		pickers: m.pickers,
 	}
 	switch m.resolved.Kind {
-	case "has_many":
+	case "has_one", "has_many":
 		local := reflect.ValueOf(owner).Elem().FieldByIndex(m.localKey).Interface()
 		foreign := m.resolved.ForeignKey
 		binding.fill = func(record *R) error {

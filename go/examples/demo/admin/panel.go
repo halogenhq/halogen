@@ -64,7 +64,8 @@ func Panel() *halogen.Panel[models.User] {
 // newsroom returns the panel's resources in the sidebar's order, each at its
 // desk: the posts first in the Newsroom, with the categories that file them
 // under their item, the tags, which lead the sidebar, the meetups at Events,
-// the newsletter's issues at Audience, and the staff in Administration.
+// the subscribers and the newsletter's issues at Audience, and the staff in
+// Administration.
 func newsroom() []halogen.AnyResource {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
 
@@ -73,6 +74,7 @@ func newsroom() []halogen.AnyResource {
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
 		Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1),
+		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
 		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
 	}

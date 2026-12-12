@@ -107,7 +107,12 @@ func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) 
 // the record that its record names, as page authorizes it. An unknown
 // relation or record, and a manager that the owner hides, are a 404.
 func (pg *resourcePages[U]) bindManager(r *web.Request, page recordPage) (*managed[U], error) {
-	name := r.PathValue("relation")
+	return pg.bindManagerNamed(r, r.PathValue("relation"), page)
+}
+
+// bindManagerNamed returns the manager named name bound to the record of
+// the request's page, as bindManager does.
+func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page recordPage) (*managed[U], error) {
 	at := slices.IndexFunc(pg.registeredManagers(), func(entry registeredManager) bool { return entry.manager.name() == name })
 	if at < 0 {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -473,13 +478,16 @@ func (pg *resourcePages[U]) relationStore(r *web.Request) *web.Response {
 			return err
 		})
 	}
+	var record any
 	if err := mp.transaction(r, func(r *web.Request) error {
-		_, err := writes.Store(r)
+		record, err = writes.Store(r)
 		return err
 	}); err != nil {
 		return pg.failed(r, err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.created", nil)).Status(StatusSuccess).Send(r)
+	if err := mp.modalToast(r, record, true); err != nil {
+		return pg.failed(r, err)
+	}
 
 	return web.Back()
 }
@@ -564,9 +572,33 @@ func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.saved", nil)).Status(StatusSuccess).Send(r)
+	if err := mp.modalToast(r, record, false); err != nil {
+		return pg.failed(r, err)
+	}
 
 	return web.Back()
+}
+
+// modalToast sends the toast of a record that the manager's create modal,
+// or else its edit modal, saved: the one that the manager's hook gives, or
+// else the panel's "Created" or "Saved".
+func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error {
+	if hooks, ok := mp.resource.(savingHooks); ok {
+		toast, ok, err := hooks.savedToast(r, record, created)
+		if ok || err != nil {
+			if toast != nil {
+				toast.Send(r)
+			}
+			return err
+		}
+	}
+	message := "resources.saved"
+	if created {
+		message = "resources.created"
+	}
+	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+
+	return nil
 }
 
 // relationAction runs a row's action on a related record, POST

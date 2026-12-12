@@ -37,6 +37,8 @@ type Panel[U auth.Authenticatable] struct {
 	tenancy               tenancy[U]
 	encryptHistory        bool
 	databaseTransactions  bool
+	createPageRedirect    RedirectPage
+	editPageRedirect      RedirectPage
 	languages             languages[U]
 	formDefaults          bind.FormDefaults
 	filesDisk             string
@@ -132,6 +134,24 @@ func (p *Panel[U]) WithoutHistoryEncryption() *Panel[U] {
 // nothing.
 func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
 	p.databaseTransactions = true
+
+	return p
+}
+
+// ResourceCreatePageRedirect sets where every resource's create page goes
+// once it creates a record, its edit page unless set. A resource's
+// CreatePageRedirectFunc overrides it.
+func (p *Panel[U]) ResourceCreatePageRedirect(page RedirectPage) *Panel[U] {
+	p.createPageRedirect = page
+
+	return p
+}
+
+// ResourceEditPageRedirect sets where every resource's edit page goes once
+// it saves a record, the edit page unless set. A resource's
+// EditPageRedirectFunc overrides it.
+func (p *Panel[U]) ResourceEditPageRedirect(page RedirectPage) *Panel[U] {
+	p.editPageRedirect = page
 
 	return p
 }

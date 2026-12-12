@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -24,6 +27,7 @@ import (
 
 	"demo/models"
 	"demo/policies"
+	"demo/services"
 )
 
 // Posts is each title's articles, from pitch to publication: a list that
@@ -43,12 +47,17 @@ import (
 // URL that an import sets stays as it is. Writers reach their own posts
 // alone, and an editor and a writer who co-edit a post never overwrite each
 // other's save, which each counts in lock_version. A post published without
-// a date goes out at once. Two posts of a title never share an address: a
-// save that would give a post another one's slug writes nothing, its tags
+// a date goes out at once, and a save of a live post tells whoever saved it
+// that readers see it at once. Two posts of a title never share an address:
+// a save that would give a post another one's slug writes nothing, its tags
 // included.
 func Posts() *halogen.Resource[models.Post, models.User] {
-	return halogen.NewResource[models.Post, models.User]().
+	posts := halogen.NewResource[models.Post, models.User]()
+
+	return posts.
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		// The list's many columns and the form's two use the whole window.
+		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 			if user.Role.IsWriter() {
 				return query.Where("user_id", "=", user.ID)
@@ -71,6 +80,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
 		AfterDelete(deleteCover).
+		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
+			return savedPost(ctx, posts, post), nil
+		}).
 		Policy(halogen.Policy[models.Post, models.User]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
@@ -251,10 +263,29 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
 		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
+		// An editor pulls the syndication partners' articles in from the
+		// list's header.
+		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction())
+		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction()).
+		RelationManagers(PostTags())
+}
+
+// savedPost returns the toast of a post's save, which tells whoever saved a
+// live post that readers see it at once, with a link to its View page.
+func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], post *models.Post) *halogen.Notification {
+	body := post.Title
+	if post.Published {
+		body = post.Title + " is live: readers see this version now."
+	}
+	toast := halogen.NewNotification("Post saved").Body(body)
+	if view, err := posts.ViewURL(ctx, post); err == nil {
+		toast.Actions(halogen.NewNotificationAction("View").URL(view))
+	}
+
+	return toast
 }
 
 // publishNow dates a post that a write publishes without a date to now, so
@@ -338,11 +369,17 @@ type PublishInput struct {
 // since you opened it", publishing nothing.
 type Publish struct{}
 
-// Definition shows the action on the posts that aren't published yet.
+// Definition shows the action on the posts that aren't published yet, with
+// the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
 	return d.Icon("send").
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
+		ModalDescriptionFunc(func(post *models.Post) string {
+			return "Readers see “" + post.Title + "” on the website."
+		}).
+		// Alt and Shift with P, which a field's typing never presses.
+		KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift()).
 		Schema(func(in *PublishInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishedAt).
@@ -432,6 +469,57 @@ func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post,
 	state.Set(&p.PublishedAt, new(date.Now(ctx).UTC()))
 
 	return action.None(), nil
+}
+
+// PostTags is a post's tags, which its edit page attaches, picked by handle
+// or name, creates and detaches, one by one or several at once when a post
+// is retagged, keeping the tags themselves. A tag typed here that the title
+// has already is that tag, which the post takes, where the Tags list
+// refuses it as taken.
+func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
+	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Tag { return &p.Tags }).
+		Icon("tags").
+		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
+		Form(func(t *models.Tag) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Name).Required().MaxLength(255),
+				form.NewTextInput(&t.Handle).Required().MaxLength(255).Rules(rule.AlphaNum),
+			)
+		}).
+		Table(func(t *models.Tag) *table.Table {
+			return table.New(
+				table.NewTextColumn(&t.Name).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Prefix("#"),
+			)
+		}).
+		HeaderActions(
+			action.NewCreateAction().CreateFunc(reuseTag),
+			// Editors know a tag by its handle as often as by its name.
+			action.NewAttachAction().Preload().SearchColumns("handle", "name"),
+		).
+		RecordActions(action.NewEditAction(), action.NewDetachAction()).
+		ToolbarActions(action.NewDetachBulkAction())
+}
+
+// reuseTag creates the tag that an editor types on a post, unless the
+// post's title has one by its handle, or else by its name, which the post
+// takes rather than a second one.
+func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
+	tag.Handle = strings.ToLower(tag.Handle)
+	for _, match := range [][2]string{{"handle", tag.Handle}, {"name", tag.Name}} {
+		found, err := model.Query[models.Tag]().
+			WhereEq("publication_id", tag.PublicationID).
+			WhereEq(match[0], match[1]).
+			First(ctx)
+		if err == nil {
+			return &found, nil
+		}
+		if !db.IsNotFound(err) {
+			return nil, err
+		}
+	}
+
+	return tag, model.Create(ctx, tag)
 }
 
 // openOriginal opens the page where a syndicated post first ran, in a new
@@ -529,4 +617,76 @@ func visibilityDescriptions() map[string]string {
 	}
 
 	return descriptions
+}
+
+// SyncPartnerFeed pulls the partners' feed into the posts: each new article
+// becomes a draft of the editor's, filed by its original URL, and an article
+// filed before takes the feed's title and teaser.
+type SyncPartnerFeed struct{}
+
+// feedArticle is an article of the partners' feed.
+type feedArticle struct {
+	Title string `json:"title"`
+	// URL is where the article first ran, which files it: the post that
+	// holds it is the syndicated post.
+	URL     string  `json:"url"`
+	Excerpt *string `json:"excerpt"`
+}
+
+// Definition asks the editor to confirm, and says what the sync does.
+func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Sync partner feed").
+		Icon("rss").
+		RequiresConfirmation().
+		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
+}
+
+// Authorize lets the editors sync the feed.
+func (SyncPartnerFeed) Authorize(ctx context.Context, user *models.User) error {
+	return policies.SyncPartnerFeed()(ctx, user)
+}
+
+// Handle files the feed's articles under the title whose posts the editor
+// syncs, the partner's syndication title. A filed article is locked as it's
+// read, so that an editor's save waits for the sync's, and its save counts
+// in its lock_version.
+func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	articles, err := httpclient.GetJSON[[]feedArticle](ctx, services.From(ctx).PartnerFeedURL)
+	if err != nil {
+		return nil, err
+	}
+	publication, _ := halogen.TenantKey[int64](ctx)
+	var filed, updated int
+	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
+		filed, updated = 0, 0
+		for _, article := range articles {
+			post, err := model.Query[models.Post]().
+				WhereEq("publication_id", publication).
+				WhereEq("canonical_url", article.URL).
+				LockForUpdate().
+				First(ctx)
+			switch {
+			case err == nil:
+				values := db.Values{"title": article.Title, "excerpt": article.Excerpt, "lock_version": nextVersion}
+				if err := model.Update(ctx, &post, values); err != nil {
+					return err
+				}
+				updated++
+			case db.IsNotFound(err):
+				post := models.Post{PublicationID: publication, UserID: user.ID, Title: article.Title, Excerpt: article.Excerpt, CanonicalURL: &article.URL}
+				if err := model.Create(ctx, &post); err != nil {
+					return err
+				}
+				filed++
+			default:
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return action.Success(fmt.Sprintf("Synced the partner feed: %d new, %d updated.", filed, updated)), nil
 }

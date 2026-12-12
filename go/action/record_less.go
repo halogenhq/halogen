@@ -1,0 +1,149 @@
+package action
+
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// Resource is an action of a resource that runs on no record, for the user
+// U, with the input I that its modal collects, struct{} for none, such as
+// pulling a partner's feed into the posts. A resource shows it in its pages'
+// headers or its table's toolbar, and runs it at {resource}/actions/{name}.
+// No record is locked for it, so Handle opens a transaction of its own when
+// its writes need one.
+type Resource[U, I any] interface {
+	// Definition sets how the action shows and what its modal collects.
+	// Its VisibleFunc and DisabledFunc receive a struct{}.
+	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
+	// Authorize says whether user may run the action: nil to allow, or the
+	// policy's denial, whose message a run that the page hides gets.
+	Authorize(ctx context.Context, user *U) error
+	// Handle runs the action with the modal's validated input.
+	Handle(ctx context.Context, user *U, input I) (*Result, error)
+}
+
+// ResourceAction is a resource's action that runs on no record.
+type ResourceAction[U, I any] struct {
+	trigger[*ResourceAction[U, I]]
+	modal[*ResourceAction[U, I]]
+
+	action Resource[U, I]
+}
+
+// NewResourceAction returns the resource action that action declares:
+//
+//	resource.IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}))
+func NewResourceAction[U, I any](action Resource[U, I]) *ResourceAction[U, I] {
+	a := &ResourceAction[U, I]{action: action}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *ResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	bound, _, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
+	if err != nil {
+		return bind.ActionItem{}, err
+	}
+	a.trigger.apply(&bound.Schema, "")
+	a.modal.apply(&bound.Schema)
+	bound.Schema.IsResourceAction = new(true)
+
+	return bind.ActionItem{Action: bound}, nil
+}
+
+// Page is an action in a custom page's header, for the user U, with the
+// input I that its modal collects, struct{} for none. It runs on no record,
+// at the page's own endpoint.
+type Page[U, I any] interface {
+	// Definition sets how the action shows and what its modal collects.
+	// Its VisibleFunc and DisabledFunc receive a struct{}.
+	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
+	// Authorize says whether user may run the action.
+	Authorize(ctx context.Context, user *U) error
+	// Handle runs the action with the modal's validated input.
+	Handle(ctx context.Context, user *U, input I) (*Result, error)
+}
+
+// PageAction is a custom page's header action.
+type PageAction[U, I any] struct {
+	trigger[*PageAction[U, I]]
+	modal[*PageAction[U, I]]
+
+	action Page[U, I]
+}
+
+// NewPageAction returns the page action that action declares.
+func NewPageAction[U, I any](action Page[U, I]) *PageAction[U, I] {
+	a := &PageAction[U, I]{action: action}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// BindAction binds the action over its page, whose target names its user
+// alone. A page has no resource of the records that a relationship select
+// would choose, so its modal may show none.
+func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
+	if err != nil {
+		return bind.ActionItem{}, err
+	}
+	for _, input := range inputs {
+		if input.Related != nil {
+			return bind.ActionItem{}, fmt.Errorf("the %s action can't show the relationship select %s: a page has no resource of its records", bound.Schema.Name, input.Field.Column)
+		}
+	}
+	a.trigger.apply(&bound.Schema, "")
+	a.modal.apply(&bound.Schema)
+
+	return bind.ActionItem{Action: bound}, nil
+}
+
+// recordLess is what Resource and Page share.
+type recordLess[U, I any] interface {
+	Authorize(ctx context.Context, user *U) error
+	Handle(ctx context.Context, user *U, input I) (*Result, error)
+}
+
+// bindRecordLess binds an action that runs on no record, whose definition
+// define sets, and returns the inputs of its modal. The record that the
+// panel passes is nil, and the definition's VisibleFunc and DisabledFunc read
+// a struct{}.
+func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I], define func(*Definition[struct{}, I]) *Definition[struct{}, I]) (*bind.Action, []bind.Input, error) {
+	name := nameOf(action)
+	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {
+		return nil, nil, err
+	}
+	definition := define(newDefinition[struct{}, I]())
+	bound, err := definition.bind(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if definition.requiresVersion {
+		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no record's version to require", bound.Schema.Name)
+	}
+	if bound.Modal != nil {
+		return nil, nil, fmt.Errorf("the %s action runs on no record, so its modal has no record to start from: set ModalHeading, ModalDescription and the fields' defaults instead", bound.Schema.Name)
+	}
+	bound.Kind = bind.ActionPage
+	for _, check := range []*func(context.Context, any) bool{&bound.Visible, &bound.Disabled} {
+		if holds := *check; holds != nil {
+			*check = func(ctx context.Context, _ any) bool { return holds(ctx, &struct{}{}) }
+		}
+	}
+	bound.Authorize = func(ctx context.Context, _ any) error {
+		return action.Authorize(ctx, auth.User[U](ctx))
+	}
+	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
+		result, err := action.Handle(ctx, auth.User[U](ctx), input.(I))
+		return result.bound(), err
+	}
+
+	return bound, definition.inputs, nil
+}

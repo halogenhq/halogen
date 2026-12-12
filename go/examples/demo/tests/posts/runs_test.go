@@ -74,7 +74,8 @@ func TestTheFormStateOfAFormActionIsTheBrowsersJSON(t *testing.T) {
 		FormAction("publish-now", map[string]any{"title": "TypeScript 6", "published": false, "reading_time": 7}).
 		Record(5).
 		Send(t, editor).
-		AssertSet("published", true)
+		AssertSet("published", true).
+		AssertNotSet("title")
 }
 
 func TestAFieldsActionRunsForThoseWhoSeeTheField(t *testing.T) {

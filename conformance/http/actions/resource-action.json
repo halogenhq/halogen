@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An author runs Sync partner feed, an action of the posts list's header that runs on no record and that the policy keeps to the editors: the run is refused with the policy's status and message, and the list offers the action to an editor alone.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/actions/sync-partner-feed",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": {}
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "message": "An editor syncs the partner feed." }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "actionStates": { "sync-partner-feed": "$any", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

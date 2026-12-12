@@ -106,3 +106,9 @@ func ViewFee() auth.Ability[models.User] {
 func writes(user *models.User, post *models.Post) bool {
 	return user.Role.CanEdit() || (user.Role.IsWriter() && post.UserID == user.ID)
 }
+
+// SyncPartnerFeed lets the editors file the syndication partners' new
+// articles as drafts.
+func SyncPartnerFeed() auth.Ability[models.User] {
+	return editors("An editor syncs the partner feed.")
+}

@@ -103,12 +103,46 @@ func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
 // list's rows or in a record page's header.
 func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
-		if action, ok := findAction(pg.placed(place), name); ok {
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind != bind.ActionPage {
 			return action, true
 		}
 	}
 
 	return nil, false
+}
+
+// recordLessAction returns the action named name that runs on no record, in
+// a page's header or the table's toolbar.
+func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
+	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage {
+			return action, true
+		}
+	}
+
+	return nil, false
+}
+
+// recordLessStates returns what each action of places that runs on no
+// record is for the user, by name.
+func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPlace) (map[string]schema.RecordActionState, error) {
+	states := map[string]schema.RecordActionState{}
+	for _, place := range places {
+		for _, action := range bind.Actions(pg.placed(place)) {
+			if action.Kind != bind.ActionPage {
+				continue
+			}
+			state, err := pg.actionState(r, action, nil)
+			if err != nil {
+				return nil, err
+			}
+			if state != nil {
+				states[action.Schema.Name] = *state
+			}
+		}
+	}
+
+	return states, nil
 }
 
 // authorizeAction checks whether the user may run action on record: a
@@ -152,6 +186,11 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 		return nil, nil
 	}
 	if action.Kind == bind.ActionURL {
+		if action.Authorize != nil {
+			if allowed, err := isAllowed(action.Authorize(r, record)); !allowed || err != nil {
+				return nil, err
+			}
+		}
 		location, err := action.URL(r, record)
 		if err != nil || location == "" || !isSafeURL(location) {
 			return nil, err
@@ -220,6 +259,9 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, error) {
 	names := []string{}
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
+		if action.Kind != bind.ActionBulk {
+			continue
+		}
 		allowed, err := pg.allows(r, action, record)
 		if err != nil {
 			return nil, err
@@ -326,6 +368,44 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 	})
+	if err != nil {
+		return pg.actionFailed(r, err)
+	}
+
+	return respond(r, result)
+}
+
+// resourceAction runs an action that runs on no record, POST
+// actions/{action}, with the modal's input as the body, under the action's
+// Authorize, then shows its toast and goes where it leads, or back. The
+// list's header, the create page's, the toolbar's and the record pages'
+// actions that run on no record run here. No transaction holds the run,
+// whose action opens its own when its writes need one. A precognitive run
+// validates the modal's input and runs nothing. An action that the resource
+// offers nowhere is a 404, one that the page doesn't offer the user a 403,
+// invalid input a 422 and a run over the action's rate limit a 429; any
+// other error of the action's own that the user caused shows as a danger
+// toast.
+func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
+	action, ok := pg.recordLessAction(r.PathValue("action"))
+	if !ok {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	if err := pg.offers(r, action, nil); err != nil {
+		return web.Fail(err)
+	}
+	if _, ok := precognitionOf(r); ok {
+		_, err := action.Prepare(r)
+		return prepared(r, err)
+	}
+	if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
+		return web.Fail(err)
+	}
+	input, err := action.Prepare(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	result, err := action.Handle(r, nil, input)
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
@@ -466,7 +546,7 @@ type bulkRun struct {
 // versions, which only the rows on the page carry.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
-	if !ok {
+	if !ok || action.Kind != bind.ActionBulk {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	input, err := action.Prepare(r)
