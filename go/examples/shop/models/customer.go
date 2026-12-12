@@ -70,4 +70,8 @@ type Customer struct {
 	// OrdersCount is how many orders the customer has placed, which the list
 	// loads.
 	OrdersCount *int64 `json:"orders_count,omitzero" model:"count"`
+	// OrdersSumTotal is what the customer has spent over every order, and
+	// OrdersAvgTotal what they spend on an order.
+	OrdersSumTotal *float64 `json:"orders_sum_total,omitzero" model:"sum=orders.total"`
+	OrdersAvgTotal *float64 `json:"orders_avg_total,omitzero" model:"avg=orders.total"`
 }
