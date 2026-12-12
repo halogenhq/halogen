@@ -587,7 +587,7 @@
     {
       "page": "resources/authorization",
       "phase": "P70",
-      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40)"
+      "reason": "policies have no Restore or ForceDelete (T70.29), and panels no abilities inventory or grant hook (T70.40)"
     },
     {
       "page": "resources/create-a-resource",
@@ -600,7 +600,7 @@
     {
       "page": "resources/exports",
       "phase": "P70",
-      "reason": "a relation manager has no export (T70.19); a format of your own can't name the cell type that export.Format's Write takes, since package export has no alias of it (T70.19); a queued export's file has no retention, no 410 past it and no boot check of the panel's database notifications or a missing or public files disk (T70.19); and typed export options aren't built in either edition (T17.5, then T70.19)"
+      "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
     },
     {
       "page": "resources/global-search",
@@ -609,7 +609,7 @@
     {
       "page": "resources/imports",
       "phase": "P70",
-      "reason": "an import reads no workbook (T70.19) and has no relation manager's import (T70.19); imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and typed import options aren't built in either edition (T17.7, then T70.19)"
+      "reason": "imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
       "page": "resources/index",
@@ -631,7 +631,7 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), and there are no clusters or nested resources (T70.29)"
+      "reason": "there are no clusters or nested resources (T70.29), and resources have no URL in another panel (T70.38)"
     },
     {
       "page": "resources/list-page",
@@ -674,7 +674,8 @@
     },
     {
       "page": "resources/stale-saves",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page versions record pages (T70.29), a conflicting autosave's merge dialog and restored drafts (T70.25), and store-backed resources' tokens (T70.38)"
     },
     {
       "page": "tables/checkbox-column",
@@ -830,7 +831,7 @@
     {
       "page": "testing/authorization",
       "phase": "P70",
-      "reason": "the test kit has no schema snapshot per role (T70.24)"
+      "reason": "the page checks the restore and force-delete controls (T70.29) and a guest-access panel's reads (T70.36)"
     },
     {
       "page": "testing/browser-tests",
@@ -843,7 +844,7 @@
     {
       "page": "testing/exports-and-imports",
       "phase": "P70",
-      "reason": "halogentest has no ImportRow (T70.19), a queued export's download has no retention or 410 and a refused export emits no security event (T70.19, T70.23), and imports have no workflow that RunImportWorkflow steps through (T70.32)"
+      "reason": "imports run on a queue batch, with no durable workflow that a test steps through or fakes (T70.32)"
     },
     {
       "page": "testing/extensions",
@@ -876,11 +877,13 @@
     },
     {
       "page": "testing/set-up",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page passes the second factor (T70.34) and selects another panel (T70.38)"
     },
     {
       "page": "testing/smoke-tests",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page smoke-tests a nested resource (T70.29) and selects another panel (T70.38)"
     },
     {
       "page": "testing/tables",
@@ -962,7 +965,7 @@
     {
       "page": "users-and-access/login",
       "phase": "P70",
-      "reason": "the panel has no LoginRateLimit (T70.23) and no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
+      "reason": "the panel has no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
     },
     {
       "page": "users-and-access/mfa",
