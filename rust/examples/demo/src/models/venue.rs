@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
+use halogen::form::FormValue;
 use laravel::auth::{Access, policy};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,27 @@ pub enum Amenity {
     Parking,
 }
 
+/// Where a venue is on the map, in degrees, as the map picker places it and OpenStreetMap finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, db::Json)]
+pub struct Location {
+    pub lat: f64,
+    pub lng: f64,
+}
+
+/// The map picker's `{ "lat": .., "lng": .. }`: a point that lacks either coordinate doesn't decode,
+/// so the form refuses it.
+impl FormValue for Location {
+    type Input = Self;
+
+    fn decode(value: Value) -> Option<Self> {
+        serde_json::from_value(value).ok()
+    }
+
+    fn encode(input: Self) -> Value {
+        serde_json::to_value(input).unwrap_or(Value::Null)
+    }
+}
+
 /// A place where the magazine holds its meetups, in Vietnam or Singapore.
 #[model]
 pub struct Venue {
@@ -60,8 +82,8 @@ pub struct Venue {
     /// The paths of the venue's photos on the `public` disk, the first leading.
     #[default]
     pub photos: Json<Vec<String>>,
-    /// Where the venue is, as `{ "lat": .., "lng": .. }`.
-    pub location: Option<Value>,
+    /// Where the venue is on the map.
+    pub location: Option<Location>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

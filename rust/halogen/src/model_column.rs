@@ -261,6 +261,19 @@ impl<K> KeyOf<K> for K {}
 
 impl<K> KeyOf<K> for Option<K> {}
 
+/// A column type that holds a custom field's, column's or entry's `Value` `V`, or with an `Option`,
+/// may hold none, as [`CustomField::Value`](crate::custom::CustomField::Value) says.
+#[diagnostic::on_unimplemented(
+    message = "a component whose `Value` is `{V}` can't bind to a column of type `{Self}`",
+    label = "this column doesn't hold the component's `Value`",
+    note = "a custom field, column or entry binds to a column of its `Value` or an `Option` of it: bind it to another column, or change its `type Value`"
+)]
+pub trait HoldsValue<V> {}
+
+impl<V> HoldsValue<V> for V {}
+
+impl<V> HoldsValue<V> for Option<V> {}
+
 /// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
 /// [`modify_query`](crate::form::Select::query_with) takes.
 pub trait HasQuery: 'static {

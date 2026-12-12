@@ -1,3 +1,4 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import type {
     CustomColumn,
     CustomEntry,
@@ -17,24 +18,28 @@ import type { FieldProps } from './types';
 
 /**
  * A host's schema with its `props` typed by the server's `Props`, whose TypeScript json2ts generates from the
- * component's `<name>.schema.json` beside it.
+ * component's `<name>.schema.json` beside it. A field's, column's or entry's `V` is the server's `Value`, which the
+ * same file describes under `$defs`, and which arrives as `null` from a column that holds none.
  */
 type WithProps<C, P> = Omit<C, 'props'> & { props: P };
 
 /**
- * What a host's field control receives, as a built-in field does: the field's schema, its value in the form store and
+ * What a host's field control receives, as a built-in field does: the field's schema, its state in the form store and
  * the `onChange` that writes it, the id that its label names, the ids that describe it, its error and whether it is
  * disabled. The panel renders the label, the helper text and the error around it.
  */
-export type CustomFieldProps<P = unknown> = FieldProps<WithProps<CustomField, P>>;
+export type CustomFieldProps<P = unknown, V = FormDataConvertible> = Omit<
+    FieldProps<WithProps<CustomField, P>>,
+    'value' | 'onChange'
+> & { value: V | null; onChange: (value: V | null) => void };
 
 /** What a host's entry receives: the entry's schema and the record's value. The panel renders its label around it. */
-export type CustomEntryProps<P = unknown> = { component: WithProps<CustomEntry, P>; value: unknown };
+export type CustomEntryProps<P = unknown, V = unknown> = { component: WithProps<CustomEntry, P>; value: V | null };
 
 /** What a host's table cell receives: its column's schema, the record's value and the record. */
-export type CustomColumnProps<P = unknown> = {
+export type CustomColumnProps<P = unknown, V = unknown> = {
     column: WithProps<CustomColumn, P>;
-    value: unknown;
+    value: V | null;
     record: ResourceRecord;
 };
 

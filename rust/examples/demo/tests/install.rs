@@ -777,12 +777,12 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
     };
 
     // The name and the country code are `varchar(255)` and `varchar(2)`; the amenities are four options, the
-    // details a map of text, and the location the map picker's JSON, which the generator leaves out.
+    // details a map of text, and the location the map picker's own `Location`, which the generator leaves out.
     app.command("make:halogen-resource Venue -G")
         .await
         .assert_successful()
         .assert_error_output_contains(
-            "No form field for `location`: the generator writes a rich editor only for prose",
+            "No form field for `location`: Halogen can't edit its type yet, so add one by hand if you need it",
         );
     let venues = unwrapped("src/admin/resources/venues.rs");
     for line in [

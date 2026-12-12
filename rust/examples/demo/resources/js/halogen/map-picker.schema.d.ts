@@ -6,7 +6,7 @@
  */
 
 /**
- * What the `MapPicker` control receives besides its field's props.
+ * What the `MapPicker` control receives besides its field's props, and under `$defs` the `Location` that it writes.
  */
 export interface MapPickerProps {
     /**
@@ -17,4 +17,14 @@ export interface MapPickerProps {
      */
     center: [number, number];
     zoom: number;
+}
+/**
+ * A place on the map, in degrees.
+ *
+ * This interface was referenced by `MapPickerProps`'s JSON-Schema
+ * via the `definition` "Location".
+ */
+export interface Location {
+    lat: number;
+    lng: number;
 }

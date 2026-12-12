@@ -3,11 +3,10 @@ use halogen::i18n::timezone;
 use halogen::widgets::{Context, CustomWidget, Widget};
 use laravel::time::Timestamp;
 use serde::Serialize;
-use serde_json::Value;
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::admin::pages::CalendarPage;
-use crate::models::{Meetup, User, Venue};
+use crate::models::{Location, Meetup, User, Venue};
 
 /// What the `NextMeetup` component receives, which
 /// `resources/js/halogen/next-meetup.schema.json` describes.
@@ -20,8 +19,8 @@ pub struct NextMeetupData {
     pub starts_at: Option<String>,
     /// The venue's name, or none for an online meetup.
     pub venue: Option<String>,
-    /// The venue's place, as `{ lat, lng }`.
-    pub location: Option<Value>,
+    /// The venue's place on the map.
+    pub location: Option<Location>,
     /// The calendar of the meetup's month.
     pub calendar_url: Option<String>,
 }
@@ -65,7 +64,7 @@ impl Widget for NextMeetup {
             calendar_url: Some(format!("{}?month={month}", CalendarPage::url()?)),
             title: Some(meetup.title),
             starts_at: Some(meetup.starts_at.to_string()),
-            location: venue.as_ref().and_then(|venue| venue.location.clone()),
+            location: venue.as_ref().and_then(|venue| venue.location),
             venue: venue.map(|venue| venue.name),
         })
     }
