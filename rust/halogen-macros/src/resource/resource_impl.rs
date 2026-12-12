@@ -574,12 +574,10 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                 }
                 // The key after the title keeps the pages apart when two records share a title.
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let page = builder
+                let ordered = builder
                     .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .order_by(column(key).order(::laravel::db::Direction::Asc))
-                    .paginate(options.limit())
-                    .page(options.page())
-                    .await?;
+                    .order_by(column(key).order(::laravel::db::Direction::Asc));
+                let page = offered_page(&ordered, options).await?;
                 let offered = record_options(page.items(), options)?;
                 ::core::result::Result::Ok(::laravel::pagination::Paginator::new(
                     offered,
