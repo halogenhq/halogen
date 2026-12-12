@@ -420,18 +420,6 @@ func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) 
 	return nil, false
 }
 
-// Toast returns the toast as the page receives it.
-func (n *Notification) Toast() schema.Notification {
-	return n.toast
-}
-
-// Persistent keeps the toast on the page until the user closes it.
-func (n *Notification) Persistent() *Notification {
-	n.toast.Duration = &schema.NotificationDurationPersistent
-
-	return n
-}
-
 // ActionRan is a record action's run on a record of a resource.
 type ActionRan struct {
 	Panel    string

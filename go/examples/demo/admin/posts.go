@@ -259,7 +259,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// An editor publishes a post from its row, and opens the original
 		// of a syndicated one.
 		RecordActions(
-			action.NewRecordAction(Publish{}),
+			action.NewRecordAction(Publish{posts: posts}),
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
 		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
@@ -268,8 +268,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
-		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction()).
+		EditHeaderActions(action.NewRecordAction(Publish{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(action.NewRecordAction(Publish{posts: posts}), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
 }
 
@@ -280,7 +280,7 @@ func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.
 	if post.Published {
 		body = post.Title + " is live: readers see this version now."
 	}
-	toast := halogen.NewNotification("Post saved").Body(body)
+	toast := halogen.NewNotification("Post saved").Status(halogen.StatusSuccess).Body(body)
 	if view, err := posts.ViewURL(ctx, post); err == nil {
 		toast.Actions(halogen.NewNotificationAction("View").URL(view))
 	}
@@ -363,11 +363,18 @@ type PublishInput struct {
 }
 
 // Publish publishes a post, at once or at the time its modal sets, from the
-// posts list and from the post's pages. An editor publishes the post they
-// reviewed: the run carries the post's version as the page showed it, and
-// a post that its writer changed since is refused with "The post changed
-// since you opened it", publishing nothing.
-type Publish struct{}
+// posts list, from the post's pages and from a writer's posts on their staff
+// record. When an editor publishes another writer's post, its author finds
+// it in their notifications, and sees it as a toast in the panel if they
+// have it open. An editor publishes the post they reviewed: the run carries
+// the post's version as the page showed it, and a post that its writer
+// changed since is refused with "The post changed since you opened it",
+// publishing nothing.
+type Publish struct {
+	// posts is the posts resource, whose pages the toast and the author's
+	// notification open.
+	posts *halogen.Resource[models.Post, models.User]
+}
 
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
@@ -397,9 +404,12 @@ func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Po
 	return policies.PublishPost(post)(ctx, user)
 }
 
-// Handle publishes post, with a toast that stays until the user closes it.
-// The publish counts as a save, so an edit form opened before it is stale.
-func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, input PublishInput) (*action.Result, error) {
+// Handle publishes post, with a toast that stays until the user closes it or
+// follows its link to the post. The publish counts as a save, so an edit
+// form opened before it is stale. The author's notification is stored in the
+// action's transaction, so a publish that rolls back notifies nobody, and
+// shows at once as a toast in each page of the panel that they have open.
+func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.User, input PublishInput) (*action.Result, error) {
 	publishedAt := date.Now(ctx).UTC()
 	if input.PublishedAt != nil {
 		publishedAt = *input.PublishedAt
@@ -408,8 +418,48 @@ func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, in
 	if err := model.Update(ctx, post, values); err != nil {
 		return nil, err
 	}
+	if post.UserID != user.ID {
+		author, err := model.Find[models.User](ctx, post.UserID)
+		if err != nil {
+			return nil, err
+		}
+		published, err := openThePost(ctx, p.posts, halogen.NewNotification("Published"), post)
+		if err != nil {
+			return nil, err
+		}
+		published.Status(halogen.StatusSuccess).Icon("send")
+		if err := published.SendToDatabase(ctx, author); err != nil {
+			return nil, err
+		}
+		if err := published.Broadcast(ctx, author); err != nil {
+			return nil, err
+		}
+	}
+	view, err := p.posts.ViewURL(ctx, post)
+	if err != nil {
+		return nil, err
+	}
 
-	return action.Notify(halogen.NewNotification("Published.").Body(post.Title).Persistent()), nil
+	return action.Notify(halogen.NewNotification("Published.").
+		Status(halogen.StatusSuccess).
+		Body(post.Title).
+		Persistent().
+		Actions(halogen.NewNotificationAction("View post").URL(view))), nil
+}
+
+// openThePost returns notification about post, with its headline and a link
+// to its edit page that marks the notification read.
+func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], notification *halogen.Notification, post *models.Post) (*halogen.Notification, error) {
+	edit, err := posts.EditURL(ctx, post)
+	if err != nil {
+		return nil, err
+	}
+
+	return notification.
+		Body(post.Title).
+		Status(halogen.StatusInfo).
+		Icon("newspaper").
+		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
 }
 
 // PublishSelected publishes the selected posts at once, at most ten times a

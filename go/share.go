@@ -64,6 +64,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
+	p.notifications.shell(&panel, member, panel.Path)
 	props := inertia.Props{
 		"auth":         schema.Auth{User: user},
 		"panel":        panel,
@@ -74,6 +75,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
 			return p.renderHookProps(ctx, resource)
 		})
+	}
+	if member {
+		p.notifications.share(r, props, (*logged).AuthIdentifier())
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
@@ -144,11 +148,13 @@ type navigationEntry struct {
 
 // member gives panel, as a member sees it under base, the sidebar and the
 // user menu: the items of the resources that they may list, in the panel's
-// order, then the panel's own items that they may see, grouped as
-// [panelShell.group] says, and whether any item has a badge.
-func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, panel *schema.Panel) error {
+// order, then those of the pages that they may open, then the panel's own
+// items that they may see, grouped as [panelShell.group] says, and whether
+// any item has a badge. The profile, when the member may open it, leads
+// the user menu.
+func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, pages []PanelPage[U], profile *schema.MenuItem, panel *schema.Panel) error {
 	if deref(panel.WithoutNavigation) {
-		return s.userMenu(r, panel)
+		return s.userMenu(r, profile, panel)
 	}
 	var entries []navigationEntry
 	badges := false
@@ -178,6 +184,15 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 			entries = append(entries, entry)
 		}
 	}
+	for _, page := range pages {
+		entry, ok, err := page.navigationEntry(r, base)
+		if err != nil {
+			return err
+		}
+		if ok {
+			entries = append(entries, entry)
+		}
+	}
 	for _, item := range s.items {
 		shown, group, ok, err := item.Resolve(r)
 		if err != nil {
@@ -193,7 +208,7 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 		panel.HasNavigationBadges = new(true)
 	}
 
-	return s.userMenu(r, panel)
+	return s.userMenu(r, profile, panel)
 }
 
 // group returns entries in the sidebar's groups: the items without a group
@@ -263,8 +278,9 @@ func nest(entries []navigationEntry) []navigationEntry {
 	return nested
 }
 
-// userMenu gives panel the user menu's links that the member may see.
-func (s *panelShell[U]) userMenu(r *web.Request, panel *schema.Panel) error {
+// userMenu gives panel the user menu's links that the member may see, led
+// by profile's when they may open it.
+func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem, panel *schema.Panel) error {
 	var groups [][]schema.MenuItem
 	for _, declared := range s.menu {
 		var group []schema.MenuItem
@@ -280,6 +296,12 @@ func (s *panelShell[U]) userMenu(r *web.Request, panel *schema.Panel) error {
 		if len(group) > 0 {
 			groups = append(groups, group)
 		}
+	}
+	if profile != nil {
+		if len(groups) == 0 {
+			groups = append(groups, nil)
+		}
+		groups[0] = append([]schema.MenuItem{*profile}, groups[0]...)
 	}
 	if len(groups) > 0 || s.menuPosition != "" {
 		panel.UserMenu = &schema.UserMenu{Groups: groups, Position: s.menuPosition}
@@ -362,7 +384,16 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 		// Outside a tenant, a member has no resources to open yet.
 		return panel, nil
 	}
-	return panel, p.shell.member(r, base, p.resources, &panel)
+	profile, ok, err := p.profileItem(r, base)
+	if err != nil {
+		return panel, err
+	}
+	var shown *schema.MenuItem
+	if ok {
+		shown = &profile
+	}
+
+	return panel, p.shell.member(r, base, p.resources, p.sidebarPages(), shown, &panel)
 }
 
 // panelUser returns what the panel shows of user: their ID, the name that

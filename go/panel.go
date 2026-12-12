@@ -48,6 +48,10 @@ type Panel[U auth.Authenticatable] struct {
 	dashboards            []DashboardPage[U]
 	widgets               []WidgetItem
 	boundWidgets          []bind.Widget
+	notifications         panelNotifications
+	pages                 []PanelPage[U]
+	profile               PanelPage[U]
+	passwordReset         bool
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -218,7 +222,9 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // fails when it starts rather than on a request. Laravel may call it more
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
-	problems := p.problems()
+	problems := append(p.problems(), p.notifications.problems(p.id)...)
+	problems = append(problems, p.pageProblems()...)
+	problems = append(problems, p.passwordResetProblems()...)
 	for _, problem := range p.languages.boot() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
@@ -243,6 +249,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
+	p.notifications.register(app.Config())
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })

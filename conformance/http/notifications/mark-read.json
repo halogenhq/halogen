@@ -1,0 +1,57 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor publishes the author's draft, and the author's bell counts the notification unread. A notification that isn't theirs is a 404, and marking all read empties the count.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/publish",
+                "persona": "editor",
+                "query": { "version": "0" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": { "databaseNotifications": { "pollingInterval": 30000, "position": "topbar" }, "$etc": true },
+                    "unreadDatabaseNotificationsCount": 1,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/database-notifications/01JAAAAAAAAAAAAAAAAAAAAAAA",
+                "from": "/admin/forge",
+                "json": { "read": true }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/database-notifications", "inertia": true, "from": "/admin/forge", "json": {} },
+            "response": { "status": 303, "redirect": "/admin/forge" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["unreadDatabaseNotificationsCount"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "unreadDatabaseNotificationsCount": 0, "$etc": true }
+            }
+        }
+    ]
+}

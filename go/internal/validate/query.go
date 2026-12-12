@@ -44,7 +44,7 @@ func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any
 			sent[input.Field.Column] = value
 		}
 	}
-	defaults, _, err := startValues(ctx, inputs, submitted)
+	defaults, _, err := startValues(ctx, inputs, submitted, true)
 	if err != nil {
 		return nil, nil, nil, err
 	}

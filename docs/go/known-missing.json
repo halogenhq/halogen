@@ -418,22 +418,23 @@
     },
     {
       "page": "notifications/toasts",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no error notification for a status (T70.15), and Go Shop sends no toast of its own (T70.16)"
     },
     {
       "page": "pages/custom-pages",
       "phase": "P70",
-      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
+      "reason": "panels have no custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/index",
       "phase": "P70",
-      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
+      "reason": "panels have no custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "schema pages aren't built, so Go Shop has no settings page (T70.15)"
+      "reason": "schema pages have no table or widgets beside the form (T70.17), no header actions and no `make:halogen-page` (T70.20), and Go Shop has no settings page (T70.16)"
     },
     {
       "page": "panels/branding",
@@ -481,7 +482,7 @@
     {
       "page": "panels/layout",
       "phase": "P70",
-      "reason": "panels have no sidebar settings (T70.25), and no custom pages (T70.20) or schema pages (T70.18) to give their own width"
+      "reason": "panels have no sidebar settings (T70.25), and no custom pages (T70.20) to give their own width"
     },
     {
       "page": "panels/middleware",
@@ -617,7 +618,7 @@
     {
       "page": "resources/authorization",
       "phase": "P70",
-      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40) and no schema pages (T70.18)"
+      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40)"
     },
     {
       "page": "resources/create-a-resource",
@@ -659,7 +660,7 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), toasts no mark-as-read (T70.18), and there are no clusters or nested resources (T70.29)"
+      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), and there are no clusters or nested resources (T70.29)"
     },
     {
       "page": "resources/list-page",
@@ -979,7 +980,8 @@
     },
     {
       "page": "users-and-access/customize-auth-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the account pages have no replacements of the application's own and no `Authenticate` hook (T70.18)"
     },
     {
       "page": "users-and-access/email-change",
@@ -987,7 +989,8 @@
     },
     {
       "page": "users-and-access/email-verification",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "email verification waits on the host's verify route, which LG5 brings (T70.18)"
     },
     {
       "page": "users-and-access/guest-access",
@@ -1015,7 +1018,8 @@
     },
     {
       "page": "users-and-access/password-reset",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the reset pages have no route slug setters, no replacements of the application's own and no `Timebox` (T70.18's customizable account pages)"
     },
     {
       "page": "users-and-access/policies",
@@ -1023,7 +1027,8 @@
     },
     {
       "page": "users-and-access/profile",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no `make:halogen-page` (T70.20), no email change (T70.36) and no second factors (T70.34)"
     },
     {
       "page": "users-and-access/registration",

@@ -15,7 +15,7 @@ type Result struct {
 // Success returns a run's result whose toast is a success titled title, as
 // in Success("Published.").
 func Success(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title)}
+	return &Result{notification: halogen.NewNotification(title).Status(halogen.StatusSuccess)}
 }
 
 // Danger returns a run's result whose toast is a danger titled title, for a

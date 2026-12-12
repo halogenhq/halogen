@@ -129,7 +129,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 			return res
 		}
 		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" {
-			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).Send(r)
+			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).send(r)
 
 			return web.Back()
 		}

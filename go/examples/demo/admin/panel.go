@@ -37,7 +37,9 @@ var vi []byte
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
-// seconds.
+// seconds. The publication's settings are a page of the Administration
+// desk, and each staff member's profile leads the user menu. Staff reset a
+// forgotten password from the login page, by a link mailed to them.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
@@ -55,6 +57,7 @@ func Panel() *halogen.Panel[models.User] {
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		PasswordReset().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
@@ -76,8 +79,12 @@ func Panel() *halogen.Panel[models.User] {
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
 		UserMenuItems(userMenuLinks()...).
+		DatabaseNotifications(Notifications).
+		Broadcasting().
 		Resources(newsroom(posts, meetups)...).
-		Dashboards(dashboards(meetups)...)
+		Dashboards(dashboards(meetups)...).
+		Pages(SettingsPage()).
+		Profile(ProfilePage())
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
@@ -86,7 +93,6 @@ func Panel() *halogen.Panel[models.User] {
 // venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
 func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
-
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
@@ -100,7 +106,7 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
 			),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
 	}
 }
 
