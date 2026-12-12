@@ -18,7 +18,7 @@ It is a nested module that uses the module in this repository (`replace halogenh
 | `public` | The magazine's logos (its wordmark for each theme and the anvil alone), its favicon and its touch icon, and `build`, a link to the Rust edition's `public/build`: the asset module that registers the newsroom's own components and the Calendar, and the theme that Tailwind compiles with their utilities, which CI builds and commits there |
 | `resources/views` | The views that the admin panel renders on the server, embedded: the meetup card that a post's content inserts (`blocks/meetup-card.html`) |
 | `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; the smoke tests of the newsroom's resources in `tests/smoke`; and the feature tests by area, in `tests/panel`, `tests/security`, `tests/pages`, `tests/posts`, `tests/taxonomy`, `tests/staff`, `tests/events` and `tests/audience` |
-| `bench` | The request bench: the subscribers list at its defaults, searched and sorted, and the posts list's bell reload, over `BENCH_ROWS` readers, with each visit's latency, queries and response size |
+| `bench` | The request bench: the subscribers list at its defaults, searched and sorted, and a page of its readers deleted at once; the posts list at its defaults, searched, sorted and filtered, its bell reload and its export; at each scale of `BENCH_ROWS`, with each request's latency, queries and response size |
 
 ## Logins
 
@@ -74,7 +74,7 @@ The feature tests sit in the area where their feature lives:
 - `tests/events`: a meetup's speakers, their headshots and the cap on them, its decks and "Upload slides", the venues, the venue select's option forms, the venue's activity below its View page, and the Calendar.
 - `tests/audience`: a reader added by the community team, a reader found by their name with or without its accents, the readers' export and import from the request to the finishing job that writes the file and tells its reader, an export that fails once its moderator leaves the community team, the charts above their list, an issue's sections and its sponsor's logo, and a sent issue's lock, with a save whose send races it on a panel of contested issues that the test adds.
 
-`bench` measures the panel's busiest visits at the Rust bench's scales, 10,000 readers by default and 1,000,000 with `BENCH_ROWS`, through Go's benchmarks: `BENCH_ROWS=1000000 go test ./bench -run '^$' -bench . -benchtime 50x`. Each visit reports its median and 99th percentile latency, its queries, and its response's size, whole and gzipped. It runs on SQLite, or on a server database whose name holds `bench`.
+`bench` measures the panel's busiest requests at the Rust bench's scales, growing the readers and the posts to 10,000 each by default, or to each scale that `BENCH_ROWS` lists, through Go's benchmarks: `BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x`. The posts' export streams its file up to the export's row cap, and above it the sample runs the queued export's plan, its ranges and the job that finishes the file, as a worker would. Each request reports its median and 99th percentile latency, its queries, and its response's size, whole and gzipped. It runs on SQLite, or on a server database whose name holds `bench`, and the `bench` workflow runs it on PostgreSQL and SQLite.
 
 ## Coverage map
 
