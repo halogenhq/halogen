@@ -1,7 +1,8 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
 // scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table or a record action, is that part of the
-// Rust scene of the same ID, which stands for both editions.
+// fields of an input struct, a table, a record action or a whole page, is
+// that part of the Rust scene of the same ID, which stands for both
+// editions.
 package scenes
 
 import (
@@ -15,12 +16,17 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"shop/database/factories"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
@@ -31,11 +37,15 @@ import (
 	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	viewpage "shop/docs/resources/view-page/admin"
+	viewpageheader "shop/docs/resources/view-page/header"
+	viewpagereading "shop/docs/resources/view-page/reading"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	"shop/models"
 	"shop/policies"
+	"shop/tests"
 )
 
 // previews is the directory of Rust Shop's scenes, read where it lives.
@@ -107,6 +117,15 @@ var inputScenes = map[string]func() resource{
 	"forms/text-input/7": inputForm(textinput.RevealableFields),
 }
 
+// pageScenes builds the resource of each previewed Go sample of a whole
+// page, by its ID, which the test registers alone in Shop's panel to serve
+// the page on Shop's seed.
+var pageScenes = map[string]func() halogen.AnyResource{
+	"resources/view-page/1": func() halogen.AnyResource { return viewpage.Orders() },
+	"resources/view-page/3": func() halogen.AnyResource { return viewpagereading.Orders() },
+	"resources/view-page/4": func() halogen.AnyResource { return viewpageheader.Orders() },
+}
+
 // resource is what a scene reads of a sample's resource.
 type resource interface {
 	Boot() error
@@ -162,6 +181,29 @@ func compare(t *testing.T, part string, built, want any) {
 	}
 }
 
+func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
+	for id, build := range pageScenes {
+		t.Run(id, func(t *testing.T) {
+			var scene struct {
+				Resource      any `json:"resource"`
+				HeaderActions any `json:"headerActions"`
+				Record        struct {
+					Number string `json:"number"`
+				} `json:"record"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(build())
+				options.Packages = []laravel.Package{react.New(), panel}
+			}))
+			admin := client.Create(factories.User)
+			page := client.ActingAs(&admin).Get("/admin/orders/" + scene.Record.Number)
+			compare(t, "resource", page.Prop[any]("resource"), scene.Resource)
+			compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
+		})
+	}
+}
+
 // An input struct's fields have no record and no resource, so the Rust scene
 // draws them as an empty Create form in the resource's default columns, which
 // an action's modal doesn't carry: the test compares the fields alone.
@@ -203,7 +245,8 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 			id := string(match[1])
 			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
 				_, ok := scenes[id]
-				if _, input := inputScenes[id]; !ok && !input {
+				_, input := inputScenes[id]
+				if _, page := pageScenes[id]; !ok && !input && !page {
 					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
 				}
 			}

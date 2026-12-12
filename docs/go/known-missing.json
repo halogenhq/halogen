@@ -712,10 +712,6 @@
       "phase": "P70"
     },
     {
-      "page": "resources/view-page",
-      "phase": "P70"
-    },
-    {
       "page": "resources/widgets",
       "phase": "P70"
     },
