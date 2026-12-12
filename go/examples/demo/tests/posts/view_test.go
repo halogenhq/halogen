@@ -122,15 +122,14 @@ func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
 	client := tests.New(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	admin := actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts/2").AssertOK().AssertProp("record.fee", 2000000)
-	if fee := entry(t, admin, "fee"); fee == nil || !is(t, fee["numeric"], `{"currency": "VND"}`) {
+	admin := halogentest.ReadInfolist(t, actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts/2").AssertOK()).
+		AssertInfolistEntryState("fee", 2000000)
+	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND"}`) {
 		t.Errorf("the admin's fee is %v", fee)
 	}
 
-	editor := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts/2").AssertOK().AssertPropMissing("record.fee")
-	if fee := entry(t, editor, "fee"); fee != nil {
-		t.Errorf("the editor's infolist shows the fee %v", fee)
-	}
+	halogentest.ReadInfolist(t, actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts/2").AssertOK()).
+		AssertInfolistEntryHidden("fee")
 }
 
 func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T) {
