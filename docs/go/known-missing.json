@@ -14,7 +14,7 @@
     {
       "page": "actions/confirmation",
       "phase": "P70",
-      "reason": "requiring recent password confirmation before an action runs needs the panel's identity check (T70.36)"
+      "reason": "unblocked by T70.36"
     },
     {
       "page": "actions/index",
@@ -100,7 +100,7 @@
     {
       "page": "deployment/observability",
       "phase": "P70",
-      "reason": "the security events of registration, email change, password confirmation and impersonation, which its catalogue lists, wait on accounts (T70.36)"
+      "reason": "unblocked by T70.36"
     },
     {
       "page": "deployment/performance",
@@ -755,7 +755,7 @@
     {
       "page": "users-and-access/index",
       "phase": "P70",
-      "reason": "the profile cannot verify a change of email address (T70.36)"
+      "reason": "unblocked by T70.36"
     },
     {
       "page": "users-and-access/login",
