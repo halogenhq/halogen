@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -16,6 +17,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
@@ -51,12 +53,90 @@ var uploadLimit = rate.PerMinute(60)
 // lock, and waits for it.
 const quotaLock = 30 * time.Second
 
-// FilesDisk keeps the uploads that wait for a save on the disk named disk,
-// rather than the default disk.
+// FilesDisk keeps the panel's files on the disk named disk, rather than the
+// default disk: the uploads that wait for a save, and the files of the
+// exports and imports whose FileDisk names no other. The panel serves them
+// only through its own authorized downloads, so the disk must be private:
+// the panel fails to boot when the configuration has no such disk, or when
+// anyone may download its files, as from the public disk, a LocalDisk that
+// is Public or a CloudDisk with a URL, unless AllowPublicFilesDisk. An S3
+// bucket's policy, which the panel can't read, decides whether its files
+// are public.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 	p.filesDisk = disk
 
 	return p
+}
+
+// AllowPublicFilesDisk lets the panel's FilesDisk, and an export's or an
+// import's FileDisk, be a public disk, whose files anyone with their URL
+// downloads: the users' uploads, the exports of the records they may list
+// and the rows their imports failed on. Only for a disk whose public URLs
+// nobody can guess or list.
+func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
+	p.allowsPublicFilesDisk = true
+
+	return p
+}
+
+// filesDiskProblems returns the problems of the disks that keep the panel's
+// files, its own and those that its resources' exports and imports name:
+// one that filesystems doesn't configure, and one that is public while the
+// panel doesn't AllowPublicFilesDisk.
+func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
+	disks := [][2]string{{"the panel's files disk", cmp.Or(p.filesDisk, filesystems.Default)}}
+	for _, resource := range p.resources {
+		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
+			disks = append(disks, transfers.transferDisks()...)
+		}
+	}
+	var problems []error
+	for _, disk := range disks {
+		owner, name := disk[0], disk[1]
+		if _, ok := filesystems.Disks[name]; !ok {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, which the configuration's Filesystems.Disks doesn't have: add the disk, or name another", p.id, owner, name))
+		} else if !p.allowsPublicFilesDisk && isPublicDisk(filesystems, name, 0) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as local, or allow it with AllowPublicFilesDisk", p.id, owner, name))
+		}
+	}
+
+	return problems
+}
+
+// transferDisks returns the disks that the resource's export and import
+// name, each after what names it.
+func (r *Resource[M, U]) transferDisks() [][2]string {
+	var disks [][2]string
+	if r.export != nil && r.export.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's export file disk", r.export.Disk})
+	}
+	if r.imports != nil && r.imports.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.imports.Disk})
+	}
+
+	return disks
+}
+
+// isPublicDisk reports whether anyone may download the files of the disk
+// named name: a local disk that is public, a Laravel Cloud bucket with a
+// public URL, or a read-through disk over either. An S3 bucket's policy
+// decides for its own, out of the panel's sight.
+func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
+	// A read-through disk that reads through itself, however far, would
+	// never end.
+	if depth > len(filesystems.Disks) {
+		return false
+	}
+	switch disk := filesystems.Disks[name].(type) {
+	case config.LocalDisk:
+		return disk.Public
+	case config.CloudDisk:
+		return disk.URL != ""
+	case config.ReadThroughDisk:
+		return isPublicDisk(filesystems, disk.Primary, depth+1) || isPublicDisk(filesystems, disk.Fallback, depth+1)
+	}
+
+	return false
 }
 
 // MaxPendingUploadBytes caps the bytes of the uploads that each user keeps

@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -42,6 +43,7 @@ type Panel[U auth.Authenticatable] struct {
 	languages             languages[U]
 	formDefaults          bind.FormDefaults
 	filesDisk             string
+	allowsPublicFilesDisk bool
 	maxPendingUploadBytes int64
 	loginRateLimit        *rate.Limit
 	sessionLock           sessionLock
@@ -232,6 +234,9 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
+		return err
+	}
+	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
 
