@@ -326,8 +326,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	}
 	lazy["resource"] = resourceProp
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
-
-	return render(pageView, schema.ResourcesViewProps{
+	props := schema.ResourcesViewProps{
 		Record:                   attributes,
 		OptionLabels:             schema.NewNullable(optionLabels),
 		CanView:                  true,
@@ -338,7 +337,12 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		FooterWidgets:            []schema.Widget{},
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
-	}, lazy)
+	}
+	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
+		return web.Fail(err)
+	}
+
+	return render(pageView, props, lazy)
 }
 
 // edit answers a record's edit page, which a simple resource has none of.
@@ -390,6 +394,10 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	lazy["resource"] = resourceProp
+	entryURLs := map[string]string{}
+	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageEdit, schema.ResourcesEditProps{
 		Record:                   attributes,
@@ -399,7 +407,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		HeaderActions:            headerActions,
 		HeaderWidgets:            []schema.Widget{},
 		FooterWidgets:            []schema.Widget{},
-		EntryURLs:                map[string]string{},
+		EntryURLs:                entryURLs,
 		FileURLs:                 fileURLs,
 		OptionLabels:             optionLabels,
 		RelationManagers:         tabs,

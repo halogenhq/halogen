@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -141,6 +142,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							MinValue(0).
 							HelperText("What the magazine pays a freelance writer.").
 							VisibleFor(policies.ViewFee),
+						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(halogen.OperationCreate),
+						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(halogen.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Publishing").
@@ -193,6 +196,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				),
 			).TableOfContents()
 		}).
+		Infolist(postInfolist).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.ID).Label("ID").Sortable(),

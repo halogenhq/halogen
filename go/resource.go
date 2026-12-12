@@ -59,6 +59,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
+	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
+	navigation          resourceNavigation
+	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
@@ -102,6 +105,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      resourceActions
+	entries      resourceEntries
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -524,6 +528,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
 	return problems
@@ -632,14 +637,6 @@ func (r *Resource[M, U]) IsSimple() bool {
 // or shares its records across tenants.
 func (r *Resource[M, U]) HasTenantOwnership() bool {
 	return r.owner != nil || r.shared
-}
-
-// NavigationItem returns the resource's item in the navigation of the panel
-// whose resources are under base, such as /admin.
-func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
-	url := base + "/" + r.labels.Slug
-
-	return schema.NavigationItem{Label: r.labels.NavigationLabel, URL: url, ActivePattern: url + "*"}
 }
 
 // Declared returns the resource's schema as the user on ctx sees it:

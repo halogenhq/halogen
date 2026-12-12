@@ -28,6 +28,10 @@ type visibility struct {
 	hiddenWhen  *schema.Expr
 	visibleFor  []func(ctx context.Context) (bool, error)
 	adjusting   *adjusting
+	// lazy is the key of the lazy section that holds the component, and
+	// infolist whether an infolist holds it rather than a form.
+	lazy     string
+	infolist bool
 }
 
 // within adds outer, the visibility of the layout that holds the component.
@@ -38,6 +42,8 @@ func (v visibility) within(outer visibility) visibility {
 		hiddenWhen:  joined(schema.ExprOpOr, v.hiddenWhen, outer.hiddenWhen),
 		visibleFor:  slices.Concat(v.visibleFor, outer.visibleFor),
 		adjusting:   cmp.Or(v.adjusting, outer.adjusting),
+		lazy:        cmp.Or(v.lazy, outer.lazy),
+		infolist:    v.infolist || outer.infolist,
 	}
 }
 

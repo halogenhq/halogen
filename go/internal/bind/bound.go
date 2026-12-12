@@ -27,6 +27,9 @@ type Form struct {
 	// Actions is the form's actions, beside its fields, in its sections and
 	// among its components.
 	Actions []FormAction
+	// Entries is the form's entries, which show the record beside its
+	// fields.
+	Entries []Entry
 }
 
 // Input is a form field that writes its column from the request's value

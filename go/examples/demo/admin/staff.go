@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -63,6 +64,8 @@ func Staff() *halogen.Resource[models.User, models.User] {
 					Visibility(halogen.FileVisibilityPublic).
 					MaxSize(1024).
 					HiddenOn(halogen.OperationCreate),
+				// Only the profile tells when the email was verified.
+				entries.NewTextEntry(&u.EmailVerifiedAt).Label("Email verified").Placeholder("Not verified").DateTime().VisibleOn(halogen.OperationView),
 			)
 		}).
 		Table(func(u *models.User) *table.Table {

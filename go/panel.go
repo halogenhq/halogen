@@ -15,6 +15,8 @@ import (
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 )
 
 //go:embed views
@@ -39,6 +41,8 @@ type Panel[U auth.Authenticatable] struct {
 	formDefaults          bind.FormDefaults
 	filesDisk             string
 	maxPendingUploadBytes int64
+	shell                 panelShell[U]
+	renderHooks           []*RenderHook[U]
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -249,6 +253,8 @@ func (p *Panel[U]) problems() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
 		}
 	}
+	problems = append(problems, p.shell.problems(p.resources)...)
+	problems = append(problems, p.renderHookProblems()...)
 	slugs := map[string]bool{}
 	booted := map[AnyResource]bool{}
 	for _, resource := range p.resources {
@@ -305,4 +311,139 @@ func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
 	}
 
 	return problems
+}
+
+// BrandLogo shows the logo at url, such as /images/logo.svg, instead of the
+// brand name in the sidebar and on the login page. The brand name stays its
+// text alternative and the page titles' suffix.
+func (p *Panel[U]) BrandLogo(url string) *Panel[U] {
+	p.shell.brand.BrandLogo = &url
+
+	return p
+}
+
+// DarkModeBrandLogo shows the logo at url in dark mode instead of the
+// BrandLogo.
+func (p *Panel[U]) DarkModeBrandLogo(url string) *Panel[U] {
+	p.shell.brand.DarkModeBrandLogo = &url
+
+	return p
+}
+
+// BrandLogoHeight sets the logo's height, a CSS length such as 2rem.
+func (p *Panel[U]) BrandLogoHeight(height string) *Panel[U] {
+	p.shell.brand.BrandLogoHeight = &height
+
+	return p
+}
+
+// BrandLogoCollapsed shows the logo at url, such as a square mark, while
+// the sidebar is collapsed to its icons.
+func (p *Panel[U]) BrandLogoCollapsed(url string) *Panel[U] {
+	p.shell.brand.BrandLogoCollapsed = &url
+
+	return p
+}
+
+// Density sets how much room the panel's controls, rows and sections take,
+// comfortable unless set.
+func (p *Panel[U]) Density(density schema.Density) *Panel[U] {
+	p.shell.brand.Density = density
+
+	return p
+}
+
+// MaxContentWidth sets how wide the pages' content grows.
+func (p *Panel[U]) MaxContentWidth(width schema.Width) *Panel[U] {
+	p.shell.brand.MaxContentWidth = width
+
+	return p
+}
+
+// SimplePageMaxContentWidth sets how wide the content of a page outside the
+// panel's layout grows, such as the login page's.
+func (p *Panel[U]) SimplePageMaxContentWidth(width schema.Width) *Panel[U] {
+	p.shell.brand.SimplePageMaxContentWidth = width
+
+	return p
+}
+
+// UnsavedChangesAlerts asks the user before they leave a form with changes
+// they haven't saved.
+func (p *Panel[U]) UnsavedChangesAlerts() *Panel[U] {
+	p.shell.brand.UnsavedChangesAlerts = new(true)
+
+	return p
+}
+
+// TopNavigation shows the navigation in the bar above the page instead of
+// the sidebar.
+func (p *Panel[U]) TopNavigation() *Panel[U] {
+	p.shell.brand.TopNavigation = new(true)
+
+	return p
+}
+
+// WithoutBreadcrumbs leaves the breadcrumbs out of the pages' headers.
+func (p *Panel[U]) WithoutBreadcrumbs() *Panel[U] {
+	p.shell.brand.WithoutBreadcrumbs = new(true)
+
+	return p
+}
+
+// WithoutNavigation leaves the sidebar out, and with it the navigation.
+func (p *Panel[U]) WithoutNavigation() *Panel[U] {
+	p.shell.brand.WithoutNavigation = new(true)
+
+	return p
+}
+
+// WithoutTopbar leaves out the bar above the page.
+func (p *Panel[U]) WithoutTopbar() *Panel[U] {
+	p.shell.brand.WithoutTopbar = new(true)
+
+	return p
+}
+
+// SubNavigationPosition sets where a record's pages show their
+// sub-navigation.
+func (p *Panel[U]) SubNavigationPosition(position schema.SubNavigationPosition) *Panel[U] {
+	p.shell.brand.SubNavigationPosition = position
+
+	return p
+}
+
+// UserMenuPosition sets where the user menu shows, at the end of the bar
+// above the page unless set.
+func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] {
+	p.shell.menuPosition = position
+
+	return p
+}
+
+// NavigationGroups declares the sidebar's groups, in their order, which
+// the resources and the items join by label. The items without a group lead
+// the sidebar, and a group that no declaration names follows the declared
+// ones, in the order its first item comes.
+func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
+	p.shell.groups = append(p.shell.groups, groups...)
+
+	return p
+}
+
+// NavigationItems adds items to the sidebar beside the resources', such as
+// a link to another site, after them in their group unless their sort says
+// otherwise.
+func (p *Panel[U]) NavigationItems(items ...*navigation.Item[U]) *Panel[U] {
+	p.shell.items = append(p.shell.items, items...)
+
+	return p
+}
+
+// UserMenuItems adds a group of links to the user menu, which a divider
+// parts from the next.
+func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
+	p.shell.menu = append(p.shell.menu, items)
+
+	return p
 }
