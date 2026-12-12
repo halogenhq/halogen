@@ -400,7 +400,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .expect("the body is an object")
             .extend(choice.into_body());
         self.app
-            .post(format!("{}/{}/exports", self.path, R::default().identity().slug()))
+            .post(format!("{}/{}/exports", self.path, self.slug::<R>()))
             .json(body)
     }
 
@@ -643,11 +643,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
     #[track_caller]
     pub fn upload<R: Resource<U> + Default>(&self, field: &str, file: Attachment) -> TestRequest {
-        let resource = R::default();
+        let slug = self.slug::<R>();
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
-            .form([("resource", resource.identity().slug()), ("field", field)])
+            .form([("resource", slug.as_str()), ("field", field)])
             .attach("file", file)
     }
 
@@ -660,16 +660,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         field: &str,
         file: Attachment,
     ) -> TestRequest {
-        let resource = R::default();
-        let key = key.to_string();
+        let (slug, key) = (self.slug::<R>(), key.to_string());
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
-            .form([
-                ("resource", resource.identity().slug()),
-                ("field", field),
-                ("record", &key),
-            ])
+            .form([("resource", slug.as_str()), ("field", field), ("record", &key)])
             .attach("file", file)
     }
 
@@ -856,12 +851,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let relation = M::default().relationship();
         let resource = R::default();
-        let record = format!(
-            "{}/{}/{}",
-            self.path,
-            resource.identity().slug(),
-            key_segment(&key.to_string())
-        );
+        let record = format!("{}/{}/{}", self.path, self.slug::<R>(), key_segment(&key.to_string()));
         let is_page = resource
             .schema()
             .relation_managers()
@@ -883,7 +873,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         format!(
             "{}/{}/{}/{page}",
             self.path,
-            R::default().identity().slug(),
+            self.slug::<R>(),
             key_segment(&key.to_string())
         )
     }
@@ -940,7 +930,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         P: RecordPage,
         P::Resource: Resource<U> + Default,
     {
-        let page = record_page_path(P::Resource::default().identity().slug(), &key.to_string(), P::SLUG);
+        let page = record_page_path(&self.slug::<P::Resource>(), &key.to_string(), P::SLUG);
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
@@ -1040,7 +1030,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// The URL of the list's saved views, with `path` after it, without the query string.
     fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        format!("{}/{}/saved-views{path}", self.path, R::default().identity().slug())
+        format!("{}/{}/saved-views{path}", self.path, self.slug::<R>())
     }
 
     pub(super) fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
@@ -1052,13 +1042,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     fn modal_url<R: Resource<U> + Default>(&self, name: &str, value: &str) -> String {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair(name, value);
-        format!(
-            "{}{}/{}?{}",
-            self.path,
-            self.parent,
-            R::default().identity().slug(),
-            query.finish()
-        )
+        format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish())
     }
 
     /// The list's partial reload of its `actionModal` prop, which opens the modal of the action
@@ -1076,13 +1060,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         if let Some(input) = input {
             query.append_pair("input", input);
         }
-        let url = format!(
-            "{}{}/{}?{}",
-            self.path,
-            self.parent,
-            R::default().identity().slug(),
-            query.finish()
-        );
+        let url = format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish());
         self.app
             .get(url)
             .header("accept", "application/json")
@@ -1092,9 +1070,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .header("x-inertia-partial-data", "actionModal")
     }
 
+    /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:
+    /// `posts`, or `meetups/1/agenda-items`.
+    pub(super) fn slug<R: Resource<U> + Default>(&self) -> String {
+        let slug = R::default().identity().slug().to_owned();
+        match self.parent.strip_prefix('/') {
+            Some(parent) => format!("{parent}/{slug}"),
+            None => slug,
+        }
+    }
+
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        let resource = R::default();
-        let mut url = format!("{}{}/{}{path}", self.path, self.parent, resource.identity().slug());
+        let mut url = format!("{}/{}{path}", self.path, self.slug::<R>());
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);

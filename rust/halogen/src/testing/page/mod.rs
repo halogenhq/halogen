@@ -27,6 +27,7 @@ use self::entries::{entry_names, find_entry};
 use self::form::{FormState, find_field, key_string, shown_components};
 use super::contract::{Wire, assert_contract};
 use crate::action::ActionName;
+use crate::page::parse_record_page_path;
 use crate::schema::props::{
     ActivityIndexProps, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps, AuthLoginProps,
     AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
@@ -117,20 +118,26 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// Assert that the page belongs to the resource `S`, and type it by `S`, whose model's columns
-    /// the assertions on its table and form then take: `.resource::<PostResource>()`.
+    /// the assertions on its table and form then take: `.resource::<PostResource>()`. A nested
+    /// resource's page is under a parent record, as `meetups/1/agenda-items`.
     #[track_caller]
     pub fn resource<S>(&self) -> AssertableHalogenPage<S>
     where
         S: Resource<S::User> + ModelResource + Default,
     {
-        let slug = S::default().identity().slug().to_owned();
+        let resource = S::default();
+        let slug = resource.identity().slug().to_owned();
+        let is_nested = resource.identity().parent_model().is_some();
         let actual = self.expect("resource.slug").as_str();
-        self.check(actual == Some(slug.as_str()), || {
-            format!(
-                "expected the page of the `{slug}` resource, but it's of `{}`",
-                actual.unwrap_or_default()
-            )
-        });
+        self.check(
+            actual.is_some_and(|actual| is_slug_of(actual, &slug, is_nested)),
+            || {
+                format!(
+                    "expected the page of the `{slug}` resource, but it's of `{}`",
+                    actual.unwrap_or_default()
+                )
+            },
+        );
         AssertableHalogenPage {
             page: self.page.clone(),
             status: self.status,
@@ -739,4 +746,13 @@ fn read_props<P: DeserializeOwned>(props: Value) -> Result<(), String> {
         let name = type_name::<P>().rsplit("::").next().unwrap_or_default();
         format!("expected the page's props as `{name}` names them, but {error}")
     })
+}
+
+/// Whether `actual`, a page's `resource.slug`, is the resource whose own slug is `slug`, under any
+/// parent record for a nested resource.
+fn is_slug_of(actual: &str, slug: &str, is_nested: bool) -> bool {
+    match is_nested {
+        true => parse_record_page_path(actual).is_some_and(|(_, _, nested)| nested == slug),
+        false => actual == slug,
+    }
 }

@@ -26,6 +26,16 @@ fn resource(key: &str) -> Value {
 }
 
 #[test]
+fn a_nested_resources_page_is_its_own_under_any_parent_record() {
+    assert!(is_slug_of("meetups/12/agenda-items", "agenda-items", true));
+    assert!(is_slug_of("meetups/a%2Fb/agenda-items", "agenda-items", true));
+    assert!(!is_slug_of("agenda-items", "agenda-items", true));
+    assert!(!is_slug_of("meetups/12/speakers", "agenda-items", true));
+    assert!(is_slug_of("categories", "categories", false));
+    assert!(!is_slug_of("meetups/12/categories", "categories", false));
+}
+
+#[test]
 fn table_records_are_found_by_their_route_key() {
     page(json!({ "resource": resource("slug"), "records": { "data": [{ "id": 1, "slug": "news" }, { "id": 2, "slug": "tips" }] } }))
         .component("Halogen/Resources/Index")
