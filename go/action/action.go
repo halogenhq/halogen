@@ -193,7 +193,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		return bind.FormAction{}, err
 	}
 	if model := reflect.TypeFor[M]().Name(); probe.Model() != model {
-		return bind.FormAction{}, fmt.Errorf("the %s form action runs on a %s's form, not a %s's", name, model, probe.Model())
+		return bind.FormAction{}, fmt.Errorf("the %s form action runs on the form of the model %s, not %s", name, model, probe.Model())
 	}
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)
