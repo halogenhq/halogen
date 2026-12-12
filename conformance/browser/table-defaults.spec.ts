@@ -104,6 +104,10 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     const hovered = prefetchOfAnEditPage(page, 1000);
     await rowLink(page, first).hover();
     expect(await hovered, 'hovering a row prefetches nothing').toBeNull();
+    const edits: string[] = [];
+    page.on('request', (request) => {
+        if (isPrefetch(request) && editPath.test(new URL(request.url()).pathname)) edits.push(request.url());
+    });
     const firstPrefetch = prefetchOfAnEditPage(page);
     await rowLink(page, first).dispatchEvent('mousedown');
     const prefetched = await firstPrefetch;
@@ -120,6 +124,8 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     // A save invalidates every prefetched page of the resource, so the other row prefetches again.
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Post saved').waitFor();
+    const opened = edits.filter((url) => url === prefetched!.url());
+    expect(opened, 'opening the prefetched row reuses its page').toHaveLength(1);
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL('/admin/forge/posts');
     const again = prefetchOfAnEditPage(page);
