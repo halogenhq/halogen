@@ -8,7 +8,7 @@
     {
       "page": "actions/bulk-actions",
       "phase": "P70",
-      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.9)"
+      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.28)"
     },
     {
       "page": "actions/confirmation",
@@ -17,7 +17,7 @@
     {
       "page": "actions/index",
       "phase": "P70",
-      "reason": "it describes resource, page and user-menu actions, downloads and optimistic runs, which Go's actions don't have yet (T70.9)"
+      "reason": "it describes user-menu actions (T70.18), downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
     },
     {
       "page": "actions/key-bindings",
@@ -25,16 +25,18 @@
     },
     {
       "page": "actions/modals",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "an action's modal takes no uploads (T70.13) and has no extra footer actions (T70.20), and no test covers a wizard's steps in a modal"
     },
     {
       "page": "actions/optimistic",
       "phase": "P70",
-      "reason": "actions have no optimistic row patch (T70.9)"
+      "reason": "actions have no optimistic runs (T70.28)"
     },
     {
       "page": "actions/placing-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "actions have no place on dashboards (T70.17), in the user menu (T70.18) or in other panels (T70.38), and there is no ResourceURLAction (T70.17)"
     },
     {
       "page": "actions/queued-actions",
@@ -43,7 +45,7 @@
     {
       "page": "actions/rate-limits",
       "phase": "P70",
-      "reason": "definitions have no notification of their own for a throttled run, and there are no resource, page or user-menu actions, downloads or password confirmation (T70.9)"
+      "reason": "definitions have no notification of their own for a throttled run (T70.23), and there are no user-menu actions (T70.18), downloads (T70.19) or password confirmation (T70.36)"
     },
     {
       "page": "actions/reference",
@@ -52,7 +54,7 @@
     {
       "page": "actions/results",
       "phase": "P70",
-      "reason": "notifications have no actions, so a toast has no buttons, and results no download or partial work (T70.9)"
+      "reason": "a toast's button can't run an action (T70.18), and results have no download or partial work (T70.19) and no application data (T70.9)"
     },
     {
       "page": "actions/undo",
@@ -61,7 +63,7 @@
     {
       "page": "actions/url-actions",
       "phase": "P70",
-      "reason": "URL actions have no VisibleFor and resources no create URL with values filled in (T70.45), and entries have no suffix URL action (T70.15)"
+      "reason": "URLFunc takes no context, so a URL action can't build a create URL with values filled in (T70.45), and there is no ResourceURLAction with its count badge (T70.17)"
     },
     {
       "page": "concepts/authorization",
@@ -138,7 +140,8 @@
     },
     {
       "page": "extending/custom-components",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go has custom entries and rich editor blocks alone: no custom field, column, filter or layout and no asset modules (T70.25), and no make:halogen-component (T70.20)"
     },
     {
       "page": "extending/custom-elements",
@@ -154,7 +157,8 @@
     },
     {
       "page": "extending/render-hooks",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "render hooks have no asset modules (T70.25), and HookPage no record key (T70.20)"
     },
     {
       "page": "extending/renderer-integration",
@@ -205,7 +209,7 @@
     {
       "page": "forms/form-actions",
       "phase": "P70",
-      "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
+      "reason": "there are no schema pages (T70.15)"
     },
     {
       "page": "forms/hidden",
@@ -269,7 +273,7 @@
     {
       "page": "forms/validation-rules",
       "phase": "P70",
-      "reason": "fields have no MultipleOf, GT, GTE, LT, LTE or CurrentPassword setters, or OneTimeCodeInput (T70.34)"
+      "reason": "TextInput has no setters for the text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, UUID, IP, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
     },
     {
       "page": "getting-started/alternatives",
@@ -297,7 +301,8 @@
     },
     {
       "page": "getting-started/quickstart",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the test kit has no schema snapshot (T70.24)"
     },
     {
       "page": "infolists/code-entry",
@@ -419,11 +424,13 @@
     },
     {
       "page": "pages/custom-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no schema pages (T70.18), custom pages (T70.20), dashboards (T70.17) or record pages (T70.29)"
     },
     {
       "page": "pages/schema-pages",
@@ -431,11 +438,13 @@
     },
     {
       "page": "panels/branding",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no favicon, touch icon, theme color, manifest, colors, fonts or theme modes (T70.25)"
     },
     {
       "page": "panels/breadcrumbs",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no clusters, nested resources, record pages or page headings (T70.29)"
     },
     {
       "page": "panels/clusters",
@@ -472,7 +481,8 @@
     },
     {
       "page": "panels/layout",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no sidebar settings (T70.25), and no custom pages (T70.20) or schema pages (T70.18) to give their own width"
     },
     {
       "page": "panels/middleware",
@@ -488,7 +498,8 @@
     },
     {
       "page": "panels/user-menu",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
     },
     {
       "page": "plugins/build",
@@ -604,7 +615,8 @@
     },
     {
       "page": "resources/authorization",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40) and no schema pages (T70.18)"
     },
     {
       "page": "resources/create-a-resource",
@@ -646,7 +658,7 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources have no URL helpers, such as a record's URL in a panel or a create URL with values filled in (T70.45)"
+      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), toasts no mark-as-read (T70.18), and there are no clusters or nested resources (T70.29)"
     },
     {
       "page": "resources/list-page",
@@ -667,7 +679,7 @@
     {
       "page": "resources/relation-managers",
       "phase": "P70",
-      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no suppliers for its attach samples (T70.11)"
+      "reason": "Go Shop has no suppliers for its attach samples (T70.11)"
     },
     {
       "page": "resources/replacing-writes",
@@ -680,7 +692,7 @@
     {
       "page": "resources/simple-resources",
       "phase": "P70",
-      "reason": "its sample sets the navigation's icon, group and sort (T70.15), and the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
+      "reason": "the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
     },
     {
       "page": "resources/soft-deletes",
@@ -731,7 +743,7 @@
     {
       "page": "tables/empty-state",
       "phase": "P70",
-      "reason": "tables have no EmptyStateAction, which waits on the list page's header actions (T70.9), and no custom empty state (render hooks with T70.15)"
+      "reason": "tables have no EmptyStateAction over a list header action (T70.10) and no empty state drawn by a render hook's component (T70.15)"
     },
     {
       "page": "tables/filter-basics",
@@ -755,7 +767,8 @@
     },
     {
       "page": "tables/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "tables have no custom data source or client-side tables (T70.27)"
     },
     {
       "page": "tables/large-tables",
@@ -871,7 +884,7 @@
     {
       "page": "testing/authorization",
       "phase": "P70",
-      "reason": "halogentest has no schema snapshot per role, as Rust's assert_schema_snapshot (T70.24)"
+      "reason": "the test kit has no schema snapshot per role (T70.24)"
     },
     {
       "page": "testing/browser-tests",
