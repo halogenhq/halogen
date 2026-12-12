@@ -87,6 +87,7 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 						),
 						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
 					).From(schema.ContainerSizeXS),
+					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationProps{Zoom: 15}).Label("Location")).Collapsed(),
 				).
 				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
 				ClientSide()

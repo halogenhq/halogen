@@ -290,6 +290,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
+				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
+				SearchMode(schema.SearchModeFullText).
+				SearchLanguage("english_unaccent").
 				// Editors combine several of the filters at once, in a modal
 				// wide enough for them: the six choices three to a row, and
 				// "Has comments" beside the reading time's two fields on a row

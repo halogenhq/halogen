@@ -48,6 +48,9 @@ func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 		t.Fatalf("the venue's pin is %v", hall.Location)
 	}
 
+	list := organiser.Get("/admin/forge/venues").AssertOK()
+	halogentest.AssertCustomProps(t, "LocationColumn", componentSchema(t, "location"), list.Prop[any]("resource"))
+
 	view := organiser.Get("/admin/forge/venues/"+itoa(hall.ID)).AssertOK().
 		AssertProp("record.location", map[string]any{"lat": 16.4637, "lng": 107.5909})
 	halogentest.AssertCustomProps(t, "LocationEntry", componentSchema(t, "location"), view.Prop[any]("resource"))

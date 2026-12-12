@@ -105,6 +105,9 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 		AssertPropMissing("query").
 		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")
 	loaded := halogentest.LoadTable(t, list)
-	halogentest.AssertCountTableRecords(t, loaded, 500)
+	// Of each twenty readers, fifteen subscribed and confirmed.
+	halogentest.AssertCountTableRecords(t, loaded, 375)
+	all := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
+	halogentest.AssertCountTableRecords(t, all, 500)
 	loaded.AssertProp("query.page", 1)
 }

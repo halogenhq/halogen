@@ -45,14 +45,14 @@ func TestTheReadersListCountsItsFirstTenThousandReaders(t *testing.T) {
 
 	// Past the limit, the list counts no further, and its total reads as
 	// 10,000 and more.
-	list := moderator.Get("/admin/forge/subscribers").AssertOK()
+	list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
 	if limit := list.Prop[schema.Resource]("resource").Table.CountLimit; limit == nil || *limit != 10_000 {
 		t.Errorf("the table counts up to %v", limit)
 	}
 	halogentest.AssertCountTableRecords(t, list, 10_001)
 
 	// A search narrows it to an exact count.
-	halogentest.AssertCountTableRecords(t, moderator.Get("/admin/forge/subscribers?search=bulk0000").AssertOK(), 10)
+	halogentest.AssertCountTableRecords(t, halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=&search=bulk0000").AssertOK()), 10)
 }
 
 func TestAReaderIsLookedUpByTheirAddressOrTheirNameAlone(t *testing.T) {
@@ -73,7 +73,7 @@ func TestAReaderIsLookedUpByTheirAddressOrTheirNameAlone(t *testing.T) {
 	byName := reader("Xuan", "quang.reader@example.org")
 	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
 
-	list := moderator.Get("/admin/forge/subscribers").AssertOK()
+	list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
 	for _, column := range list.Prop[schema.Resource]("resource").Table.Columns {
 		name := string(column.Props["name"])
 		if individually := string(column.Props["searchableIndividually"]) == "true"; individually != (name == `"email"` || name == `"first_name"`) {
@@ -82,22 +82,22 @@ func TestAReaderIsLookedUpByTheirAddressOrTheirNameAlone(t *testing.T) {
 	}
 
 	query := func(key, value string) string {
-		return "/admin/forge/subscribers?" + url.Values{key: {value}}.Encode()
+		return "/admin/forge/subscribers?filter[]=&" + url.Values{key: {value}}.Encode()
 	}
-	address := moderator.Get(query("search_columns[email]", "xuan")).AssertOK()
+	address := halogentest.LoadTable(t, moderator.Get(query("search_columns[email]", "xuan")).AssertOK())
 	halogentest.AssertCountTableRecords(t, address, 1)
 	halogentest.AssertCanSeeTableRecords(t, address, byAddress.ID)
-	name := moderator.Get(query("search_columns[first_name]", "xuan")).AssertOK()
+	name := halogentest.LoadTable(t, moderator.Get(query("search_columns[first_name]", "xuan")).AssertOK())
 	halogentest.AssertCountTableRecords(t, name, 1)
 	halogentest.AssertCanSeeTableRecords(t, name, byName.ID)
 	if q := name.Prop[schema.TableQuery]("query"); q.SearchColumns["first_name"] != "xuan" {
 		t.Errorf("the list's query searches %v", q.SearchColumns)
 	}
-	halogentest.AssertCountTableRecords(t, moderator.Get(query("search", "xuan")).AssertOK(), 2)
+	halogentest.AssertCountTableRecords(t, halogentest.LoadTable(t, moderator.Get(query("search", "xuan")).AssertOK()), 2)
 	// A column that doesn't search on its own is no search.
 	all, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).Count(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	halogentest.AssertCountTableRecords(t, moderator.Get(query("search_columns[status]", "zzz")).AssertOK(), all)
+	halogentest.AssertCountTableRecords(t, halogentest.LoadTable(t, moderator.Get(query("search_columns[status]", "zzz")).AssertOK()), all)
 }

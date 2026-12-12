@@ -962,14 +962,14 @@
           "name": "published_at"
         },
         {
-          "isSelected": false,
-          "label": "Reading time",
-          "name": "reading_time"
-        },
-        {
           "isSelected": true,
           "label": "Expires on",
           "name": "expires_on"
+        },
+        {
+          "isSelected": false,
+          "label": "Reading time",
+          "name": "reading_time"
         },
         {
           "isSelected": true,
@@ -1288,6 +1288,7 @@
         ]
       }
     ],
+    "searchMode": "fullText",
     "searchable": true,
     "selectable": true,
     "tabs": [

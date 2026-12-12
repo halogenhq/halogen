@@ -41,7 +41,7 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 				table.NewTextColumn(&a.Title).Searchable(),
 				table.NewTextColumn(&a.StartsAt),
 				table.NewTextColumn(&a.Minutes).Numeric(0),
-				table.NewIconColumn(&a.Confirmed).Boolean(),
+				table.NewToggleColumn(&a.Confirmed),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
 		}).
 		// The editors clear the slots that fell through in one go; the

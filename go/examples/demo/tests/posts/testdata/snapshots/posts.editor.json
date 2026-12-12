@@ -1312,6 +1312,7 @@
         ]
       }
     ],
+    "searchMode": "fullText",
     "searchable": true,
     "selectable": true,
     "tabs": [

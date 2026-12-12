@@ -78,7 +78,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 				table.NewTextColumn(&c.Slug),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
 			).ClientSide().
-				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).ClientSide().
+				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position)
 		})
 }
