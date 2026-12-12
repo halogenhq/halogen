@@ -405,7 +405,9 @@
                     "label": "Mark as shipped",
                     "icon": "truck",
                     "requiresConfirmation": false,
-                    "requiresVersion": true
+                    "optimistic": {
+                        "status": "shipped"
+                    }
                 },
                 {
                     "group": [
@@ -438,7 +440,10 @@
                     "label": "Mark as shipped",
                     "icon": "truck",
                     "requiresConfirmation": false,
-                    "deselectRecordsAfterCompletion": true
+                    "deselectRecordsAfterCompletion": true,
+                    "optimistic": {
+                        "status": "shipped"
+                    }
                 },
                 {
                     "name": "delete",
