@@ -2,7 +2,6 @@ import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core
 import { useState } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { labelOf } from '@/components/fields/select-parts';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
 import {
@@ -124,7 +123,8 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
 
 /**
  * A select of a related model's records, which loads them from `optionsUrl` as it opens and searches them on the server
- * as the user types. The chosen record shows by the label that its row carries, until the user chooses another.
+ * as the user types. The chosen record shows by the label that its row carries, and a record the user chooses by its
+ * option's label.
  */
 function RelationshipCell({
     column,
@@ -141,18 +141,32 @@ function RelationshipCell({
     const clearable = column.nullable === true && column.withoutSelectablePlaceholder !== true;
     const chosen = value === null || value === undefined ? '' : String(value);
     const label = cellState(record, column.name)?.label;
-    // The chosen record keeps its label while the options show the results of a search.
-    const [known, setKnown] = useState<SelectOption[]>(() =>
-        chosen === '' ? [] : [{ value: chosen, label: label ?? chosen }],
+    // Every record the cell has shown keeps its label, so a failed write's rollback, which restores the key alone, and
+    // a search whose results leave the chosen record out still name it. A reload's label is the server's for the key
+    // that the row then holds.
+    const [known, setKnown] = useState<Record<string, string>>(() =>
+        chosen === '' || label === undefined ? {} : { [chosen]: label },
     );
-    const related = useRelatedSearch({ url: optionsUrl ?? '', preload: false, params: {} }, known);
+    const [served, setServed] = useState(label);
+    if (label !== served) {
+        setServed(label);
+        if (chosen !== '' && label !== undefined) setKnown({ ...known, [chosen]: label });
+    }
+    const related = useRelatedSearch(
+        { url: optionsUrl ?? '', preload: false, params: {} },
+        chosen === '' ? [] : [{ value: chosen, label: known[chosen] ?? label ?? chosen }],
+    );
     const cleared: SelectOption[] = clearable ? [{ value: '', label: placeholder }] : [];
     const items = [...cleared, ...related.options];
-    const labelFor = (key: string) => labelOf([...cleared, ...known, ...related.options], key);
+    const labelFor = (key: string) => {
+        if (key === '') return placeholder;
+        const option = related.options.find((candidate) => candidate.value === key)?.label;
+        return key === chosen ? (known[key] ?? label ?? option ?? key) : (option ?? known[key] ?? key);
+    };
     const choose = (next: string | null) => {
         const key = next ?? '';
         const option = related.options.find((candidate) => candidate.value === key);
-        if (option) setKnown([option]);
+        if (option) setKnown((labels) => ({ ...labels, [option.value]: option.label }));
         if (key !== chosen) save(key === '' ? null : key);
     };
 

@@ -2,7 +2,7 @@
 import { CELL_STATES, type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import translations from '@halogenhq/core/lang/en.json';
-import { usePage } from '@inertiajs/react';
+import { http, usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
 import { ColorColumnCell } from '@/components/columns/color-column';
@@ -284,7 +284,7 @@ describe('TextInputColumnCell', () => {
 });
 
 describe('SelectColumnCell', () => {
-    afterEach(() => vi.mocked(usePage).mockRestore());
+    afterEach(() => vi.restoreAllMocks());
 
     it('shows the chosen option’s label', () => {
         const options = [
@@ -328,5 +328,35 @@ describe('SelectColumnCell', () => {
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.input(search, { target: { value: 'zz' } });
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
+    });
+
+    it('names a related record after a failed write and a reload, though the search left it out', async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '5', label: 'Go' }]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const write = vi.fn();
+        const column = { ...base, relationship: { titleAttribute: 'name' } };
+        const cell = (value: string, label: string) => (
+            <SelectColumnCell
+                column={column}
+                value={value}
+                record={{ [CELL_STATES]: { value: { label } } }}
+                write={write}
+                optionsUrl="/admin/posts/columns/value/options"
+            />
+        );
+        const { rerender } = render(cell('3', 'Rust'));
+        const trigger = () => screen.getByRole('combobox', { name: 'Value' });
+        expect(trigger().textContent).toContain('Rust');
+        fireEvent.click(trigger());
+        fireEvent.click(await screen.findByRole('option', { name: 'Go' }));
+        expect(write).toHaveBeenCalledWith('5', expect.any(Function));
+        // The write failed, and the row holds its first record again, which the search's results leave out.
+        rerender(cell('3', 'Rust'));
+        expect(trigger().textContent).toContain('Rust');
+        // A reload renames the record, and another moves the row to a record the cell hasn't shown.
+        rerender(cell('3', 'Rust in production'));
+        expect(trigger().textContent).toContain('Rust in production');
+        rerender(cell('8', 'Zig'));
+        expect(trigger().textContent).toContain('Zig');
     });
 });
