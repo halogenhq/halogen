@@ -33,6 +33,7 @@ type story struct {
 	EmbargoOn   *date.Date `json:"embargo_on"`
 	Fee         *float64   `json:"fee"`
 	Words       int        `json:"words"`
+	Palette     []string   `json:"palette"`
 	WriterID    *int64     `json:"writer_id"`
 	Writer      *writer    `json:"writer,omitzero" model:"belongs_to"`
 }
@@ -152,6 +153,10 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 				return table.New(table.NewTextColumn(&s.Title).TooltipFunc(func(*writer) string { return "" }))
 			},
 			"the title column's functions take a *writer, but the table lists story",
+		},
+		"a search of a list of colors": {
+			func(s *story) *table.Table { return table.New(table.NewColorColumn(&s.Palette).Searchable()) },
+			"the palette column holds a list, which the search, matching text with LIKE, can't look in",
 		},
 		"a locale that isn't one": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },

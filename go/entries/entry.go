@@ -519,6 +519,21 @@ func textOrNil(text string) *string {
 	return &text
 }
 
+// valueOf returns t, a column's type, without its pointer and without
+// Laravel for Go's db.JSON around the value it holds.
+func valueOf(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
+		if value, ok := t.FieldByName("V"); ok {
+			t = value.Type
+		}
+	}
+
+	return t
+}
+
 // isMoment reports whether a column of type t holds a moment: a time.Time
 // or a date.Date.
 func isMoment(t reflect.Type) bool {

@@ -83,6 +83,53 @@ func TestAnImageWithoutATextAlternativeStopsTheBoot(t *testing.T) {
 	wantProblem(t, err, "describe them with Alt, or mark them Decorative")
 }
 
+func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
+	tests := map[string]struct {
+		build func(p *post) *entries.Infolist
+		want  string
+	}{
+		"colors of a number": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.AuthorID)) },
+			"the author_id entry shows CSS colors, which its column, whose type is int64, doesn't hold",
+		},
+		"wrapped swatches of one color": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.Cover).Wrap()) },
+			"the cover entry shows one color, which Wrap doesn't apply to",
+		},
+		"yes or no of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewIconEntry(&p.Title).Boolean()) },
+			"the title entry, whose type is string, shows yes or no, which only a bool column holds",
+		},
+		"pairs of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewKeyValueEntry(&p.Content)) },
+			"the content entry shows pairs of text, which its column, of type string, doesn't hold",
+		},
+		"items of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRepeatableEntry(&p.Content).Schema(func(c *comment) []form.Component {
+					return []form.Component{entries.NewTextEntry(&c.Body)}
+				}))
+			},
+			"the content entry repeats a list of items, which its column, of type string, doesn't hold",
+		},
+		"items of another type": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(a *author) []form.Component {
+					return []form.Component{entries.NewTextEntry(&a.Name)}
+				}))
+			},
+			"the pinned entry's items are entries_test.comment, but its Schema reads a *entries_test.author",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := infolist(t, test.build)
+
+			wantProblem(t, err, test.want)
+		})
+	}
+}
+
 func TestAStackedImagesRingIsAtMostEightPixels(t *testing.T) {
 	_, err := infolist(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewImageEntry(&p.Cover).Decorative().Ring(9))
