@@ -65,8 +65,8 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     urls.To(r, p.path+"/"+p.loginSlug()),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
-		RegistrationURL:         schema.Null[string](),
-		SocialProviders:         []schema.SocialLoginProvider{},
+		RegistrationURL:         p.RegistrationURL(r),
+		SocialProviders:         p.SocialProviders(r),
 	}, nil)
 }
 

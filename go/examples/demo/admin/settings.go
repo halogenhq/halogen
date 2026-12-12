@@ -66,7 +66,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 		}).
 		// The upkeep of the website, which the settings' editors reach for
 		// less often than the form.
-		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{})).
+		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(InviteStaff{})).
 			Label("Tools").
 			Icon("wrench").
 			Button().

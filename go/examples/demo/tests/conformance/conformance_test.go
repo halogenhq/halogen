@@ -50,7 +50,7 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 			with = append(with, laraveltest.Env(reverb))
 		}
 		client := tests.New(t, with...)
-		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") {
+		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") || strings.HasSuffix(t.Name(), "/accounts/impersonation") {
 			ctx := client.Context()
 			digest, err := hash.Make(ctx, "forgeadmin-singlecode")
 			if err != nil {

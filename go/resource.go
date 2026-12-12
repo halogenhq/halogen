@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -44,6 +45,9 @@ type TableSchema interface {
 // Reorder decides who puts the records of a reorderable table in order, and
 // such a table refuses to boot without it.
 type Policy[M any, U auth.Authenticatable] struct {
+	GuestViewAny func() auth.GuestAbility[U]
+	GuestView    func(record *M) auth.GuestAbility[U]
+
 	ViewAny     func() auth.Ability[U]
 	Create      func() auth.Ability[U]
 	View        func(record *M) auth.Ability[U]
@@ -974,7 +978,7 @@ func (r *Resource[M, U]) policyProblems() []error {
 		name string
 		set  bool
 	}{
-		{"ViewAny", r.policy.ViewAny != nil},
+		{"ViewAny", r.policy.ViewAny != nil || r.policy.GuestViewAny != nil},
 		{"Create", r.policy.Create != nil},
 		{"Update", r.policy.Update != nil},
 		{"Delete", r.policy.Delete != nil},
@@ -1097,6 +1101,9 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared.Table = list.Withhold(declared.Table, withheld)
+	if accounts.IsGuest(ctx) {
+		return accounts.GuestSchema(declared), nil
+	}
 	if r.list.Reorder != nil {
 		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
 		if err != nil {
@@ -1558,7 +1565,7 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 // AuthorizeViewAny returns nil when the user may list the resource's
 // records, or the policy's denial.
 func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
-	return authorizeWith(ctx, r.policy.ViewAny)
+	return accounts.AuthorizeList(ctx, r.policy.GuestViewAny, r.policy.ViewAny)
 }
 
 // AuthorizeCreate returns nil when the user may create a record, or the
@@ -1575,6 +1582,12 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 // the policy's denial, with the status and message that the policy gives it.
 // A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
+	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
+		return auth.Deny("Forbidden")
+	}
+	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {
+		return auth.Authorize(ctx, r.policy.GuestView(record.(*M)))
+	}
 	var of func(*M) auth.Ability[U]
 	switch ability {
 	case schema.RecordAbilityView:

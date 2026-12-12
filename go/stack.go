@@ -120,6 +120,7 @@ func (p *Panel[U]) stack() web.Stack {
 		},
 		web.MiddlewareFunc(p.rootView),
 		web.MiddlewareFunc(collectToasts),
+		web.MiddlewareFunc(p.AccountRequest),
 	)
 	if csrf != nil {
 		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))

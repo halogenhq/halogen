@@ -71,7 +71,7 @@ func TestTheProfileLeadsTheUserMenuAndSavesTheStaffMembersOwnDetails(t *testing.
 	}
 
 	saved := author.WithHeader("Referer", "/admin/forge/profile").PatchJSON("/admin/forge/profile", map[string]any{
-		"name": "An Pham Thi", "email": "someone@example.com", "avatar": nil, "bio": "Writes about Rust.", "locale": "vi",
+		"name": "An Pham Thi", "email": "someone@example.com", "current_password": "password", "avatar": nil, "bio": "Writes about Rust.", "locale": "vi",
 	}).AssertOK()
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Profile saved.")
 	user, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)

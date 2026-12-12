@@ -30,6 +30,7 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
+	factors.Accounts[U, *Panel[U]]
 	activity              panelActivity[U]
 	palette               searchPalette
 	id                    string
@@ -93,6 +94,7 @@ type Panel[U auth.Authenticatable] struct {
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
 	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p.Accounts = factors.NewAccounts[U](p)
 	p.shell.clusterTarget = p.clusterTarget
 
 	return p

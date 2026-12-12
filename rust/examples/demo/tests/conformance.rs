@@ -58,7 +58,7 @@ async fn member(persona: &str) -> User {
 }
 
 async fn passes(app: &Application, name: &str) {
-    if name == "authentication/recovery-code" {
+    if matches!(name, "authentication/recovery-code" | "accounts/impersonation") {
         halogen::auth::AppAuthentication::new()
             .recoverable()
             .save_recovery_codes(&mut member("admin").await, &["forgeadmin-singlecode".to_owned()])
@@ -102,6 +102,10 @@ macro_rules! cases {
 }
 
 cases! {
+    accounts_registration => "accounts/registration",
+    accounts_guest_list => "accounts/guest-list",
+    accounts_confirmation => "accounts/confirmation",
+    accounts_impersonation => "accounts/impersonation",
     activity_log_tenant => "activity-log/tenant",
     global_search_staff_by_role => "global-search/staff-by-role",
     authentication_challenge => "authentication/challenge",

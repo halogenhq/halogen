@@ -83,6 +83,7 @@ func Panel() *halogen.Panel[models.User] {
 		// and verify their email before they use the panel.
 		PasswordReset().
 		EmailVerification().
+		EmailChangeVerification().Impersonation().SocialLogin(staffGitHub, auth.NewProvider("github")).
 		Login(StaffLogin()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).

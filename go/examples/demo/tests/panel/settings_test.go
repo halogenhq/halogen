@@ -72,7 +72,7 @@ func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
 	token := upload("profile", "avatar").AssertOK().JSON[map[string]string]()["token"]
 
 	author.WithHeader("Referer", "/admin/forge/profile").PatchJSON("/admin/forge/profile", map[string]any{
-		"name": "An Pham", "avatar": token, "bio": nil, "locale": "en",
+		"name": "An Pham", "email": "author@example.com", "avatar": token, "bio": nil, "locale": "en",
 	}).AssertOK()
 	user, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)
 	if err != nil {

@@ -86,7 +86,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user},
+		"auth":         schema.Auth{User: user, Impersonation: p.ImpersonationBanner(r)},
 		"panel":        shared,
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
 	}
@@ -367,6 +367,9 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)
 	}
+	if p.IsGuestRead(r) {
+		return panel, p.path, nil
+	}
 	if !member {
 		return panel, "", nil
 	}
@@ -404,7 +407,7 @@ func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U,
 	panel["creatableResources"] = inertia.Lazy(func(context.Context) ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
 	}).Once().As("halogen.creatableResources." + key)
-	if p.look.withoutUserMenu {
+	if user == nil || p.look.withoutUserMenu {
 		return nil
 	}
 	panel["userMenu"] = inertia.Lazy(func(context.Context) (schema.UserMenu, error) {

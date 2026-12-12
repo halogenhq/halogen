@@ -1,0 +1,52 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor signs up in the writers' portal and must verify their address before opening a title.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/register"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Register",
+                "props": {
+                    "form": "$any",
+                    "url": "http://localhost/write/register",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "json": {
+                    "name": "Mai Ly",
+                    "email": "Mai@example.test",
+                    "password": "a-long-password",
+                    "password_confirmation": "a-long-password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/write/verify-email"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/verify-email",
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/EmailVerificationPrompt",
+                "props": {
+                    "email": "mai@example.test",
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

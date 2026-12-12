@@ -67,7 +67,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if view != nil {
 		return view
 	}
-	query := resource.Query(r)
+	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
 	lazyLoaded := deref(declared.Table.IsLazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
@@ -169,6 +169,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			return read.listing.SearchCapped, err
 		})
 	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestList(page, lazy, resource.IsSimple())
+	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
@@ -209,6 +212,9 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		}
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
+		}
+		if pg.panel.IsGuestRead(r) {
+			continue
 		}
 		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
 			return indexRows{}, err
@@ -542,6 +548,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestView(r, record, attributes, pg.viewEntries)
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {

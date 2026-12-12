@@ -100,7 +100,7 @@ func (p *Panel[U]) finishLogin(r *web.Request, user *U, remember bool) *web.Resp
 }
 
 func (p *Panel[U]) factorGate(r *web.Request, user *U) string {
-	if p.mfa == nil {
+	if p.mfa == nil || user == nil {
 		return ""
 	}
 	if p.mfa.IsEnabled(user) {
