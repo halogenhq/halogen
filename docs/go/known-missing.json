@@ -90,7 +90,7 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.33) and discussions (T70.37)"
+      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.41) and discussions (T70.37)"
     },
     {
       "page": "deployment/index",
@@ -305,7 +305,7 @@
     {
       "page": "panels/command-palette",
       "phase": "P70",
-      "reason": "the panel has no global search settings (T70.33)"
+      "reason": "the panel has no global search settings (T70.41)"
     },
     {
       "page": "panels/configuration",
@@ -729,7 +729,7 @@
     {
       "page": "testing/tables",
       "phase": "P70",
-      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.33)"
+      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.41)"
     },
     {
       "page": "testing/tenancy",
