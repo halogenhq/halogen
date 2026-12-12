@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -334,4 +335,35 @@ func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
 	})
 
 	wantProblem(t, err, "locale")
+}
+
+func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "comment").
+		Messages("en", []byte(`{"comment": "Comment"}`)).
+		Messages("vi", []byte(`{"comment": "Bình luận"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component {
+				return []form.Component{entries.NewTextEntry(&c.Body).Label(catalog.Label("comment"))}
+			}).
+			Table(entries.NewTableColumn(catalog.Label("comment"))))
+	})
+
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var children, table []struct {
+		Label string `json:"label"`
+	}
+	props := adjusted.Components[0].Props
+	if err := json.Unmarshal(props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(props["table"], &table); err != nil {
+		t.Fatal(err)
+	}
+	if len(children) != 1 || children[0].Label != "Bình luận" || len(table) != 1 || table[0].Label != "Bình luận" {
+		t.Errorf("the entry in vi has the children %+v and the table %+v", children, table)
+	}
 }
