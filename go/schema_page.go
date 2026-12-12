@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -38,6 +40,7 @@ const pageShow = "Halogen/Pages/Show"
 type Page[D any, U auth.Authenticatable] struct {
 	title           string
 	slug            string
+	in              *Cluster
 	subheading      string
 	submitLabel     string
 	maxContentWidth schema.Width
@@ -80,6 +83,15 @@ func NewPage[D any, U auth.Authenticatable](title string, access func() auth.Abi
 // Slug serves the page at slug under the panel, in place of its title's.
 func (pg *Page[D, U]) Slug(slug string) *Page[D, U] {
 	pg.slug = slug
+
+	return pg
+}
+
+// Cluster puts the page in c, under its path, as website/settings, with
+// c's sub-navigation and breadcrumbs, in place of its own item in the
+// sidebar.
+func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
+	pg.in = c
 
 	return pg
 }
@@ -183,7 +195,19 @@ type PanelPage[U auth.Authenticatable] interface {
 	uploadField(ctx context.Context, path string) (bind.Input, error)
 }
 
-func (pg *Page[D, U]) pageSlug() string { return pg.slug }
+func (pg *Page[D, U]) pageSlug() string { return pg.path() }
+
+// path returns the page's path under the panel: its slug, under its
+// cluster's.
+func (pg *Page[D, U]) path() string {
+	if pg.in != nil {
+		return pg.in.path(pg.slug)
+	}
+
+	return pg.slug
+}
+
+func (pg *Page[D, U]) cluster() *Cluster { return pg.in }
 
 func (pg *Page[D, U]) uploadInputs() []bind.Input {
 	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
@@ -194,7 +218,7 @@ func (pg *Page[D, U]) pageTitle() string { return pg.title }
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
 
 func (pg *Page[D, U]) sidebarPlace() (name, group string) {
-	return "the " + pg.slug + " page", pg.navigation.group
+	return "the " + pg.path() + " page", pg.navigation.group
 }
 
 // boot resolves the page's form over its data, once.
@@ -255,7 +279,7 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 	if err != nil || !allowed {
 		return navigationEntry{}, false, err
 	}
-	url := base + "/" + pg.slug
+	url := base + "/" + pg.path()
 
 	return navigationEntry{group: pg.navigation.group, item: schema.NavigationItem{
 		Label:         pg.title,
@@ -271,10 +295,10 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 // halogen.<panel>.<slug>.update, with its form's actions' runs and its live
 // fields' changes, form-actions and form-state.
 func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
-	path := "/" + pg.slug
-	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(pg.slug + ".show")
+	path, name := "/"+pg.path(), dotted(pg.path())
+	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(name + ".show")
 	if pg.submit != nil {
-		route.Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(pg.slug + ".update").
+		route.Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(name + ".update").
 			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	}
 	pg.partRoutes(p, route)
@@ -334,7 +358,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.Page{
-		Slug:         pg.slug,
+		Slug:         pg.path(),
 		Title:        pg.title,
 		Form:         form,
 		HasSubmit:    new(pg.submit != nil && denial == nil),
@@ -366,6 +390,21 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	widgets, err := pg.showParts(p, r, data, pg.operation(data != nil, denial == nil), &props)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
+		props.Page.Slug, props.Breadcrumbs, props.SubNavigation = frame.path, frame.breadcrumbs, frame.items
+	}
+	if pg.in != nil {
+		items, badges, err := p.clusterProps(r, pg.in, pg.path())
+		if err != nil {
+			return web.Fail(err)
+		}
+		props.SubNavigation = items
+		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(p.base(r)), {Title: props.Page.Title}}
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		maps.Copy(widgets, badges)
 	}
 
 	return render(pageShow, props, widgets)
@@ -449,7 +488,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	var notification *Notification
 	submit := func(r *web.Request) error {
 		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
-		settled, _, err := storeForm(r, files.PageTarget(pg.slug), pg.inputs, names, reflect.ValueOf(&input), stored)
+		settled, _, err := storeForm(r, files.PageTarget(pg.path()), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
 			return err
 		}
@@ -476,7 +515,11 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute(p.routeName(pg.slug, "show"), routeParams(r)...)
+	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
+		return web.Redirect(p.base(r) + "/" + frame.path)
+	}
+
+	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
 }
 
 // failed answers a submit that failed: invalid input as the framework's

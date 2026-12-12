@@ -19,7 +19,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
-	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -132,6 +131,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
 	maps.Copy(lazy, widgetProps)
+	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageIndex, page, lazy)
 }
@@ -448,12 +450,11 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	if err := pg.savedToast(r, record, true); err != nil {
 		return web.Fail(err)
 	}
-	slug := pg.resource.Labels().Slug
 	switch another, _ := strconv.ParseBool(r.URL.Query().Get("_another")); {
 	case pg.resource.IsSimple():
 		return web.Back()
 	case another:
-		return web.RedirectRoute(pg.panel.routeName(slug, "create"), routeParams(r)...)
+		return pg.redirect(r, "create", "")
 	}
 
 	return pg.savedRedirect(r, record, true, false)
@@ -517,6 +518,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagersCombined: pg.isCombined(),
 	}
 	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
+		return web.Fail(err)
+	}
+	if props.SubNavigation, err = pg.pageSubNavigation(r, record, "view", lazy); err != nil {
 		return web.Fail(err)
 	}
 
@@ -590,7 +594,13 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	subNavigation, err := pg.pageSubNavigation(r, record, "edit", lazy)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return render(pageEdit, schema.ResourcesEditProps{
+		SubNavigation:            subNavigation,
 		Record:                   attributes,
 		CanView:                  canView,
 		ActionStates:             actionStates,
@@ -743,7 +753,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 // schema, so a visit between them sends it once, and a user whose access
 // changes gets the new one.
 func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.declared(r)
 	if err != nil {
 		return nil, err
 	}
@@ -751,11 +761,65 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 	return onceSchema(declared)
 }
 
+// declared returns the resource's schema for the request, whose
+// breadcrumbs start with its cluster's.
+func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
+	declared, err := pg.resource.Declared(r)
+	if c := clusterOf(pg.resource); c != nil && err == nil {
+		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(pg.panel.base(r))}, declared.Breadcrumbs...)
+	}
+
+	return declared, err
+}
+
+// listSubNavigation returns the sub-navigation of the resource's list: a
+// nested resource's parent record's, or its cluster's, whose badges it
+// gives lazy.
+func (pg *resourcePages[U]) listSubNavigation(r *web.Request, lazy inertia.Props) ([]schema.SubNavigationItem, error) {
+	if parent, ok := pg.resource.(interface {
+		parentRecord() (AnyResource, any, string, string)
+	}); ok {
+		if resource, record, key, slug := parent.parentRecord(); resource != nil {
+			owner := &resourcePages[U]{panel: pg.panel, resource: resource}
+			return owner.recordSubNavigation(r, record, key, slug)
+		}
+	}
+	c := clusterOf(pg.resource)
+	if c == nil {
+		return nil, nil
+	}
+	items, badges, err := pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
+	maps.Copy(lazy, badges)
+
+	return items, err
+}
+
+// pageSubNavigation returns the sub-navigation of record's page at active,
+// view or edit: the record's, or its resource's cluster's, whose badges it
+// gives lazy.
+func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active string, lazy inertia.Props) ([]schema.SubNavigationItem, error) {
+	if navigated, ok := pg.resource.(interface{ subPages() []subPage[U] }); ok && len(navigated.subPages()) > 0 {
+		key, err := pg.resource.RouteKey(record)
+		if err != nil {
+			return nil, err
+		}
+		return pg.recordSubNavigation(r, record, key, active)
+	}
+	c := clusterOf(pg.resource)
+	if c == nil {
+		return nil, nil
+	}
+	items, badges, err := pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
+	maps.Copy(lazy, badges)
+
+	return items, err
+}
+
 // recordSchemaProp returns the edit page's schema prop: the resource's
 // schema, with the form that locks record when FormLockedFunc or its form's
 // DisabledWhen locks it.
 func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inertia.Prop, error) {
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.declared(r)
 	if err != nil {
 		return nil, err
 	}
@@ -909,7 +973,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		if err != nil {
 			return err
 		}
-		location, err := urls.Route(r, pg.panel.routeName(labels.Slug, "show"), routeParams(r, "record", key)...)
+		location, err := pageURL(r, pg.resource, "show", key)
 		if err != nil {
 			return err
 		}
@@ -945,17 +1009,42 @@ func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, s
 	if err != nil {
 		return web.Fail(err)
 	}
-	slug := pg.resource.Labels().Slug
 	verb := savedRoute(page, canView, canUpdate)
 	if verb == "index" {
-		return web.RedirectRoute(pg.panel.routeName(slug, verb), routeParams(r)...)
+		return pg.redirect(r, verb, "")
 	}
 	key, err := pg.resource.RouteKey(record)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute(pg.panel.routeName(slug, verb), routeParams(r, "record", key)...)
+	return pg.redirect(r, verb, key)
+}
+
+// redirect goes to the resource's page verb, of the record whose route key
+// is key, as pageURL gives it.
+func (pg *resourcePages[U]) redirect(r *web.Request, verb, key string) *web.Response {
+	location, err := pageURL(r, pg.resource, verb, key)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(location)
+}
+
+// routeName returns the name of the resource's route verb.
+func (pg *resourcePages[U]) routeName(verb string) string {
+	name, _ := routeOf(pg.resource)
+
+	return pg.panel.routeName(name, verb)
+}
+
+// routeParams returns params, the parameters of a route of the resource,
+// after the tenant's and a nested resource's parent record's.
+func (pg *resourcePages[U]) routeParams(ctx context.Context, params ...any) []any {
+	_, before := routeOf(pg.resource)
+
+	return routeParams(ctx, append(before, params...)...)
 }
 
 // savedRoute returns the route verb of the page that page names for a saved

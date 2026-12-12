@@ -103,6 +103,15 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
 	relation *relationBinding[M]
+	// in is the cluster that the resource joins, nested the parent resource
+	// whose records its own live under, and subNavigation its record pages'
+	// sub-navigation.
+	in            *Cluster
+	nested        *nesting[M]
+	subNavigation *SubNavigation[M, U]
+	// withoutCreate keeps a registration that creates nothing from offering
+	// a create.
+	withoutCreate bool
 
 	// What Boot resolves, once.
 	booted       bool
@@ -142,6 +151,32 @@ func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
 // catalog-products.
 func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 	r.labels.Slug = slug
+
+	return r
+}
+
+// Clone returns a copy of the resource, which a panel registers beside it
+// as another registration of the same records, with a slug, labels and a
+// QueryFunc of its own, such as a shelf of archived posts:
+//
+//	archived := posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").
+//		QueryFunc(onlyArchived).WithoutCreatePage()
+//
+// Set the copy's own settings after Clone: what the resource sets later
+// stays its own.
+func (r *Resource[M, U]) Clone() *Resource[M, U] {
+	clone := *r
+	clone.booted, clone.bootErr = false, nil
+	clone.managers = slices.Clip(r.managers)
+	clone.rules = slices.Clip(r.rules)
+
+	return &clone
+}
+
+// WithoutCreatePage keeps the resource from creating records: its list
+// offers no create, and its create page and its store answer a 404.
+func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
+	r.withoutCreate = true
 
 	return r
 }
@@ -621,11 +656,12 @@ func queryJSON(t reflect.Type, text string) jsontext.Value {
 // IndexURL returns the URL of the resource's list in the panel of the
 // request on ctx, under its tenant.
 func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
-	return r.url(ctx, "index")
+	return pageURL(ctx, r, "index", "")
 }
 
 // CreateURL returns the URL of the resource's create page in the panel of
-// the request on ctx, under its tenant, whose form starts with the values
+// the request on ctx, under its tenant, or of a simple resource's list that
+// opens its create modal, whose form starts with the values
 // that fill sets, such as the post that a comment answers:
 //
 //	comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
@@ -635,7 +671,7 @@ func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
 // A value of a field that a create doesn't write from the request, or that
 // the user may not change, is left out.
 func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormData[M])) (string, error) {
-	location, err := r.url(ctx, "create")
+	location, err := pageURL(ctx, r, "create", "")
 	if err != nil {
 		return "", err
 	}
@@ -643,19 +679,23 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 	if err != nil || len(query) == 0 {
 		return location, err
 	}
+	if strings.Contains(location, "?") {
+		return location + "&" + query.Encode(), nil
+	}
 
 	return location + "?" + query.Encode(), nil
 }
 
 // EditURL returns the URL of record's edit page in the panel of the request
-// on ctx, under its tenant.
+// on ctx, under its tenant, or of a simple resource's list that opens its
+// edit modal.
 func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
 	key, err := r.RouteKey(record)
 	if err != nil {
 		return "", err
 	}
 
-	return r.url(ctx, "edit", "record", key)
+	return pageURL(ctx, r, "edit", key)
 }
 
 // ViewURL returns the URL of record's View page in the panel of the request
@@ -666,13 +706,7 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 		return "", err
 	}
 
-	return r.url(ctx, "show", "record", key)
-}
-
-// url returns the URL of the resource's route verb with params in the panel
-// of the request on ctx.
-func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
-	return panelURL(ctx, r.labels.Slug, verb, params...)
+	return pageURL(ctx, r, "show", key)
 }
 
 // fillQuery returns the query string of the create page's form that fill
@@ -809,6 +843,11 @@ func (r *Resource[M, U]) boot() []error {
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
 	}
+	if r.in != nil {
+		r.labels.Slug = r.in.path(r.labels.Slug)
+	}
+	problems = append(problems, r.nestedProblems(probe, p)...)
+	problems = append(problems, r.subNavigationProblems()...)
 	if r.owner != nil && r.shared {
 		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
 	}
@@ -1439,6 +1478,10 @@ func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
 // AuthorizeCreate returns nil when the user may create a record, or the
 // policy's denial.
 func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
+	if r.withoutCreate {
+		return auth.DenyAsNotFound()
+	}
+
 	return authorizeWith(ctx, r.policy.Create)
 }
 

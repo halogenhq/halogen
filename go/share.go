@@ -108,6 +108,8 @@ type panelShell[U auth.Authenticatable] struct {
 	menuPosition schema.UserMenuPosition
 	pages        []navigationPage
 	build        func(user *U) *navigation.Builder[U]
+	// clusterTarget returns a cluster's item, which stands for its members.
+	clusterTarget func(c *Cluster, base string) navigationTarget
 }
 
 // problems returns what keeps the sidebar and the user menu from showing as

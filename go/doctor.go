@@ -140,6 +140,10 @@ func (r *Resource[M, U]) inspect(ctx context.Context) (doctor.Inspection, []doct
 	inspection.RelationKeys = slices.DeleteFunc(bind.BelongsToKeys(t), func(column string) bool { return !own(column) })
 	if r.ownerField != nil {
 		inspection.TenantKey = r.ownerField.Column
+	} else if r.nested != nil {
+		// A nested resource's list keeps to its parent record's, as a
+		// tenant-owned one's to its tenant's.
+		inspection.TenantKey = r.nested.foreignKey
 	}
 	for _, input := range r.inputs {
 		if own(input.Field.Column) && !slices.Contains(inspection.Written, input.Field.Column) {
