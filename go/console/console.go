@@ -42,7 +42,7 @@ const panelDir = "admin"
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands.
 func Commands[U auth.Authenticatable]() []laravel.Command {
-	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeRelationManager{}, &MakeUser[U]{}}
+	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeRelationManager{}, &MakeUser[U]{}, &MakeWidget{}}
 }
 
 // modulePath returns the module path that base's go.mod declares, which the
