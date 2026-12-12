@@ -85,7 +85,7 @@ async fn start<U: PanelUser>(
     if !resource.authorization().can(user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
-    let input: StoreImport = request.validate().await?;
+    let input = crate::macro_support::boxed(|| async { Ok(request.validate::<StoreImport>().await?) }).await?;
     throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))
