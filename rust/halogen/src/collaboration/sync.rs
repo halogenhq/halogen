@@ -174,7 +174,9 @@ pub(crate) fn channel(panel: &str, tenant: Option<&str>, resource: &str, key: &s
 }
 
 /// Whether the user may subscribe to the channel of a document, which its record's primary key
-/// names: when it is under the endpoint's tenant and they may join the document.
+/// names: when it is under the endpoint's tenant and they may join the document. A nested resource's
+/// channel names its path under the parent record, as `meetups;12;agenda-items`, whose parent the
+/// user must be able to view.
 pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -184,17 +186,14 @@ pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     if !tenant.is_current() {
         return Ok(false);
     }
-    let Some(found) = panel
-        .resources
-        .iter()
-        .find(|candidate| segment(candidate.identity().slug()) == resource)
-    else {
+    let path = resource.replace(';', "/");
+    let Ok(found) = panel.resource_at(&user, &path).await else {
         return Ok(false);
     };
     let Some(record) = found.identity().route_key_of(&user, &key).await? else {
         return Ok(false);
     };
-    let joined = join(&panel, &user, found.identity().slug(), &record, &field).await;
+    let joined = join(&panel, &user, &path, &record, &field).await;
     Ok(joined.is_ok_and(|(_, _, joined)| joined == key))
 }
 
