@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -219,11 +220,18 @@ type Searched struct {
 	Related []RelatedColumn
 }
 
-// Search keeps b's records to those that contain each word of search in one
+// maxSearchLength and maxSearchTerms bound what one search asks of the
+// database, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS do.
+const (
+	maxSearchLength = 1000
+	maxSearchTerms  = 50
+)
+
+// Search keeps b's records to those that contain each term of search in one
 // of searched's columns, ignoring case and accents but in its exact columns
 // (D41). The user's text matches literally.
 func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) *model.Builder[M] {
-	words := strings.Fields(search)
+	words := searchTerms(search)
 	if len(words) == 0 || len(searched.Columns)+len(searched.Related) == 0 {
 		return b
 	}
@@ -246,6 +254,37 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 	}
 
 	return b
+}
+
+// searchTerms returns the terms of search that a record must each match:
+// its words, with a quoted phrase, as in `"rust release" notes`, as one
+// term. The search is cut to maxSearchLength characters, and one of more
+// than maxSearchTerms terms is searched for as a whole.
+func searchTerms(search string) []string {
+	search = strings.TrimSpace(search)
+	if runes := []rune(search); len(runes) > maxSearchLength {
+		search = string(runes[:maxSearchLength])
+	}
+	var terms []string
+	var term strings.Builder
+	quoted := false
+	for _, character := range search {
+		switch {
+		case character == '"':
+			quoted = !quoted
+		case unicode.IsSpace(character) && !quoted:
+			terms = append(terms, strings.TrimSpace(term.String()))
+			term.Reset()
+		default:
+			term.WriteRune(character)
+		}
+	}
+	terms = slices.DeleteFunc(append(terms, strings.TrimSpace(term.String())), func(term string) bool { return term == "" })
+	if len(terms) > maxSearchTerms {
+		return []string{search}
+	}
+
+	return terms
 }
 
 // OrderBy orders b's records by column, a column of text that may hold
