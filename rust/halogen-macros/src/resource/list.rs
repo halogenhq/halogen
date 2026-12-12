@@ -177,6 +177,7 @@ pub(super) fn pages(
             let mut bulk = ::std::collections::BTreeMap::new();
             let mut versions = ::std::collections::BTreeMap::new();
             let mut lazy_states = ::std::collections::BTreeMap::new();
+            let mut keys = ::std::vec::Vec::with_capacity(records.len());
             for model in records {
                 let mut record = to_json(model)?;
                 let key = route_key(&record)?;
@@ -209,8 +210,18 @@ pub(super) fn pages(
                 if let ::core::option::Option::Some(lazy) = lazy {
                     lazy_states.insert(key.clone(), lazy);
                 }
+                keys.push(::core::clone::Clone::clone(&key));
                 can.insert(key, abilities(user, model, scope).await?);
                 rows.push(row);
+            }
+            // A page that asks for the lazy columns' values reads a loaded column's for all its rows at once.
+            if !lazy_states.is_empty() {
+                let models: ::std::vec::Vec<&ResourceModel> = records.iter().collect();
+                for (key, values) in keys.iter().zip(table.loaded_states(&models).await?) {
+                    if let ::core::option::Option::Some(lazy) = lazy_states.get_mut(key) {
+                        lazy.extend(values);
+                    }
+                }
             }
             ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions, lazy_states)))
         }
@@ -317,6 +328,7 @@ pub(super) fn sorting(
             };
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
+            ::halogen::macro_support::label_related_cells(table, user, &mut records).await?;
             table.render_values(&mut records);
             ::core::result::Result::Ok(::halogen::macro_support::IndexRecords {
                 records,

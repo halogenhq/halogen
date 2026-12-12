@@ -82,9 +82,9 @@ impl OrderResource {
 
 **Binds to:** fields of the containing form's model. **Compiles only on:** form components of that model in every step.
 
-**Next** sends a Precognition request for the open step's fields to the form's `store` or `update` route. The save's authorization and the fields' restrictions run, and nothing is written. A `204` opens the next step; a `422` keeps the step open, marks its errors and moves the focus to the first one. These requests share the live fields' budget of 60 a minute.
+**Next** sends a Precognition request for the open step's fields to where the form saves: a resource's `store` or `update` route, an action's run or a page's submit. The authorization and the fields' restrictions run, and nothing is written or run. A `204` opens the next step; a `422` keeps the step open, marks its errors and moves the focus to the first one. These requests share the live fields' budget of 60 a minute.
 
-The open step is kept in `?step=`, under the key that the contract derives from its label. The final submit validates the whole form and opens the first earlier step that has an error. The View page shows every step under one another, since nothing there is filled in.
+On a resource's page, the open step is kept in `?step=`, under the key that the contract derives from its label. The final submit validates the whole form and opens the first earlier step that has an error. The View page shows every step under one another, since nothing there is filled in.
 
 ## Options
 
@@ -228,7 +228,7 @@ The hook's values and changes reach the page as a live field's `after_state_upda
 
 To fail the step, the hook returns an `InvalidInput` on the step's fields, such as `Err(InvalidInput::new().with("customer_id", "…").into())`, and the step shows it as it shows their rules' errors.
 
-The hook runs on the Precognition request that validates exactly the step's fields that the page shows the user, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. Only a resource's create and edit forms run it, on their own wizard: the panel refuses to boot with one in an action's modal, a page's form or the form of a repeater's or a builder's items. A hook that takes another user type than the panel's is a server error.
+The hook runs on the Precognition request that validates exactly the step's fields that the user sees, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. The forms that run it are a resource's create and edit forms, a relation manager's, an action's modal, typed by the action's input, and a schema page's form with a submit. The panel refuses to boot with one in a page's read-only form, a record page's form, an attach modal's join row form or the form of a repeater's or a builder's items, since none of them sends that request. A hook that takes another user type than the panel's is a server error.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.after_validation).
 
@@ -248,7 +248,7 @@ A step that is empty or that its expressions hide is skipped. A step that a poli
 
 ## Testing
 
-Send the Precognition headers that **Next** sends, naming the step's fields, then assert the field errors and that nothing was written. A step whose `after_validation` ran answers its patch in the `halogen-form-state` header, as percent-encoded JSON.
+Send the Precognition headers that **Next** sends, naming the step's fields, then assert the field errors and that nothing was written. A step whose `after_validation` ran answers its changes in the `halogen-form-state` header, as percent-encoded JSON. An action's modal takes the same headers on `call_action` or `call_page_action`, and a schema page's form on its submit.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -277,6 +277,7 @@ async fn the_customer_step_needs_a_customer(app: Application) -> laravel::Result
 ## See also
 
 - How-to: [Compose sections, columns and tabs](compose.md)
+- Reference: [Action modals](../actions/modals.md)
 - Reference: [Live fields](../forms/live-fields.md)
 - Reference: [Field basics](../forms/field-basics.md)
 - Explanation: [Layout components](index.md)

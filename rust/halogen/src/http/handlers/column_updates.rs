@@ -3,6 +3,7 @@ use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use super::field_options::FieldOptions;
 use super::resources::ROW;
 use crate::PanelId;
 use crate::form::save_alone;
@@ -21,7 +22,8 @@ use crate::{Notification, Panel, Resource};
 /// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
 /// `editable_for`, the column's `disabled_with` on the record, the hooks and events of a save, and
 /// the row's version, so that a write over a change made since the list loaded writes nothing. A
-/// select column's value must be one of its options but the disabled ones.
+/// select column's value must be one of its options but the disabled ones, or a related record's
+/// key, and `null` only where the column may be cleared.
 ///
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
 /// changed. Back on a list that scrolls infinitely, the query string's `row` names the record, so
@@ -91,6 +93,63 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     .into_response())
 }
 
+/// The options of a relationship select column: `GET {panel}/{resource}/columns/{column}/options`
+/// answers the page of the related records that `?search=` finds, as `?page=` names it, as
+/// laravel-rust's paginator, at most the column's options limit of them, ordered by title.
+///
+/// The user must be allowed to `view_any` the resource's records, to write the column as its cell
+/// does, and to `view_any` the related model's records by its resource in the panel, whose query scope
+/// the options keep to. A column that the user's table doesn't show, or that chooses no related
+/// record, is a `404`, and one that they may not write a `403`.
+pub(crate) async fn options<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, column))): Params<Segments<(String, String)>>,
+    request: Request,
+) -> laravel::Result<Json<FieldOptions>> {
+    let resource = &panel.resource_at(&user, &slug).await?;
+    if !resource.authorization().can_view_any(Some(&user)).await? {
+        return Err(laravel::abort(403));
+    }
+    let (schema, _) = editable_column(&**resource, &user, &column).await?;
+    let BuiltinColumn::SelectColumn(select) = &schema else {
+        return Err(laravel::abort(404));
+    };
+    let mut options = match select.relationship {
+        Some(_) => resource
+            .reads()
+            .relationship_column_options(&column)
+            .ok_or_else(|| laravel::abort(404))?,
+        None => return Err(laravel::abort(404)),
+    };
+    if resource.schema().is_table_read_only(&user).await? {
+        return Err(laravel::abort(403));
+    }
+    let (_, access) = resource.schema().form_for(&user).await?;
+    if access.is_locked(&column) {
+        return Err(laravel::abort(403));
+    }
+    let related = options
+        .model()
+        .and_then(|model| panel.resource_of(model))
+        .ok_or_else(|| laravel::abort(403))?;
+    if !related.authorization().can_view_any(Some(&user)).await? {
+        return Err(laravel::abort(403));
+    }
+    let query = |name: &str| {
+        form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    };
+    options.set_search(query("search").as_deref());
+    // A page that isn't a number is the first.
+    options.set_page(query("page").map_or(1, |page| page.parse().unwrap_or(1)));
+    Ok(Json(FieldOptions::Page(
+        related.reads().record_options(&user, &options).await?,
+    )))
+}
+
 /// The editable column `name` of the resource's table as `user` sees it, with whether the table
 /// scrolls infinitely, or a `404`.
 async fn editable_column<U: PanelUser>(
@@ -120,7 +179,8 @@ async fn editable_column<U: PanelUser>(
 }
 
 /// Whether `value` is one of the select column's options but the disabled ones, or `null` on a
-/// nullable column whose choice may be cleared.
+/// nullable column whose choice may be cleared. A relationship column's key passes, since the
+/// form's relationship select that writes it checks the record it chooses.
 fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
     let value = match value {
         Value::Null => return select.nullable && !select.without_selectable_placeholder,
@@ -128,7 +188,8 @@ fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
         Value::Number(number) => number.to_string(),
         _ => return false,
     };
-    select.options.iter().any(|option| option.value == value) && !select.disabled_options.contains(&value)
+    select.relationship.is_some()
+        || (select.options.iter().any(|option| option.value == value) && !select.disabled_options.contains(&value))
 }
 
 #[cfg(test)]
@@ -136,7 +197,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::schema::{ColumnBase, SelectOption};
+    use crate::schema::{ColumnBase, Relationship, SelectOption};
 
     fn status(nullable: bool) -> schema::SelectColumn {
         schema::SelectColumn {
@@ -169,5 +230,25 @@ mod tests {
             ..status(true)
         };
         assert!(!is_option(&placeholderless, &Value::Null));
+    }
+
+    #[test]
+    fn a_relationship_column_clears_its_choice_only_where_a_static_one_would() {
+        let category = |nullable: bool, without_selectable_placeholder: bool| schema::SelectColumn {
+            column: ColumnBase {
+                name: "category_id".into(),
+                ..ColumnBase::default()
+            },
+            relationship: Some(Relationship::default()),
+            nullable,
+            without_selectable_placeholder,
+            ..schema::SelectColumn::default()
+        };
+        assert!(is_option(&category(false, false), &json!(7)));
+        assert!(is_option(&category(false, false), &json!("7")));
+        assert!(!is_option(&category(false, false), &json!(true)));
+        assert!(!is_option(&category(false, false), &Value::Null));
+        assert!(!is_option(&category(true, true), &Value::Null));
+        assert!(is_option(&category(true, false), &Value::Null));
     }
 }

@@ -150,25 +150,36 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 let ::core::option::Option::Some(import) = &self.import else {
                     return ::core::result::Result::Err(::laravel::abort(404));
                 };
+                let importer = import.importer();
+                // The value of the column that resolves the row's record, as the form's field writes it,
+                // such as an address lowercased.
+                let resolve = match importer.resolve_column() {
+                    ::core::option::Option::Some(name) => {
+                        let value = input.get(name).cloned().unwrap_or(Value::Null);
+                        let value = match self.form.fields().find(|field| field.name() == name) {
+                            ::core::option::Option::Some(field) => field.dehydrate_state(value),
+                            ::core::option::Option::None => value,
+                        };
+                        lookup_literal(name, ::core::clone::Clone::clone(&value)).map(|literal| (name, value, literal))
+                    }
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
+                // Rows of chunks that run at once, and of imports that overlap, find and write their
+                // record one at a time, so that two rows of one record create it once. The lock is taken
+                // before the row's transaction and outlives its commit.
+                let lock = match &resolve {
+                    ::core::option::Option::Some((name, value, _)) => ::core::option::Option::Some(
+                        ::halogen::import::record_lock(::halogen::ResourceIdentity::slug(::halogen::Resource::<#user>::identity(self)), name, value)?,
+                    ),
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
                 // Boxed, as the transaction's closure holds it: on the `sync` queue the whole run
                 // nests inside the request that starts it, and the stack holds every level of it.
                 let write = ::std::boxed::Box::pin(async move {
-                    let importer = import.importer();
                     let scope = self.current_scope();
-                    let resolved = match importer.resolve_column() {
-                        ::core::option::Option::Some(name) => {
-                            // The value that the form's field writes, such as an address lowercased.
-                            let value = input.get(name).cloned().unwrap_or(Value::Null);
-                            let value = match self.form.fields().find(|field| field.name() == name) {
-                                ::core::option::Option::Some(field) => field.dehydrate_state(value),
-                                ::core::option::Option::None => value,
-                            };
-                            match lookup_literal(name, value) {
-                                ::core::option::Option::Some(value) => {
-                                    first(scoped(user, scope).filter(column(name).eq(value))).await?
-                                }
-                                ::core::option::Option::None => ::core::option::Option::None,
-                            }
+                    let resolved = match resolve {
+                        ::core::option::Option::Some((name, _, literal)) => {
+                            first(scoped(user, scope).filter(column(name).eq(literal))).await?
                         }
                         ::core::option::Option::None => ::core::option::Option::None,
                     };
@@ -193,24 +204,33 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     }
                     ::core::result::Result::Ok(true)
                 });
-                let ::core::option::Option::Some(imported) = imported else {
-                    return write.await;
-                };
                 // The row is recorded with its write, so that a chunk that runs again skips it.
-                transaction(true, async move || {
-                    let written = write.await?;
-                    if written {
-                        connection()?
-                            .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                            .insert(::laravel::db::values! {
-                                import_id: imported.import,
-                                line: i64::try_from(imported.line).unwrap_or(i64::MAX),
-                            })
-                            .await?;
+                let recorded = async move || match imported {
+                    ::core::option::Option::None => write.await,
+                    ::core::option::Option::Some(imported) => {
+                        transaction(true, async move || {
+                            let written = write.await?;
+                            if written {
+                                connection()?
+                                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
+                                    .insert(::laravel::db::values! {
+                                        import_id: imported.import,
+                                        line: i64::try_from(imported.line).unwrap_or(i64::MAX),
+                                    })
+                                    .await?;
+                            }
+                            ::core::result::Result::Ok(written)
+                        })
+                        .await
                     }
-                    ::core::result::Result::Ok(written)
-                })
-                .await
+                };
+                match &lock {
+                    ::core::option::Option::Some(lock) => {
+                        let wait = ::laravel::time::ToSpan::seconds(::halogen::import::RECORD_LOCK_SECONDS);
+                        lock.block(wait).get(recorded).await
+                    }
+                    ::core::option::Option::None => recorded().await,
+                }
             })
         }
 

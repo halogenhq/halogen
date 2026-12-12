@@ -42,7 +42,7 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow};
+pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, RECORD_LOCK_SECONDS, record_lock};
 
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};

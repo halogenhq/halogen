@@ -20,12 +20,12 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Dashboard",
-                "rust": {
-                    "note": "The bell defaults to the top bar. Rust omits the default position and Go sends it explicitly.",
-                    "replace": { "/props/panel/databaseNotifications": { "pollingInterval": 30000 } }
+                "go": {
+                    "replace": { "/props/panel/databaseNotifications/position": "topbar" },
+                    "note": "Go spells out the default bell position. The contract places the bell in the header when the position is absent."
                 },
                 "props": {
-                    "panel": { "databaseNotifications": { "pollingInterval": 30000, "position": "topbar" }, "$etc": true },
+                    "panel": { "databaseNotifications": { "pollingInterval": 30000 }, "$etc": true },
                     "unreadDatabaseNotificationsCount": 1,
                     "$etc": true
                 }

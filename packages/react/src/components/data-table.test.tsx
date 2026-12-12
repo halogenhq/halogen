@@ -419,6 +419,17 @@ describe('table options', () => {
         );
     });
 
+    it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
+        const linked = [{ ...data[0], [CELL_STATES]: { title: { url: 'https://partners.example/rust' } } }, data[1]];
+        const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
+        const [first, second] = within(table).getAllByRole('row').slice(1);
+        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
+            'https://partners.example/rust',
+        );
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
+        expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
+    });
+
     it('runs a column’s action from its value, which holds no link', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const table = renderTable(
@@ -839,14 +850,16 @@ describe('pages and selection', () => {
 
     it('sorts a client-side table in the browser, showing the sort in the address alone', async () => {
         const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
-        renderTable(undefined, {
-            clientSide: true,
-            withoutPagination: true,
-            columns: [{ ...column('title', 'Title'), sortable: true }],
-        } as Partial<Resource['table']>);
-        // The table sorts on the server until the features that sort in the browser have loaded.
-        await act(() => vi.dynamicImportSettled());
-        fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /^Title/ }));
+        await act(async () => {
+            renderTable(undefined, {
+                clientSide: true,
+                withoutPagination: true,
+                columns: [{ ...column('title', 'Title'), sortable: true }],
+            } as Partial<Resource['table']>);
+            await vi.dynamicImportSettled();
+        });
+        const table = await screen.findByRole('table');
+        fireEvent.click(within(table).getByRole('button', { name: /^Title/ }));
         expect(router.get).not.toHaveBeenCalled();
         expect(replace.mock.lastCall?.[0].url).toContain('sort=title');
     });
@@ -1133,16 +1146,45 @@ describe('the footer', () => {
 
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
     it('counts the rows that a client-side table shows in its summary', async () => {
-        renderTable(
-            undefined,
-            { clientSide: true, columns: [{ ...column('title', 'Title'), searchable: true }] } as Partial<
-                Resource['table']
-            >,
-            { query: { ...query, search: 'Rust' } },
-        );
-        await act(() => vi.dynamicImportSettled());
-        expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
+        await act(async () => {
+            renderTable(
+                undefined,
+                { clientSide: true, columns: [{ ...column('title', 'Title'), searchable: true }] } as Partial<
+                    Resource['table']
+                >,
+                { query: { ...query, search: 'Rust' } },
+            );
+            await vi.dynamicImportSettled();
+        });
+        expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
         expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
+    });
+
+    // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.
+    it("searches a client-side table from its first paint, as the server's search folds accents", async () => {
+        await act(async () => {
+            renderTable(
+                undefined,
+                { clientSide: true, columns: [{ ...column('title', 'Title'), searchable: true }] } as Partial<
+                    Resource['table']
+                >,
+                {
+                    records: {
+                        ...records,
+                        data: [
+                            { id: 1, title: 'Hà Nội meetup' },
+                            { id: 2, title: 'Rust night' },
+                        ],
+                    } as unknown as Records,
+                    query: { ...query, search: 'ha noi' },
+                },
+            );
+        });
+        expect(screen.queryByText('Rust night'), 'no paint shows a record that the search leaves out').toBeNull();
+        await act(() => vi.dynamicImportSettled());
+        const rows = within(await screen.findByRole('table')).getAllByRole('row');
+        expect(rows).toHaveLength(2);
+        expect(within(rows[1]!).getByText('Hà Nội meetup')).not.toBeNull();
     });
 });
 
@@ -1164,7 +1206,11 @@ describe('editable cells', () => {
 
     it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        renderTable(undefined, { columns: [column('title', 'Title'), featured], infiniteScroll: true }, { records: rows });
+        renderTable(
+            undefined,
+            { columns: [column('title', 'Title'), featured], infiniteScroll: true },
+            { records: rows },
+        );
         const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
         fireEvent.click(first);
         await waitFor(() => expect(patch).toHaveBeenCalledOnce());
@@ -1216,11 +1262,15 @@ describe('a reorderable table', () => {
 
         rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
 
         rerender(<DataTable {...props} query={query} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled'),
+        ).toBeNull();
     });
 
     it('offers no reordering to a user whom the policy denies it', () => {

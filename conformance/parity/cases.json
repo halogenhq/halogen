@@ -360,6 +360,14 @@
         {
             "declaration": "tables/custom-colors",
             "corpus": "v1/custom-colors.json"
+        },
+        {
+            "declaration": "tables/select-column-relationship",
+            "corpus": "v1/select-column-relationship.json"
+        },
+        {
+            "declaration": "tables/cell-links",
+            "corpus": "v1/cell-links.json"
         }
     ]
 }

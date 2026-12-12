@@ -56,7 +56,7 @@ async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Res
     assert!(
         admin["resources"]
             .as_array()
-            .is_some_and(|resources| resources.iter().any(|resource| resource["slug"] == "redirects")),
+            .is_some_and(|resources| resources.iter().any(|resource| resource["slug"] == "website/redirects")),
         "the plugin's resource is checked as the panel's own"
     );
     Ok(())

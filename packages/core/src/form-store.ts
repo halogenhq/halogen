@@ -435,7 +435,9 @@ function withoutPatchedItemFields(
             shown[field.name] = list.map((item, index) => {
                 if (!isObject(item) || !isObject(item.data)) return item;
                 const block = field.blocks.find(({ name }) => name === item.type);
-                return block ? { ...item, data: without(block.children, item.data, `${field.name}.${index}.data`) } : item;
+                return block
+                    ? { ...item, data: without(block.children, item.data, `${field.name}.${index}.data`) }
+                    : item;
             });
         }
     }

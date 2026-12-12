@@ -127,19 +127,23 @@ impl<R> AssertableHalogenPage<R> {
     where
         S: Resource<S::User> + ModelResource + Default,
     {
-        let resource = S::default();
-        let slug = resource.identity().slug().to_owned();
-        let is_nested = resource.identity().parent_model().is_some();
+        self.resource_at::<S>(S::default().identity().slug())
+    }
+
+    /// Assert the resource at the path its registration gives it, including the cluster when configured.
+    #[track_caller]
+    pub fn resource_at<S>(&self, slug: &str) -> AssertableHalogenPage<S>
+    where
+        S: Resource<S::User> + ModelResource + Default,
+    {
+        let is_nested = S::default().identity().parent_model().is_some();
         let actual = self.expect("resource.slug").as_str();
-        self.check(
-            actual.is_some_and(|actual| is_slug_of(actual, &slug, is_nested)),
-            || {
-                format!(
-                    "expected the page of the `{slug}` resource, but it's of `{}`",
-                    actual.unwrap_or_default()
-                )
-            },
-        );
+        self.check(actual.is_some_and(|actual| is_slug_of(actual, slug, is_nested)), || {
+            format!(
+                "expected the page of the `{slug}` resource, but it's of `{}`",
+                actual.unwrap_or_default()
+            )
+        });
         AssertableHalogenPage {
             page: self.page.clone(),
             status: self.status,

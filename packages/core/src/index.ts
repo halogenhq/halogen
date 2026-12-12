@@ -45,6 +45,7 @@ export * from './navigation';
 export * from './prose';
 export * from './record';
 export * from './remember';
+export * from './search-fold';
 export * from './slow-visits';
 export * from './table-layout';
 export * from './toast';

@@ -26,8 +26,8 @@ process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
 const forge = backend.console;
 
 // The panel broadcasts its writes through a Reverb server of the run's own, which the Forge starts with its console's
-// `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it; the lists that poll keep
-// polling beside it.
+// `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it, and a live list reloads on
+// it rather than polls.
 const reverbPort = Number(process.env.REVERB_PORT ?? port + 2000);
 const reverb = {
     BROADCAST_CONNECTION: 'reverb',

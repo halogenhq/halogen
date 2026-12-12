@@ -149,6 +149,18 @@ pub struct Post {
     pub tags: BelongsToMany<Tag>,
 }
 
+impl Post {
+    /// Whether the website shows the post to anyone now: published, visible to every reader, past its
+    /// publication time and not past its last day.
+    pub fn is_public(&self) -> bool {
+        let now = laravel::now();
+        self.published
+            && self.visibility == Visibility::Public
+            && self.published_at.is_none_or(|at| at <= now.timestamp())
+            && self.expires_on.is_none_or(|last| last >= now.date())
+    }
+}
+
 impl Hooks for Post {
     async fn creating(post: &mut Draft<Self>) -> laravel::Result<()> {
         if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {

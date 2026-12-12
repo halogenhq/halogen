@@ -3,8 +3,9 @@
 //!
 //! laravel-rust's `#[policy]` names no ability, so the list comes from what Halogen itself checks:
 //! each resource's policy methods that its pages, writes and built-in actions call, as
-//! `#[halogen::resource(policy = PostPolicy)]` names them, and each schema page's, as
-//! `#[halogen::page(policy = SettingsPolicy::view)]` names it.
+//! `#[halogen::resource(policy = PostPolicy)]` names them, each schema page's, as
+//! `#[halogen::page(policy = SettingsPolicy::view)]` names it, and each custom page's own
+//! `authorize`, by the page's type.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -69,7 +70,7 @@ impl PolicyAbility {
 pub enum AbilitySubject {
     /// The resource at this slug, such as `posts` or a cluster's `website/redirects`.
     Resource(String),
-    /// The schema page at this slug, such as `settings`.
+    /// The schema or custom page at this slug, such as `settings`.
     Page(String),
 }
 
@@ -133,9 +134,10 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// The checks are those that [`abilities`](AnyPanel::abilities) lists: each resource's policy
-    /// methods, as its pages, writes and built-in actions call them, and each schema page's. A guest
-    /// skips the hooks, as a policy's `before` skips a guest. An action's own `authorize`, a custom
-    /// page's, and an `x_for` setter's ability run as they are written.
+    /// methods, as its pages, writes and built-in actions call them, each schema page's, and each
+    /// custom page's `authorize`, as `ReportsPage::authorize`. A guest skips the hooks, as a policy's
+    /// `before` skips a guest. An action's own `authorize` and an `x_for` setter's ability run as
+    /// they are written.
     ///
     /// The hooks run in the order they were added, the host's and its plugins', and the first that
     /// answers decides.
@@ -153,9 +155,10 @@ impl<U: Send + Sync + 'static> AnyPanel<U> {
     /// Every ability that the panel checks, in the order of its resources and pages, its plugins'
     /// among them: for each resource, the policy methods that its pages, writes and built-in actions
     /// call, as `view_any`, `create`, `view`, `update`, `delete`, and `restore` and `force_delete`
-    /// for one that soft-deletes its records, then those of the features it has, as `export`; and
-    /// for each schema page, the policy method that lets a user open it. A permissions editor lists
-    /// them, and [`authorize_with`](Panel::authorize_with) answers for them.
+    /// for one that soft-deletes its records, then those of the features it has, as `export`; for
+    /// each schema page, the policy method that lets a user open it; and for each custom page, its
+    /// `authorize`. A permissions editor lists them, and [`authorize_with`](Panel::authorize_with)
+    /// answers for them.
     pub fn abilities(&self) -> Vec<PanelAbility> {
         let resources = self.resources.iter().flat_map(|resource| {
             let slug = resource.identity().slug().to_owned();

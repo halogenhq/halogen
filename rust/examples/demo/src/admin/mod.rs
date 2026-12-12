@@ -32,7 +32,7 @@ use laravel::time::ToSpan;
 use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
-use self::navigation::Desk;
+use self::navigation::{Desk, WebsiteCluster};
 use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
@@ -232,9 +232,9 @@ pub fn panel() -> Panel<User> {
                 .pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
-        // The plugin keeps the old links of the posts, and its Check a link page and link to Search Console go
-        // where the magazine keeps its website's tools.
-        .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
+        // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
+        // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
+        .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

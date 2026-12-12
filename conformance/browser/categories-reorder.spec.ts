@@ -6,7 +6,14 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, logIn, records, test } from './support';
 
 /** The sections' names, in the order that the list shows them. */
-const order = (categories: Locator) => categories.locator('td[data-halogen-table-cell="name"]').allInnerTexts();
+const order = (categories: Locator) =>
+    categories
+        .locator('[data-halogen-table-cell]')
+        .evaluateAll((cells) =>
+            cells
+                .filter((cell) => cell.getAttribute('data-halogen-table-cell') === 'name')
+                .map((cell) => (cell as HTMLElement).innerText),
+        );
 
 /** Moves the row of the section named `name` up by one, from the keyboard, and waits for the server to keep it. */
 async function moveUp(page: Page, categories: Locator, name: string) {

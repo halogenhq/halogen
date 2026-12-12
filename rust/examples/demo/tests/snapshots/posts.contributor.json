@@ -813,15 +813,6 @@
         "card": "meta"
       },
       {
-        "component": "TextColumn",
-        "name": "category__name",
-        "label": "Category",
-        "sortable": false,
-        "searchable": false,
-        "toggleable": false,
-        "placeholder": "Uncategorized"
-      },
-      {
         "component": "IconColumn",
         "name": "published",
         "label": "Published",
@@ -852,20 +843,17 @@
         "format": "date"
       },
       {
-        "component": "TextColumn",
+        "component": "TextInputColumn",
         "name": "reading_time",
         "label": "Reading time",
         "sortable": false,
         "searchable": false,
         "toggleable": true,
         "toggledHiddenByDefault": true,
-        "alignment": "end",
         "visibleFrom": "3xl",
-        "numeric": {
-          "decimalPlaces": 0
-        },
-        "suffix": " min",
-        "tooltip": "Counted from the content"
+        "type": "number",
+        "nullable": true,
+        "suffix": "min"
       },
       {
         "component": "TextColumn",
@@ -878,6 +866,14 @@
         "numeric": {
           "decimalPlaces": 0
         }
+      },
+      {
+        "component": "CheckboxColumn",
+        "name": "comments_enabled",
+        "label": "Comments open",
+        "sortable": false,
+        "searchable": false,
+        "toggleable": false
       },
       {
         "component": "ImageColumn",
@@ -1241,11 +1237,6 @@
           "isSelected": true
         },
         {
-          "name": "category__name",
-          "label": "Category",
-          "isSelected": true
-        },
-        {
           "name": "published",
           "label": "Published",
           "isSelected": true
@@ -1267,6 +1258,11 @@
         {
           "name": "comments_count",
           "label": "Comments",
+          "isSelected": true
+        },
+        {
+          "name": "comments_enabled",
+          "label": "Comments open",
           "isSelected": true
         },
         {

@@ -1,0 +1,127 @@
+{
+    "description": "A SelectColumn that chooses a related record.",
+    "cases": [
+        {
+            "name": "a related record's select, which shows the title that each row carries and searches the records on the server",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "SelectColumn",
+                            "name": "author_id",
+                            "label": "Author",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "relationship": {
+                                "titleAttribute": "name"
+                            },
+                            "searchableOptions": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3,
+                    "$cells": {
+                        "author_id": {
+                            "label": "Ada Lovelace"
+                        }
+                    }
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4,
+                    "$cells": {
+                        "author_id": {
+                            "label": "Linus Torvalds"
+                        }
+                    }
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Author"
+                },
+                {
+                    "text": "Ada Lovelace"
+                },
+                {
+                    "text": "Linus Torvalds"
+                }
+            ]
+        }
+    ]
+}

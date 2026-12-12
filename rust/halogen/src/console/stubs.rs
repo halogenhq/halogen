@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 63] = [
+const STUBS: [(&str, &str); 67] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -69,8 +69,20 @@ const STUBS: [(&str, &str); 63] = [
     ),
     ("panel.rs.stub", include_str!("stubs/panel.rs.stub")),
     (
+        "plugin.crate.build.rs.stub",
+        include_str!("stubs/plugin.crate.build.rs.stub"),
+    ),
+    (
         "plugin.crate.changelog.md.stub",
         include_str!("stubs/plugin.crate.changelog.md.stub"),
+    ),
+    (
+        "plugin.crate.ci.test.engines.yml.stub",
+        include_str!("stubs/plugin.crate.ci.test.engines.yml.stub"),
+    ),
+    (
+        "plugin.crate.ci.test.yml.stub",
+        include_str!("stubs/plugin.crate.ci.test.yml.stub"),
     ),
     (
         "plugin.crate.ci.yml.stub",
@@ -95,6 +107,10 @@ const STUBS: [(&str, &str); 63] = [
     (
         "plugin.crate.license-mit.stub",
         include_str!("stubs/plugin.crate.license-mit.stub"),
+    ),
+    (
+        "plugin.crate.migration.rs.stub",
+        include_str!("stubs/plugin.crate.migration.rs.stub"),
     ),
     (
         "plugin.crate.package.json.stub",
@@ -260,7 +276,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 69 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 73 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.

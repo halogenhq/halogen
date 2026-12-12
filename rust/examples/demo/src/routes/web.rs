@@ -22,6 +22,7 @@ pub fn routes(route: &mut Router) {
     route
         .post("/posts/{post}/comments", comments::store)
         .middleware(Throttle::per_minute(6));
+    route.get("/{publication}/posts/{slug}", posts::show);
 
     route.fallback(async || laravel::abort(404));
 }

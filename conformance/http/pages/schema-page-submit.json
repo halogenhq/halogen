@@ -17,7 +17,6 @@
                 "props": {
                     "page": {
                         "title": "Settings",
-                        "hasSubmit": false,
                         "submitDenial": "Only editors change the settings.",
                         "$etc": true
                     },

@@ -17,16 +17,12 @@
             "columns": [
                 {
                     "component": "TextColumn",
-                    "name": "orders_avg_total",
-                    "label": "Average order",
-                    "sortable": false,
+                    "name": "orders_count",
+                    "label": "Orders",
+                    "sortable": true,
                     "searchable": false,
                     "toggleable": false,
-                    "alignment": "end",
-                    "card": "title",
-                    "numeric": {
-                        "currency": "USD"
-                    }
+                    "card": "title"
                 }
             ],
             "filters": [],

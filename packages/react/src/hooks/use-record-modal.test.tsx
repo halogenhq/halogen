@@ -53,7 +53,10 @@ describe("a footer action's modal", () => {
         expect(toast).not.toHaveBeenCalled();
         expect(request).toHaveBeenCalledWith(
             expect.objectContaining({
-                headers: expect.objectContaining({ Accept: 'application/json', 'X-Inertia-Partial-Data': 'actionModal' }),
+                headers: expect.objectContaining({
+                    Accept: 'application/json',
+                    'X-Inertia-Partial-Data': 'actionModal',
+                }),
             }),
         );
         expect(new URL(request.mock.calls[0][0].url, 'http://localhost').searchParams.get('input')).toBe(

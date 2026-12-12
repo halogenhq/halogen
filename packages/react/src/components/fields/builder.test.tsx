@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { AnyComponent, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
-import { http } from '@inertiajs/react';
+import translations from '@halogenhq/core/lang/en.json';
+import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
@@ -9,6 +10,7 @@ import { useFormStore } from '@/lib/form-store';
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.mocked(usePage).mockRestore();
 });
 
 const builder = {
@@ -187,6 +189,30 @@ describe('BuilderField', () => {
         expect(screen.queryByRole('option', { name: 'Heading' })).toBeNull();
         fireEvent.click(screen.getByRole('option', { name: 'Spacer' }));
         expect(store.current.values.content).toEqual([{ type: 'spacer', data: { height: 16 } }]);
+    });
+
+    // T35.9: the picker's search announces what it leaves in the panel's language, not UI SDK's English.
+    it("says how many types of block the picker's search leaves in the panel's language", async () => {
+        vi.mocked(usePage).mockReturnValue({
+            props: {
+                panel: { locale: 'vi', formattingLocale: 'vi' },
+                auth: { user: null },
+                translations: {
+                    ...translations,
+                    'controls.results.one': ':count kết quả',
+                    'controls.results.other': ':count kết quả',
+                    'forms.fields.builder.empty': 'Không có kết quả',
+                },
+            },
+        } as unknown as ReturnType<typeof usePage>);
+        await renderForm(undefined, {}, { ...builder, searchable: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
+        const search = await screen.findByRole('combobox', { name: 'Search the blocks' });
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
+        fireEvent.change(search, { target: { value: 'spa' } });
+        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
+        fireEvent.change(search, { target: { value: 'zz' } });
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 
     it('heads a block without its position, after its icon, when told', async () => {

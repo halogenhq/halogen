@@ -260,7 +260,7 @@ function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: s
 function UserAvatar({ user }: { user: PanelUser }) {
     const initials = useInitials();
     return (
-        <Avatar className="size-8 rounded-lg after:rounded-lg">
+        <Avatar aria-hidden="true" className="size-8 rounded-lg after:rounded-lg">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
             <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
         </Avatar>

@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A wizard step's `after_validation` runs in an action's modal and a schema page's form, on the Precognition request of its **Next**.
+- `unique_in` checks an action modal's and an auth page's field against the table it names, where `unique` alone has no table.
+- `ResourceAdditions::add_record_header_action` puts a plugin's record action in the header of every resource's edit and View pages, under the resource's policy.
+- `ResourceConfiguration` files a registration in a cluster or a navigation group with its icon and sort, and `PageOptions::cluster` files a page in a cluster, so a plugin's resource and page join the application's clusters; `TestPanel::in_cluster` reaches them.
+- A resource's `page_heading` may take a `RecordLessPage`, which words the list and the create page alone and loads no record on the edit and View pages.
+- `make:halogen-plugin --crate --migration` writes a plugin's migration, `build.rs` and its registration, with CI on SQLite, PostgreSQL, MySQL and MariaDB.
 - `contract/v1` defines schema, page and shared props, records, paginators, flash, errors, queries, uploads, broadcasts, catalogs and icons in JSON Schema 2020-12.
 - `conformance/contract` tests absent, null and value states through validation and round-trips in every language.
 - `halogen_schema::contract` embeds the wire contract.
@@ -36,9 +42,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `queued_relation_manager_run` returns the jobs and callback of a relation manager's last queued action run.
 - `assert_render_hook_props` validates a render hook's computed props against its `.schema.json` when `contract-checks` is enabled.
 - `make:halogen-relation-manager --generate` and `make:halogen-resource --generate` read the related model's table for a manager's fields.
+- `TextColumn::loaded` shows a lazy column whose values one async call reads for a page's records.
+- `TextColumn` and `IconColumn` take `url_with` and `open_url_in_new_tab`, which link a cell to its row's URL in `$cells`, and the row's link moves to the next column where the title's cell links elsewhere.
+- `SelectColumn::relationship` chooses a related record in a row, searched through `GET {panel}/{resource}/columns/{column}/options` and labelled by the row's `$cells`, clears only where a static select column would and refuses `disabled_options_with` at boot; `TestPanel::column_options` requests it.
 
 ### Changed
 
+- A client-side table's search folds accents as the server's does, so "ha noi" finds "Hà Nội".
+- A custom page's `authorize` is listed by `Panel::abilities` as `ReportsPage::authorize`, and `authorize_with` hooks answer for it.
+- A cluster's and a record's sub-navigation badges reload as their records change in a panel that broadcasts, as the navigation's badges do.
+- A member of a cluster that takes a navigation group fails the boot, since the cluster's item holds the group.
+- The Redirects plugin's `post_id` is a `foreign_id`, which the application's migration constrains, and its listener that forgot a deleted post's links is gone.
 - `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.
 - `halogen_schema::names` replaces framework `Str` helpers and type paths; `HttpLog` and `HTTPLog` both produce `http-log`, preserving IDs without capital runs.
 - Tab, wizard-step, lazy-section, relation-group, URL-action, client-action and notification-action keys follow the same label naming rule.
@@ -100,6 +114,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Queued exports plan record keys in a job, avoiding request timeouts on million-record MariaDB lists before dispatching the writing batch.
 - Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
 - Queue-fake tests run `BatchAssertions::queued_export_plan` with `app.job` before `assert_export_queued` or `queued_export` can find the batch.
+- A live list doesn't poll while a Reverb connection reaches its panel, as a live widget doesn't.
 
 ### Removed
 
@@ -112,6 +127,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Comboboxes and command lists announce their results, loading and removed chips in the panel's language.
+- The Columns manager applies its draft once Apply has closed it, so a slow device doesn't keep it on the page.
+- A client-side table builds once, with its features, and keeps a selection made on its first paint.
+- Two imports that resolve one record by a column at once create it once: each row finds and writes its record under a cache lock of the panel, tenant, resource and value.
 - Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
 - Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
 - Release packaging includes `@halogenhq/react`'s library build instead of building only the excluded panel bundle.
@@ -144,6 +163,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Collaboration channels, `assert_schema_snapshot` and record and bulk action write events find a nested resource by its bound slug.
 - Docs previews and the renderer's corpus test draw an infolist's suffix and header actions.
 - A cluster member's `NAVIGATION_ACTIVE_ICON` fails the boot, as `navigation_active_icon` beside `cluster` fails to compile.
+- `TextColumn::relationship` over a to-many relation leaves out the related records in the trash when the related resource soft-deletes them.
 
 ## [0.2.0] - 2026-12-10
 

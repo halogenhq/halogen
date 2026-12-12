@@ -56,7 +56,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                         ActivePage::Slug(&page),
                     )
                     .await?,
-                    sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key),
+                    sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key).await?,
                 };
                 return Ok(record_page
                     .show(&panel, &user, owner, version, frame)
@@ -75,7 +75,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
     let items = sub_navigation(&panel, &user, &*resource, owner.record(), &key, ActivePage::Slug(&page)).await?;
     let mut props = Props::new().with("subNavigation", items);
-    if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key) {
+    if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key).await? {
         props.insert("subNavigationBadges", badges);
     }
     let nested = panel.nest(&*resource, &key, nested, owner)?;
@@ -219,7 +219,7 @@ async fn relation_page<U: PanelUser>(
         .with("breadcrumbs", breadcrumbs)
         .with("subNavigation", items)
         .with(prop_name(name), table);
-    if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+    if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
         props = props.with("subNavigationBadges", badges);
     }
     if let Some(modal) = relation_managers::modal_prop(panel, user, resource, key, &query_string) {

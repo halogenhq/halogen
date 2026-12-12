@@ -170,7 +170,9 @@ function RecordsTable({
                 <LazyStatesLoader
                     key={awaiting.join(' ')}
                     keys={awaiting}
-                    onLoaded={() => setAsked((current) => withAskedLazyStates(current, records.data, awaiting, routeKey))}
+                    onLoaded={() =>
+                        setAsked((current) => withAskedLazyStates(current, records.data, awaiting, routeKey))
+                    }
                 />
             )}
             <DataTable {...props} records={rows} />

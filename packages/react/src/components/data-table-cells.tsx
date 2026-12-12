@@ -1,4 +1,4 @@
-import { isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
@@ -30,8 +30,8 @@ export type RowsContextValue = {
     target: (record: ResourceRecord) => RowTarget | null;
     /** Selects or deselects the row `id`, or with `range`, the rows from the one clicked last to it, as a shift-click does. */
     selectRow: (id: string, selected: boolean, range: boolean) => void;
-    /** The column whose cells hold their rows' links (see `rowLinkColumn`). */
-    linkColumn: string | undefined;
+    /** The column whose cell holds the link of the row of `record` (see `recordLinkColumn`). */
+    linkColumn: (record: ResourceRecord) => string | undefined;
     /** The column of the rows' titles, which stays in view as the others scroll, at a width that leaves them room. */
     title: string | undefined;
     actions: (record: ResourceRecord) => ReactNode;
@@ -87,31 +87,39 @@ export function DataCell({
     const target = rows.target(record);
     const action =
         'action' in column && typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
-    const wrap = action
+    const url = cellState(record, column.name)?.url;
+    const wrap = url
         ? (content: ReactNode) => (
-              <button
-                  type="button"
-                  className="cursor-pointer rounded-sm text-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  onClick={(event) => action.run(event.currentTarget)}
-              >
+              <CellLink url={url} newTab={'openUrlInNewTab' in column && column.openUrlInNewTab === true}>
                   {content}
-                  <span className="sr-only">: {action.label}</span>
-              </button>
+              </CellLink>
           )
-        : target && column.name === rows.linkColumn
+        : action
           ? (content: ReactNode) => (
-                <RowLink
-                    target={target}
-                    panelPath={rows.panelPath}
-                    focusable={rows.focusableLinks}
-                    newTab={rows.newTab}
+                <button
+                    type="button"
+                    className="cursor-pointer rounded-sm text-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    onClick={(event) => action.run(event.currentTarget)}
                 >
                     {content}
-                </RowLink>
+                    <span className="sr-only">: {action.label}</span>
+                </button>
             )
-          : undefined;
+          : target && column.name === rows.linkColumn(record)
+            ? (content: ReactNode) => (
+                  <RowLink
+                      target={target}
+                      panelPath={rows.panelPath}
+                      focusable={rows.focusableLinks}
+                      newTab={rows.newTab}
+                  >
+                      {content}
+                  </RowLink>
+              )
+            : undefined;
     const editable = isEditableColumn(column);
     const title = column.name === rows.title;
+    const ownClick = withoutClick(column) || editable || !!url;
     const cell = (
         <ColumnCell
             column={column}
@@ -122,7 +130,7 @@ export function DataCell({
             truncate={truncate || title}
         />
     );
-    const kept = withoutClick(column) || editable ? <div data-without-click="">{cell}</div> : cell;
+    const kept = ownClick ? <div data-without-click="">{cell}</div> : cell;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw.
@@ -198,6 +206,31 @@ export function Fixed({ width, children }: { width: number | undefined; children
 }
 
 /**
+ * The link of a cell to the URL that its row carries for it, in place of the row's link: an Inertia visit into the
+ * panel, a plain link anywhere else, and to a new tab when the column says so.
+ */
+function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
+    const rows = use(RowsContext)!;
+    const className =
+        'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+    if (newTab)
+        return (
+            <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
+                {children}
+            </a>
+        );
+    return isPanelUrl(url, rows.panelPath) ? (
+        <Link href={url} className={className}>
+            {children}
+        </Link>
+    ) : (
+        <a href={url} className={className}>
+            {children}
+        </a>
+    );
+}
+
+/**
  * Whether a cell may be a link: one with its own button, such as a copyable text's, the trigger of a text's tooltip or
  * a value that runs an action, can't hold one, nor can rendered HTML, whose own links a link can't hold, nor a column
  * whose clicks the row doesn't take.
@@ -219,19 +252,24 @@ function withoutClick(column: Column) {
 }
 
 /**
- * The column whose cells hold their rows' links, of the `columns` that the table shows, so that a screen reader names
- * each row's one link after its record: the record's title column, or else the first text column, or else the first
- * column, of those that show on every screen and may hold a link.
+ * The columns that may hold their rows' links, of the `columns` that the table shows, best first, so that a screen
+ * reader names each row's one link after its record: the record's title column, then the text columns, then the other
+ * columns, of those that show on every screen and may hold a link, then those that show from a width.
  */
-export function rowLinkColumn(columns: Column[], titleAttribute: string | null | undefined) {
+export function rowLinkColumns(columns: Column[], titleAttribute: string | null | undefined) {
     const linkable = columns.filter(isLinkable);
     const everywhere = linkable.filter((column) => !column.visibleFrom);
-    return (
-        everywhere.find((column) => column.name === titleAttribute) ??
-        everywhere.find((column) => column.component === 'TextColumn') ??
-        everywhere[0] ??
-        linkable[0]
-    )?.name;
+    const rank = (column: Column) => (column.name === titleAttribute ? 0 : column.component === 'TextColumn' ? 1 : 2);
+    return [
+        ...[...everywhere].sort((a, b) => rank(a) - rank(b)),
+        ...linkable.filter((column) => column.visibleFrom),
+    ].map((column) => column.name);
+}
+
+// A cell's own URL takes the place of the row's link in it, so the row's link moves to the next column, where a click
+// elsewhere in the row still finds it.
+export function recordLinkColumn(candidates: string[], record: ResourceRecord) {
+    return candidates.find((name) => !cellState(record, name)?.url);
 }
 
 /** What a cell holds that a click works on, rather than following the row's link. */

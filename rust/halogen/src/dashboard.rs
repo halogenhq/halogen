@@ -348,13 +348,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 schema.title = panel.trans("pages.dashboard.title", &[]);
             }
             if let Some(cluster) = D::CLUSTER.filter(|_| !Self::is_home()) {
-                props.extend(crate::cluster::page_props(
-                    panel,
-                    user,
-                    cluster,
-                    &self.path,
-                    &schema.title,
-                ));
+                props.extend(crate::cluster::page_props(panel, user, cluster, &self.path, &schema.title).await?);
             }
             if schema.filters.is_some() {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);

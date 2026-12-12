@@ -115,7 +115,7 @@ pub(super) async fn list<U: PanelUser>(
         false => inertia::null(),
     };
     let heading = heading_prop(&user, &resource, HeadingPage::Index);
-    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty());
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let route_key = schema.record_route_key_name.clone();
@@ -566,14 +566,18 @@ fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: H
 
 /// The sub-navigation of the cluster that `resource` joins, with its badges, on its page, when the
 /// page shows no sub-navigation of its own (`free`): none for a resource outside a cluster.
-fn cluster_navigation_props<U: PanelUser>(
+async fn cluster_navigation_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
-) -> Option<Props> {
-    let cluster = resource.identity().cluster().filter(|_| free)?;
-    Some(member_props(panel, user, cluster, resource.identity().slug()))
+) -> laravel::Result<Option<Props>> {
+    let Some(cluster) = resource.identity().cluster().filter(|_| free) else {
+        return Ok(None);
+    };
+    Ok(Some(
+        member_props(panel, user, cluster, resource.identity().slug()).await?,
+    ))
 }
 
 /// What the modal of a simple resource's list starts from: the record that the query string's `edit`
@@ -685,7 +689,7 @@ async fn create_page<U: PanelUser>(
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, HeadingPage::Create);
-    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true);
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     let mut props = props! {
@@ -955,7 +959,7 @@ async fn record_page<U: PanelUser>(
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
-        if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+        if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
             props = props.with("subNavigationBadges", badges);
         }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
@@ -964,7 +968,7 @@ async fn record_page<U: PanelUser>(
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
-    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true) {
+    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
         props.extend(cluster_navigation);
     }
     if resource.navigation().has_record_headings() {
@@ -1137,7 +1141,8 @@ pub(super) async fn page_schema<U: PanelUser>(
 /// browser keeps from page to page, under a key that tells apart what each user may see in each
 /// locale with no query: a hash of the visible schema. The list, the create and the record pages
 /// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
-/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live.
+/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live, with no
+/// poll while a Reverb connection reaches the browser.
 fn once_schema<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
@@ -1150,6 +1155,11 @@ fn once_schema<U: PanelUser>(
         true => Some(schema.table.live.unwrap_or_default()),
         false => None,
     };
+    // A live list reloads on the writes it follows rather than on an interval, as a live widget does.
+    if schema.table.live.is_some() && crate::broadcast::is_connected(panel) {
+        schema.table.polling_interval = None;
+        schema.table.polling_toggle = false;
+    }
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());

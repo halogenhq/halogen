@@ -197,11 +197,8 @@ describe('RepeaterField', () => {
 
     it("validates an item's fields under their paths", async () => {
         const validate = vi.fn();
-        const parent = {
-            operation: 'create',
-            errors: {},
-            validate,
-        } as unknown as FormStore;
+        const { current } = await renderForm({ members: [grace, ada] });
+        const parent = { ...current, validate };
         const t = ((key: string) => key) as Translator;
         const item = itemStore(parent, repeater.children as AnyComponent[], 'members.1', ada, false, t, () => {});
         const onValid = () => {};

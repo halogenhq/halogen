@@ -178,10 +178,9 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
         'a delete focuses the row that took its place',
     ).toBeFocused();
 
-    // A bulk delete that leaves the list empty focuses its caption. The sections' list searches in the browser, once
-    // its client-side features load, and holds every section until then.
+    // A bulk delete that leaves the list empty focuses its caption. The sections' list searches in the browser from
+    // its first paint, so Select page selects the two sections that the search finds.
     await page.goto(`/admin/forge/categories?search=${prefix}`);
-    await expect(records(categories), 'the search finds the two categories left').toHaveCount(2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();

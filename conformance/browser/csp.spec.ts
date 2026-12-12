@@ -93,8 +93,8 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/forge/website/settings',
         '/admin/forge/calendar',
         '/admin/forge/meetups',
-        '/admin/forge/redirects',
-        '/admin/forge/check-link',
+        '/admin/forge/website/redirects',
+        '/admin/forge/website/check-link',
     ]) {
         await visit(page, path);
     }

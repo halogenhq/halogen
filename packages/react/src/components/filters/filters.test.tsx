@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import type { Filter, FilterValue } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import translations from '@halogenhq/core/lang/en.json';
+import { usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
+import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect } from '@/components/filters/filter-select';
 
 afterEach(cleanup);
@@ -71,5 +74,39 @@ describe('FilterSelect, multiple', () => {
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
         expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+    });
+});
+
+// T35.9: a searchable filter announces what its search finds in the panel's language, not UI SDK's English.
+describe('FilterCombobox', () => {
+    const stage: Filter = { component: 'SelectFilter', name: 'stage', label: 'Stage', searchable: true };
+    const options = [
+        { value: 'draft', label: 'Draft' },
+        { value: 'published', label: 'Published' },
+    ];
+
+    afterEach(() => vi.mocked(usePage).mockRestore());
+
+    it("says how many options its search finds in the panel's language", async () => {
+        vi.mocked(usePage).mockReturnValue({
+            props: {
+                panel: { locale: 'vi', formattingLocale: 'vi' },
+                auth: { user: null },
+                translations: {
+                    ...translations,
+                    'controls.results.one': ':count kết quả',
+                    'controls.results.other': ':count kết quả',
+                    'forms.fields.select.empty': 'Không có kết quả',
+                },
+            },
+        } as unknown as ReturnType<typeof usePage>);
+        render(<Filtered filter={stage} control={(props) => <FilterCombobox {...props} options={options} />} />);
+        fireEvent.click(screen.getByText('All'));
+        const search = await screen.findByRole('combobox', { name: 'Search Stage' });
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
+        fireEvent.input(search, { target: { value: 'pub' } });
+        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
+        fireEvent.input(search, { target: { value: 'zz' } });
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 });

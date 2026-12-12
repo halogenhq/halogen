@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { defaultLayout, type Column } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { defaultLayout, type Column, type TableLayout } from '@halogenhq/core';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColumnManager } from '@/components/column-manager';
 
@@ -52,6 +52,32 @@ describe('ColumnManager', () => {
         const list = await manager();
         expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['id', 'title', 'slug']);
         expect(list.getByRole('button', { name: 'Pin Title' }).getAttribute('aria-pressed')).toBe('false');
+    });
+
+    // T42.11: the table's new layout renders once the manager has closed, never during its exit.
+    it('hands the table the draft once Apply has closed the manager', async () => {
+        const layout = defaultLayout(columns);
+        let expanded: string | null = null;
+        const onApply = vi.fn<(layout: TableLayout) => void>(() => {
+            expanded = screen.getByRole('button', { name: 'Columns' }).getAttribute('aria-expanded');
+        });
+        render(
+            <ColumnManager
+                columns={columns}
+                layout={layout}
+                defaultLayout={layout}
+                measure={() => 120}
+                onApply={onApply}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+        const list = within(await screen.findByRole('list', { name: 'Columns' }));
+        fireEvent.click(list.getByRole('checkbox', { name: 'Slug' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+        await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+        expect(expanded, 'the manager had closed').toBe('false');
+        expect(onApply.mock.lastCall?.[0]).toMatchObject({ columnVisibility: { slug: false } });
+        await waitFor(() => expect(screen.queryByRole('list', { name: 'Columns' })).toBeNull());
     });
 
     it("shows each icon's name in a tooltip (UX-073)", async () => {

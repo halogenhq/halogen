@@ -4,7 +4,7 @@
 // badges, its widget's data): New post leaves them behind, since in Inertia 3.11 one that answers while the instant
 // page resolves its component takes the page over (P42's notes, an upstream ask); a skeleton in the place of the page
 // that a slow visit leaves; and the subscribers' table frame, whose readers arrive after the page.
-import type { Page, Request, Route } from '@playwright/test';
+import type { Locator, Page, Request, Route } from '@playwright/test';
 
 import { expect, logIn, navigation, records, test } from './support';
 
@@ -26,7 +26,10 @@ test('a cold load of the posts list paints the shell before the bundle runs', as
 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell, 'the shell shows while the bundle is on its way').toBeVisible();
-    await expect(shell.getByText('Posts', { exact: true }), "the shell's sidebar names the panel's pages").toBeVisible();
+    await expect(
+        shell.getByText('Posts', { exact: true }),
+        "the shell's sidebar names the panel's pages",
+    ).toBeVisible();
     await expect(page.getByRole('main'), 'the renderer has rendered nothing yet').toHaveCount(0);
 
     release();
@@ -97,6 +100,16 @@ test('New post paints the empty form before the create page arrives', async ({ p
     ).toHaveValue('Typed before the page arrived');
 });
 
+function busyAncestors(content: Locator) {
+    return content.evaluate((node) => {
+        let count = 0;
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+            if (parent.ariaBusy === 'true') count++;
+        }
+        return count;
+    });
+}
+
 test('a slow visit to another page shows a skeleton in its place until it lands', async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/forge/posts');
@@ -106,17 +119,16 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
     await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
     const skeleton = page.getByRole('status').filter({ hasText: /^Loading$/ });
     await expect(skeleton, 'the skeleton shows once the visit runs long').toBeVisible();
-    await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'in the place of the page it leaves').toBeHidden();
-    await expect(page.locator('[aria-busy="true"]').filter({ has: skeleton }), 'which the content marks busy').toHaveCount(
-        1,
-    );
+    await expect(
+        page.getByRole('table', { name: 'Posts', exact: true }),
+        'in the place of the page it leaves',
+    ).toBeHidden();
+    await expect.poll(() => busyAncestors(skeleton), 'which the content marks busy').toBe(1);
 
     release();
     await expect(page.getByRole('table', { name: 'Categories', exact: true }), 'the next page lands').toBeVisible();
     await expect(skeleton).toBeHidden();
-    await expect(page.locator('[aria-busy="true"]').filter({ has: page.locator('[data-halogen-page-header]') })).toHaveCount(
-        0,
-    );
+    await expect.poll(() => busyAncestors(page.locator('[data-halogen-page-header]'))).toBe(0);
 });
 
 test("the subscribers' table paints its frame before its readers arrive", async ({ page }) => {
@@ -131,7 +143,10 @@ test("the subscribers' table paints its frame before its readers arrive", async 
 
     const loading = page.getByRole('status').filter({ hasText: 'Loading subscribers' });
     await expect(loading, 'placeholders of its rows show while the readers load').toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Subscribers' }), 'beside the page that painted').toBeVisible();
+    await expect(
+        page.getByRole('heading', { level: 1, name: 'Subscribers' }),
+        'beside the page that painted',
+    ).toBeVisible();
 
     release();
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));

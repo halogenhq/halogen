@@ -4,7 +4,7 @@ use laravel::validation::ValidRequest;
 use serde_json::{Value, json};
 
 use crate::events::CommentPosted;
-use crate::models::{Comment, Post, Publication, Visibility};
+use crate::models::{Comment, Post, Publication};
 
 #[laravel::input(fills = Comment)]
 #[validate(anyone)]
@@ -21,7 +21,7 @@ pub struct NewComment {
 /// A reader's comment on a public post that takes comments, which the website saves for a moderator with the address
 /// it came from, and announces to the title's moderation queue.
 pub async fn store(post: Post, comment: ValidRequest<NewComment>) -> laravel::Result<Created<Value>> {
-    if !post.published || !post.comments_enabled || post.visibility != Visibility::Public {
+    if !post.is_public() || !post.comments_enabled {
         return Err(laravel::abort(404));
     }
     let publication = Publication::find(post.publication_id)

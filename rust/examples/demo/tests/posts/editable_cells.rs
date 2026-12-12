@@ -1,15 +1,16 @@
-//! The posts list's editable cells: an editor pins a post to the home page from its row, a writer
-//! corrects their post's reading time, and whoever may edit a post closes its comments, each through
-//! the post form's field, under the policy's `update` and the row's version.
+//! The posts list's editable cells: an editor pins a post to the home page from its row, files it
+//! under a section, a writer corrects their post's reading time, and whoever may edit a post closes
+//! its comments, each through the post form's field, under the policy's `update` and the row's
+//! version.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, User};
+use app::models::{Category, Post, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::support::{ActingAsStaff, draft, forge, staff};
+use crate::support::{ActingAsStaff, anvil, draft, forge, staff};
 
 /// The post's version as its row in the list carries it, which a cell's write sends.
 async fn row_version(app: &Application, user: &User, post: &Post) -> Value {
@@ -102,6 +103,12 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
         .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
         .acting_as_staff(&writer)
         .await
+        .assert_not_found();
+    app.halogen()
+        .tenant(&forge)
+        .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
+        .acting_as_staff(&staff(Role::Viewer).await?)
+        .await
         .assert_forbidden();
 
     // A cleared input writes no reading time, which the edit page estimates again.
@@ -149,4 +156,90 @@ async fn closing_comments_over_a_newer_save_writes_nothing(app: Application) -> 
         .assert_notified(Status::Danger, "The post changed since you opened it.");
     assert!(!Post::find_or_fail(post.id).await?.comments_enabled);
     Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_files_a_post_under_a_section_from_its_row(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let section = |publication: i64, name: &'static str| {
+        Category::create()
+            .publication_id(publication)
+            .name(name)
+            .slug(name.to_lowercase())
+    };
+    let news = section(forge.id, "News").await?;
+    section(forge.id, "Releases").await?;
+    let anvils = section(anvil().await?.id, "Smithing").await?;
+
+    // The cell offers the title's sections by name, a page at a time, and searches them.
+    let options = |search: &str| {
+        app.halogen()
+            .tenant(&forge)
+            .search(search)
+            .column_options::<PostResource>("category_id")
+            .acting_as_staff(&editor)
+    };
+    let all = options("").await.assert_ok().json();
+    let names: Vec<&str> = all["data"]
+        .as_array()
+        .expect("a page of sections")
+        .iter()
+        .filter_map(|option| option["label"].as_str())
+        .collect();
+    assert_eq!(names, ["News", "Releases"], "the title's sections, by name");
+    assert_eq!(
+        options("rel").await.assert_ok().json()["data"],
+        json!([{ "value": names_value(&all, "Releases"), "label": "Releases" }])
+    );
+
+    app.halogen()
+        .tenant(&forge)
+        .update_column::<PostResource, _>(post.id, Post::category_id, news.id)
+        .acting_as_staff(&editor)
+        .from("/admin/forge/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Post saved");
+    assert_eq!(Post::find_or_fail(post.id).await?.category_id, Some(news.id));
+
+    // The row names its section, which the cell shows without asking for it.
+    app.halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.$cells.category_id.label", "News");
+
+    // Another title's section is no choice, through the form's relationship select.
+    app.halogen()
+        .tenant(&forge)
+        .update_column::<PostResource, _>(post.id, Post::category_id, anvils.id)
+        .acting_as_staff(&editor)
+        .from("/admin/forge/posts")
+        .await
+        .assert_invalid(&["category_id"]);
+    assert_eq!(Post::find_or_fail(post.id).await?.category_id, Some(news.id));
+
+    // A contributor, whom an editor files, has no section cell and no sections to choose from.
+    let contributor = staff(Role::Contributor).await?;
+    app.halogen()
+        .tenant(&forge)
+        .column_options::<PostResource>("category_id")
+        .acting_as_staff(&contributor)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+/// The option value of the section labelled `label` among `page`'s options.
+fn names_value(page: &Value, label: &str) -> Value {
+    page["data"]
+        .as_array()
+        .and_then(|options| options.iter().find(|option| option["label"] == label))
+        .map(|option| option["value"].clone())
+        .unwrap_or(Value::Null)
 }

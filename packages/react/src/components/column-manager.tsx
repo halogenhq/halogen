@@ -13,7 +13,7 @@ import {
 } from '@halogenhq/core';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -73,7 +73,9 @@ type Props = {
 /**
  * The viewer's own layout of a table: each toggleable column shown or hidden, each column pinned at the start or not,
  * moved up or down and given a width, and the rows' density. The changes wait in a draft until Apply, so the table
- * doesn't jump at each click, and Reset returns the draft to the table's own layout. It opens as a dropdown, or as a
+ * doesn't jump at each click, and Reset returns the draft to the table's own layout. Apply closes the manager and
+ * hands the table the draft once it has closed, so the table's new layout renders after the manager's exit rather
+ * than during it, which a slow device would otherwise spend on the table while the manager stays on the page. It opens as a dropdown, or as a
  * modal for a table with many columns. Every control is a button, a checkbox or a field, so a pointer, a keyboard and a
  * screen reader can each change all of it, and each icon's button shows its name on hover and focus. The columns show
  * in the table's order, with the title that the table keeps in view after the pinned ones, as kept.
@@ -92,14 +94,26 @@ export function ColumnManager({
     const t = useTranslator();
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(layout);
+    const applied = useRef<TableLayout | null>(null);
     const change = (next: boolean) => {
         if (next) setDraft(layout);
         setOpen(next);
     };
     const apply = () => {
-        onApply(draft);
+        applied.current = draft;
         setOpen(false);
     };
+    const flush = () => {
+        const next = applied.current;
+        applied.current = null;
+        if (next) onApply(next);
+    };
+    const complete = (next: boolean) => {
+        if (!next) flush();
+    };
+    // A manager that leaves the page before its exit ends, with the View it sits in, still applies its draft.
+    const leave = useEffectEvent(flush);
+    useEffect(() => () => leave(), []);
     const trigger = (
         <Button variant="outline" className={className}>
             <Columns3Icon />
@@ -127,7 +141,7 @@ export function ColumnManager({
 
     if (managerLayout === 'modal') {
         return (
-            <ResponsiveDialog open={open} onOpenChange={change}>
+            <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
                 <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
                     <Columns3Icon />
                     {t('table.columns')}
@@ -143,7 +157,7 @@ export function ColumnManager({
         );
     }
     return (
-        <Popover open={open} onOpenChange={change}>
+        <Popover open={open} onOpenChange={change} onOpenChangeComplete={complete}>
             <PopoverTrigger render={trigger} />
             <PopoverContent
                 align="end"

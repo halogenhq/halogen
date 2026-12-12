@@ -24,6 +24,7 @@ use crate::models::{Post, PostPolicy, Publication, Stage, User};
     plural_model_label = Portal::Posts,
     navigation_label = Portal::MyPosts,
     navigation_icon = Icon::PenLine,
+    navigation_sort = 1,
     version = Post::lock_version,
     record_title_attribute = Post::title
 )]

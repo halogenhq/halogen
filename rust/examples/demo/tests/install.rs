@@ -410,8 +410,10 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "vite build --config vite.halogen.config.ts --watch"
     );
     let panel = skeleton.read("src/admin/mod.rs");
+    let compact: String = panel.split_whitespace().collect();
     assert_eq!(
-        panel.matches(".asset_module(AssetModule::new::<").count() + panel.matches(".asset_module(halogen::").count(),
+        compact.matches(".asset_module(AssetModule::new::<").count()
+            + compact.matches(".asset_module(halogen::AssetModule::new::<").count(),
         2,
         "{panel}"
     );
@@ -496,7 +498,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 69 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 73 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [
@@ -744,6 +746,12 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
 /// writing into the skeleton that `Skeleton::new("tables")` makes.
 fn with_tables() -> Application {
     let base = std::env::temp_dir().join(format!("halogen-skeleton-tables-{}", std::process::id()));
+    for file in ["public/build/halogen-extensions.js", "public/build/halogen/theme.css"] {
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(file);
+        let target = base.join(file);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::copy(source, target).unwrap();
+    }
     app::testing::configure()
         .with_env("APP_BASE_PATH", base.to_string_lossy())
         .create()

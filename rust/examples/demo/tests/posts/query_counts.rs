@@ -253,7 +253,7 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
     let whole_users = |queries: &[String]| -> Vec<String> {
         queries
             .iter()
-            .filter(|sql| names(sql, "users") && sql.contains(" in (") && names(sql, "password"))
+            .filter(|sql| names(sql, "users") && sql.contains("users.id in (") && names(sql, "password"))
             .cloned()
             .collect()
     };
@@ -271,15 +271,20 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .equals("records.data.0.title", "By Ann")
         .equals("records.data.0.user__name", "Ann Writer")
         .equals("records.data.1.user__name", "Zoe Writer")
-        .equals("records.data.1.category__name", "News");
+        .equals("records.data.1.$cells.category_id.label", "News");
     let queries = log.take();
-    for table in ["users", "categories"] {
-        assert_eq!(
-            titles(&queries, table),
-            1,
-            "one query reads the page's {table}' names: {queries:#?}"
-        );
-    }
+    assert_eq!(
+        titles(&queries, "users"),
+        1,
+        "one query reads the page's authors' names: {queries:#?}"
+    );
+    // The section cell, a select, labels the sections that the page's posts are filed under, all
+    // read by one `in (..)` query.
+    let sections = queries
+        .iter()
+        .filter(|sql| names(sql, "categories") && sql.contains(" in ("))
+        .count();
+    assert_eq!(sections, 1, "one query labels the page's sections: {queries:#?}");
     assert_eq!(whole_users(&queries), Vec::<String>::new());
 
     let file = by_author.export_rows::<PostResource>(&editor).await?;
@@ -295,5 +300,31 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         "the file reads its authors' names: {queries:#?}"
     );
     assert_eq!(whole_users(&queries), Vec::<String>::new());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_posts_own_pages_load_it_for_no_heading_since_the_subheading_names_the_lists_shelf(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (editor, post, _) = list(&app).await?;
+
+    // The posts' `page_heading` reads no post, so the edit and View pages send no heading of their own,
+    // whose prop would find the post a second time.
+    app.halogen()
+        .tenant(&forge)
+        .edit::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .missing("heading");
+    app.halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .missing("heading");
     Ok(())
 }

@@ -87,7 +87,7 @@ describe("a guest's way in", () => {
         expect(screen.queryByRole('button')).toBeNull();
     });
 
-    it('sits at the sidebar\'s foot in a panel without the bar above the page', () => {
+    it("sits at the sidebar's foot in a panel without the bar above the page", () => {
         const { unmount } = renderGuest({ loginUrl: '/meetups/login', withoutTopbar: true }, 'topbar');
         expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
         unmount();

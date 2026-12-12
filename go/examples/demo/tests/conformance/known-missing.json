@@ -2,6 +2,8 @@
     "description": "The HTTP cases of conformance/http that The Forge in Go doesn't pass yet, each with the phase that passes it. A case leaves the list in the change that makes it pass, since the runner fails a listed case that passes.",
     "missing": [
         { "case": "lists/cell-write-row", "phase": "P70" },
-        { "case": "lists/date-filter", "phase": "P70" }
+        { "case": "lists/date-filter", "phase": "P70" },
+        { "case": "lists/select-column-relationship", "phase": "P70" },
+        { "case": "pages/plugin-resource-in-cluster", "phase": "P70" }
     ]
 }

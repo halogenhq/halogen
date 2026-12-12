@@ -18,6 +18,7 @@ use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
     version_text,
 };
+use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
@@ -32,7 +33,8 @@ use crate::schema::PageComponent;
 use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
 use crate::{
-    Admin, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource, SavedViewChanges,
+    Admin, Cluster, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
+    SavedViewChanges,
 };
 
 /// Requests to a panel's resources, named after the resource's actions, such as
@@ -53,10 +55,13 @@ pub struct TestPanel<'a, U, T = ()> {
     query: String,
     /// The records' versions as the page showed them, by route key, which the runs of actions that
     /// require them send.
-    versions: BTreeMap<String, String>,
+    versions: BTreeMap<String, Value>,
     /// The path of the parent record that a nested resource's pages are under, such as
     /// `/meetups/1`, or nothing.
     parent: String,
+    /// The cluster that the registrations of the resources and pages that declare none file them in,
+    /// which [`in_cluster`](Self::in_cluster) names.
+    cluster: Option<ClusterInfo>,
     /// The tenant that [`tenant`](Self::tenant) sends the requests under, as its requests identify it
     /// by the panel's slug attribute, which [`scope`](Self::scope) enters.
     tenant: Option<KeptTenant>,
@@ -71,6 +76,7 @@ impl<'a, U, T> std::fmt::Debug for TestPanel<'a, U, T> {
             .field("path", &self.path)
             .field("query", &self.query)
             .field("parent", &self.parent)
+            .field("cluster", &self.cluster)
             .finish_non_exhaustive()
     }
 }
@@ -87,6 +93,7 @@ impl<U, T> Clone for TestPanel<'_, U, T> {
             query: self.query.clone(),
             versions: self.versions.clone(),
             parent: self.parent.clone(),
+            cluster: self.cluster,
             tenant: self.tenant.clone(),
             types: PhantomData,
         }
@@ -125,6 +132,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
             query: String::new(),
             versions: BTreeMap::new(),
             parent: String::new(),
+            cluster: None,
             tenant: None,
             types: PhantomData,
         }
@@ -190,6 +198,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub(super) fn keep_tenant<M: Tenant>(mut self, tenant: &M) -> Self {
         let tenant = tenant.clone();
         self.tenant = Some(Arc::new(move |attribute| Identified::of(&tenant, attribute)));
+        self
+    }
+
+    /// Sends the requests of the resources and pages that declare no cluster to their pages under the
+    /// cluster `C`, where their registrations file them, as a plugin's application files the plugin's
+    /// resource with its configuration: `in_cluster::<WebsiteCluster>().index::<RedirectResource>()`
+    /// lists the redirects at `/admin/website/redirects`.
+    pub fn in_cluster<C: Cluster>(mut self) -> Self {
+        self.cluster = Some(ClusterInfo::of::<C>());
         self
     }
 
@@ -291,11 +308,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// `versions([(post.id, page.prop("record.version").cloned().unwrap())])`. A run without one
     /// isn't checked, as a save without its version isn't.
     pub fn versions<K: Display>(mut self, versions: impl IntoIterator<Item = (K, Value)>) -> Self {
-        self.versions.extend(
-            versions
-                .into_iter()
-                .map(|(key, version)| (key.to_string(), version_text(&version))),
-        );
+        self.versions
+            .extend(versions.into_iter().map(|(key, version)| (key.to_string(), version)));
         self
     }
 
@@ -323,6 +337,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             query: self.query,
             versions: self.versions,
             parent: self.parent,
+            cluster: self.cluster,
             tenant: self.tenant,
             types: PhantomData,
         }
@@ -547,7 +562,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         let url = self.record_url::<R>(&key, &format!("/columns/{}", column.name()));
         let mut body = json!({ "value": value });
         if let Some(version) = self.versions.get(&key) {
-            body["version"] = Value::String(version.clone());
+            body["version"] = version.clone();
         }
         self.app.patch(url).json(body)
     }
@@ -641,6 +656,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
     }
 
+    /// Fetches a page of the related records that the relationship select column `column` offers,
+    /// filtered by the [`search`](Self::search), as its cell loads them.
+    #[track_caller]
+    pub fn column_options<R: Resource<U> + Default>(&self, column: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/columns/{column}/options")))
+    }
+
     /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
     /// before the save, `POST {panel}/uploads`: `upload::<PostResource>("cover", file)`, whose token
     /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
@@ -711,7 +733,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         let mut url = self.record_url::<R>(&key, &format!("/actions/{}", A::NAME));
         if let Some(version) = self.versions.get(&key) {
             let pair = form_urlencoded::Serializer::new(String::new())
-                .append_pair("version", version)
+                .append_pair("version", &version_text(version))
                 .finish();
             url.push(if url.contains('?') { '&' } else { '?' });
             url.push_str(&pair);
@@ -961,7 +983,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
     /// home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        match (P::CLUSTER, P::SLUG) {
+        match (P::CLUSTER.or(self.cluster), P::SLUG) {
             (_, "") => self.path.clone(),
             (Some(cluster), slug) => format!("{}/{}", self.path, cluster.path(slug)),
             (None, slug) => format!("{}/{slug}", self.path),
@@ -1027,9 +1049,9 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// The body of a bulk action's run on the selected `keys`, with their [`versions`](Self::versions).
     fn selection(&self, keys: Vec<String>, input: Map<String, Value>) -> Value {
-        let versions: BTreeMap<&String, &String> = keys
+        let versions: BTreeMap<&String, String> = keys
             .iter()
-            .filter_map(|key| self.versions.get(key).map(|version| (key, version)))
+            .filter_map(|key| self.versions.get(key).map(|version| (key, version_text(version))))
             .collect();
         json!({ "keys": keys, "versions": versions, "input": input })
     }
@@ -1085,7 +1107,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:
     /// `posts`, or `meetups/1/agenda-items`.
     pub(super) fn slug<R: Resource<U> + Default>(&self) -> String {
-        let slug = R::default().identity().slug().to_owned();
+        let resource = R::default();
+        let slug = match (self.cluster, resource.identity().cluster()) {
+            (Some(cluster), None) => cluster.path(resource.identity().slug()),
+            _ => resource.identity().slug().to_owned(),
+        };
         match self.parent.strip_prefix('/') {
             Some(parent) => format!("{parent}/{slug}"),
             None => slug,

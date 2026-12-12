@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use laravel::http::Request;
 use laravel::routing::Router;
-use laravel::validation::{Rule, Rules};
+use laravel::validation::Rules;
 use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
@@ -293,13 +293,14 @@ pub(crate) async fn validate<D: Input>(
     form: &Form<D>,
     input: Map<String, Value>,
 ) -> laravel::Result<(D, Map<String, Value>)> {
-    if let Some(field) = form.fields().find(|field| field.is_unique()) {
+    if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
         return Err(laravel::Error::msg(format!(
-            "the login pages can't check `{}` as unique: a `unique` rule needs a resource's table",
+            "the login pages can't check `{}` as unique: name the column to check with `unique_in`",
             field.name()
         )));
     }
-    let unique = |_| -> Rule { unreachable!("a unique field was refused above") };
+    // A guest's input is no record yet, so a `unique_in` check ignores none.
+    let unique = crate::page::unique_in(form, None);
     let validated = FormInput::validate(
         form,
         Operation::Create,

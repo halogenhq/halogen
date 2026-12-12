@@ -1,7 +1,7 @@
 //! The moderation queue in realtime: with Reverb, the queue, the Comments badge and the dashboard's count of
 //! pending comments and queue table reload as comments change, on the comments' channel, which the panel's
 //! moderation feeds, and on the title's channel of the website's comments, which the website feeds. Without
-//! Reverb, the dashboard's queue table polls.
+//! Reverb, the dashboard's queue table and the queue poll.
 
 use app::models::Role;
 use halogen::testing::prelude::*;
@@ -69,6 +69,9 @@ async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Applica
         .await
         .assert_halogen();
     assert_follows_comments(&page, "tabCounts");
+    // A live list reloads on its channels rather than on a timer, as a live widget does.
+    page.missing("resource.table.pollingInterval")
+        .missing("resource.table.pollingToggle");
     Ok(())
 }
 
@@ -101,5 +104,13 @@ async fn without_reverb_the_queue_on_the_dashboard_polls(app: Application) -> la
     let page = app.get("/admin/forge").acting_as_staff(&admin).await.assert_halogen();
     page.equals("dashboard.widgets.4.pollingInterval", 30_000);
     assert!(page.page().metadata.live_props.is_empty());
+
+    let moderator = staff(Role::Moderator).await?;
+    app.get("/admin/forge/comments")
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.pollingInterval", 30_000)
+        .equals("resource.table.pollingToggle", true);
     Ok(())
 }

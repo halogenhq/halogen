@@ -8,7 +8,7 @@ use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, StoryBlock, Subscriber, SubscriberStatus,
-    User,
+    User, Visibility,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -21,7 +21,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{Timestamp, ToSpan, civil};
 use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
@@ -551,6 +551,103 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_public_storys_address_is_its_page_on_the_website(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "Async Rust in production",
+        canonical_url: Some("https://partners.example/async-rust".to_owned()),
+    })
+    .await?;
+    let filled = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .form_state::<IssueResource>(draft_issue(post.id))
+        .set_block_item(
+            Issue::sections,
+            1,
+            IssueSection::story,
+            StoryBlock::post_id,
+            Some(post.id),
+        )
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .json();
+    let url = filled["state"]["sections.1.data.url"]
+        .as_str()
+        .expect("the story's address")
+        .to_owned();
+    let path = format!("/{}/posts/{}", forge.slug, post.slug);
+    assert!(
+        url.ends_with(&path),
+        "the story links to the post's page, not where it first ran: {url}"
+    );
+
+    // Anyone reads the page; a draft, a members' post and another title's address are not found.
+    let page = app.get(path.as_str()).await;
+    page.assert_ok();
+    assert!(
+        page.text().contains("<h1>Async Rust in production</h1>"),
+        "{}",
+        page.text()
+    );
+    let draft = create!(Post::factory() { publication: &forge, user: &editor, title: "Unfinished" }).await?;
+    let members = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "For members",
+        visibility: Visibility::Members,
+    })
+    .await?;
+    let anvil = anvil().await?;
+    for hidden in [
+        format!("/{}/posts/{}", forge.slug, draft.slug),
+        format!("/{}/posts/{}", forge.slug, members.slug),
+        format!("/{}/posts/{}", anvil.slug, post.slug),
+    ] {
+        app.get(hidden.as_str()).await.assert_not_found();
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_is_on_the_website_from_its_publication_time_through_its_last_day(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    app.travel_to("2026-12-10T09:00:00Z".parse::<Timestamp>().expect("an instant"));
+    let post = async |title: &str, published_at: &str, expires_on: &str| {
+        create!(Post::factory().published() {
+            publication: &forge,
+            user: &editor,
+            title,
+            published_at: published_at.parse::<Timestamp>().expect("an instant"),
+            expires_on: expires_on.parse::<civil::Date>().expect("a date"),
+        })
+        .await
+    };
+    let scheduled = post("Rust 2027 preview", "2026-12-11T01:00:00Z", "2027-01-31").await?;
+    let running = post("Ticket offer", "2026-12-01T01:00:00Z", "2026-12-10").await?;
+    let expired = post("Early bird offer", "2026-11-01T01:00:00Z", "2026-12-09").await?;
+    let page = |post: &Post| format!("/{}/posts/{}", forge.slug, post.slug);
+
+    // A post shows on its last day, and not before its publication time or after its last day.
+    app.get(page(&running).as_str()).await.assert_ok();
+    app.get(page(&scheduled).as_str()).await.assert_not_found();
+    app.get(page(&expired).as_str()).await.assert_not_found();
+
+    // Once its time has come, the scheduled post shows; the next day, the offer that ended is gone.
+    app.travel_to("2026-12-11T01:00:00Z".parse::<Timestamp>().expect("an instant"));
+    app.get(page(&scheduled).as_str()).await.assert_ok();
+    app.get(page(&running).as_str()).await.assert_not_found();
     Ok(())
 }
 

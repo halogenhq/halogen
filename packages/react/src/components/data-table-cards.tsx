@@ -42,7 +42,7 @@ type Props = {
     layout: ColumnLayout[];
     /** How many cards sit side by side at each size of the list's container. */
     grid?: ResponsiveCount | null;
-    /** The column that names each record, which holds its link and titles a card whose columns name no title. */
+    /** The column that names each record, which titles a card whose columns name no title. */
     linkColumn: string | undefined;
     loading: boolean;
 };
@@ -124,8 +124,8 @@ export function DataTableCards(props: Props) {
  * A card by the places that its columns take: the title, which breaks a word too long for the card, such as an
  * uploaded file's name, with its own description on one line, beside the badge, which moves under the title rather
  * than narrow it; then the description on one line, and the meta on lines of label and value pairs on one baseline,
- * each value cut to its line. A column without a place stays off the card, but the one that holds the record's link,
- * which titles a card whose columns name no title, or else shows among the meta.
+ * each value cut to its line. A column without a place stays off the card, but the one that names the record, which
+ * titles a card whose columns name no title, and the one that holds the record's link, which shows among the meta.
  */
 function Placed({
     columns,
@@ -136,12 +136,13 @@ function Placed({
     linkColumn: string | undefined;
     record: ResourceRecord;
 }) {
+    const recordLink = use(RowsContext)!.linkColumn(record);
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
     // A card's only column titles it, and takes no second place beside or under itself.
     const badge = columns.find((column) => column !== title && column.card === 'badge');
     const description = columns.find((column) => column !== title && column.card === 'description');
     const meta = columns.filter(
-        (column) => column !== title && (column.card === 'meta' || (column.name === linkColumn && !column.card)),
+        (column) => column !== title && (column.card === 'meta' || (column.name === recordLink && !column.card)),
     );
     return (
         <>

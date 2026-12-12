@@ -28,38 +28,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
 
-  # The plugin's tests, `assert_plugin_conforms` among them, on SQLite and on PostgreSQL.
-  test:
-    name: test (${{ matrix.database }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        database: [sqlite, postgres]
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: plugin
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:password@127.0.0.1:5432/plugin' || 'sqlite::memory:' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test
-
-  # The bundle in `dist`, which the crate embeds and publishes: {{ bundle_check }}, and `cargo package` takes it, then
+{{ test_job }}  # The bundle in `dist`, which the crate embeds and publishes: {{ bundle_check }}, and `cargo package` takes it, then
   # builds the packaged crate.
   package:
     runs-on: ubuntu-latest

@@ -37,13 +37,13 @@ async fn the_panel_lists_every_ability_that_the_forge_checks(_app: Application) 
             .iter()
             .any(resource("staff", PolicyAbility::of_record("UserPolicy", "view")))
     );
-    // The mailing list's export is an ability of its own, which the export's resource alone lists.
+    // The grant hook also sees an export that uses its default policy.
     assert!(abilities.iter().any(resource(
         "subscribers",
         PolicyAbility::new("SubscriberPolicy", "export")
     )));
     assert!(
-        !abilities
+        abilities
             .iter()
             .any(resource("posts", PolicyAbility::new("PostPolicy", "export")))
     );
@@ -54,6 +54,11 @@ async fn the_panel_lists_every_ability_that_the_forge_checks(_app: Application) 
             .any(|listed| matches!(listed.subject(), AbilitySubject::Page(_))
                 && listed.ability() == PolicyAbility::new("AdminPolicy", "view_settings"))
     );
+    // A custom page lists its own `authorize`, by its type.
+    assert!(abilities.iter().any(
+        |listed| listed.subject() == &AbilitySubject::Page("calendar".to_owned())
+            && listed.ability() == PolicyAbility::new("CalendarPage", "authorize")
+    ));
     // Each is listed once.
     let mut unique = abilities.clone();
     unique.sort();
@@ -78,10 +83,11 @@ async fn an_admin_sees_what_a_colleagues_role_may_do(app: Application) -> larave
         .assert_halogen();
     shown
         .component("Halogen/Pages/Show")
-        .equals("page.hasSubmit", false)
+        .missing("page.hasSubmit")
         .equals("record.abilities.posts · PostPolicy::create", "Allowed")
         .equals("record.abilities.staff · UserPolicy::create", "Denied")
-        .equals("record.abilities.posts · PostPolicy::update", "Depends on the record");
+        .equals("record.abilities.posts · PostPolicy::update", "Depends on the record")
+        .equals("record.abilities.calendar · CalendarPage::authorize", "Allowed");
 
     // A moderator runs the community, and has no staff list.
     app.halogen()
