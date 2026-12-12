@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "---Guides---",
+    "resources",
     "forms",
     "browser-tests"
   ]

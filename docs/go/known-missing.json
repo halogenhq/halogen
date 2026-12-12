@@ -4,7 +4,7 @@
     {
       "page": "actions/built-in-actions",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "copying a record with ReplicateAction and replacing the built-in edit and delete writes need T70.9"
     },
     {
       "page": "actions/bulk-actions",
@@ -47,19 +47,9 @@
       "reason": "action.Result.Data has no public reader for the encoded value and its error (T70.9), and download links need the recent password check (T70.36)"
     },
     {
-      "page": "actions/undo",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
-    },
-    {
       "page": "actions/url-actions",
       "phase": "P70",
       "reason": "the header link with a count badge needs ResourceURLAction (T70.17)"
-    },
-    {
-      "page": "concepts/authorization",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
     },
     {
       "page": "concepts/performance",
@@ -280,12 +270,12 @@
     {
       "page": "panels/breadcrumbs",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "record title callbacks and record-specific Edit and View headings need T70.41"
     },
     {
       "page": "panels/clusters",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "the cluster declaration needs the make:halogen-cluster generator (T70.29)"
     },
     {
       "page": "panels/command-palette",
@@ -483,12 +473,12 @@
     {
       "page": "resources/nested-resources",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "saved views use the bound parent key instead of sharing the declared resource path across parents (T70.27, T70.29)"
     },
     {
       "page": "resources/record-pages",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "record page forms lack a uniqueness rule against the resource model that ignores the current record (T70.29)"
     },
     {
       "page": "resources/record-stores",
@@ -518,7 +508,7 @@
     {
       "page": "resources/soft-deletes",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "related aggregates lack consistent trash exclusion (T70.29) and replacing the delete write needs T70.9"
     },
     {
       "page": "resources/stale-saves",
@@ -611,11 +601,6 @@
       "reason": "the price preview needs a numeric.Decimal input column, which the table rejects at boot (T70.28)"
     },
     {
-      "page": "tables/trashed-filter",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
-    },
-    {
       "page": "tenancy/billing",
       "phase": "P70"
     },
@@ -686,11 +671,6 @@
       "page": "testing/reference",
       "phase": "P70",
       "reason": "the account helpers need impersonation and email change assertions (T70.36), the extension checks need store conformance (T70.38) and the fakes need discussion assertions (T70.37)"
-    },
-    {
-      "page": "testing/resources",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
     },
     {
       "page": "testing/set-up",

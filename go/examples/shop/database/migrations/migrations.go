@@ -41,6 +41,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
 	{Name: "2026_12_10_008000_add_position_to_categories_table", Run: addPositionToCategoriesTable},
+	{Name: "2026_12_10_009000_add_deleted_at_to_products_table", Run: addDeletedAtToProductsTable},
 	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
 	{Name: "2026_12_10_009002_add_contact_channels_to_customers_table", Run: addContactChannelsToCustomersTable},
 	{Name: "2026_12_10_010000_add_cost_to_products_table", Run: addCostToProductsTable},
@@ -314,6 +315,12 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 func addPositionToCategoriesTable(ctx context.Context) error {
 	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
 		table.Integer("position").Default(0)
+	})
+}
+
+func addDeletedAtToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Timestamp("deleted_at").Nullable()
 	})
 }
 
