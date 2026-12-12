@@ -727,6 +727,18 @@
   "recordTitleAttribute": "title",
   "slug": "posts",
   "table": {
+    "columnGroups": [
+      {
+        "columns": [
+          "published",
+          "published_at",
+          "expires_on"
+        ],
+        "label": "Publishing"
+      }
+    ],
+    "columnManagerColumns": 2,
+    "columnManagerLayout": "modal",
     "columns": [
       {
         "component": "TextColumn",
@@ -821,6 +833,16 @@
         "toggleable": false
       },
       {
+        "alignment": "center",
+        "boolean": true,
+        "component": "IconColumn",
+        "label": "Published",
+        "name": "published",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
+      },
+      {
         "card": "meta",
         "component": "TextColumn",
         "dateTooltip": "since",
@@ -830,6 +852,15 @@
         "searchable": false,
         "sortable": true,
         "toggleable": false
+      },
+      {
+        "component": "TextColumn",
+        "format": "date",
+        "label": "Expires on",
+        "name": "expires_on",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": true
       },
       {
         "alignment": "end",
@@ -909,8 +940,18 @@
         },
         {
           "isSelected": true,
+          "label": "Published",
+          "name": "published"
+        },
+        {
+          "isSelected": true,
           "label": "Published at",
           "name": "published_at"
+        },
+        {
+          "isSelected": true,
+          "label": "Expires on",
+          "name": "expires_on"
         },
         {
           "isSelected": true,
@@ -942,6 +983,14 @@
         "component": "TernaryFilter",
         "label": "Published",
         "name": "published"
+      },
+      {
+        "component": "TernaryFilter",
+        "falseLabel": "Without a cover",
+        "label": "Cover",
+        "name": "cover",
+        "placeholder": "With or without a cover",
+        "trueLabel": "With a cover"
       },
       {
         "component": "SelectFilter",
@@ -1030,8 +1079,50 @@
       "default": 1,
       "md": 2
     },
-    "filtersFormWidth": "sm",
-    "filtersLayout": "dropdown",
+    "filtersFormSchema": [
+      {
+        "columns": {
+          "3xl": 3,
+          "6xl": 6,
+          "default": 1,
+          "sm": 2
+        },
+        "filters": [
+          "published",
+          "cover",
+          "stage",
+          "user",
+          "category",
+          "mine"
+        ],
+        "kind": "grid"
+      },
+      {
+        "columns": {
+          "default": 1,
+          "md": 2
+        },
+        "filters": [
+          "has_comments",
+          "reading_time"
+        ],
+        "kind": "grid"
+      }
+    ],
+    "filtersFormWidth": "4xl",
+    "filtersLayout": "modal",
+    "groups": [
+      {
+        "collapsible": true,
+        "label": "Stage",
+        "name": "stage"
+      },
+      {
+        "collapsible": true,
+        "label": "Section",
+        "name": "category__name"
+      }
+    ],
     "headerActions": [],
     "importer": {
       "columns": [
@@ -1147,6 +1238,7 @@
       }
     ],
     "searchable": true,
+    "selectable": true,
     "tabs": [
       {
         "label": "All",

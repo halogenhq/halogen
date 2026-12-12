@@ -89,6 +89,7 @@ cases! {
     lists_tab_counts => "lists/tab-counts",
     lists_cursor => "lists/cursor",
     lists_date_filter => "lists/date-filter",
+    lists_group => "lists/group",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",
