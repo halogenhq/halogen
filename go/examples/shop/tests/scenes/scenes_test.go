@@ -42,6 +42,7 @@ import (
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
+	filterbasics "shop/docs/tables/filter-basics/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/tabs/admin"
@@ -107,6 +108,7 @@ var scenes = map[string]func() resource{
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
 	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
+	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
 	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),

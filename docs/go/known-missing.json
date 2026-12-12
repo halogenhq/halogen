@@ -307,39 +307,48 @@
     },
     {
       "page": "infolists/code-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
     },
     {
       "page": "infolists/color-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no colors and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/entry-basics",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the layouts' record visibility and section actions wait on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no cost and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/icon-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's customers have no addresses or contact channels, and its products no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/image-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the missing file check waits on P33, which the Rust page ignores and T70.41 ports, ImageEntry has no Disk or Visibility (T70.13), and Go Shop's products have no images and no View page (T70.16)"
     },
     {
       "page": "infolists/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "ImageEntry has no Disk (T70.13), an action's modal takes no infolist above its fields (T70.15), and Go Shop's products have no images and no View page (T70.16)"
     },
     {
       "page": "infolists/key-value-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
     },
     {
       "page": "infolists/repeatable-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's customers have no addresses and no View page with an infolist (T70.16)"
     },
     {
       "page": "infolists/text-entry",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, TextEntry has no Locale (T70.15), and Go Shop's orders have no View page with an infolist (T70.16)"
     },
     {
       "page": "integrations/access",
@@ -724,7 +733,7 @@
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "columns have no URLFunc or URLToRelated, which the halogen crate lacks too"
+      "reason": "URLFunc and URLToRelated wait on P26, which the Rust page ignores and T70.28 ports"
     },
     {
       "page": "tables/custom-data",
@@ -737,11 +746,7 @@
     {
       "page": "tables/empty-state",
       "phase": "P70",
-      "reason": "tables have no EmptyStateAction, which waits on the list page's header actions (T70.9), and no custom empty state (render hooks with T70.15)"
-    },
-    {
-      "page": "tables/filter-basics",
-      "phase": "P70"
+      "reason": "Table has no EmptyStateAction for a list header action or EmptyState for a render hook's component (T70.10)"
     },
     {
       "page": "tables/filter-layout",
@@ -753,7 +758,8 @@
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's customers have no contact channels, which the list sections' samples read (T70.16)"
     },
     {
       "page": "tables/index",
@@ -794,7 +800,7 @@
     {
       "page": "tables/select-filter",
       "phase": "P70",
-      "reason": "SelectFilter has no QueryFunc for relationship choices or OptionLabelFunc, which the halogen crate lacks too"
+      "reason": "the relationship choices' QueryFunc and OptionLabelFunc wait on P49, which the Rust page ignores and T70.27 ports"
     },
     {
       "page": "tables/sort",
@@ -807,11 +813,12 @@
     {
       "page": "tables/text-column",
       "phase": "P70",
-      "reason": "TextColumn has no SearchableIndividually, WithoutGlobalSearch, WithoutSearchFolding or collation (T70.27)"
+      "reason": "TextColumn has no SortCollation or WithoutSearchFolding (T70.22), and no SearchableIndividually or WithoutGlobalSearch (T70.27)"
     },
     {
       "page": "tables/text-formatting",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TextColumn has no Time (T70.10), and Go Shop's products have no images, which the list sections' samples read (T70.16)"
     },
     {
       "page": "tables/text-input-column",
