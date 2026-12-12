@@ -476,7 +476,7 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 // a full page load of a one-time link for the user, where the action runs
 // and streams its file while the page stays.
 func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
-	body, err := r.Bind[map[string]jsontext.Value]()
+	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return web.Fail(err)
 	}

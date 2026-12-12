@@ -164,7 +164,7 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	}
 	// A record run's body is its modal's input, and a bulk run's is under
 	// input, beside the selection that the keys freeze.
-	body, err := r.Bind[map[string]jsontext.Value]()
+	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return web.Fail(err)
 	}
