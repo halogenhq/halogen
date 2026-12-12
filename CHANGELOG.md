@@ -43,7 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_render_hook_props` validates a render hook's computed props against its `.schema.json` when `contract-checks` is enabled.
 - `make:halogen-relation-manager --generate` and `make:halogen-resource --generate` read the related model's table for a manager's fields.
 - `TextColumn::loaded` shows a lazy column whose values one async call reads for a page's records.
-- `TextColumn` and `IconColumn` take `url_with` and `open_url_in_new_tab`, which link a cell to its row's URL in `$cells`.
+- `TextColumn` and `IconColumn` take `url_with` and `open_url_in_new_tab`, which link a cell to its row's URL in `$cells`, and the row's link moves to the next column where the title's cell links elsewhere.
 - `SelectColumn::relationship` chooses a related record in a row, searched through `GET {panel}/{resource}/columns/{column}/options` and labelled by the row's `$cells`; `TestPanel::column_options` requests it.
 
 ### Changed

@@ -30,8 +30,8 @@ export type RowsContextValue = {
     target: (record: ResourceRecord) => RowTarget | null;
     /** Selects or deselects the row `id`, or with `range`, the rows from the one clicked last to it, as a shift-click does. */
     selectRow: (id: string, selected: boolean, range: boolean) => void;
-    /** The column whose cells hold their rows' links (see `rowLinkColumn`). */
-    linkColumn: string | undefined;
+    /** The column whose cell holds the link of the row of `record` (see `recordLinkColumn`). */
+    linkColumn: (record: ResourceRecord) => string | undefined;
     /** The column of the rows' titles, which stays in view as the others scroll, at a width that leaves them room. */
     title: string | undefined;
     actions: (record: ResourceRecord) => ReactNode;
@@ -105,7 +105,7 @@ export function DataCell({
                     <span className="sr-only">: {action.label}</span>
                 </button>
             )
-          : target && column.name === rows.linkColumn
+          : target && column.name === rows.linkColumn(record)
             ? (content: ReactNode) => (
                   <RowLink
                       target={target}
@@ -252,19 +252,24 @@ function withoutClick(column: Column) {
 }
 
 /**
- * The column whose cells hold their rows' links, of the `columns` that the table shows, so that a screen reader names
- * each row's one link after its record: the record's title column, or else the first text column, or else the first
- * column, of those that show on every screen and may hold a link.
+ * The columns that may hold their rows' links, of the `columns` that the table shows, best first, so that a screen
+ * reader names each row's one link after its record: the record's title column, then the text columns, then the other
+ * columns, of those that show on every screen and may hold a link, then those that show from a width.
  */
-export function rowLinkColumn(columns: Column[], titleAttribute: string | null | undefined) {
+export function rowLinkColumns(columns: Column[], titleAttribute: string | null | undefined) {
     const linkable = columns.filter(isLinkable);
     const everywhere = linkable.filter((column) => !column.visibleFrom);
-    return (
-        everywhere.find((column) => column.name === titleAttribute) ??
-        everywhere.find((column) => column.component === 'TextColumn') ??
-        everywhere[0] ??
-        linkable[0]
-    )?.name;
+    const rank = (column: Column) => (column.name === titleAttribute ? 0 : column.component === 'TextColumn' ? 1 : 2);
+    return [
+        ...[...everywhere].sort((a, b) => rank(a) - rank(b)),
+        ...linkable.filter((column) => column.visibleFrom),
+    ].map((column) => column.name);
+}
+
+// A cell's own URL takes the place of the row's link in it, so the row's link moves to the next column, where a click
+// elsewhere in the row still finds it.
+export function recordLinkColumn(candidates: string[], record: ResourceRecord) {
+    return candidates.find((name) => !cellState(record, name)?.url);
 }
 
 /** What a cell holds that a click works on, rather than following the row's link. */

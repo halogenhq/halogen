@@ -419,6 +419,17 @@ describe('table options', () => {
         );
     });
 
+    it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
+        const linked = [{ ...data[0], [CELL_STATES]: { title: { url: 'https://partners.example/rust' } } }, data[1]];
+        const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
+        const [first, second] = within(table).getAllByRole('row').slice(1);
+        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
+            'https://partners.example/rust',
+        );
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
+        expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
+    });
+
     it('runs a column’s action from its value, which holds no link', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const table = renderTable(

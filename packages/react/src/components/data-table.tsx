@@ -80,7 +80,8 @@ import {
     forwardToRowLink,
     isRowClick,
     recordColor,
-    rowLinkColumn,
+    recordLinkColumn,
+    rowLinkColumns,
     RowsContext,
     SELECT,
     SELECT_WIDTH,
@@ -445,7 +446,8 @@ function ListTable({
         layout,
         resource.table.columns.map((column) => column.name),
     ).flatMap((name) => (layout.columnVisibility[name] === false ? [] : (schemaColumns.get(name) ?? [])));
-    const linkColumn = rowLinkColumn(shownColumns, resource.recordTitleAttribute);
+    const linkColumns = rowLinkColumns(shownColumns, resource.recordTitleAttribute);
+    const linkColumn = linkColumns[0];
     // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
     // scrolls through, so it scrolls with them.
@@ -711,7 +713,7 @@ function ListTable({
                 range,
                 shownRows.filter((row) => row.getCanSelect()).map((row) => row.id),
             ),
-        linkColumn,
+        linkColumn: (record) => recordLinkColumn(linkColumns, record),
         title,
         panelPath: panel.path,
         focusableLinks: cards,
