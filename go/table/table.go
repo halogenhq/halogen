@@ -477,7 +477,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	for _, column := range columns {
 		label := column.label
-		column, err := schema.ColumnOf(column.builtin)
+		column, err := column.schema()
 		if err != nil {
 			problems = append(problems, err)
 			continue
