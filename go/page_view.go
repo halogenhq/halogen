@@ -54,11 +54,11 @@ func (r *Resource[M, U]) bootEntries(probe *bind.Probe, p *M, form []bind.Entry)
 	}
 	var problems []error
 	for _, entry := range infolist.Entries {
-		if entry.SuffixAction == "" {
+		if entry.SuffixAction == nil {
 			continue
 		}
-		_, inRecord := findAction(r.actions.bound[placeRecord], entry.SuffixAction)
-		_, inHeader := findAction(r.actions.bound[placeViewHeader], entry.SuffixAction)
+		_, inRecord := findActionOf(r.actions.bound[placeRecord], entry.SuffixAction)
+		_, inHeader := findActionOf(r.actions.bound[placeViewHeader], entry.SuffixAction)
 		if !inRecord && !inHeader {
 			problems = append(problems, fmt.Errorf("its infolist's %s entry shows the %s action, which isn't one of its record actions: add it to RecordActions or ViewHeaderActions", entry.Name, entry.SuffixAction))
 		}
@@ -122,7 +122,7 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 	}
 	actions := map[string]schema.EntryAction{}
 	for _, entry := range all {
-		if hidden[entry.Name] || entry.SuffixAction == "" && entry.SuffixURLAction == nil {
+		if hidden[entry.Name] || entry.SuffixAction == nil && entry.SuffixURLAction == nil {
 			continue
 		}
 		action, err := suffix(ctx, entry, record)
@@ -316,7 +316,7 @@ func (pg *resourcePages[U]) suffixAction(r *web.Request, entry bind.Entry, recor
 		items = []bind.ActionItem{{Action: entry.SuffixURLAction}}
 	} else {
 		for _, place := range []actionPlace{placeRecord, placeViewHeader} {
-			if action, ok := findAction(pg.placed(place), entry.SuffixAction); ok {
+			if action, ok := findActionOf(pg.placed(place), entry.SuffixAction); ok {
 				items = []bind.ActionItem{{Action: action}}
 				break
 			}

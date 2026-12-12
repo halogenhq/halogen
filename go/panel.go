@@ -45,6 +45,9 @@ type Panel[U auth.Authenticatable] struct {
 	maxPendingUploadBytes int64
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
+	dashboards            []DashboardPage[U]
+	widgets               []WidgetItem
+	boundWidgets          []bind.Widget
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -275,6 +278,7 @@ func (p *Panel[U]) problems() []error {
 	}
 	problems = append(problems, p.shell.problems(p.resources)...)
 	problems = append(problems, p.renderHookProblems()...)
+	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
 	booted := map[AnyResource]bool{}
 	for _, resource := range p.resources {

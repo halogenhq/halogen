@@ -1,0 +1,195 @@
+// Package widgets holds the admin panel's widgets: the newsroom's figures
+// on its dashboards, and the charts and stats above and below the posts,
+// the subscribers and a venue's pages.
+package widgets
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// DashboardFilters is what the dashboards' widgets read: the days they
+// cover, the last 30 unless set, and the section of the posts they count,
+// every section unless set.
+type DashboardFilters struct {
+	From       *date.Date       `json:"from"`
+	To         *date.Date       `json:"to"`
+	CategoryID *int64           `json:"category_id"`
+	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
+}
+
+// Days returns the first and the last day that the filters cover, today in
+// UTC and the 29 days before it unless set.
+func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
+	to := date.Today(ctx)
+	if f.To != nil {
+		to = *f.To
+	}
+	from := to.AddDays(-29)
+	if f.From != nil {
+		from = *f.From
+		if to.Before(from) {
+			from = to
+		}
+	}
+
+	return from, to
+}
+
+// AudienceOverview is the dashboard's row of the newsroom's figures: the
+// readers who subscribed in the last 30 days against the 30 before them,
+// with their days as a sparkline, for the staff who may see readers, and the
+// meetups still to come.
+type AudienceOverview struct{}
+
+func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
+	var stats []*widgets.Stat
+	if auth.Authorize(ctx, policies.ManageSubscribers()) == nil {
+		subscribed := func() *model.Builder[models.Subscriber] {
+			return c.Scope(model.Query[models.Subscriber]()).WhereEq("status", models.SubscriberStatusSubscribed)
+		}
+		created := func(s *models.Subscriber) *time.Time { return &s.CreatedAt }
+		days, err := widgets.Count(subscribed()).Trend(created).Per(schema.IntervalDay).Last(30).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		stat, err := widgets.Count(subscribed()).ComparePrevious(created, 30).Stat(ctx, "New subscribers")
+		if err != nil {
+			return nil, err
+		}
+		points := make([]float64, len(days))
+		for i, day := range days {
+			points[i] = day.Aggregate
+		}
+		stats = append(stats, stat.Icon("users").Color(schema.ColorSuccess).Chart(points...))
+	}
+	upcoming, err := widgets.Count(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Stat(ctx, "Upcoming meetups")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(append(stats, upcoming)...), nil
+}
+
+// WriterFees is what the newsroom pays its writers this month: the fees of
+// the posts published since the month began, and the highest of them.
+type WriterFees struct{}
+
+func (WriterFees) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+	return "Writer fees this month"
+}
+
+func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
+	today := date.Today(ctx)
+	month := time.Date(today.Year, today.Month, 1, 0, 0, 0, 0, time.UTC)
+	published := func() *model.Builder[models.Post] {
+		return c.Scope(model.Query[models.Post]()).WhereEq("published", true).WhereGe("published_at", month)
+	}
+	fee := func(p *models.Post) **int64 { return &p.Fee }
+	fees, err := widgets.Sum(published(), fee).Stat(ctx, "Fees")
+	if err != nil {
+		return nil, err
+	}
+	highest, err := widgets.Max(published(), fee).Stat(ctx, "Highest fee")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(fees.Money("VND").Color(schema.ColorWarning), highest.Money("VND")), nil
+}
+
+// PostsByCategory is the published posts of the filters' days per section,
+// or per subsection of the section that the filters choose.
+type PostsByCategory struct{}
+
+func (PostsByCategory) Heading(c *widgets.Context[models.User, DashboardFilters]) string {
+	if c.Filters().CategoryID != nil {
+		return "Published posts by subsection"
+	}
+
+	return "Published posts by section"
+}
+
+func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
+	filters := c.Filters()
+	posts := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
+	if filters.From != nil || filters.To != nil {
+		from, to := filters.Days(ctx)
+		posts = posts.WhereGe("published_at", time.Date(from.Year, from.Month, from.Day, 0, 0, 0, 0, time.UTC)).
+			WhereLt("published_at", time.Date(to.Year, to.Month, to.Day+1, 0, 0, 0, 0, time.UTC))
+	}
+	var groups []widgets.PartitionValue
+	var err error
+	if filters.CategoryID != nil {
+		groups, err = widgets.Count(posts.WhereEq("category_id", *filters.CategoryID)).
+			Partition(ctx, func(p *models.Post) **models.Category { return &p.Subcategory }, "name")
+	} else {
+		groups, err = widgets.Count(posts).Partition(ctx, func(p *models.Post) **models.Category { return &p.Category }, "name")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewDoughnutChart().Partition("Posts", groups), nil
+}
+
+// PostsPerWeek is above the posts list: the posts published in each of the
+// last eight weeks, stacked by top-level section, of the writer alone while
+// the list keeps to their own posts.
+type PostsPerWeek struct{}
+
+func (PostsPerWeek) Heading(*widgets.Context[models.User, struct{}]) string {
+	return "Published per week"
+}
+
+func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
+	// An unpublished post keeps its publication time, but no longer counts
+	// as published.
+	posts := func() *model.Builder[models.Post] {
+		published := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
+		if query, ok := c.TableQuery(); ok {
+			if mine := query.Filters["mine"]; mine.Value == "1" || mine.Value == "true" {
+				published = published.WhereEq("user_id", c.User().ID)
+			}
+		}
+		return published
+	}
+	sections, err := c.Scope(model.Query[models.Category]()).WhereNull("parent_id").OrderBy("name").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	weekly := func(posts *model.Builder[models.Post]) ([]widgets.TrendValue, error) {
+		return widgets.Count(posts).Trend(func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(8).Get(ctx)
+	}
+	chart := widgets.NewBarChart().Stacked()
+	for _, section := range sections {
+		weeks, err := weekly(posts().WhereEq("category_id", section.ID))
+		if err != nil {
+			return nil, err
+		}
+		chart.Trend(section.Name, weeks)
+	}
+	// A post filed in no section yet shows apart, once there is one.
+	unfiled, err := weekly(posts().WhereNull("category_id"))
+	if err != nil {
+		return nil, err
+	}
+	for _, week := range unfiled {
+		if week.Aggregate > 0 {
+			chart.Trend("No section", unfiled)
+			break
+		}
+	}
+
+	return chart, nil
+}

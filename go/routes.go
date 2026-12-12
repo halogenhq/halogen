@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -49,6 +48,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 
 // resourceRoutes registers each resource's routes under its slug.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+	p.dashboardRoutes(route)
 	for _, resource := range p.resources {
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
@@ -92,12 +92,6 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			})
 		})
 	}
-}
-
-// dashboard answers the panel's home, its dashboard, under the request's
-// tenant in a panel with tenants.
-func (p *Panel[U]) dashboard(*web.Request) *web.Response {
-	return inertia.Render(pageDashboard, inertia.Props{})
 }
 
 // routeName returns the name of a resource's route.

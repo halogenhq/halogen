@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"maps"
+	"reflect"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -30,9 +31,9 @@ type Entry struct {
 	State func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error)
 	// URL, when set, returns the URL that it links to on record, or "".
 	URL func(record any) string
-	// SuffixAction names the resource's record action that follows its
-	// value, if any.
-	SuffixAction string
+	// SuffixAction is the type of the resource's record action that follows
+	// its value, if any.
+	SuffixAction reflect.Type
 	// SuffixURLAction is the URL action that follows its value, if any.
 	SuffixURLAction *Action
 }

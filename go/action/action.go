@@ -85,6 +85,7 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	a.trigger.apply(&bound.Schema, "")
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionRecord
+	bound.Type = TypeOf(a.action)
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
 	}

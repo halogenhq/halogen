@@ -95,6 +95,10 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageIndex, &query)
+	if err != nil {
+		return web.Fail(err)
+	}
 	page := schema.ResourcesIndexProps{
 		Records:          listing.Records,
 		Query:            query,
@@ -105,8 +109,8 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		BulkActions:      schema.NewNullable(bulkActions),
 		RecordVersions:   versions,
 		HeaderActions:    headerActions,
-		HeaderWidgets:    []schema.Widget{},
-		FooterWidgets:    []schema.Widget{},
+		HeaderWidgets:    headerWidgets,
+		FooterWidgets:    footerWidgets,
 		FilterIndicators: listing.FilterIndicators,
 	}
 	resourceProp, err := pg.schemaProp(r)
@@ -129,6 +133,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	maps.Copy(lazy, widgetProps)
 
 	return render(pageIndex, page, lazy)
 }
@@ -427,6 +432,11 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	lazy["resource"] = resourceProp
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageView, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(lazy, widgetProps)
 	props := schema.ResourcesViewProps{
 		Record:                   attributes,
 		OptionLabels:             schema.NewNullable(optionLabels),
@@ -434,8 +444,8 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		ActionStates:             actionStates,
 		EntryURLs:                map[string]string{},
 		HeaderActions:            headerActions,
-		HeaderWidgets:            []schema.Widget{},
-		FooterWidgets:            []schema.Widget{},
+		HeaderWidgets:            headerWidgets,
+		FooterWidgets:            footerWidgets,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
@@ -496,6 +506,11 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	}
 	lazy["resource"] = resourceProp
 	lazy["actionModal"] = pg.actionModal(r, recordEdit)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageEdit, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(lazy, widgetProps)
 	entryURLs := map[string]string{}
 	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
@@ -507,8 +522,8 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		ActionStates:             actionStates,
 		FormActions:              formActions,
 		HeaderActions:            headerActions,
-		HeaderWidgets:            []schema.Widget{},
-		FooterWidgets:            []schema.Widget{},
+		HeaderWidgets:            headerWidgets,
+		FooterWidgets:            footerWidgets,
 		EntryURLs:                entryURLs,
 		FileURLs:                 fileURLs,
 		OptionLabels:             optionLabels,

@@ -132,6 +132,9 @@ func (a *Action) LabelCreate(model string) {
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
 	Schema schema.Action
+	// Type is the action's own type, which an entry's suffix action names,
+	// nil for a built-in.
+	Type reflect.Type
 	// Adjustments are what the components of the action's modal change for
 	// each request, as a form's do.
 	Adjustments []Adjustment

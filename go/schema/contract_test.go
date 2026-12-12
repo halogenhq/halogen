@@ -135,6 +135,10 @@ func partReader(part halogentest.CorpusPart) (func(jsontext.Value) error, error)
 	}
 	read, ok := map[string]func(jsontext.Value) error{
 		"schema.schema.json#/$defs/Form":            roundTrip[schema.Form],
+		"schema.schema.json#/$defs/Dashboard":       roundTrip[schema.Dashboard],
+		"schema.schema.json#/$defs/StatsOverview":   roundTrip[schema.StatsOverview],
+		"schema.schema.json#/$defs/Chart":           roundTrip[schema.Chart],
+		"schema.schema.json#/$defs/TableWidgetData": roundTrip[schema.TableWidgetData],
 		"schema.schema.json#/$defs/Infolist":        roundTrip[schema.Infolist],
 		"schema.schema.json#/$defs/Resource":        roundTrip[schema.Resource],
 		"schema.schema.json#/$defs/Operation":       roundTrip[schema.Operation],
