@@ -2,6 +2,8 @@
   "title": "Resources",
   "pages": [
     "---Guides---",
+    "create-page",
+    "edit-page",
     "view-page",
     "relation-managers"
   ]

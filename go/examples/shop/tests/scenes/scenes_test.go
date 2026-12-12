@@ -1,13 +1,14 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
 // scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table, a record action or a whole page, is
-// that part of the Rust scene of the same ID, which stands for both
+// fields of an input struct, a table, a record action or a resource's page,
+// is that part of the Rust scene of the same ID, which stands for both
 // editions.
 package scenes
 
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,6 +32,8 @@ import (
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
 	daterangepicker "shop/docs/forms/date-range-picker/admin"
+	expressions "shop/docs/forms/expressions/admin"
+	fieldbasics "shop/docs/forms/field-basics/admin"
 	formactions "shop/docs/forms/form-actions/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
@@ -38,7 +41,9 @@ import (
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
+	validation "shop/docs/forms/validation/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	editpage "shop/docs/resources/edit-page/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
@@ -77,6 +82,35 @@ var scenes = map[string]func() resource{
 	"forms/date-range-picker/7":     product(daterangepicker.SaleMinutesForm),
 	"forms/date-range-picker/9":     product(daterangepicker.NewYorkSaleForm),
 	"forms/date-range-picker/12":    product(daterangepicker.PricedSaleForm),
+	"forms/expressions/1":           func() resource { return expressions.Orders() },
+	"forms/expressions/2":           product(expressions.FeaturedForm),
+	"forms/expressions/3":           order(expressions.CancelledNotesForm),
+	"forms/expressions/4":           order(expressions.LockedCountryForm),
+	"forms/expressions/5":           func() resource { return expressions.Products() },
+	"forms/expressions/7":           order(expressions.PagesForm),
+	"forms/expressions/8":           order(expressions.ShippedPagesForm),
+	"forms/field-basics/1":          func() resource { return fieldbasics.Products() },
+	"forms/field-basics/2":          order(fieldbasics.OrderNumberForm),
+	"forms/field-basics/3":          product(fieldbasics.NameSectionForm),
+	"forms/field-basics/4":          customer(fieldbasics.InlinePhoneForm),
+	"forms/field-basics/5":          customer(fieldbasics.PhonePlaceholderForm),
+	"forms/field-basics/6":          product(fieldbasics.StockHelpForm),
+	"forms/field-basics/7":          order(fieldbasics.ShippingCountryHintForm),
+	"forms/field-basics/8":          order(fieldbasics.StoreNumberForm),
+	"forms/field-basics/9":          product(fieldbasics.PriceHintForm),
+	"forms/field-basics/11":         product(fieldbasics.PublicNameForm),
+	"forms/field-basics/12":         product(fieldbasics.SKUCountForm),
+	"forms/field-basics/13":         customer(fieldbasics.NameForm),
+	"forms/field-basics/14":         order(fieldbasics.NumberOnCreateForm),
+	"forms/field-basics/15":         category(fieldbasics.UnmarkedNameForm),
+	"forms/field-basics/21":         product(fieldbasics.DisabledSKUForm),
+	"forms/field-basics/22":         order(fieldbasics.CustomerOnCreateForm),
+	"forms/field-basics/23":         order(fieldbasics.PaidTotalForm),
+	"forms/field-basics/25":         order(fieldbasics.SpannedForm),
+	"forms/field-basics/26":         order(fieldbasics.FullRowNotesForm),
+	"forms/field-basics/27":         order(fieldbasics.TotalOnTheRightForm),
+	"forms/field-basics/28":         order(fieldbasics.TotalFirstForm),
+	"forms/field-basics/30":         product(fieldbasics.GeneratedSlugForm),
 	"forms/form-actions/4":          product(formactions.SlugForm),
 	"forms/form-actions/5":          product(formactions.SKUForm),
 	"forms/key-value/1":             func() resource { return keyvalue.Products() },
@@ -104,6 +138,7 @@ var scenes = map[string]func() resource{
 	"forms/toggle/5":                product(toggle.StarredForm),
 	"forms/toggle/6":                product(toggle.ColoredForm),
 	"forms/toggle/7":                product(toggle.LabelAboveForm),
+	"forms/validation/2":            order(validation.ShippedAtForm),
 	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
@@ -126,13 +161,22 @@ var inputScenes = map[string]func() resource{
 	"forms/text-input/7": inputForm(textinput.RevealableFields),
 }
 
-// pageScenes builds the resource of each previewed Go sample of a whole
-// page, by its ID, which the test registers alone in Shop's panel to serve
-// the page on Shop's seed.
-var pageScenes = map[string]func() halogen.AnyResource{
-	"resources/view-page/1": func() halogen.AnyResource { return viewpage.Orders() },
-	"resources/view-page/3": func() halogen.AnyResource { return viewpagereading.Orders() },
-	"resources/view-page/4": func() halogen.AnyResource { return viewpageheader.Orders() },
+// pageScenes holds each previewed Go sample of a whole page, by its ID.
+var pageScenes = map[string]pageScene{
+	"resources/edit-page/5": {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
+	"resources/edit-page/7": {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/view-page/1": {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
+	"resources/view-page/3": {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
+}
+
+// pageScene is a sample's resource, which the test registers alone in
+// Shop's panel to serve its page on Shop's seed, with the resource's path and
+// the member of the scene's record that its URL names.
+type pageScene struct {
+	resource func() halogen.AnyResource
+	path     string
+	key      string
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -191,22 +235,25 @@ func compare(t *testing.T, part string, built, want any) {
 }
 
 func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
-	for id, build := range pageScenes {
+	for id, sample := range pageScenes {
 		t.Run(id, func(t *testing.T) {
 			var scene struct {
-				Resource      any `json:"resource"`
-				HeaderActions any `json:"headerActions"`
-				Record        struct {
-					Number string `json:"number"`
-				} `json:"record"`
+				ResourcePage  string         `json:"resourcePage"`
+				Resource      any            `json:"resource"`
+				HeaderActions any            `json:"headerActions"`
+				Record        map[string]any `json:"record"`
 			}
 			read(t, filepath.Join(previews, id+".json"), &scene)
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(build())
+				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(sample.resource())
 				options.Packages = []laravel.Package{react.New(), panel}
 			}))
 			admin := client.Create(factories.User)
-			page := client.ActingAs(&admin).Get("/admin/orders/" + scene.Record.Number)
+			at := fmt.Sprintf("/admin/%s/%v", sample.path, scene.Record[sample.key])
+			if scene.ResourcePage == "edit" {
+				at += "/edit"
+			}
+			page := client.ActingAs(&admin).Get(at)
 			compare(t, "resource", page.Prop[any]("resource"), scene.Resource)
 			compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
 		})
@@ -277,6 +324,21 @@ func read(t *testing.T, path string, value any) {
 	}
 	if err := json.Unmarshal(data, value); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// category returns the resource of a sample's form of a category.
+func category(build func(c *models.Category) *form.Form) func() resource {
+	return func() resource {
+		return halogen.NewResource[models.Category, models.User]().
+			Policy(halogen.Policy[models.Category, models.User]{
+				ViewAny: policies.ViewAnyCategories,
+				Create:  policies.CreateCategory,
+				Update:  policies.UpdateCategory,
+				Delete:  policies.DeleteCategory,
+			}).
+			Form(build).
+			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	}
 }
 
