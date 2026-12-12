@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -241,9 +242,21 @@ type Table struct {
 	// Images are the image columns that read their images' paths from a
 	// disk, whose URLs the list sends in their place.
 	Images []ImageColumn
+	// Exact are the searched columns whose search matches their exact text,
+	// telling case and accents apart: those that WithoutSearchFolding sets,
+	// and those that aren't text.
+	Exact []string
+	// Nullable are the model's columns that may hold NULL, its pointer
+	// fields, whose sorts order the records without a value apart.
+	Nullable []string
+	// Text are the model's columns of text, whose sorts compare them in a
+	// collation.
+	Text []string
 	// NullsFirst are the columns whose sorts put the records without a
 	// value first.
 	NullsFirst []string
+	// Binary are the columns whose sorts order their text by code point.
+	Binary []string
 	// Render are what the columns that render their text, such as from
 	// Markdown, make of a record's text, by column.
 	Render map[string]func(text string) string
@@ -256,6 +269,28 @@ type Table struct {
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
+}
+
+// Searched returns the columns that the table's search looks in.
+func (t *Table) Searched() Searched {
+	return Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated}
+}
+
+// Columns returns the columns of the model t that may hold NULL, its
+// pointer fields, and those of text, whose fields hold strings, in order.
+func Columns(t reflect.Type) (nullable, text []string) {
+	for _, field := range db.Fields(t) {
+		typ := t.FieldByIndex(field.Index).Type
+		if typ.Kind() == reflect.Pointer {
+			nullable = append(nullable, field.Column)
+			typ = typ.Elem()
+		}
+		if typ.Kind() == reflect.String {
+			text = append(text, field.Column)
+		}
+	}
+
+	return nullable, text
 }
 
 // For returns the table as the user on ctx sees it, with the names of the

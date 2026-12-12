@@ -5,6 +5,7 @@ package bootstrap
 import (
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 
@@ -17,13 +18,13 @@ import (
 	"demo/services"
 )
 
-// Options returns The Forge's application: SQLite or PostgreSQL, as
-// DATABASE_URL says, and the admin panel at /admin with the renderer whose
-// bundle it serves.
+// Options returns The Forge's application: PostgreSQL, MySQL, MariaDB or
+// SQLite, as DATABASE_URL says, and the admin panel at /admin with the
+// renderer whose bundle it serves.
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes:     laravel.Routes{Health: "/up"},
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
 		Seeders:    seeders.All,
 		Views:      resources.Views,

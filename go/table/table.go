@@ -306,6 +306,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
 	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
+	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
 	var hidden []string
@@ -324,12 +325,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name))
 			continue
 		}
-		problems = append(problems, list(&table, column))
+		problems = append(problems, matching(&table, column, options), list(&table, column))
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
-		}
-		if options.nullsFirst {
-			table.NullsFirst = append(table.NullsFirst, column.base.Name)
 		}
 		if options.visibleFor != nil {
 			if table.VisibleFor == nil {
@@ -485,6 +483,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
+	problems = append(problems, settled(&table))
 
 	return table, errors.Join(problems...)
 }

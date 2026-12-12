@@ -154,6 +154,107 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
 
+  # Shop's smoke cases and The Forge's tests and HTTP cases on every other production target (D41), at the oldest and
+  # newest release of each that the demo's `databases` job tests: PostgreSQL 15 and 19, MySQL 8.4 and 9.7, and MariaDB
+  # 10.11 and 12.3, each on the three Laravel for Go legs of the `go` job, which runs SQLite and PostgreSQL 18. Each app's
+  # tests take numbered copies beside its own database, which laraveltest's RefreshDatabase creates on the server.
+  go-databases:
+    name: go on ${{ matrix.engine.name }} (Laravel for Go ${{ matrix.laravel }})
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: [minimum, latest, 0.x]
+        engine:
+          - name: PostgreSQL 15
+            postgres: postgres:15
+            server: postgres://postgres:password@127.0.0.1:5432
+          - name: PostgreSQL 19
+            postgres: postgres:19
+            server: postgres://postgres:password@127.0.0.1:5432
+          - name: MySQL 8.4
+            mysql: mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            server: mysql://root:password@127.0.0.1:3306
+          - name: MySQL 9.7
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            server: mysql://root:password@127.0.0.1:3306
+          - name: MariaDB 10.11
+            mysql: mariadb:10.11
+            health: healthcheck.sh --connect --innodb_initialized
+            server: mariadb://root:password@127.0.0.1:3306
+          - name: MariaDB 12.3
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            server: mariadb://root:password@127.0.0.1:3306
+    services:
+      # A leg's engine runs as a service, and an empty image starts none.
+      postgres:
+        image: ${{ matrix.engine.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_shop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
+      mysql:
+        image: ${{ matrix.engine.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen_shop
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.engine.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Replace the committed copies with this commit's
+        run: rm -rf react/dist lang/en.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-copies
+          path: go
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          check-latest: true
+          cache-dependency-path: go/**/go.sum
+      - name: Use the latest Laravel for Go
+        if: matrix.laravel == 'latest'
+        run: |
+          for module in . examples/shop examples/demo; do
+            (cd "$module" && go get go.laravel.com@latest && go mod tidy)
+          done
+      - name: Use Laravel for Go from the framework's 0.x branch
+        if: matrix.laravel == '0.x'
+        run: |
+          for module in . examples/shop examples/demo; do
+            (cd "$module" && go get go.laravel.com@0.x && go mod tidy)
+          done
+      - name: Run Shop's smoke cases
+        run: go test ./...
+        working-directory: go/examples/shop
+        env:
+          DATABASE_URL: ${{ matrix.engine.server }}/halogen_shop
+      - name: Run The Forge's tests and HTTP cases
+        run: go test ./...
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ matrix.engine.server }}/halogen_demo
+
   rust:
     name: rust (laravel-rust ${{ matrix.laravel }})
     needs: frontend

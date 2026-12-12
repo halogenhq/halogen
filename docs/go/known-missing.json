@@ -774,7 +774,7 @@
     {
       "page": "tables/text-column",
       "phase": "P70",
-      "reason": "TextColumn has no SortCollation or WithoutSearchFolding (T70.22), and no SearchableIndividually or WithoutGlobalSearch (T70.27)"
+      "reason": "TextColumn has no SearchableIndividually or WithoutGlobalSearch (T70.27)"
     },
     {
       "page": "tables/text-formatting",
