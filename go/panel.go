@@ -59,6 +59,9 @@ type Panel[U auth.Authenticatable] struct {
 	web      *laravel.Middleware
 	version  string
 	preloads []string
+	// served is csp as the responses carry it, with the broadcast server
+	// that the browser connects to.
+	served *ContentSecurityPolicy
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -246,6 +249,10 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		return err
 	}
 	p.notifications.register(app.Config())
+	p.served = p.csp.clone()
+	if p.notifications.connection != nil {
+		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.notifications.connection))
+	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"demo/tests"
 )
 
@@ -26,5 +28,20 @@ func TestStyleElementsNeedTheResponsesNonceAsScriptsDo(t *testing.T) {
 	}
 	if !strings.Contains(login.Body, `<meta property="csp-nonce" nonce="`+nonce+`">`) {
 		t.Errorf("the page's csp-nonce meta tag doesn't carry the policy's nonce:\n%s", login.Body)
+	}
+}
+
+func TestTheBroadcastServerIsAnOriginThePagesMayConnectTo(t *testing.T) {
+	login := tests.New(t, laraveltest.Env(map[string]string{
+		"BROADCAST_CONNECTION": "reverb",
+		"REVERB_APP_ID":        "forge",
+		"REVERB_APP_KEY":       "forge",
+		"REVERB_APP_SECRET":    "forge",
+		"REVERB_SCHEME":        "https",
+		"REVERB_HOST":          "ws.theforge.test",
+		"REVERB_PORT":          "443",
+	})).Get("/admin/login").AssertOK()
+	if policy := login.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; connect-src 'self' wss://ws.theforge.test:443;") {
+		t.Errorf("the policy doesn't let the pages connect to the broadcast server: %s", policy)
 	}
 }

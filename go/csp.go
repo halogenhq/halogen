@@ -211,7 +211,7 @@ func (p *Panel[U]) ContentSecurityPolicy(configure func(csp *ContentSecurityPoli
 func (p *Panel[U]) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Response {
 	nonce := rand.Text()
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))
-	res.Header.Add("Content-Security-Policy", p.csp.header(nonce))
+	res.Header.Add("Content-Security-Policy", p.served.header(nonce))
 
 	return res
 }

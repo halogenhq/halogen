@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -103,8 +104,9 @@ func (p *Panel[U]) NotificationsPosition(position schema.NotificationsPosition) 
 // refreshes the unread count of their notifications there, through the
 // application's broadcast connection when it is Reverb's. The panel
 // authorizes the user's private channel, halogen-user.{key}, at
-// POST {path}/broadcasting/auth. Without a Reverb connection, as with
-// BROADCAST_CONNECTION=log, the bell polls instead.
+// POST {path}/broadcasting/auth, and adds the Reverb server's origin to its
+// Content Security Policy's connect-src. Without a Reverb connection, as
+// with BROADCAST_CONNECTION=log, the bell polls instead.
 func (p *Panel[U]) Broadcasting() *Panel[U] {
 	p.notifications.broadcasting = true
 
@@ -151,6 +153,18 @@ func reverbConnection(cfg *config.Config) *schema.Broadcasting {
 	}
 
 	return &schema.Broadcasting{Key: connection.Key, WsHost: server.Hostname(), WsPort: port, ForceTLS: forceTLS}
+}
+
+// websocketOrigin returns the origin of the broadcast server that the
+// browser connects to, such as ws://localhost:8080, which the panel's
+// Content Security Policy allows in connect-src.
+func websocketOrigin(connection *schema.Broadcasting) string {
+	scheme := "ws"
+	if connection.ForceTLS {
+		scheme = "wss"
+	}
+
+	return scheme + "://" + net.JoinHostPort(connection.WsHost, strconv.Itoa(connection.WsPort))
 }
 
 // isConnected reports whether the browser connects to the panel's
