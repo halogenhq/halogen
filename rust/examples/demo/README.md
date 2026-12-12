@@ -839,7 +839,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `simple_paginate` | The Staff → Posts relation manager | The staff list counts the posts already. | [Columns](../../../docs/rust/tables/pagination.md) |
 | `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | The audience's lists run long. | [Columns](../../../docs/rust/tables/pagination.md) |
 | `lazy_loaded`: the records, their abilities and the query as deferred props, after a page that paints the table's frame and placeholders of its rows; its boot refusals with `infinite_scroll` and on a relation manager | Subscribers; `tests/audience/subscribers.rs`, `tests/panel/boot_check.rs`, `e2e/first-paint.spec.ts` | Counting and filtering a million readers takes a moment, so the audience desk sees the list's header, widgets and filters at once and its readers right after. | [Columns](../../../docs/rust/tables/large-tables.md) |
-| `client_side`, with `without_pagination` that it implies, and its boot check of the row cap, groups, sorts and searches | Categories; Venues' cards | The magazine has a handful of sections and a few dozen venues: the list holds them all, and the browser sorts and searches them without a request. | [Columns](../../../docs/rust/tables/custom-data.md) |
+| `client_side`, with `without_pagination` that it implies, and its boot check of the row cap, groups, sorts and searches | Categories; Venues' cards, whose search finds "Hà Nội" for "Ha Noi" | The magazine has a handful of sections and a few dozen venues: the list holds them all, and the browser sorts and searches them without a request, folding case and accents as the server does. | [Columns](../../../docs/rust/tables/client-side.md) |
 
 ### Rows, selection and the list's look
 
@@ -1238,7 +1238,6 @@ Open phase tasks and upstream dependencies have these domain placements:
 - the skeleton of a slow visit from Posts to Categories drawn as the Categories list it leads to, rather than one shape for every page (Backlog: a navigation item that names its page component);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
 - the comments of each day in the queue's day groups ordered by the moderator's sort rather than by the time they arrived, since `Group::date` orders by the column itself, and ordering by the day needs the day in the request's time zone inside the query, which laravel-rust's `date()` doesn't give (P49's limits found in review);
-- the Venues' search finding "Hà Nội" for "Ha Noi", as the server's search does, where the client-side table folds case and not accents (P49 T49.7);
 - "Within N km of a venue" on the Meetups list, a custom filter that compares the coordinates of the venues' `location` as numbers (P49 T49.2, U48);
 - Staff's "Top writers by published posts this quarter", a lens of the staff list at `staff/lenses/top-writers` that reuses its table under its policy (P49 T49.5's lenses);
 - a post's Author select, named by its relation, `Post::user`, rather than by its key (P52 T52.2, U42);

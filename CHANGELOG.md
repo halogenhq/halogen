@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A client-side table's search folds accents as the server's does, so "ha noi" finds "Hà Nội".
 - `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.
 - `halogen_schema::names` replaces framework `Str` helpers and type paths; `HttpLog` and `HTTPLog` both produce `http-log`, preserving IDs without capital runs.
 - Tab, wizard-step, lazy-section, relation-group, URL-action, client-action and notification-action keys follow the same label naming rule.
@@ -117,6 +118,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A client-side table builds once, with its features, and keeps a selection made on its first paint.
 - Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
 - Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
 - Release packaging includes `@halogenhq/react`'s library build instead of building only the excluded panel bundle.
