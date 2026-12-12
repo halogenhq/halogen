@@ -111,4 +111,5 @@ cases! {
     actions_resource_action => "actions/resource-action",
     relation_managers_owner_policy => "relation-managers/owner-policy",
     relation_managers_related_scope => "relation-managers/related-scope",
+    notifications_mark_read => "notifications/mark-read",
 }

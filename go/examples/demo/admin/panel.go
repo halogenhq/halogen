@@ -59,6 +59,8 @@ func Panel() *halogen.Panel[models.User] {
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems()...).
 		UserMenuItems(userMenuLinks()...).
+		DatabaseNotifications(Notifications).
+		Broadcasting().
 		Resources(newsroom()...)
 }
 
@@ -78,7 +80,7 @@ func newsroom() []halogen.AnyResource {
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2),
 		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
 	}
 }
 

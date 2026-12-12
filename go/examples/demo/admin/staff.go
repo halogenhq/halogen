@@ -25,7 +25,8 @@ import (
 // Under a staff member's record, their posts and the posts they review, each
 // in a tab. A writer reaches their own record alone, and a moderator none.
 // A staff member who still writes posts stays until they're handed over.
-func Staff() *halogen.Resource[models.User, models.User] {
+// posts is the posts resource, whose pages a published post's toasts open.
+func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.User, models.User] {
 	return halogen.NewResource[models.User, models.User]().
 		WithoutTenantScope().
 		Slug("staff").
@@ -90,7 +91,7 @@ func Staff() *halogen.Resource[models.User, models.User] {
 				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 			)
 		}).
-		RelationManagers(StaffPosts(), Reviews())
+		RelationManagers(StaffPosts(posts), Reviews())
 }
 
 // roles are the magazine's roles, in the order the role's select lists them.
@@ -126,7 +127,8 @@ func handedOver(ctx context.Context, member *models.User) error {
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
 // Posts tab. Its posts never share an address, as the posts list's don't.
-func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User] {
+// posts is the posts resource, whose pages a published post's toasts open.
+func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
 		Icon("newspaper").
 		AfterCreate(uniqueSlug).
@@ -155,7 +157,7 @@ func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User
 				table.NewIconColumn(&p.Published).Boolean(),
 			).SimplePaginate()
 		}).
-		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{}), action.NewDeleteAction())
+		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{posts: posts}), action.NewDeleteAction())
 }
 
 // Reviews is the posts a staff member reviews, which their record assigns to
