@@ -1,11 +1,11 @@
 # P36: Release hardening: docs, CI gates, frontend tests, generators
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-09 for the 0.2 release and 1.0's hardening (D8, D60); its additions are T36.5–T36.9, and the earlier tasks stay done.
-- **Effort:** 7.5 d
+- **Reopened:** on 2026-12-09 for the 0.2 release and 1.0's hardening (D8, D60), with T36.5–T36.9, and on 2026-12-12 for the verification of what waves Y4 to Y7 add (D60), with T36.10–T36.12; the earlier tasks stay done.
+- **Effort:** 7.5 d (+about 4.5 d for T36.10–T36.12: T36.10 1, T36.11 2, T36.12 1.5)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (strict CSP, T36.4)
 
-- **Milestone:** M4
+- **Milestone:** M4; T36.8–T36.9 in wave Y2 and T36.10–T36.12 in wave Y8, before wave Z
 - **Depends on:** P35, P23 (the cookie theme, so no inline theme script needs a nonce)
 - **Priority:** must-v1
 
@@ -20,6 +20,9 @@
 | T36.7 | **The resource macro in feature emitters (before the freeze).** `rust/halogen-macros/src/resource.rs` is about 9,600 lines, one `generate` function of about 5,100 of them, with 328 `quote!` blocks and six unit tests, and about twenty phases have shared it. Split `generate` into one emitter per feature that returns its token streams, as `tenancy`, `soft_deleting` and `global_search` already do, each in a module of its own with unit tests of what it emits, and move what laravel-rust 0.3 lets `halogen` run generically into the library (after P52 T52.6). No behaviour changes: the trybuild snapshots, the demo's suite and the schema corpus stay as they are. Demo: none; the whole suite on every engine. | `rust/halogen-macros/src/resource.rs`, `rust/halogen-macros/src/resource/**` (new), `rust/halogen/src/macro_support.rs` | moved to P67 T67.2 |
 | T36.8 | **CI as the gate.** Every workflow runs green on `main` and is required on pull requests to it: the tests on every laravel-rust leg (the minimum, the latest release and `0.x`), the assets, the bench's regression check, and the E2E on PostgreSQL, MySQL, MariaDB and SQLite with T36.6's baselines. The orchestrator's batched local verify becomes a supplement, and D8's line on CI is rewritten with it. | `.github/workflows/**`, `roadmap/decisions.md` (D8) | todo |
 | T36.9 | **A security review of the release candidate.** The v1 audit's security checks run again on `main` after wave Y: every route's authorization under panels and tenants, the contributors' portal and guest access; uploads, private files, exports and imports; the CSP; plugin routes and the plugin platform's hooks (P65); the session lock and the maintenance bypass (P46 T46.8, P41 T41.10). Each finding becomes a fix in the phase that owns it, and `SECURITY.md` and the security guide are rewritten whole where they change. | `SECURITY.md`, `rust/halogen/docs/security.md`, the files of each fix | todo |
+| T36.10 | **CI as the gate for waves Y4 to Y7.** T36.8's gate holds what those waves added: the official plugins' crates and their CI on the four engines (P66), the MCP server's, the HTTP API's and the assistant's feature tests and their fakes (P55, P59, P56), dev-time MCP's (P57), the three renderers' builds, Vitest suites and conformance bindings with their size limits (P71), and the E2E under each renderer on every engine. Every workflow runs green on `main` before wave Z starts. | `.github/workflows/**` | todo |
+| T36.11 | **A security review of what waves Y4 to Y7 added.** T36.9's review over the surface those waves open: the MCP server, its OAuth authorization server, its tokens and scopes, and its tools' access checks under panels and tenants (P54, P55); the HTTP API, its tokens and its API-only panels (P59); the assistant's provider keys, its tools and approvals, and the generative UI's compositions and MCP App views, which run nothing from the model (P56, D49, D50); dev-time MCP, local only (P57); and the official plugins' routes, abilities and files (P66). Each finding becomes a fix in the phase that owns it, and `SECURITY.md` and the security guide are rewritten whole where they change. | `SECURITY.md`, `docs/rust/concepts/security.md`, the files of each fix | todo |
+| T36.12 | **Accessibility and visual baselines per renderer.** The E2E runs with axe on every engine under React, Vue and Svelte (P71 T71.10), each renderer's screenshot baselines are recorded at their six widths and both themes, and a second run passes with no diff, as T36.6 did for React. A difference between renderers on the same page is a bug of the port, fixed in P71's renderer. | `conformance/browser/__screenshots__/**`, `conformance/browser/playwright.config.ts`, the files of each fix | todo |
 
 **T36.6 notes**
 - **Runs:** on 2026-12-10, on PostgreSQL, against one build of `phase/p16-p36-l1` (the tabs fix, 76978699c), each run on a database of its own (`halogen_e2e_l1_1` to `_4`, dropped after it), the demo on port 8501 and Playwright's `v1.65.2-noble` arm64 image on 9501:
@@ -63,3 +66,8 @@
 - Every workflow passes on `main` and is required on pull requests, and the E2E passes on every engine with no screenshot diff on a second run.
 - `generate` is a dispatcher over feature emitters, each with unit tests, and the trybuild snapshots, the demo's suite and the corpus are unchanged.
 - The security review's findings are fixed, each with a test.
+
+**Acceptance of the 2026-12-12 additions**
+- Every workflow passes on `main` with what waves Y4 to Y7 added, and is required on pull requests (T36.10).
+- The review of their surface is recorded, and each finding is fixed with a test (T36.11).
+- The E2E passes under each renderer on every engine with axe, and with no screenshot diff on a second run (T36.12).

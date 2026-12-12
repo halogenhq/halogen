@@ -4,10 +4,10 @@
 - **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen, and about 3 d for T54.7
 - **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
-- **Milestone:** after 1.0 (D53, D60); built in wave S
+- **Milestone:** M6 (D53, D60); built in wave S, and its review closes in wave Y5
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)
 - **Upstream:** none. The token store, the authorization server and the resource server's challenges are Halogen's own on laravel-rust's public API (D38, D48); U35–U37 record why.
-- **Priority:** after 1.0 (the maintainer's decision of 2026-12-09, D60): it finishes in wave S, which was running when the maintainer decided, and ships in the 0.x releases, but it is outside v1's gate, and no v1 task depends on it
+- **Priority:** must-v1 (the maintainer's decision of 2026-12-12, D60). It was built in wave S and ships in the 0.x releases; its review closes in wave Y5, where P55's tools run the acceptance checks that need a tool call. It is stable at 1.0: its tokens, authorization server and resource server are Halogen's own for good (D48), so no upstream move awaits it
 - **Goal:** an AI client signs in as a user of the panel, through a personal access token the user creates, through OAuth 2.1 as MCP's authorization spec profiles it, or through an organization's identity provider by MCP's Enterprise-Managed Authorization extension, and its credential carries scopes that narrow, and never widen, what the user may do (D48, D49). Filament and Nova have nothing in core; their community MCP plugins hand-roll hashed tokens, and guava's says OAuth is "not supported yet". Avo sells OAuth with per-resource consent as a paid add-on.
 
 | Task | Scope | Owns | Status |
