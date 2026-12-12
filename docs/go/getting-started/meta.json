@@ -3,6 +3,7 @@
   "pages": [
     "compatibility",
     "installation",
+    "development",
     "new-to-laravel"
   ]
 }
