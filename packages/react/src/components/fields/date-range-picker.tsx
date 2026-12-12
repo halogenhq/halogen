@@ -76,7 +76,13 @@ export function DateRangePickerField({
     ];
 
     return (
-        <FieldSet aria-labelledby={legendId} data-invalid={!!(start.error || end.error)} className="gap-2">
+        <FieldSet
+            aria-labelledby={legendId}
+            data-halogen-field="DateRangePicker"
+            data-halogen-state={start.error || end.error ? 'invalid' : 'valid'}
+            data-invalid={!!(start.error || end.error)}
+            className="gap-2"
+        >
             <FieldLegend id={legendId} variant="label">
                 {component.label}
             </FieldLegend>
