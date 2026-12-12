@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -32,9 +34,14 @@ type RenderHook[U auth.Authenticatable] struct {
 }
 
 // HookPage is the page that a render hook's PropsFunc computes its props
-// for: the slug of the resource whose page it is, or "".
+// for.
 type HookPage struct {
+	// Resource is the slug of the resource whose page it is, or "".
 	Resource string
+	// RecordKey is the key of the record that a view or edit page shows,
+	// such as int64(42), as the write events carry it, once the resource's
+	// policy let the user see the record; nil on another page.
+	RecordKey any
 }
 
 // NewRenderHook returns the render hook that renders component, the name
@@ -146,9 +153,8 @@ func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.Rend
 }
 
 // renderHookProps returns the props of the hooks with a PropsFunc that the
-// user on ctx sees on the page of the resource whose slug is resource, by
-// their keys.
-func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[string]jsontext.Value, error) {
+// user on ctx sees on page, by their keys.
+func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
 	user := auth.User[U](ctx)
 	for _, hook := range p.renderHooks {
@@ -160,10 +166,10 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[st
 			return nil, err
 		}
 		slugs, renders := p.hookSlugs(hook)
-		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, resource) {
+		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
 			continue
 		}
-		value, err := hook.props(ctx, user, HookPage{Resource: resource})
+		value, err := hook.props(ctx, user, page)
 		if err != nil {
 			return nil, err
 		}
@@ -175,6 +181,25 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, resource string) (map[st
 	}
 
 	return props, nil
+}
+
+// enterRecord makes the page of record, a record of resource that the
+// policy let the user see, the page that the hooks' props are computed for,
+// in place of the page of no record that the panel shares.
+func (p *Panel[U]) enterRecord(r *web.Request, resource AnyResource, record any) error {
+	if !p.hasLazyHookProps() {
+		return nil
+	}
+	key, err := resource.RecordKey(record)
+	if err != nil {
+		return err
+	}
+	page := HookPage{Resource: resource.Labels().Slug, RecordKey: key}
+	inertia.Share(r, "renderHookProps", inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
+		return p.renderHookProps(ctx, page)
+	}))
+
+	return nil
 }
 
 // hasLazyHookProps reports whether any of the panel's render hooks computes

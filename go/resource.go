@@ -957,6 +957,11 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
+// RecordKey returns the record's key, as the write events carry it.
+func (r *Resource[M, U]) RecordKey(record any) (any, error) {
+	return model.RouteKey(record, r.keyColumn)
+}
+
 // IsSimple reports whether the resource creates and edits its records in
 // its list's modal.
 func (r *Resource[M, U]) IsSimple() bool {

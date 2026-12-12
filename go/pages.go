@@ -400,6 +400,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
+		return web.Fail(err)
+	}
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -456,6 +459,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := pg.resource.Attributes(r, record)

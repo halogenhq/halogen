@@ -63,7 +63,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if member && p.hasLazyHookProps() {
 		resource, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, panel.Path), "/"), "/")
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
-			return p.renderHookProps(ctx, resource)
+			return p.renderHookProps(ctx, HookPage{Resource: resource})
 		})
 	}
 	if deref(panel.HasNavigationBadges) {

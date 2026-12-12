@@ -43,6 +43,8 @@ type ResourceIdentity interface {
 	RouteKeyName() string
 	// RouteKey returns the record's segment in the resource's URLs.
 	RouteKey(record any) (string, error)
+	// RecordKey returns the record's key, as the write events carry it.
+	RecordKey(record any) (any, error)
 	// IsSimple reports whether the resource creates and edits its records in
 	// its list's modal, with no create or edit page.
 	IsSimple() bool
