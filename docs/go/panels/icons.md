@@ -1,0 +1,88 @@
+---
+title: "Icons"
+description: Select built-in and custom icons and replace the panel’s interface icons by alias.
+type: reference
+related:
+  - panels/branding
+  - extending/asset-modules
+  - panels/navigation
+  - panels/colors
+prerequisites:
+  - panels
+filament: Icons
+---
+
+`schema.Icon` names a built-in shape by its kebab-case name, or a custom icon that your asset module registers; `halogen.IconAlias` names a place in the panel's interface whose shape you can replace.
+
+## Usage
+
+Pass icons to navigation groups and items, actions, columns and entries, and replace the panel's own with `Panel.Icons`:
+
+::include[../../../go/examples/shop/docs/panels/icons/admin/panel.go#panels/icons/1]{meta='title="admin/panel.go"'}
+
+Icons inherit their control's size and text color. Give a control whose icon replaces visible text an accessible label.
+
+## Built-in names
+
+A built-in icon is a name of Lucide's catalog, such as `"shopping-cart"`, which the contract's icon catalog lists. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Built-in shapes load as they're needed, and the browser caches their chunks.
+
+**Checked at boot:** a name that isn't in the catalog fails the panel's boot check, for each icon that the panel, its navigation groups, resources, relation managers, pages and dashboards declare, and the application doesn't start:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel names the icon "dashboard", which isn't one of Lucide 1.85.0's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon
+```
+
+An icon that a function returns for each record, such as a column's `IconFunc`, isn't known until a request, so the boot check doesn't see it. [Icon API](https://pkg.go.dev/halogenhq.dev/halogen/schema#Icon).
+
+## Custom shapes
+
+Name a custom icon on the server with `schema.CustomIcon`:
+
+::include[../../../go/examples/shop/docs/panels/icons/mark/panel.go#panels/icons/2]{meta='title="admin/panel.go"'}
+
+Register the matching SVG node data in an asset module:
+
+```ts {title="resources/js/halogen-extensions.ts"}
+import { registerHalogenIcon } from '@halogenhq/core/registry';
+
+registerHalogenIcon('shop-mark', [
+    ['path', { d: 'M5 8h14l-1 13H6z', fill: 'currentColor', stroke: 'none' }],
+    ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2', fill: 'none' }],
+]);
+```
+
+The schema carries the icon as `custom:shop-mark`. Its name is in kebab case, and a name that isn't fails the boot check:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel names the custom icon "Shop Mark", whose name isn't in kebab case: name it with schema.CustomIcon, such as schema.CustomIcon("shop-mark")
+```
+
+Registering the same name twice in the browser throws an error. An unregistered shape leaves an empty icon-sized space, so include the registration in an asset module that the panel loads.
+
+The node data uses a 24-by-24 coordinate grid. Its data representation lets renderers draw the same shape without importing a framework component.
+
+## Interface aliases
+
+`Panel.Icons` adds replacements to those of earlier calls. A later value for the same alias takes precedence.
+
+| Alias | Location |
+|---|---|
+| `IconAliasDashboardNavigationItem` | Home navigation |
+| `IconAliasSidebarGroupCollapseButton` | Navigation-group toggle |
+| `IconAliasTopbarOpenDatabaseNotificationsButton` | Notification bell |
+| `IconAliasThemeSwitcherLightButton`, `IconAliasThemeSwitcherDarkButton`, `IconAliasThemeSwitcherSystemButton` | Theme menu |
+| `IconAliasUserMenuLogoutButton` | Logout |
+| `IconAliasTablesSearchField`, `IconAliasTablesFiltersTriggerButton` | Table controls |
+| `IconAliasCreateAction`, `IconAliasViewAction`, `IconAliasEditAction`, `IconAliasDeleteAction` | Record workflow |
+| `IconAliasAttachAction`, `IconAliasDetachAction`, `IconAliasAssociateAction`, `IconAliasDissociateAction` | Relationship mutations |
+| `IconAliasExportAction`, `IconAliasImportAction` | File workflows |
+| `IconAliasRestoreAction`, `IconAliasForceDeleteAction` | Trash controls |
+
+An action alias applies to each placement of that built-in action. [Icons API](https://pkg.go.dev/halogenhq.dev/halogen#Panel.Icons) lists the aliases, and [the icon contract](../../shared/icons.md) describes their wire representation.
+
+## See also
+
+- How-to: [Brand a panel](branding.md)
+- Reference: [Colors](colors.md)
+- Reference: [Asset module contract](../../shared/asset-module-contract.md)
+- Explanation: [Accessibility responsibilities](../../shared/accessibility.md)

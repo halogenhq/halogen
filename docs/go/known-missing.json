@@ -367,11 +367,6 @@
       "phase": "P70"
     },
     {
-      "page": "panels/colors",
-      "phase": "P70",
-      "reason": "the panel doesn't refuse an unregistered custom color at boot and has no custom Color helper, which no task owns yet"
-    },
-    {
       "page": "panels/command-palette",
       "phase": "P70",
       "reason": "the panel has no global search settings (T70.33)"
@@ -381,14 +376,9 @@
       "phase": "P70"
     },
     {
-      "page": "panels/icons",
-      "phase": "P70",
-      "reason": "there is no boot check of a Lucide icon's name, no LucideVersion and no constructor of a custom icon, which no task owns yet"
-    },
-    {
       "page": "panels/index",
       "phase": "P70",
-      "reason": "its Reference group lists the configuration, colors and icons pages, which Go has none of yet"
+      "reason": "its Reference group lists the configuration page, which Go has none of yet"
     },
     {
       "page": "panels/languages",
