@@ -31,6 +31,7 @@ func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action
 
 type links struct {
 	posts *halogen.Resource[post, staffer]
+	fresh func() *halogen.Resource[post, staffer]
 }
 
 func (links) Component() string                         { return "Links" }
@@ -48,8 +49,12 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 		return nil, err
 	}
 	_, unplaced := l.posts.RunURL[archivePost](ctx, &post{ID: 12})
+	fresh, err := l.fresh().RunURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error()}, nil
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh}, nil
 }
 
 type archivePost struct{}
@@ -60,11 +65,15 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	each := func(*post) auth.Ability[staffer] { return all() }
-	posts := halogen.NewResource[post, staffer]().
-		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
-		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
-		RecordActions(action.NewRecordAction(markAsShipped{}))
-	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts})).
+	// A host's function builds the resource afresh, as Shop's Orders does.
+	build := func() *halogen.Resource[post, staffer] {
+		return halogen.NewResource[post, staffer]().
+			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+			RecordActions(action.NewRecordAction(markAsShipped{}))
+	}
+	posts := build()
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts, build})).
 		AssetModules(testModule(renderer).Pages("Links"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
@@ -72,5 +81,6 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	editor.Get("/admin/links").AssertOK().
 		AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12").
 		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
-		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions")
+		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
+		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/mark-as-shipped")
 }

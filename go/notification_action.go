@@ -18,8 +18,12 @@ import (
 //	approve, err := comments.RunURL[admin.Approve](ctx, comment)
 //
 // A is one of the resource's record actions, which collects no input, since
-// a notification has no modal.
+// a notification has no modal. The resource needn't be the value that the
+// panel lists: one that a function builds afresh finds A as well.
 func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, record *M) (string, error) {
+	if err := r.Boot(); err != nil {
+		return "", err
+	}
 	t := reflect.TypeFor[A]()
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
