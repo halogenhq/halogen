@@ -35,6 +35,21 @@ func TestATextColumnSearchesItsExactTextAndSortsByCodePoint(t *testing.T) {
 	}
 }
 
+func TestARelatedRecordsColumnSortsInItsCollationAndPlacesItsNulls(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewRelationshipTextColumn(&s.Writer, "name").Sortable().SortCollation(table.CollationBinary).SortNulls(table.NullsFirst))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bound.Related["writer__name"].Text {
+		t.Errorf("the writer's name isn't sorted as text: %+v", bound.Related["writer__name"])
+	}
+	if !slices.Equal(bound.Binary, []string{"writer__name"}) || !slices.Equal(bound.NullsFirst, []string{"writer__name"}) {
+		t.Errorf("the list sorts %v by code point and %v with their nulls first", bound.Binary, bound.NullsFirst)
+	}
+}
+
 func TestAColumnThatIsntTextRefusesTheTextsSearchAndSort(t *testing.T) {
 	probe, s := bind.NewProbe[story]()
 	for name, build := range map[string]*table.Table{

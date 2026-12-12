@@ -461,6 +461,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 			Owner:      probe.Table(),
 			ForeignKey: relation.ForeignKey,
 			Column:     c.relatedColumn,
+			Text:       isText(related.Type),
 		},
 	}, nil
 }

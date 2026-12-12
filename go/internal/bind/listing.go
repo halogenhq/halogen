@@ -89,8 +89,8 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 }
 
 // sort orders b's records by level: a count by its relationship's count,
-// with no related records as 0; a related record's column, with the
-// records that relate none last; a computed column by the model's columns
+// with no related records as 0; a related record's column, as
+// [Table.relatedOrdering] says; a computed column by the model's columns
 // that it names; and a column by itself, as [Table.ordering] says.
 func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level schema.SortLevel) *model.Builder[M] {
 	if relation, ok := table.Counts[level.Name]; ok {
@@ -100,7 +100,7 @@ func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level s
 		return b.OrderByCount(relation)
 	}
 	if related, ok := table.Related[level.Name]; ok {
-		return OrderByRelated(b, related, level.Descending)
+		return orderByRelated(ctx, b, related, table.relatedOrdering(level.Name, related), level.Descending)
 	}
 	columns, ok := table.SortBy[level.Name]
 	if !ok {
@@ -128,6 +128,16 @@ func (t *Table) ordering(name, column string) ordering {
 		nullable:   slices.Contains(t.Nullable, column),
 		nullsFirst: slices.Contains(t.NullsFirst, name),
 		text:       slices.Contains(t.Text, column),
+		binary:     slices.Contains(t.Binary, name),
+	}
+}
+
+// relatedOrdering returns how a sort by the table's column name orders
+// related, the related record's column that it shows.
+func (t *Table) relatedOrdering(name string, related RelatedColumn) ordering {
+	return ordering{
+		nullsFirst: slices.Contains(t.NullsFirst, name),
+		text:       related.Text,
 		binary:     slices.Contains(t.Binary, name),
 	}
 }

@@ -168,6 +168,9 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 // and its foreign key, and the column.
 type RelatedColumn struct {
 	Relation, Table, Key, Owner, ForeignKey, Column string
+	// Text is whether the column holds text, which a sort compares in a
+	// collation.
+	Text bool
 	// Exact is whether a search matches the column's exact text, telling
 	// case and accents apart, rather than folding them.
 	Exact bool
@@ -188,6 +191,11 @@ func (c RelatedColumn) value() *db.Query {
 	return db.Table(c.Table+" as "+relatedAlias).
 		Select(relatedAlias+"."+c.Column).
 		WhereColumn(relatedAlias+"."+c.Key, "=", c.Owner+"."+c.ForeignKey)
+}
+
+// valueSQL returns value's subquery as SQL, which a sort collates.
+func (c RelatedColumn) valueSQL(d db.Dialect) string {
+	return "(select " + d.Quote(relatedAlias+"."+c.Column) + " from " + d.Quote(c.Table+" as "+relatedAlias) + " where " + c.where(d) + ")"
 }
 
 // held returns the scalar subquery that is 1 when the record relates a
@@ -276,12 +284,25 @@ func order[M any](ctx context.Context, b *model.Builder[M], column string, o ord
 	return b.OrderBy(column)
 }
 
-// OrderByRelated orders b's records by column, a column of the records that
-// they relate, with the records that relate none, or one without a value,
-// last in both directions, as [OrderBy] orders a column of their own.
-func OrderByRelated[M any](b *model.Builder[M], column RelatedColumn, descending bool) *model.Builder[M] {
-	b = b.OrderBySubDesc(column.held())
-	if descending {
+// orderByRelated orders b's records by column, a column of the records
+// that they relate, as o says, as [order] orders a column of their own: the
+// records that relate none, or one without a value, last in both
+// directions unless o puts them first, and its text in its collation.
+func orderByRelated[M any](ctx context.Context, b *model.Builder[M], column RelatedColumn, o ordering, descending bool) *model.Builder[M] {
+	if o.nullsFirst {
+		b = b.OrderBySub(column.held())
+	} else {
+		b = b.OrderBySubDesc(column.held())
+	}
+	switch {
+	case o.text:
+		d := db.From(ctx).Dialect()
+		direction := " asc"
+		if descending {
+			direction = " desc"
+		}
+		return b.OrderByRaw(dialect.Collate(d, column.valueSQL(d), o.binary) + direction)
+	case descending:
 		return b.OrderBySubDesc(column.value())
 	}
 

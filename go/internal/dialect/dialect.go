@@ -79,17 +79,22 @@ func NullsKey(d db.Dialect, column string, first bool) string {
 // database's own collation, which a UTF-8 database orders by language, and
 // NOCASE on SQLite, which folds the case of ASCII letters alone.
 func Collated(d db.Dialect, column string, binary bool) string {
-	quoted := d.Quote(column)
+	return Collate(d, d.Quote(column), binary)
+}
+
+// Collate returns sql, an expression of text such as a subquery of a
+// related record's column, as Collated compares a column's.
+func Collate(d db.Dialect, sql string, binary bool) string {
 	switch {
 	case binary && d == db.Postgres:
-		return quoted + ` collate "C"`
+		return sql + ` collate "C"`
 	case binary && (d == db.MySQL || d == db.MariaDB):
-		return quoted + " collate utf8mb4_bin"
+		return sql + " collate utf8mb4_bin"
 	case !binary && d == db.SQLite:
-		return quoted + " collate nocase"
+		return sql + " collate nocase"
 	}
 
-	return quoted
+	return sql
 }
 
 // bucketLayouts are the layouts of the buckets' keys by interval, which
