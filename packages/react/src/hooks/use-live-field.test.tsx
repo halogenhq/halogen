@@ -95,7 +95,9 @@ describe("an item's live field", () => {
             state: { 'speakers.0.role': 'Grace speaks' },
             fields: { 'speakers.0.bio': { hidden: true } },
         });
-        expect(store.current.values.speakers).toEqual([expect.objectContaining({ name: 'Grace', role: 'Grace speaks' })]);
+        expect(store.current.values.speakers).toEqual([
+            expect.objectContaining({ name: 'Grace', role: 'Grace speaks' }),
+        ]);
         expect(screen.getByLabelText('Bio').closest('[hidden]')).not.toBeNull();
     });
 

@@ -18,7 +18,12 @@ const fee = {
 describe('table summaries', () => {
     it("are a text column's alone", () => {
         const title = { ...base, component: 'TextColumn', name: 'title' } as Column;
-        const icon = { ...base, component: 'IconColumn', name: 'published', summarizers: [{ kind: 'count' }] } as Column;
+        const icon = {
+            ...base,
+            component: 'IconColumn',
+            name: 'published',
+            summarizers: [{ kind: 'count' }],
+        } as Column;
         expect(summarizers(fee)).toHaveLength(4);
         expect(summarizers(title)).toEqual([]);
         expect(summarizers(icon)).toEqual([]);

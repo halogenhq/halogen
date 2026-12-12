@@ -131,8 +131,14 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                     key: column.name,
                                     label: column.label,
                                     value: [
-                                        t(column.isMappingRequired ? 'imports.columns.required' : 'imports.columns.optional'),
-                                        column.example ? t('imports.columns.example', { example: column.example }) : null,
+                                        t(
+                                            column.isMappingRequired
+                                                ? 'imports.columns.required'
+                                                : 'imports.columns.optional',
+                                        ),
+                                        column.example
+                                            ? t('imports.columns.example', { example: column.example })
+                                            : null,
                                     ]
                                         .filter(Boolean)
                                         .join(' · '),

@@ -152,7 +152,7 @@ describe('retryingLockedSession', () => {
         vi.useRealTimers();
     });
 
-    it("leaves a 423 without Retry-After, another error and a cancelled request as they are", async () => {
+    it('leaves a 423 without Retry-After, another error and a cancelled request as they are', async () => {
         const password = locked({});
         const request = vi.fn<(config: HttpRequestConfig) => Promise<HttpResponse>>().mockRejectedValue(password);
         await expect(retryingLockedSession({ request }).request(config)).rejects.toBe(password);

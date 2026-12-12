@@ -14,7 +14,8 @@ export function optimisticRows(
     tableProp: string | undefined,
 ): OptimisticCallback {
     const rows = (records: Records) => withRecordsPatch(records, keyName, patched, patch);
-    if (tableProp === undefined) return (props) => (props.records ? { records: rows(props.records as Records) } : undefined);
+    if (tableProp === undefined)
+        return (props) => (props.records ? { records: rows(props.records as Records) } : undefined);
     return (props) => {
         const table = props[tableProp] as { records: Records } | undefined;
         return table ? { [tableProp]: { ...table, records: rows(table.records) } } : undefined;

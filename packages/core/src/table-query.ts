@@ -23,7 +23,15 @@ export const RECORD_PROPS = [
  * The props that a cell's write reloads on a list that scrolls infinitely: those of the written row alone, which the
  * server reads as the redirect's `row` names it and the page matches by route key, and the tabs' counts.
  */
-export const ROW_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions', 'tabCounts'];
+export const ROW_PROPS = [
+    'records',
+    'can',
+    'recordUrls',
+    'recordActions',
+    'bulkActions',
+    'recordVersions',
+    'tabCounts',
+];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 export const TAB = 'tab';

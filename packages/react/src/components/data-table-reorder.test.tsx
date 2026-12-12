@@ -86,7 +86,9 @@ describe('DataTableReorder', () => {
         );
         const { optimistic } = post.mock.calls[0][2] as { optimistic: (props: object) => unknown };
         const page = { records: { data: records, total: 3 } };
-        expect(optimistic(page)).toEqual({ records: withRecordOrder(page.records, 'slug', ['events', 'news', 'opinion']) });
+        expect(optimistic(page)).toEqual({
+            records: withRecordOrder(page.records, 'slug', ['events', 'news', 'opinion']),
+        });
     });
 });
 

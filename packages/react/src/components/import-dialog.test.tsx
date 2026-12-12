@@ -54,7 +54,9 @@ describe('ImportDialog', () => {
         expect(screen.getByRole('button', { name: 'File' })).toBeTruthy();
         expect(screen.getByText('A CSV file or an Excel workbook (.xlsx).')).toBeTruthy();
         expect(screen.getByText('Columns that the file holds')).toBeTruthy();
-        expect(screen.getByText('Title').nextElementSibling!.textContent).toBe('Required · for example Rust in production');
+        expect(screen.getByText('Title').nextElementSibling!.textContent).toBe(
+            'Required · for example Rust in production',
+        );
         expect(screen.getByText('Date of first publication on the website').nextElementSibling!.textContent).toBe(
             'Optional',
         );

@@ -34,7 +34,11 @@ describe('a dashboard in a cluster', () => {
         } as unknown as ReturnType<typeof usePage>);
         render(<Dashboard {...props} />);
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Metrics', 'Reports3']);
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Metrics', 'Reports3']);
         expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Metrics');
 
         const layout = Dashboard.layout({ ...props, translations } as unknown as DashboardProps & SharedProps);

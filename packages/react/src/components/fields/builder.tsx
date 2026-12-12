@@ -83,7 +83,10 @@ export function BuilderField(props: Props) {
     const can = listAbilities(component, disabled, full);
     can.add &&= blocks.some(offered);
     const edit = listEdits(items, keys, (next, nextKeys) => {
-        store.moveItems(component.name, nextKeys.map((key) => keys.indexOf(key)));
+        store.moveItems(
+            component.name,
+            nextKeys.map((key) => keys.indexOf(key)),
+        );
         setKeys(nextKeys);
         onChange(next as FormDataConvertible);
     });
