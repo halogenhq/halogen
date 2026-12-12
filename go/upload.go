@@ -207,6 +207,10 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	document, err := p.uploadDocument(r, sent, field)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var form uploadRequest
 	rules := append([]validation.Rule{rule.Required, rule.File}, field.Upload.Rules.Validation()...)
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
@@ -226,7 +230,7 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 				return &web.InputError{Fields: quota}
 			}
 		}
-		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), form.File)
+		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), document, form.File)
 		return err
 	}
 	if p.maxPendingUploadBytes > 0 {
@@ -749,6 +753,13 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 			return nil, err
 		}
 	}
+	if attached, ok := req.Context().Value(attachedKey{}).(*attachedDocuments); ok && record != nil {
+		key, err := r.RecordKey(record)
+		if err != nil {
+			return nil, err
+		}
+		attached.key = fmt.Sprint(key)
+	}
 	names := func(column string) (bind.Input, bool) { return r.input(column, OperationEdit) }
 	settled, inputs, err := storeForm(req, files.ResourceTarget(r.labels.Slug), written.inputs, names, written.scratch, stored)
 	written.inputs = inputs
@@ -904,6 +915,7 @@ type settling struct {
 	invalid  validation.Errors
 	pending  []pendingCopy
 	replaced []storedFile
+	attached *attachedDocuments
 }
 
 // pendingCopy is an upload that a save copies: where it waits, and where
@@ -923,7 +935,9 @@ func newSettling(req *web.Request, target files.Target) *settling {
 		session = req.Session().Token()
 	}
 
-	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix()}
+	attached, _ := req.Context().Value(attachedKey{}).(*attachedDocuments)
+
+	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix(), attached: attached}
 }
 
 // field settles value, the decoded value of input, a field that takes
@@ -963,6 +977,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 			return value, nil, nil
 		}
 		settled[id] = destination
+		s.attach(upload, path, id, destination)
 	}
 	if input.Content != nil {
 		// Rich content holds its public files by their URLs, as Filament
@@ -1008,7 +1023,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
 	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
 	token, ok := files.Read(s.req, id)
-	if !ok || token.Binding != binding || s.session == "" || token.Session != s.session || token.Expires < s.now {
+	if !ok || token.Binding != binding || !s.holds(token) || token.Expires < s.now {
 		return "", rejected, nil
 	}
 	for _, other := range s.pending {

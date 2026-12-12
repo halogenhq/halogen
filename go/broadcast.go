@@ -501,8 +501,11 @@ func (p *Panel[U]) channels() *routing.Channels {
 			return false, nil
 		}
 		resource, err := p.channelResource(r, r.PathValue("resource"))
-		if resource == nil || err != nil {
+		if err != nil {
 			return false, err
+		}
+		if resource == nil {
+			return p.mayFollowPageDiscussion(r, r.PathValue("resource"))
 		}
 		return isAllowed(resource.AuthorizeViewAny(r))
 	})
@@ -522,6 +525,9 @@ func (p *Panel[U]) channels() *routing.Channels {
 	})
 	channels.Private[U]("halogen-user.{user}", func(r *web.Request, user *U) (bool, error) {
 		return (*user).AuthIdentifier() == r.PathValue("user"), nil
+	})
+	channels.Private[U](collaborationChannel(p.path, tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ *U) (bool, error) {
+		return p.mayJoinChannel(r)
 	})
 	for _, channel := range p.followedChannels() {
 		channels.Private[U](channel, func(r *web.Request, _ *U) (bool, error) {

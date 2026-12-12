@@ -56,6 +56,8 @@ type Page[D any, U auth.Authenticatable] struct {
 	submitLabelFunc func(user *U, data *D) string
 	headerActions   []ActionItem
 	widgets         [2][]WidgetItem
+	discussions     bool
+	moderators      func() auth.Ability[U]
 
 	booted       bool
 	bootErr      error
@@ -308,6 +310,7 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	}
 	pg.partRoutes(p, route)
+	p.pageDiscussionRoutes(route, pg)
 }
 
 // operation returns the operation of the page's form: a page that submits
@@ -423,6 +426,16 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 			widgets = inertia.Props{}
 		}
 		widgets["table"] = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+	}
+	discussion, err := p.pageDiscussionProp(r, pg)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if discussion != nil {
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		widgets["discussion"] = discussion
 	}
 	return render(pageShow, props, widgets)
 }

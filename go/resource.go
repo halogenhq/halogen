@@ -62,6 +62,12 @@ type Policy[M any, U auth.Authenticatable] struct {
 	// ShareViews lets a user share their views of the list with the team.
 	ShareViews func() auth.Ability[U]
 	Reorder    func() auth.Ability[U]
+	// Discuss decides who posts in a record's discussion, those who may
+	// read the record unless set.
+	Discuss func(record *M) auth.Ability[U]
+	// ModerateDiscussion decides who edits and deletes the others'
+	// messages in a record's discussion, nobody unless set.
+	ModerateDiscussion func(record *M) auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -78,6 +84,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	tenantThrough       func(*bind.Probe, *M) (func(*model.Builder[M], any) *model.Builder[M], error)
 	through             func(*model.Builder[M], any) *model.Builder[M]
 	withoutActivityLog  bool
+	discussions         bool
 	search              globalSearch[M]
 	labels              Labels
 	policy              Policy[M, U]

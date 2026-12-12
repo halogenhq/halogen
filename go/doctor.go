@@ -118,6 +118,7 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 		}
 	}
 	findings = append(findings, p.activityFindings(ctx)...)
+	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {
 		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
 	}

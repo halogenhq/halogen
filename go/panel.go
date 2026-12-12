@@ -32,6 +32,8 @@ var views embed.FS
 type Panel[U auth.Authenticatable] struct {
 	factors.Accounts[U, *Panel[U]]
 	activity              panelActivity[U]
+	discussions           panelDiscussions[U]
+	collaboration         panelCollaboration
 	palette               searchPalette
 	id                    string
 	path                  string
@@ -261,6 +263,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
+	if err := p.registerDiscussions(app); err != nil {
+		return err
+	}
 
 	if err := p.registerAssets(app); err != nil {
 		return err
@@ -368,6 +373,8 @@ func (p *Panel[U]) problems() []error {
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
 	problems = append(problems, p.clusterProblems()...)
+	problems = append(problems, p.discussionProblems(booted)...)
+	problems = append(problems, p.collaborationProblems(booted)...)
 
 	return append(problems, p.managerProblems(booted)...)
 }
