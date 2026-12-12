@@ -1,6 +1,6 @@
 # P37: Soft deletes and undo
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** 4 d (+1 d for the v1 audit additions, +3 d for undoing updates, the maintainer's decision of 2026-12-04)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 

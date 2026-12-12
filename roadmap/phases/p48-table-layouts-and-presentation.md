@@ -1,6 +1,6 @@
 # P48: Table layouts and presentation
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 12 d (estimate)
 - **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.7, TBL-01–TBL-24)
 

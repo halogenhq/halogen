@@ -205,7 +205,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | in progress |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | review |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | in progress |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | in progress; T35.9 todo |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
@@ -217,7 +217,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | review |
 | [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | review |
 | [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | in progress |
-| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | in progress |
+| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | review |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | in progress |
 | [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | review |
 | [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | review |
@@ -227,7 +227,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL, MariaDB and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | in progress |
 | [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | review |
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | in progress |
-| [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | in progress |
+| [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | review |
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | in progress |
 | [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | in progress |
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | in progress |
