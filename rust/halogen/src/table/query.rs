@@ -5,6 +5,7 @@
 use std::borrow::Borrow;
 use std::sync::Arc;
 
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::column::{Collation, Column, Nulls};
@@ -13,7 +14,7 @@ use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
 use super::tab::Tab;
 use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TAB, Table, TableColumn, TableFilter};
-use crate::form::OPTIONS_LIMIT;
+use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::resource::{RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
@@ -49,6 +50,24 @@ impl<M: 'static> Table<M> {
         self.filters
             .iter()
             .filter(|filter| filter.filter().column().is_none_or(|column| !self.is_withheld(column)))
+    }
+
+    /// The JSON Schema 2020-12 of the filters' values, which a client that lists the records without
+    /// the panel's pages, such as an MCP client, sends by filter name: an object of the filters the
+    /// table offers, each by [`TableFilter::json_schema`], titled by its label, and closed to any
+    /// other name. A filter whose value JSON Schema doesn't describe, a
+    /// [`QueryBuilder`](super::QueryBuilder)'s, is left out.
+    pub fn filters_json_schema(&self) -> Schema {
+        let mut properties = Map::new();
+        for filter in self.shown_filters() {
+            let mut value = filter.json_schema();
+            if value.as_bool() == Some(false) {
+                continue;
+            }
+            value.insert("title".into(), filter.filter().label().into());
+            properties.insert(filter.filter().name().to_owned(), value.to_value());
+        }
+        json_schema::object(properties, Vec::new(), true)
     }
 
     /// The filter that reads `filter[name]`.

@@ -38,6 +38,8 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 form_urlencoded = "1"
 jsonschema = { workspace = true, optional = true }
+# `halogen::json::Schema`: a field's, a filter's and an input's JSON Schema, a JSON value that names no derive.
+schemars.workspace = true
 percent-encoding = "2"
 # Reads the host's model structs for `make:halogen-resource --generate`.
 syn = { version = "2", features = ["full", "visit"], optional = true }
@@ -116,6 +118,8 @@ features = ["laravel-rust/database-postgres"]
 # A driver for the crate's own tests, which the host picks in an application.
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
+# Checks the JSON Schemas of fields, filters and inputs against the 2020-12 meta-schema, and values against them.
+jsonschema.workspace = true
 # The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
 p256 = { version = "0.14.0", features = ["pkcs8"] }
 # The timebox's tests, on a paused clock, and the warning it logs.

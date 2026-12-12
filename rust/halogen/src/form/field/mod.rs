@@ -9,20 +9,22 @@ use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
 use laravel::validation::Rule;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 pub(crate) use self::macros::{derived, field, trimmed};
-use super::Operation;
 use super::defaults::FormDefaults;
 use super::expr::{FieldState, any_of, fields_read};
 use super::fields::file_upload::Upload;
 use super::fields::repeater::Items;
 use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
+use super::json_schema::{any, nullable};
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use super::state::StateHook;
 use super::text::{Slot, Text};
+use super::{FieldAccess, Operation};
 use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
 use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
@@ -88,6 +90,7 @@ pub struct Field {
     max_items_for_processing: Option<usize>,
     extra_input: bool,
     value_type: Option<&'static str>,
+    value_json_schema: Option<fn() -> Schema>,
     unique_where: Option<UniqueWhere>,
     unique_in: Option<UniqueIn>,
     live: Option<LiveField>,
@@ -168,6 +171,7 @@ impl Field {
             max_items_for_processing: None,
             extra_input: false,
             value_type: None,
+            value_json_schema: None,
             unique_where: None,
             unique_in: None,
             live: None,
@@ -332,6 +336,54 @@ impl Field {
     /// record's value when its input is blank.
     pub fn is_dehydrated(&self, value: &Value) -> bool {
         !self.password || !is_blank(value)
+    }
+
+    /// The JSON Schema 2020-12 of the value that the field takes, which a client that writes without
+    /// the panel's pages, such as an MCP client, fills in: its column's (see
+    /// [`FormValue::json_schema`]), or an editor's content or a list's items, with what its rules
+    /// and options allow, titled by its label, described by its plain helper text, and with its
+    /// default.
+    pub fn json_schema(&self) -> Schema {
+        self.json_schema_for(Operation::Create, &FieldAccess::default())
+    }
+
+    /// [`json_schema`](Self::json_schema) on `operation`'s page, for a user with `access` to its
+    /// form, which narrows a list's items.
+    pub(crate) fn json_schema_for(&self, operation: Operation, access: &FieldAccess) -> Schema {
+        let base = match &self.items {
+            Some(items) => items.json_schema(self.name, operation, access),
+            None => self.value_json_schema.map_or_else(any, |schema| schema()),
+        };
+        let mut value = self.rules.json_schema(base);
+        if self.nullable {
+            value = nullable(value);
+        }
+        value.insert("title".into(), self.label().into());
+        let description = self.helper_text.as_ref().and_then(Text::plain_text);
+        let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
+        let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");
+        let description = [description.as_deref(), attachments]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+        if !description.is_empty() {
+            value.insert("description".into(), description.join(" ").into());
+        }
+        if let Some(default) = access.default_of(self.name).or(self.default.as_ref()) {
+            value.insert("default".into(), default.clone());
+        }
+        value
+    }
+
+    /// Whether the field uploads files, which a client that writes without the panel's pages can't
+    /// send: a [`FileUpload`](crate::form::FileUpload), but not an editor, whose content it can.
+    pub fn is_file_upload(&self) -> bool {
+        self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
+    }
+
+    /// Gives the field the JSON Schema of the value it takes, its column's by default.
+    pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
+        self.value_json_schema = Some(json_schema);
     }
 
     /// Whether the field is a password, whose value no page receives.

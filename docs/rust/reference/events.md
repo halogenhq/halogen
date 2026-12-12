@@ -10,13 +10,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Panel events expose writes and access decisions to application listeners. [The write lifecycle](../concepts/writes.md) explains transaction boundaries. The events of personal access tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
+Panel events expose writes and access decisions to your application's listeners. [The write lifecycle](../concepts/writes.md) explains their transaction boundaries. The events of personal access tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
-Panel writes dispatch events with primary keys, even when routes use slugs. Direct model writes use framework model events instead. Changed form attributes appear as `FieldChange { field, old, new }`: creates have null old values and deletes null resulting values. Secrets use `[redacted]`; many-to-many values are string keys.
+The panel's writes dispatch events that carry primary keys, even where routes use slugs. Writes of your own code to a model dispatch the framework's model events instead. Changed form attributes appear as `FieldChange { field, old, new }`: a create has null old values and a delete null new ones. Secret values read `[redacted]`, and many-to-many values are string keys.
 
-`change(field)` returns a matching change. Dispatch-time listeners share the write transaction; ordinary listeners run after commit. Jobs inherit actor and panel context, and tenant identity is read through `halogen::tenancy::key`.
+`change(field)` returns the change of one field. Listeners registered with `#[listener(at_dispatch)]` run inside the write's transaction; other listeners run after the commit. A job that a write dispatches inherits the request's actor, panel and origin, and reads the tenant through `halogen::tenancy::key`.
 
 | Event | When |
 |---|---|
@@ -32,8 +32,11 @@ Panel writes dispatch events with primary keys, even when routes use slugs. Dire
 | `resource` | `String` | The resource's slug, such as `orders` |
 | `key` | `Value` | The record's primary key, such as `42`, even when its URL uses a slug |
 | `actor` | `Value` | The key of the user who wrote |
+| `origin` | `Origin` | Where the write comes from: `Origin::Panel` for the panel's pages, or the client that acted as the user, with its name and its token's ID |
 | `action` | `String` | `ActionRan` and `BulkActionRan` only: the action's wire name, such as `mark-as-shipped` |
 | `changes` | `Vec<FieldChange>` | The form's fields whose columns the write changed |
+
+`Origin` is `Panel`, `Mcp { client, token }` for an AI client of the [MCP server](../integrations/mcp-server.md), `Api { client, token }` for a client of the [HTTP API](../integrations/http-api.md), or `Assistant` for the panel's [assistant](../integrations/assistant.md). `Origin::current()` reads the origin of the request or job that runs, `Origin::Panel` outside one. A token's ID names the credential, never its secret.
 
 ```rust,standalone_crate {title="src/listeners/products.rs"}
 # use app::*;
@@ -64,7 +67,7 @@ pub async fn unfeature_sold_out(event: Event<RecordUpdated>) -> laravel::Result<
 
 ## Security events
 
-Security events log through tracing before listener dispatch. Listener errors are reported without failing the request. Paths omit query strings; actor keys are JSON values, filenames optional strings and row counts unsigned integers. Restrict access to identifiers retained in logs.
+Security events log through `tracing` before their listeners run. A listener's error is reported without failing the request. Paths leave out query strings; actor keys are JSON values, file names optional strings and row counts unsigned integers. Restrict who reads the logs that keep these identifiers.
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
@@ -74,13 +77,15 @@ Security events log through tracing before listener dispatch. Listener errors ar
 | `LoggedOut` | A logout | `panel`, `actor` | `info` |
 | `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `panel`, `login`, `ip` | `info` |
 | `PasswordReset` | A replacement password set through a reset link, which logs the user's other sessions out | `panel`, `actor`, `ip` | `info` |
-| `AuthorizationDenied` | A `403` to a logged-in user, or a save the policy denies, which returns to its form with a toast | `panel`, `actor`, `method`, `path` | `warn` |
+| `AuthorizationDenied` | A `403` to a logged-in user, or a save the policy denies, which returns to its form with a toast | `panel`, `actor`, `origin`, `method`, `path` | `warn` |
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `panel`, `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | An import the panel queued | `panel`, `resource`, `actor`, `rows` | `info` |
 
+The log line of `AuthorizationDenied` names its origin's kind and its client's name, never the token's ID.
+
 ## Account events
 
-Account events use the same dispatch and logging rules. Actor and impersonated keys are JSON values; panel and IP fields are strings. Passwords are excluded.
+Account events follow the same dispatch and logging rules. Actor and impersonated keys are JSON values; panel and IP fields are strings. No event carries a password.
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
@@ -95,9 +100,9 @@ Account events use the same dispatch and logging rules. Actor and impersonated k
 
 ## Realtime events
 
-Broadcast messages identify changes so each browser reloads through its own policy and scope. `RecordsChanged` includes panel, optional tenant, resource, key, actor and deletion flag. Discussion changes carry a message ID.
+Broadcast messages identify a change, and each browser reloads what changed through its own user's policy and scope. `RecordsChanged` carries the panel, the tenant when there is one, the resource, the key, the actor and whether the record was deleted. A discussion's change carries the message's ID.
 
-Channel names strip outer path slashes and replace inner slashes with semicolons. Tenant segments precede resources. An invalid record-channel key falls back to the resource channel. Notifications broadcast on the recipient channel.
+A channel's name drops the panel path's outer slashes and turns its inner slashes into semicolons. A tenant's segment comes before the resource. A record key that can't name a channel falls back to the resource's channel. Notifications broadcast on their recipient's channel.
 
 | Event | Module | Channels | Fields |
 |---|---|---|---|
@@ -106,10 +111,11 @@ Channel names strip outer path slashes and replace inner slashes with semicolons
 
 ## Testing events
 
-Use event and broadcast fakes with `assert_write_event`, `assert_security_event` and `assert_record_broadcast`. Test database and notification delivery separately when fakes suppress listeners. See [event tests](../testing/events-and-notifications.md).
+Fake events and broadcasts, then assert with `assert_write_event`, `assert_security_event` and `assert_record_broadcast`. A fake holds back listeners, so test database and notification delivery in tests of their own. [Test events, notifications and collaboration](../testing/events-and-notifications.md) shows each.
 
 ## See also
 
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Set up tests](../testing/set-up.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
+- How-to: [Keep an activity log](../resources/activity-log.md)
+- Explanation: [The life of a write](../concepts/writes.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

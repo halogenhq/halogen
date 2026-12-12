@@ -143,6 +143,14 @@
                     "description": "What happened, in the panel's words: \"Created\", or an action's label.",
                     "type": "string"
                 },
+                "origin": {
+                    "description": "Where the entry comes from, when it isn't the panel's own pages: a client that acted as the\nactor.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ActivityOrigin"
+                        }
+                    ]
+                },
                 "recordKey": {
                     "description": "The record's key, when the entry has a record.",
                     "type": "string"
@@ -260,6 +268,47 @@
                 {
                     "const": "security",
                     "description": "A user logged in or out, reset their password, was denied a request, or exported or imported\nrecords: an entry with an actor and no record."
+                }
+            ]
+        },
+        "ActivityOrigin": {
+            "title": "ActivityOrigin",
+            "additionalProperties": false,
+            "description": "Where an entry of the activity log comes from, when it isn't the panel's own pages.",
+            "properties": {
+                "client": {
+                    "description": "The client's name, such as `Claude`, for an MCP or an API client.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "What the client is.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ActivityOriginKind"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "kind"
+            ],
+            "type": "object"
+        },
+        "ActivityOriginKind": {
+            "title": "ActivityOriginKind",
+            "description": "What acted as the actor of an entry of the activity log.",
+            "oneOf": [
+                {
+                    "const": "mcp",
+                    "description": "An AI client, through the panel's MCP server."
+                },
+                {
+                    "const": "api",
+                    "description": "A client of the panel's HTTP API."
+                },
+                {
+                    "const": "assistant",
+                    "description": "The panel's assistant."
                 }
             ]
         },

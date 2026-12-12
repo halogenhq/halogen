@@ -3,6 +3,7 @@
 //! Filament's `HasLabel` enums do.
 
 use laravel::db::Json;
+use schemars::Schema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -140,6 +141,15 @@ impl<E: HasOptions + Serialize + DeserializeOwned + Send> FormValue for E {
     #[track_caller]
     fn encode(input: E) -> Value {
         serde_json::to_value(input).expect("a value with options serializes as its serde name")
+    }
+
+    /// Each value by its serde name, titled by its label.
+    fn json_schema() -> Schema {
+        crate::form::json_schema::one_of(
+            E::options()
+                .into_iter()
+                .map(|(value, label)| (Self::encode(value), label)),
+        )
     }
 }
 

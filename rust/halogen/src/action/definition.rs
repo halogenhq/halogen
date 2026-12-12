@@ -230,6 +230,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) per_record: PerRecord<M>,
     requires_confirmation: bool,
     requires_password_confirmation: bool,
+    pub(super) destructive: bool,
     pub(super) modal: Modal,
     pub(super) record_modal: RecordModal<M>,
     pub(super) form: Option<Form<I>>,
@@ -266,6 +267,7 @@ impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
             .debug_struct("ActionDefinition")
             .field("requires_confirmation", &self.requires_confirmation)
             .field("requires_password_confirmation", &self.requires_password_confirmation)
+            .field("destructive", &self.destructive)
             .field("has_steps", &self.has_steps)
             .field(
                 "deselect_records_after_completion",
@@ -291,6 +293,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             per_record: PerRecord::default(),
             requires_confirmation: false,
             requires_password_confirmation: false,
+            destructive: false,
             modal: Modal::default(),
             record_modal: RecordModal::default(),
             form: None,
@@ -390,6 +393,15 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Asks the user to confirm before the action runs.
     pub fn requires_confirmation(mut self) -> Self {
         self.requires_confirmation = true;
+        self
+    }
+
+    /// Marks the action as one that destroys or unlinks what it runs on, as the built-in delete,
+    /// force delete, detach and dissociate actions do, so that a client that runs it without the
+    /// panel's pages, such as an MCP client, asks before it does. The panel's own trigger asks only
+    /// when [`requires_confirmation`](Self::requires_confirmation) says so.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
         self
     }
 

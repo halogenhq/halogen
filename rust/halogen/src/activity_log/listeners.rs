@@ -17,7 +17,7 @@ use super::BATCH;
 use super::store::{NewActivity, UserActivity, key_text};
 use crate::events::{
     ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportStarted, LoggedIn, LoggedOut,
-    PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
+    Origin, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
 };
 use crate::panel::AnyPanel;
 
@@ -69,6 +69,7 @@ pub(crate) fn listen<U: 'static>(
                         }
                         let activity = NewActivity {
                             user: $e.actor.clone(),
+                            origin: $e.origin.clone(),
                             panel: $e.panel.clone(),
                             resource: Some($e.resource.clone()),
                             record_key: Some(key_text(&$e.key)),
@@ -92,7 +93,7 @@ pub(crate) fn listen<U: 'static>(
     }
 
     macro_rules! security {
-        ($($event:ty => $name:literal, |$e:ident| $resource:expr, [$($detail:expr),*];)*) => {
+        ($($event:ty => $name:literal, |$e:ident| $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen(move |$e: Event<$event>| {
@@ -104,6 +105,7 @@ pub(crate) fn listen<U: 'static>(
                         }
                         let activity = NewActivity {
                             user: $e.actor.clone(),
+                            origin: $origin,
                             panel: $e.panel.clone(),
                             resource,
                             record_key: None,
@@ -119,14 +121,15 @@ pub(crate) fn listen<U: 'static>(
         };
     }
     security! {
-        LoggedIn => "logged_in", |event| None, [detail("ip", json!(event.ip))];
-        LoggedOut => "logged_out", |event| None, [];
-        PasswordReset => "password_reset", |event| None, [detail("ip", json!(event.ip))];
-        AuthorizationDenied => "authorization_denied", |event| None,
+        LoggedIn => "logged_in", |event| None, Origin::Panel, [detail("ip", json!(event.ip))];
+        LoggedOut => "logged_out", |event| None, Origin::Panel, [];
+        PasswordReset => "password_reset", |event| None, Origin::Panel, [detail("ip", json!(event.ip))];
+        AuthorizationDenied => "authorization_denied", |event| None, event.origin.clone(),
             [detail("method", json!(event.method)), detail("path", json!(event.path))];
-        ExportDownloaded => "export_downloaded", |event| Some(event.resource.clone()),
+        ExportDownloaded => "export_downloaded", |event| Some(event.resource.clone()), Origin::current(),
             [detail("file", json!(event.file))];
-        ImportStarted => "import_started", |event| Some(event.resource.clone()), [detail("rows", json!(event.rows))];
+        ImportStarted => "import_started", |event| Some(event.resource.clone()), Origin::current(),
+            [detail("rows", json!(event.rows))];
     }
 }
 

@@ -202,6 +202,14 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     fn record_options(&self) -> Option<&RecordOptions> {
         None
     }
+
+    /// The JSON Schema 2020-12 of the filter's value, which a client that lists the records without
+    /// the panel's pages, such as an MCP client, sends as JSON, and [`FilterValue::from_json`]
+    /// reads: any text by default, and `false`, which no value passes, for a value that JSON Schema
+    /// doesn't describe.
+    fn json_schema(&self) -> schemars::Schema {
+        crate::form::json_schema::schema(serde_json::json!({ "type": "string" }))
+    }
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -273,6 +281,10 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 
     fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
         (**self).without_columns(withheld)
+    }
+
+    fn json_schema(&self) -> schemars::Schema {
+        (**self).json_schema()
     }
 }
 

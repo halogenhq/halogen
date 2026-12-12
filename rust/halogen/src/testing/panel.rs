@@ -22,7 +22,6 @@ use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
-use crate::origin::Origin;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
@@ -32,6 +31,7 @@ use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
+use crate::workplace::Workplace;
 use crate::{
     Admin, Cluster, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
     SavedViewChanges,
@@ -1487,7 +1487,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     pub async fn scope<R>(&self, callback: impl AsyncFnOnce() -> laravel::Result<R>) -> laravel::Result<R> {
         self.app
             .scope(async || {
-                self.origin().await?.enter();
+                self.workplace().await?.enter();
                 callback().await
             })
             .await
@@ -1502,13 +1502,13 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     }
 
     /// The panel and the tenant of the requests, as a request of the panel keeps them.
-    async fn origin(&self) -> laravel::Result<Origin> {
+    async fn workplace(&self) -> laravel::Result<Workplace> {
         let panel = self.registered().await?;
         let tenant = self
             .tenant
             .as_ref()
             .map(|tenant| tenant(panel.tenancy.attribute()))
             .transpose()?;
-        Ok(Origin::of(&panel, tenant))
+        Ok(Workplace::of(&panel, tenant))
     }
 }

@@ -79,8 +79,8 @@ pub const RECORD_LOCK_SECONDS: i64 = 60;
 ///
 /// Fails when the cache's default store isn't defined.
 pub fn record_lock(slug: &str, column: &str, value: &Value) -> laravel::Result<Lock> {
-    let place = crate::origin::Origin::current().place();
-    let identity = Sha256::digest(format!("{place}\0{slug}\0{column}\0{value}"));
+    let workplace = crate::workplace::Workplace::current().key();
+    let identity = Sha256::digest(format!("{workplace}\0{slug}\0{column}\0{value}"));
     cache::lock(
         &format!("halogen.imports.record:{}", hex::encode(identity)),
         RECORD_LOCK_SECONDS.seconds(),
@@ -142,7 +142,7 @@ impl QueuedImport {
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was
     /// cancelled or that another import of the user's stopped from starting leaves them.
     pub async fn discard(&self) -> laravel::Result<()> {
-        self.origin.enter();
+        self.workplace.enter();
         self.forget().await
     }
 
@@ -192,7 +192,7 @@ mod tests {
             rows,
             chunk_size: 100,
             disk: None,
-            origin: crate::origin::Origin::default(),
+            workplace: crate::workplace::Workplace::default(),
             manager: None,
             connection: None,
         }

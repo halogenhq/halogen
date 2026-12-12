@@ -2,8 +2,10 @@ use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+use schemars::Schema;
+use serde_json::{Value, json};
 
-use crate::form::{Field, RuleKind, field};
+use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, SliderValue};
 use crate::schema;
 
@@ -22,6 +24,8 @@ pub struct Slider<M, V> {
     /// The bounds, which the bounds' rule shares.
     bounds: Arc<Mutex<[f64; 2]>>,
     step: Option<f64>,
+    /// The JSON Schema of the column's value, whose numbers the bounds then narrow.
+    value_json_schema: fn() -> Schema,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -39,21 +43,26 @@ impl<M, V: SliderValue> Slider<M, V> {
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
+        V: FormValue,
     {
-        let mut field = Field::of(&column, V::NULLABLE);
+        let mut field = Field::of(&column, <V as SliderValue>::NULLABLE);
+        field.set_json_schema(V::json_schema);
         let bounds = Arc::new(Mutex::new([0.0, 100.0]));
         let rule = Bounds {
             bounds: Arc::clone(&bounds),
             range: V::RANGE,
         };
         field.rules_mut().add(RuleKind::SliderBounds, Rule::custom(rule));
-        Self {
+        let mut slider = Self {
             field,
             range: V::RANGE,
             bounds,
             step: None,
+            value_json_schema: V::json_schema,
             model: PhantomData,
-        }
+        };
+        slider.settle_json_bounds();
+        slider
     }
 
     /// Sets the lowest value, which the server requires too.
@@ -73,11 +82,47 @@ impl<M, V: SliderValue> Slider<M, V> {
         self
     }
 
-    fn bound(self, end: usize, value: V::Number) -> Self {
+    fn bound(mut self, end: usize, value: V::Number) -> Self {
         if let Some(value) = number(value) {
             self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner())[end] = value;
+            self.settle_json_bounds();
         }
         self
+    }
+}
+
+impl<M, V> Slider<M, V> {
+    /// Gives the field's JSON Schema the bounds, on its value or on each end of its range.
+    fn settle_json_bounds(&mut self) {
+        let [min, max] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (min, max) = (json_bound(min), json_bound(max));
+        let rules = self.field.rules_mut();
+        if !self.range {
+            rules.json_keyword("minimum", min);
+            rules.json_keyword("maximum", max);
+            return;
+        }
+        let value = (self.value_json_schema)();
+        let mut end = value
+            .get("prefixItems")
+            .and_then(|ends| ends.get(0))
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        end["minimum"] = min;
+        end["maximum"] = max;
+        rules.json_keyword("prefixItems", json!([end, end]));
+    }
+}
+
+/// A bound as JSON, a whole number without its fraction.
+fn json_bound(bound: f64) -> Value {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "a whole number that a JavaScript number holds"
+    )]
+    match bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
+        true => json!(bound as i64),
+        false => json!(bound),
     }
 }
 

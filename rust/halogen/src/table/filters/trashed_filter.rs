@@ -1,5 +1,8 @@
 use std::marker::PhantomData;
 
+use schemars::Schema;
+
+use crate::form::json_schema::one_of;
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
@@ -65,6 +68,14 @@ impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
             "0" | "false" => Some(Constraint::Trashed(Trashed::Only)),
             _ => None,
         }
+    }
+
+    /// `true` or `false`, titled as the catalog's `en` words them.
+    fn json_schema(&self) -> Schema {
+        one_of([
+            (true.into(), "With deleted records".to_owned()),
+            (false.into(), "Only deleted records".to_owned()),
+        ])
     }
 }
 

@@ -1,8 +1,10 @@
 use std::marker::PhantomData;
 
+use schemars::Schema;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
 use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
@@ -27,6 +29,8 @@ pub const EMPTY_OPTION: &str = "__empty";
 pub struct SelectFilter<M, V = (), R = ()> {
     filter: Filter,
     decode: fn(&str) -> Option<Value>,
+    /// The JSON Schema of a value of the column, or of a related record's key.
+    value_json_schema: fn() -> Schema,
     options: Vec<String>,
     multiple: bool,
     empty_option: bool,
@@ -52,7 +56,11 @@ impl<M> SelectFilter<M> {
         C::Value: FormValue,
         <C::Value as FormValue>::Input: Serialize,
     {
-        SelectFilter::with_filter(Filter::new(column.name()), decode::<C::Value>)
+        SelectFilter::with_filter(
+            Filter::new(column.name()),
+            decode::<C::Value>,
+            <C::Value as FormValue>::json_schema,
+        )
     }
 
     /// A select over the records that `relation`, a relation such as `Post::user`, relates, each
@@ -78,7 +86,11 @@ impl<M> SelectFilter<M> {
         T::Value: Searchable,
     {
         let name = relation_name::<R>();
-        let mut select = SelectFilter::with_filter(Filter::new(name), |key| Some(Value::String(key.to_owned())));
+        let mut select = SelectFilter::with_filter(
+            Filter::new(name),
+            |key| Some(Value::String(key.to_owned())),
+            || json_schema::schema(json!({ "type": ["string", "integer"] })),
+        );
         select.relationship =
             Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<R>>::Related>());
         select
@@ -126,10 +138,11 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
 }
 
 impl<M, V, R> SelectFilter<M, V, R> {
-    fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>) -> Self {
+    fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>, value_json_schema: fn() -> Schema) -> Self {
         Self {
             filter,
             decode,
+            value_json_schema,
             options: Vec::new(),
             multiple: false,
             empty_option: false,
@@ -308,6 +321,42 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
 
     fn record_options(&self) -> Option<&RecordOptions> {
         self.relationship.as_ref()
+    }
+
+    /// One of the options, each the column's value that it filters by, titled by its label, or with
+    /// none, a value of the column or a related record's key; a list of them for a
+    /// [`multiple`](SelectFilter::multiple) filter. The empty option is
+    /// [`EMPTY_OPTION`].
+    fn json_schema(&self) -> Schema {
+        let labels = self.filter.prop_value("options").and_then(Value::as_object);
+        let mut choices: Vec<(Value, String)> = self
+            .options
+            .iter()
+            .filter_map(|option| {
+                let label = labels.and_then(|labels| labels.get(option)).and_then(Value::as_str);
+                Some(((self.decode)(option)?, label.unwrap_or_default().to_owned()))
+            })
+            .collect();
+        let empty = self
+            .filter
+            .prop_text("emptyOptionLabel")
+            .unwrap_or_else(|| "None".to_owned());
+        let value = match (choices.is_empty(), self.empty_option) {
+            (true, false) => (self.value_json_schema)(),
+            (true, true) => json_schema::schema(json!({
+                "anyOf": [(self.value_json_schema)(), { "const": EMPTY_OPTION, "title": empty }],
+            })),
+            (false, empty_option) => {
+                if empty_option {
+                    choices.push((EMPTY_OPTION.into(), empty));
+                }
+                one_of(choices)
+            }
+        };
+        match self.multiple {
+            true => array_of(value),
+            false => value,
+        }
     }
 }
 

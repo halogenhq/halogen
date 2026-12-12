@@ -6,6 +6,7 @@ use std::marker::PhantomData;
 
 use laravel::auth::Access;
 use laravel::rate_limit;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::definition::{Fill, RateLimit};
@@ -66,6 +67,9 @@ pub(super) trait Runner<R: ModelResource>: Send + Sync {
 
     /// The rules of the modal's file field at `path`, for which `user` uploads a file.
     fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
+
+    /// The JSON Schema of the input that a run by `user` takes.
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
 }
 
 pub(super) struct Typed<A: Action<R>, R: ModelResource> {
@@ -81,6 +85,10 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
 
     fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
         Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
+        Box::pin(input_json_schema(self.form.as_ref(), user))
     }
 
     fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value> {
@@ -200,6 +208,18 @@ pub(super) async fn modal_for<I: 'static, U: Send + Sync + 'static>(
     match form {
         Some(form) => Ok(Some(form.schema_for(user).await?.0.components)),
         None => Ok(None),
+    }
+}
+
+/// The JSON Schema of the input that the modal `form` takes from `user`, which validates it as a
+/// create form does, or without a modal, the input's own.
+pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+) -> laravel::Result<Schema> {
+    match form {
+        Some(form) => Ok(form.json_schema(Operation::Create, &form.access(user).await?)),
+        None => Ok(I::json_schema()),
     }
 }
 
@@ -345,7 +365,7 @@ pub(super) async fn throttle<U: PanelUser>(
     let (Some(rate_limit), None) = (rate_limit, Precognition::current()) else {
         return Ok(());
     };
-    let (path, actor) = crate::macro_support::origin(user)?;
+    let (path, actor, _) = crate::macro_support::written_by(user)?;
     let key = format!("halogen.action:{path}|{scope}|{actor}");
     let Some(notification) = &rate_limit.notification else {
         let panel = crate::panel::current::<U>().await?;

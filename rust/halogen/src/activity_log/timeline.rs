@@ -12,12 +12,12 @@ use serde_json::{Map, Value};
 use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
 use crate::Resource;
-use crate::events::{FieldChange, MASKED};
+use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::FieldAccess;
 use crate::http::PanelUser;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
-use crate::schema::{self, ActivityKind};
+use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 
 /// The events of the writes that have no action, which name their own kinds, with their labels' keys.
 pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
@@ -257,6 +257,7 @@ pub(crate) fn entry<U: PanelUser>(
         event: stored.event,
         label,
         actor,
+        origin: origin(stored.origin),
         resource_label: narrowing.map(|narrowing| narrowing.model_label.clone()),
         resource: stored.resource,
         record_key: stored.record_key,
@@ -264,6 +265,33 @@ pub(crate) fn entry<U: PanelUser>(
         batch_size: stored.batch_size.filter(|_| kind == ActivityKind::BulkAction),
         changes,
         created_at: stored.created_at,
+    })
+}
+
+/// Where an entry comes from as the page shows it: nothing for the panel's own pages, and the client's
+/// name, never its token, for a client.
+fn origin(origin: Origin) -> Option<ActivityOrigin> {
+    let (kind, client) = match origin {
+        Origin::Mcp { client, .. } => (ActivityOriginKind::Mcp, Some(client)),
+        Origin::Api { client, .. } => (ActivityOriginKind::Api, Some(client)),
+        Origin::Assistant => (ActivityOriginKind::Assistant, None),
+        Origin::Panel => return None,
+    };
+    Some(ActivityOrigin { kind, client })
+}
+
+/// The actor's name as the log reads it, with the client that acted as them: "Minh Nguyen via
+/// Claude".
+pub(crate) fn actor_name<U: PanelUser>(panel: &AnyPanel<U>, entry: &schema::ActivityEntry) -> Option<String> {
+    let name = entry.actor.as_ref()?.name.clone();
+    let Some(origin) = &entry.origin else {
+        return Some(name);
+    };
+    Some(match (origin.kind, &origin.client) {
+        (ActivityOriginKind::Mcp, Some(client)) => panel.trans("activity.via", &[("name", &name), ("client", client)]),
+        (ActivityOriginKind::Mcp, None) => name,
+        (ActivityOriginKind::Api, _) => panel.trans("activity.via_api", &[("name", &name)]),
+        (ActivityOriginKind::Assistant, _) => panel.trans("activity.via_assistant", &[("name", &name)]),
     })
 }
 

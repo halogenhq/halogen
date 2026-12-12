@@ -196,9 +196,12 @@ impl<M, E> Builder<M, E> {
     /// Requires at least `count` blocks, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
         self.min_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -206,9 +209,12 @@ impl<M, E> Builder<M, E> {
     /// one once there are `count`.
     pub fn max_items(mut self, count: u32) -> Self {
         self.max_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 

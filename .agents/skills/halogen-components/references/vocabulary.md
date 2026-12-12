@@ -42,6 +42,7 @@ The word and the grammar around it come from different places. A concept's word 
 | saved view | A named list query and column layout that a user keeps | preset, tab |
 | action | A typed operation with its authorization, input, handler and result | command, button, operation |
 | trigger | The button, link or menu item that starts an action | action, button (any other) |
+| destructive | An action whose run deletes, detaches or dissociates records, which `ActionDefinition::destructive` marks, as the delete, force delete, detach and dissociate actions are, so a client asks before it runs one | dangerous, danger (a color) |
 | widget | A stats, chart, table or custom block on a dashboard or a resource's page | card, component, panel |
 | render hook | A named place of the layout where a host's component renders | slot, hook (a lifecycle hook) |
 
@@ -64,6 +65,7 @@ The word and the grammar around it come from different places. A concept's word 
 | replaced write | A write that a resource's `create_record`, `save_record` or `delete_record`, or an action's `create_with`, `save_with` or `delete_with`, makes in place of the model's, inside the same write path | custom write, override |
 | version | The record's version that a write carries, so a stale save is refused | revision, lock |
 | join row | The row of a `#[belongs_to_many]` relation's join table that links two records, with its own columns on a `#[join_row]` struct, as laravel-rust names it | pivot, pivot row, link |
+| origin | Where a write comes from, which the write events, `AuthorizationDenied` and the activity log carry: the panel's pages, an AI client through the MCP server, a client of the HTTP API or the panel's assistant (`halogen::events::Origin`), read "Minh Nguyen via Claude" | source, channel, context, client (the origin's named client) |
 
 ### Rules and decisions
 
@@ -85,6 +87,7 @@ The word and the grammar around it come from different places. A concept's word 
 |---|---|---|
 | schema | The versioned JSON that the builders emit and a renderer draws | config, payload, layout |
 | contract | The JSON Schema files of `contract/v1` that describe the schema and every other part of the wire | spec, types, API |
+| JSON Schema | A JSON Schema 2020-12 document that describes the JSON a client may send: a field's, a form's, an input's or a filter's value, which `json_schema` returns | schema (the renderer's JSON), contract, input schema |
 | wire | Everything that travels between a backend and a renderer: the schema, the props, the flash, the query string and the broadcasts | API, protocol, payload |
 | props | A page's Inertia props, or what a host's component receives | data, state, payload |
 | page component | The Inertia component name of a page, a variant of `PageComponent` | template, view, route name |

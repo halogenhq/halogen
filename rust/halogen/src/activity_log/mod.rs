@@ -16,6 +16,7 @@
 //!     pub event: String,
 //!     pub batch: Option<String>,
 //!     pub tenant: Option<String>,
+//!     pub origin: Option<Json<halogen::events::Origin>>,
 //!     pub changes: Json<Vec<halogen::events::FieldChange>>,
 //!     pub created_at: Timestamp,
 //! }
@@ -31,7 +32,8 @@
 //! The panel listens at dispatch to its own write events (D25): [`RecordCreated`], [`RecordUpdated`],
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], so that each entry is written inside the
 //! write's transaction, and commits or rolls back with it. The entries of one bulk run share a
-//! batch. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
+//! batch, and each entry keeps its event's [`Origin`], which the column leaves empty for the panel's
+//! own pages. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`PasswordReset`], [`AuthorizationDenied`],
 //! [`ExportDownloaded`] and [`ImportStarted`].
@@ -53,7 +55,8 @@
 //! ability allows. [`NavigationItem::activity`](crate::NavigationItem::activity) places its item in
 //! the navigation, and [`ActivityUrl`] links to it with its filters set, such as one actor's. An
 //! entry keeps the changes as its event carried them, projected and masked, and each read narrows
-//! them to the fields that the viewer may see then.
+//! them to the fields that the viewer may see then. An entry of a client names it after its actor,
+//! as "Minh Nguyen via Claude".
 //!
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated
@@ -66,6 +69,7 @@
 //! [`AuthorizationDenied`]: crate::events::AuthorizationDenied
 //! [`ExportDownloaded`]: crate::events::ExportDownloaded
 //! [`ImportStarted`]: crate::events::ImportStarted
+//! [`Origin`]: crate::events::Origin
 
 pub(crate) mod listeners;
 pub(crate) mod page;

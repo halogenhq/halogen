@@ -44,7 +44,6 @@ mod model_database;
 mod navigation;
 mod notification;
 mod options;
-mod origin;
 mod page;
 mod panel;
 mod panel_id;
@@ -65,6 +64,7 @@ mod theme;
 mod trace;
 mod url;
 pub mod widgets;
+mod workplace;
 
 pub use action::{
     Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
@@ -122,6 +122,10 @@ pub mod json {
     /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
     pub use serde::{Serialize, Serializer};
     pub use serde_json::{Map, from_str, from_value, to_value};
+
+    /// The JSON Schema 2020-12 of a value that a write takes or a read returns, as a field's, a
+    /// filter's and an input's `json_schema` give it: inline, without `$schema` or `$ref`.
+    pub use schemars::Schema;
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.

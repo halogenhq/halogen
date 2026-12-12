@@ -1,4 +1,4 @@
-use halogen::events::FieldChange;
+use halogen::events::{FieldChange, Origin};
 use laravel::db::Json;
 use laravel::model::model;
 use laravel::str::Ulid;
@@ -20,6 +20,7 @@ pub struct ActivityEntry {
     pub event: String,
     pub batch: Option<String>,
     pub tenant: Option<String>,
+    pub origin: Option<Json<Origin>>,
     pub changes: Json<Vec<FieldChange>>,
     pub created_at: Timestamp,
 }

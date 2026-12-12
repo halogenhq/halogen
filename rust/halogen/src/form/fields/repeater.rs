@@ -9,12 +9,14 @@ use std::sync::Arc;
 
 use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
-use serde_json::{Map, Value};
+use schemars::Schema;
+use serde_json::{Map, Value, json};
 
 use super::repeater_relationship::{HasMany, Relation};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
 use crate::form::expr::FieldStates;
+use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, FieldAccess, Form, FormComponent, FormValue, Operation, Responsive, RuleKind, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
@@ -262,9 +264,12 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn min_items(mut self, count: u32) -> Self {
         self.min_items = Some(count);
         self.check_counts();
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -293,9 +298,12 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn max_items(mut self, count: u32) -> Self {
         self.max_items = Some(count);
         self.check_counts();
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 
@@ -705,6 +713,36 @@ impl Items {
         self.has_many.as_ref()
     }
 
+    /// The JSON Schema of the list `list` on `operation`'s page, for a user with `access` to the form
+    /// that holds it: an array of its items, each the object of its form's fields, or of a builder's
+    /// blocks, one of its types with its `data`.
+    pub(crate) fn json_schema(&self, list: &str, operation: Operation, access: &FieldAccess) -> Schema {
+        let values_key = self.form.values_key();
+        let kinds: Vec<Schema> = self
+            .kinds()
+            .into_iter()
+            .map(|kind| {
+                let values = kind
+                    .form
+                    .json_schema(operation, access.items(&item_key(list, kind.block)));
+                match (values_key, kind.block) {
+                    (Some(key), Some(block)) => schema(json!({
+                        "type": "object",
+                        "properties": { "type": { "const": block }, key: values },
+                        "required": ["type"],
+                    })),
+                    _ => values,
+                }
+            })
+            .collect();
+        let item = match <[Schema; 1]>::try_from(kinds) {
+            Ok([item]) => item,
+            Err(kinds) if kinds.is_empty() => Schema::from(false),
+            Err(kinds) => schema(json!({ "oneOf": kinds })),
+        };
+        array_of(item)
+    }
+
     /// The kinds of item of the list, each with the form it fills.
     pub(crate) fn kinds(&self) -> Vec<ItemKind<'_>> {
         self.form.kinds()
@@ -1087,6 +1125,9 @@ pub(crate) trait AnyForm: Send + Sync {
 
     /// `values` as the edit and View pages show them.
     fn format(&self, values: Value) -> laravel::Result<Value>;
+
+    /// The JSON Schema of an item's values on `operation`'s page, for a user with `access` to them.
+    fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema;
 }
 
 impl<I: 'static> AnyForm for Form<I> {
@@ -1115,6 +1156,10 @@ impl<I: 'static> AnyForm for Form<I> {
 
     fn format(&self, values: Value) -> laravel::Result<Value> {
         self.format_states(values)
+    }
+
+    fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema {
+        self.object_json_schema(operation, access, false)
     }
 }
 

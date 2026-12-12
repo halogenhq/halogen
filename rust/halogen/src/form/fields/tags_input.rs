@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use crate::form::{Field, MAX_ITEMS_FOR_PROCESSING, field, trimmed};
+use crate::form::{Field, FormValue, MAX_ITEMS_FOR_PROCESSING, field, trimmed};
 use crate::model_column::{ModelColumn, Text, TextList};
 use laravel::validation::Rule;
 
@@ -58,6 +58,7 @@ impl<M> TagsInput<M> {
         C::Value: TextList,
     {
         let mut field = Field::of(&column, false);
+        field.set_json_schema(<Vec<String> as FormValue>::json_schema);
         field.set_trims();
         field.set_default(Value::Array(Vec::new()));
         Self::with_field(field, None)
@@ -83,6 +84,7 @@ impl<M> TagsInput<M> {
         );
         let nullable = <C::Value as Text>::NULLABLE;
         let mut field = Field::of(&column, nullable);
+        field.set_json_schema(<Vec<String> as FormValue>::json_schema);
         field.set_trims();
         let split = separator.to_owned();
         field.add_format(move |value| match value {
@@ -154,9 +156,12 @@ impl<M> TagsInput<M> {
     /// Requires at least `count` tags when any is, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
         self.min_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -164,9 +169,12 @@ impl<M> TagsInput<M> {
     /// holds `count`.
     pub fn max_items(mut self, count: u32) -> Self {
         self.max_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 

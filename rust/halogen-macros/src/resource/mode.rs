@@ -490,7 +490,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 return ::core::result::Result::Ok(result);
             }
             let ran = async {
-                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                 let key = key_value(record)?;
                 ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
@@ -498,6 +498,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     resource: ::std::string::String::from(slug),
                     key,
                     actor,
+                    origin,
                     action: action.name().into(),
                     changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
                 })

@@ -6,6 +6,7 @@
 use std::marker::PhantomData;
 
 use laravel::validation::{InvalidInput, Rule, Rules};
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
@@ -75,6 +76,9 @@ pub trait FilterForm: Send + Sync {
 
     /// The chips that say what `value`, a valid value, keeps.
     fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator>;
+
+    /// The JSON Schema 2020-12 of the filter's input: an object of its fields.
+    fn json_schema(&self) -> Schema;
 }
 
 type BoxIndicators<I> = Box<dyn Fn(&I) -> Vec<Indicator> + Send + Sync>;
@@ -160,6 +164,11 @@ impl<I: Input + Sync> FilterForm for InputForm<I> {
     fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
         self.indicators.of(value)
     }
+
+    /// The form's fields, as its create form takes them.
+    fn json_schema(&self) -> Schema {
+        self.form.json_schema(Operation::Create, &FieldAccess::default())
+    }
 }
 
 /// The filter that [`CustomFilter::new`](crate::custom::CustomFilter::new) makes, of a `Table<M>`,
@@ -232,6 +241,10 @@ impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
     fn form(&self) -> Option<&dyn FilterForm> {
         Some(self)
     }
+
+    fn json_schema(&self) -> Schema {
+        FilterForm::json_schema(self)
+    }
 }
 
 impl<M: 'static, I: Input + Sync> FilterForm for HostFilter<M, I> {
@@ -246,6 +259,11 @@ impl<M: 'static, I: Input + Sync> FilterForm for HostFilter<M, I> {
 
     fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
         self.indicators.of(value)
+    }
+
+    /// The input's own (see [`Input::json_schema`]).
+    fn json_schema(&self) -> Schema {
+        I::json_schema()
     }
 }
 

@@ -1253,3 +1253,45 @@ fn a_modal_refuses_a_unique_value_with_no_table_to_check() {
     let form = crate::form::Form::<Post>::new().components((TextInput::new(Post::TITLE).unique(),));
     super::run::check_modal("invite", Some(&form));
 }
+
+#[test]
+fn an_action_says_whether_it_destroys_and_what_input_a_run_takes() {
+    let actions = Actions::<Notes>::new()
+        .add_with::<Archive>(|definition| definition.destructive())
+        .add::<Publish>()
+        .add_resource_action::<Tidy>();
+    let (archive, publish) = (actions.find("archive").unwrap(), actions.find("publish").unwrap());
+    assert!(archive.is_destructive());
+    assert!(!publish.is_destructive());
+    assert_eq!(
+        ready(publish.input_json_schema(&())).unwrap().unwrap().to_value(),
+        json!({
+            "type": "object",
+            "properties": { "note": { "type": "string", "maxLength": 10, "title": "Note" } },
+            "required": ["note"],
+            "additionalProperties": false,
+        })
+    );
+    assert_eq!(
+        ready(archive.input_json_schema(&())).unwrap().unwrap().to_value(),
+        json!({ "type": "object", "properties": {}, "additionalProperties": false })
+    );
+
+    let tidy = actions.find_record_less("tidy").unwrap();
+    assert!(!tidy.is_destructive());
+    let tidy = ready(tidy.input_json_schema(&())).unwrap().unwrap();
+    assert_eq!(tidy.get("required"), Some(&json!(["note"])));
+
+    let bulk = bulk_actions();
+    assert!(bulk.find("delete").unwrap().is_destructive());
+    let rename = bulk.find("rename-selected").unwrap();
+    assert!(!rename.is_destructive());
+    assert!(
+        ready(rename.input_json_schema(&()))
+            .unwrap()
+            .get("properties")
+            .unwrap()
+            .get("title")
+            .is_some()
+    );
+}
