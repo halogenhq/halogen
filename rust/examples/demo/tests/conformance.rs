@@ -77,6 +77,8 @@ cases! {
     authentication_login => "authentication/login",
     authentication_logout => "authentication/logout",
     authentication_throttle => "authentication/throttle",
+    authentication_password_reset_throttle => "authentication/password-reset-throttle",
+    authentication_password_update => "authentication/password-update",
     authentication_csrf_token_mismatch => "authentication/csrf-token-mismatch",
     lists_search => "lists/search",
     lists_sort_and_pages => "lists/sort-and-pages",
@@ -112,4 +114,5 @@ cases! {
     relation_managers_owner_policy => "relation-managers/owner-policy",
     relation_managers_related_scope => "relation-managers/related-scope",
     notifications_mark_read => "notifications/mark-read",
+    pages_schema_page_submit => "pages/schema-page-submit",
 }

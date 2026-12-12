@@ -34,11 +34,14 @@ var vi []byte
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
-// seconds.
+// seconds. The publication's settings are a page of the Administration
+// desk, and each staff member's profile leads the user menu. Staff reset a
+// forgotten password from the login page, by a link mailed to them.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
 		DatabaseTransactions().
+		PasswordReset().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
@@ -61,7 +64,9 @@ func Panel() *halogen.Panel[models.User] {
 		UserMenuItems(userMenuLinks()...).
 		DatabaseNotifications(Notifications).
 		Broadcasting().
-		Resources(newsroom()...)
+		Resources(newsroom()...).
+		Pages(SettingsPage()).
+		Profile(ProfilePage())
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
