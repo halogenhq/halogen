@@ -6,7 +6,7 @@ import (
 	"shop/models"
 )
 
-//#region tables/relationship-columns/4
+//#region tables/relationship-columns/3
 
 // OrdersTable lists the customers with how many orders each has placed.
 func OrdersTable(c *models.Customer) *table.Table {
@@ -15,9 +15,9 @@ func OrdersTable(c *models.Customer) *table.Table {
 	)
 }
 
-//#endregion tables/relationship-columns/4
+//#endregion tables/relationship-columns/3
 
-//#region tables/relationship-columns/6
+//#region tables/relationship-columns/5
 
 // SpentTable lists the customers with what their orders came to.
 func SpentTable(c *models.Customer) *table.Table {
@@ -26,9 +26,9 @@ func SpentTable(c *models.Customer) *table.Table {
 	)
 }
 
-//#endregion tables/relationship-columns/6
+//#endregion tables/relationship-columns/5
 
-//#region tables/relationship-columns/7
+//#region tables/relationship-columns/6
 
 // AverageOrderTable lists the customers with what their average order came
 // to.
@@ -38,9 +38,9 @@ func AverageOrderTable(c *models.Customer) *table.Table {
 	)
 }
 
-//#endregion tables/relationship-columns/7
+//#endregion tables/relationship-columns/6
 
-//#region tables/relationship-columns/8
+//#region tables/relationship-columns/7
 
 // ContactTable lists the customers by the number the team calls, or else
 // the address it writes to.
@@ -57,4 +57,4 @@ func ContactTable(c *models.Customer) *table.Table {
 	)
 }
 
-//#endregion tables/relationship-columns/8
+//#endregion tables/relationship-columns/7
