@@ -52,6 +52,7 @@ type Definition[M, I any] struct {
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
 	undoable             bool
+	queued               bool
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -344,6 +345,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	}
 	action.Inputs = inputs
 	if err := d.bindOptimistic(action); err != nil {
+		problems = append(problems, err)
+	}
+	if err := d.bindQueued(action); err != nil {
 		problems = append(problems, err)
 	}
 	if err := d.bindContent(action); err != nil {

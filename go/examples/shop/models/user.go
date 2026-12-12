@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/mail"
 )
 
+//#region tutorial/set-up/4
+
 // Role is what a member of the shop's team does, which the policies read.
 type Role string
 
@@ -20,6 +22,8 @@ const (
 	// RoleStaff reads it.
 	RoleStaff Role = "staff"
 )
+
+//#endregion tutorial/set-up/4
 
 // User is a member of the shop's team.
 type User struct {

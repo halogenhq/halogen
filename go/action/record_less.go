@@ -134,6 +134,9 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	if definition.downloads {
 		return nil, nil, fmt.Errorf("the %s action runs on no record: only a record action downloads", bound.Schema.Name)
 	}
+	if definition.queued {
+		return nil, nil, fmt.Errorf("the %s action runs on no record: only a record or bulk action runs on the queue", bound.Schema.Name)
+	}
 	if bound.Modal != nil {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so its modal has no record to start from: set ModalHeading, ModalDescription and the fields' defaults instead", bound.Schema.Name)
 	}

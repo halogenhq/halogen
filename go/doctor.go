@@ -106,7 +106,7 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 		findings = append(findings, "AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows.")
 	}
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
-		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued exports, imports and notifications run inside the request.", cfg.Queue.Default))
+		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default))
 	}
 	if store := p.notifications.store; store != nil {
 		exists, err := store.HasTable(ctx)

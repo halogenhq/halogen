@@ -1,6 +1,8 @@
 package policies
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
 
 	"demo/models"
@@ -23,5 +25,14 @@ func UpdateIssue(*models.Issue) auth.Ability[models.User] {
 
 // DeleteIssue lets the editors delete an issue.
 func DeleteIssue(*models.Issue) auth.Ability[models.User] {
+	return editors("The editors write the newsletter.")
+}
+
+// SendIssue lets the editors send an issue that hasn't gone out.
+func SendIssue(issue *models.Issue) auth.Ability[models.User] {
+	if issue.Status == models.IssueStatusSent {
+		return func(context.Context, *models.User) error { return auth.Deny("The issue is already sent.") }
+	}
+
 	return editors("The editors write the newsletter.")
 }

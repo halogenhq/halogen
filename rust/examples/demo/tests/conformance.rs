@@ -28,6 +28,23 @@ fn seeded() -> Application {
         .create()
 }
 
+/// The seeded Forge as it runs with Reverb, for the cases that subscribe to its channels.
+fn with_reverb() -> Application {
+    app::testing::configure()
+        .with_env("APP_KEY", "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE=")
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "forge"),
+            ("REVERB_APP_KEY", "forge-key"),
+            ("REVERB_APP_SECRET", "forge-secret"),
+            ("REVERB_HOST", "ws.theforge.test"),
+            ("REVERB_PORT", "443"),
+            ("REVERB_SCHEME", "https"),
+        ])
+        .seed_once(app::seeders::database)
+        .create()
+}
+
 /// The seeded staff member who first took `persona`, a `Role`, such as `editor`.
 async fn member(persona: &str) -> User {
     let role: Role = serde_json::from_value(Value::String(persona.to_owned()))
@@ -56,16 +73,20 @@ async fn passes(app: &Application, name: &str) {
         .await;
 }
 
-/// A test for each case, by its name under `conformance/http`, and a check that the list names them
-/// all but Shop's.
+/// A test for each case, by its name under `conformance/http`, on the app that `on` names or else
+/// `seeded`, and a check that the list names them all but Shop's.
 macro_rules! cases {
-    ($($test:ident => $name:literal,)*) => {
-        $(
-            #[laravel::test(app = seeded)]
-            async fn $test(app: Application) {
-                passes(&app, $name).await;
-            }
-        )*
+    (@case $test:ident $name:literal) => {
+        cases!(@case $test $name seeded);
+    };
+    (@case $test:ident $name:literal $app:ident) => {
+        #[laravel::test(app = $app)]
+        async fn $test(app: Application) {
+            passes(&app, $name).await;
+        }
+    };
+    ($($test:ident => $name:literal $(on $app:ident)?,)*) => {
+        $(cases!(@case $test $name $($app)?);)*
 
         #[test]
         fn every_case_runs() {
@@ -152,4 +173,6 @@ cases! {
     lists_reorderings => "lists/reorderings",
     editable_columns_cell_write => "editable-columns/cell-write",
     editable_columns_cell_refused => "editable-columns/cell-refused",
+    realtime_record_channel_allowed => "realtime/record-channel-allowed" on with_reverb,
+    realtime_record_channel_refused => "realtime/record-channel-refused" on with_reverb,
 }

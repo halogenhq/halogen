@@ -2,6 +2,7 @@ package admin
 
 //#region widgets/index/2
 //#region widgets/dashboards/1
+//#region tutorial/dashboard/6
 import (
 	"halogenhq.dev/halogen"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
@@ -20,6 +21,8 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 			halogenwidgets.New(widgets.OrdersByStatus{}),
 		)
 }
+
+//#endregion tutorial/dashboard/6
 
 //#endregion widgets/dashboards/1
 //#endregion widgets/index/2

@@ -91,7 +91,7 @@ func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
 }
 
 func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcome schema.BulkOutcome) error {
-	toast := pg.bulkSummary(r, a, outcome)
+	toast := pg.panel.bulkSummary(r, pg.panel.actionLabel(r, a), a.Builtin == bind.BuiltinDelete, outcome)
 	var keys []string
 	if a.Undoable || a.Builtin == bind.BuiltinDelete {
 		for _, result := range outcome.Records {

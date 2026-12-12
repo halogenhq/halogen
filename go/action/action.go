@@ -213,6 +213,9 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 	if model := reflect.TypeFor[M]().Name(); probe.Model() != model {
 		return bind.FormAction{}, fmt.Errorf("the %s form action runs on the form of the model %s, not %s", name, model, probe.Model())
 	}
+	if definition.queued {
+		return bind.FormAction{}, fmt.Errorf("the %s form action runs beside a field, as the form changes: only a record or bulk action runs on the queue", name)
+	}
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)
 	}
