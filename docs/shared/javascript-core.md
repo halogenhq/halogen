@@ -16,16 +16,20 @@ Wire types are generated from `contract/v1/*.schema.json`, not inferred from a s
 
 | Type | Shape supplied to application code |
 |---|---|
-| `CustomFieldProps<P>` | Schema as `component`, `value`, `onChange`, optional `onBlur`, `id`, optional `ariaDescribedBy` and `error`, `disabled` |
-| `CustomColumnProps<P>` | `column`, `value`, `record` |
-| `CustomEntryProps<P>` | `component`, `value` |
+| `CustomFieldProps<P, V>` | Schema as `component`, `value`, `onChange`, optional `onBlur`, `id`, optional `ariaDescribedBy` and `error`, `disabled` |
+| `CustomColumnProps<P, V>` | `column`, `value`, `record` |
+| `CustomEntryProps<P, V>` | `component`, `value` |
+| `CustomFilterProps<P>` | `filter`, `value`, `onChange`, `labelId` |
+| `CustomLayoutProps<P, S>` | `component`, `slots` |
 | `CustomWidgetProps<P>` | `widget`, `data` |
 | `RenderHookProps<P>` | `props` |
 | `CustomPageProps<P>` | Shared props plus `title`, `props`, `headerActions`, optional nullable `maxContentWidth` |
 | `FieldProps<C>` | The field callback and accessibility contract with schema type `C` |
 | `BreadcrumbItem` | `title` and optional `href` |
 
-The generic `P` replaces the open custom props with your generated `.schema.d.ts` type. It doesn't change the enclosing wire object.
+The generic `P` replaces the open custom props with the props' type that json-schema-to-typescript generates from your component's `.schema.json`. It doesn't change the enclosing wire object.
+
+The generic `V` is the type of the value that a field writes and a column or an entry shows, the server's value that the same `.schema.json` describes under `$defs`, generated with `--unreachableDefinitions`. `value` is `V | null`, `null` for a record that holds none, and a field's `onChange` takes `V | null`. Without `V`, a field's value is any value a form submits and a column's or an entry's is `unknown`.
 
 ## Registry entry
 
@@ -33,7 +37,7 @@ Import these from `@halogenhq/core/registry`:
 
 | Export | Signature or purpose |
 |---|---|
-| `registerHalogenComponent` | `(name, load)` for a field, column, entry, widget or hook |
+| `registerHalogenComponent` | `(name, load)` for a field, column, entry, filter, layout, widget or hook |
 | `registerHalogenPage` | `(name, load)` for an application page outside `Halogen/` |
 | `registerHalogenElement` | `(name, tag, load)` for any custom-element kind |
 | `registerHalogenIcon` | `(name, iconNode)` for a custom SVG icon |
