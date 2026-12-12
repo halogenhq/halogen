@@ -68,9 +68,17 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
         });
-        // Channel requests queued behind logout on the session lock would run as a guest.
+        // Channel requests queued behind a change of identity would use the old session.
         router.on('start', ({ detail: { visit } }) => {
-            if (visit.method === 'post' && visit.url.pathname.endsWith('/logout')) authorizations.abort();
+            const path = visit.url.pathname;
+            if (
+                (visit.method === 'post' && path.endsWith('/logout')) ||
+                (visit.method === 'delete' && path.endsWith('/impersonation'))
+            )
+                authorizations.abort();
+        });
+        router.on('location', ({ detail: { url } }) => {
+            if (/\/impersonation\/[^/]+$/.test(url.pathname)) authorizations.abort();
         });
         router.on('beforeUpdate', ({ detail }) => {
             const next = (detail.page.props as Partial<SharedProps>).panel?.broadcasting?.authEndpoint;

@@ -84,7 +84,11 @@ describe('connectRealtime', () => {
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
     });
 
-    it('cancels channel requests at logout and authorizes again on the next member page', async () => {
+    it.each([
+        ['post', '/admin/logout'],
+        ['location', '/admin/impersonation/3'],
+        ['delete', '/admin/impersonation'],
+    ])('cancels channel requests on %s %s and authorizes again on the next member page', async (method, path) => {
         const request = vi.fn().mockResolvedValue({ data: '{}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const panel = { broadcasting: broadcasting('/admin/forge/broadcasting/auth') };
@@ -93,9 +97,14 @@ describe('connectRealtime', () => {
         subscribe();
         const signal = request.mock.calls[0][0].signal;
         expect(signal.aborted).toBe(false);
-        visit('start', 'post', [], '/admin/forge/logout');
+        if (method === 'location') {
+            const detail = { url: new URL(path, location.href), versionChange: false };
+            document.dispatchEvent(new CustomEvent('inertia:location', { detail }));
+        } else {
+            visit('start', method, [], path);
+            visit('finish', method, [], path);
+        }
         expect(signal.aborted).toBe(true);
-        visit('finish', 'post', [], '/admin/forge/logout');
         document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: { panel } } } }));
         subscribe();
         expect(request.mock.calls[1][0].signal.aborted).toBe(false);
