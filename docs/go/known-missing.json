@@ -8,7 +8,7 @@
     {
       "page": "actions/bulk-actions",
       "phase": "P70",
-      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.28)"
+      "reason": "a bulk handler over the whole selection and access to that selection from a record action remain open (T70.28)"
     },
     {
       "page": "actions/confirmation",
@@ -16,18 +16,16 @@
     },
     {
       "page": "actions/index",
-      "phase": "P70",
-      "reason": "it describes downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
+      "phase": "P70"
     },
     {
       "page": "actions/modals",
       "phase": "P70",
-      "reason": "an action's modal that FillFunc fills sends no labels of the records that its relationship selects hold (T70.9), a page's header action takes no uploads, where the page uploads from record, resource and page actions alike (T70.13), and no test covers a wizard's steps in an action's modal (T70.9)"
+      "reason": "the wizard in a modal still needs a test of its steps (T70.9)"
     },
     {
       "page": "actions/optimistic",
-      "phase": "P70",
-      "reason": "actions have no optimistic runs (T70.28)"
+      "phase": "P70"
     },
     {
       "page": "actions/placing-actions",
@@ -44,8 +42,7 @@
     },
     {
       "page": "actions/results",
-      "phase": "P70",
-      "reason": "results have no download or partial work (T70.19) and no application data (T70.9)"
+      "phase": "P70"
     },
     {
       "page": "actions/undo",
@@ -54,7 +51,7 @@
     {
       "page": "actions/url-actions",
       "phase": "P70",
-      "reason": "URLFunc takes no context, so a URL action can't build a create URL with values filled in (T70.45), and there is no ResourceURLAction with its count badge (T70.17)"
+      "reason": "the header link with a count badge needs ResourceURLAction (T70.17)"
     },
     {
       "page": "concepts/authorization",
@@ -68,7 +65,7 @@
     {
       "page": "concepts/performance",
       "phase": "P70",
-      "reason": "there is no CountLimit or search mode (T70.28)"
+      "reason": "Go benchmark results and lean list queries remain open (T70.24)"
     },
     {
       "page": "concepts/security",
@@ -95,7 +92,7 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "halogen:doctor lists no plugins with their versions and config (T70.40), and checks no workflow tables or imported rows (T70.32), saved views (T70.27), activity log (T70.33) or discussions (T70.37)"
+      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.33) and discussions (T70.37)"
     },
     {
       "page": "deployment/files",
@@ -114,7 +111,7 @@
     {
       "page": "deployment/performance",
       "phase": "P70",
-      "reason": "there is no CountLimit or SearchMode (T70.28)"
+      "reason": "the Go measurements and streamed export by keyset remain open (T70.24)"
     },
     {
       "page": "deployment/realtime",
@@ -147,7 +144,7 @@
     {
       "page": "extending/index",
       "phase": "P70",
-      "reason": "its table names custom fields and columns, custom elements, record stores, themes and generators (T70.25, T70.38, T70.40)"
+      "reason": "record stores, theme generation and component generators remain open (T70.25, T70.38, T70.40)"
     },
     {
       "page": "extending/renderer-integration",
@@ -348,7 +345,7 @@
     {
       "page": "pages/index",
       "phase": "P70",
-      "reason": "resources have no record pages (T70.29), and schema pages no table beside the form (T70.17)"
+      "reason": "schema pages need tables beside their forms (T70.17)"
     },
     {
       "page": "pages/schema-pages",
@@ -358,7 +355,7 @@
     {
       "page": "panels/breadcrumbs",
       "phase": "P70",
-      "reason": "panels have no clusters, nested resources, record pages or page headings (T70.29)"
+      "reason": "the examples need page headings (T70.29)"
     },
     {
       "page": "panels/clusters",
@@ -385,8 +382,7 @@
     },
     {
       "page": "panels/layout",
-      "phase": "P70",
-      "reason": "resources have no record pages to give their own width (T70.29)"
+      "phase": "P70"
     },
     {
       "page": "panels/middleware",
@@ -491,8 +487,7 @@
     },
     {
       "page": "reference/databases",
-      "phase": "P70",
-      "reason": "search has no Trigram, FullText or Engine mode (T70.28)"
+      "phase": "P70"
     },
     {
       "page": "reference/events",
@@ -569,7 +564,7 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "there are no clusters or nested resources (T70.29), and resources have no URL in another panel (T70.38)"
+      "reason": "resources need URLs for another panel (T70.38)"
     },
     {
       "page": "resources/list-page",
@@ -613,7 +608,7 @@
     {
       "page": "resources/stale-saves",
       "phase": "P70",
-      "reason": "the page versions record pages (T70.29) and store-backed resources' tokens (T70.38)"
+      "reason": "store-backed resources need version tokens (T70.38)"
     },
     {
       "page": "tables/checkbox-column",
@@ -656,7 +651,7 @@
     {
       "page": "tables/index",
       "phase": "P70",
-      "reason": "tables have no custom data source or client-side tables (T70.27)"
+      "reason": "tables need a custom data source (T70.27)"
     },
     {
       "page": "tables/large-tables",
@@ -697,8 +692,7 @@
     },
     {
       "page": "tables/select-filter",
-      "phase": "P70",
-      "reason": "the relationship choices' QueryFunc and OptionLabelFunc wait on P49, which the Rust page ignores and T70.27 ports"
+      "phase": "P70"
     },
     {
       "page": "tables/sort",
@@ -710,8 +704,7 @@
     },
     {
       "page": "tables/text-column",
-      "phase": "P70",
-      "reason": "TextColumn has no SearchableIndividually or WithoutGlobalSearch (T70.27)"
+      "phase": "P70"
     },
     {
       "page": "tables/text-formatting",
@@ -803,7 +796,7 @@
     {
       "page": "testing/pages-and-widgets",
       "phase": "P70",
-      "reason": "there are no record pages (T70.29) and no second panel (T70.38)"
+      "reason": "the examples need a second panel (T70.38)"
     },
     {
       "page": "testing/reference",
@@ -821,7 +814,7 @@
     {
       "page": "testing/smoke-tests",
       "phase": "P70",
-      "reason": "the page smoke-tests a nested resource (T70.29) and selects another panel (T70.38)"
+      "reason": "the examples select a second panel (T70.38)"
     },
     {
       "page": "testing/tables",
@@ -882,7 +875,7 @@
     {
       "page": "users-and-access/customize-auth-pages",
       "phase": "P70",
-      "reason": "the panel has no Login, RequestPasswordReset or ResetPassword page types to replace its own account forms, and no Authenticate hook (T70.18)"
+      "reason": "the panel's own login fields need configurable defaults (T70.18)"
     },
     {
       "page": "users-and-access/email-change",
@@ -915,8 +908,7 @@
     },
     {
       "page": "users-and-access/password-reset",
-      "phase": "P70",
-      "reason": "the reset pages have no replacements of the application's own, the RequestPasswordReset and ResetPassword page types (T70.18)"
+      "phase": "P70"
     },
     {
       "page": "users-and-access/policies",
