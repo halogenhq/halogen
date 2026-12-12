@@ -190,6 +190,12 @@ export async function logIn(page: Page, email = 'test@example.com') {
         }
         await page.context().clearCookies();
     }
+    await logInFresh(page, email);
+    sessions.set(email, await page.context().cookies());
+}
+
+/** Logs in from a fresh browser context without sharing the run's session or its flash data. */
+export async function logInFresh(page: Page, email = 'test@example.com') {
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password');
@@ -197,7 +203,6 @@ export async function logIn(page: Page, email = 'test@example.com') {
     if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin/forge');
     await dashboardReady(page);
-    sessions.set(email, await page.context().cookies());
 }
 
 /** The sidebar's navigation, in the panel's language. */

@@ -2,7 +2,7 @@
 // role from the Staff list, the run leads to the confirm page, which asks for her authenticator app's code since she
 // has one, and the list opens the Change role modal on An Pham again once she answers. Within the confirmation's time
 // her next change runs at once, which puts An Pham back as an author, as the seed has her.
-import { SECRETS, expect, freshCode, passChallenge, records, test, toast } from './support';
+import { SECRETS, expect, freshCode, logInFresh, records, test, toast } from './support';
 
 test('a role change waits for the admin to confirm it is them, then resumes', async ({ browser }) => {
     // A login of its own rather than the run's shared session, where another scenario may have confirmed it's her.
@@ -11,11 +11,11 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     const row = staff.filter({ hasText: 'An Pham' });
     const modal = page.getByRole('dialog', { name: 'Change their role' });
     const role = modal.getByRole('combobox', { name: 'Role' });
-    await page.goto('/admin/login');
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await passChallenge(page);
+    await logInFresh(page);
+    // The login document may have reached network idle before the dashboard's deferred requests even started.
+    // Let the moderation queue arrive before a full navigation can interrupt it while it holds the session.
+    const queue = page.getByRole('region', { name: 'Pending comments' });
+    await queue.getByRole('combobox', { name: 'Status' }).first().waitFor();
     await page.goto('/admin/forge/staff?search=An%20Pham');
 
     await row.getByRole('button', { name: 'Open actions' }).click();
