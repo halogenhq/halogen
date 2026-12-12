@@ -26,6 +26,7 @@ laravel queue:work
 | [Queued actions](../actions/queued-actions.md) | A queue batch of jobs of 100 records, then a job that sends the database notification that sums the run up. |
 | Queued and Excel exports | A job that plans the export by freezing the keys of its records, then a queue batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
 | Imports | A durable workflow that dispatches queue batches of jobs, each writing a chunk of rows, then notifies the user. |
+| [Broadcasting](realtime.md) | The delivery of events after committed writes, and of the progress of each user's queued runs. |
 
 A relation manager's export and import run the same jobs as a resource's, over its owner's related records.
 
@@ -76,6 +77,7 @@ Run `schedule:run` every minute, or `schedule:work` as a process. Each panel sch
 ## See also
 
 - How-to: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Run realtime in production](realtime.md)
 - How-to: [Configure Content Security Policy](csp.md)
 - How-to: [Keep database notifications](../notifications/database.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
