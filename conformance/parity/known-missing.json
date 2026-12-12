@@ -220,6 +220,11 @@
             "language": "go",
             "declaration": "tables/reordering",
             "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/custom-colors",
+            "phase": "P70"
         }
     ]
 }

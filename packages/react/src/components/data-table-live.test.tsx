@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { router } from '@inertiajs/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import translations from '@halogenhq/core/lang/en.json';
+import { DataTableLive } from '@/components/data-table-live';
+import { RECORDS_CHANGED } from '@halogenhq/core';
+
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => ({ props: { panel: { locale: 'en' }, translations } }),
+}));
+
+beforeEach(() => {
+    vi.spyOn(router, 'reload').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const only = ['records', 'tabCounts'];
+
+/** An event on a channel that the page's live props listen on, and whether Inertia goes on to reload them. */
+function hear(event: string, props: string[], payload: Record<string, unknown> = {}) {
+    const channel = { name: 'comments.forge', type: 'private' };
+    let reloads = true;
+    act(() => {
+        reloads = document.dispatchEvent(
+            new CustomEvent('inertia:live', { cancelable: true, detail: { props, channel, event, payload } }),
+        );
+    });
+    return reloads;
+}
+
+describe('DataTableLive', () => {
+    it("counts each of the host's events that the list follows in its pill, and each record that a write changed", () => {
+        render(<DataTableLive resource="comments" auto={false} only={only} />);
+        expect(hear('CommentPosted', ['tabCounts', 'records'], { publication: 'forge', comment: 7 })).toBe(false);
+        expect(hear('CommentPosted', ['tabCounts', 'records'], { publication: 'forge', comment: 8 })).toBe(false);
+        expect(screen.getByRole('button', { name: '2 updated · Refresh' })).toBeTruthy();
+
+        const write = { panel: '/admin', tenant: 'forge', resource: 'comments', key: 3, actor: 2, deleted: false };
+        expect(hear(RECORDS_CHANGED, ['records'], write)).toBe(false);
+        expect(hear(RECORDS_CHANGED, ['records'], write)).toBe(false);
+        expect(screen.getByRole('button', { name: '3 updated · Refresh' }), 'a record counts once').toBeTruthy();
+
+        expect(
+            hear('halogen.notification', ['unreadNotificationsCount']),
+            'a prop of the page that the list has none of',
+        ).toBe(true);
+        expect(screen.getByRole('button', { name: '3 updated · Refresh' })).toBeTruthy();
+        expect(router.reload).not.toHaveBeenCalled();
+    });
+
+    it("reloads a list that refreshes on its own from its first page on the host's event", () => {
+        render(<DataTableLive resource="comments" auto only={only} reset={['records']} />);
+        expect(hear('CommentPosted', ['tabCounts'], { publication: 'forge', comment: 7 })).toBe(false);
+        expect(router.reload).toHaveBeenCalledWith({ only, reset: ['records'] });
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+});

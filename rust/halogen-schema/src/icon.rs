@@ -3,13 +3,13 @@
 //! lucide package of that release; the icons that the host's asset module registers; and the places
 //! where the panel shows icons of its own, which a panel may give other icons.
 
-use std::collections::BTreeSet;
 use std::fmt;
-use std::sync::{Mutex, PoisonError};
 
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+
+use crate::custom::{self, is_kebab_case};
 
 /// A [lucide](https://lucide.dev/icons) icon, such as `Icon::Users`, which serializes as its name,
 /// `users`, or an icon that the host's asset module registers, such as `Icon::custom("forge-anvil")`,
@@ -28,9 +28,6 @@ pub struct Icon {
 /// names them. Every lucide package has the same releases, and each renderer pins its framework's
 /// at this one.
 pub const LUCIDE_VERSION: &str = "1.85.0";
-
-/// What a custom icon's name starts with in the schema.
-const CUSTOM: &str = "custom:";
 
 impl Icon {
     const fn lucide(name: &'static str) -> Self {
@@ -65,36 +62,6 @@ impl Icon {
     }
 }
 
-/// Whether `name` is kebab-case: lowercase ASCII letters and digits, in words joined by single hyphens.
-const fn is_kebab_case(name: &str) -> bool {
-    let bytes = name.as_bytes();
-    if bytes.is_empty() || bytes[0] == b'-' || bytes[bytes.len() - 1] == b'-' {
-        return false;
-    }
-    let mut at = 0;
-    while at < bytes.len() {
-        let byte = bytes[at];
-        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || (byte == b'-' && bytes[at - 1] != b'-')) {
-            return false;
-        }
-        at += 1;
-    }
-    true
-}
-
-/// `name` for the life of the program, as a custom icon read from JSON keeps it: each name is kept
-/// once, however often it is read.
-fn interned(name: &str) -> &'static str {
-    static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
-    let mut names = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(name) = names.get(name) {
-        return name;
-    }
-    let name: &'static str = Box::leak(name.into());
-    names.insert(name);
-    name
-}
-
 impl fmt::Debug for Icon {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.is_custom {
@@ -107,7 +74,7 @@ impl fmt::Debug for Icon {
 impl Serialize for Icon {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.is_custom {
-            true => serializer.serialize_str(&format!("{CUSTOM}{}", self.name)),
+            true => serializer.serialize_str(&format!("{}{}", custom::PREFIX, self.name)),
             false => serializer.serialize_str(self.name),
         }
     }
@@ -116,11 +83,8 @@ impl Serialize for Icon {
 impl<'de> Deserialize<'de> for Icon {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let name = String::deserialize(deserializer)?;
-        if let Some(custom) = name.strip_prefix(CUSTOM).filter(|custom| is_kebab_case(custom)) {
-            return Ok(Icon {
-                name: interned(custom),
-                is_custom: true,
-            });
+        if let Some(name) = custom::read(&name) {
+            return Ok(Icon { name, is_custom: true });
         }
         NAMES
             .binary_search(&name.as_str())

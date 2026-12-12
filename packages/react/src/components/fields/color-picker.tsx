@@ -69,7 +69,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                     <span
                                         aria-hidden="true"
                                         title={t('forms.fields.color.empty')}
-                                        className="absolute inset-0 bg-[linear-gradient(to_top_right,transparent_calc(50%-1px),var(--color-danger)_50%,transparent_calc(50%+1px))]"
+                                        className="absolute inset-0 swatch-none"
                                     />
                                 )}
                             </PopoverTrigger>

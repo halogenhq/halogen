@@ -92,6 +92,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 pub(crate) use self::to_schema::action_problems;
+use crate::broadcast::LiveEvent;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::tuples;
 use crate::i18n::Label;
@@ -318,6 +319,8 @@ pub struct Table<M> {
     poll_toggle: bool,
     /// Whether a broadcast change refreshes the list at once, rather than offering a refresh.
     live_auto: bool,
+    /// The host's events that refresh the list beside the panel's own writes.
+    live_events: Vec<LiveEvent>,
     selectable: bool,
     without_query_persistence: bool,
     pub(crate) without_saved_views: bool,
@@ -357,6 +360,7 @@ impl<M> std::fmt::Debug for Table<M> {
             .field("create_another", &self.create_another)
             .field("poll_toggle", &self.poll_toggle)
             .field("live_auto", &self.live_auto)
+            .field("live_events", &self.live_events)
             .field("selectable", &self.selectable)
             .field("without_query_persistence", &self.without_query_persistence)
             .field("without_saved_views", &self.without_saved_views)
@@ -460,6 +464,7 @@ impl<M: 'static> Table<M> {
             poll: None,
             poll_toggle: false,
             live_auto: false,
+            live_events: Vec::new(),
             selectable: false,
             without_query_persistence: false,
             without_saved_views: false,
@@ -520,6 +525,7 @@ impl<M> Clone for Table<M> {
             poll: self.poll,
             poll_toggle: self.poll_toggle,
             live_auto: self.live_auto,
+            live_events: self.live_events.clone(),
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
             without_saved_views: self.without_saved_views,

@@ -31,7 +31,9 @@ export interface ColorClasses {
     chart: string;
 }
 
-export const COLOR_CLASSES: Record<Color, ColorClasses> = {
+export type BuiltinColor = Exclude<Color, `custom:${string}`>;
+
+export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
     primary: {
         text: 'text-primary-text',
         solidText: 'text-primary',
@@ -113,15 +115,41 @@ export const COLOR_CLASSES: Record<Color, ColorClasses> = {
     },
 };
 
-/** `color`'s classes in `role`. */
+// A registered colour has no utilities of its own: its classes read the `--tone` variables, which the panel's nonced
+// style binds to the colour's tokens under `.custom-color-{name}`.
+const CUSTOM_COLOR_CLASSES: Omit<ColorClasses, 'chart'> = {
+    text: 'text-(--tone-text)',
+    solidText: 'text-(--tone)',
+    subtle: 'bg-(--tone-subtle) text-(--tone-text)',
+    tint: 'bg-(--tone-subtle)',
+    surface: 'border-(--tone)/30 bg-(--tone-subtle) text-(--tone-text)',
+    solid: 'bg-(--tone) text-(--tone-foreground) hover:bg-(--tone-hover)',
+    outline: 'border-(--tone) text-(--tone-text) hover:bg-(--tone-subtle)',
+    pressed: 'data-pressed:border-(--tone) data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground)',
+    checked: 'data-checked:bg-(--tone)',
+    unchecked: 'data-unchecked:bg-(--tone)',
+};
+
+const CUSTOM = 'custom:';
+const CUSTOM_COLOR = /^custom:[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export function isCustomColor(color: Color): color is `custom:${string}` {
+    return color.startsWith(CUSTOM);
+}
+
+export function isColor(value: unknown): value is Color {
+    return typeof value === 'string' && (Object.hasOwn(COLOR_CLASSES, value) || CUSTOM_COLOR.test(value));
+}
+
 export function colorClass(color: Color, role: keyof ColorClasses): string {
-    return COLOR_CLASSES[color][role];
+    if (!isCustomColor(color)) return COLOR_CLASSES[color][role];
+    const name = color.slice(CUSTOM.length);
+    return role === 'chart' ? `var(--custom-${name})` : `${CUSTOM_COLOR_CLASSES[role]} custom-color-${name}`;
 }
 
 /** The marks that a chart's datasets and slices without a colour of their own take, in turn. */
 export const CHART_PALETTE = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
 
-/** The CSS colour of `color`'s chart mark, or else the `index`th of the palette's. */
 export function chartColor(color: Color | null | undefined, index: number): string {
-    return color ? COLOR_CLASSES[color].chart : CHART_PALETTE[index % CHART_PALETTE.length];
+    return color ? colorClass(color, 'chart') : CHART_PALETTE[index % CHART_PALETTE.length];
 }

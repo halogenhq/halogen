@@ -23,7 +23,7 @@ CSS hooks identify the panel parts a theme can restyle, such as navigation items
 
 ## How a hook is written
 
-An empty-valued hook marks a part by its presence: `[data-halogen-sidebar]`. A valued hook identifies which part it is, selected by equality: `[data-halogen-widget='latest-orders']` or `[data-halogen-color='success']`.
+An empty-valued hook marks a part by its presence: `[data-halogen-sidebar]`. A valued hook identifies which part it is, selected by equality: `[data-halogen-widget='latest-orders']`, `[data-halogen-color='success']` or, for a color the panel registers, `[data-halogen-color='custom:teal']`.
 
 Parts with state carry `data-halogen-state` beside their hook. The tables list each part's allowed states. Select state on that part's own element, as in `[data-halogen-section][data-halogen-state='collapsed']`; its children can have independent states.
 
@@ -63,9 +63,9 @@ Parts with state carry `data-halogen-state` beside their hook. The tables list e
 |---|---|---|
 | `data-halogen-button` | An action trigger or panel button | `solid`, `outline`, `ghost`, `link`, `icon` or `badge` |
 | `data-halogen-badge` | A column or entry badge, a status or a tab count | Empty |
-| `data-halogen-color` | The color of a button, badge or toast, beside its hook | `primary`, `gray`, `success`, `warning`, `danger` or `info` |
+| `data-halogen-color` | The color of a button, badge or toast, beside its hook | `primary`, `gray`, `success`, `warning`, `danger`, `info`, or `custom:<name>` for a color the panel registers |
 
-`data-halogen-color` identifies the color used to draw the part. Links default to `primary` and badges to `gray`, so both carry a color. Buttons and tab counts without a color, and toasts without a tint, omit the attribute.
+`data-halogen-color` identifies the color used to draw the part, with the value the schema gives it. A registered color keeps its prefix, as `custom:teal`, so its name never collides with one of the six. Links default to `primary` and badges to `gray`, so both carry a color. Buttons and tab counts without a color, and toasts without a tint, omit the attribute.
 
 ## Forms and tables
 
@@ -124,7 +124,7 @@ The renderer owns the rest of its markup: classes, `data-slot` values, element n
 
 ## How the hooks are checked
 
-The [frontend conformance suite](frontend-conformance.md) checks hooks on every schema corpus case a renderer draws. It rejects missing hooks on fields, table headers, rows, cells, tabs, empty states, widgets and stats. It also rejects unknown `data-halogen-*` attributes and values or states outside these tables.
+The [frontend conformance suite](frontend-conformance.md) checks hooks on every schema corpus case a renderer draws. It rejects missing hooks on fields, table headers, rows, cells, tabs, empty states, widgets and stats. It also rejects unknown `data-halogen-*` attributes and values or states outside these tables, including a `data-halogen-color` that isn't one of the six or a kebab-case `custom:<name>`.
 
 The browser suite checks shell hooks and states on The Forge. Its selector lint permits panel markup selectors only through these hooks. Check themes in light and dark appearances, both densities and narrow containers.
 

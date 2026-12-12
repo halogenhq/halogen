@@ -253,7 +253,7 @@ export function calendarProps(component: DateTimePicker, zone: string) {
  * so that it lines up with the text inputs and selects of its row.
  */
 export const INPUT =
-    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
+    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
 
 /**
  * A time input's box, as `INPUT` draws it, around segments as wide as two digits each, which take the focus one by one:
@@ -262,7 +262,7 @@ export const INPUT =
 export const TIME_BOX = cn(
     INPUT,
     'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-segment [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
 );
 
 /** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */

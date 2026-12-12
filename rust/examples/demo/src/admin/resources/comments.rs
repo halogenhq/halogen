@@ -15,6 +15,7 @@ use halogen::{Badge, Color, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use crate::admin::navigation::Desk;
+use crate::events::CommentPosted;
 use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, User};
 
 /// Readers' comments, in the moderation queue. A deleted comment goes to the trash, where an editor
@@ -74,16 +75,18 @@ impl CommentResource {
         ))
     }
 
-    /// The queue, newest first, which picks up new comments while a moderator works through it.
-    /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
-    /// which lead each row, on comfortable rows that read the comment's two lines, as the reader
-    /// formatted them, and take a tap on a phone, where each comment is a card. A click on a row
-    /// selects it for the bulk actions, its chevron opens the whole comment under it, and its status
-    /// changes right in the row, at once, as the moderator picks another. Spam reads in danger. The
-    /// reader's email under their name tells a regular from a spammer who changes names, and the
-    /// exact time of a comment shows on hover. The comment takes the room that the other columns
-    /// leave. A phone's card leads with the reader, the comment under them, and the status, which
-    /// the moderator changes there too, beside the time it arrived.
+    /// The queue, newest first, which picks up new comments while a moderator works through it: a
+    /// reader's comment as the website announces it, the other moderators' work as they save it,
+    /// and a poll every 30 seconds behind both, which a moderator pauses. Moderators paste an exact
+    /// spam phrase into the search, and moderate from the row's actions, which lead each row, on
+    /// comfortable rows that read the comment's two lines, as the reader formatted them, and take a
+    /// tap on a phone, where each comment is a card. A click on a row selects it for the bulk
+    /// actions, its chevron opens the whole comment under it, and its status changes right in the
+    /// row, at once, as the moderator picks another. Spam reads in danger. The reader's email under
+    /// their name tells a regular from a spammer who changes names, and the exact time of a comment
+    /// shows on hover. The comment takes the room that the other columns leave. A phone's card
+    /// leads with the reader, the comment under them, and the status, which the moderator changes
+    /// there too, beside the time it arrived.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
@@ -142,6 +145,7 @@ impl CommentResource {
             .empty_state_heading("No comments yet")
             .empty_state_description("Comments show here once a reader writes one.")
             .empty_state_icon(Icon::MessageSquare)
+            .live_on_channel::<CommentPosted>("comments.{tenant}")
             .poll(Duration::from_secs(30))
             .polling_toggle()
             .without_split_search_terms()

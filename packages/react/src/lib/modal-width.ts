@@ -12,7 +12,7 @@ const WIDTHS: Record<Width, string> = {
     '5xl': 'sm:max-w-5xl!',
     '6xl': 'sm:max-w-6xl!',
     '7xl': 'sm:max-w-7xl!',
-    full: 'sm:max-w-[calc(100%-2rem)]!',
+    full: 'sm:max-w-full-inset!',
 };
 
 /** The classes of a modal `width` wide at most, or `fallback` wide without one. */

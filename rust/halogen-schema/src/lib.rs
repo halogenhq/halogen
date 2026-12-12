@@ -39,6 +39,7 @@ mod components;
 pub mod contract;
 #[cfg(test)]
 mod corpus;
+mod custom;
 mod discussion;
 mod expr;
 mod flash;

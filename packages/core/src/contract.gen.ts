@@ -8263,13 +8263,14 @@ export type CardRole = 'title' | 'description' | 'badge' | 'meta';
  */
 export type ChartType = 'line' | 'bar' | 'area' | 'pie' | 'doughnut' | 'radar' | 'polarArea' | 'scatter' | 'bubble';
 /**
- * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
- * color that works in light and dark mode.
+ * A color from the panel's palette, as Filament names them, or one that the panel registers, as
+ * `custom:<name>` with a kebab-case name. The renderer maps each one to a theme color that works in
+ * light and dark mode.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Color".
  */
-export type Color = 'primary' | 'gray' | 'success' | 'warning' | 'danger' | 'info';
+export type Color = 'primary' | 'gray' | 'success' | 'warning' | 'danger' | 'info' | `custom:${string}`;
 /**
  * How a color picker writes its color: as CSS text in one of these notations.
  *

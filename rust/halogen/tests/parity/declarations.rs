@@ -3594,6 +3594,28 @@ fn reordering() -> Vec<Value> {
     ]
 }
 
+fn custom_colors() -> Vec<Value> {
+    const TEAL: Color = Color::custom("teal");
+    vec![list(
+        "text, a badge and an icon in a color that the panel registers",
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title).color(TEAL),
+                TextColumn::new(Post::status)
+                    .badge()
+                    .colors([("draft".to_owned(), Color::Gray), ("published".to_owned(), TEAL)]),
+                IconColumn::new(Post::featured).true_icon(Icon::Star).true_color(TEAL),
+            ))
+            .to_schema(),
+        posts(),
+        vec![
+            role("columnheader", "Status"),
+            role("columnheader", "Featured"),
+            text("Rust in production"),
+        ],
+    )]
+}
+
 fn table_counts() -> Vec<Value> {
     let capped = |count: &str| {
         json!({
@@ -4614,5 +4636,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("resources/resource-names", resource_names),
         ("actions/optimistic-actions", optimistic_actions),
         ("tables/reordering", reordering),
+        ("tables/custom-colors", custom_colors),
     ]
 }

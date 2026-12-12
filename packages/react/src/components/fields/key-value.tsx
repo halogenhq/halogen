@@ -45,14 +45,14 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                 {rows.length > 0 && (
                     <div
                         aria-hidden="true"
-                        className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-sm text-muted-foreground"
+                        className="grid grid-cols-key-value gap-2 text-sm text-muted-foreground"
                     >
                         <span>{keyLabel}</span>
                         <span>{valueLabel}</span>
                     </div>
                 )}
                 {rows.map((row, index) => (
-                    <div key={row.id} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
+                    <div key={row.id} className="grid grid-cols-key-value items-center gap-2">
                         <Input
                             id={index === 0 ? id : undefined}
                             value={row.key}

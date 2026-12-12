@@ -23,6 +23,8 @@
 @import './patterns/tile-grid.css';
 @import './patterns/record-row.css';
 @import './patterns/fused-group.css';
+@import './patterns/fields.css';
+@import './patterns/toast.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -51,11 +53,15 @@
     --ease-in: cubic-bezier(0.4, 0, 1, 1);
 
     /*
-     * Type roles over Tailwind's scale, whose `text-sm` (14 / 20) is the body's, the registry's size: `text-small`
-     * 12 / 16, `text-label` 14 / 20 medium, `text-section-title` 16 / 24 semibold, `text-page-title` 24 / 32 semibold
-     * (20 / 28 on a phone, through the page header's pattern) and `text-stat` 30 / 36 semibold with tabular figures,
-     * which `tabular-nums` adds where a number is drawn.
+     * Type roles over Tailwind's scale, whose `text-sm` (14 / 20) is the body's, the registry's size: `text-count`
+     * 11 / 11 medium, the count on a trigger's corner, `text-small` 12 / 16, `text-label` 14 / 20 medium,
+     * `text-section-title` 16 / 24 semibold, `text-page-title` 24 / 32 semibold (20 / 28 on a phone, through the page
+     * header's pattern) and `text-stat` 30 / 36 semibold with tabular figures, which `tabular-nums` adds where a number
+     * is drawn.
      */
+    --text-count: 0.6875rem;
+    --text-count--line-height: 1;
+    --text-count--font-weight: 500;
     --text-small: 0.75rem;
     --text-small--line-height: 1rem;
     --text-label: 0.875rem;
@@ -145,6 +151,8 @@
     --shadow-sm: var(--elevation-sm);
     --shadow-md: var(--elevation-md);
     --shadow-lg: var(--elevation-lg);
+    /* `shadow-scrim` dims the page around a box, such as the image editor's crop. */
+    --shadow-scrim: 0 0 0 9999px var(--overlay);
 
     /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
     --radius-sm: calc(var(--radius) * 0.6);
@@ -176,10 +184,35 @@
     --container-aside: var(--aside-width);
     --container-column: var(--column-min);
 
+    /*
+     * Sizes of the fields' and the dialogs' parts: `w-screen-inset` and `max-w-full-inset`, the window's or the
+     * container's width less 1rem on each side, `w-segment`, a time input's segment two digits wide, and `max-h-cropper`,
+     * the image editor's frame, which leaves the dialog its buttons.
+     */
+    --spacing-screen-inset: calc(100vw - 2rem);
+    --container-full-inset: calc(100% - 2rem);
+    --spacing-segment: calc(2ch + 0.25rem);
+    --spacing-cropper: 55dvh;
+
     /* Layers: `z-raised`, `z-sticky`, `z-shell`, `z-overlay` and `z-toast`. */
     --z-index-raised: var(--layer-raised);
     --z-index-sticky: var(--layer-sticky);
     --z-index-shell: var(--layer-shell);
     --z-index-overlay: var(--layer-overlay);
     --z-index-toast: var(--layer-toast);
+}
+
+/* The corners and the gap that a part takes from its parent, such as an input's affix inside the input's box. */
+@utility rounded-s-inherit {
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+}
+
+@utility rounded-e-inherit {
+    border-start-end-radius: inherit;
+    border-end-end-radius: inherit;
+}
+
+@utility gap-inherit {
+    gap: inherit;
 }

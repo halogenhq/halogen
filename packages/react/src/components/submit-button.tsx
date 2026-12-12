@@ -40,7 +40,7 @@ export function PendingLabel({ pending, children }: { pending: boolean; children
                     className="absolute inset-0 m-auto animate-spin motion-reduce:animate-none"
                 />
             )}
-            <span className={cn('inline-flex items-center gap-[inherit]', pending && 'opacity-0')}>{children}</span>
+            <span className={cn('inline-flex items-center gap-inherit', pending && 'opacity-0')}>{children}</span>
         </>
     );
 }

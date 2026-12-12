@@ -1,0 +1,31 @@
+/*
+ * A toast in a region on the top edge, where the registry's toasts, which rise from the bottom, drop from the top
+ * instead: stacked under the front one, spread out while the region is expanded, and sliding in and out upwards. The
+ * selectors weigh as the registry's own variants do, so that its swipes still win while the toast leaves.
+ */
+
+@utility toast-top {
+    :where([data-slot='toast-region'])[data-side='top'] & {
+        top: 0;
+        bottom: auto;
+        transform-origin: top;
+        --offset-y: calc(var(--toast-offset, 0px) + var(--toast-index) * var(--gap) + var(--toast-swipe-y, 0px));
+        transform: translateX(var(--toast-swipe-x, 0px))
+            translateY(calc(var(--toast-swipe-y, 0px) + var(--toast-index) * var(--peek) + var(--shrink) * var(--height)))
+            scale(var(--scale));
+
+        &[data-expanded] {
+            transform: translateX(var(--toast-swipe-x, 0px)) translateY(var(--offset-y));
+        }
+
+        &[data-starting-style],
+        &[data-ending-style]:not([data-swipe-direction]) {
+            transform: translateY(-150%);
+        }
+
+        &::after {
+            top: auto;
+            bottom: 100%;
+        }
+    }
+}

@@ -714,10 +714,10 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             if let Some(resource) = panel.resource_of(*model)
                 && resource.authorization().can_view_any(Some(user)).await?
             {
-                listeners.extend(crate::broadcast::records_listeners(
+                listeners.extend(crate::broadcast::resource_listeners(
                     &panel.channel_path(),
                     crate::tenancy::current_segment().as_deref(),
-                    resource.identity().slug(),
+                    &**resource,
                 )?);
             }
         }

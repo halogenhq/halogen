@@ -704,6 +704,10 @@ pub struct SavedRecord {
 
 /// What [`ResourceWrites::update`] did.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "an update's result lives only until the handler that asked for it answers"
+)]
 pub enum Update {
     /// It saved the record.
     Saved(SavedRecord),

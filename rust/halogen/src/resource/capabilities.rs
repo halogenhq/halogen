@@ -24,6 +24,7 @@ use crate::NotificationAction;
 use crate::PolicyAbility;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
+use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
@@ -345,6 +346,12 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The widgets below the list and the records' edit and View pages, as
     /// [`header_widgets`](Self::header_widgets) are above them. None by default.
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
+        &[]
+    }
+
+    /// The host's broadcast events that refresh the list beside the panel's own writes (see
+    /// [`Table::live_on_channel`](crate::table::Table::live_on_channel)). None by default.
+    fn live_events(&self) -> &[LiveEvent] {
         &[]
     }
 }

@@ -15,6 +15,7 @@
 //! | `halogen.{panel}.{resource}` | A user whom the resource's policy lets `view_any` |
 //! | `halogen.{panel}.{resource}.{key}` | A user who may open the record's View page or edit it |
 //! | `halogen-user.{key}` | The user whose key it is, for their notifications |
+//! | A channel of the host's that a list follows ([`LiveEvent`]) | A user whom the policy of a resource whose list follows it lets `view_any` |
 //!
 //! The record's channel is also a presence channel, `presence-halogen.{panel}.{resource}.{key}`,
 //! which the same users join from the record's edit page, as the [`PresenceMember`] that the others
@@ -142,12 +143,104 @@ pub(crate) fn key_text(key: &Value) -> String {
     }
 }
 
+/// The segment of a [`LiveEvent`]'s channel that holds the segment of the list's tenant.
+const TENANT: &str = "{tenant}";
+
+/// A broadcast event of the host's that refreshes a resource's list beside the panel's own writes, as
+/// [`Table::live_on_channel`](crate::table::Table::live_on_channel) declares it: the event, under the
+/// name that `#[derive(Event)]` gives it, and the private channel that the host broadcasts it on, whose
+/// `{tenant}` segment is the segment of the list's tenant in a panel with tenants.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveEvent {
+    channel: &'static str,
+    listen: fn(Channel) -> Vec<LiveListener>,
+}
+
+impl LiveEvent {
+    pub(crate) fn new<E: Broadcast>(channel: &'static str) -> Self {
+        Self {
+            channel,
+            listen: inertia::on_channel::<E>,
+        }
+    }
+
+    /// The channel's name as the table declares it, such as `comments.{tenant}`.
+    pub fn channel(&self) -> &'static str {
+        self.channel
+    }
+
+    /// The listener of the event on its channel under the tenant whose segment is `tenant`.
+    fn listeners(&self, tenant: Option<&str>) -> laravel::Result<Vec<LiveListener>> {
+        let name = match tenant {
+            Some(tenant) => self.channel.replace(TENANT, tenant),
+            None => self.channel.to_owned(),
+        };
+        Ok((self.listen)(Channel::private(name)?))
+    }
+}
+
+/// What keeps the panel from listening on `channel`, a [`LiveEvent`]'s, in a panel with tenants when
+/// `has_tenants`, or `None`.
+pub(crate) fn live_channel_problem(channel: &str, has_tenants: bool) -> Option<String> {
+    if channel.starts_with("halogen.") || channel.starts_with("halogen-") {
+        return Some(
+            "which is a name of the panel's own channels: give the event a channel outside `halogen.` and \
+             `halogen-`"
+                .to_owned(),
+        );
+    }
+    let mut has_tenant = false;
+    for segment in channel.split('.') {
+        match segment.strip_prefix('{').and_then(|name| name.strip_suffix('}')) {
+            Some("tenant") if has_tenant => {
+                return Some(format!("which holds `{TENANT}` twice: keep one"));
+            }
+            Some("tenant") => has_tenant = true,
+            Some(name) => {
+                return Some(format!(
+                    "whose `{{{name}}}` the list can't fill: name it with fixed segments and `{TENANT}`"
+                ));
+            }
+            None if Channel::public(segment).is_err() => {
+                return Some(
+                    "which isn't a channel's name: give it segments of ASCII letters, digits and `_ - = @ , ;`, \
+                     joined by dots"
+                        .to_owned(),
+                );
+            }
+            None => {}
+        }
+    }
+    match (has_tenants, has_tenant) {
+        (true, false) => Some(format!(
+            "which every tenant's lists would share: add the tenant's segment, as `{channel}.{TENANT}`"
+        )),
+        (false, true) => Some(format!("whose `{TENANT}` a panel without tenants has none of: drop it")),
+        _ => None,
+    }
+}
+
 /// The listeners of a list's live props for the panel at `path`: the resource's channel under the
 /// tenant whose segment is `tenant`, on which each write of its records arrives.
-pub(crate) fn records_listeners(path: &str, tenant: Option<&str>, slug: &str) -> laravel::Result<Vec<LiveListener>> {
+fn records_listeners(path: &str, tenant: Option<&str>, slug: &str) -> laravel::Result<Vec<LiveListener>> {
     Ok(inertia::on_channel::<RecordsChanged>(Channel::private(
         resource_channel(path, tenant, slug),
     )?))
+}
+
+/// The listeners of the props that follow `resource`'s records for the panel at `path`, under the
+/// tenant whose segment is `tenant`: the resource's channel, on which the panel's writes of its records
+/// arrive, and the channels of the host's events that its list follows.
+pub(crate) fn resource_listeners<U>(
+    path: &str,
+    tenant: Option<&str>,
+    resource: &dyn Resource<U>,
+) -> laravel::Result<Vec<LiveListener>> {
+    let mut listeners = records_listeners(path, tenant, resource.identity().slug())?;
+    for event in resource.schema().live_events() {
+        listeners.extend(event.listeners(tenant)?);
+    }
+    Ok(listeners)
 }
 
 /// `prop`, a prop of the list's records, made live on `listeners`, throttled: a change of one of the
@@ -242,6 +335,21 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
         &crate::collaboration::sync::channel(&panel.channel_path(), tenant, "{resource}", "{key}", "{field}"),
         crate::collaboration::sync::channel_access::<U, I>,
     );
+    let mut followed: Vec<&'static str> = panel
+        .resources
+        .iter()
+        .flat_map(|resource| resource.schema().live_events().iter().map(LiveEvent::channel))
+        .collect();
+    followed.sort_unstable();
+    followed.dedup();
+    for channel in followed {
+        channels.private(
+            channel,
+            move |panel: Inject<Panel<U, I>>, user: Authenticated<U>, tenant: Params<ChannelTenant>| {
+                live_channel_access(panel, user, tenant, channel)
+            },
+        );
+    }
     channels
 }
 
@@ -280,6 +388,31 @@ async fn resource_channel_access<U: PanelUser, I: PanelId>(
         Some(page) if page.has_discussions() => page.can_access(&user).await,
         _ => Ok(false),
     }
+}
+
+/// Whether the user may subscribe to `channel`, a channel of the host's that lists follow: when the
+/// policy of a resource whose list follows it lets them list its records.
+async fn live_channel_access<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(tenant): Params<ChannelTenant>,
+    channel: &'static str,
+) -> laravel::Result<bool> {
+    if !tenant.is_current() {
+        return Ok(false);
+    }
+    for resource in &panel.resources {
+        if resource
+            .schema()
+            .live_events()
+            .iter()
+            .any(|event| event.channel == channel)
+            && resource.authorization().can_view_any(Some(&user)).await?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Whether the user may subscribe to the channel of a record, which its primary key names: when they
@@ -479,6 +612,34 @@ mod tests {
             ..changed
         };
         assert_eq!(dotted.broadcast_on().unwrap().len(), 1, "a key that a dot splits");
+    }
+
+    #[test]
+    fn a_followed_event_listens_on_its_channel_under_the_tenant() {
+        let event = LiveEvent::new::<RecordsChanged>("comments.{tenant}");
+        let listeners = event.listeners(Some("forge")).unwrap();
+        assert_eq!(listeners.len(), 1);
+        assert_eq!(listeners[0].channel, LiveChannel::private("comments.forge"));
+        assert_eq!(listeners[0].events, ["RecordsChanged"]);
+        let fixed = LiveEvent::new::<RecordsChanged>("storefront.orders")
+            .listeners(None)
+            .unwrap();
+        assert_eq!(fixed[0].channel, LiveChannel::private("storefront.orders"));
+    }
+
+    #[test]
+    fn a_followed_channel_is_the_hosts_and_names_the_tenant_alone() {
+        assert_eq!(live_channel_problem("comments.{tenant}", true), None);
+        assert_eq!(live_channel_problem("storefront.orders", false), None);
+        let problem = |channel, has_tenants| live_channel_problem(channel, has_tenants).unwrap();
+        assert!(problem("halogen.admin.posts", false).contains("the panel's own channels"));
+        assert!(problem("halogen-user.{tenant}", true).contains("the panel's own channels"));
+        assert!(problem("comments", true).contains("add the tenant's segment, as `comments.{tenant}`"));
+        assert!(problem("comments.{tenant}", false).contains("a panel without tenants has none of"));
+        assert!(problem("posts.{post}.comments", false).contains("whose `{post}` the list can't fill"));
+        assert!(problem("comments.{tenant}.{tenant}", true).contains("twice"));
+        assert!(problem("comments..new", false).contains("isn't a channel's name"));
+        assert!(problem("comments/new", false).contains("isn't a channel's name"));
     }
 
     #[test]
