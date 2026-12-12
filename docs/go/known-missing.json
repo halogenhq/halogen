@@ -401,14 +401,6 @@
       "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
-      "page": "notifications/broadcast",
-      "phase": "P70"
-    },
-    {
-      "page": "notifications/database",
-      "phase": "P70"
-    },
-    {
       "page": "notifications/index",
       "phase": "P70"
     },

@@ -1,8 +1,8 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
 // scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table, a record action or a resource's page,
-// is that part of the Rust scene of the same ID, which stands for both
-// editions.
+// fields of an input struct, a table, a record action, a resource's page or a
+// notification's toast, is that part of the Rust scene of the same ID, which
+// stands for both editions.
 package scenes
 
 import (
@@ -43,6 +43,9 @@ import (
 	toggle "shop/docs/forms/toggle/admin"
 	validation "shop/docs/forms/validation/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	broadcast "shop/docs/notifications/broadcast/admin"
+	databasenotifications "shop/docs/notifications/database/admin"
+	cancelled "shop/docs/notifications/database/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
@@ -170,6 +173,16 @@ var pageScenes = map[string]pageScene{
 	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
+// toastScenes builds the notification of each previewed Go sample of the
+// notifications, by its ID, which the Rust scene draws as its one toast.
+var toastScenes = map[string]func() *halogen.Notification{
+	"notifications/broadcast/3": broadcast.LowStockNotification,
+	"notifications/broadcast/5": broadcast.SoldOutNotification,
+	"notifications/database/5":  databasenotifications.LowStockNotification,
+	"notifications/database/7":  databasenotifications.SoldOutNotification,
+	"notifications/database/9":  cancelled.CancelledNotification,
+}
+
 // pageScene is a sample's resource, which the test registers alone in
 // Shop's panel to serve its page on Shop's seed, with the resource's path and
 // the member of the scene's record that its URL names.
@@ -285,6 +298,18 @@ func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
 	}
 }
 
+func TestEachPreviewedNotificationDrawsItsRustToast(t *testing.T) {
+	for id, build := range toastScenes {
+		t.Run(id, func(t *testing.T) {
+			var scene struct {
+				Toasts any `json:"toasts"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			compare(t, "toasts", []schema.Notification{build().Toast()}, scene.Toasts)
+		})
+	}
+}
+
 // region is a region's opening marker in a Go file of Shop.
 var region = regexp.MustCompile(`(?m)^//#region (\S+)$`)
 
@@ -302,7 +327,8 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
 				_, ok := scenes[id]
 				_, input := inputScenes[id]
-				if _, page := pageScenes[id]; !ok && !input && !page {
+				_, toast := toastScenes[id]
+				if _, page := pageScenes[id]; !ok && !input && !toast && !page {
 					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
 				}
 			}

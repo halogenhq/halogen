@@ -21,7 +21,7 @@ Install the module containing Halogen's panel, console commands and React render
 go get halogenhq.dev/halogen
 ```
 
-Add `console.Commands[models.User]()` to your application's options in `bootstrap/app.go`. The user type tells `make:halogen-user` which model to create. Shop's options include both the commands and its installed panel:
+Add `console.Commands[models.User]()` to your application's options in `bootstrap/app.go`. The user type tells `make:halogen-user` which model to create. Shop's options include the commands, its installed panel and the store behind the panel's notification bell:
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
@@ -41,7 +41,7 @@ The installer writes `admin/panel.go`, using the module path from your `go.mod` 
 
 In an interactive terminal, the installer then asks whether to star `halogenhq/halogen` on GitHub, when the GitHub CLI `gh` is signed in and you haven't starred the repository yet. Enter means Yes. A No is kept in `~/.halogen/declined-stars` and isn't asked again, and with `-n` or piped input nothing is asked.
 
-Follow the printed registration instructions in `bootstrap/app.go`. List the renderer before the panel in `Packages`, as Shop does with `Packages: []laravel.Package{react.New(), admin.Panel()}`.
+Follow the printed registration instructions in `bootstrap/app.go`. List the renderer before the panel in `Packages`, as in `Packages: []laravel.Package{react.New(), admin.Panel()}`. Shop also lists `admin.Notifications`, the table its panel's bell reads, which [Keep database notifications](../notifications/database.md) sets up.
 
 At startup, the panel checks its declaration and its resources. If it finds configuration problems, the application stops with an error listing the problems and their fixes.
 
