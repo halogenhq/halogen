@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `navigation_parent_item` and `navigation_active_icon` on resources and pages, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` on custom pages and dashboards.
 - Cluster members show their navigation badges in the sub-navigation (`subNavigationBadges`); `NavigationItem::cluster::<C>()` places a cluster's item.
 - `CustomField`, `CustomColumn` and `CustomEntry` declare `type Value`; the component's `.schema.json` types it as `<Name>Value`, and the props take it as `V`.
+- `halogen:down --with-secret` generates a 32-character bypass secret and prints its URL.
 
 ### Changed
 

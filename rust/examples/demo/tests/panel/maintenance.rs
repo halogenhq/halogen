@@ -133,6 +133,34 @@ async fn a_bypass_cookie_stops_when_the_deploy_goes_down_with_another_secret(app
     Ok(())
 }
 
+#[laravel::test(app = with_database_cache)]
+async fn the_deploy_goes_down_with_a_secret_that_the_command_generates(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    app.command("halogen:down --with-secret --secret=deploy-4f1c")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("--secret");
+
+    let down = app.command("halogen:down --with-secret").await;
+    down.assert_successful();
+    let output = down.output();
+    let start = output.find("`/admin/").expect("the secret's URL") + 1;
+    let url = &output[start..start + output[start..].find('`').expect("the URL's end")];
+    let secret = url.trim_start_matches("/admin/");
+    assert!(
+        secret.len() == 32 && secret.bytes().all(|byte| byte.is_ascii_alphanumeric()),
+        "{output}"
+    );
+    let bypass = app.get(url).await;
+    bypass.assert_redirect_to("/admin");
+    app.get("/admin/forge")
+        .with_cookies_from(&bypass)
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok();
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_command_refuses_a_cache_that_the_web_servers_dont_share(app: Application) {
     app.command("halogen:down")
