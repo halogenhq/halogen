@@ -106,7 +106,7 @@ func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffe
 			MaxContentWidth(schema.WidthFull).
 			HeaderActions(action.NewPageAction(resetTally{count})).
 			Handler(countUp{count}),
-	)
+	).AssetModules(testModule(renderer).Pages("Tally"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	return client, func(who staffer) *webtest.Client {

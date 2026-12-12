@@ -275,17 +275,28 @@ func (c *RegisteredPage[U]) boot() []error {
 	case strings.HasPrefix(c.component, "Halogen/"):
 		problems = append(problems, fmt.Errorf("its component %s is in Halogen's own Halogen/ namespace: give it a name of its own", c.component))
 	}
-	c.bound = nil
-	target := bind.ActionTarget{User: reflect.TypeFor[U]()}
+	bound, actionProblems := bindHeaderActions(c.actions, reflect.TypeFor[U]())
+	c.bound = bound
+
+	return append(problems, actionProblems...)
+}
+
+// bindHeaderActions binds items, a page's header actions, for the user type
+// user, and refuses an action that isn't a page's, that uploads files, or
+// that the header holds twice, and a key binding that the panel takes.
+func bindHeaderActions(items []ActionItem, user reflect.Type) ([]bind.ActionItem, []error) {
+	var bound []bind.ActionItem
+	var problems []error
+	target := bind.ActionTarget{User: user}
 	seen := map[string]bool{}
-	for i, item := range c.actions {
-		bound, err := item.BindAction(target)
+	for i, item := range items {
+		item, err := item.BindAction(target)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its header action %d: %w", i+1, err))
 			continue
 		}
-		c.bound = append(c.bound, bound)
-		for _, action := range bind.Actions([]bind.ActionItem{bound}) {
+		bound = append(bound, item)
+		for _, action := range bind.Actions([]bind.ActionItem{item}) {
 			name := action.Schema.Name
 			switch {
 			case action.Kind != bind.ActionPage:
@@ -297,11 +308,11 @@ func (c *RegisteredPage[U]) boot() []error {
 		}
 	}
 	var header []schema.Action
-	for _, action := range bind.Actions(c.bound) {
+	for _, action := range bind.Actions(bound) {
 		header = append(header, action.Schema)
 	}
 
-	return append(problems, keyBindingClashes("header", header, nil)...)
+	return bound, append(problems, keyBindingClashes("header", header, nil)...)
 }
 
 // navigationEntry returns the page's item in the sidebar of the panel whose
@@ -373,7 +384,7 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	states, err := c.actionStates(p, r)
+	states, err := headerActionStates(p, r, c.bound)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -392,11 +403,12 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	})})
 }
 
-// actionStates returns what each header action is for the user, by name.
-func (c *RegisteredPage[U]) actionStates(p *Panel[U], r *web.Request) (map[string]schema.RecordActionState, error) {
+// headerActionStates returns what each of a page's header actions, bound,
+// is for the user, by name.
+func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem) (map[string]schema.RecordActionState, error) {
 	pages := &resourcePages[U]{panel: p}
 	states := map[string]schema.RecordActionState{}
-	for _, action := range bind.Actions(c.bound) {
+	for _, action := range bind.Actions(bound) {
 		state, err := pages.actionState(r, action, nil)
 		if err != nil {
 			return nil, err
@@ -421,7 +433,14 @@ func (c *RegisteredPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response
 	if err := c.authorize(r, auth.User[U](r)); err != nil {
 		return web.Fail(err)
 	}
-	action, ok := findAction(c.bound, r.PathValue("action"))
+
+	return runHeaderAction(p, r, c.bound, c.slug)
+}
+
+// runHeaderAction runs the header action of bound that the path names, on
+// the page at slug, whose access the caller checked.
+func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
+	action, ok := findAction(bound, r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
@@ -433,19 +452,19 @@ func (c *RegisteredPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response
 		_, err := action.Prepare(r)
 		return prepared(r, err)
 	}
-	if err := pages.throttle(r, action.RateLimit, c.slug+"|"+action.Schema.Name); err != nil {
+	if err := pages.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
 	}
 	input, err := action.Prepare(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	input, stored, err := storeActionFiles(r, files.PageActionTarget(c.slug, r.PathValue("action")), action, input)
+	input, stored, err := storeActionFiles(r, files.PageActionTarget(slug, r.PathValue("action")), action, input)
 	if err != nil {
 		return web.Fail(err)
 	}
 	var result *bind.Result
-	err = c.transaction(p, r, func(r *web.Request) error {
+	err = inPanelTransaction(p, r, func(r *web.Request) error {
 		// The action may write the stored files before it fails.
 		stored.hold(r)
 		result, err = action.Handle(r, nil, input)
@@ -472,7 +491,7 @@ func (c *RegisteredPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var output any
-	err := c.transaction(p, r, func(r *web.Request) error {
+	err := inPanelTransaction(p, r, func(r *web.Request) error {
 		var err error
 		output, err = c.handlers[index].run(r, user)
 		return err
@@ -484,9 +503,9 @@ func (c *RegisteredPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 	return web.JSON(output)
 }
 
-// transaction runs run in a database transaction when the panel runs its
-// writes in one.
-func (c *RegisteredPage[U]) transaction(p *Panel[U], r *web.Request, run func(r *web.Request) error) error {
+// inPanelTransaction runs run in a database transaction when the panel runs
+// its writes in one.
+func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run func(r *web.Request) error) error {
 	if !p.databaseTransactions {
 		return run(r)
 	}

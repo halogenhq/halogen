@@ -46,14 +46,25 @@ func Panel() *halogen.Panel[models.User] {
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
 	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
 
+	renderer := react.New()
+
 	return halogen.NewPanel("admin", policies.ViewPanel()).
-		Renderer(react.New()).
+		Renderer(renderer).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
 		BrandLogoHeight("2rem").
 		// The anvil alone, where the sidebar collapsed to its icons has no
 		// room for the wordmark.
 		BrandLogoCollapsed("/logo-mark.svg").
+		Favicon("/favicon.ico").
+		// Staff add the panel to their phones' home screens, where it opens
+		// as an app in the page's colors.
+		TouchIcon("/apple-touch-icon.png").
+		Manifest().
+		ThemeColor(halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11")).
+		// The blue of the anvil in the magazine's logo, from which the panel
+		// derives its accent's shades.
+		Colors(halogen.NewColors().Primary("#1447e6")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
@@ -61,6 +72,7 @@ func Panel() *halogen.Panel[models.User] {
 		PasswordReset().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
+		UserAvatarFunc(avatar).
 		Tenant[models.Publication]().
 		Timezone("Asia/Ho_Chi_Minh").
 		TimezoneFunc(func(u *models.User) string {
@@ -89,7 +101,27 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
-		CustomPages(Calendar(posts, meetups))
+		CustomPages(Calendar(posts, meetups)).
+		// The asset module that the Rust edition's Vite config builds from
+		// resources/js/halogen, and the theme that Tailwind compiles from its
+		// components' utilities, which the repository keeps built. The module
+		// lists what it registers, and the boot fails on a component that it
+		// leaves out.
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
+			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
+			Pages("Calendar")).
+		Theme("/build/halogen/theme.css")
+}
+
+// avatar returns the URL of a staff member's portrait on the public disk,
+// or none for their initials.
+func avatar(u *models.User) *string {
+	if u.Avatar == nil {
+		return nil
+	}
+	url := "/storage/" + *u.Avatar
+
+	return &url
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its

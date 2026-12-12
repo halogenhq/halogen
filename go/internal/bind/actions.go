@@ -317,8 +317,8 @@ func (a *FormAction) IsServer() bool {
 
 // FormActionsProblem says why nothing runs the form actions among actions
 // that the server runs, owner's, such as "the publish action's modal":
-// only a resource's create and edit forms run them. It is nil when there
-// are none.
+// only a resource's create and edit forms and the form of a schema page
+// that submits run them. It is nil when there are none.
 func FormActionsProblem(actions []FormAction, owner string) error {
 	var names []string
 	for _, action := range actions {
@@ -330,7 +330,7 @@ func FormActionsProblem(actions []FormAction, owner string) error {
 		return nil
 	}
 
-	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms run them", owner, strings.Join(names, ", "))
+	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms and the form of a schema page that submits run them", owner, strings.Join(names, ", "))
 }
 
 // AddFormAction keeps action, a form action of a component that the probe

@@ -1,9 +1,14 @@
 package panel
 
 import (
+	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
+	"go.laravel.com/cache"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
@@ -11,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -78,6 +84,126 @@ func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
 	if exists, err := storage.Use("public").Exists(ctx, *user.Avatar); err != nil || !exists {
 		t.Errorf("the portrait %s isn't on the public disk: %v", *user.Avatar, err)
 	}
+}
+
+func TestTheSettingsToolsShowAsTheEditorsMayRunThem(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	page := editor.Get("/admin/forge/settings")
+	halogentest.ReadFormPage(t, page)
+	page.AssertOK().
+		// The tools share one menu.
+		AssertProp("page.headerActions.0.label", "Tools").
+		AssertProp("page.headerActions.0.group.0.name", "purge-cache").
+		AssertProp("page.headerActions.0.group.0.requiresConfirmation", true).
+		AssertProp("actionStates.purge-cache", map[string]any{}).
+		AssertProp("page.form.components.0.children.2.hintActions.0.name", "send-test-email").
+		AssertProp("formActions.send-test-email", map[string]any{})
+
+	// A viewer reads the settings, and sees the purge disabled under the
+	// submit's reason, and no test email to send.
+	viewer := actAs(client.Client.NewBrowser(), "viewer")
+	viewer.Get("/admin/forge/settings").AssertOK().
+		AssertProp("actionStates.purge-cache", map[string]any{"disabled": true, "tooltip": "Only editors change the settings."}).
+		AssertProp("formActions", map[string]any{})
+}
+
+func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	generation := func() int64 {
+		t.Helper()
+		value, _, err := cache.Get[int64](ctx, admin.PageCacheGeneration)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+
+	editor := actAs(client.Client.NewBrowser(), "editor").From("/admin/forge/settings")
+	purged := halogentest.CallResourceAction(editor, "/admin/forge/settings", "purge-cache", nil)
+	halogentest.AssertNotified(t, purged, schema.StatusSuccess, "The website's cache was purged.")
+	if got := generation(); got != 1 {
+		t.Fatalf("the website's pages are of generation %d", got)
+	}
+	halogentest.CallResourceAction(editor, "/admin/forge/settings", "purge-cache", nil).AssertOK()
+	if got := generation(); got != 2 {
+		t.Fatalf("the website's pages are of generation %d", got)
+	}
+
+	viewer := actAs(client.Client.NewBrowser(), "viewer")
+	halogentest.CallResourceAction(viewer, "/admin/forge/settings", "purge-cache", nil).AssertForbidden()
+	if got := generation(); got != 2 {
+		t.Errorf("a viewer's purge left the pages of generation %d", got)
+	}
+}
+
+// sendTestEmail runs the Settings page's test email from browser, over the
+// form's state with the contact address from.
+func sendTestEmail(t *testing.T, browser *webtest.Client, from string) *webtest.Response {
+	t.Helper()
+	response := browser.PostJSON("/admin/forge/settings/form-actions/send-test-email", map[string]any{
+		"state": map[string]any{"site_name": "The Forge", "contact_email": from},
+	})
+	if response.Status == http.StatusOK {
+		if err := halogentest.Validate(halogentest.DefinitionFormActionResult, []byte(response.Body)); err != nil {
+			t.Fatalf("the action's result: %v", err)
+		}
+	}
+
+	return response
+}
+
+func TestATestEmailGoesOutFromTheContactAddressBeforeItIsSaved(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	emails := mailtest.New(client)
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	user, err := model.Query[models.User]().WhereEq("role", models.RoleEditor).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sendTestEmail(t, editor, "not an address").AssertUnprocessable().
+		AssertJSONPath("errors.contact_email", []string{"The contact address field must be a valid email address."})
+	emails.AssertNothingSent()
+
+	sendTestEmail(t, editor, "desk@example.com").AssertOK().
+		AssertJSONPath("notification.title", "Test email sent to "+user.Email+".").
+		AssertJSONPath("notification.status", "success")
+	emails.AssertSent(func(_ admin.TestEmail, email *mail.Email) bool {
+		return email.HasTo(user.Email) && email.From.Email == "desk@example.com" && email.Subject == "A test email from The Forge"
+	})
+	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if setting.ContactEmail != "newsroom@example.com" {
+		t.Errorf("the test stored the contact address %s", setting.ContactEmail)
+	}
+
+	sendTestEmail(t, actAs(client.Client.NewBrowser(), "viewer"), "desk@example.com").AssertForbidden()
+}
+
+func TestAnEditorSendsFiveTestEmailsAnHour(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	client.Freeze()
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+
+	for range 5 {
+		sendTestEmail(t, editor, "desk@example.com").AssertOK()
+	}
+	sendTestEmail(t, editor, "desk@example.com").AssertStatus(http.StatusTooManyRequests).AssertHeaderPresent("Retry-After")
+	emails.AssertSentTimes[admin.TestEmail](5)
+
+	// The hour gives the attempts back one by one, every twelve minutes.
+	client.Travel(12 * time.Minute)
+	sendTestEmail(t, editor, "desk@example.com").AssertOK()
 }
 
 // sidebarHas reports whether panel's sidebar has an item labelled label.

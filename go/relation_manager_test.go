@@ -193,7 +193,7 @@ func (caption) Handle(context.Context, *book, *user, photo) (*action.Result, err
 
 func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
 	err := books().RecordActions(action.NewRecordAction(caption{})).Boot()
-	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms run them"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms and the form of a schema page that submits run them"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a modal with a form action boots with %v", err)
 	}
 }
@@ -206,7 +206,7 @@ func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
-	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms run them"; !strings.Contains(message, want) {
+	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms and the form of a schema page that submits run them"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

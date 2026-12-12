@@ -36,6 +36,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			Limits(web.Limits{Body: 64 << 10})
 	}
 	p.readinessRoute(route)
+	// The browser fetches the manifest without the user's cookies.
+	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")

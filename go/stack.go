@@ -51,9 +51,13 @@ const errorPage = "Halogen/Error"
 // ValidateCSRFToken apart, as the application configured them.
 func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware) {
 	for _, part := range m.Web {
-		switch part.(type) {
-		case middleware.EncryptCookies, *middleware.EncryptCookies,
-			middleware.StartSession, *middleware.StartSession:
+		switch part := part.(type) {
+		case middleware.EncryptCookies:
+			// The browser writes the panel's own cookies, which stay plain.
+			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
+		case *middleware.EncryptCookies:
+			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
+		case middleware.StartSession, *middleware.StartSession:
 			session = append(session, part)
 		case middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
 			csrf = part
@@ -122,21 +126,12 @@ func (p *Panel[U]) stack() web.Stack {
 	return stack
 }
 
-// rootView gives the root view what it reads beside the page, the
-// renderer's vendor namespace and the chunks that its entry imports, and
-// the request the panel's path.
+// rootView gives the root view what it reads beside the page, and the
+// request the panel's path.
 func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
-	namespace := vendorNamespace(p.renderer)
-	preloads := make([]string, len(p.preloads))
-	for i, file := range p.preloads {
-		// The URL that the entry's own import resolves to, with no ?id=, so
-		// that the browser fetches each chunk once.
-		preloads[i] = urls.To(r, "vendor/"+namespace+"/"+file)
-	}
-	inertia.ViewData(r, "assets", namespace)
-	inertia.ViewData(r, "preloads", preloads)
+	p.rootViewData(r)
 
-	return next(r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p))))
+	return askForScheme(next(r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p)))))
 }
 
 // expirePage runs the application's CSRF check, and answers an Inertia
