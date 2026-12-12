@@ -36,7 +36,7 @@
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "actions have no place in the user menu (T70.18) or in other panels (T70.38), a schema page has no header actions (T70.20), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
+      "reason": "actions have no place in the user menu (T70.18) or in other panels (T70.38), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
       "page": "actions/queued-actions",
@@ -141,7 +141,7 @@
     {
       "page": "extending/custom-components",
       "phase": "P70",
-      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), no asset modules or their manifest (T70.25), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
+      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
     },
     {
       "page": "extending/custom-elements",
@@ -150,7 +150,7 @@
     {
       "page": "extending/generators",
       "phase": "P70",
-      "reason": "Go has no asset modules, their manifest or the extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
+      "reason": "Go has no extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
     },
     {
       "page": "extending/index",
@@ -158,8 +158,7 @@
     },
     {
       "page": "extending/render-hooks",
-      "phase": "P70",
-      "reason": "render hooks have no asset modules, and the boot doesn't check a hook's component against a module's manifest (T70.25)"
+      "phase": "P70"
     },
     {
       "page": "extending/renderer-integration",
@@ -234,7 +233,7 @@
     {
       "page": "forms/rich-editor",
       "phase": "P70",
-      "reason": "the editor's extensions (Rust's plugin) need asset modules (T70.25), and its shared editing waits on T70.37"
+      "reason": "the editor takes no extensions of its own (Rust's plugin), which an asset module would register (T70.25), and its shared editing waits on T70.37"
     },
     {
       "page": "forms/select",
@@ -395,22 +394,21 @@
     {
       "page": "pages/custom-pages",
       "phase": "P70",
-      "reason": "the panel loads no asset module that registers a page's component (T70.25), and a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
+      "reason": "a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
     },
     {
       "page": "pages/index",
       "phase": "P70",
-      "reason": "resources have no record pages (T70.29), and schema pages no table or widgets beside the form (T70.17)"
+      "reason": "resources have no record pages (T70.29), and schema pages no table beside the form (T70.17)"
     },
     {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "schema pages have no table or widgets beside the form (T70.17), no header actions (T70.20), no heading, subheading or submit label for each user (T70.15), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
+      "reason": "schema pages have no table beside the form (T70.17), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
     },
     {
       "page": "panels/branding",
-      "phase": "P70",
-      "reason": "panels have no favicon, touch icon, theme color, manifest, colors, fonts or theme modes (T70.25)"
+      "phase": "P70"
     },
     {
       "page": "panels/breadcrumbs",
@@ -453,7 +451,7 @@
     {
       "page": "panels/layout",
       "phase": "P70",
-      "reason": "panels have no sidebar settings (T70.25), and resources no record pages to give their own width (T70.29)"
+      "reason": "resources have no record pages to give their own width (T70.29)"
     },
     {
       "page": "panels/middleware",
@@ -471,7 +469,7 @@
     {
       "page": "panels/user-menu",
       "phase": "P70",
-      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
+      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38)"
     },
     {
       "page": "plugins/build",
@@ -866,7 +864,7 @@
     {
       "page": "testing/pages-and-widgets",
       "phase": "P70",
-      "reason": "schema pages have no header actions (T70.20), and there are no record pages (T70.29) and no second panel (T70.38)"
+      "reason": "there are no record pages (T70.29) and no second panel (T70.38)"
     },
     {
       "page": "testing/reference",
@@ -1009,7 +1007,7 @@
     {
       "page": "widgets/index",
       "phase": "P70",
-      "reason": "a widget can't show a resource's table (TableWidget, T70.17), and a schema page has no widgets (T70.17)"
+      "reason": "a widget can't show a resource's table (TableWidget, T70.17)"
     },
     {
       "page": "widgets/table-widgets",
