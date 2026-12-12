@@ -22,6 +22,8 @@
     --duration-fast: 100ms;
     --duration-base: 160ms;
     --duration-slow: 220ms;
+    /* What a control's hover, focus and invalid states change, which `transition-(--control-transition)` follows. */
+    --control-transition: color, border-color, box-shadow;
 
     /* Layout. The page's padding grows with the window (below), the rest is fixed. */
     --page-padding: 1rem;

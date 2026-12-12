@@ -1,6 +1,6 @@
 # P64: The design system and a responsive layout that holds
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 14 lane-days (estimate)
 - **Source:** the UI audit, the Filament design research and the frontend inventory of 2026-12-08 (`roadmap/research/ui-audit-2026-12-08.md`); D45, D39, D54, D57, D36
 - **Milestone:** M6
@@ -37,7 +37,7 @@
 | T64.8 | **Forms, modals and the audit's breakages.** See the notes below. | `packages/react/src/components/fields/**`, `packages/react/src/components/actions/**`, `packages/react/src/components/{command-palette,toaster}.tsx`, `packages/core/src/{form-store,format}.ts`, `rust/halogen/src/form/field.rs` (required inference) | done |
 | T64.9 | **Visual verification.** See the notes below. | `rust/examples/demo/e2e/{visual,reflow,responsive-grid,form-width,accessibility}.spec.ts`, `rust/examples/demo/e2e/__screenshots__/**`, `packages/react/package.json` (`size-limit`) | done (Playwright and the baselines at six widths run in the batched E2E verify) |
 | T64.10 | **The demo, docs and skills, each rewritten whole.** See the notes below. | `rust/examples/demo/src/**` (layout calls, card roles), `rust/examples/demo/resources/**` (its components' styles), `rust/examples/demo/README.md`, `rust/halogen/docs/{panel,fields,columns,resources,upgrade}.md`, `rust/halogen/resources/console/stubs/theme.css.stub`, `.agents/skills/{halogen-frontend,halogen-components}/**`, `rust/halogen/resources/agents/**`, `docs/design/**` (removed), `CHANGELOG.md` | done |
-| T64.11 | **The arbitrary values that `values:check` still excludes.** Move the arbitrary values of the files that `values:check` excludes in `packages/react/package.json` (the badges' `text-[11px]` and `text-[0.625rem]`, the inputs' `rounded-[inherit]` affixes, `gap-[inherit]`, `modal-width.ts`'s `max-w-[calc(..)]` and the fields' and toaster's arbitrary values) onto tokens, and take each file off the list. | `packages/react/package.json` (`values:check`), the files it excludes | todo |
+| T64.11 | **The arbitrary values that `values:check` still excludes.** Move the arbitrary values of the files that `values:check` excludes in `packages/react/package.json` (the badges' `text-[11px]` and `text-[0.625rem]`, the inputs' `rounded-[inherit]` affixes, `gap-[inherit]`, `modal-width.ts`'s `max-w-[calc(..)]` and the fields' and toaster's arbitrary values) onto tokens, and take each file off the list. | `packages/react/package.json` (`values:check`), the files it excludes | done: the values sit on tokens and core's utilities, and `values:check` excludes only the registry's `components/ui` and `hooks/use-mobile.ts` |
 
 **T64.1 notes**
 - **Type roles:** body 14/20 (`text-sm`, the registry's size), small 12/16, label 14/20 medium, section title 16/24 semibold, page title 24/32 semibold with 20/28 below `sm`, stat value 30/36 semibold with tabular figures, code in the mono family. Rich content's headings sit below the page's own: its `h1` reads as a section title. Inter stays the UI font, self-hosted with its Vietnamese subset.

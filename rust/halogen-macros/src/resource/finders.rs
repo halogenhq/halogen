@@ -54,6 +54,15 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             scoped(user, scope).find(key).await
         }
 
+        /// The page of `builder`'s records that `options` asks for, with their total. Its signature
+        /// names `ResourceModel`, so a struct that isn't a model gives one error rather than many.
+        async fn offered_page(
+            builder: &::laravel::db::Builder<ResourceModel>,
+            options: &::halogen::macro_support::RecordOptions,
+        ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
+            builder.paginate(options.limit()).page(options.page()).await
+        }
+
         /// The records of the user's scope that a relationship offers: as its `modify_query` narrows
         /// them, without the record being edited when it ignores it.
         fn offered(

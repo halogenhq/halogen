@@ -126,7 +126,7 @@ impl<P: PanelPage> PageActions<P> {
         for action in group.actions() {
             assert_new(self.actions_in(None), action);
         }
-        self.entries.push((None, Entry::Group(group)));
+        self.entries.push((None, Entry::Group(Box::new(group))));
         self
     }
 
@@ -300,7 +300,7 @@ impl<P: PanelPage> PageActionGroup<P> {
         for action in section.actions() {
             assert_new(self.actions(), action);
         }
-        self.entries.push(Entry::Group(section));
+        self.entries.push(Entry::Group(Box::new(section)));
         self
     }
 
@@ -339,7 +339,7 @@ impl<P: PanelPage> Default for PageActionGroup<P> {
 /// An action of a page's header, or a menu of them.
 enum Entry<P: PanelPage> {
     Action(Box<RecordLessAction<P::User>>),
-    Group(PageActionGroup<P>),
+    Group(Box<PageActionGroup<P>>),
 }
 
 impl<P: PanelPage> Entry<P> {
@@ -453,7 +453,10 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         Box::pin(async move {
             let (input, files) =
                 super::run::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
-            files.settle(A::handle(user, input).await).await
+            // The run is inside the page's transaction, so its uploads go once that commits.
+            let ran = A::handle(user, input).await;
+            crate::model_database::settle(files, ran.is_ok()).await?;
+            ran
         })
     }
 

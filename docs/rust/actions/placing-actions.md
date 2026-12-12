@@ -60,7 +60,36 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 
 ## Group actions in a menu
 
-`ActionGroup` puts related record actions in a menu. A group holds groups and URL actions, or shows its actions side by side with `button_group`. The group sets its dropdown's placement, width and maximum height. An icon-only trigger keeps its label for assistive technology.
+A group shows related actions behind one trigger, an icon button unless the group shows it otherwise. Each place has its group, which takes that place's actions:
+
+| Group | Place | Takes |
+|---|---|---|
+| `ActionGroup<R>` | A row's actions and a record page's header | Record actions, URL actions and groups of its kind |
+| `BulkActionGroup<R>` | The table's selection | Bulk and collection actions, as [Act on many records](bulk-actions.md) shows |
+| `PageActionGroup<P>` | A schema page's, a custom page's or a dashboard's header | Page actions and groups of its kind |
+
+A group added to a group with `group` is a section of the menu, set apart from the actions around it by a divider and under its label when it has one. In the sample above, the row's menu holds a **Customer** section with the customer's link, then **Edit** and **Delete**, and `button_group` shows **Mark as shipped** as a row of joined buttons rather than a menu.
+
+A record's and a page's group share their options:
+
+| Method | Takes | Does |
+|---|---|---|
+| `add`, `add_with` | An action type | Adds the action, as the place's list does, with `add_with` changing its definition there |
+| `group` | A group of the same kind | Adds a section |
+| `label` | `impl Into<Label>` | Names the trigger, for assistive technology when it shows only its icon |
+| `icon`, `color`, `tooltip` | `Icon`, `Color`, `impl Into<String>` | Sets the trigger's icon, its color through the panel's tokens and the text that shows on hover or focus |
+| `button`, `link`, `icon_button`, `badge` | Nothing | Shows the trigger as a button, a link, an icon alone or a badge |
+| `outlined`, `size`, `icon_position` | Nothing, `ActionSize`, `IconPosition` | Styles the trigger |
+| `labeled_from` | `ContainerSize` | Shows the label from that container size, and the icon alone below it |
+| `count_badge` | `Badge` | Shows a badge, such as a count, on the trigger's corner |
+| `dropdown_placement` | `DropdownPlacement` | Opens the menu elsewhere than below the trigger, up to its end |
+| `dropdown_width` | `Width` | Sets the menu's width, which defaults to its longest label |
+
+`ActionGroup` adds `add_url` for a link of the record, `max_height` for the menu's height in pixels before it scrolls, and `button_group`, in which a section is a menu of its own at the end of the row. A list holds each action once, in its groups or beside them: an action added twice panics at boot with "the action `archive-sold-out` is added twice: add it once", and two actions that share an ID panic with both types and the ID they share.
+
+:::note[Coming from Filament]
+Filament's one `ActionGroup` holds any action. Halogen's actions are typed by their place, so each place has its own group, and a record action added to a page's menu doesn't compile.
+:::
 
 ## Run an action on no record
 
@@ -125,7 +154,7 @@ A `PageAction<P>` acts on a schema page, a custom page or a dashboard:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
-use halogen::action::{PageAction, PageActionGroup, PageActions};
+use halogen::action::{PageAction, PageActions};
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 
@@ -167,19 +196,70 @@ impl PageAction<ShopDashboard> for ArchiveSoldOut {
 }
 
 fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashboard> {
+    actions.add::<ArchiveSoldOut>()
+}
+# fn main() {}
+```
+
+Register it in `header_actions(PageActions<Self>)`. The endpoint checks the page's admission and the action's own authorization. The header shows each action as it is for the user, with the badge that `count_badge_with` reads. A denied action is hidden, disabled with the denial's text under `authorization_tooltip`, or shown with a toast of the denial under `authorization_notification`. A custom page's header shows them through the shared [header integration](../../shared/custom-pages.md).
+
+A page's upkeep, reached for less often than its main task, waits in a `PageActionGroup`. Here the dashboard's **Catalog** button opens a menu with the archive, then a **Stock** section:
+
+```rust,standalone_crate {title="src/admin/dashboard.rs"}
+# use app::*;
+# use halogen::{Action, ActionDefinition, ActionResult};
+# use laravel::auth::Access;
+# use crate::models::User;
+# #[derive(Action)]
+# pub struct ArchiveSoldOut;
+# impl PageAction<ShopDashboard> for ArchiveSoldOut {
+#     type Input = ();
+#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+#         definition.label("Archive sold-out products")
+#     }
+#     async fn authorize(_user: &User) -> laravel::Result<Access> {
+#         Ok(Access::allow())
+#     }
+#     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+#         Ok(ActionResult::success("Archived 0 products."))
+#     }
+# }
+# #[derive(Action)]
+# pub struct ReorderLowStock;
+# impl PageAction<ShopDashboard> for ReorderLowStock {
+#     type Input = ();
+#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+#         definition.label("Reorder low stock")
+#     }
+#     async fn authorize(_user: &User) -> laravel::Result<Access> {
+#         Ok(Access::allow())
+#     }
+#     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+#         Ok(ActionResult::success("Reordered 0 products."))
+#     }
+# }
+use halogen::Icon;
+use halogen::action::{PageAction, PageActionGroup, PageActions};
+use halogen::schema::DropdownPlacement;
+
+use crate::admin::dashboard::ShopDashboard;
+
+fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashboard> {
     actions.group(
         PageActionGroup::new()
             .label("Catalog")
             .icon(Icon::Store)
             .button()
             .outlined()
-            .add::<ArchiveSoldOut>(),
+            .dropdown_placement(DropdownPlacement::BottomStart)
+            .add::<ArchiveSoldOut>()
+            .group(PageActionGroup::new().label("Stock").add::<ReorderLowStock>()),
     )
 }
 # fn main() {}
 ```
 
-Register it in `header_actions(PageActions<Self>)`, with `PageActionGroup` for a menu. The endpoint checks the page's admission and the action's own authorization. The header shows each action as it is for the user, with the badge that `count_badge_with` reads. A denied action is hidden, disabled with the denial's text under `authorization_tooltip`, or shown with a toast of the denial under `authorization_notification`. A custom page's header shows them through the shared [header integration](../../shared/custom-pages.md).
+Each action in the menu keeps its own authorization and confirmation, and runs through the same endpoint as one in the header. The menu shows the actions that the user may see, and a group that hides every action from the user doesn't show.
 
 ## In the user menu
 

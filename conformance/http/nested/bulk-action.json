@@ -1,0 +1,63 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor deletes a selection on the Agenda page of the upcoming WebAssembly meetup: a slot its speaker confirmed, which the policy keeps, a slot still open, which goes, and a slot of the year-end social's programme, which is out of this meetup's reach. The run goes back to the meetup's Agenda page, and the flash's bulkOutcome tells how it went on each record. The open slot's page is then gone, and the other meetup's slot is still there under its own meetup.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "resource": { "slug": "meetups/6/agenda-items", "$etc": true }, "bulkActions": "$any", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/agenda-items/bulk-actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items",
+                "json": { "keys": ["18", "19", "24"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/6/agenda-items" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "bulkOutcome": {
+                        "records": [
+                            { "key": "18", "outcome": "rejected", "$etc": true },
+                            { "key": "19", "outcome": "succeeded", "$etc": true },
+                            { "key": "24", "outcome": "rejected" }
+                        ]
+                    },
+                    "$etc": true
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items/19/edit", "inertia": true },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items/18/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 18, "confirmed": true, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items/24/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 24, "title": "Party", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

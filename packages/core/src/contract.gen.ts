@@ -2882,6 +2882,10 @@ export type DashboardProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
+     * A dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
      * The dashboard, with the widgets and header actions that the user may see.
      */
     dashboard?: Dashboard | null;
@@ -2902,6 +2906,18 @@ export type DashboardProps = SharedProps & {
      */
     optionLabels?: OptionLabels | null;
     /**
+     * The sub-navigation of the cluster that the dashboard joins: the cluster's members that the
+     * user may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * This interface was referenced by `undefined`'s JSON-Schema definition
      * via the `patternProperty` "^widget:.+$".
      */
@@ -2920,7 +2936,7 @@ export type ErrorProps = SharedProps & {
     error: PageError;
 };
 /**
- * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.
+ * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "HostPageProps".
@@ -2948,6 +2964,22 @@ export type HostPageProps = SharedProps & {
      */
     actionStates?: {
         [k: string]: RecordActionState;
+    };
+    /**
+     * A cluster's page's breadcrumbs: the cluster and the page.
+     */
+    breadcrumbs?: Breadcrumb[];
+    /**
+     * The sub-navigation of the cluster that the page joins: the cluster's members that the user
+     * may open.
+     */
+    subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
     };
 };
 /**
@@ -3112,6 +3144,14 @@ export type PagesShowProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: a record
+     * page's are those of the resources nested under its record, and a cluster's page's those of the
+     * cluster's members. None when no item has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * The page's table, under its form, whose state lives under `table` in the query string: none
      * when the page has no table.
      */
@@ -3146,9 +3186,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     bulkActions?: BulkActionNames | null;
     /**
-     * What the user may do to each record of the page.
+     * What the user may do to each record of the page, absent where `records` is.
      */
-    can: RecordAbilities;
+    can?: RecordAbilities;
     /**
      * Whether the user may create a record.
      */
@@ -3201,9 +3241,9 @@ export type ResourcesIndexProps = SharedProps & {
         [k: string]: ResourceRecord;
     } | null;
     /**
-     * The table's search, sort, group, filters, tab and page.
+     * The table's search, sort, group, filters, tab and page, absent where `records` is.
      */
-    query: TableQuery;
+    query?: TableQuery;
     /**
      * What each record action is on each record of the page.
      */
@@ -3222,11 +3262,13 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordVersions?: RecordVersions | null;
     /**
-     * The page of records that the query asks for. On a list that scrolls infinitely, a partial
-     * reload whose query string's `row` names a record's route key holds that record's row alone,
-     * which the browser matches to the row it holds by the route key, as a cell's write asks for it.
+     * The page of records that the query asks for, absent from the first response of a list whose
+     * table is lazily loaded, which asks for it right after it paints. On a list that scrolls
+     * infinitely, a partial reload whose query string's `row` names a record's route key holds that
+     * record's row alone, which the browser matches to the row it holds by the route key, as a cell's
+     * write asks for it.
      */
-    records: Records;
+    records?: Records;
     /**
      * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
@@ -3251,6 +3293,14 @@ export type ResourcesIndexProps = SharedProps & {
      * or the cluster's that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested
+     * resource's parent record's are those of the resources nested under that record, and the cluster's
+     * those of its members. None when no item has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * The summaries of the columns that summarize their values: none for a table without any.
      */
@@ -3308,6 +3358,13 @@ export type ResourcesCreateProps = SharedProps & {
      * The sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+     * none when no member of the cluster has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
 };
 /**
  * The props of a record's edit page, `Halogen/Resources/Edit`.
@@ -3404,6 +3461,14 @@ export type ResourcesEditProps = SharedProps & {
      * sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+     * are those of the resources nested under it, and the cluster's those of its members. None when no
+     * item has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     [k: string]: unknown;
 };
 /**
@@ -3518,6 +3583,14 @@ export type ResourcesViewProps = SharedProps & {
      * sub-navigation of the cluster that the resource joins.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+     * are those of the resources nested under it, and the cluster's those of its members. None when no
+     * item has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     [k: string]: unknown;
 };
 /**
@@ -3554,6 +3627,13 @@ export type ResourcesRelatedProps = SharedProps & {
      * The owner record's sub-navigation: the pages of the record that the user may open.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the owner record's sub-navigation, by item URL, which the page loads after it
+     * shows: those of the resources nested under the record. None when none of them has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * The page's title, the manager's label.
      */
@@ -4659,6 +4739,36 @@ export interface SimplePaginator {
     to: number | null;
 }
 /**
+ * Laravel for Rust's `Paginator` of a relationship select's options, which its field-options endpoint answers for `?page=`: a page of at most the select's options limit, with the total that its search finds.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "SelectOptionPaginator".
+ */
+export interface SelectOptionPaginator {
+    current_page: number;
+    /**
+     * The page's options.
+     */
+    data: SelectOption[];
+    first_page_url: string;
+    /**
+     * The position of the page's first item, `null` on an empty page.
+     */
+    from: number | null;
+    last_page: number;
+    last_page_url: string;
+    links: PaginatorLink[];
+    next_page_url: string | null;
+    path: string;
+    per_page: number;
+    prev_page_url: string | null;
+    /**
+     * The position of the page's last item, `null` on an empty page.
+     */
+    to: number | null;
+    total: number;
+}
+/**
  * A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.
  *
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
@@ -5600,9 +5710,18 @@ export type IconColumn = ColumnBase & {
      */
     falseIcon?: Icon;
     /**
+     * Whether an icon shows alone, with its value's label on hover and focus.
+     */
+    iconOnly?: boolean;
+    /**
      * The icons of the cells by their value, unless the column is `boolean`.
      */
     icons?: ValueIcon[];
+    /**
+     * The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+     * focus of them. They also name the icons to assistive technology.
+     */
+    labels?: ValueLabel[];
     /**
      * The size of each icon. It defaults to large.
      */
@@ -6619,9 +6738,10 @@ export type Section = Visibility & {
      */
     grow?: boolean;
     /**
-     * The form actions in the section's header, beside its heading.
+     * The actions in the section's header, beside its heading: a form section's form actions, or
+     * an infolist section's record actions with their states on the record.
      */
-    headerActions?: FormAction[];
+    headerActions?: SectionHeaderAction[];
     /**
      * The section's heading.
      */
@@ -8186,13 +8306,14 @@ export type CardRole = 'title' | 'description' | 'badge' | 'meta';
  */
 export type ChartType = 'line' | 'bar' | 'area' | 'pie' | 'doughnut' | 'radar' | 'polarArea' | 'scatter' | 'bubble';
 /**
- * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
- * color that works in light and dark mode.
+ * A color from the panel's palette, as Filament names them, or one that the panel registers, as
+ * `custom:<name>` with a kebab-case name. The renderer maps each one to a theme color that works in
+ * light and dark mode.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Color".
  */
-export type Color = 'primary' | 'gray' | 'success' | 'warning' | 'danger' | 'info';
+export type Color = 'primary' | 'gray' | 'success' | 'warning' | 'danger' | 'info' | `custom:${string}`;
 /**
  * How a color picker writes its color: as CSS text in one of these notations.
  *
@@ -9056,6 +9177,14 @@ export type SectionAction = 'saveSection';
  * via the `definition` "SectionFooterAction".
  */
 export type SectionFooterAction = SectionAction | FormAction;
+/**
+ * An action in a section's header: a form action in a form, or in an infolist, a record action
+ * with its state on the record that the View page shows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SectionHeaderAction".
+ */
+export type SectionHeaderAction = FormAction | EntryAction;
 /**
  * The side that the list of a [`Select`] opens on.
  *
@@ -11824,6 +11953,11 @@ export interface Table {
      */
     infiniteScroll?: boolean;
     /**
+     * Whether the list loads its records after its page, which paints the table's frame and
+     * placeholders of its rows at once, for a table whose query is slow.
+     */
+    isLazyLoaded?: boolean;
+    /**
      * Refreshes the records as they change.
      */
     live?: Live;
@@ -12259,8 +12393,8 @@ export type ScreenSize = 'sm' | 'md' | 'lg' | 'xl';
  */
 export type SidebarCollapsible = 'icon' | 'offcanvas' | 'none';
 /**
- * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
- * pages and its custom pages.
+ * Where a sub-navigation shows beside its pages: a record's View and Edit pages, its relation pages
+ * and its custom pages, and the pages of a cluster's members.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationPosition".
@@ -12370,6 +12504,24 @@ export interface Broadcasting {
      * The server's port, such as `8080`.
      */
     wsPort: number;
+}
+/**
+ * A resource whose records the user may create, which the command palette offers Create for on
+ * every page.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "CreatableResource".
+ */
+export interface CreatableResource {
+    /**
+     * The name of one of its records, such as `post`.
+     */
+    modelLabel: string;
+    /**
+     * Where the user creates one: the resource's create page, or a simple resource's list with its
+     * create modal open.
+     */
+    url: string;
 }
 /**
  * A notification that a user keeps in their notifications until they remove it.
@@ -12597,6 +12749,11 @@ export interface Panel {
      */
     broadcasting?: Broadcasting;
     /**
+     * The resources whose records the user may create, in the panel's order, which the command
+     * palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
+     */
+    creatableResources?: CreatableResource[];
+    /**
      * The logo shown in dark mode instead of `brandLogo`.
      */
     darkModeBrandLogo?: string;
@@ -12700,7 +12857,8 @@ export interface Panel {
      */
     simplePageMaxContentWidth?: Width;
     /**
-     * Where a record's sub-navigation shows, at the start of the page's content unless set.
+     * Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless
+     * set.
      */
     subNavigationPosition?: SubNavigationPosition;
     /**
@@ -13012,8 +13170,9 @@ export interface TenantItem {
     url: string;
 }
 /**
- * An item of a record's sub-navigation: one of the record's pages that the user may open, such as
- * its View page, its edit page, a page of its own or a page of its related records.
+ * An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
+ * its edit page, a page of its own or a page of its related records, or one of a cluster's members
+ * that the user may open, a resource's list or a page.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationItem".
@@ -13051,7 +13210,7 @@ export interface HalogenContractV1Uploads {
     [k: string]: unknown;
 }
 /**
- * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
+ * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions; a record page names `page`, its path on the record, and `field`. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadRequest".
@@ -13062,7 +13221,7 @@ export interface UploadRequest {
      */
     resource?: string;
     /**
-     * The schema page's slug.
+     * The page's path under the panel, as `Page.slug` gives it: a schema page's slug, or a record page's path on its record, as `posts/12/seo-preview`.
      */
     page?: string;
     /**

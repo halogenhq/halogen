@@ -2,9 +2,11 @@
 //! and a sub-navigation of their own.
 
 use std::any::{Any, TypeId};
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
 use crate::PanelId;
@@ -113,6 +115,17 @@ impl ClusterInfo {
             url: Some(panel.url(&format!("/{}", self.slug))),
         }
     }
+
+    /// The breadcrumbs of its member page titled `title`: the cluster's, then the page's own.
+    pub(crate) fn breadcrumbs<U: PanelUser>(&self, panel: &AnyPanel<U>, title: &str) -> Vec<schema::Breadcrumb> {
+        vec![
+            self.breadcrumb(panel),
+            schema::Breadcrumb {
+                title: title.to_owned(),
+                url: None,
+            },
+        ]
+    }
 }
 
 impl std::fmt::Debug for ClusterInfo {
@@ -184,6 +197,8 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
             icon: self.info.navigation_icon,
             group: self.info.navigation_group,
             sort: self.info.navigation_sort,
+            parent: None,
+            active_icon: None,
         })
     }
 
@@ -245,6 +260,87 @@ enum Member<'a, U> {
     Page(&'a dyn AnyPage<U>),
 }
 
+impl<'a, U: PanelUser> Member<'a, U> {
+    /// The members of the cluster at `slug`, in the panel's order, resources before pages.
+    fn of(panel: &'a AnyPanel<U>, slug: &'a str) -> impl Iterator<Item = Self> + 'a {
+        let resources = panel
+            .resources
+            .iter()
+            .filter(move |resource| {
+                resource
+                    .identity()
+                    .cluster()
+                    .is_some_and(|cluster| cluster.slug == slug)
+            })
+            .map(|resource| Self::Resource(&**resource));
+        let pages = panel
+            .pages
+            .iter()
+            .filter(move |page| page.cluster().is_some_and(|cluster| cluster.slug == slug))
+            .map(|page| Self::Page(&**page));
+        resources.chain(pages)
+    }
+
+    /// The member's item of the sub-navigation for `user`, with its sort: none when it has no
+    /// navigation item, or when `user` may neither list the resource nor open the page. The item is
+    /// the current page when the member's path is `active`.
+    async fn item(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        active: Option<&str>,
+    ) -> laravel::Result<Option<(Option<i32>, schema::SubNavigationItem)>> {
+        Ok(match self {
+            Self::Resource(resource) => {
+                if !resource.navigation().should_register_navigation()
+                    || !resource.authorization().can_view_any(Some(user)).await?
+                {
+                    return Ok(None);
+                }
+                let path = resource.identity().slug();
+                Some((
+                    resource.navigation().navigation_sort(),
+                    schema::SubNavigationItem {
+                        label: resource.navigation().navigation_label(),
+                        icon: resource.navigation().navigation_icon(),
+                        url: panel.url(&format!("/{path}")),
+                        is_active: active == Some(path),
+                    },
+                ))
+            }
+            Self::Page(page) => {
+                let Some(navigation) = page.navigation() else {
+                    return Ok(None);
+                };
+                if !page.can_access(user).await? {
+                    return Ok(None);
+                }
+                let path = page.slug();
+                Some((
+                    navigation.sort,
+                    schema::SubNavigationItem {
+                        label: navigation.label.text(),
+                        icon: navigation.icon,
+                        url: panel.url(&format!("/{path}")),
+                        is_active: active == Some(path),
+                    },
+                ))
+            }
+        })
+    }
+
+    /// The badge of the member's navigation item for `user`, when it has a `navigation_badge`.
+    fn badge<'b>(&'b self, user: &'b U) -> Option<BoxFuture<'b, Option<Badge>>> {
+        match self {
+            Self::Resource(resource) if resource.navigation().should_register_navigation() => {
+                resource.navigation().navigation_badge(user)
+            }
+            Self::Resource(_) => None,
+            Self::Page(page) => page.navigation().and_then(|_| page.navigation_badge(user)),
+        }
+    }
+}
+
 /// The items of the sub-navigation of the cluster at `slug` that `user` may open: an item for each
 /// resource that they may list and each page that they may open, of those that have a navigation
 /// item, the lowest sort first, then in the panel's order, resources before pages. The item of the
@@ -255,76 +351,64 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     slug: &str,
     active: Option<&str>,
 ) -> laravel::Result<Vec<schema::SubNavigationItem>> {
-    let resources = panel
-        .resources
-        .iter()
-        .filter(|resource| {
-            resource
-                .identity()
-                .cluster()
-                .is_some_and(|cluster| cluster.slug == slug)
-        })
-        .map(|resource| Member::Resource(&**resource));
-    let pages = panel
-        .pages
-        .iter()
-        .filter(|page| page.cluster().is_some_and(|cluster| cluster.slug == slug))
-        .map(|page| Member::Page(&**page));
     let mut items = Vec::new();
-    for member in resources.chain(pages) {
-        let item = match member {
-            Member::Resource(resource) => {
-                if !resource.navigation().should_register_navigation()
-                    || !resource.authorization().can_view_any(Some(user)).await?
-                {
-                    continue;
-                }
-                let path = resource.identity().slug();
-                (
-                    resource.navigation().navigation_sort(),
-                    schema::SubNavigationItem {
-                        label: resource.navigation().navigation_label(),
-                        icon: resource.navigation().navigation_icon(),
-                        url: panel.url(&format!("/{path}")),
-                        is_active: active == Some(path),
-                    },
-                )
-            }
-            Member::Page(page) => {
-                let Some(navigation) = page.navigation() else { continue };
-                if !page.can_access(user).await? {
-                    continue;
-                }
-                let path = page.slug();
-                (
-                    navigation.sort,
-                    schema::SubNavigationItem {
-                        label: navigation.label.text(),
-                        icon: navigation.icon,
-                        url: panel.url(&format!("/{path}")),
-                        is_active: active == Some(path),
-                    },
-                )
-            }
-        };
-        items.push(item);
+    for member in Member::of(panel, slug) {
+        items.extend(member.item(panel, user, active).await?);
     }
     items.sort_by_key(|(sort, _)| (sort.is_none(), *sort));
     Ok(items.into_iter().map(|(_, item)| item).collect())
 }
 
-/// The cluster's sub-navigation on a page of its member at `path`, as [`sub_navigation`] gives it,
-/// or none for a page outside a cluster.
-pub(crate) async fn member_sub_navigation<U: PanelUser>(
+/// The badges of the items of the sub-navigation of the cluster at `slug` that `user` may open, by
+/// the items' URLs: each member's `navigation_badge`, as the panel's navigation would show it.
+pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    cluster: Option<ClusterInfo>,
-    path: &str,
-) -> laravel::Result<Vec<schema::SubNavigationItem>> {
-    match cluster {
-        Some(cluster) => sub_navigation(panel, user, cluster.slug, Some(path)).await,
-        None => Ok(Vec::new()),
+    slug: &str,
+) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
+    let mut badges = BTreeMap::new();
+    for member in Member::of(panel, slug) {
+        let Some(badge) = member.badge(user) else {
+            continue;
+        };
+        if let Some((_, item)) = member.item(panel, user, None).await?
+            && let Some(badge) = badge.await?
+        {
+            badges.insert(item.url, badge.into_schema());
+        }
     }
+    Ok(badges)
+}
+
+/// The cluster's props on the page of its member at `path`: its sub-navigation, and the badges of
+/// its items as the deferred `subNavigationBadges` when one of its members has a badge for `user`,
+/// which the page loads after it shows, so that counting doesn't hold up the visit.
+pub(crate) fn member_props<U: PanelUser>(panel: &AnyPanel<U>, user: &U, cluster: ClusterInfo, path: &str) -> Props {
+    let (items_panel, items_user, path) = (panel.clone(), user.clone(), path.to_owned());
+    let mut props = Props::new().with(
+        "subNavigation",
+        inertia::lazy(async move || sub_navigation(&items_panel, &items_user, cluster.slug, Some(&path)).await),
+    );
+    if Member::of(panel, cluster.slug).any(|member| member.badge(user).is_some()) {
+        let (panel, user) = (panel.clone(), user.clone());
+        props.insert(
+            "subNavigationBadges",
+            inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await),
+        );
+    }
+    props
+}
+
+/// The cluster's props on its member page at `path`, titled `title`: its breadcrumbs, the cluster's
+/// then the page's, and the [`member_props`].
+pub(crate) fn page_props<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    cluster: ClusterInfo,
+    path: &str,
+    title: &str,
+) -> Props {
+    member_props(panel, user, cluster, path).with("breadcrumbs", cluster.breadcrumbs(panel, title))
 }
 
 /// What keeps the panel's clusters from booting: two cluster types at one slug, a resource of a

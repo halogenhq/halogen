@@ -58,7 +58,8 @@ pub(super) fn relation_filters(
                 {
                     options = ::halogen::Resource::<#user>::reads(*resource)
                         .record_options(user, &record_options)
-                        .await?;
+                        .await?
+                        .into_items();
                 }
                 table.fill_relationship_options(&mut schema.table, key, options);
             }

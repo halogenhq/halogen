@@ -280,7 +280,7 @@ async fn a_save_over_a_newer_order_writes_nothing(
 
 ## Test the View page
 
-Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. Check related values and lazy entries separately, including denied access and records outside the scope.
+Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. `assert_infolist_entry_hidden` passes for an entry that the page hides on View and for one that it leaves out of the schema, as it leaves out an entry, or a layout's entries, that `visible_for` hides from the user; when the page shows the entry, the failure lists the entries it shows. Check related values and lazy entries separately, including denied access and records outside the scope.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -318,7 +318,7 @@ Select the owner record with `relation_manager::<R, M>(key)` and send the manage
 
 ## Test a nested resource
 
-Use `under::<OrderResource>(&order.number)` before the nested resource helpers. Parent context shapes URLs and limits records. Test another parent’s key as well as a valid child, and check the nested pages’ navigation.
+Use `under::<OrderResource>(&order.number)` before the helpers of a [nested resource](../resources/nested-resources.md). Every request then goes under the order: the pages and writes, the record and bulk actions, `update_column`, the exports and `export_rows`, the saved views and the uploads, and `resource::<R>()` on a page accepts the bound slug, as `orders/10263/order-items`. Test a child under another parent's key, which answers `404`, as well as a valid child. A page's `subNavigationBadges` loads after it, so read the parent's sub-navigation badge with `reload_only(&["subNavigationBadges"])`.
 
 ## Open a create page with values
 

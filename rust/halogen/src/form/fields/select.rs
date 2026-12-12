@@ -2,6 +2,7 @@
 //! options the panel serves while the user searches, and the rules and hints of what it accepts. It
 //! stays one file because each part reads the same options.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -268,6 +269,65 @@ impl<M, V: FormValue> Select<M, V> {
         self
     }
 
+    /// Finds the options as the user types: `search` takes the search text and returns the options
+    /// that match it as `(value, label)` pairs, as [`options`](Self::options) takes them, such as the
+    /// first 50 countries whose name holds it. It runs on the server, so it may query the database or
+    /// another service, and the page asks the panel's field-options endpoint for them.
+    ///
+    /// The select labels its chosen values with
+    /// [`option_label_with`](Select::<M, V, SearchResults>::option_label_with), which the edit page
+    /// and every save need, so the panel fails to boot without it.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, or when the select disables options, so that the panel fails
+    /// to boot.
+    #[track_caller]
+    pub fn search_results_with<F, Fut, I, O, L>(mut self, search: F) -> Select<M, V, SearchResults>
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.field.name();
+        self.assert_no_options();
+        assert!(
+            self.option_groups.is_empty(),
+            "the options of the `{name}` select are already set"
+        );
+        assert!(
+            self.disabled.is_none(),
+            "the `{name}` select disables options, which `search_results_with` finds as the user types"
+        );
+        let search = move |text: String| -> BoxFuture<'static, Vec<SelectOption>> {
+            let found = search(text);
+            Box::pin(async move {
+                found
+                    .await?
+                    .into_iter()
+                    .map(|(value, label)| {
+                        let value = serde_json::to_value(value).ok().and_then(as_text).ok_or_else(|| {
+                            laravel::abort_with(
+                                500,
+                                format!("an option of the `{name}` select must serialize to a string or a number"),
+                            )
+                        })?;
+                        Ok(SelectOption::new(value, label))
+                    })
+                    .collect()
+            })
+        };
+        *self.field.search_options_mut() = Some(SearchOptions {
+            search: Arc::new(search),
+            labels: None,
+        });
+        self.searchable = true;
+        self.presentation.search_results = true;
+        self.retype()
+    }
+
     /// Shows text under the labels of some options, as `(value, text)` pairs, such as
     /// `[(Visibility::Members, "Only signed-in members can read it.")]`, or an enum's
     /// `Visibility::descriptions()` through [`HasDescription`](crate::HasDescription).
@@ -372,6 +432,50 @@ impl<M, V: FormValue> Select<M, V> {
             choices.push(SelectOption::new(value, label));
         }
         choices
+    }
+}
+
+/// What a [`Select`] chooses among when [`search_results_with`](Select::search_results_with) finds
+/// its options as the user types.
+#[derive(Debug)]
+pub struct SearchResults;
+
+impl<M, V: FormValue> Select<M, V, SearchResults> {
+    /// Labels each chosen value of a select whose options
+    /// [`search_results_with`](Select::search_results_with) finds: `label` takes a value, as the
+    /// column, or a list column's item, holds it, and returns its label, or `None` when it isn't one
+    /// that the select offers, as in
+    /// `option_label_with(|country: String| async move { Ok(COUNTRIES.contains(&country.as_str()).then_some(country)) })`.
+    ///
+    /// The edit page labels the record's values with it before any search, and a write may only
+    /// choose values that it labels: any other is a field error, and nothing is written.
+    pub fn option_label_with<O, F, Fut, L>(mut self, label: F) -> Self
+    where
+        O: DeserializeOwned + Send + 'static,
+        F: Fn(O) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<Option<L>>> + Send + 'static,
+        L: Into<String>,
+    {
+        let label = Arc::new(label);
+        let labels = move |values: Vec<String>| -> BoxFuture<'static, Vec<SelectOption>> {
+            let label = Arc::clone(&label);
+            Box::pin(async move {
+                let mut options = Vec::new();
+                for value in values {
+                    let Some(decoded) = decode_text::<O>(&value) else {
+                        continue;
+                    };
+                    if let Some(text) = label(decoded).await? {
+                        options.push(SelectOption::new(value, text));
+                    }
+                }
+                Ok(options)
+            })
+        };
+        if let Some(options) = self.field.search_options_mut() {
+            options.labels = Some(Arc::new(labels));
+        }
+        self
     }
 }
 
@@ -492,6 +596,25 @@ impl<M, V: FormValue, R> Select<M, V, R> {
 }
 
 impl<M, V, R> Select<M, V, R> {
+    /// The same select, choosing among `S`.
+    fn retype<S>(self) -> Select<M, V, S> {
+        Select {
+            field: self.field,
+            options: self.options,
+            option_groups: self.option_groups,
+            disabled: self.disabled,
+            boolean: self.boolean,
+            searchable: self.searchable,
+            multiple: self.multiple,
+            min_items: self.min_items,
+            max_items: self.max_items,
+            preload: self.preload,
+            presentation: self.presentation,
+            model: PhantomData,
+            related: PhantomData,
+        }
+    }
+
     /// Lets the user filter the options by typing.
     pub fn searchable(mut self) -> Self {
         self.searchable = true;
@@ -799,7 +922,174 @@ impl fmt::Debug for OptionsFrom {
     }
 }
 
+type SearchFn = dyn Fn(String) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+type LabelsFn = dyn Fn(Vec<String>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+
+/// The options of a select that the server finds as the user types, and the labels of its chosen
+/// values (see [`Select::search_results_with`]).
+#[derive(Clone)]
+pub(crate) struct SearchOptions {
+    search: Arc<SearchFn>,
+    labels: Option<Arc<LabelsFn>>,
+}
+
+impl SearchOptions {
+    /// Whether the select labels its chosen values, which the panel needs to boot.
+    pub(crate) fn is_labelled(&self) -> bool {
+        self.labels.is_some()
+    }
+
+    /// The options of `values` that the select labels, in the order of `values`, leaving out those it
+    /// doesn't.
+    async fn labelled(&self, values: Vec<String>) -> laravel::Result<Vec<SelectOption>> {
+        match &self.labels {
+            Some(labels) if !values.is_empty() => labels(values).await,
+            _ => Ok(Vec::new()),
+        }
+    }
+}
+
+impl fmt::Debug for SearchOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SearchOptions")
+            .field("labelled", &self.is_labelled())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The label that the edit page starts the search-results select `field` with, for its `value`:
+/// its option's label, or the options of a list's values. None when `field` isn't such a select,
+/// or labels no value.
+pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> laravel::Result<Option<Value>> {
+    let Some(options) = field.search_options() else {
+        return Ok(None);
+    };
+    let labelled = options.labelled(texts(value)).await?;
+    Ok(match value {
+        Value::Array(_) if !labelled.is_empty() => Some(serde_json::to_value(labelled)?),
+        Value::Array(_) => None,
+        _ => labelled.into_iter().next().map(|option| Value::String(option.label)),
+    })
+}
+
+/// The labels of the options that the selects of the items of `fields`' lists whose options
+/// [`Select::search_results_with`] finds chose across the items in `values`, by the select's path, as
+/// `stops.time_zone`: a list of options, which each item picks its own from.
+pub(crate) async fn item_search_result_labels<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+) -> laravel::Result<Vec<(String, Value)>> {
+    let mut chosen: BTreeMap<String, (&Field, Vec<Value>)> = BTreeMap::new();
+    for item in item_fields(fields, values) {
+        let (Some(_), Some(value)) = (item.field.search_options(), item.values.get(item.field.name())) else {
+            continue;
+        };
+        let (_, values) = chosen.entry(item.path).or_insert_with(|| (item.field, Vec::new()));
+        let held = match value {
+            Value::Array(list) => list.as_slice(),
+            value => std::slice::from_ref(value),
+        };
+        for value in held {
+            if !value.is_null() && !values.contains(value) {
+                values.push(value.clone());
+            }
+        }
+    }
+    let mut labels = Vec::new();
+    for (path, (field, values)) in chosen {
+        if let Some(label) = search_result_labels(field, &Value::Array(values)).await? {
+            labels.push((path, label));
+        }
+    }
+    Ok(labels)
+}
+
+/// The options that the select `field` finds for `search` (see [`Select::search_results_with`]),
+/// which the field-options endpoint serves. None when `field` isn't such a select.
+pub(crate) async fn search_results(field: &Field, search: &str) -> laravel::Result<Option<Vec<SelectOption>>> {
+    match field.search_options() {
+        Some(options) => Ok(Some((options.search)(search.to_owned()).await?)),
+        None => Ok(None),
+    }
+}
+
+/// `text`, a value as the browser sends it, as a `T`: a string, or a number or a boolean written as
+/// text.
+fn decode_text<T: DeserializeOwned>(text: &str) -> Option<T> {
+    serde_json::from_value(Value::String(text.to_owned()))
+        .ok()
+        .or_else(|| serde_json::from_str(text).ok())
+}
+
 impl<M: 'static> Form<M> {
+    /// Checks that each select whose options [`Select::search_results_with`] finds chooses values
+    /// that its [`option_label_with`](Select::<M, (), SearchResults>::option_label_with) labels: each
+    /// one's value in `input`, but on an edit, one that `record`, the record being edited, holds
+    /// already. A select in a list's items is checked item by item, but for an item that one of
+    /// `record`'s items matches, with its errors under the item's path, as `stops.1.time_zone`. The
+    /// errors are the usual `422`, with the `exists` rule's message.
+    pub(crate) async fn check_search_results(
+        &self,
+        operation: Operation,
+        input: &Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<()> {
+        let mut errors = InvalidInput::new();
+        for field in self.fields() {
+            let (Some(options), Some(value)) = (field.search_options(), input.get(field.name())) else {
+                continue;
+            };
+            let stored = match operation {
+                Operation::Create => None,
+                Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
+            };
+            let chosen = texts(value);
+            if chosen.is_empty() || stored.is_some_and(|stored| texts(stored) == chosen) {
+                continue;
+            }
+            let labelled = options.labelled(chosen.clone()).await?;
+            if chosen
+                .iter()
+                .any(|value| labelled.iter().all(|option| option.value != *value))
+            {
+                let label = field.field_rules().attribute(&field.label());
+                errors.add(field.name(), format!("The selected {label} is invalid."));
+            }
+        }
+        let held = match (operation, record) {
+            (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
+            _ => Vec::new(),
+        };
+        for item in item_fields(self.fields(), input) {
+            let field = item.field;
+            let (Some(options), Some(value)) = (field.search_options(), item.values.get(field.name())) else {
+                continue;
+            };
+            let chosen = texts(value);
+            // An item that one of the record's items matches keeps its choice.
+            let kept = held.iter().any(|stored| {
+                stored.path == item.path
+                    && stored
+                        .values
+                        .get(field.name())
+                        .is_some_and(|stored| texts(stored) == chosen)
+            });
+            if chosen.is_empty() || kept {
+                continue;
+            }
+            let labelled = options.labelled(chosen.clone()).await?;
+            if chosen
+                .iter()
+                .any(|value| labelled.iter().all(|option| option.value != *value))
+            {
+                let label = field.field_rules().attribute(&field.label());
+                let key = format!("{}.{}", item.item, field.name());
+                errors.add(key, format!("The selected {label} is invalid."));
+            }
+        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
+
     /// The options of the select at `field` for `parent`, the value of the field they depend on, or
     /// a list of the values of the fields they depend on, in order (see [`Select::options_with`]),
     /// which the field-options endpoint serves. A select in a list's items is at its path, as
@@ -933,7 +1223,6 @@ fn texts(value: &Value) -> Vec<String> {
     }
 }
 
-/// A value as the browser sends it: a string, or a number as text.
 /// `value` as the JSON that a select of the column `V` holds: an option's text, or a list of them
 /// on a `multiple` select, or a boolean on a `boolean` one. `None` when it isn't a value of `V`.
 fn option_value<V: FormValue>(value: impl Serialize, multiple: bool, boolean: bool) -> Option<Value> {
@@ -1567,6 +1856,129 @@ mod tests {
         assert!(
             schema.get("createOptionForm").is_none(),
             "an option form shows only to whom it is granted"
+        );
+    }
+
+    const COUNTRIES: [&str; 4] = ["France", "Germany", "Vietnam", "Singapore"];
+    const SHIPPING: Column<Option<String>> = Column("shipping_country", PhantomData);
+    const VISITED: Column<Json<Vec<String>>> = Column("visited", PhantomData);
+
+    fn countries(search: String) -> impl Future<Output = laravel::Result<Vec<(&'static str, &'static str)>>> {
+        let search = search.to_lowercase();
+        let found = COUNTRIES
+            .into_iter()
+            .filter(|country| country.to_lowercase().contains(&search))
+            .map(|country| (country, country))
+            .collect();
+        async move { Ok(found) }
+    }
+
+    fn country_label(country: String) -> impl Future<Output = laravel::Result<Option<String>>> {
+        let known = COUNTRIES.contains(&country.as_str());
+        async move { Ok(known.then(|| country.to_uppercase())) }
+    }
+
+    fn search_form() -> Form<Post> {
+        Form::new().components((
+            Select::new(SHIPPING)
+                .search_results_with(countries)
+                .option_label_with(country_label),
+            Select::new(VISITED)
+                .search_results_with(countries)
+                .option_label_with(country_label)
+                .multiple(),
+        ))
+    }
+
+    fn search_errors(input: Value, record: Option<Value>) -> Vec<String> {
+        let (Value::Object(input), record) = (input, record.and_then(|record| record.as_object().cloned())) else {
+            unreachable!()
+        };
+        let operation = if record.is_some() {
+            Operation::Edit
+        } else {
+            Operation::Create
+        };
+        match ready(search_form().check_search_results(operation, &input, record.as_ref())) {
+            Ok(()) => Vec::new(),
+            Err(error) => error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .keys()
+                .cloned()
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_search_results_select_finds_its_options_on_the_server() {
+        let form = search_form();
+        let select = Select::new(SHIPPING)
+            .search_results_with(countries)
+            .option_label_with(country_label);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&select)).unwrap();
+        assert_eq!(schema["searchResults"], true);
+        assert_eq!(schema["searchable"], true);
+        assert!(schema.get("options").is_none());
+        let field = form.fields().next().unwrap();
+        let found = ready(search_results(field, "an")).unwrap().unwrap();
+        let labels: Vec<_> = found.iter().map(|option| option.label.as_str()).collect();
+        assert_eq!(labels, ["France", "Germany"]);
+        assert!(
+            ready(search_results(form.fields().nth(1).unwrap(), "x"))
+                .unwrap()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn the_edit_page_labels_the_chosen_values() {
+        let form = search_form();
+        let mut fields = form.fields();
+        let (single, list) = (fields.next().unwrap(), fields.next().unwrap());
+        assert_eq!(
+            ready(search_result_labels(single, &json!("Vietnam"))).unwrap(),
+            Some(json!("VIETNAM"))
+        );
+        assert_eq!(ready(search_result_labels(single, &json!("Atlantis"))).unwrap(), None);
+        assert_eq!(
+            ready(search_result_labels(list, &json!(["Singapore", "Atlantis", "France"]))).unwrap(),
+            Some(json!([
+                { "value": "Singapore", "label": "SINGAPORE" },
+                { "value": "France", "label": "FRANCE" },
+            ]))
+        );
+    }
+
+    #[test]
+    fn a_write_chooses_only_values_that_the_select_labels() {
+        assert!(search_errors(json!({ "shipping_country": "France", "visited": ["Vietnam"] }), None).is_empty());
+        assert!(search_errors(json!({ "shipping_country": null, "visited": [] }), None).is_empty());
+        assert_eq!(
+            search_errors(json!({ "shipping_country": "Atlantis" }), None),
+            ["shipping_country"]
+        );
+        assert_eq!(
+            search_errors(json!({ "visited": ["France", "Atlantis"] }), None),
+            ["visited"]
+        );
+        // An edit keeps a value that the record holds, which the select may no longer offer.
+        let record = json!({ "shipping_country": "Prussia" });
+        assert!(search_errors(json!({ "shipping_country": "Prussia" }), Some(record.clone())).is_empty());
+        assert_eq!(
+            search_errors(json!({ "shipping_country": "Atlantis" }), Some(record)),
+            ["shipping_country"]
+        );
+    }
+
+    #[test]
+    fn a_search_results_select_without_labels_fails_the_boot() {
+        let form = Form::<Post>::new().components((Select::new(SHIPPING).search_results_with(countries),));
+        assert_eq!(
+            form.check(&[]),
+            Err(crate::form::SchemaError::UnlabelledSearchResults(["shipping_country"]))
         );
     }
 }

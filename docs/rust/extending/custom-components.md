@@ -23,13 +23,13 @@ Every custom kind takes the options its built-ins take: a custom field is a fiel
 laravel make:halogen-component StockStepper
 ```
 
-The command writes the Rust declaration, the renderer's component, the props' schema and the asset module's registration. `--column` and `--entry` write a read-only display instead. The first component you generate also writes the extension build's configuration and scripts. A filter's and a layout's declaration are a few lines of Rust, which you write as this page shows.
+The command writes the Rust declaration, the renderer's component, the component's schema and the asset module's registration. `--column` and `--entry` write a read-only display instead. The first component you generate also writes the extension build's configuration and scripts. A filter's and a layout's declaration are a few lines of Rust, which you write as this page shows.
 
-Follow the instructions the command prints before you build. The panel's renderer supplies the frontend stubs.
+A field, a column and an entry start with a text value, `type Value = String` in Rust and a `string` in the schema. Change both to your column's type before you build, and follow the other instructions the command prints. The panel's renderer supplies the frontend stubs.
 
-## Type the props
+## Type the props and the value [#type-the-props]
 
-Each kind's trait names the component that the asset module registers, and the props it receives beside the built-in's:
+Each kind's trait names the component that the asset module registers, the props it receives beside the built-in's, and for a field, a column or an entry, the value it writes or shows:
 
 ```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
 use halogen::custom::CustomField;
@@ -48,11 +48,43 @@ pub struct StockStepper;
 impl CustomField for StockStepper {
     const COMPONENT: &'static str = "StockStepper";
     type Props = StockStepperProps;
+    type Value = i32;
 }
 # fn main() {}
 ```
 
-`Props` holds your component's own configuration, apart from the field's standard props, and serializes its names in camelCase. Keep `resources/js/halogen/stock-stepper.schema.json` in step with the struct, and generate its `.schema.d.ts` from that schema, so that the frontend never types its props by hand.
+`Props` holds your component's own configuration, apart from the field's standard props, and serializes its names in camelCase. `Value` is the type of the column the component binds to, without its `Option`: the stepper writes Shop's stock, an `i32`. A field's `Value` implements [`FormValue`](https://docs.rs/halogen/latest/halogen/form/trait.FormValue.html), which decodes what the browser sends, as every built-in field's value does. A column or an entry only shows its value, so any type of column will do.
+
+The component's `.schema.json` describes both, the props as the schema itself and the value under `$defs`, named for the component:
+
+```json {title="resources/js/halogen/stock-stepper.schema.json"}
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockStepperProps",
+    "description": "What the `StockStepper` control receives besides its field's props.",
+    "type": "object",
+    "properties": {
+        "step": {
+            "description": "How many units one press of a button adds or takes away.",
+            "type": "integer"
+        }
+    },
+    "required": ["step"],
+    "additionalProperties": false,
+    "$defs": {
+        "StockStepperValue": {
+            "description": "The units on the shelf.",
+            "type": "integer"
+        }
+    }
+}
+```
+
+Keep the schema in step with the struct and the column, and generate its TypeScript from it, so that the frontend never types its props or its value by hand. `--unreachableDefinitions` writes the definitions under `$defs` too, here `StockStepperValue` beside `StockStepperProps`:
+
+```shell
+npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
+```
 
 ## Bind the field to a column
 
@@ -69,6 +101,7 @@ Use the declaration in the resource's form:
 #     impl halogen::custom::CustomField for StockStepper {
 #         const COMPONENT: &'static str = "StockStepper";
 #         type Props = StockStepperProps;
+#         type Value = i32;
 #     }
 # }
 use halogen::custom::CustomField;
@@ -101,7 +134,37 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Import `CustomField` for its constructor. `Product::stock` is the column it writes, and validation, field authorization and the input's decoding apply as they do to a `TextInput`. A custom field is live as a built-in is: `live`, `live_on_blur`, `live_debounced` and `after_state_updated` send its value to the server and update the form's other fields.
+Import `CustomField` for its constructor. `Product::stock` is the column it writes, and validation, field authorization and the input's decoding apply as they do to a `TextInput`: a value that doesn't decode as an `i32` fails the field's validation with "The stock field is invalid." A custom field is live as a built-in is: `live`, `live_on_blur`, `live_debounced` and `after_state_updated` send its value to the server and update the form's other fields.
+
+The field binds to a column of its `Value` or of an `Option` of it, which may hold none and makes the field nullable. Any other column doesn't compile:
+
+```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::*;
+# mod components {
+#     #[derive(serde::Serialize)]
+#     pub struct StockStepperProps {
+#         pub step: i32,
+#     }
+#     pub struct StockStepper;
+#     impl halogen::custom::CustomField for StockStepper {
+#         const COMPONENT: &'static str = "StockStepper";
+#         type Props = StockStepperProps;
+#         type Value = i32;
+#     }
+# }
+use halogen::custom::CustomField;
+use halogen::form::Form;
+
+use crate::components::{StockStepper, StockStepperProps};
+use crate::models::Product;
+
+pub fn form(form: Form<Product>) -> Form<Product> {
+    form.components((StockStepper::new(Product::sku, StockStepperProps { step: 10 }),))
+}
+# fn main() {}
+```
+
+The compiler says "a component whose `Value` is `i32` can't bind to a column of type `String`". Bind the component to another column, or declare another component whose `Value` is the column's type. A custom column and a custom entry bind by the same rule.
 
 A custom control needs no endpoint of its own. Its component writes the value through the field's `onChange`, as Shared describes, and the resource saves it with the rest of the form.
 
@@ -163,6 +226,7 @@ pub struct StockLevel;
 impl CustomColumn for StockLevel {
     const COMPONENT: &'static str = "StockLevel";
     type Props = StockLevelProps;
+    type Value = i32;
 }
 
 pub struct StockLevelEntry;
@@ -170,6 +234,7 @@ pub struct StockLevelEntry;
 impl CustomEntry for StockLevelEntry {
     const COMPONENT: &'static str = "StockLevelEntry";
     type Props = StockLevelProps;
+    type Value = i32;
 }
 # fn main() {}
 ```
@@ -189,6 +254,7 @@ Bind it in the table, with the options a `TextColumn` takes:
 #     impl halogen::custom::CustomColumn for StockLevel {
 #         const COMPONENT: &'static str = "StockLevel";
 #         type Props = StockLevelProps;
+#         type Value = i32;
 #     }
 # }
 use halogen::custom::CustomColumn;
@@ -227,7 +293,7 @@ impl ProductResource {
 
 `tooltip` shows a fixed text on hover or focus of each cell, and `tooltip_with` a text per record, which the list computes on the server. `description` shows another column's value below the component, smaller and muted, and `description_with` a text per record. `searchable`, `searchable_individually`, `without_global_search` and `without_search_folding` include the column in the table's search, and compile only on a text column, as a `TextColumn`'s do.
 
-The component receives the record's projected values and your props. Compute only what this user may read: the browser receives every prop, whether the component prints it or not.
+The component receives the record's projected values and your props. Compute only what this user may read: the browser receives every prop, whether the component prints it or not. A record whose column holds none gives the component `null`.
 
 ## Add an entry
 
@@ -246,6 +312,7 @@ A custom entry shows the same information on the View page:
 #     impl halogen::custom::CustomEntry for StockLevelEntry {
 #         const COMPONENT: &'static str = "StockLevelEntry";
 #         type Props = StockLevelProps;
+#         type Value = i32;
 #     }
 # }
 use halogen::custom::CustomEntry;
@@ -351,7 +418,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The component writes `{ min, max }`, which the list's query string carries as `filter[stock][min]=10&filter[stock][max]=40`. The `#[filter]` method receives it once it decodes as `StockBounds`; a value that doesn't, as `filter[stock][min]=ten`, leaves the list unfiltered by it, and its chips out. `indicators_with` gives the chips above the list, and without it the filter's chip says its label.
+A filter's `Value` is its input rather than a column's type, since a filter binds to no column. The component writes `{ min, max }`, which the list's query string carries as `filter[stock][min]=10&filter[stock][max]=40`. The `#[filter]` method receives it once it decodes as `StockBounds`; a value that doesn't, as `filter[stock][min]=ten`, leaves the list unfiltered by it, and its chips out. `indicators_with` gives the chips above the list, and without it the filter's chip says its label.
 
 A table's custom filter without its `#[filter]` method fails the boot, as a `QueryFilter` does:
 

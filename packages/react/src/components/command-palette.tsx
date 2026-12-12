@@ -1,4 +1,4 @@
-import { type Resource, storageOwnerKey, type Translator } from '@halogenhq/core';
+import { storageOwnerKey, type Translator } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -70,10 +70,13 @@ function searchStatus(t: Translator, state: GlobalSearchState, count: number, ot
     }
 }
 
+/** The path of `url`, a URL of the panel or a path, without its query string. */
+const pathOf = (url: string) => new URL(url, 'http://localhost').pathname;
+
 /**
  * The command palette that the panel's key bindings, ⌘K or Ctrl+K unless set, and the top bar's search field open, on
- * UI SDK's Command: the records that the user opened last, Create on a list whose policy lets the user create, the
- * page's actions that declare key bindings, and the sidebar's pages, which the server has already left the user's
+ * UI SDK's Command: the records that the user opened last, Create for each resource whose policy lets the user create,
+ * from any page, the page's actions that declare key bindings, and the sidebar's pages, which the server has already left the user's
  * forbidden resources out of. Typing filters them by their labels and keywords with UI SDK's fuzzy score, and, in a
  * panel with a global search, searches the records too, whose groups follow the pages in the server's order (see
  * `useGlobalSearch`). The search's status line says that it's searching, that it was throttled or failed, that no
@@ -81,7 +84,7 @@ function searchStatus(t: Translator, state: GlobalSearchState, count: number, ot
  * item names them for screen readers through `aria-keyshortcuts`.
  */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
-    const { props, url } = usePage<{ canCreate?: boolean; resource?: Resource; simple?: boolean }>();
+    const { props, url } = usePage();
     const { panel, auth } = props;
     const t = useTranslator();
     const search = useGlobalSearch();
@@ -101,8 +104,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             else if (isPanelUrl(url, panel.path)) router.visit(url);
             else window.location.assign(url);
         });
-    const create =
-        props.canCreate && props.resource && t('command_palette.create', { label: props.resource.modelLabel });
+    // A simple resource's list opens its create modal over itself, keeping its query, rather than loading again.
+    const create = (target: string) =>
+        pathOf(target) === pathOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
+            ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
+            : visit(target);
+    const creatable = panel.creatableResources ?? [];
     // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
     const recordCommands = search.groups.reduce(
         (count, group) =>
@@ -159,22 +166,22 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             ))}
                         </CommandGroup>
                     )}
-                    {(create || actions.length > 0) && (
+                    {(creatable.length > 0 || actions.length > 0) && (
                         <CommandGroup heading={t('command_palette.actions')}>
-                            {create && (
-                                <CommandItem
-                                    value="create"
-                                    label={create}
-                                    onSelect={() =>
-                                        props.simple
-                                            ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
-                                            : visit(`${panel.path}/${props.resource?.slug}/create`)
-                                    }
-                                >
-                                    <PlusIcon />
-                                    <Title>{create}</Title>
-                                </CommandItem>
-                            )}
+                            {creatable.map((resource) => {
+                                const label = t('command_palette.create', { label: resource.modelLabel });
+                                return (
+                                    <CommandItem
+                                        key={resource.url}
+                                        value={`create:${resource.url}`}
+                                        label={label}
+                                        onSelect={() => create(resource.url)}
+                                    >
+                                        <PlusIcon />
+                                        <Title>{label}</Title>
+                                    </CommandItem>
+                                );
+                            })}
                             {actions.map((action) => {
                                 const keys = availableKeys(action.keys);
                                 return (

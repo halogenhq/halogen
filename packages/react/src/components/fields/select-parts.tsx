@@ -1,5 +1,5 @@
 import { type Select, type SelectOption } from '@halogenhq/core';
-import { ComboboxClear } from '@ui-sdk/react/combobox';
+import { ComboboxClear, ComboboxStatus } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
 import { type ReactNode, type RefObject } from 'react';
@@ -161,7 +161,8 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
 /**
  * A combobox's list of `options`, under their headings when the choice has some, which the combobox filters as the
  * user types, or which a relationship's search has filtered. While none shows, it says why: the search is running, it
- * `failed`, or nothing matches.
+ * `failed`, or nothing matches. When the server holds more records than it sent, a status under the list says how
+ * many of them show, as the next page loads on scrolling to the last one.
  */
 export function Options({
     choice,
@@ -170,6 +171,7 @@ export function Options({
     anchor,
     failed,
     searched,
+    total,
 }: {
     choice: Choice;
     options: SelectOption[];
@@ -178,7 +180,10 @@ export function Options({
     failed?: boolean;
     /** Whether the server's options are those of a typed search; without it, a list that hides every option was searched. */
     searched?: boolean;
+    /** How many records the server's search finds, when it sends them a page at a time. */
+    total?: number;
 }) {
+    const t = useTranslator();
     const { messages } = choice;
     const isSearch = searched ?? options.length > 0;
     const item = (option: SelectOption) => (
@@ -215,6 +220,13 @@ export function Options({
                           ),
                       )}
             </ComboboxList>
+            {total !== undefined && total > options.length && (
+                <ComboboxStatus className="border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
+                    {(state) =>
+                        state.loading ? null : t('forms.fields.select.showing', { count: state.count, total })
+                    }
+                </ComboboxStatus>
+            )}
         </ComboboxContent>
     );
 }

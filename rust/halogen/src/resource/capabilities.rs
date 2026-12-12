@@ -12,6 +12,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::pagination::Paginator;
 use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
@@ -24,6 +25,7 @@ use crate::NotificationAction;
 use crate::PolicyAbility;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
+use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
@@ -32,7 +34,7 @@ use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager};
 use crate::schema::{self, Icon};
@@ -168,9 +170,9 @@ pub trait ResourceIdentity<U>: Send + Sync {
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
 
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`
-    /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
-    /// the value of its `record_title_attribute`, or its route key. A record of another model is a
-    /// `500`.
+    /// hook gives it, which the pages' records carry under
+    /// [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else the value of its
+    /// `record_title_attribute`, or its route key. A record of another model is a `500`.
     fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
         let _ = record;
         Err(laravel::abort(500))
@@ -214,6 +216,13 @@ pub trait ResourceIdentity<U>: Send + Sync {
     fn is_simple(&self) -> bool {
         false
     }
+
+    /// The slug of a configurable resource's registration with its configuration's `Default`, which
+    /// the type's URLs name where no request reaches it through another registration, or none for a
+    /// resource without a configuration.
+    fn default_registration_slug(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A resource's item in the sidebar and the headings of its pages.
@@ -228,8 +237,22 @@ pub trait ResourceNavigation<U>: Send + Sync {
     fn navigation_sort(&self) -> Option<i32>;
     /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
     fn should_register_navigation(&self) -> bool;
-    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
+    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`. A
+    /// nested resource's counts under the parent record that binds it, and shows on its list's item
+    /// in that record's sub-navigation; while no record binds it, it shows nothing.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+
+    /// The resource or the page whose item the resource's item nests under, as
+    /// `navigation_parent_item = PostResource` sets it. None by default.
+    fn navigation_parent_item(&self) -> Option<NavigationParent> {
+        None
+    }
+
+    /// The icon in place of the resource's item's icon while one of its pages is open, as
+    /// `navigation_active_icon = Icon::FolderOpen` sets it. None by default.
+    fn navigation_active_icon(&self) -> Option<Icon> {
+        None
+    }
 
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
@@ -280,6 +303,27 @@ pub trait ResourceSchema<U>: Send + Sync {
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
         let _ = fill;
         self.form_for(user)
+    }
+
+    /// The create option form's `form`, a `Form` of the resource's model that a relationship select
+    /// shows in place of the resource's own (see
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as
+    /// [`form_for`](Self::form_for) gives the resource's own to `user`.
+    fn create_option_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        form: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        let _ = (user, form);
+        Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
+    }
+
+    /// What keeps the resource from saving `form` as a create option form: a form of another model,
+    /// a field that the resource's own form hasn't, or a column that a create needs and that the
+    /// form leaves out.
+    fn create_option_form_problems(&self, form: &(dyn Any + Send + Sync)) -> Vec<String> {
+        let _ = form;
+        vec!["the resource saves no form but its own".to_owned()]
     }
 
     /// The fields of the form, which the uploads of its file fields and the previews of their files
@@ -333,6 +377,12 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The widgets below the list and the records' edit and View pages, as
     /// [`header_widgets`](Self::header_widgets) are above them. None by default.
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
+        &[]
+    }
+
+    /// The host's broadcast events that refresh the list beside the panel's own writes (see
+    /// [`Table::live_on_channel`](crate::table::Table::live_on_channel)). None by default.
+    fn live_events(&self) -> &[LiveEvent] {
         &[]
     }
 }
@@ -461,13 +511,14 @@ pub trait ResourceReads<U>: Send + Sync {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
-    /// This resource's records as the options of another resource's relationship: those of the
-    /// user's query scope that `options` finds, ordered by their title (see [`RecordOptions`]).
+    /// This resource's records as the options of another resource's relationship: the page of
+    /// `options` among those of the user's query scope that it finds, ordered by their title, with
+    /// their total (see [`RecordOptions`]).
     fn record_options<'a>(
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+    ) -> BoxFuture<'a, Paginator<schema::SelectOption>>;
 
     /// The options of the records whose keys are `keys` among those that `options` finds, without its
     /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
@@ -503,6 +554,21 @@ pub trait ResourceWrites<U>: Send + Sync {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord>;
+
+    /// Creates a record from `input` as [`store`](Self::store) does, through `form`, a `Form` of the
+    /// resource's model that a relationship select's create option form shows in place of the
+    /// resource's own.
+    fn store_with_form<'a>(
+        &'a self,
+        user: &'a U,
+        form: &'a (dyn Any + Send + Sync),
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, SavedRecord> {
+        let _ = (user, form, input, related, database_transactions);
+        Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
+    }
 
     /// Updates the record from `input`. When the input carries the `version` that the edit page's
     /// record had, and the record's version has changed since, another save overtook it: nothing is
@@ -602,8 +668,9 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
-    /// one but a simple resource, which creates in its list's modal, and a store-backed resource
-    /// whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
+    /// one but a simple resource, which creates in its list's modal, a registration whose
+    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
+    /// resource whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
     fn has_create_page(&self) -> bool {
         true
     }

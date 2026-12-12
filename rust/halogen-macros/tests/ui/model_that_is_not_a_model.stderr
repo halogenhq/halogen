@@ -224,6 +224,16 @@ error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `paginate` found
+   |
+   = note: candidate #1 is defined in an impl for the type `laravel::db::Builder<M>`
+   = note: candidate #2 is defined in an impl for the type `laravel::db::Builder`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0034]: multiple applicable items in scope
+  --> tests/ui/model_that_is_not_a_model.rs:11:1
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `first` found
    |
    = note: candidate #1 is defined in an impl for the type `laravel::db::Builder`

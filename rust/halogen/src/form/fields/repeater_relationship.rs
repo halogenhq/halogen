@@ -1,11 +1,14 @@
-use std::any::{Any, TypeId};
+use std::any::{Any, TypeId, type_name};
+use std::fmt;
+use std::sync::Arc;
 
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::repeater::Repeater;
 use crate::form::{Form, FormInput, FormValue, relation_name};
-use crate::model_column::{HasQuery, HasRelation, ModelColumn, Position};
+use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
+use crate::resource::BoxFuture;
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
 
@@ -34,10 +37,17 @@ impl<M, N: HasQuery> Repeater<M, N> {
     /// - the related records that the save leaves out are deleted, unless the repeater is
     ///   [`without_deleting`](Self::without_deleting).
     ///
+    /// An item's fields upload files as any item field does, and a has-many repeater in the item
+    /// form repeats the related records of each item, which the save writes right after the item's
+    /// own record, depth first. Deleting a related record deletes its own related records first, and
+    /// a save that would delete those of a repeater that is `without_deleting` is a `403`.
+    ///
     /// Each write is authorized, record by record, by the policy of the related model's resource in
     /// the panel: `create`, `update` or `delete`. A denial is a `403`, and like any failed write,
     /// rolls back the whole save, the record and every related record with it. The panel fails to
-    /// boot without that resource.
+    /// boot without that resource. The hooks [`after_create`](Self::after_create),
+    /// [`after_save`](Self::after_save), [`before_delete`](Self::before_delete) and
+    /// [`after_delete`](Self::after_delete) run inside the same transaction.
     ///
     /// Choose a relation manager ([`RelationManager`](crate::relation_manager::RelationManager))
     /// instead when the related records are many, or need a table of their own to search, sort,
@@ -48,11 +58,14 @@ impl<M, N: HasQuery> Repeater<M, N> {
     where
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R, Related = N>,
+        N: HasKey,
     {
         let mut repeater = Self::list(relation_name::<R>(), false);
         repeater.relation = Some(Relation {
             related: TypeId::of::<N>(),
+            key: N::KEY_COLUMN,
             order_column: None,
+            hooks: ChildHooks::default(),
         });
         // Without an order column, the order of the items isn't kept.
         repeater.reorderable = false;
@@ -73,25 +86,221 @@ impl<M, N: HasQuery> Repeater<M, N> {
         self.reorderable = true;
         self.with_items()
     }
+
+    /// Runs `hook` after the save creates a related record from an item, inside its transaction, as
+    /// in `after_create(async |slot: &AgendaItem, user: &User| ..)`. An error rolls the whole save
+    /// back. The panel fails to boot when `U` isn't its user.
+    pub fn after_create<U, F>(self, hook: F) -> Self
+    where
+        N: Send + Sync,
+        U: Send + Sync + 'static,
+        F: for<'a> ChildHook<'a, N, U> + Send + Sync + 'static,
+    {
+        self.hook(ChildMoment::AfterCreate, ErasedHook::new::<N, U, F>(hook))
+    }
+
+    /// Runs `hook` after the save updates a related record from the item that carries its key, as
+    /// [`after_create`](Self::after_create) runs its own. An item that changes nothing updates
+    /// nothing, and runs no hook.
+    pub fn after_save<U, F>(self, hook: F) -> Self
+    where
+        N: Send + Sync,
+        U: Send + Sync + 'static,
+        F: for<'a> ChildHook<'a, N, U> + Send + Sync + 'static,
+    {
+        self.hook(ChildMoment::AfterSave, ErasedHook::new::<N, U, F>(hook))
+    }
+
+    /// Runs `hook` before the save deletes a related record that it leaves out, once the policy
+    /// allows it, as [`after_create`](Self::after_create) runs its own.
+    pub fn before_delete<U, F>(self, hook: F) -> Self
+    where
+        N: Send + Sync,
+        U: Send + Sync + 'static,
+        F: for<'a> ChildHook<'a, N, U> + Send + Sync + 'static,
+    {
+        self.hook(ChildMoment::BeforeDelete, ErasedHook::new::<N, U, F>(hook))
+    }
+
+    /// Runs `hook` after the save deletes a related record that it leaves out, with the record as
+    /// it was, as [`after_create`](Self::after_create) runs its own.
+    pub fn after_delete<U, F>(self, hook: F) -> Self
+    where
+        N: Send + Sync,
+        U: Send + Sync + 'static,
+        F: for<'a> ChildHook<'a, N, U> + Send + Sync + 'static,
+    {
+        self.hook(ChildMoment::AfterDelete, ErasedHook::new::<N, U, F>(hook))
+    }
+
+    fn hook(mut self, moment: ChildMoment, hook: ErasedHook) -> Self {
+        if let Some(relation) = &mut self.relation {
+            *relation.hooks.slot(moment) = Some(hook);
+        }
+        self.with_items()
+    }
 }
 
-/// The relation of a has-many repeater: its related model, and the column that orders its records.
-#[derive(Debug, Clone, Copy)]
+/// A hook of a has-many repeater's related records, such as
+/// [`after_create`](Repeater::after_create): an `async fn`, or an async closure, that takes the
+/// related record and the user, whose future is `Send`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a hook of a `{N}` record for a `{U}`",
+    label = "expected an async closure or function that takes `&{N}` and `&{U}`",
+    note = "a has-many repeater's hook takes the repeater's related record: write it as \
+            `async |record: &{N}, user: &{U}| {{ .. }}`, or as an `async fn` of those arguments, returning \
+            `laravel::Result<()>`; its future must be `Send`"
+)]
+pub trait ChildHook<'a, N: 'a, U: 'a>: Fn(&'a N, &'a U) -> Self::Future {
+    /// The hook's future.
+    type Future: Future<Output = laravel::Result<()>> + Send + 'a;
+}
+
+impl<'a, N: 'a, U: 'a, F, Fut> ChildHook<'a, N, U> for F
+where
+    F: Fn(&'a N, &'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<()>> + Send + 'a,
+{
+    type Future = Fut;
+}
+
+/// The moment at which a has-many repeater's hook runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChildMoment {
+    /// After an item creates its related record.
+    AfterCreate,
+    /// After an item updates its related record.
+    AfterSave,
+    /// Before a related record that the save leaves out is deleted.
+    BeforeDelete,
+    /// After a related record that the save leaves out is deleted.
+    AfterDelete,
+}
+
+impl ChildMoment {
+    const ALL: [Self; 4] = [
+        Self::AfterCreate,
+        Self::AfterSave,
+        Self::BeforeDelete,
+        Self::AfterDelete,
+    ];
+
+    fn setter(self) -> &'static str {
+        match self {
+            Self::AfterCreate => "after_create",
+            Self::AfterSave => "after_save",
+            Self::BeforeDelete => "before_delete",
+            Self::AfterDelete => "after_delete",
+        }
+    }
+}
+
+type ErasedHookFn =
+    dyn for<'a> Fn(&'a (dyn Any + Send + Sync), &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> + Send + Sync;
+
+/// A [`ChildHook`] with the record's and the user's types erased, and the user's type kept, which the
+/// panel checks at boot.
+#[derive(Clone)]
+struct ErasedHook {
+    user: TypeId,
+    user_type: &'static str,
+    run: Arc<ErasedHookFn>,
+}
+
+impl ErasedHook {
+    fn new<N, U, F>(hook: F) -> Self
+    where
+        N: Send + Sync + 'static,
+        U: Send + Sync + 'static,
+        F: for<'a> ChildHook<'a, N, U> + Send + Sync + 'static,
+    {
+        let hook = Arc::new(hook);
+        Self {
+            user: TypeId::of::<U>(),
+            user_type: type_name::<U>(),
+            run: Arc::new(move |record, user| {
+                let hook = Arc::clone(&hook);
+                Box::pin(async move {
+                    let (Some(record), Some(user)) = (record.downcast_ref::<N>(), user.downcast_ref::<U>()) else {
+                        return Err(laravel::abort_with(
+                            500,
+                            format!(
+                                "a has-many repeater's hook takes a `{}` and a `{}`",
+                                type_name::<N>(),
+                                type_name::<U>()
+                            ),
+                        ));
+                    };
+                    hook(record, user).await
+                })
+            }),
+        }
+    }
+}
+
+/// The hooks of a has-many repeater, by moment.
+#[derive(Clone, Default)]
+struct ChildHooks {
+    after_create: Option<ErasedHook>,
+    after_save: Option<ErasedHook>,
+    before_delete: Option<ErasedHook>,
+    after_delete: Option<ErasedHook>,
+}
+
+impl ChildHooks {
+    fn slot(&mut self, moment: ChildMoment) -> &mut Option<ErasedHook> {
+        match moment {
+            ChildMoment::AfterCreate => &mut self.after_create,
+            ChildMoment::AfterSave => &mut self.after_save,
+            ChildMoment::BeforeDelete => &mut self.before_delete,
+            ChildMoment::AfterDelete => &mut self.after_delete,
+        }
+    }
+
+    fn of(&self, moment: ChildMoment) -> Option<&ErasedHook> {
+        match moment {
+            ChildMoment::AfterCreate => self.after_create.as_ref(),
+            ChildMoment::AfterSave => self.after_save.as_ref(),
+            ChildMoment::BeforeDelete => self.before_delete.as_ref(),
+            ChildMoment::AfterDelete => self.after_delete.as_ref(),
+        }
+    }
+}
+
+impl fmt::Debug for ChildHooks {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let set: Vec<&str> = ChildMoment::ALL
+            .into_iter()
+            .filter(|moment| self.of(*moment).is_some())
+            .map(ChildMoment::setter)
+            .collect();
+        formatter.debug_tuple("ChildHooks").field(&set).finish()
+    }
+}
+
+/// The relation of a has-many repeater: its related model, the name of that model's key column,
+/// the column that orders its records, and the hooks of its writes.
+#[derive(Debug, Clone)]
 pub(crate) struct Relation {
     related: TypeId,
+    key: &'static str,
     order_column: Option<&'static str>,
+    hooks: ChildHooks,
 }
 
 /// What `#[halogen::resource]` writes the items of a has-many repeater with (see
-/// [`Repeater::has_many`]), which [`Form::has_many`] finds by the field's name.
+/// [`Repeater::has_many`]), which [`Form::has_many`] finds by the field's path.
 #[derive(Debug, Clone)]
 pub struct HasMany {
     pub(super) relation: Relation,
+    /// The item form's fields that are columns of the related model: all but its has-many repeaters.
     pub(super) fields: Vec<&'static str>,
-    /// The attributes that an item shows: its fields other than passwords, and its entries.
+    /// The attributes that an item shows: its columns other than passwords, and its entries.
     pub(super) shown: Vec<&'static str>,
     pub(super) is_deletable: bool,
     pub(super) max_items_for_processing: Option<usize>,
+    /// The has-many repeaters of the item form, by name.
+    pub(super) nested: Vec<(&'static str, HasMany)>,
 }
 
 impl HasMany {
@@ -100,7 +309,12 @@ impl HasMany {
         self.relation.related
     }
 
-    /// The names of the item form's fields, which are columns of the related model.
+    /// The name of the related model's key column, under which an item carries its record's key.
+    pub fn key(&self) -> &'static str {
+        self.relation.key
+    }
+
+    /// The names of the item form's fields that are columns of the related model.
     pub fn fields(&self) -> &[&'static str] {
         &self.fields
     }
@@ -115,6 +329,14 @@ impl HasMany {
         self.is_deletable
     }
 
+    /// The has-many repeater `field` of the item form, which repeats each item's own related records.
+    pub fn has_many(&self, field: &str) -> Option<&HasMany> {
+        self.nested
+            .iter()
+            .find(|(name, _)| *name == field)
+            .map(|(_, nested)| nested)
+    }
+
     /// How many related records the edit page reads at most: one more than the field processes, so
     /// that one too many is the `413` of a list that holds too many items.
     pub fn limit(&self) -> Option<u64> {
@@ -122,25 +344,124 @@ impl HasMany {
             .map(|max| u64::try_from(max).unwrap_or(u64::MAX).saturating_add(1))
     }
 
-    /// `record`, the JSON of a related record, as an item: its key, named `key`, and the values of
-    /// the item form's fields and entries, without its passwords.
-    pub fn project(&self, record: Value, key: &str) -> Value {
+    /// `record`, the JSON of a related record, as an item: its key and the values of the item form's
+    /// fields and entries, without its passwords.
+    pub fn project(&self, record: Value) -> Value {
         match record {
             Value::Object(mut values) => {
-                values.retain(|name, _| name == key || self.shown.contains(&name.as_str()));
+                values.retain(|name, _| name == self.relation.key || self.shown.contains(&name.as_str()));
                 Value::Object(values)
             }
             record => record,
         }
     }
+
+    /// Runs the repeater's hook of `moment`, if it has one, on `record`, one of its related records,
+    /// for `user`.
+    pub async fn run_hook(
+        &self,
+        moment: ChildMoment,
+        record: &(dyn Any + Send + Sync),
+        user: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<()> {
+        match self.relation.hooks.of(moment) {
+            Some(hook) => (hook.run)(record, user).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Why the repeater at `path`, or one in its items, can't run its hooks for the panel's user
+    /// `U`: a hook that takes a user of another type.
+    pub fn hook_problems<U: 'static>(&self, path: &str) -> Vec<String> {
+        let mut problems: Vec<String> = ChildMoment::ALL
+            .into_iter()
+            .filter_map(|moment| Some((moment, self.relation.hooks.of(moment)?)))
+            .filter(|(_, hook)| hook.user != TypeId::of::<U>())
+            .map(|(moment, hook)| {
+                format!(
+                    "the `{path}` repeater's `{}` takes a `{}`, but the panel's user is a `{}`",
+                    moment.setter(),
+                    hook.user_type,
+                    type_name::<U>(),
+                )
+            })
+            .collect();
+        for (name, nested) in &self.nested {
+            problems.extend(nested.hook_problems::<U>(&format!("{path}.{name}")));
+        }
+        problems
+    }
+
+    /// The keys that the items of `list`, the repeater's value in a save's input, carry, and those of
+    /// the items of the repeaters inside them.
+    fn keys(&self, list: Option<&Value>) -> Vec<ItemKeys> {
+        let Some(Value::Array(items)) = list else {
+            return Vec::new();
+        };
+        items
+            .iter()
+            .map(|item| ItemKeys {
+                key: item.get(self.relation.key).and_then(option_text),
+                lists: self
+                    .nested
+                    .iter()
+                    .map(|(name, nested)| (*name, nested.keys(item.get(*name))))
+                    .collect(),
+            })
+            .collect()
+    }
 }
 
 impl<M: 'static> Form<M> {
-    /// The has-many repeater on `field`, if it is one.
-    pub fn has_many(&self, field: &str) -> Option<&HasMany> {
-        self.fields()
-            .find(|candidate| candidate.name() == field)
-            .and_then(|field| field.items()?.has_many())
+    /// The has-many repeater at `path`: a field of the form, as `agenda_items`, or a has-many
+    /// repeater in the items of another, as `agenda_items.talks`.
+    pub fn has_many(&self, path: &str) -> Option<&HasMany> {
+        let mut names = path.split('.');
+        let first = names.next()?;
+        let top = self
+            .fields()
+            .find(|candidate| candidate.name() == first)
+            .and_then(|field| field.items()?.has_many())?;
+        names.try_fold(top, |has_many, name| has_many.has_many(name))
+    }
+}
+
+/// The keys of the related records that a save's input carries, which validation drops, so a save
+/// reads them first: for the record, the items of each of the form's has-many repeaters, and for
+/// each item, its key and the items of the has-many repeaters inside it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemKeys {
+    key: Option<String>,
+    lists: Vec<(&'static str, Vec<ItemKeys>)>,
+}
+
+impl ItemKeys {
+    /// The keys that `input`, a save's input or an edit record, carries for the has-many repeaters
+    /// of `form`.
+    pub fn of<M: 'static>(form: &Form<M>, input: &Map<String, Value>) -> Self {
+        Self {
+            key: None,
+            lists: form
+                .fields()
+                .filter_map(|field| {
+                    let has_many = field.items()?.has_many()?;
+                    Some((field.name(), has_many.keys(input.get(field.name()))))
+                })
+                .collect(),
+        }
+    }
+
+    /// The key of the item's record as text, `None` for an item that carries none.
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// The keys of the items of the has-many repeater `field`.
+    pub fn list(&self, field: &str) -> &[ItemKeys] {
+        self.lists
+            .iter()
+            .find(|(name, _)| *name == field)
+            .map_or(&[], |(_, items)| items.as_slice())
     }
 }
 
@@ -152,50 +473,58 @@ pub struct Children {
 }
 
 impl Children {
-    /// The keys that the items of `field` carry in `input`, a save's input, under `key`, the related
-    /// model's key column, as text: `None` for an item that carries none. Validation keeps only the
-    /// values of the item form's fields, so the keys are read before it.
-    pub fn keys(input: &Map<String, Value>, field: &str, key: &str) -> Vec<Option<String>> {
-        match input.get(field) {
-            Some(Value::Array(items)) => items.iter().map(|item| item.get(key).and_then(option_text)).collect(),
-            _ => Vec::new(),
-        }
+    /// Takes the validated items of `field`, the has-many repeater `has_many`, from `form`, each with
+    /// the key that `keys` read from the input before validation, in order. None when the input
+    /// doesn't write the field.
+    pub fn take(form: &mut FormInput, field: &'static str, has_many: &HasMany, keys: &ItemKeys) -> Option<Self> {
+        let items = form.take::<ItemValues>(field)?;
+        Some(Self::of(field, items, has_many, keys.list(field)))
     }
 
-    /// Takes the validated items of `field` from `form`, each with its key of `keys`, in order. None
-    /// when the input doesn't write the field.
-    pub fn take(form: &mut FormInput, field: &'static str, keys: Vec<Option<String>>) -> Option<Self> {
-        let mut keys = keys.into_iter();
-        let items = form.take::<ItemValues>(field)?;
-        Some(Self {
+    /// The items at `path`, each with its key of `keys` and the items of the repeaters inside it.
+    fn of(path: &str, items: Vec<Map<String, Value>>, has_many: &HasMany, keys: &[ItemKeys]) -> Self {
+        Self {
             items: items
                 .into_iter()
                 .enumerate()
-                .map(|(index, values)| Child {
-                    path: format!("{field}.{index}"),
-                    index,
-                    key: keys.next().flatten(),
-                    values,
-                    errors: InvalidInput::new(),
+                .map(|(index, mut values)| {
+                    let keys = keys.get(index).cloned().unwrap_or_default();
+                    let nested = has_many
+                        .nested
+                        .iter()
+                        .filter_map(|(name, _)| match values.remove(*name)? {
+                            Value::Array(items) => Some((*name, items.into_iter().filter_map(object).collect())),
+                            _ => None,
+                        })
+                        .collect();
+                    Child {
+                        path: format!("{path}.{index}"),
+                        index,
+                        key: keys.key.clone(),
+                        keys,
+                        values,
+                        nested,
+                        errors: InvalidInput::new(),
+                    }
                 })
                 .collect(),
-        })
+        }
     }
 
     /// Keeps the records of `stored`, each with its JSON, whose keys under `key` are among `checked`:
     /// those that the save's version check saw and locked. A record that another save added since
     /// then is neither updated nor deleted.
-    pub fn retain_checked<N>(stored: &mut Vec<(N, Value)>, key: &str, checked: &[Option<String>]) {
+    pub fn retain_checked<N>(stored: &mut Vec<(N, Value)>, key: &str, checked: &[ItemKeys]) {
         stored.retain(|(_, json)| {
             let stored_key = json.get(key).and_then(option_text);
-            stored_key.is_some() && checked.contains(&stored_key)
+            stored_key.is_some() && checked.iter().any(|checked| checked.key == stored_key)
         });
     }
 
     /// The writes of the items over `stored`, the related records that the record has, each with its
     /// JSON, whose key column is `key`. Each item that carries the key of a stored record, and is the
     /// first to, updates it, unless its values and its position in `order_column` are the record's
-    /// already, which leaves it as it is. Every other item creates a record. The stored records that
+    /// already, which keeps it as it is. Every other item creates a record. The stored records that
     /// no item carries are left out.
     pub fn pair<N>(self, stored: Vec<(N, Value)>, key: &str, order_column: Option<&str>) -> ChildWrites<N> {
         let mut stored: Vec<Option<(N, Value)>> = stored.into_iter().map(Some).collect();
@@ -209,7 +538,9 @@ impl Children {
                 })
             });
             match found.and_then(Option::take) {
-                Some((_, json)) if item.is_unchanged(&json, order_column) => {}
+                Some((record, json)) if item.is_unchanged(&json, order_column) => {
+                    writes.push(ChildWrite::Keep(item, record));
+                }
                 Some((record, _)) => writes.push(ChildWrite::Update(item, record)),
                 None => writes.push(ChildWrite::Create(item)),
             }
@@ -224,7 +555,7 @@ impl Children {
 /// What a save writes through a has-many repeater (see [`Children::pair`]).
 #[derive(Debug)]
 pub struct ChildWrites<N> {
-    /// The creates and updates, in the order of the items.
+    /// The creates, updates and kept records, in the order of the items.
     pub writes: Vec<ChildWrite<N>>,
     /// The related records that no item carries, which a deletable repeater deletes.
     pub left_out: Vec<N>,
@@ -237,6 +568,9 @@ pub enum ChildWrite<N> {
     Create(Child),
     /// The item updates the related record that it carries the key of.
     Update(Child, N),
+    /// The item changes nothing of the related record that it carries the key of, which stays as it
+    /// is, while the repeaters in the item still write its own related records.
+    Keep(Child, N),
 }
 
 /// An item of a has-many repeater that a save writes, whose values decode as it writes them.
@@ -245,7 +579,9 @@ pub struct Child {
     path: String,
     index: usize,
     key: Option<String>,
+    keys: ItemKeys,
     values: Map<String, Value>,
+    nested: Vec<(&'static str, Vec<Map<String, Value>>)>,
     errors: InvalidInput,
 }
 
@@ -270,6 +606,26 @@ impl Child {
                 format!("The `{}` item's position doesn't fit its order column.", self.path),
             )
         })
+    }
+
+    /// Takes the items of `field`, the has-many repeater `has_many` of the item form, which the save
+    /// writes as the related records of the item's own, under paths such as
+    /// `agenda_items.1.talks.0`. None when the item doesn't write the field.
+    pub fn children(&mut self, field: &'static str, has_many: &HasMany) -> Option<Children> {
+        let position = self.nested.iter().position(|(name, _)| *name == field)?;
+        let (_, items) = self.nested.swap_remove(position);
+        let path = format!("{}.{field}", self.path);
+        Some(Children::of(&path, items, has_many, self.keys.list(field)))
+    }
+
+    /// The keys that the version check saw of the records of the has-many repeater `field` that the
+    /// item's record holds, among `checked`, the records that it saw of the item's repeater. None
+    /// for the item that creates its record, which holds none yet.
+    pub fn checked<'a>(&self, checked: &'a [ItemKeys], field: &str) -> &'a [ItemKeys] {
+        checked
+            .iter()
+            .find(|record| record.key.is_some() && record.key == self.key)
+            .map_or(&[], |record| record.list(field))
     }
 
     /// Fails with the item's errors, if any value didn't decode.
@@ -307,13 +663,13 @@ impl<'a, U> std::fmt::Debug for ChildPolicy<'a, U> {
 }
 
 impl<'a, U: Sync> ChildPolicy<'a, U> {
-    /// The policy of the related records of `field`, from `related`, the resources of the form's
-    /// relationships by field. The panel checks at boot that it has the resource, so a missing one
-    /// is a `500`.
-    pub fn new(related: &[(&str, &'a dyn Resource<U>)], field: &str, user: &'a U) -> laravel::Result<Self> {
-        let (_, resource) = related.iter().find(|(name, _)| *name == field).ok_or_else(|| {
+    /// The policy of the related records of the repeater at `path`, as `agenda_items` or
+    /// `agenda_items.talks`, from `related`, the resources of the form's relationships by field
+    /// path. The panel checks at boot that it has the resource, so a missing one is a `500`.
+    pub fn new(related: &[(&str, &'a dyn Resource<U>)], path: &str, user: &'a U) -> laravel::Result<Self> {
+        let (_, resource) = related.iter().find(|(name, _)| *name == path).ok_or_else(|| {
             laravel::Error::msg(format!(
-                "the `{field}` repeater's related records have no resource in the panel, whose policy authorizes \
+                "the `{path}` repeater's related records have no resource in the panel, whose policy authorizes \
                  their writes"
             ))
         })?;
@@ -325,7 +681,7 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     }
 
     /// Fails with a `403` unless the policy lets the user create a related record, which it asks
-    /// once per save.
+    /// once per policy.
     pub async fn authorize_create(&mut self) -> laravel::Result<()> {
         let allowed = match self.can_create {
             Some(allowed) => allowed,
@@ -347,6 +703,22 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     }
 }
 
+/// The `403` of a save that would delete the related records of the repeater at `path`, which is
+/// `without_deleting`, as it deletes the record that holds them.
+pub fn kept_children_error(path: &str) -> laravel::Error {
+    laravel::abort_with(
+        403,
+        format!("The record can't be deleted: the `{path}` repeater keeps the related records it holds."),
+    )
+}
+
+fn object(value: Value) -> Option<Map<String, Value>> {
+    match value {
+        Value::Object(values) => Some(values),
+        _ => None,
+    }
+}
+
 /// The items of a has-many repeater, as validation keeps them: an object of each item's values.
 struct ItemValues;
 
@@ -357,13 +729,7 @@ impl FormValue for ItemValues {
 
     fn decode(value: Value) -> Option<Self::Input> {
         match value {
-            Value::Array(items) => items
-                .into_iter()
-                .map(|item| match item {
-                    Value::Object(values) => Some(values),
-                    _ => None,
-                })
-                .collect(),
+            Value::Array(items) => items.into_iter().map(object).collect(),
             _ => None,
         }
     }
@@ -383,11 +749,27 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
-    use crate::form::{FormComponent, Operation, TextInput};
-    use crate::model_column::fixtures::{Comment, Post};
+    use crate::form::{FileUpload, FormComponent, Operation, TextInput};
+    use crate::model_column::fixtures::{Comment, Post, User};
 
     impl HasQuery for Comment {
         type Query = Vec<String>;
+    }
+
+    impl HasKey for Comment {
+        type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
+    }
+
+    impl Comment {
+        fn replies(&self) -> Vec<Post> {
+            Vec::new()
+        }
+    }
+
+    impl<R: Fn(&Comment) -> Vec<N>, N: 'static> HasRelation<R> for Comment {
+        type Related = N;
     }
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -408,15 +790,22 @@ mod tests {
         })
     }
 
+    /// Comments that each repeat their replies, which are posts.
+    fn threads() -> Repeater<Post, Comment> {
+        Repeater::has_many(Post::comments).schema(|item| {
+            item.components((
+                TextInput::new(Comment::VOTES),
+                Repeater::has_many(Comment::replies).schema(|reply| reply.components((TextInput::new(Post::TITLE),))),
+            ))
+        })
+    }
+
     fn schema(repeater: &Repeater<Post, Comment>) -> Value {
         serde_json::to_value(FormComponent::<Post>::to_schema(repeater)).unwrap()
     }
 
-    fn object(value: Value) -> Map<String, Value> {
-        match value {
-            Value::Object(values) => values,
-            _ => unreachable!(),
-        }
+    fn values(value: Value) -> Map<String, Value> {
+        object(value).expect("an object")
     }
 
     fn child(index: usize, key: Option<&str>, values: Value) -> Child {
@@ -424,18 +813,32 @@ mod tests {
             path: format!("comments.{index}"),
             index,
             key: key.map(Into::into),
-            values: object(values),
+            keys: ItemKeys {
+                key: key.map(Into::into),
+                lists: Vec::new(),
+            },
+            values: self::values(values),
+            nested: Vec::new(),
             errors: InvalidInput::new(),
         }
     }
 
-    /// What each write is: the item's index, and the stored record it updates.
-    fn shapes(writes: &[ChildWrite<&'static str>]) -> Vec<(usize, Option<&'static str>)> {
+    fn keyed(key: Option<&str>, lists: Vec<(&'static str, Vec<ItemKeys>)>) -> ItemKeys {
+        ItemKeys {
+            key: key.map(Into::into),
+            lists,
+        }
+    }
+
+    /// What each write is: the item's index, the stored record it updates or keeps, and whether it
+    /// keeps it.
+    fn shapes(writes: &[ChildWrite<&'static str>]) -> Vec<(usize, Option<&'static str>, bool)> {
         writes
             .iter()
             .map(|write| match write {
-                ChildWrite::Create(item) => (item.index, None),
-                ChildWrite::Update(item, record) => (item.index, Some(*record)),
+                ChildWrite::Create(item) => (item.index, None, false),
+                ChildWrite::Update(item, record) => (item.index, Some(*record), false),
+                ChildWrite::Keep(item, record) => (item.index, Some(*record), true),
             })
             .collect()
     }
@@ -459,6 +862,7 @@ mod tests {
         let form = Form::<Post>::new().components((repeater,));
         let has_many = form.has_many("comments").expect("a has-many repeater");
         assert_eq!(has_many.related_model(), TypeId::of::<Comment>());
+        assert_eq!(has_many.key(), "id");
         assert_eq!(has_many.fields(), ["votes", "rating"]);
         assert_eq!(has_many.order_column(), None);
         assert!(has_many.is_deletable());
@@ -488,7 +892,7 @@ mod tests {
         let form = Form::<Post>::new().components((comments(),));
         let record = json!({ "id": 3, "post_id": 1, "votes": 2, "rating": null, "created_at": "2026-12-03" });
         assert_eq!(
-            form.has_many("comments").unwrap().project(record, "id"),
+            form.has_many("comments").unwrap().project(record),
             json!({ "id": 3, "votes": 2, "rating": null })
         );
     }
@@ -506,9 +910,19 @@ mod tests {
         let has_many = form.has_many("comments").unwrap();
         assert_eq!(has_many.fields(), ["votes", "pin"]);
         let record = json!({ "id": 3, "votes": 2, "pin": "1234", "rating": 4.5 });
+        assert_eq!(has_many.project(record), json!({ "id": 3, "votes": 2, "rating": 4.5 }));
+    }
+
+    #[test]
+    fn an_item_uploads_files_into_a_column_of_its_record() {
+        let repeater = Repeater::has_many(Post::comments)
+            .schema(|item| item.components((TextInput::new(Comment::VOTES), FileUpload::new(Comment::PIN))));
+        let form = Form::<Post>::new().components((repeater,));
+        let has_many = form.has_many("comments").unwrap();
+        assert_eq!(has_many.fields(), ["votes", "pin"]);
         assert_eq!(
-            has_many.project(record, "id"),
-            json!({ "id": 3, "votes": 2, "rating": 4.5 })
+            has_many.project(json!({ "id": 3, "pin": "decks/a.pdf", "votes": 1, "post_id": 2 })),
+            json!({ "id": 3, "pin": "decks/a.pdf", "votes": 1 })
         );
     }
 
@@ -516,7 +930,7 @@ mod tests {
     fn each_item_is_validated_as_a_repeater_item_which_drops_its_key() {
         let form = Form::<Post>::new().components((comments(),));
         let validate = |input: Value| {
-            ready(form.validate(Operation::Edit, object(input), None, |_| -> Rule {
+            ready(form.validate(Operation::Edit, values(input), None, |_| -> Rule {
                 unreachable!("no field is unique")
             }))
         };
@@ -525,12 +939,84 @@ mod tests {
         let written = validate(json!({ "comments": [{ "id": 3, "votes": 2 }] })).unwrap();
         assert_eq!(Value::Object(written), json!({ "comments": [{ "votes": 2 }] }));
 
-        let input = object(json!({ "comments": [{ "id": 3, "votes": 2 }, { "votes": 1 }, { "id": "x7" }] }));
+        let input = values(json!({ "comments": [{ "id": 3, "votes": 2 }, { "votes": 1 }, { "id": "x7" }] }));
+        let keys = ItemKeys::of(&form, &input);
         assert_eq!(
-            Children::keys(&input, "comments", "id"),
-            [Some("3".to_owned()), None, Some("x7".to_owned())]
+            keys.list("comments").iter().map(ItemKeys::key).collect::<Vec<_>>(),
+            [Some("3"), None, Some("x7")]
         );
-        assert!(Children::keys(&input, "tags", "id").is_empty());
+        assert!(keys.list("tags").is_empty());
+    }
+
+    #[test]
+    fn a_has_many_repeater_in_the_items_repeats_each_items_related_records() {
+        let form = Form::<Post>::new().components((threads(),));
+        let comments = form.has_many("comments").unwrap();
+        assert_eq!(
+            comments.fields(),
+            ["votes"],
+            "a nested repeater is no column of the item"
+        );
+        let replies = form.has_many("comments.replies").expect("a nested has-many repeater");
+        assert_eq!(replies.related_model(), TypeId::of::<Post>());
+        assert_eq!(replies.fields(), ["title"]);
+        assert!(form.has_many("comments.votes").is_none());
+
+        let input = values(json!({
+            "comments": [
+                { "id": 1, "votes": 2, "replies": [{ "id": 7, "title": "Yes" }, { "title": "No" }] },
+                { "votes": 3, "replies": [{ "id": 9, "title": "Maybe" }] },
+            ],
+        }));
+        let keys = ItemKeys::of(&form, &input);
+        assert_eq!(
+            keys.list("comments"),
+            [
+                keyed(
+                    Some("1"),
+                    vec![("replies", vec![keyed(Some("7"), Vec::new()), keyed(None, Vec::new())])]
+                ),
+                keyed(None, vec![("replies", vec![keyed(Some("9"), Vec::new())])]),
+            ]
+        );
+
+        let validated = ready(form.validate(Operation::Edit, input, None, |_| -> Rule {
+            unreachable!("no field is unique")
+        }))
+        .unwrap();
+        let items = ItemValues::decode(validated["comments"].clone()).expect("the comments' items");
+        let children = Children::of("comments", items, comments, keys.list("comments"));
+        let mut items = children.items.into_iter();
+        let mut first = items.next().unwrap();
+        assert_eq!(Value::Object(first.values.clone()), json!({ "votes": 2 }));
+        let replies = first.children("replies", replies).expect("the item writes its replies");
+        let paths: Vec<(&str, Option<&str>)> = replies
+            .items
+            .iter()
+            .map(|reply| (reply.path.as_str(), reply.key.as_deref()))
+            .collect();
+        assert_eq!(
+            paths,
+            [("comments.0.replies.0", Some("7")), ("comments.0.replies.1", None)]
+        );
+        assert!(first.children("replies", comments).is_none(), "taken once");
+    }
+
+    #[test]
+    fn a_list_in_the_items_holds_no_more_items_than_it_processes() {
+        let repeater = Repeater::has_many(Post::comments).schema(|item| {
+            item.components((Repeater::has_many(Comment::replies)
+                .schema(|reply| reply.components((TextInput::new(Post::TITLE),)))
+                .max_items_for_processing(1),))
+        });
+        let form = Form::<Post>::new().components((repeater,));
+        let one = values(json!({ "comments": [{ "replies": [{ "title": "A" }] }] }));
+        assert!(form.check_items_for_processing(&one).is_ok());
+        let two = values(json!({ "comments": [{ "replies": [{ "title": "A" }] }, { "replies": [{}, {}] }] }));
+        assert_eq!(
+            form.check_items_for_processing(&two).unwrap_err().status().as_u16(),
+            413
+        );
     }
 
     #[test]
@@ -552,8 +1038,14 @@ mod tests {
         let ChildWrites { writes, left_out } = children.pair(stored, "id", None);
         assert_eq!(
             shapes(&writes),
-            [(0, Some("two")), (2, None), (3, None), (4, None)],
-            "the first item to carry a record's key, which changes nothing, writes nothing"
+            [
+                (0, Some("two"), false),
+                (1, Some("one"), true),
+                (2, None, false),
+                (3, None, false),
+                (4, None, false)
+            ],
+            "the first item to carry a record's key, which changes nothing, keeps it"
         );
         assert_eq!(left_out, ["three"]);
     }
@@ -565,11 +1057,31 @@ mod tests {
             ("added", json!({ "id": 2, "votes": 2 })),
             ("three", json!({ "id": "3", "votes": 3 })),
         ];
-        Children::retain_checked(&mut stored, "id", &[Some("1".to_owned()), Some("3".to_owned()), None]);
+        let checked = [
+            keyed(Some("1"), Vec::new()),
+            keyed(Some("3"), Vec::new()),
+            keyed(None, Vec::new()),
+        ];
+        Children::retain_checked(&mut stored, "id", &checked);
         assert_eq!(
             stored.iter().map(|(record, _)| *record).collect::<Vec<_>>(),
             ["one", "three"]
         );
+    }
+
+    #[test]
+    fn a_nested_list_pairs_with_what_the_check_saw_of_its_own_record() {
+        let checked = [
+            keyed(Some("1"), vec![("replies", vec![keyed(Some("7"), Vec::new())])]),
+            keyed(Some("2"), vec![("replies", vec![keyed(Some("9"), Vec::new())])]),
+        ];
+        let item = child(0, Some("2"), json!({}));
+        assert_eq!(item.checked(&checked, "replies"), [keyed(Some("9"), Vec::new())]);
+        assert!(child(1, None, json!({})).checked(&checked, "replies").is_empty());
+
+        let mut stored = vec![("seven", json!({ "id": 7 })), ("nine", json!({ "id": 9 }))];
+        Children::retain_checked(&mut stored, "id", item.checked(&checked, "replies"));
+        assert_eq!(stored.iter().map(|(record, _)| *record).collect::<Vec<_>>(), ["nine"]);
     }
 
     #[test]
@@ -585,9 +1097,16 @@ mod tests {
             ],
         };
         let moved = children().pair(stored.clone(), "id", Some("position"));
-        assert_eq!(shapes(&moved.writes), [(0, Some("two")), (1, Some("one"))]);
+        assert_eq!(
+            shapes(&moved.writes),
+            [(0, Some("two"), false), (1, Some("one"), false)]
+        );
         let unordered = children().pair(stored, "id", None);
-        assert!(unordered.writes.is_empty() && unordered.left_out.is_empty());
+        assert_eq!(
+            shapes(&unordered.writes),
+            [(0, Some("two"), true), (1, Some("one"), true)]
+        );
+        assert!(unordered.left_out.is_empty());
     }
 
     #[test]
@@ -604,15 +1123,45 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the `comments` field of the `posts` repeater's items can't be a has-many repeater")]
-    fn an_item_can_not_repeat_related_records_itself() {
-        let _ = Repeater::<Comment, Post>::list("posts", false).schema(|item| item.components((comments(),)));
+    fn hooks_run_on_the_related_record_for_the_panels_user() {
+        let repeater = comments().after_create(async |comment: &Comment, user: &User| {
+            let _ = (comment, user);
+            Err(laravel::abort_with(409, "created"))
+        });
+        let form = Form::<Post>::new().components((repeater,));
+        let has_many = form.has_many("comments").unwrap();
+        let error = ready(has_many.run_hook(ChildMoment::AfterCreate, &Comment, &User)).unwrap_err();
+        assert_eq!(error.status().as_u16(), 409);
+        assert!(ready(has_many.run_hook(ChildMoment::AfterSave, &Comment, &User)).is_ok());
+        assert_eq!(
+            ready(has_many.run_hook(ChildMoment::AfterCreate, &Comment, &Post))
+                .unwrap_err()
+                .status()
+                .as_u16(),
+            500
+        );
+        assert!(has_many.hook_problems::<User>("comments").is_empty());
     }
 
     #[test]
-    #[should_panic(expected = "the `pin` field of the `comments` repeater's items can't upload files")]
-    fn related_records_upload_no_files() {
-        let _ = Repeater::<Post, Comment>::has_many(Post::comments)
-            .schema(|item| item.components((crate::form::FileUpload::new(Comment::PIN),)));
+    fn a_hook_that_takes_another_user_keeps_the_panel_from_booting() {
+        let repeater = Repeater::has_many(Post::comments).schema(|item| {
+            item.components((Repeater::has_many(Comment::replies)
+                .schema(|reply| reply.components((TextInput::new(Post::TITLE),)))
+                .after_delete(async |_: &Post, _: &Post| Ok(())),))
+        });
+        let form = Form::<Post>::new().components((repeater,));
+        let problems = form.has_many("comments").unwrap().hook_problems::<User>("comments");
+        assert_eq!(problems.len(), 1);
+        assert!(
+            problems[0].starts_with("the `comments.replies` repeater's `after_delete` takes a `"),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `comments` field of the `posts` repeater's items can't be a has-many repeater")]
+    fn a_json_list_can_not_repeat_related_records() {
+        let _ = Repeater::<Comment, Post>::list("posts", false).schema(|item| item.components((comments(),)));
     }
 }

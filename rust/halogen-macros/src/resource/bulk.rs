@@ -84,9 +84,12 @@ pub(crate) fn bulk_items(
             .await
         }
 
-        /// The record's title, as a bulk action's outcome names it: the value of the column that
-        /// titles the records, as text.
+        /// The record's title, as a bulk action's outcome names it: the one that the resource's
+        /// `record_title` gives it, or else the value of the column that titles the records, as text.
         fn record_title(record: &ResourceModel) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+            if let ::core::option::Option::Some(title) = own_title(record) {
+                return ::core::result::Result::Ok(::core::option::Option::Some(title));
+            }
             let name: ::core::option::Option<&str> = #title;
             let ::core::option::Option::Some(name) = name else {
                 return ::core::result::Result::Ok(::core::option::Option::None);

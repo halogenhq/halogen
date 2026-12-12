@@ -262,6 +262,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         navigation_icon: icon,
         navigation_group: None,
         navigation_sort: None,
+        navigation_parent_item: None,
+        navigation_active_icon: None,
         navigation: false,
         record_title_attribute,
         without_projection,
@@ -280,6 +282,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         soft_deletes: None,
         simple: false,
         cluster: None,
+        configuration: None,
         global_search: None,
         tenancy: Default::default(),
     };

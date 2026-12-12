@@ -1,5 +1,6 @@
 //! The widgets of the dashboard (`crate::admin::dashboard`) and of the resources' pages.
 
+mod agenda_overview;
 mod audience_growth;
 mod audience_overview;
 mod new_subscribers;
@@ -11,6 +12,7 @@ mod subscribers_by_status;
 mod venue_activity;
 mod writer_fees;
 
+pub use agenda_overview::AgendaOverview;
 pub use audience_growth::AudienceGrowth;
 pub use audience_overview::AudienceOverview;
 pub use new_subscribers::NewSubscribers;

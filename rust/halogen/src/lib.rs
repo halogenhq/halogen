@@ -1,7 +1,11 @@
 //! Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 //!
-//! Read the versioned guide at halogenhq.dev, starting with
-//! [Install Halogen](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).
+//! This crate provides the Laravel Rust panel, typed resource builders, policy checks and request handlers.
+//! Start with [`Panel`], declare resource forms in [`form`] and lists in [`table`], and verify requests with [`testing`].
+//!
+//! Read the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation)
+//! to register a panel and the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)
+//! to connect models, policies, forms and tables.
 
 #![warn(missing_docs, missing_debug_implementations)]
 
@@ -82,10 +86,10 @@ pub use halogen_schema::{
 pub use http::PanelUser;
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, Position,
-    RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, Numeric,
+    Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
-pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Sidebar};
+pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
@@ -100,9 +104,9 @@ pub use renderer::Renderer;
 pub use resource::{
     ColumnValues, CreateWrite, DeleteWrite, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility,
     ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog,
-    ResourceAdditions, ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
-    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
-    ResourceWrites, SaveWrite, SoftDeletes,
+    ResourceAdditions, ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports,
+    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
+    ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};

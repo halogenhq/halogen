@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::repeater::{item_fields, located};
+use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
@@ -78,6 +79,11 @@ impl FileStorage {
         disk(self.disk.as_deref())
     }
 
+    /// Whether the file at `path` is on the disk.
+    pub(crate) async fn exists(&self, path: &str) -> laravel::Result<bool> {
+        self.disk()?.exists(path).await
+    }
+
     /// The URL of the file at `path`: its public URL, or for a private file, a signed URL that lasts
     /// 30 minutes.
     pub(crate) async fn url(&self, path: &str) -> laravel::Result<String> {
@@ -101,6 +107,9 @@ pub(crate) enum UploadTarget {
     ResourceAction(String, String),
     /// A schema page's form, by the page's slug.
     Page(String),
+    /// A record page's form on one record, by the page's path under the panel, as
+    /// `posts/12/seo-preview`.
+    RecordPage(String),
     /// The modal of one of a page's header actions, by the page's slug and the action's name.
     PageAction(String, String),
 }
@@ -113,6 +122,7 @@ impl UploadTarget {
             Self::Resource(slug) => format!("resource:{slug}"),
             Self::ResourceAction(slug, action) => format!("resource:{slug}:action:{action}"),
             Self::Page(slug) => format!("page:{slug}"),
+            Self::RecordPage(path) => format!("record-page:{path}"),
             Self::PageAction(slug, action) => format!("page:{slug}:action:{action}"),
         };
         format!("{target}:field:{path}")
@@ -1155,12 +1165,19 @@ fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTre
 /// attachments of its content, which take the same paths and tokens, and a collaborative editor's
 /// also take the tokens that any participant of its document uploaded for the record whose primary
 /// key is `key`. A field that keeps its files' names writes them into its names column.
+///
+/// A has-many repeater's items are related records, which `record` holds with their keys, and
+/// `keys` holds the keys that the items of the input carried before validation dropped them. A
+/// related record keeps its files where no item writes them: a record that no item carries, which a
+/// repeater that is `without_deleting` keeps, and a field that the item carrying it doesn't write,
+/// which the record's update leaves as it is.
 pub(crate) async fn store_files<M: 'static>(
     form: &Form<M>,
     target: &UploadTarget,
     values: &mut Map<String, Value>,
     record: Option<&Value>,
     key: Option<&Value>,
+    keys: &ItemKeys,
 ) -> laravel::Result<StoredFiles> {
     if !has_uploads(form) {
         return Ok(StoredFiles::default());
@@ -1199,11 +1216,14 @@ pub(crate) async fn store_files<M: 'static>(
         .fields()
         .filter(|field| field.items().is_some() && values.contains_key(field.name()))
         .collect();
+    let mut kept = BTreeMap::new();
     let held = match record.and_then(Value::as_object) {
-        Some(record) => held_item_files(lists.iter().copied(), record).await?,
+        Some(record) => {
+            keep_unwritten(lists.clone(), record, values, keys, "", &mut kept).await?;
+            held_item_files(lists.iter().copied(), record).await?
+        }
         None => BTreeMap::new(),
     };
-    let mut kept = BTreeMap::new();
     settle_items(&mut settling, lists, values, "", "", &held, &mut kept).await?;
     for (path, held) in held {
         let kept = kept.remove(&path).unwrap_or_default();
@@ -1263,11 +1283,12 @@ async fn held_item_files<'a>(
 ) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
     let mut held: BTreeMap<String, HeldFiles<'a>> = BTreeMap::new();
     for item in item_fields(lists, record) {
-        let Some(upload) = item.field.upload() else {
+        // An item that the save rewrites in part holds only the values it keeps.
+        let (Some(upload), Some(value)) = (item.field.upload(), item.values.get(item.field.name())) else {
             continue;
         };
         let base = upload.base().await?;
-        let paths = upload.paths(&item.values[item.field.name()], base.as_deref());
+        let paths = upload.paths(value, base.as_deref());
         let entry = held.entry(item.path).or_insert_with(|| HeldFiles {
             upload,
             paths: BTreeSet::new(),
@@ -1275,13 +1296,76 @@ async fn held_item_files<'a>(
         });
         if let Some(column) = upload.names {
             let retained: Vec<String> = paths.iter().cloned().collect();
-            for (path, name) in stored_names(&item.values[column], &retained) {
+            for (path, name) in stored_names(item.values.get(column).unwrap_or(&Value::Null), &retained) {
                 entry.names.insert(path, Value::String(name));
             }
         }
         entry.paths.extend(paths);
     }
     Ok(held)
+}
+
+/// Adds to `kept`, by the path of their field, the files that the related records of the has-many
+/// repeaters among `lists`, as `record` holds them, keep without an item that writes them, the
+/// lists inside them included. `values` is the save's validated input, whose items carried `keys`,
+/// and the paths of the lists' fields start with `path`.
+fn keep_unwritten<'a>(
+    lists: Vec<&'a Field>,
+    record: &'a Map<String, Value>,
+    values: &'a Map<String, Value>,
+    keys: &'a ItemKeys,
+    path: &'a str,
+    kept: &'a mut BTreeMap<String, BTreeSet<String>>,
+) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        for list in lists {
+            let (Some(items), Some(Value::Array(records)), Some(Value::Array(written))) =
+                (list.items(), record.get(list.name()), values.get(list.name()))
+            else {
+                continue;
+            };
+            let (Some(has_many), Some(kind)) = (items.has_many(), items.kinds().into_iter().next()) else {
+                continue;
+            };
+            let carried = keys.list(list.name());
+            for stored in records.iter().filter_map(Value::as_object) {
+                let stored_key = stored.get(has_many.key()).and_then(crate::table::option_text);
+                let carrier = stored_key
+                    .as_deref()
+                    .and_then(|stored_key| carried.iter().position(|item| item.key() == Some(stored_key)));
+                let unwritten = match carrier {
+                    None if has_many.is_deletable() => continue,
+                    None => stored.clone(),
+                    Some(index) => {
+                        let item = written.get(index).and_then(Value::as_object);
+                        let writes = |name: &str| item.is_some_and(|item| item.contains_key(name));
+                        if let Some(item) = item {
+                            let nested = kind
+                                .form
+                                .fields()
+                                .into_iter()
+                                .filter(|field| writes(field.name()))
+                                .collect();
+                            let nested_path = format!("{path}{}.", list.name());
+                            keep_unwritten(nested, stored, item, &carried[index], &nested_path, kept).await?;
+                        }
+                        stored
+                            .iter()
+                            .filter(|(name, _)| !writes(name))
+                            .map(|(name, value)| (name.clone(), value.clone()))
+                            .collect()
+                    }
+                };
+                let one = Map::from_iter([(list.name().to_owned(), Value::Array(vec![Value::Object(unwritten)]))]);
+                for (field_path, held) in held_item_files([list], &one).await? {
+                    kept.entry(format!("{path}{field_path}"))
+                        .or_default()
+                        .extend(held.paths);
+                }
+            }
+        }
+        Ok(())
+    })
 }
 
 /// Settles the values of the file fields of the items of `lists` that `values` holds, whose paths
@@ -1629,6 +1713,8 @@ mod tests {
             UploadTarget::ResourceAction("meetups".into(), "upload-slides".into()).binding("slides"),
             UploadTarget::Page("profile".into()).binding("slides"),
             UploadTarget::PageAction("profile".into(), "upload-slides".into()).binding("slides"),
+            UploadTarget::RecordPage("meetups/12/slides".into()).binding("slides"),
+            UploadTarget::RecordPage("meetups/13/slides".into()).binding("slides"),
             UploadTarget::Resource("meetups".into()).binding("speakers.slides"),
         ];
         let distinct: BTreeSet<&String> = bindings.iter().collect();
@@ -1742,5 +1828,53 @@ mod tests {
         assert_eq!(paths(&json!("a.png")), BTreeSet::from(["a.png"]));
         assert_eq!(paths(&json!(["a.png", "b.png"])), BTreeSet::from(["a.png", "b.png"]));
         assert!(paths(&Value::Null).is_empty());
+    }
+
+    /// Runs a future that never waits, as settling files without storage doesn't.
+    fn ready<F: Future>(future: F) -> F::Output {
+        let mut future = std::pin::pin!(future);
+        let waker = std::task::Waker::noop();
+        match future.as_mut().poll(&mut std::task::Context::from_waker(waker)) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future waited"),
+        }
+    }
+
+    #[test]
+    fn a_has_many_repeater_keeps_the_files_of_the_records_that_no_item_writes() {
+        use crate::model_column::fixtures::Comment;
+
+        let comments = || {
+            Repeater::has_many(Post::comments)
+                .schema(|item| item.components((TextInput::new(Comment::VOTES), FileUpload::new(Comment::PIN))))
+        };
+        let record = json!({ "comments": [
+            { "id": 1, "votes": 1, "pin": "decks/a.pdf" },
+            { "id": 2, "votes": 2, "pin": "decks/b.pdf" },
+            { "id": 3, "votes": 3, "pin": "decks/c.pdf" },
+        ] });
+        let input = json!({ "comments": [{ "id": 1, "votes": 4 }, { "id": 2, "votes": 2, "pin": "decks/d.pdf" }] });
+        let validated = json!({ "comments": [{ "votes": 4 }, { "votes": 2, "pin": "decks/d.pdf" }] });
+        let kept = |form: Form<Post>| {
+            let keys = ItemKeys::of(&form, input.as_object().unwrap());
+            let mut kept = BTreeMap::new();
+            let lists = form.fields().collect();
+            let (record, values) = (record.as_object().unwrap(), validated.as_object().unwrap());
+            ready(keep_unwritten(lists, record, values, &keys, "", &mut kept)).unwrap();
+            kept.remove("comments.pin")
+                .unwrap_or_default()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            kept(Form::new().components((comments(),))),
+            ["decks/a.pdf"],
+            "the first item leaves its record's file as it is, the second replaces it, and the third record goes"
+        );
+        assert_eq!(
+            kept(Form::new().components((comments().without_deleting(),))),
+            ["decks/a.pdf", "decks/c.pdf"],
+            "a record that no item carries stays, with its file"
+        );
     }
 }

@@ -204,7 +204,7 @@ async fn tracking_prefix(
 }
 ```
 
-A form that sends no state fails the boot with its live fields named, as [Form boot errors](../reference/boot-forms.md#live-fields-outside-a-form-that-sends-its-state) lists: a dashboard's filters, a record page's form, a schema page without `submit`, and a nested resource's form.
+A form that sends no state fails the boot with its live fields named, as [Form boot errors](../reference/boot-forms.md#live-fields-outside-a-form-that-sends-its-state) lists: a dashboard's filters, a record page's form and a schema page without `submit`.
 
 ## What the server authorizes
 
@@ -213,6 +213,7 @@ Each form posts its state to a route of its own, authorized as the form's save i
 | Form | Route | Authorized by |
 |---|---|---|
 | A resource's create or edit form | `POST {panel}/{resource}/form-state` | The policy's `create`, or its `update` of the record within the resource's query scope |
+| A nested resource's create or edit form | `POST {panel}/{parent}/{parent_key}/{resource}/form-state` | The parent resource's `view` of the parent record, then the nested resource's `create` or `update`, over the parent record's related records |
 | A schema page's form | `POST {panel}/{page}/form-state` | The page's `authorize` and `authorize_submit` |
 | A relation manager's create or edit form | `POST {panel}/{resource}/{record}/relations/{relation}/form-state` | The manager's create action, which the related policy's `create` offers, or the rows' edit action and the policy's `update` of the related record, whose form no lock holds |
 | An action's modal | `POST {action's URL}/form-state` | The action's own run: its `authorize` and the record's policy |

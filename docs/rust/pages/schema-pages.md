@@ -1,6 +1,6 @@
 ---
 title: "Build a page from fields, tables and widgets"
-description: Build settings and reports from typed form input, page submits, scoped tables, actions and widgets.
+description: Build settings and reports from typed form input, related records, unique checks, uploads, scoped tables, actions and widgets.
 type: how-to
 related:
   - pages/custom-pages
@@ -13,11 +13,11 @@ prerequisites:
 filament: Custom pages with a schema
 ---
 
-Give staff a settings form whose data you load and save, without declaring a resource for a single settings row. Register a [panel](../panels/index.md) and understand [typed forms](../forms/index.md) first.
+Give staff a settings form whose data you load and save, or a report over a resource's records, without declaring a resource for it. Register a [panel](../panels/index.md) and understand [typed forms](../forms/index.md) first.
 
 ## Write a settings page
 
-Declare input separately from storage. The page builds controls, mounts data and receives validated input on submit:
+Declare the page's input apart from its storage. The page builds the controls, mounts the data and receives the validated input on submit:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -92,31 +92,101 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-Register `SettingsPage` with `.page::<SettingsPage>()`. Its type name without `Page` derives **Settings** and `settings` by the contract's naming rule. Its URL is `/admin/settings`, including the current tenant when configured. Use `SettingsPage::url()` or `url_in::<P>()` to build links.
+Register `SettingsPage` with `.page::<SettingsPage>()`. Its type name without `Page` gives the title **Settings** and the slug `settings`, by the contract's naming rule. Its URL is `/admin/settings`, under the current tenant when the panel has tenants. Build links with `SettingsPage::url()`, or `url_in::<P>()` for another panel.
 
-`ActionResult::none()` keeps the page open and uses the default saved feedback. Explicit results can choose another notification or redirect. A failed submit keeps input; a field validation error appears beside that field.
+`ActionResult::none()` keeps the page open and shows the default saved notification. Return another result to choose the notification or a redirect. A refused submit keeps the user's input, and each field's error shows beside the field.
 
 ## Separate reading from submitting
 
-The page's policy controls visits and navigation. `authorize_submit` controls saving and accepts a policy-style result. A denial makes the form read-only, removes **Save changes**, and shows its message. A forged submit returns `403` before the handler runs.
+The page's policy decides who opens the page and sees its navigation item. `authorize_submit` decides who saves, and returns a policy's result. A denial shows the form read-only under the denial's message, without **Save changes**. A forged submit gets a `403` before `submit` runs.
 
-Without `authorize_submit`, admitted users may submit. Without `submit`, the page is read-only. With panel database transactions, submits and header actions run inside a transaction.
+Without `authorize_submit`, every user who opens the page may submit it. Without `submit`, the form is read-only. When the panel runs writes in database transactions, the submit and the header actions each run in one.
 
 | Function | Purpose | Default |
 |---|---|---|
-| `components` | Build `Form<Data>` | Required |
-| `mount` | Load initial input | Field defaults |
-| `submit` | Save validated input | Read-only |
-| `authorize_submit` | Authorize the write | Page admission |
-| `heading`, `subheading`, `submit_label` | Resolve heading and button text | The title, no subheading, **Save changes** |
+| `components` | Build the `Form<Data>` | Required |
+| `mount` | Load the initial input | The fields' defaults |
+| `submit` | Save the validated input | Read-only |
+| `authorize_submit` | Authorize the save | The page's policy |
+| `heading`, `subheading`, `submit_label` | Word the heading and the button | The title, no subheading, **Save changes** |
 | `header_actions` | Declare typed commands | None |
 | `header_widgets`, `footer_widgets` | Place widgets | None |
-| `table` | Place a table below the form | None |
-| `navigation_badge` | Resolve the item's count | None |
+| `table` | Place a table under the form | None |
+| `navigation_badge` | Count for the navigation item | None |
+
+## Choose related records and check unique values
+
+A page's form takes the fields that load from and check the database: [relationship selects](../forms/relationship-select.md), [dependent options](../forms/dependent-options.md), file uploads and unique values. This page lets the warehouse add a product that arrived before the catalog lists it:
+
+```rust,standalone_crate {title="src/admin/pages/receive_stock.rs"}
+# use app::*;
+use halogen::form::{Form, Select, TextInput};
+use halogen::{ActionResult, Icon, Input};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::str::Str;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Category, Product, ProductPolicy, User};
+
+/// A product that arrives at the warehouse.
+#[derive(Input, Serialize, Deserialize)]
+pub struct Arrival {
+    pub name: String,
+    pub sku: String,
+    pub category_id: i64,
+    pub price: Decimal,
+}
+
+#[halogen::page(policy = ProductPolicy::create, navigation_icon = Icon::PackagePlus)]
+impl ReceiveStockPage {
+    fn components(form: Form<Arrival>) -> Form<Arrival> {
+        form.components((
+            TextInput::new(Arrival::name).required().max_length(255),
+            TextInput::new(Arrival::sku)
+                .label("SKU")
+                .required()
+                .max_length(32)
+                .unique_in(Product::sku),
+            Select::relationship(Arrival::category_id, Category::name).required(),
+            TextInput::new(Arrival::price).prefix("$").required().min_value(0.0),
+        ))
+    }
+
+    async fn submit(_user: &User, arrival: Arrival) -> laravel::Result<ActionResult> {
+        create!(Product {
+            category_id: arrival.category_id,
+            slug: arrival.name.slug(),
+            name: arrival.name,
+            sku: arrival.sku,
+            price: arrival.price,
+        })
+        .await?;
+        Ok(ActionResult::success("Product received."))
+    }
+}
+# fn main() {}
+```
+
+The category select loads its options from the page's own route, `GET /admin/receive-stock/fields/category_id/options`, and searches them with `?search=` as the user types. The options are the records of the panel's category resource, within its query scope, for a user whom that resource lets `view_any`. A save may choose only one of those records. A dependent select gets its options from the same route, with its parents' values as `?parent=`. The route answers under the page's policy and `authorize_submit`, since a read-only form searches nothing: a field hidden from the user, or one they may not change, is a `403`, and any other field a `404`.
+
+`unique_in(Product::sku)` checks the value against the column's table and connection, since the page's data has no table of its own. In a panel with tenants, the check keeps to the current tenant's records when a tenant-owned resource owns the column's model. `unique_in_where` narrows the check further, as `unique_where` does on a resource's form. [Validation rules](../forms/validation-rules.md#database-checks) lists both.
+
+A file field uploads to `POST /admin/uploads` with the page's slug as `page`, under the page's policy and `authorize_submit`. The upload's token binds to the page and the field, and the stored file becomes the page's once `submit` succeeds; a failed submit discards it.
+
+The boot refuses what a page can't serve, with the field's path:
+
+```text
+ReceiveStockPage can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`
+ReceiveStockPage can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages
+the `receive-stock` page's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
+```
+
+The first comes from `unique()`, which checks the form's own model, the second from `create_option_form` or `edit_option_form`, and the third from a select over a model that no resource of the panel lists.
 
 ## Show a table under the form
 
-Use a registered resource's scoped table for a low-stock report:
+Use a registered resource's table for a low-stock report:
 
 ```rust,standalone_crate {title="src/admin/pages/low_stock.rs"}
 # use app::*;
@@ -151,11 +221,17 @@ impl LowStockPage {
 # fn main() {}
 ```
 
-`PageTable::resource` preserves the resource's access, query scope, links and actions. Denied list access omits the table. `PageTable::source` instead uses a `TableSource` and its declared capabilities; unsupported operations fail boot. Table changes reload its data without replacing form input. Query keys are namespaced, such as `table[page]`.
+`PageTable::resource` keeps the resource's query scope, record links and actions. It shows to the users whom the resource lets `view_any`, as a table widget does. Anyone else who opens the page sees it without the table, never a `403` for the whole page. The boot refuses a table over a model that the panel has no resource for:
+
+```text
+the `low-stock` page's table lists the records of a model that the panel has no resource for: add that model's resource, whose table and policy the page's table follows
+```
+
+`PageTable::source` lists the rows of a `TableSource` instead, and the boot refuses a table that sorts, searches or filters in a way that its source doesn't declare. Either table reads its own query string, namespaced as `table[page]` and `table[sort]`, and its visits reload the table alone, keeping the form's input.
 
 ## Add actions and widgets to the header
 
-A typed page action can clear cached store settings:
+A typed page action clears the store's cache:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -219,13 +295,13 @@ impl PageAction<SettingsPage> for ClearCache {
 # fn main() {}
 ```
 
-Registering it gives the `clear-cache` action ID and a page action endpoint. Page and action authorization both run. A denied action is omitted and a forged request returns `403`.
+The action's name is `clear-cache`, and it runs at the page's action endpoint under both the page's policy and the action's `authorize`. A denied action is left out of the header, and a forged request gets a `403`.
 
-`header_widgets` and `footer_widgets` take a `Widgets<User>` builder. Add types through `add::<W>()`; widget filters are `()`. Visibility gates deferred content. The same widget cannot occupy both positions.
+`header_widgets` and `footer_widgets` take a `Widgets<User>` builder: add each widget with `add::<W>()`, whose filters are `()`. A widget that its visibility hides from the user loads nothing. The boot refuses a widget in both places, since the two would share one prop.
 
 ## Word the heading and the button for the user
 
-Callbacks receive the user and optional mounted input:
+The callbacks take the user and the mounted input, if any:
 
 ```rust,standalone_crate {title="src/admin/pages/settings.rs"}
 # use app::*;
@@ -279,11 +355,11 @@ fn submit_label(_user: &User, _settings: Option<&StoreSettings>) -> Option<Strin
 # fn main() {}
 ```
 
-`heading` replaces the title on the page and in the browser tab for that user, and doesn't rename the sidebar item: the macro's `navigation_label` controls that item. A wizard may supply its own final submit label.
+`heading` replaces the title on the page and in the browser's tab for that user, and leaves the sidebar's item as it is: the macro's `navigation_label` names the item. A wizard's last step may word its own submit button.
 
 ## Place and generate the page
 
-The macro requires `policy`; `user` defaults to `crate::models::User`. Its `slug`, `title`, navigation label, icon, group, sort and parent options configure its location. `title` and `navigation_label` take words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), as `title = ShopText::StoreSettings`, which resolves in the request's locale. `navigation = false` keeps routes without an item. `cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` connect the corresponding panel features.
+The macro requires `policy`, and `user` defaults to `crate::models::User`. Its `slug`, `title`, navigation label, icon, group, sort and parent place the page. `title` and `navigation_label` take words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), as `title = ShopText::StoreSettings`, which resolves in the request's locale. `navigation = false` keeps the routes without a navigation item. `cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` connect the matching panel features.
 
 `page_with` shows the page differently in one panel: its `PageOptions` set the slug, the title, the navigation label, group and sort, and the badge there. A title that a panel sets replaces the page's heading for every user of that panel.
 
@@ -291,12 +367,12 @@ The macro requires `policy`; `user` defaults to `crate::models::User`. Its `slug
 laravel make:halogen-page Settings --form
 ```
 
-`--form` creates typed input, mount, submit and a page test. `--read-only` creates mounted display content. `--panel Warehouse` selects another panel module. Record pages instead use `resource = OrderResource, record`; their access and record loading belong to the resource.
-
+`--form` writes the typed input, `mount`, `submit` and a test of the page. `--read-only` writes a page that shows mounted data. `--panel Warehouse` writes into another panel's module. A page about one record is a [record page](../resources/record-pages.md), declared with `resource = ProductResource, record`, whose resource finds and authorizes the record.
 
 ## See also
 
 - Explanation: [Page kinds](index.md)
+- How-to: [Add pages under a record](../resources/record-pages.md)
 - How-to: [Place actions on pages](../actions/placing-actions.md)
-- Reference: [Layout components](../layouts/index.md)
+- Reference: [Validation rules](../forms/validation-rules.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

@@ -28,7 +28,7 @@ use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
 use crate::import::Importer;
-use crate::page::{AnyPage, Page, Registered};
+use crate::page::{AnyPage, Page, Registered, SubPage};
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
@@ -83,6 +83,11 @@ pub(crate) struct BootChecks {
     /// The settings of one value that the builder set, each with the plugin that set it first, or
     /// `None` for the host.
     settings: Vec<(&'static str, Option<&'static str>)>,
+    /// The registered colors that the schemas name, as `(owner, "custom:teal")`, which the panel's
+    /// colors or its theme presets' must register.
+    colors: Vec<(String, String)>,
+    /// The channels of the host's events that the resources' lists follow, as `(owner, channel)`.
+    live_channels: Vec<(String, &'static str)>,
 }
 
 /// What the plugin that is registering has added so far.
@@ -119,6 +124,9 @@ impl BootChecks {
         self.problems.extend_from_slice(resource.identity().problems());
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
+        for event in resource.schema().live_events() {
+            self.live_channels.push((self.owner(name), event.channel()));
+        }
         self.custom_widgets(name, resource.schema().header_widgets());
         self.custom_widgets(name, resource.schema().footer_widgets());
         self.problems.extend(crate::widgets::placement_problems(
@@ -189,7 +197,7 @@ impl BootChecks {
     /// labels and key bindings.
     pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
-        self.slugs.push((self.owner(name), P::SLUG.to_owned()));
+        self.slugs.push((self.owner(name), AnyPage::slug(page).to_owned()));
         self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
         if is_blank(&P::title().text()) {
             self.problems
@@ -223,10 +231,11 @@ impl BootChecks {
             true => self
                 .slugs
                 .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
-            false => self.slugs.push((owner, D::SLUG.to_owned())),
+            false => self.slugs.push((owner, AnyPage::slug(dashboard).to_owned())),
         }
         self.custom_widgets(name, dashboard.widgets());
         let schema = dashboard.schema();
+        self.custom_colors(name, &serde_json::to_value(&schema).unwrap_or_default());
         let mut unlabeled = Vec::new();
         for component in schema.filters.iter().flat_map(|form| &form.components) {
             unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
@@ -437,10 +446,13 @@ impl BootChecks {
         }
     }
 
-    /// Notes the custom fields, columns and entries of `schema`, which `name` adds, with their props.
+    /// Notes the custom fields, columns and entries of `schema`, which `name` adds, with their props,
+    /// and the registered colors that it names.
     fn custom_components(&mut self, name: &str, schema: &impl Serialize) {
+        let schema = serde_json::to_value(schema).unwrap_or_default();
+        self.custom_colors(name, &schema);
         let mut found = Vec::new();
-        host_components(&serde_json::to_value(schema).unwrap_or_default(), &mut found);
+        host_components(&schema, &mut found);
         let mut rendered = Vec::new();
         for (component, props) in found {
             if !rendered.contains(&component) {
@@ -448,6 +460,18 @@ impl BootChecks {
                 self.renders(name.to_owned(), component.clone(), false);
             }
             self.props.push((self.owner(name), component, props));
+        }
+    }
+
+    /// Notes the registered colors that `schema`, which `name` adds, names.
+    fn custom_colors(&mut self, name: &str, schema: &Value) {
+        let mut found = Vec::new();
+        custom_colors(schema, &mut found);
+        for color in found {
+            let entry = (self.owner(name), color);
+            if !self.colors.contains(&entry) {
+                self.colors.push(entry);
+            }
         }
     }
 
@@ -637,6 +661,8 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
             );
         }
         problems.extend(crate::theme::problems(self));
+        problems.extend(self.color_problems());
+        problems.extend(self.live_channel_problems());
         problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());
@@ -686,6 +712,34 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     ));
                 }
             }
+            if page
+                .table_model()
+                .is_some_and(|model| self.resource_of(model).is_none())
+            {
+                problems.push(format!(
+                    "the `{}` page's table lists the records of a model that the panel has no resource for: add \
+                     that model's resource, whose table and policy the page's table follows",
+                    page.slug(),
+                ));
+            }
+        }
+        for resource in &self.resources {
+            for page in resource.navigation().sub_navigation() {
+                let SubPage::Page(page) = page.kind() else {
+                    continue;
+                };
+                for (field, model) in page.related_models() {
+                    if self.resource_of(model).is_none() {
+                        problems.push(format!(
+                            "the `{}` resource's record page `{}`'s `{field}` relates to a model that the panel has \
+                             no resource for: add that model's resource, whose query scope and policy bound the \
+                             records it offers",
+                            resource.identity().slug(),
+                            page.slug(),
+                        ));
+                    }
+                }
+            }
         }
         for resource in &self.resources {
             if self.collaboration_drafts.is_none()
@@ -710,6 +764,26 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                         "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \
                          that model's resource, whose query scope and policy bound the records it offers and writes",
                         resource.identity().slug(),
+                    ));
+                }
+            }
+            for field in resource.schema().form_fields() {
+                let Some(options) = field.relationship() else {
+                    continue;
+                };
+                let (Some(form), Some(related)) = (
+                    options.create_form(),
+                    options.model().and_then(|model| self.resource_of(model)),
+                ) else {
+                    continue;
+                };
+                for problem in related.schema().create_option_form_problems(&*form) {
+                    problems.push(format!(
+                        "the `{}` resource's `{}` creates a record through a form that the `{}` resource can't \
+                         save: {problem}",
+                        resource.identity().slug(),
+                        field.name(),
+                        related.identity().slug(),
                     ));
                 }
             }
@@ -794,6 +868,46 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
 }
 
 impl<U: 'static> crate::panel::AnyPanel<U> {
+    /// The registered colors that the panel's schemas name and that neither its colors nor its theme
+    /// presets' register, and those whose name isn't kebab-case.
+    fn color_problems(&self) -> Vec<String> {
+        let branding = &self.branding;
+        let registered: Vec<&str> = branding
+            .colors
+            .registered()
+            .chain(branding.presets.iter().flat_map(|preset| preset.colors.registered()))
+            .collect();
+        let mut problems = Vec::new();
+        for (owner, color) in &self.checks.colors {
+            match serde_json::from_value(Value::String(color.clone())) {
+                Ok(schema::Color::Custom(name)) if registered.contains(&name) => {}
+                Ok(schema::Color::Custom(name)) => problems.push(format!(
+                    "{owner} names the color `{name}`, which the panel doesn't register: add it to the panel's colors, \
+                     as `Colors::new().register(\"{name}\", \"#0d9488\")`"
+                )),
+                _ => problems.push(format!(
+                    "{owner} names the color `{color}`, whose name isn't kebab-case: name it with \
+                     `Color::custom(\"..\")`, such as `Color::custom(\"teal\")`"
+                )),
+            }
+        }
+        problems
+    }
+
+    /// The channels of the host's events that the resources' lists follow and that the panel can't
+    /// listen on.
+    fn live_channel_problems(&self) -> Vec<String> {
+        let has_tenants = self.tenancy.is_enabled();
+        self.checks
+            .live_channels
+            .iter()
+            .filter_map(|(owner, channel)| {
+                let problem = crate::broadcast::live_channel_problem(channel, has_tenants)?;
+                Some(format!("{owner}'s list follows the channel `{channel}`, {problem}"))
+            })
+            .collect()
+    }
+
     /// The problems of the panel's tenancy: a tenant's setting without
     /// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', guest
     /// access, since a guest belongs to no tenant, a tenant domain beside what shapes a tenant's path,
@@ -1102,6 +1216,32 @@ fn host_components(value: &Value, found: &mut Vec<(String, Value)>) {
         Value::Array(values) => {
             for value in values {
                 host_components(value, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Adds the registered colors that `value` names to `found`, as `custom:teal`: the values of its
+/// `color` keys and the keys that end in `Color`, such as `trueColor`, where a schema holds a color,
+/// and none of an icon's, which shares the prefix.
+fn custom_colors(value: &Value, found: &mut Vec<String>) {
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                match value {
+                    Value::String(color)
+                        if (key == "color" || key.ends_with("Color")) && color.starts_with("custom:") =>
+                    {
+                        found.push(color.clone());
+                    }
+                    value => custom_colors(value, found),
+                }
+            }
+        }
+        Value::Array(values) => {
+            for value in values {
+                custom_colors(value, found);
             }
         }
         _ => {}
@@ -1508,6 +1648,47 @@ mod tests {
         );
         // A panel without a searchable resource shares no search, so that the palette searches nothing.
         assert!(panel().global_search_schema().is_none());
+    }
+
+    #[test]
+    fn a_named_color_is_one_that_the_panel_registers() {
+        let schema = serde_json::json!({
+            "table": {
+                "columns": [
+                    { "name": "stage", "colors": [{ "value": "draft", "color": "custom:teal" }] },
+                    { "name": "pinned", "trueColor": "custom:amber-2", "trueIcon": "custom:forge-anvil" },
+                ],
+                "recordActions": [{ "name": "publish", "color": "custom:teal", "icon": "custom:teal" }],
+            },
+            "form": { "components": [{ "component": "Text", "props": { "color": "custom:Plum" } }] },
+        });
+        let mut panel = Panel::new(crate::any_user::<User>).colors(crate::Colors::new().register("teal", "#0d9488"));
+        panel.checks.custom_colors("PostResource", &schema);
+        assert_eq!(
+            panel.color_problems(),
+            [
+                "PostResource names the color `amber-2`, which the panel doesn't register: add it to the panel's \
+                 colors, as `Colors::new().register(\"amber-2\", \"#0d9488\")`",
+                "PostResource names the color `custom:Plum`, whose name isn't kebab-case: name it with \
+                 `Color::custom(\"..\")`, such as `Color::custom(\"teal\")`",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_followed_channel_is_one_that_the_panel_can_listen_on() {
+        let mut panel = Panel::new(crate::any_user::<User>);
+        panel.checks.live_channels = vec![
+            ("CommentResource".to_owned(), "comments.{tenant}"),
+            ("OrderResource".to_owned(), "storefront.orders"),
+        ];
+        assert_eq!(
+            panel.live_channel_problems(),
+            [
+                "CommentResource's list follows the channel `comments.{tenant}`, whose `{tenant}` a panel without \
+              tenants has none of: drop it"
+            ]
+        );
     }
 
     #[test]

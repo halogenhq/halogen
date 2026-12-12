@@ -1,9 +1,24 @@
-//! The schema and page props that Halogen's contract describes, as Rust types.
+//! Rust types for Halogen's schema, page props and notifications.
 //!
-//! The builders in `halogen` produce these types, and they travel to the browser as the props of the
-//! panel's pages, which [`PageComponent`] names and [`props`] types. Halogen's contract, the JSON
-//! Schema files of `contract/v1`, describes them for every language, and a renderer renders them
-//! from the TypeScript that `@halogenhq/core` generates from the contract.
+//! Builders in `halogen` produce these types for Inertia responses. [`PageComponent`] identifies each
+//! page, and [`props`] defines its payload. Applications can import them through `halogen::schema`.
+//!
+//! # Example
+//!
+//! Read a notification from its wire representation:
+//!
+//! ```
+//! use halogen_schema::{Notification, Status};
+//!
+//! let notification: Notification = serde_json::from_str(
+//!     r#"{"title":"Product saved","status":"success"}"#,
+//! )?;
+//! assert_eq!(notification.status, Status::Success);
+//! Ok::<(), serde_json::Error>(())
+//! ```
+//!
+//! The [schema reference](https://halogenhq.dev/docs/main/shared/schema) describes the JSON Schema
+//! contract that validates these types and generates the browser's TypeScript types.
 //!
 //! # Versions
 //!
@@ -39,6 +54,7 @@ mod components;
 pub mod contract;
 #[cfg(test)]
 mod corpus;
+mod custom;
 mod discussion;
 mod expr;
 mod flash;
@@ -70,8 +86,8 @@ pub use global_search::{
 };
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    Breadcrumb, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize, Sidebar,
-    SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
+    Breadcrumb, CreatableResource, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize,
+    Sidebar, SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -147,6 +163,10 @@ pub struct Panel {
     /// keeps it from page to page, so a visit from a page that has it leaves it out.
     #[serde(default)]
     pub navigation: Vec<NavigationGroup>,
+    /// The resources whose records the user may create, in the panel's order, which the command
+    /// palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub creatable_resources: Vec<CreatableResource>,
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
@@ -161,7 +181,8 @@ pub struct Panel {
     /// Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_topbar: bool,
-    /// Where a record's sub-navigation shows, at the start of the page's content unless set.
+    /// Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless
+    /// set.
     #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
     pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
@@ -679,6 +700,10 @@ pub struct Table {
     /// it, rather than returning to them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_query_persistence: bool,
+    /// Whether the list loads its records after its page, which paints the table's frame and
+    /// placeholders of its rows at once, for a table whose query is slow.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_lazy_loaded: bool,
     /// Whether the list offers no Views menu, though the panel keeps saved views.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_saved_views: bool,
@@ -1479,7 +1504,7 @@ mod tests {
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
-        assert!(panel.get("hasNavigationBadges").is_none());
+        assert!(panel.get("hasNavigationBadges").is_none() && panel.get("creatableResources").is_none());
         assert_eq!(panel["density"], json!("comfortable"));
     }
 

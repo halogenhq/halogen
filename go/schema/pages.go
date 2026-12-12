@@ -274,6 +274,14 @@ type DashboardProps struct {
 	Filters Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
 	// OptionLabels is the labels of the records that the filters' relationship selects hold, by field.
 	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
+	// Breadcrumbs is a dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
+	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
+	// SubNavigation is the sub-navigation of the cluster that the dashboard joins: the cluster's
+	// members that the user may open.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the cluster's sub-navigation, by item URL, which the page
+	// loads after it shows: none when no member of the cluster has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
@@ -306,8 +314,9 @@ type EmailAuthenticationState struct {
 }
 
 // HostPageProps is the props of a host's custom page, which keeps the component name it registers:
-// the shared props, its title, its content's width, the header actions that the user may see, and
-// its own `props`, which its `Props` serializes: an extension point.
+// the shared props, its title, its content's width, the header actions that the user may see, the
+// breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its
+// `Props` serializes: an extension point.
 type HostPageProps struct {
 	SharedProps
 
@@ -322,6 +331,14 @@ type HostPageProps struct {
 	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
 	// action without a state, and shows a disabled one with its tooltip.
 	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
+	// Breadcrumbs is a cluster's page's breadcrumbs: the cluster and the page.
+	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
+	// SubNavigation is the sub-navigation of the cluster that the page joins: the cluster's members
+	// that the user may open.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the cluster's sub-navigation, by item URL, which the page
+	// loads after it shows: none when no member of the cluster has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 }
 
 // MultiFactorAuthenticationProviderState is a provider of the host's or a plugin's own, such as
@@ -434,6 +451,10 @@ type PagesShowProps struct {
 	// SubNavigation is a record page's sub-navigation, the pages of its record that the user may open,
 	// or a cluster's page's, the cluster's members that the user may open.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the sub-navigation, by item URL, which the page loads
+	// after it shows: a record page's are those of the resources nested under its record, and a
+	// cluster's page's those of the cluster's members. None when no item has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// Table is the page's table, under its form, whose state lives under `table` in the query string:
 	// none when the page has no table.
 	Table Nullable[TableWidgetData] `json:"table,omitzero"`
@@ -544,6 +565,10 @@ type ResourcesEditProps struct {
 	// SubNavigation is the record's sub-navigation, the pages of the record that the user may open, or
 	// else the sub-navigation of the cluster that the resource joins.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the sub-navigation, by item URL, which the page loads
+	// after it shows: the record's are those of the resources nested under it, and the cluster's those
+	// of its members. None when no item has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
@@ -560,8 +585,8 @@ type ResourcesIndexProps struct {
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// BulkActions is the bulk actions that each record of the page allows.
 	BulkActions Nullable[BulkActionNames] `json:"bulkActions,omitzero"`
-	// Can is what the user may do to each record of the page.
-	Can RecordAbilities `json:"can"`
+	// Can is what the user may do to each record of the page, absent where Records is.
+	Can RecordAbilities `json:"can,omitzero"`
 	// CanCreate is whether the user may create a record.
 	CanCreate bool `json:"canCreate"`
 	// Expansion is the states of the table's expansion's entries on the record that the query string's
@@ -589,8 +614,8 @@ type ResourcesIndexProps struct {
 	// the records whose route keys the query string's `lazy[]` names alone. Null for a table without
 	// lazy columns.
 	LazyStates Nullable[map[string]ResourceRecord] `json:"lazyStates,omitzero"`
-	// Query is the table's search, sort, group, filters, tab and page.
-	Query TableQuery `json:"query"`
+	// Query is the table's search, sort, group, filters, tab and page, absent where Records is.
+	Query *TableQuery `json:"query,omitzero"`
 	// RecordActions is what each record action is on each record of the page.
 	RecordActions Nullable[RecordActionStates] `json:"recordActions,omitzero"`
 	// RecordModal is what the modal that creates a record of a simple resource, or edits the record
@@ -600,7 +625,8 @@ type ResourcesIndexProps struct {
 	RecordURLs Nullable[RecordURLs] `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a bulk action requiring versions may select.
 	RecordVersions Nullable[RecordVersions] `json:"recordVersions,omitzero"`
-	// Records is the page of records that the query asks for.
+	// Records is the page of records that the query asks for, absent from the first response of a list
+	// whose table is lazily loaded, which asks for it right after it paints.
 	Records Records `json:"records,omitzero"`
 	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
 	// same schema leaves it out.
@@ -620,6 +646,10 @@ type ResourcesIndexProps struct {
 	// SubNavigation is the sub-navigation of the page: a nested resource's parent record's, whose page
 	// the list is, or the cluster's that the resource joins.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the sub-navigation, by item URL, which the page loads
+	// after it shows: a nested resource's parent record's are those of the resources nested under that
+	// record, and the cluster's those of its members. None when no item has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// TabCounts is how many records each tab with a badge keeps, by name, which load after the page:
 	// none when no tab counts.
 	TabCounts Nullable[map[string]int64] `json:"tabCounts,omitzero"`
@@ -648,6 +678,10 @@ type ResourcesRelatedProps struct {
 	// SubNavigation is the owner record's sub-navigation: the pages of the record that the user may
 	// open.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the owner record's sub-navigation, by item URL, which the
+	// page loads after it shows: those of the resources nested under the record. None when none of
+	// them has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// Title is the page's title, the manager's label.
 	Title string `json:"title"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
@@ -717,6 +751,10 @@ type ResourcesViewProps struct {
 	// SubNavigation is the record's sub-navigation, the pages of the record that the user may open, or
 	// else the sub-navigation of the cluster that the resource joins.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the sub-navigation, by item URL, which the page loads
+	// after it shows: the record's are those of the resources nested under it, and the cluster's those
+	// of its members. None when no item has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
 	Keyed map[string]jsontext.Value `json:",embed"`
 }

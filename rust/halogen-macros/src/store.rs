@@ -94,6 +94,8 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
         None => quote!(::core::option::Option::None),
     };
     let navigation_sort = navigation::sort(args.navigation_sort.as_ref());
+    let navigation_parent_item = navigation::parent(args.navigation_parent_item.as_ref());
+    let navigation_active_icon = navigation::icon(args.navigation_active_icon.as_ref());
     let record_title_attribute = match &args.record_title_attribute {
         Some(field) => {
             quote_spanned!(field.span()=> ::core::option::Option::Some(field_name::<ResourceModel, _>(#field)))
@@ -187,6 +189,8 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
                             navigation_icon: #navigation_icon,
                             navigation_group: #navigation_group,
                             navigation_sort: #navigation_sort,
+                            navigation_parent_item: #navigation_parent_item,
+                            navigation_active_icon: #navigation_active_icon,
                             navigation: #navigation,
                             record_title_attribute: #record_title_attribute,
                             max_content_width: #max_content_width,

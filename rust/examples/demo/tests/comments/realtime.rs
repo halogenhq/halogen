@@ -1,6 +1,7 @@
-//! The moderation queue in realtime: with Reverb, the Comments badge and the dashboard's count of
-//! pending comments and queue table reload as comments change, on the comments' channel, in place
-//! of the queue's polling. Without Reverb, the queue's table polls.
+//! The moderation queue in realtime: with Reverb, the queue, the Comments badge and the dashboard's count of
+//! pending comments and queue table reload as comments change, on the comments' channel, which the panel's
+//! moderation feeds, and on the title's channel of the website's comments, which the website feeds. Without
+//! Reverb, the dashboard's queue table polls.
 
 use app::models::Role;
 use halogen::testing::prelude::*;
@@ -25,18 +26,23 @@ fn with_reverb() -> Application {
         .create()
 }
 
-/// Assert that the prop `prop` of `page` reloads on the comments' channel.
-fn assert_follows_comments(page: &AssertableHalogenPage, prop: &str) {
+/// Assert that the prop `prop` of `page` reloads on the channel `channel` for the event `event`.
+fn assert_follows(page: &AssertableHalogenPage, prop: &str, channel: &str, event: &str) {
     let live = &page.page().metadata.live_props;
     let state = live.get(prop).unwrap_or_else(|| panic!("`{prop}` is live: {live:?}"));
     assert!(
         state
             .listeners
             .iter()
-            .any(|listener| listener.channel.name == "halogen.admin.forge.comments"
-                && listener.events == ["RecordsChanged"]),
-        "{prop}: {state:?}"
+            .any(|listener| listener.channel.name == channel && listener.events == [event]),
+        "{prop} on {channel}: {state:?}"
     );
+}
+
+/// Assert that the prop `prop` of `page` reloads as the panel moderates comments and as the website saves one.
+fn assert_follows_comments(page: &AssertableHalogenPage, prop: &str) {
+    assert_follows(page, prop, "halogen.admin.forge.comments", "RecordsChanged");
+    assert_follows(page, prop, "comments.forge", "CommentPosted");
 }
 
 #[laravel::test(app = with_reverb)]
@@ -49,6 +55,42 @@ async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: App
     assert_follows_comments(&page, "widget:pending-comments");
     // A live widget reloads on its channel rather than on a timer.
     page.missing("dashboard.widgets.4.pollingInterval");
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    // The queue scrolls infinitely, so its tabs' counts are live, and the event tells it to reload its rows.
+    let page = app
+        .get("/admin/forge/comments")
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen();
+    assert_follows_comments(&page, "tabCounts");
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn the_websites_comments_channel_answers_the_titles_staff_alone(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let subscribe = |endpoint: &str, channel: &str| {
+        app.post(endpoint)
+            .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
+            .acting_as_staff(&viewer)
+    };
+
+    // Everyone on The Forge's staff reads its queue, at The Forge's endpoint alone.
+    subscribe("/admin/forge/broadcasting/auth", "private-comments.forge")
+        .await
+        .assert_ok();
+    subscribe("/admin/broadcasting/auth", "private-comments.forge")
+        .await
+        .assert_forbidden();
+    subscribe("/admin/forge/broadcasting/auth", "private-comments.anvil")
+        .await
+        .assert_forbidden();
     Ok(())
 }
 

@@ -11,13 +11,16 @@ use serde_json::{Map, Value};
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs, saved_views};
 use crate::PanelId;
-use crate::cluster::member_sub_navigation;
+use crate::cluster::member_props;
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
+use crate::form::{
+    FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
+    search_result_labels,
+};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::page::{ActivePage, sub_navigation};
+use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::{
@@ -27,7 +30,7 @@ use crate::resource::{
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, LazyStates, TAB};
-use crate::tenancy::{FiveSegments, Segments};
+use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
@@ -52,20 +55,20 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
-        Some(user) => list(&panel, user, resource, &request, Vec::new()).await,
+        Some(user) => list(&panel, user, resource, &request, Props::new()).await,
         None if panel.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
 }
 
-/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the
+/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the props of the
 /// sub-navigation of the parent record that a nested resource's list is a page of.
-async fn list<U: PanelUser>(
+pub(super) async fn list<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
-    sub_navigation: Vec<schema::SubNavigationItem>,
+    sub_navigation: Props,
 ) -> laravel::Result<Response> {
     let (schema, _, schema_prop) = page_schema(panel, &user, &resource).await?;
     if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &schema.table, request).await? {
@@ -100,7 +103,7 @@ async fn list<U: PanelUser>(
             inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
         }
     };
-    let widgets = resource_props(panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
+    let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
     let action_modal = action_runs::modal_prop(panel, &user, &resource, query_string);
     let expansion = expansion_prop(Some(&user), &resource, query_string);
@@ -112,35 +115,39 @@ async fn list<U: PanelUser>(
         false => inertia::null(),
     };
     let heading = heading_prop(&user, &resource, HeadingPage::Index);
-    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, sub_navigation.is_empty());
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty());
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let route_key = schema.record_route_key_name.clone();
     let page = (&resource, Some(&user), &query, row);
-    // In a panel that broadcasts, each write of a record reloads the rows of a list that pages. A list that
-    // scrolls infinitely merges its rows, which a live prop can't, so its counts alone are live, and the page
-    // reloads its rows from the first page on the event they bring.
+    // In a panel that broadcasts, each write of a record, and each event of the host's that the table follows,
+    // reloads the rows of a list that pages. A list that scrolls infinitely merges its rows, which a live prop
+    // can't, so its counts alone are live, and the page reloads its rows from the first page on the event they
+    // bring.
     let listeners = match crate::broadcast::is_connected(panel) {
-        true => crate::broadcast::records_listeners(
+        true => crate::broadcast::resource_listeners(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
-            resource.identity().slug(),
+            &*resource,
         )?,
         false => Vec::new(),
     };
+    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
-    let row_prop = |pick| match infinite {
-        true => records_prop(page, pick).merge(),
-        false => live(records_prop(page, pick), &listeners),
+    let row_prop = |pick| {
+        after_page(match infinite {
+            true => records_prop(page, pick).merge(),
+            false => live(records_prop(page, pick), &listeners),
+        })
     };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => match infinite {
+            records => after_page(match infinite {
                 true => scrolled(records(&resource, Some(&user), &query, row), &route_key),
                 false => live(records_prop(page, |page| page.records.clone()), &listeners),
-            },
+            }),
             can => row_prop(|page| json(&page.can)),
             recordUrls => row_prop(|page| json(&page.record_urls)),
             recordActions => match read_only {
@@ -156,14 +163,14 @@ async fn list<U: PanelUser>(
                 false => row_prop(|page| json(&page.record_versions)),
             },
             groups => row_prop(|page| json(&page.groups)),
-            summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
+            summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
             lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
-            query => inertia::lazy({
+            query => after_page(inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
                 async move || page.await.map(|page| with_current_page(query, &page))
-            }),
-            filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
-            searchCapped => live(records_prop(page, |page| page.search_capped), &listeners),
+            })),
+            filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
+            searchCapped => after_page(live(records_prop(page, |page| page.search_capped), &listeners)),
             tabCounts => match has_tab_counts {
                 true => live(tab_counts, &listeners),
                 false => tab_counts,
@@ -179,11 +186,7 @@ async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
-    if let Some(items) = cluster_navigation {
-        props.insert("subNavigation", items);
-    } else if !sub_navigation.is_empty() {
-        props.insert("subNavigation", sub_navigation);
-    }
+    props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props)
         .without_ssr()
         .into_response())
@@ -224,27 +227,29 @@ async fn guest_list<U: PanelUser>(
         }
     };
     let page = (&resource, None, &query, None);
+    // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
+    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
-        records => match schema.table.infinite_scroll {
+        records => after_page(match schema.table.infinite_scroll {
             true => scrolled(records(&resource, None, &query, None), &schema.record_route_key_name),
             false => records_prop(page, |page| page.records.clone()),
-        },
-        can => records_prop(page, |page| json(&page.can)),
-        recordUrls => records_prop(page, |page| json(&page.record_urls)),
+        }),
+        can => after_page(records_prop(page, |page| json(&page.can))),
+        recordUrls => after_page(records_prop(page, |page| json(&page.record_urls))),
         recordActions => inertia::null(),
         bulkActions => inertia::null(),
         recordVersions => inertia::null(),
-        groups => records_prop(page, |page| json(&page.groups)),
-        summaries => records_prop(page, |page| json(&page.summaries)),
+        groups => after_page(records_prop(page, |page| json(&page.groups))),
+        summaries => after_page(records_prop(page, |page| json(&page.summaries))),
         lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
-        query => inertia::lazy({
+        query => after_page(inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query, None));
             async move || page.await.map(|page| with_current_page(query, &page))
-        }),
-        filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
-        searchCapped => records_prop(page, |page| page.search_capped),
+        })),
+        filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
+        searchCapped => after_page(records_prop(page, |page| page.search_capped)),
         tabCounts => tab_counts,
         canCreate => false,
         headerActions => Vec::<schema::ActionItem>::new(),
@@ -442,6 +447,16 @@ fn json(value: &impl Serialize) -> Value {
     serde_json::to_value(value).unwrap_or_default()
 }
 
+/// What a list makes of each prop that its records give: a deferred prop, which the page asks for
+/// with the others right after it paints, for a table that is
+/// [`lazy_loaded`](crate::table::Table::lazy_loaded), or else the prop as it is.
+fn loaded_after_page(lazy: bool) -> impl Fn(Prop) -> Prop + Copy {
+    move |prop| match lazy {
+        true => prop.deferred(),
+        false => prop,
+    }
+}
+
 /// `prop` made live on `listeners`, or as it is without any.
 fn live(prop: Prop, listeners: &[inertia::LiveListener]) -> Prop {
     match listeners.is_empty() {
@@ -549,19 +564,16 @@ fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: H
     inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
 
-/// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
-/// sub-navigation of its own (`free`): none for a resource outside a cluster.
-fn cluster_navigation_prop<U: PanelUser>(
+/// The sub-navigation of the cluster that `resource` joins, with its badges, on its page, when the
+/// page shows no sub-navigation of its own (`free`): none for a resource outside a cluster.
+fn cluster_navigation_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
-) -> Option<Prop> {
+) -> Option<Props> {
     let cluster = resource.identity().cluster().filter(|_| free)?;
-    let (panel, user, path) = (panel.clone(), user.clone(), resource.identity().slug().to_owned());
-    Some(inertia::lazy(async move || {
-        member_sub_navigation(&panel, &user, Some(cluster), &path).await
-    }))
+    Some(member_props(panel, user, cluster, resource.identity().slug()))
 }
 
 /// What the modal of a simple resource's list starts from: the record that the query string's `edit`
@@ -649,7 +661,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let resource = Arc::clone(panel.find(&slug)?);
+    let resource = panel.resource_at(&user, &slug).await?;
     create_page(&panel, user, resource, &request).await
 }
 
@@ -673,7 +685,7 @@ async fn create_page<U: PanelUser>(
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, HeadingPage::Create);
-    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, true);
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true);
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     let mut props = props! {
@@ -684,9 +696,7 @@ async fn create_page<U: PanelUser>(
         actionStates => action_states,
         heading => heading,
     };
-    if let Some(items) = cluster_navigation {
-        props.insert("subNavigation", items);
-    }
+    props.extend(cluster_navigation.into_iter().flatten());
     Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
 }
 
@@ -708,8 +718,23 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
-    store_record(&panel, &user, &**resource, query, input).await
+    let resource = panel.resource_at(&user, &slug).await?;
+    store_record(&panel, &user, &*resource, query, input).await
+}
+
+/// Creates a record of the resource nested under a parent record, `POST {panel}/{parent}/{parent_key}/{resource}`,
+/// as [`store`] does. The path has a record page's shape, whose parameter names its route takes.
+pub(crate) async fn store_nested<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((parent, key, slug))): Params<Segments<(String, String, String)>>,
+    Query(query): Query<StoreQuery>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let resource = panel
+        .resource_at(&user, &record_page_path(&parent, &key, &slug))
+        .await?;
+    store_record(&panel, &user, &*resource, query, input).await
 }
 
 /// Creates a record of `resource` from `input`, as [`store`] describes it, then goes to its page
@@ -754,12 +779,12 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
     let user = match request.user::<U>().await? {
         Some(user) => user,
-        None if panel.guest_access => return guest_record_page(&panel, resource, &key, &request).await,
+        None if panel.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
         None => return Err(laravel::abort(401)),
     };
+    let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
@@ -831,7 +856,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource.reads().edit_record(&user, &key).await?;
     record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
 }
@@ -924,20 +949,23 @@ async fn record_page<U: PanelUser>(
         RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
         RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
-    let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
+    let widgets = resource_props(panel, user, resource, location, query_string).await?;
     if !resource.navigation().sub_navigation().is_empty() {
         let active = match page {
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
+        if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+            props = props.with("subNavigationBadges", badges);
+        }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
         let items = inertia::lazy(async move || {
             let owner = resource.authorization().owner(&user, &key, page).await?;
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
-    } else if let Some(items) = cluster_navigation_prop(panel, user, resource, true) {
-        props = props.with("subNavigation", items);
+    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true) {
+        props.extend(cluster_navigation);
     }
     if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
@@ -1171,7 +1199,8 @@ fn filters_prop<U: PanelUser>(
 /// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
 /// as a list of options. A field the page hides or leaves out, or whose related records the user may
 /// not see, has none. A relationship select in a list's items has the options that its items chose,
-/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from.
+/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from,
+/// and so has a select whose options the server finds as the user types.
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1220,8 +1249,16 @@ pub(super) async fn option_labels<U: PanelUser>(
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
+    for field in resource.schema().form_fields() {
+        if let Some(value) = record.get(field.name())
+            && let Some(label) = search_result_labels(field, value).await?
+        {
+            labels.insert(field.name().to_owned(), label);
+        }
+    }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     if let Some(record) = record.as_object() {
+        labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
         for item in item_fields(resource.schema().form_fields(), record) {
             let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
                 continue;
@@ -1290,8 +1327,8 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Query(query): Query<UpdateQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
-    update_record(&panel, &user, &**resource, &key, query, input).await
+    let resource = panel.resource_at(&user, &slug).await?;
+    update_record(&panel, &user, &*resource, &key, query, input).await
 }
 
 /// Updates the record of `resource` whose route key is `key` from `input`, as [`update`] describes
@@ -1477,151 +1514,6 @@ pub(super) fn respond_with<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
-}
-
-/// The pages of a nested resource, under a parent record: `{panel}/{resource}/{key}/{page}`, its list,
-/// which [`relation_pages::show`](super::relation_pages::show) routes to, and the create, edit and
-/// View pages and the writes below it.
-///
-/// Each request finds the parent record as its View page does, in the user's query scope of the
-/// parent's resource and under its policy's `view`, then binds the nested resource to it, whose
-/// reads and writes reach the parent record's related records alone: a record of another parent is a
-/// `404`, as an unknown one is.
-pub(crate) mod nested {
-    use super::*;
-    use crate::relation_manager::Owner;
-    use crate::resource::ParentRecord;
-
-    /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is
-    /// `key`, which its resource found and authorized.
-    pub(crate) fn nest<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        parent: &dyn Resource<U>,
-        key: &str,
-        nested: &Arc<dyn Resource<U>>,
-        owner: Owner,
-    ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        crate::resource::bind_parent(nested.identity().slug(), key);
-        let path = format!("{}/{}", parent.identity().slug(), key_segment(key));
-        let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(panel));
-        let breadcrumbs = cluster.into_iter().chain([
-            schema::Breadcrumb {
-                title: parent.navigation().navigation_label(),
-                url: Some(panel.url(&format!("/{}", parent.identity().slug()))),
-            },
-            schema::Breadcrumb {
-                title: parent.identity().record_title(owner.record())?,
-                url: Some(panel.url(&format!("/{path}"))),
-            },
-        ]);
-        Arc::clone(nested).nest(ParentRecord {
-            record: owner,
-            path,
-            breadcrumbs: breadcrumbs.collect(),
-        })
-    }
-
-    /// The resource at `page` nested under the record of the resource at `slug` whose route key is
-    /// `key`, bound to that record.
-    async fn bound<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        user: &U,
-        slug: &str,
-        key: &str,
-        page: &str,
-    ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        let parent = panel.find(slug)?;
-        let nested = panel.find_nested(&**parent, page).ok_or_else(|| laravel::abort(404))?;
-        let owner = parent.authorization().owner(user, key, RecordPage::View).await?;
-        nest(panel, &**parent, key, nested, owner)
-    }
-
-    /// The nested resource's list under its parent record, with the parent record's sub-navigation.
-    pub(crate) async fn index<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        user: U,
-        nested: Arc<dyn Resource<U>>,
-        request: &Request,
-        sub_navigation: Vec<schema::SubNavigationItem>,
-    ) -> laravel::Result<Response> {
-        list(panel, user, nested, request, sub_navigation).await
-    }
-
-    /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
-    pub(crate) async fn create<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        create_page(&panel, user, nested, &request).await
-    }
-
-    /// Creates a record of the nested resource under its parent record, `POST
-    /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
-    pub(crate) async fn store<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
-        Query(query): Query<StoreQuery>,
-        Json(input): Json<Map<String, Value>>,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        store_record(&panel, &user, &*nested, query, input).await
-    }
-
-    /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
-    pub(crate) async fn show<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        let shown = nested
-            .reads()
-            .view_record(Some(&user), &record, &panel.entry_resources(&*nested))
-            .await?;
-        record_page(&panel, &user, &nested, &record, &request, shown, Operation::View).await
-    }
-
-    /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
-    pub(crate) async fn edit<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        let edited = nested.reads().edit_record(&user, &record).await?;
-        record_page(&panel, &user, &nested, &record, &request, edited, Operation::Edit).await
-    }
-
-    /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
-    pub(crate) async fn update<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        Query(query): Query<UpdateQuery>,
-        Json(input): Json<Map<String, Value>>,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        update_record(&panel, &user, &*nested, &record, query, input).await
-    }
-
-    /// Runs a record action on a record of the nested resource,
-    /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
-    /// [`action_runs::store`](super::action_runs::store) runs one.
-    pub(crate) async fn run_action<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record, action))): Params<Segments<FiveSegments>>,
-        request: Request,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        action_runs::run(&panel, &user, &nested, record, action, request).await
-    }
 }
 
 #[cfg(test)]

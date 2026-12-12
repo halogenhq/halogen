@@ -1,11 +1,34 @@
 # halogen-react
 
+[![crates.io](https://img.shields.io/crates/v/halogen-react)](https://crates.io/crates/halogen-react) [![docs.rs](https://img.shields.io/docsrs/halogen-react)](https://docs.rs/halogen-react)
+
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This crate serves Halogen's React renderer in a Laravel Rust application. It embeds the bundle built by `@halogenhq/react` and implements `halogen::Renderer` for `React`.
+This crate embeds the bundle built by `@halogenhq/react`. Its `React` type implements `halogen::Renderer`, so your application binary serves the panel without a Node process.
 
-Add it beside `halogen` and choose it with `.renderer::<halogen_react::React>()` on your panel. Your binary serves the panel's assets without a Node process or an application frontend build.
+## Install
 
-Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) for registration and the [renderer guide](https://halogenhq.dev/rust/docs/0.x/concepts/schema-and-renderers) for how the schema reaches the browser.
+```shell
+cargo add halogen halogen-react
+```
 
-[MIT license](LICENSE.md).
+## Example
+
+Choose the renderer when building your panel. This uses Shop's user and access policy:
+
+```rust
+use app::models::User;
+use app::policies::AdminPolicy;
+use halogen::Panel;
+use halogen_react::React;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).renderer::<React>()
+}
+```
+
+Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) for registration. Read [schema and renderers](https://halogenhq.dev/rust/docs/main/concepts/schema-and-renderers) for the rendering contract.
+
+## License
+
+[MIT](LICENSE.md).

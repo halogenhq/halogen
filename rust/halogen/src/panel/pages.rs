@@ -109,14 +109,18 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds `resource`, a resource built with a configuration value, as
-    /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
-    /// labels and query scope that the configuration gives them, beside those that
-    /// [`resource`](Self::resource) adds. Each registration has its own pages, navigation item and
-    /// URLs, which the resource's `url_for(config, page)` links to.
+    /// Adds `resource`, a resource built with a [`ResourceConfiguration`](crate::ResourceConfiguration),
+    /// as `.configured_resource(PostResource::with_configuration(Shelf::Archived))` adds the posts
+    /// again, under the slug, labels, query scope and create page that the configuration gives them,
+    /// beside those that [`resource`](Self::resource) adds with the configuration's `Default`. Each
+    /// registration has its own pages, navigation item and URLs, which the resource's
+    /// `configured_url(&Shelf::Archived, page)` links to. The first registration of a type stands for
+    /// it where the type names it: a navigation item of
+    /// [`NavigationItem::resource`](crate::NavigationItem::resource), a relationship, and the global
+    /// search, which searches its records once.
     ///
     /// The panel fails to boot as with [`resource`](Self::resource), and when the configuration's
-    /// slug is another registration's.
+    /// slug is another registration's or isn't in kebab case.
     pub fn configured_resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         self.checks.resource(short_name::<R>(), &resource);
         // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.
@@ -130,7 +134,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds the page of `cluster`, which a resource or a page joins, unless the panel has it.
+    /// Adds the page of `cluster`, which a resource, a page or a dashboard joins, unless the panel has
+    /// it.
     fn join_cluster(&mut self, cluster: ClusterInfo) {
         let known = self
             .pages
@@ -198,7 +203,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
-    /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
+    /// renders, at its slug under the panel, with an item in the sidebar unless it opts out. A page
+    /// that joins a [`Cluster`](crate::Cluster) brings the cluster along, as a resource does.
     ///
     /// The panel fails to boot when its title or component is empty, when its component is in
     /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
@@ -225,6 +231,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ) -> Self {
         let page = RegisteredPage::<P>::new::<I>(configure(PageOptions::new()));
         self.checks.custom_page(&page);
+        if let Some(cluster) = <P as CustomPage>::CLUSTER {
+            self.join_cluster(cluster);
+        }
         self.bind(format!("the page `{}`", short_name::<P>()));
         self.pages.push(Arc::new(page));
         self
@@ -232,15 +241,17 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Adds the dashboard `D`, its widgets, filters and header actions: at the panel's own path, its
     /// home page, when its slug is empty, or else at its slug under the panel, with an item in the
-    /// sidebar unless it opts out. A panel has as many dashboards as it needs.
+    /// sidebar unless it opts out. A panel has as many dashboards as it needs. A dashboard that joins a
+    /// [`Cluster`](crate::Cluster) brings the cluster along, as a resource does.
     ///
-    /// The panel fails to boot when two dashboards are its home page, when a dashboard's slug is a
-    /// resource's or a page's, or one of the panel's own paths, when a dashboard at a slug of its own
-    /// has no title or leaves out one of the panel's [`widget`](Self::widget)s, which only the home
-    /// dashboard shows, when a widget of its is placed with `on`, which only a resource's widget is,
-    /// when the label of a field of its filters or of a header action is empty, when its filters' form
-    /// can't be validated, and when a relationship select among its filters relates to a model that
-    /// the panel has no resource for (see [`Dashboard`]).
+    /// The panel fails to boot when the home dashboard joins a cluster, when two dashboards are its
+    /// home page, when a dashboard's slug is a resource's or a page's, or one of the panel's own paths,
+    /// when a dashboard at a slug of its own has no title or leaves out one of the panel's
+    /// [`widget`](Self::widget)s, which only the home dashboard shows, when a widget of its is placed
+    /// with `on`, which only a resource's widget is, when the label of a field of its filters or of a
+    /// header action is empty, when its filters' form can't be validated, and when a relationship
+    /// select among its filters relates to a model that the panel has no resource for (see
+    /// [`Dashboard`]).
     ///
     /// # Panics
     ///
@@ -248,6 +259,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
         let dashboard = Arc::new(RegisteredDashboard::<D>::new::<I>());
         self.checks.dashboard(&*dashboard);
+        if let Some(cluster) = D::CLUSTER {
+            self.join_cluster(cluster);
+        }
         self.bind(format!("the dashboard `{}`", short_name::<D>()));
         if RegisteredDashboard::<D>::is_home() && self.dashboard.is_none() {
             self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);

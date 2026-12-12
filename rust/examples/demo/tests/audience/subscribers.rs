@@ -1,7 +1,7 @@
-//! The subscribers: a long list that pages by number with links to its ends, counts its first
-//! 10,000 readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at
-//! once, on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new
-//! reader gets, the View page that support reads, and the list's charts.
+//! The subscribers: a long list that paints before its readers arrive, pages by number with links to
+//! its ends, counts its first 10,000 readers, opens on the confirmed readers and unsubscribes every
+//! bounced reader but a few at once, on the queue, a chunk at a time, which the editor can cancel;
+//! the double opt-in that a new reader gets, the View page that support reads, and the list's charts.
 
 use std::sync::{Arc, Mutex};
 
@@ -72,6 +72,49 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
 }
 
 #[laravel::test]
+async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("resource.table.isLazyLoaded", true)
+        .has("canCreate")
+        .missing("records")
+        .missing("can")
+        .missing("query");
+    let deferred = &page.page().metadata.deferred_props["default"];
+    for prop in [
+        "records",
+        "can",
+        "recordUrls",
+        "groups",
+        "summaries",
+        "query",
+        "filterIndicators",
+        "searchCapped",
+    ] {
+        assert!(
+            deferred.iter().any(|name| name == prop),
+            "`{prop}` loads after the page: {deferred:?}"
+        );
+    }
+
+    // The page asks for them in one request right after it paints.
+    page.load_table()
+        .await
+        .equals("query.filters.status", "subscribed")
+        .assert_can_see_table_records([ann.id]);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -114,6 +157,8 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals("query.filters.status", "subscribed")
         .equals("query.filters.confirmed_at", "1")
         .assert_can_see_table_records([subscribed.id])
@@ -127,6 +172,8 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([unconfirmed.id])
         .assert_count_table_records(1);
     Ok(())
@@ -148,11 +195,18 @@ async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Ap
     list("1")
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .has_count("records.data", 25)
         .equals("records.total", 26)
         .equals("records.last_page", 2)
         .equals("resource.table.extremePaginationLinks", true);
-    list("2").await.assert_halogen().has_count("records.data", 1);
+    list("2")
+        .await
+        .assert_halogen()
+        .load_table()
+        .await
+        .has_count("records.data", 1);
     Ok(())
 }
 
@@ -201,6 +255,8 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     list(vec![("per_page", "50")])
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals("resource.table.countLimit", 10_000)
         .has_count("records.data", 50)
         .equals("records.total", 10_001);
@@ -215,6 +271,8 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     list(vec![("per_page", "50"), ("page", "210"), ("total", "10001")])
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .has_count("records.data", 50)
         .equals("records.current_page", 210)
         .equals("records.total", 10_501);
@@ -223,6 +281,8 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     list(vec![("per_page", "50"), ("search", "reader.3.12")])
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals("records.total", 11)
         .equals("records.last_page", 1);
     Ok(())
@@ -290,7 +350,9 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .load_table()
+        .await;
     page.equals("records.data.0.name", "An Le")
         .equals("records.data.3.name", "Chi");
     assert_eq!(keys(&page), [an_le.id, an_tran.id, binh.id, chi.id]);
@@ -302,6 +364,8 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([binh.id])
         .assert_count_table_records(1);
 
@@ -314,19 +378,23 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
     };
-    let page = search("name", "tran").await.assert_halogen();
+    let page = search("name", "tran").await.assert_halogen().load_table().await;
     page.equals("query.searchColumns", json!({ "name": "tran" }))
         .assert_can_see_table_records([binh.id, an_tran.id])
         .assert_count_table_records(2);
     search("email", "tran")
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([an_tran.id])
         .assert_count_table_records(1);
     // A column without a search of its own searches nothing.
     search("status", "tran")
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals("query.searchColumns", json!({}))
         .assert_count_table_records(4);
     Ok(())
@@ -910,6 +978,8 @@ async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Applica
         found(search)
             .await
             .assert_halogen()
+            .load_table()
+            .await
             .assert_count_table_records(1)
             .assert_can_see_table_records([huong.id]);
     }
@@ -917,6 +987,8 @@ async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Applica
         found(search)
             .await
             .assert_halogen()
+            .load_table()
+            .await
             .assert_count_table_records(1)
             .assert_can_see_table_records([duc.id]);
     }
@@ -983,6 +1055,8 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([pending.id, vietnamese.id])
         .assert_can_not_see_table_records([english.id, other.id]);
 
@@ -997,6 +1071,8 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([other.id])
         .assert_count_table_records(1);
     Ok(())
@@ -1026,14 +1102,20 @@ async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Appli
     list(json!([rule, { "constraint": "interests", "operator": "contains", "value": "weekly" }]))
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([ann.id, bao.id]);
     list(Value::Array(vec![rule.clone(); 101]))
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([ann.id, bao.id]);
     list(Value::Array(vec![rule; 100]))
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .assert_can_see_table_records([ann.id])
         .assert_can_not_see_table_records([bao.id]);
     Ok(())

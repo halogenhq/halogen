@@ -67,6 +67,28 @@ pub enum PageComponent {
 }
 
 impl PageComponent {
+    /// Every page, in the order of the enum, as a renderer must provide them.
+    pub const ALL: [Self; 18] = [
+        Self::AuthLogin,
+        Self::AuthRequestPasswordReset,
+        Self::AuthResetPassword,
+        Self::AuthRegister,
+        Self::AuthEmailVerificationPrompt,
+        Self::AuthMultiFactorChallenge,
+        Self::AuthSetUpRequiredMultiFactorAuthentication,
+        Self::AuthConfirmPassword,
+        Self::Dashboard,
+        Self::Error,
+        Self::PagesShow,
+        Self::ResourcesIndex,
+        Self::ResourcesCreate,
+        Self::ResourcesEdit,
+        Self::ResourcesView,
+        Self::ResourcesRelated,
+        Self::ActivityIndex,
+        Self::OauthAuthorize,
+    ];
+
     /// The Inertia component's name, such as `Halogen/Resources/Index`.
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -115,26 +137,7 @@ mod tests {
 
     #[test]
     fn a_page_serializes_as_its_component_name() {
-        for page in [
-            PageComponent::AuthLogin,
-            PageComponent::AuthRequestPasswordReset,
-            PageComponent::AuthResetPassword,
-            PageComponent::AuthRegister,
-            PageComponent::AuthEmailVerificationPrompt,
-            PageComponent::AuthMultiFactorChallenge,
-            PageComponent::AuthSetUpRequiredMultiFactorAuthentication,
-            PageComponent::AuthConfirmPassword,
-            PageComponent::Dashboard,
-            PageComponent::Error,
-            PageComponent::PagesShow,
-            PageComponent::ResourcesIndex,
-            PageComponent::ResourcesCreate,
-            PageComponent::ResourcesEdit,
-            PageComponent::ResourcesView,
-            PageComponent::ResourcesRelated,
-            PageComponent::ActivityIndex,
-            PageComponent::OauthAuthorize,
-        ] {
+        for page in PageComponent::ALL {
             assert_eq!(round_trip(page), json!(page.as_str()));
             assert_eq!(String::from(page), page.to_string());
         }

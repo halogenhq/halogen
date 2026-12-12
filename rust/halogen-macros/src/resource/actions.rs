@@ -10,9 +10,9 @@ use super::export::Exchange;
 
 /// The constructor's code that builds the action lists, from the resource's hooks or else the
 /// defaults. Without its own lists, a resource shows Edit and Delete in each row's menu, offers
-/// Delete on the selected records, View and Delete in the edit page's header, Edit in the View
-/// page's, and its import and export in the list's. A relation manager shows Edit and Delete in
-/// each row, nothing to select, and Create in its header.
+/// Delete on the selected records, View and Delete in the edit page's header, which a simple
+/// resource hasn't, Edit in the View page's, and its import and export in the list's. A relation
+/// manager shows Edit and Delete in each row, nothing to select, and Create in its header.
 pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {
     match declaration.manager {
         None => resource_lists(declaration, exchange),
@@ -36,6 +36,15 @@ fn list(
                 format!(
                     "a relation manager has no pages of its own, so it has no `{name}`: declare it in the related model's \
                  resource, or list the manager's header actions in `header_actions`"
+                ),
+            ))
+        }
+        Some(actions) if declaration.args.simple && matches!(name, "create_header_actions" | "edit_header_actions") => {
+            Err(syn::Error::new_spanned(
+                &actions.sig.ident,
+                format!(
+                    "a simple resource creates and edits its records in its list's modals, which have no header, so it \
+                     has no `{name}`: remove it, or remove `simple` to give the records their own pages"
                 ),
             ))
         }
@@ -127,11 +136,14 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "Actions",
         "action",
         "<Self>",
-        quote!(
-            ::halogen::action::Actions::new()
-                .add::<::halogen::action::ViewAction>()
-                .add::<::halogen::action::DeleteAction>()
-        ),
+        match declaration.args.simple {
+            true => quote!(::halogen::action::Actions::new()),
+            false => quote!(
+                ::halogen::action::Actions::new()
+                    .add::<::halogen::action::ViewAction>()
+                    .add::<::halogen::action::DeleteAction>()
+            ),
+        },
     )?;
     let view_header_actions = lists(
         "view_header_actions",

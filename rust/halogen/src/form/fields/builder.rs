@@ -171,7 +171,7 @@ impl<M, E: Blocks> Builder<M, E> {
             block.name
         );
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name));
+        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
         let schema = form.to_schema();
         self.schemas.push(schema::BuilderBlock {
             name: block.name.into(),
@@ -1050,5 +1050,86 @@ mod tests {
         let _ = Builder::<Post, ContentBlock>::new(Content).block(ContentBlock::HEADING, |block| {
             block.components((TextInput::new(Heading::CONTENT).unique(),))
         });
+    }
+
+    impl Heading {
+        fn posts(&self) -> Vec<Post> {
+            Vec::new()
+        }
+    }
+
+    impl<R: Fn(&Heading) -> Vec<Post>> crate::HasRelation<R> for Heading {
+        type Related = Post;
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `posts` field of the `content` builder's `heading` blocks can't be a has-many repeater: only a \
+                    form's own fields or a has-many repeater's items can"
+    )]
+    fn a_block_repeats_no_related_records() {
+        let posts = crate::form::Repeater::has_many(Heading::posts)
+            .schema(|post| post.components((TextInput::new(Post::TITLE),)));
+        let _ = Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING, |block| block.components((posts,)));
+    }
+
+    fn levels(search: String) -> impl Future<Output = laravel::Result<Vec<(&'static str, &'static str)>>> {
+        let found = ["h2", "h3"]
+            .into_iter()
+            .filter(|level| level.contains(&search))
+            .map(|level| (level, level))
+            .collect();
+        async move { Ok(found) }
+    }
+
+    fn level_label(level: String) -> impl Future<Output = laravel::Result<Option<String>>> {
+        let known = ["h2", "h3"].contains(&level.as_str());
+        async move { Ok(known.then(|| format!("Heading {}", &level[1..]))) }
+    }
+
+    #[test]
+    fn a_blocks_search_results_select_finds_labels_and_checks_its_choices() {
+        use crate::form::{item_search_result_labels, located, search_results};
+
+        let form = Form::<Post>::new().components((Builder::<Post, ContentBlock>::new(Content).block(
+            ContentBlock::HEADING,
+            |block| {
+                block.components((
+                    TextInput::new(Heading::CONTENT),
+                    Select::new(Heading::LEVEL)
+                        .search_results_with(levels)
+                        .option_label_with(level_label),
+                ))
+            },
+        ),));
+        let access = FieldAccess::default();
+        let (select, locked) = located(form.fields(), &access, "content.heading.level").expect("the block's select");
+        assert!(!locked);
+        let found = ready(search_results(select, "3")).unwrap().unwrap();
+        let values: Vec<_> = found.iter().map(|option| option.value.as_str()).collect();
+        assert_eq!(values, ["h3"]);
+
+        let Value::Object(content) = json!({ "content": [heading("Intro"), heading("Usage")] }) else {
+            unreachable!()
+        };
+        assert_eq!(
+            ready(item_search_result_labels(form.fields(), &content)).unwrap(),
+            [(
+                "content.heading.level".to_owned(),
+                json!([{ "value": "h3", "label": "Heading 3" }]),
+            )]
+        );
+
+        let Value::Object(chosen) = json!({ "content": [
+            heading("Intro"),
+            { "type": "heading", "data": { "content": "Usage", "level": "h9" } },
+        ] }) else {
+            unreachable!()
+        };
+        let error =
+            ready(form.check_search_results(Operation::Create, &chosen, None)).expect_err("an unlabelled level");
+        let invalid = error.downcast_ref::<InvalidInput>().expect("field errors");
+        assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), ["content.1.data.level"]);
     }
 }

@@ -1,11 +1,11 @@
 use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
-    visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
+    infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
@@ -146,7 +146,7 @@ impl<C: LayoutChild + ?Sized> Layout for Group<C> {
     }
 }
 
-visibility!(Group, "group");
+visibility!(Group, "group", infolist);
 
 impl<C: ?Sized> Default for Group<C> {
     fn default() -> Self {
@@ -223,14 +223,31 @@ impl<M: 'static> Group<dyn InfolistComponent<M>> {
         infolist_schema(&self.components)
     }
 
+    pub(super) fn infolist_schema_for(&self, access: &InfolistAccess) -> Option<Vec<schema::Component>> {
+        infolist_schema_for(&self.shown, &self.components, access)
+    }
+
     pub(super) fn infolist_entries(&self) -> Vec<InfolistEntry<'_, M>> {
         infolist_entries(&self.components)
+    }
+
+    pub(super) fn infolist_layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        infolist_layouts(&self.shown, &self.components, None)
     }
 }
 
 impl<M: 'static> InfolistComponent<M> for Group<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         self.to_builtin(self.infolist_schema()).into()
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        self.infolist_schema_for(access)
+            .map(|children| self.to_builtin(children).into())
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        self.infolist_layouts()
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

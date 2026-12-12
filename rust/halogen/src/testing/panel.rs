@@ -21,7 +21,7 @@ use crate::form::relation_name;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::origin::Origin;
-use crate::page::relation_slug;
+use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
@@ -400,7 +400,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .expect("the body is an object")
             .extend(choice.into_body());
         self.app
-            .post(format!("{}/{}/exports", self.path, R::default().identity().slug()))
+            .post(format!("{}/{}/exports", self.path, self.slug::<R>()))
             .json(body)
     }
 
@@ -643,11 +643,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
     #[track_caller]
     pub fn upload<R: Resource<U> + Default>(&self, field: &str, file: Attachment) -> TestRequest {
-        let resource = R::default();
+        let slug = self.slug::<R>();
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
-            .form([("resource", resource.identity().slug()), ("field", field)])
+            .form([("resource", slug.as_str()), ("field", field)])
             .attach("file", file)
     }
 
@@ -660,16 +660,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         field: &str,
         file: Attachment,
     ) -> TestRequest {
-        let resource = R::default();
-        let key = key.to_string();
+        let (slug, key) = (self.slug::<R>(), key.to_string());
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
-            .form([
-                ("resource", resource.identity().slug()),
-                ("field", field),
-                ("record", &key),
-            ])
+            .form([("resource", slug.as_str()), ("field", field), ("record", &key)])
             .attach("file", file)
     }
 
@@ -856,12 +851,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let relation = M::default().relationship();
         let resource = R::default();
-        let record = format!(
-            "{}/{}/{}",
-            self.path,
-            resource.identity().slug(),
-            key_segment(&key.to_string())
-        );
+        let record = format!("{}/{}/{}", self.path, self.slug::<R>(), key_segment(&key.to_string()));
         let is_page = resource
             .schema()
             .relation_managers()
@@ -883,7 +873,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         format!(
             "{}/{}/{}/{page}",
             self.path,
-            R::default().identity().slug(),
+            self.slug::<R>(),
             key_segment(&key.to_string())
         )
     }
@@ -912,6 +902,58 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input.into_values())
     }
 
+    /// Fetches the options of the select on `field` of the record page `P`'s form on the record whose
+    /// route key is `key`, filtered by the [`search`](Self::search), as the select loads them.
+    #[track_caller]
+    pub fn record_page_options<P>(&self, key: impl Display, field: &str) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        let mut url = format!(
+            "{}/fields/{field}/options",
+            self.record_page_url::<P::Resource>(key, P::SLUG)
+        );
+        if !self.query.is_empty() {
+            url.push('?');
+            url.push_str(&self.query);
+        }
+        self.app.get(url)
+    }
+
+    /// Uploads `file` for the file field at `field` of the record page `P`'s form on the record whose
+    /// route key is `key`, as the field does before the submit, `POST {panel}/uploads`, whose token
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    #[track_caller]
+    pub fn record_page_upload<P>(&self, key: impl Display, field: &str, file: Attachment) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        let page = record_page_path(&self.slug::<P::Resource>(), &key.to_string(), P::SLUG);
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([("page", page.as_str()), ("field", field)])
+            .attach("file", file)
+    }
+
+    /// Uploads `file` for the file field at `field` of the schema page `P`'s form, as the field does
+    /// before the submit, `POST {panel}/uploads`, whose token
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    #[track_caller]
+    pub fn page_upload<P: Page<User = U>>(&self, field: &str, file: Attachment) -> TestRequest {
+        let page = match P::CLUSTER {
+            Some(cluster) => cluster.path(P::SLUG),
+            None => P::SLUG.to_owned(),
+        };
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([("page", page.as_str()), ("field", field)])
+            .attach("file", file)
+    }
+
     /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
     /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
     /// home dashboard.
@@ -923,8 +965,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// Fetches the options of the relationship select on `field` of the page `P`, such as a
-    /// dashboard's filter, filtered by the [`search`](Self::search).
+    /// Fetches the options of the select on `field` of the page `P`, a schema page's form or a
+    /// dashboard's filters, filtered by the [`search`](Self::search).
     #[track_caller]
     pub fn page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
         let mut url = format!("{}/fields/{field}/options", self.page_url::<P>());
@@ -988,7 +1030,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// The URL of the list's saved views, with `path` after it, without the query string.
     fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        format!("{}/{}/saved-views{path}", self.path, R::default().identity().slug())
+        format!("{}/{}/saved-views{path}", self.path, self.slug::<R>())
     }
 
     pub(super) fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
@@ -1000,13 +1042,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     fn modal_url<R: Resource<U> + Default>(&self, name: &str, value: &str) -> String {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair(name, value);
-        format!(
-            "{}{}/{}?{}",
-            self.path,
-            self.parent,
-            R::default().identity().slug(),
-            query.finish()
-        )
+        format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish())
     }
 
     /// The list's partial reload of its `actionModal` prop, which opens the modal of the action
@@ -1024,13 +1060,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         if let Some(input) = input {
             query.append_pair("input", input);
         }
-        let url = format!(
-            "{}{}/{}?{}",
-            self.path,
-            self.parent,
-            R::default().identity().slug(),
-            query.finish()
-        );
+        let url = format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish());
         self.app
             .get(url)
             .header("accept", "application/json")
@@ -1040,9 +1070,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .header("x-inertia-partial-data", "actionModal")
     }
 
+    /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:
+    /// `posts`, or `meetups/1/agenda-items`.
+    pub(super) fn slug<R: Resource<U> + Default>(&self) -> String {
+        let slug = R::default().identity().slug().to_owned();
+        match self.parent.strip_prefix('/') {
+            Some(parent) => format!("{parent}/{slug}"),
+            None => slug,
+        }
+    }
+
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        let resource = R::default();
-        let mut url = format!("{}{}/{}{path}", self.path, self.parent, resource.identity().slug());
+        let mut url = format!("{}/{}{path}", self.path, self.slug::<R>());
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);

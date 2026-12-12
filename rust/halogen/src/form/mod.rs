@@ -40,12 +40,16 @@ pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{format_items, item_fields, item_form_fields, located};
-pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany};
+pub use fields::repeater_relationship::{
+    Child, ChildHook, ChildMoment, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany, ItemKeys,
+    kept_children_error,
+};
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorNode, RichEditorPlugin, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
-pub use fields::select::{ParentValue, Parents, Select};
+pub use fields::select::{ParentValue, Parents, SearchResults, Select};
+pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results};
 pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};
@@ -67,10 +71,10 @@ pub use layouts::fused_group::FusedGroup;
 pub use layouts::grid::Grid;
 pub use layouts::group::Group;
 pub use layouts::prime;
-pub use layouts::section::{Section, SectionFooter};
+pub use layouts::section::{Section, SectionFooter, SectionHeader};
 pub use layouts::tabs::{Tab, Tabs};
 pub use layouts::wizard::{Step, Wizard};
-pub(crate) use layouts::{LayoutChild, hide_within};
+pub(crate) use layouts::{LayoutChild, RecordCheck, Shown, hide_within};
 pub(crate) use rules::attribute;
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};

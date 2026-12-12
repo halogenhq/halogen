@@ -203,7 +203,10 @@ pub fn tenant_problems<M: 'static>(
                  through the one parent record that its foreign key names"
             ));
         }
-        for field in form.fields().filter(|field| field.is_unique()) {
+        for field in form
+            .fields()
+            .filter(|field| field.is_unique() && !field.has_unique_in())
+        {
             problems.push(format!(
                 "{resource} checks that `{}` is unique, across every tenant, since its records are owned through \
                  `{relation}`: own them by a column of the tenant's key, or check the value with a rule of its own",

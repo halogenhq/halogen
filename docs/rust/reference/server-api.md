@@ -25,7 +25,7 @@ Keep `halogen` and its renderer on matching product releases. The schema crate d
 
 ## Server modules [#modules-of-halogen]
 
-Modules follow the panel’s areas. The tables identify public entry points, with links to the guides that apply them. `macro_support` belongs to generated code and is not an application extension point.
+Modules follow the panel's areas. The tables identify public entry points, with links to the guides that apply them. `macro_support` belongs to generated code and is not an application extension point.
 
 | Module | What it holds |
 |---|---|
@@ -71,7 +71,7 @@ Model-column and relation traits cover every framework model without an extra de
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
+| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
 | Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
@@ -84,6 +84,8 @@ Model-column and relation traits cover every framework model without an extra de
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
+
+`ResourceConfiguration` configures one registration of a resource that a panel registers more than once, and `HeadingPage` names the page that a resource's `page_heading` words. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
 
 ## The macros
 
@@ -106,7 +108,7 @@ Invoke macros through `halogen`. Resource and page macros generate their capabil
 
 ## Reading docs.rs
 
-Select the release matching your lock file, then open the type’s methods and bounded implementations. Capability traits document generated resource methods. Generate local documentation for additional feature gates. The guide supplies workflows, while API documentation supplies complete bounds and error contracts.
+Select the release matching your lock file, then open the type's methods and bounded implementations. Capability traits document generated resource methods. Generate local documentation for additional feature gates. The guide supplies workflows, while the API documentation supplies complete bounds and error contracts.
 
 ```shell
 cargo doc --open -p halogen

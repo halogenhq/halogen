@@ -297,3 +297,195 @@ fn a_badge_carries_its_tooltip() {
     assert_eq!(badge.label, "3");
     assert_eq!(badge.tooltip.as_deref(), Some("Meetups this week"));
 }
+
+struct Website;
+
+impl crate::Cluster for Website {
+    const SLUG: &'static str = "website";
+    const TITLE: &'static str = "Website";
+}
+
+/// A custom page of the Blog group that every user opens, whose item nests under the item of the
+/// `parent` that it declares, and which joins the `cluster` that it names.
+macro_rules! page {
+    ($name:ident, $slug:literal $(, parent = $parent:ty)? $(, cluster = $cluster:ty)?) => {
+        struct $name;
+
+        impl crate::custom::CustomPage for $name {
+            type User = User;
+            type Props = ();
+            type Query = ();
+
+            const COMPONENT: &'static str = "Page";
+            const SLUG: &'static str = $slug;
+            const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Blog);
+            const NAVIGATION_ACTIVE_ICON: Option<Icon> = Some(Icon::CalendarCheck);
+            $(const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<$parent>());)?
+            $(const CLUSTER: Option<crate::cluster::ClusterInfo> =
+                Some(crate::cluster::ClusterInfo::of::<$cluster>());)?
+
+            fn title() -> crate::i18n::Label {
+                stringify!($name).into()
+            }
+
+            async fn authorize(_user: &User) -> laravel::Result<laravel::auth::Access> {
+                Ok(laravel::auth::Access::allow())
+            }
+
+            async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+                Ok(())
+            }
+        }
+    };
+}
+
+page!(Calendar, "calendar");
+page!(Agenda, "agenda", parent = Calendar);
+page!(Venues, "venues", parent = Agenda);
+page!(Itself, "itself", parent = Itself);
+page!(Orphan, "orphan", parent = Posts);
+page!(Domains, "domains", cluster = Website);
+page!(Redirects, "redirects", parent = Calendar, cluster = Website);
+page!(Hosting, "hosting", parent = Domains);
+
+/// A page that no user opens.
+struct Archive;
+
+impl crate::custom::CustomPage for Archive {
+    type User = User;
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Page";
+    const SLUG: &'static str = "archive";
+
+    fn title() -> crate::i18n::Label {
+        "Archive".into()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<laravel::auth::Access> {
+        Ok(laravel::auth::Access::deny("Closed."))
+    }
+
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+fn calendar() -> Panel<User> {
+    Panel::new(crate::any_user::<User>)
+        .custom_page::<Calendar>()
+        .custom_page::<Agenda>()
+}
+
+#[tokio::test]
+async fn a_page_nests_under_the_parent_that_it_declares_with_its_icon_while_active() {
+    let groups = navigation(&calendar(), Some(&User)).await.unwrap();
+    assert_eq!(labels(&groups), [(Some("Blog"), vec!["Calendar"])]);
+    let agenda = &groups[0].items[0].children[0];
+    assert_eq!(agenda.label, "Agenda");
+    assert_eq!(agenda.active_icon, Some(Icon::CalendarCheck));
+    assert!(problems(&calendar()).is_empty(), "{:?}", problems(&calendar()));
+}
+
+#[tokio::test]
+async fn the_panels_item_keeps_what_the_page_declares_unless_it_sets_its_own() {
+    let kept = calendar().navigation_item(NavigationItem::page::<Agenda>().sort(1));
+    let groups = navigation(&kept, Some(&User)).await.unwrap();
+    assert_eq!(groups[0].items[0].children[0].label, "Agenda");
+    assert_eq!(groups[0].items[0].children[0].active_icon, Some(Icon::CalendarCheck));
+
+    let own = calendar().navigation_item(
+        NavigationItem::page::<Agenda>()
+            .parent_item::<Agenda>()
+            .active_icon(Icon::Calendar),
+    );
+    assert!(
+        problems(&own)
+            .iter()
+            .any(|problem| problem == "the navigation item `Agenda` is its own parent"),
+        "the item's parent replaces the declared one: {:?}",
+        problems(&own)
+    );
+    let replaced = calendar().navigation_item(NavigationItem::page::<Agenda>().active_icon(Icon::Calendar));
+    let groups = navigation(&replaced, Some(&User)).await.unwrap();
+    assert_eq!(groups[0].items[0].children[0].active_icon, Some(Icon::Calendar));
+}
+
+#[test]
+fn a_declared_parent_that_the_item_cannot_nest_under_is_a_problem() {
+    let cases: [(Panel<User>, &str); 7] = [
+        (
+            calendar().custom_page::<Venues>(),
+            "the parent of the navigation item `venues`, `Agenda`, is itself under another item: the navigation \
+             nests one level",
+        ),
+        (
+            calendar().custom_page::<Itself>(),
+            "the navigation item `itself` is its own parent",
+        ),
+        (
+            calendar().custom_page::<Orphan>(),
+            "the parent of the navigation item `orphan`, `Posts`, isn't a resource or a page that the panel registers",
+        ),
+        (
+            calendar().navigation_item(NavigationItem::page::<Agenda>().group(Desk::Shop)),
+            "the navigation item `agenda` is in another group than its parent `Calendar`: put it in its parent's \
+             group",
+        ),
+        (
+            calendar().custom_page::<Redirects>(),
+            "the navigation item `website/redirects` joins the cluster `Website`, whose sub-navigation doesn't nest: \
+             leave out its parent `Calendar`",
+        ),
+        (
+            calendar().custom_page::<Domains>().custom_page::<Hosting>(),
+            "the parent of the navigation item `hosting`, `Domains`, joins the cluster `Website` and shows in its \
+             sub-navigation: nest the item under another",
+        ),
+        (
+            calendar()
+                .custom_page::<Domains>()
+                .navigation_item(NavigationItem::page::<Domains>()),
+            "a navigation item names `Domains`, which joins the cluster `Website` and shows in its sub-navigation: \
+             name the cluster with `NavigationItem::cluster::<Website>()`",
+        ),
+    ];
+    for (panel, expected) in cases {
+        let found = problems(&panel);
+        assert!(found.iter().any(|problem| problem == expected), "{expected}: {found:?}");
+    }
+}
+
+#[test]
+fn a_clusters_item_needs_a_member() {
+    let empty = calendar().navigation_item(NavigationItem::cluster::<Website>());
+    assert!(
+        problems(&empty).contains(
+            &"a navigation item names the cluster `Website`, which none of the panel's resources and pages joins: \
+              add one with `cluster = Website`"
+                .to_owned()
+        ),
+        "{:?}",
+        problems(&empty)
+    );
+    let joined = calendar()
+        .custom_page::<Domains>()
+        .navigation_item(NavigationItem::cluster::<Website>());
+    assert!(problems(&joined).is_empty(), "{:?}", problems(&joined));
+}
+
+#[tokio::test]
+async fn an_items_own_badge_shows_only_with_its_item() {
+    let panel = calendar()
+        .custom_page::<Archive>()
+        .navigation_item(NavigationItem::page::<Calendar>().badge_with(|_: User| async { Ok(Some(Badge::new(2))) }))
+        .navigation_item(NavigationItem::page::<Archive>().badge_with(|_: User| async { Ok(Some(Badge::new(5))) }));
+    let badges = super::badges::badges(&panel, &User).await.unwrap();
+    let labels: Vec<_> = badges.values().map(|badge| badge.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["2"],
+        "the Archive page that the user may not open keeps its badge: {badges:?}"
+    );
+}

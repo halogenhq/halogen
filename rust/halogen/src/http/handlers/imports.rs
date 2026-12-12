@@ -49,7 +49,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     Valid(input): Valid<StoreImport>,
 ) -> laravel::Result<Redirect> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     start(&panel, &user, &**resource, &slug, None, input).await
 }
 
@@ -183,7 +183,7 @@ pub(crate) mod example {
         Authenticated(user): Authenticated<U>,
         Params(Segments(slug)): Params<Segments<String>>,
     ) -> laravel::Result<Response> {
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         example(&**resource, &user, &slug).await
     }
 
@@ -243,7 +243,7 @@ pub(crate) mod failures {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, import))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         let place = resource.identity().slug().to_owned();
         failures(&panel, &user, &**resource, &place, &slug, &import).await
     }

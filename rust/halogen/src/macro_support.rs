@@ -17,13 +17,14 @@ pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::http::handlers::resources::replicated;
-pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf, StoredRecords};
+pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
-    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
-    edit_attributes, index_attributes, nested_parent, parse_key, version_token,
+    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update,
+    configured_labels, decode_key, edit_attributes, index_attributes, nested_parent, parse_key, registration_slug,
+    version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -33,6 +34,8 @@ pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
+
+use std::any::Any;
 
 use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
@@ -176,6 +179,14 @@ pub async fn form_for<M: 'static, U: PanelUser>(
     let mut access = form.access(user).await?;
     grant_option_forms(resource, form, user, &mut access).await?;
     Ok((form.to_schema_for(&access), access))
+}
+
+/// `form`, a create option form's (see
+/// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as the
+/// `Form` of `M` that a resource of `M` saves it through.
+pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&Form<M>> {
+    form.downcast_ref::<Form<M>>()
+        .ok_or_else(|| laravel::abort_with(500, "a create option form is a form of another model"))
 }
 
 /// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting

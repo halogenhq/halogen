@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A slot of the WebAssembly meetup's programme is reached only under that meetup: its pages and its cell under the year-end social are not found, and so are the Agenda list and the slot's page without a meetup, as a nested resource has no pages of its own. Under its own meetup, its View page opens.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items/19", "inertia": true },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items/19/edit", "inertia": true },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7/agenda-items/19/columns/confirmed",
+                "inertia": true,
+                "from": "/admin/forge/meetups/7/agenda-items",
+                "json": { "value": true }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/agenda-items", "inertia": true },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/agenda-items/19/edit", "inertia": true },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items/19", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "id": 19, "confirmed": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

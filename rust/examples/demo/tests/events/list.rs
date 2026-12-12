@@ -100,6 +100,19 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         (&agenda["component"], &agenda["label"], &agenda["boolean"]),
         (&json!("IconColumn"), &json!("Agenda"), &json!(true))
     );
+    // The Where column names its camera or its pin on hover, and to a screen reader.
+    let place = index
+        .prop("resource.table.columns")
+        .and_then(|columns| columns.as_array())
+        .and_then(|columns| columns.iter().find(|column| column["name"] == "online"))
+        .expect("the Where column");
+    assert_eq!(
+        (&place["labels"], &place["iconOnly"]),
+        (
+            &json!([{ "value": true, "label": "Streamed" }, { "value": false, "label": "In the room only" }]),
+            &json!(true)
+        )
+    );
 
     // Turning the filter off lists the past meetups too, after the upcoming ones.
     app.halogen()

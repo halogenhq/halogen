@@ -12,7 +12,7 @@ prerequisites:
 filament: Breadcrumbs
 ---
 
-Show users where a record page sits and provide links back to its list. Start with [resource labels and URLs](../resources/labels-and-urls.md), which supply the trail's names.
+Show users where a record page sits and give them links back to its list. Start with [resource labels and URLs](../resources/labels-and-urls.md), which supply the trail's names.
 
 ## Read the generated trail
 
@@ -23,13 +23,13 @@ Show users where a record page sits and provide links back to its list. Start wi
 | Edit | Orders, record title, Edit |
 | View | Orders, record title, View |
 
-`record_title_attribute` supplies the record label. An Edit page's record crumb links to View when authorized. Resource page headings can customize the final crumb; the page labels otherwise come from `resources.pages.*.breadcrumb` in the catalog.
+The record's title names its crumb: what the resource's `record_title` gives the record, or else its `record_title_attribute`, or its route key. An Edit page's record crumb links to View when the user may view the record. The last crumb's words come from `resources.pages.*.breadcrumb` in the catalog.
 
 A cluster prepends its breadcrumb. A nested resource prepends its parent list and record. Record pages start with their resource list and record. Generated links follow the request's tenant and panel.
 
 ## Change the wording
 
-Set the cluster's `breadcrumb` argument to name its leading crumb. Use resource labels for the list crumb and [page headings](../resources/labels-and-urls.md) for the final crumb. Reword common Create, Edit and View labels with `Panel::translations` rather than hardcoding a trail for each resource.
+Set the cluster's `breadcrumb` argument to name its leading crumb. The resource's labels name the list crumb, and [its record titles](../resources/labels-and-urls.md#name-individual-records) the record crumb. A resource's [`page_heading`](../resources/labels-and-urls.md#word-the-page-headings) replaces the last crumb of one of its pages through `PageHeading::breadcrumb`, for the user and the record. Reword the Create, Edit and View crumbs of every resource with `Panel::translations` rather than wording a trail for each resource.
 
 ## Choose placement
 
@@ -53,8 +53,7 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-Headings and navigation remain. Error pages follow this setting too. Test both record and nested pages when changing labels so the links continue to identify the right parent.
-
+Headings and navigation remain. Error pages follow this setting too. Test both record and nested pages when changing labels, so that the links keep identifying the right parent.
 
 ## See also
 

@@ -1,12 +1,14 @@
 use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
-    visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
+    infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{
+    Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
+};
 use crate::form::{Actions, Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -25,8 +27,9 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 /// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
 /// where the section is. In an infolist, a [`lazy`](Self::lazy) section loads its entries once it
-/// shows.
-pub struct Section<C: ?Sized> {
+/// shows, and its header shows the resource's record actions, as in
+/// `header_actions(InfolistActions::new().add::<Publish>())`.
+pub struct Section<C: LayoutChild + ?Sized> {
     heading: String,
     description: Option<String>,
     icon: Option<Icon>,
@@ -44,13 +47,13 @@ pub struct Section<C: ?Sized> {
     grow: Option<bool>,
     /// The key of a lazy section's prop: its heading in kebab case.
     lazy: Option<String>,
-    header_actions: Vec<FormActionEntry>,
+    header_actions: C::HeaderActions,
     footer_actions: Vec<Footer>,
     shown: Shown,
     components: Vec<Box<C>>,
 }
 
-impl<C: ?Sized> std::fmt::Debug for Section<C> {
+impl<C: LayoutChild + ?Sized> std::fmt::Debug for Section<C> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Section")
@@ -75,7 +78,7 @@ enum Footer {
     Form(Box<FormActionEntry>),
 }
 
-impl<C: ?Sized> Section<C> {
+impl<C: LayoutChild + ?Sized> Section<C> {
     /// A section headed `heading`.
     pub fn new(heading: impl Into<String>) -> Self {
         Self {
@@ -95,7 +98,7 @@ impl<C: ?Sized> Section<C> {
             inline_label: false,
             grow: None,
             lazy: None,
-            header_actions: Vec::new(),
+            header_actions: C::HeaderActions::default(),
             footer_actions: Vec::new(),
             shown: Shown::default(),
             components: Vec::new(),
@@ -216,6 +219,16 @@ impl<C: LayoutChild + ?Sized> Section<C> {
         self.components.extend(components);
         self
     }
+
+    /// The actions in the section's header, beside its heading. In a form, a row of [`Actions`],
+    /// which run on the form's state, as in "Publish now" beside a post's publishing fields. In an
+    /// infolist, [`InfolistActions`]: the resource's record actions, which run on the record that
+    /// the View page shows, each as the record offers it to the user.
+    pub fn header_actions(mut self, actions: impl SectionHeader<C>) -> Self {
+        self.header_actions = actions.into_header();
+        self.hide_actions(&self.shown.visibility.clone());
+        self
+    }
 }
 
 impl<C: LayoutChild + ?Sized> Layout for Section<C> {
@@ -229,7 +242,26 @@ impl<C: LayoutChild + ?Sized> Layout for Section<C> {
     }
 }
 
-visibility!(Section, "section");
+visibility!(Section, "section", infolist);
+
+/// What a section's [`header_actions`](Section::header_actions) take: a row of [`Actions`] in a
+/// form, and [`InfolistActions`] in an infolist.
+pub trait SectionHeader<C: LayoutChild + ?Sized> {
+    /// The actions, in order.
+    fn into_header(self) -> C::HeaderActions;
+}
+
+impl<M: Send + Sync + 'static> SectionHeader<dyn FormComponent<M>> for Actions<M> {
+    fn into_header(self) -> Vec<FormActionEntry> {
+        self.into_entries()
+    }
+}
+
+impl<M: 'static> SectionHeader<dyn InfolistComponent<M>> for InfolistActions<M> {
+    fn into_header(self) -> InfolistActions<M> {
+        self
+    }
+}
 
 /// What a section's [`footer_actions`](Section::footer_actions) take: a row of
 /// [`Actions`], or [`SaveSectionAction`]s, which save the section alone from the edit page.
@@ -263,14 +295,6 @@ impl<M, const N: usize> SectionFooter<M> for [SaveSectionAction; N] {
 }
 
 impl<M: Send + Sync + 'static> Section<dyn FormComponent<M>> {
-    /// The form actions in the section's header, beside its heading, as a row of [`Actions`]: they
-    /// run on the form's state, as in "Publish now" beside a post's publishing fields.
-    pub fn header_actions(mut self, actions: Actions<M>) -> Self {
-        self.header_actions = actions.into_entries();
-        self.hide_actions(&self.shown.visibility.clone());
-        self
-    }
-
     /// The actions under the section's components: a row of [`Actions`], which run on the form's
     /// state, or [`SaveSectionAction`], which saves the section alone from the edit page.
     pub fn footer_actions(mut self, actions: impl SectionFooter<M>) -> Self {
@@ -292,8 +316,13 @@ impl<M: 'static> Section<dyn InfolistComponent<M>> {
     }
 }
 
-impl<C: ?Sized> Section<C> {
-    fn with_children(&self, lazy: Option<String>, children: Vec<schema::Component>) -> schema::Component {
+impl<C: LayoutChild + ?Sized> Section<C> {
+    fn with_children(
+        &self,
+        lazy: Option<String>,
+        header_actions: Vec<schema::SectionHeaderAction>,
+        children: Vec<schema::Component>,
+    ) -> schema::Component {
         schema::Section {
             heading: self.heading.clone(),
             description: self.description.clone(),
@@ -310,7 +339,7 @@ impl<C: ?Sized> Section<C> {
             column_order: self.column_order,
             inline_label: self.inline_label,
             lazy,
-            header_actions: self.header_actions.iter().map(FormActionEntry::to_schema).collect(),
+            header_actions,
             footer_actions: self
                 .footer_actions
                 .iter()
@@ -327,15 +356,18 @@ impl<C: ?Sized> Section<C> {
     }
 
     fn hide_actions(&mut self, layout: &Visibility) {
+        C::hide_header_actions(&mut self.header_actions, layout);
         let footer = self.footer_actions.iter_mut().filter_map(|action| match action {
             Footer::Form(entry) => Some(&mut **entry),
             Footer::SaveSection => None,
         });
-        for action in self.header_actions.iter_mut().chain(footer) {
+        for action in footer {
             hide_action(action, layout);
         }
     }
+}
 
+impl<M: 'static> Section<dyn FormComponent<M>> {
     fn own_actions(&self) -> impl Iterator<Item = &FormActionEntry> {
         let footer = self.footer_actions.iter().filter_map(|action| match action {
             Footer::Form(entry) => Some(&**entry),
@@ -343,12 +375,20 @@ impl<C: ?Sized> Section<C> {
         });
         self.header_actions.iter().chain(footer)
     }
+
+    fn form_header(&self) -> Vec<schema::SectionHeaderAction> {
+        self.header_actions
+            .iter()
+            .map(|action| schema::SectionHeaderAction::Form(Box::new(action.to_schema())))
+            .collect()
+    }
 }
 
 impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         self.with_children(
             None,
+            self.form_header(),
             children_schema(&self.components, &FieldAccess::default()).unwrap_or_default(),
         )
     }
@@ -357,7 +397,7 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
         if self.shown.is_denied(access) {
             return None;
         }
-        children_schema(&self.components, access).map(|children| self.with_children(None, children))
+        children_schema(&self.components, access).map(|children| self.with_children(None, self.form_header(), children))
     }
 
     fn fields(&self) -> Vec<&Field> {
@@ -395,7 +435,26 @@ pub(super) fn hide_action(action: &mut FormActionEntry, layout: &Visibility) {
 
 impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
-        self.with_children(self.lazy.clone(), infolist_schema(&self.components))
+        self.with_children(self.lazy.clone(), Vec::new(), infolist_schema(&self.components))
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        let children = infolist_schema_for(&self.shown, &self.components, access)?;
+        let header = self
+            .header_actions
+            .iter()
+            .filter_map(|action| access.header_action(action.name()))
+            .map(|action| schema::SectionHeaderAction::Record(Box::new(action.clone())))
+            .collect();
+        Some(self.with_children(self.lazy.clone(), header, children))
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        infolist_layouts(
+            &self.shown,
+            &self.components,
+            Some((&self.heading, &self.header_actions)),
+        )
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

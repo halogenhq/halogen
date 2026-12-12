@@ -38,16 +38,6 @@ type EntryBase struct {
 	Tooltip *string `json:"tooltip,omitzero"`
 }
 
-// EntryAction is an action that an entry shows beside its value, with what it is on the record that
-// the page shows. The View page receives its state; anywhere else, it has none, and the action
-// doesn't show.
-type EntryAction struct {
-	// Action is the action, as the user may see it.
-	Action Action `json:"action"`
-	// State is what the action is on the record. None when the record hides it.
-	State *RecordActionState `json:"state,omitzero"`
-}
-
 // TextEntry is read-only text under a label, which writes nothing. The record carries its value
 // under its `name`: an attribute of the record, a state that the server computes from it, or a
 // column of a related record. It shows as text, or as a badge, a number in the viewer's locale and a

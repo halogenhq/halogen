@@ -12,23 +12,26 @@ use serde_json::Value;
 use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
+use crate::cluster::ClusterInfo;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
+use crate::http::handlers::field_options::{form_option_labels, form_options, related_models, related_resources};
 use crate::http::handlers::{dashboard as handlers, page_action_runs};
 use crate::http::precognition::HandlePrecognitiveRequests;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, RecordOptions, Resource};
-use crate::schema::props::{OptionLabel, OptionLabels};
+use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Icon, SelectOption, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
 /// an item in the sidebar, a policy and actions in its header. A panel has as many as it needs, each
 /// at its [`SLUG`](PanelPage::SLUG) under the panel, and the one whose slug is empty is its home page,
-/// at the panel's own path.
+/// at the panel's own path. A dashboard at a slug of its own joins a [`Cluster`](crate::Cluster) with
+/// its [`CLUSTER`](PanelPage::CLUSTER), as `const CLUSTER: Option<ClusterInfo> =
+/// Some(ClusterInfo::of::<AudienceCluster>());`, under the cluster's path and in its sub-navigation.
 ///
 /// ```ignore
 /// #[derive(halogen::Input, Serialize, Deserialize)]
@@ -93,6 +96,13 @@ pub trait Dashboard: PanelPage {
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
+
+    /// The resource or the page whose item its item nests under, such as
+    /// `Some(NavigationParent::of::<SubscriberResource>())`.
+    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
+
+    /// The icon in place of its item's icon while the dashboard is open.
+    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
 
     /// Whether the sidebar has an item for the dashboard, when it isn't the home dashboard.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
@@ -171,8 +181,11 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 }
 
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
+    /// The dashboard's path under the panel, after its cluster's when it joins one: empty for the
+    /// home dashboard.
+    path: String,
     /// Adds its routes, as the panel's handlers that it was registered with.
-    routes: fn(&mut Router),
+    routes: fn(&Self, &mut Router),
     filters: Form<D::Filters>,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
     /// The names of the panel's widgets that it leaves out.
@@ -184,7 +197,12 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     /// Builds the dashboard's filters form, its widgets and its header actions, for the panel `I`.
     pub(crate) fn new<I: PanelId>() -> Self {
         let (widgets, without) = D::widgets(Widgets::new()).into_parts();
+        let path = match D::CLUSTER {
+            Some(cluster) if !Self::is_home() => cluster.path(D::SLUG),
+            _ => D::SLUG.to_owned(),
+        };
         Self {
+            path,
             routes: Self::add_routes::<I>,
             filters: D::filters(Form::new()),
             widgets,
@@ -203,14 +221,21 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         D::SLUG.is_empty()
     }
 
-    /// What keeps the dashboard from booting, each naming the dashboard `name`: a dashboard at a slug
-    /// of its own without a title, or that leaves out the panel's widgets, which only the home
-    /// dashboard shows, a widget placed on a resource's page, or filters whose fields read one another
-    /// in a cycle, or need what only a resource has: a `unique` rule, which needs a table, a
-    /// relationship select whose related model the builder can't tell, or an `after_state_updated`,
-    /// which only a resource's form runs.
+    /// What keeps the dashboard from booting, each naming the dashboard `name`: the home dashboard in
+    /// a cluster, whose path is the panel's own, a dashboard at a slug of its own without a title, or
+    /// that leaves out the panel's widgets, which only the home dashboard shows, a widget placed on a
+    /// resource's page, or filters whose fields read one another in a cycle, or need what only a
+    /// resource has: a `unique` rule, which needs a table, a relationship select whose related model
+    /// the builder can't tell, or an `after_state_updated`, which only a resource's form runs.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
+        if let (true, Some(cluster)) = (Self::is_home(), D::CLUSTER) {
+            problems.push(format!(
+                "{name} is the home dashboard and joins the cluster `{}`, but the home dashboard lives at the \
+                 panel's own path: give it a slug or leave the cluster",
+                cluster.name(),
+            ));
+        }
         if !Self::is_home() && D::TITLE.is_none_or(|title| title.trim().is_empty()) {
             problems.push(format!(
                 "{name} is at `{}` and has no title, which its page and sidebar item show: give it a `TITLE`",
@@ -273,66 +298,6 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     fn shows_panel_widget(&self, widget: &WidgetConfiguration<D::User>) -> bool {
         !self.without.contains(&widget.name()) && self.widgets.iter().all(|own| own.name() != widget.name())
     }
-
-    /// The panel's resources of the related models of the filters' relationship selects, by field.
-    fn related<'a>(&self, panel: &'a AnyPanel<D::User>) -> Vec<(&'static str, &'a dyn Resource<D::User>)> {
-        self.filters
-            .fields()
-            .filter_map(|field| {
-                let model = field.relationship()?.model()?;
-                Some((field.name(), &**panel.resource_of(model)?))
-            })
-            .collect()
-    }
-
-    /// The labels of the records that the filters' relationship selects hold in `values`, among those
-    /// that each offers `user`.
-    async fn option_labels(
-        &self,
-        panel: &AnyPanel<D::User>,
-        user: &D::User,
-        values: &serde_json::Map<String, Value>,
-    ) -> laravel::Result<OptionLabels> {
-        let mut labels = OptionLabels::default();
-        for (name, related) in self.related(panel) {
-            let (Some(options), Some(value)) = (
-                self.filters
-                    .fields()
-                    .find(|field| field.name() == name)
-                    .and_then(|field| field.relationship()),
-                values.get(name).filter(|value| !value.is_null()),
-            ) else {
-                continue;
-            };
-            if !related.authorization().can_view_any(Some(user)).await? {
-                continue;
-            }
-            let label = match value {
-                Value::Array(keys) => OptionLabel::Options(
-                    related
-                        .reads()
-                        .record_options_for(user, options, keys)
-                        .await?
-                        .into_iter()
-                        .flatten()
-                        .collect(),
-                ),
-                key => match related
-                    .reads()
-                    .record_options_for(user, options, std::slice::from_ref(key))
-                    .await?
-                    .into_iter()
-                    .flatten()
-                    .next()
-                {
-                    Some(option) => OptionLabel::Label(option.label),
-                    None => continue,
-                },
-            };
-            labels.0.insert(name.to_owned(), label);
-        }
-        Ok(labels)
-    }
 }
 
 impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
@@ -347,14 +312,14 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
         query_string: &'a str,
     ) -> BoxFuture<'a, Props> {
         Box::pin(async move {
-            let related = self.related(panel);
+            let related = related_resources(panel, &self.filters);
             let filters = filters::validate(&self.filters, user, &related, query_string).await?;
             let (mut widgets, mut props) = props(
                 panel,
                 user,
                 &self.widgets,
                 Arc::new(filters.filters),
-                Location::Dashboard,
+                (Location::Dashboard, None),
                 query_string,
             )
             .await?;
@@ -365,19 +330,38 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                     .filter(|widget| self.shows_panel_widget(widget))
                     .cloned()
                     .collect();
-                let (schemas, data) =
-                    crate::widgets::props(panel, user, &added, Arc::new(()), Location::Dashboard, query_string).await?;
+                let (schemas, data) = crate::widgets::props(
+                    panel,
+                    user,
+                    &added,
+                    Arc::new(()),
+                    (Location::Dashboard, None),
+                    query_string,
+                )
+                .await?;
                 widgets.extend(schemas);
                 props = props.into_iter().chain(data).collect();
             }
             let mut schema = self.schema();
-            schema.url = format!("{}{}", panel.base_path(), page_path(D::SLUG));
+            schema.url = format!("{}{}", panel.base_path(), page_path(&self.path));
             if schema.title.is_empty() {
                 schema.title = panel.trans("pages.dashboard.title", &[]);
             }
+            if let Some(cluster) = D::CLUSTER.filter(|_| !Self::is_home()) {
+                props.extend(crate::cluster::page_props(
+                    panel,
+                    user,
+                    cluster,
+                    &self.path,
+                    &schema.title,
+                ));
+            }
             if schema.filters.is_some() {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
-                props.insert("optionLabels", self.option_labels(panel, user, &filters.values).await?);
+                props.insert(
+                    "optionLabels",
+                    form_option_labels(panel, user, &self.filters, &filters.values).await?,
+                );
             }
             let header = self.actions.header_for(user).await?;
             schema.header_actions = header.actions;
@@ -428,29 +412,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
     ) -> BoxFuture<'a, Vec<SelectOption>> {
         Box::pin(async move {
             let (_, access) = self.filters.schema_for(user).await?;
-            if access.is_hidden(field) || access.is_read_only(field) {
-                return Err(laravel::abort(403));
-            }
-            let relationship = self
-                .filters
-                .fields()
-                .find(|candidate| candidate.name() == field)
-                .and_then(|field| field.relationship());
-            if let Some(options) = relationship {
-                let Some((_, related)) = self.related(panel).into_iter().find(|(name, _)| *name == field) else {
-                    return Err(laravel::abort(404));
-                };
-                if !related.authorization().can_view_any(Some(user)).await? {
-                    return Err(laravel::abort(403));
-                }
-                let mut options: RecordOptions = options.clone();
-                options.set_search(search);
-                return related.reads().record_options(user, &options).await;
-            }
-            match self.filters.dependent_options(field, parent).await? {
-                Some(options) => Ok(options),
-                None => Err(laravel::abort(404)),
-            }
+            form_options(panel, user, &self.filters, &access, field, search, parent).await
         })
     }
 }
@@ -464,8 +426,8 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         self
     }
 
-    fn slug(&self) -> &'static str {
-        D::SLUG
+    fn slug(&self) -> &str {
+        &self.path
     }
 
     fn navigation(&self) -> Option<Navigation> {
@@ -476,6 +438,8 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
             icon: D::NAVIGATION_ICON,
             group: D::NAVIGATION_GROUP,
             sort: D::NAVIGATION_SORT,
+            parent: D::NAVIGATION_PARENT_ITEM,
+            active_icon: D::NAVIGATION_ACTIVE_ICON,
         })
     }
 
@@ -510,21 +474,22 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
-        self.filters
-            .fields()
-            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
-            .collect()
+        related_models(&self.filters)
+    }
+
+    fn cluster(&self) -> Option<ClusterInfo> {
+        D::CLUSTER
     }
 
     fn routes(&self, route: &mut Router) {
-        (self.routes)(route);
+        (self.routes)(self, route);
     }
 }
 
 impl<D: Dashboard> RegisteredDashboard<D> {
     /// Adds the dashboard's routes, to the handlers of the panel `I`.
-    fn add_routes<I: PanelId>(route: &mut Router) {
-        let path = page_path(D::SLUG);
+    fn add_routes<I: PanelId>(&self, route: &mut Router) {
+        let path = page_path(&self.path);
         // The panel routes its own path to the home dashboard, which `Redirect::intended` names.
         if !Self::is_home() {
             route.get(&path, handlers::page::<D, I>);
@@ -536,11 +501,11 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     }
 }
 
-/// The path of the dashboard at `slug` under the panel: the panel's own for the home dashboard.
-fn page_path(slug: &str) -> String {
-    match slug {
+/// The path of the dashboard at `path` under the panel: the panel's own for the home dashboard.
+fn page_path(path: &str) -> String {
+    match path {
         "" => String::new(),
-        slug => format!("/{slug}"),
+        path => format!("/{path}"),
     }
 }
 

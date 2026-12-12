@@ -1,6 +1,7 @@
 pub mod admin;
 mod app;
 mod console;
+pub mod events;
 pub mod http;
 pub mod invitations;
 pub mod jobs;

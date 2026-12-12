@@ -210,6 +210,20 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         boot_checks,
         bound,
     } = nesting(args, context);
+    let narrow_items = narrow_items(args, user, narrow);
+    let Configured {
+        urls: configured_urls,
+        creates,
+        methods: configured_methods,
+    } = Configured::of(args, context);
+    let creates_and = creates.as_ref().map(|creates| quote!(#creates &&));
+    let refuse_create = creates.as_ref().map(|creates| {
+        quote! {
+            if !#creates {
+                return ::core::result::Result::Err(::laravel::abort(404));
+            }
+        }
+    });
     let items = quote! {
         impl ::halogen::ModelResource for #resource {
             type Model = #model;
@@ -443,15 +457,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         #scope_items
 
-        /// `query`, narrowed to the records that the user, or a guest with `None`, may reach through
-        /// the resource: the request's tenant's, when a tenant owns them, of its `query`.
-        fn narrow(
-            query: ::laravel::db::Builder<ResourceModel>,
-            user: ::core::option::Option<&#user>,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            let query = tenant_scope(query);
-            #narrow
-        }
+        #narrow_items
 
         /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
         /// with what the action changed in the form's columns, keeping the version that the run left
@@ -518,7 +524,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     };
     Mode {
         items,
-        resource_items: urls,
+        resource_items: quote!(#urls #configured_urls),
         action_fields: quote! {
             record_actions: ::halogen::action::Actions<#resource>,
             toolbar_actions: ::halogen::action::BulkActions<#resource>,
@@ -609,10 +615,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         }),
         can_create: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(#create_ability.await?.allowed())
+            ::core::result::Result::Ok(#creates_and #create_ability.await?.allowed())
         }),
         authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
-        authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
+        authorize_create: quote! {
+            #refuse_create
+            trace.authorize(#create_ability).await?.authorize()?;
+        },
         run_bulk_action: bulk_run(database_transactions, user, &quote!(true)),
         run_action: quote! {
             let name = action;
@@ -634,7 +643,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     return ::core::result::Result::Err(::laravel::abort(500));
                 };
                 let input = replica.input(values, &record);
-                let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
+                let saved = self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
             let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);
@@ -685,8 +694,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
         },
         scope: quote! {
-            let _ = scope;
-            ::halogen::relation_manager::ModelQuery::new(untrashed(narrow(query.downcast(), user)))
+            ::halogen::relation_manager::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
         },
         access: quote! {
             let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
@@ -697,6 +705,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #resource_methods
             #trash_methods
             #abilities_method
+            #configured_methods
 
             fn policy_allows<'a>(
                 &'a self,
@@ -764,6 +773,128 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         },
         nested: bound,
         doctor: doctor(args),
+    }
+}
+
+/// `narrow`, which narrows a query to the records that the user, or a guest with `None`, may reach
+/// through the resource: the request's tenant's, when a tenant owns them, of its `query`, which
+/// `narrow_hook` calls. A configurable resource's `narrow_in` narrows it for the registration of a
+/// `Scope`, and its `narrow` for the configuration's `Default`. `scoped_query_of` narrows a query in
+/// a `Scope`, as a related resource's scope bounds the records that a write may choose.
+fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> TokenStream {
+    match &args.configuration {
+        None => quote! {
+            fn narrow(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = tenant_scope(query);
+                #narrow_hook
+            }
+
+            fn scoped_query_of(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let _ = scope;
+                narrow(query, user)
+            }
+        },
+        Some(configuration) => quote! {
+            fn narrow(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                narrow_in(query, user, ::core::default::Default::default())
+            }
+
+            fn narrow_in(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = tenant_scope(query);
+                let declared: #configuration = ::core::default::Default::default();
+                let configuration = scope.0.unwrap_or(&declared);
+                let _ = configuration;
+                #narrow_hook
+            }
+
+            fn scoped_query_of(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                narrow_in(query, user, scope)
+            }
+        },
+    }
+}
+
+/// What a resource's `configuration` adds: the URLs of a registration's pages, whether the
+/// registration creates records, and its `has_create_page`, which a simple resource's says no to
+/// already.
+struct Configured {
+    urls: TokenStream,
+    /// Whether the registration of `self` creates records, for a configurable resource.
+    creates: Option<TokenStream>,
+    methods: TokenStream,
+}
+
+impl Configured {
+    fn of(args: &Args, context: &Context) -> Self {
+        let Context { user, labels, .. } = *context;
+        let Some(configuration) = &args.configuration else {
+            return Self {
+                urls: TokenStream::new(),
+                creates: None,
+                methods: TokenStream::new(),
+            };
+        };
+        let page_url = match args.simple {
+            true => quote!(simple_url),
+            false => quote!(url),
+        };
+        let has_create_page = (!args.simple).then(|| {
+            quote! {
+                fn has_create_page(&self) -> bool {
+                    ::halogen::ResourceConfiguration::has_create_page(&self.configuration)
+                }
+            }
+        });
+        Self {
+            urls: quote! {
+                /// The URL of one of the pages of the resource's registration that `configuration`
+                /// configures, in the panel `Admin`, as in
+                /// `PostResource::configured_url(&Shelf::Archived, ResourcePage::Edit(&post.id))`.
+                pub fn configured_url(
+                    configuration: &#configuration,
+                    page: ::halogen::ResourcePage<'_, RouteKey>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    Self::configured_url_in::<::halogen::Admin>(configuration, page)
+                }
+
+                /// The URL of one of the pages of the resource's registration that `configuration`
+                /// configures, in the panel `W`.
+                pub fn configured_url_in<W: ::halogen::PanelId>(
+                    configuration: &#configuration,
+                    page: ::halogen::ResourcePage<'_, RouteKey>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    page.#page_url::<#user, W>(&labels_of(configuration).slug)
+                }
+            },
+            creates: Some(quote!(::halogen::ResourceConfiguration::has_create_page(
+                &self.configuration
+            ))),
+            methods: quote! {
+                #has_create_page
+
+                fn default_registration_slug(&self) -> ::core::option::Option<::std::string::String> {
+                    ::core::option::Option::Some(#labels.slug)
+                }
+            },
+        }
     }
 }
 

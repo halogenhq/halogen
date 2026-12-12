@@ -50,8 +50,12 @@ pub(crate) fn make(base: &Path, name: &str, force: bool) -> Result<Vec<Note>, St
         project.write(admin, &edit::add_public_module(&source, "clusters"))?;
     }
     notes.push(Note::Snippet(
-        format!("Join {cluster} from a resource or a page"),
-        format!("#[halogen::resource(model = .., policy = .., cluster = {cluster})]\n#[halogen::page(policy = .., cluster = {cluster})]"),
+        format!("Join {cluster} from a resource, a page, a custom page or a dashboard"),
+        format!(
+            "#[halogen::resource(model = .., policy = .., cluster = {cluster})]\n\
+             #[halogen::page(policy = .., cluster = {cluster})]\n\
+             const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<{cluster}>());"
+        ),
     ));
     Ok(notes)
 }
@@ -112,6 +116,13 @@ mod tests {
             notes
                 .iter()
                 .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("cluster = SiteSettingsCluster"))),
+            "{notes:?}"
+        );
+        assert!(
+            notes.iter().any(|note| matches!(
+                note,
+                Note::Snippet(_, code) if code.contains("Some(ClusterInfo::of::<SiteSettingsCluster>())")
+            )),
             "{notes:?}"
         );
 

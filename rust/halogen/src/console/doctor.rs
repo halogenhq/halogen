@@ -154,8 +154,9 @@ impl Inspection {
             }
             // A composite unique index, such as one on `(user_id, slug)`, allows the same value twice,
             // so only an index on the column alone, or with the tenant's column that a tenant-owned
-            // resource's check adds, enforces a `.unique()`.
-            if field.is_unique() && !field.is_unique_where() && !self.has_unique_index(column) {
+            // resource's check adds, enforces a `.unique()`. A `unique_in` checks another table's column.
+            if field.is_unique() && !field.is_unique_where() && !field.has_unique_in() && !self.has_unique_index(column)
+            {
                 findings.push(match self.tenant_key {
                     Some(tenant) => format!(
                         "`{name}.{column}` is `.unique()` with no unique index on it alone or on `({tenant}, {column})`, so two saves at once can both pass the check."

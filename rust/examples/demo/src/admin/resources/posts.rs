@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
-use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
@@ -12,6 +12,7 @@ use halogen::form::{
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
+use halogen::schema::PageHeading;
 use halogen::table::{
     Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
     FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
@@ -19,13 +20,13 @@ use halogen::table::{
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
-    Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
-    SubNavigation, Width,
+    Color, HasColor, HasDescription, HasIcon, HasOptions, HeadingPage, Icon, Notification, NotificationAction,
+    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::storage;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -54,6 +55,36 @@ pub struct ReadingTime {
     pub max: Option<i32>,
 }
 
+/// The shelves that the staff panel lists posts on: every post, and the archive, the posts published
+/// more than 90 days ago, which editors go back to for corrections and search updates. A post starts
+/// on the whole shelf, so the archive creates none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shelf {
+    #[default]
+    All,
+    Archived,
+}
+
+impl ResourceConfiguration for Shelf {
+    fn slug(&self) -> Option<&str> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some("archived-posts"),
+        }
+    }
+
+    fn plural_model_label(&self) -> Option<Label> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some(Newsroom::ArchivedPosts.into()),
+        }
+    }
+
+    fn has_create_page(&self) -> bool {
+        *self == Self::All
+    }
+}
+
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
 /// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
 /// where a mention notifies only those who may read the post. Its list is the widest, so its pages
@@ -73,13 +104,34 @@ pub struct ReadingTime {
     record_title_attribute = Post::title,
     max_content_width = Width::Full,
     autosave = Duration::from_secs(5),
-    globally_searchable_attributes = [Post::title, Post::excerpt]
+    globally_searchable_attributes = [Post::title, Post::excerpt],
+    configuration = Shelf
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
-    /// calendar and the global search keep to it too.
-    pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
-        query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
+    /// calendar and the global search keep to it too. The archive holds the posts published more
+    /// than 90 days ago.
+    pub fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
+        let query = query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)));
+        match shelf {
+            Shelf::All => query,
+            Shelf::Archived => query
+                .filter(Post::published.eq(true))
+                .filter(Post::published_at.lt(Timestamp::now().minus(90.days()))),
+        }
+    }
+
+    /// The list says which shelf it shows under its title.
+    fn page_heading(page: HeadingPage<'_, Post>, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+        let subheading = match (page, shelf) {
+            (HeadingPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
+            (HeadingPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
+            _ => None,
+        };
+        Ok(PageHeading {
+            subheading,
+            ..PageHeading::default()
+        })
     }
 
     /// The details of a post that the global search finds: who wrote it and where it runs, which tell
@@ -450,7 +502,9 @@ impl PostResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
-            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::relationship(Post::user, User::name)
+                .label("Author")
+                .suffix_action::<ChangeAuthor>(),
             TextEntry::new(Post::stage)
                 .badge()
                 .labels(Stage::options())
@@ -475,15 +529,20 @@ impl PostResource {
                 .column_span_full(),
             // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
             // reached the database never runs on the page.
+            // The editor stores the article's images on the private `local` disk, so each shows by a
+            // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .file_attachments_disk("local")
                 .label("Article")
                 .placeholder("Not written yet")
                 .column_span_full(),
-            // The `local` disk is private: the cover shows by a signed URL that expires.
+            // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
+            // that a storage cleanup removed shows as no cover.
             ImageEntry::new(Post::cover)
                 .alt("Cover")
                 .disk("local")
+                .check_file_existence()
                 .placeholder("No cover")
                 .column_span_full(),
             TextEntry::new(Post::seo_title)
@@ -497,22 +556,26 @@ impl PostResource {
                 .copyable()
                 .suffix_url_action(open_original()),
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
-            TextEntry::new(Post::fee)
-                .money("VND")
-                .placeholder("No fee")
-                .visible_for(PostPolicy::view_fee),
-            Section::new("Publishing").schema((
-                TextEntry::new(Post::published_at)
-                    .since()
-                    .date_time_tooltip()
-                    .placeholder("Not published")
-                    .suffix_action::<Publish>(),
-                TextEntry::new(Post::expires_on).date().placeholder("Never"),
-                TextEntry::new(Post::reading_time)
-                    .numeric(0)
-                    .suffix(" min")
-                    .placeholder("Not timed"),
-            )),
+            Section::new("Fee")
+                .description("What the magazine pays the writer, in đồng.")
+                .visible_for(PostPolicy::view_fee)
+                .schema((TextEntry::new(Post::fee)
+                    .money("VND")
+                    .locale("vi-VN")
+                    .placeholder("No fee"),)),
+            Section::new("Publishing")
+                .header_actions(InfolistActions::new().add::<Publish>())
+                .schema((
+                    TextEntry::new(Post::published_at)
+                        .since()
+                        .date_time_tooltip()
+                        .placeholder("Not published"),
+                    TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                    TextEntry::new(Post::reading_time)
+                        .numeric(0)
+                        .suffix(" min")
+                        .placeholder("Not timed"),
+                )),
             // Named apart from the activity log's card, which the View page shows under it.
             Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),

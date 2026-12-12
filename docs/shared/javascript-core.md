@@ -16,16 +16,20 @@ Wire types are generated from `contract/v1/*.schema.json`, not inferred from a s
 
 | Type | Shape supplied to application code |
 |---|---|
-| `CustomFieldProps<P>` | Schema as `component`, `value`, `onChange`, optional `onBlur`, `id`, optional `ariaDescribedBy` and `error`, `disabled` |
-| `CustomColumnProps<P>` | `column`, `value`, `record` |
-| `CustomEntryProps<P>` | `component`, `value` |
+| `CustomFieldProps<P, V>` | Schema as `component`, `value`, `onChange`, optional `onBlur`, `id`, optional `ariaDescribedBy` and `error`, `disabled` |
+| `CustomColumnProps<P, V>` | `column`, `value`, `record` |
+| `CustomEntryProps<P, V>` | `component`, `value` |
+| `CustomFilterProps<P>` | `filter`, `value`, `onChange`, `labelId` |
+| `CustomLayoutProps<P, S>` | `component`, `slots` |
 | `CustomWidgetProps<P>` | `widget`, `data` |
 | `RenderHookProps<P>` | `props` |
 | `CustomPageProps<P>` | Shared props plus `title`, `props`, `headerActions`, optional nullable `maxContentWidth` |
 | `FieldProps<C>` | The field callback and accessibility contract with schema type `C` |
 | `BreadcrumbItem` | `title` and optional `href` |
 
-The generic `P` replaces the open custom props with your generated `.schema.d.ts` type. It doesn't change the enclosing wire object.
+The generic `P` replaces the open custom props with the props' type that json-schema-to-typescript generates from your component's `.schema.json`. It doesn't change the enclosing wire object.
+
+The generic `V` is the type of the value that a field writes and a column or an entry shows, the server's value that the same `.schema.json` describes under `$defs`, generated with `--unreachableDefinitions`. `value` is `V | null`, `null` for a record that holds none, and a field's `onChange` takes `V | null`. Without `V`, a field's value is any value a form submits and a column's or an entry's is `unknown`.
 
 ## Registry entry
 
@@ -33,7 +37,7 @@ Import these from `@halogenhq/core/registry`:
 
 | Export | Signature or purpose |
 |---|---|
-| `registerHalogenComponent` | `(name, load)` for a field, column, entry, widget or hook |
+| `registerHalogenComponent` | `(name, load)` for a field, column, entry, filter, layout, widget or hook |
 | `registerHalogenPage` | `(name, load)` for an application page outside `Halogen/` |
 | `registerHalogenElement` | `(name, tag, load)` for any custom-element kind |
 | `registerHalogenIcon` | `(name, iconNode)` for a custom SVG icon |
@@ -57,8 +61,11 @@ Component, page and element names share a namespace. Icons and editor extensions
 | `formatNumber` | Number or money formatting using the panel formatting locale |
 | `formatDate` | Date formatting returning text, machine value and full text, or null |
 | `cspNonce` | Request nonce for browser-created scripts and styles |
+| `watchSlowVisits`, `awaitsAnotherPage`, `SLOW_VISIT_DELAY` | Reports a visit to another page that runs past 300 milliseconds until it finishes, for the layout's skeleton; a prefetch, a partial reload, an async visit, an instant visit and a write never count |
 | `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS`, `CARET_AWARENESS` | Typed realtime event names |
 | `HALOGEN_CHANGE`, `HALOGEN_LAYOUT` | Custom-element event names |
+
+`watchSlowVisits(onSlow, delay?)` listens to Inertia's `start` and `finish` events, calls `onSlow(true)` once the visit has run for `delay` milliseconds and `onSlow(false)` as it finishes, and follows the visit that supersedes another. It returns the function that stops listening, which an effect's cleanup calls.
 
 The root also exports form stores, field decoding, record and navigation helpers, user storage, table-layout state, write coordination, toast queues, undo, safe URLs and color maps. Use the installed declarations for their exact signatures.
 

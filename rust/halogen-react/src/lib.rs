@@ -1,6 +1,21 @@
-//! The React renderer of [Halogen](https://crates.io/crates/halogen): the bundle that
-//! `@halogenhq/react` builds, embedded in the crate, which a panel chooses with
-//! `.renderer::<halogen_react::React>()`.
+//! The React renderer for Halogen, embedded as assets served by your Laravel Rust application.
+//!
+//! Select [`React`] with `Panel::renderer::<React>()`. The crate embeds the bundle built by
+//! `@halogenhq/react`, so serving the panel needs no Node process.
+//!
+//! # Example
+//!
+//! Register the renderer's installation and generator commands before configuring a panel:
+//!
+//! ```
+//! use halogen::HalogenServiceProvider;
+//! use halogen_react::React;
+//!
+//! let provider = HalogenServiceProvider::<React>::new();
+//! ```
+//!
+//! The [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation)
+//! shows where to register this provider and choose the panel's renderer.
 
 #![warn(missing_docs, missing_debug_implementations)]
 
@@ -30,6 +45,7 @@ impl Renderer for React {
         ("@tiptap/core", "runtime/tiptap-core.js"),
     ];
     const EXTENSION: &'static str = "tsx";
+    const PAGES: &'static str = "src/pages";
     const STUBS: &'static [(&'static str, &'static str)] = &[
         ("component.field", include_str!("../stubs/component.field.tsx.stub")),
         ("component.column", include_str!("../stubs/component.column.tsx.stub")),

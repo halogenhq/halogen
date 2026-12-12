@@ -26,23 +26,10 @@
             "description": "The venue's name, or none for an online meetup."
         },
         "location": {
-            "description": "The venue's place, as `{ lat, lng }`.",
+            "description": "The venue's place on the map.",
             "anyOf": [
                 {
-                    "type": "object",
-                    "properties": {
-                        "lat": {
-                            "type": "number"
-                        },
-                        "lng": {
-                            "type": "number"
-                        }
-                    },
-                    "required": [
-                        "lat",
-                        "lng"
-                    ],
-                    "additionalProperties": false
+                    "$ref": "#/$defs/Location"
                 },
                 {
                     "type": "null"
@@ -64,5 +51,24 @@
         "location",
         "calendarUrl"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "$defs": {
+        "Location": {
+            "description": "A place on the map, in degrees.",
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "additionalProperties": false
+        }
+    }
 }

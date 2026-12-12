@@ -1,11 +1,15 @@
-use halogen::Icon;
+use halogen::action::{BulkActions, DeleteBulkAction};
+use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput, TimePicker, Toggle};
 use halogen::i18n::Label;
-use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
+use halogen::table::{SortDirection, Table, TextColumn, ToggleColumn};
+use halogen::widgets::{WidgetPage, Widgets};
+use halogen::{Badge, Color, Icon};
 
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
-use crate::models::{AgendaItem, AgendaItemPolicy};
+use crate::admin::widgets::AgendaOverview;
+use crate::models::{AgendaItem, AgendaItemPolicy, Meetup, User};
 
 /// The slots of a meetup's programme, nested under the meetup: its Agenda page lists them at
 /// `/meetups/{meetup}/agenda-items`, and each slot's pages follow, under the meetup's breadcrumbs.
@@ -23,6 +27,17 @@ use crate::models::{AgendaItem, AgendaItemPolicy};
     globally_searchable_attributes = [AgendaItem::title]
 )]
 impl AgendaItemResource {
+    /// The slots that no speaker has agreed to yet, on the meetup's Agenda item, which the editors
+    /// chase before the programme goes to print.
+    async fn navigation_badge(_user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+        let unconfirmed = meetup
+            .agenda_items()
+            .filter(AgendaItem::confirmed.eq(false))
+            .count()
+            .await?;
+        Ok((unconfirmed > 0).then(|| Badge::new(unconfirmed).color(Color::Warning)))
+    }
+
     /// One programme's "Opening talk" is another's too, so a slot that the global search finds names
     /// its meetup, which the search loads with it.
     fn global_search_result_details(item: &AgendaItem) -> Vec<(Label, String)> {
@@ -38,6 +53,7 @@ impl AgendaItemResource {
         ))
     }
 
+    /// The editors confirm a slot from the list as each speaker agrees.
     fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
         table
             .columns((
@@ -45,8 +61,22 @@ impl AgendaItemResource {
                 TextColumn::new(AgendaItem::title).searchable(),
                 TextColumn::new(AgendaItem::starts_at),
                 TextColumn::new(AgendaItem::minutes).numeric(0),
-                IconColumn::new(AgendaItem::confirmed).boolean(),
+                ToggleColumn::new(AgendaItem::confirmed),
             ))
             .default_sort(AgendaItem::position, SortDirection::Asc)
+    }
+
+    /// The programme as the venue prints it for the evening, in the order the list shows.
+    fn export(action: ExportAction<AgendaItem>) -> ExportAction<AgendaItem> {
+        action
+    }
+
+    /// The editors clear the slots that fell through in one go; the policy keeps each confirmed one.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add_export().add::<DeleteBulkAction>()
+    }
+
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add_with::<AgendaOverview>(|widget| widget.on(WidgetPage::Index))
     }
 }

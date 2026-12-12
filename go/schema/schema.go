@@ -322,8 +322,9 @@ const (
 	CardRoleMeta CardRole = "meta"
 )
 
-// Color is a color from the panel's palette, as Filament names them. The renderer maps each one to
-// a theme color that works in light and dark mode.
+// Color is a color from the panel's palette, as Filament names them, or one that the panel
+// registers, as "custom:<name>" with a kebab-case name. The renderer maps each one to a theme color
+// that works in light and dark mode.
 type Color string
 
 // The values of Color.
@@ -1533,6 +1534,9 @@ type Table struct {
 	// InfiniteScroll is whether the list pages by cursor and loads the next page as its end scrolls
 	// into view, the records of each joining those above them.
 	InfiniteScroll *bool `json:"infiniteScroll,omitzero"`
+	// IsLazyLoaded is whether the list loads its records after its page, which paints the table's
+	// frame and placeholders of its rows at once, for a table whose query is slow.
+	IsLazyLoaded *bool `json:"isLazyLoaded,omitzero"`
 	// Live refreshes the records as they change.
 	Live *Live `json:"live,omitzero"`
 	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select

@@ -51,8 +51,9 @@ type Section struct {
 	// Grow is false when the section keeps the fixed width of an aside in its `Flex` row, rather
 	// than taking the room that the row leaves.
 	Grow *bool `json:"grow,omitzero"`
-	// HeaderActions is the form actions in the section's header, beside its heading.
-	HeaderActions []FormAction `json:"headerActions,omitzero"`
+	// HeaderActions is the actions in the section's header, beside its heading: a form section's form
+	// actions, or an infolist section's record actions with their states on the record.
+	HeaderActions []SectionHeaderAction `json:"headerActions,omitzero"`
 	// Heading is the section's heading.
 	Heading string `json:"heading"`
 	// Icon is the icon before the heading.
@@ -117,6 +118,64 @@ func (a *SectionFooterAction) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	*a = SectionFooterAction{Form: action}
 
 	return nil
+}
+
+// SectionHeaderAction is an action in a section's header: a form action in a form, or in an
+// infolist, a record action with its state on the record that the View page shows. It holds one of
+// its fields.
+type SectionHeaderAction struct {
+	Form   *FormAction
+	Record *EntryAction
+}
+
+// MarshalJSONTo writes the form action or the record action.
+func (a SectionHeaderAction) MarshalJSONTo(enc *jsontext.Encoder) error {
+	switch {
+	case a.Form != nil:
+		return json.MarshalEncode(enc, a.Form)
+	case a.Record != nil:
+		return json.MarshalEncode(enc, a.Record)
+	default:
+		return errEmptyUnion
+	}
+}
+
+// UnmarshalJSONFrom reads a record action, which carries its `action`, or a form action.
+func (a *SectionHeaderAction) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	value, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	var keys map[string]jsontext.Value
+	if err := json.Unmarshal(value, &keys); err != nil {
+		return err
+	}
+	if _, ok := keys["action"]; ok {
+		record := new(EntryAction)
+		if err := json.Unmarshal(value, record); err != nil {
+			return err
+		}
+		*a = SectionHeaderAction{Record: record}
+
+		return nil
+	}
+	form := new(FormAction)
+	if err := json.Unmarshal(value, form); err != nil {
+		return err
+	}
+	*a = SectionHeaderAction{Form: form}
+
+	return nil
+}
+
+// EntryAction is an action that an infolist shows beside an entry's value or in a section's
+// header, with what it is on the record that the page shows. The View page receives its state;
+// anywhere else, it has none, and the action doesn't show.
+type EntryAction struct {
+	// Action is the action, as the user may see it.
+	Action Action `json:"action"`
+	// State is what the action is on the record. Nil when the record hides it.
+	State *RecordActionState `json:"state,omitzero"`
 }
 
 // Grid lays out components in as many columns as `columns` sets for the width of its container,

@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::CellStates;
 use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
-use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon};
+use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 use crate::table::{Aggregated, Column, Joined, Stored, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
@@ -245,6 +245,36 @@ impl<M, V, S> IconColumn<M, V, S> {
         self
     }
 
+    /// Names each value's icon, as in `[(true, "Streamed"), (false, "In the room only")]`: the label
+    /// shows beside the icon, or on hover and focus of it with [`icon_only`](Self::icon_only), and
+    /// assistive technology reads it. A later label for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, label) in labels {
+            let value = self.column.value(value.into());
+            self.builtin.labels.retain(|entry| entry.value != value);
+            self.builtin.labels.push(ValueLabel {
+                value,
+                label: label.into(),
+            });
+        }
+        self
+    }
+
+    /// Shows each icon alone, with its value's label on hover and focus of it, as a narrow column
+    /// needs.
+    pub fn icon_only(mut self) -> Self {
+        self.builtin.icon_only = true;
+        self
+    }
+
     fn to_builtin(&self) -> schema::IconColumn {
         schema::IconColumn {
             column: self.column.base(),
@@ -324,6 +354,23 @@ mod tests {
             json!([{ "value": "published", "icon": "check" }, { "value": "draft", "icon": "pencil-line" }])
         );
         assert_eq!(title["colors"], json!([{ "value": "published", "color": "success" }]));
+    }
+
+    #[test]
+    fn labels_name_the_icons_beside_them_or_on_hover() {
+        let published = schema(
+            IconColumn::new(Post::PUBLISHED)
+                .boolean()
+                .labels([(true, "Live"), (false, "Draft")])
+                .labels([(false, "Not live")]),
+        );
+        assert_eq!(
+            published["labels"],
+            json!([{ "value": true, "label": "Live" }, { "value": false, "label": "Not live" }])
+        );
+        assert!(published.get("iconOnly").is_none());
+        let title = schema(IconColumn::new(Post::TITLE).labels([("draft", "Draft")]).icon_only());
+        assert_eq!(title["iconOnly"], json!(true));
     }
 
     #[test]

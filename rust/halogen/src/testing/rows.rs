@@ -282,7 +282,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.check(user).await?.authorize()?;
-            let resource = &**panel.find(R::default().identity().slug())?;
+            let resource = &*panel.resource_at(user, &self.slug::<R>()).await?;
             let importer = resource
                 .imports()
                 .and_then(|imports| imports.importer())
@@ -375,7 +375,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.check(user).await?.authorize()?;
-            let resource = panel.find(R::default().identity().slug())?;
+            let resource = panel.resource_at(user, &self.slug::<R>()).await?;
             if !resource.authorization().can(user, ResourceAbility::Export).await? {
                 return Err(laravel::abort(403));
             }

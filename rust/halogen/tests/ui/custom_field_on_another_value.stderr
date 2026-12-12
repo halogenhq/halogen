@@ -1,0 +1,23 @@
+error[E0277]: a component whose `Value` is `i32` can't bind to a column of type `String`
+  --> tests/ui/custom_field_on_another_value.rs:18:58
+   |
+18 |     let _ = Form::<Post>::new().components([Stepper::new(Post::title, ())]);
+   |                                             ------------ ^^^^^^^^^^^ this column doesn't hold the component's `Value`
+   |                                             |
+   |                                             required by a bound introduced by this call
+   |
+   = help: the trait `HoldsValue<i32>` is not implemented for `String`
+   = note: a custom field, column or entry binds to a column of its `Value` or an `Option` of it: bind it to another column, or change its `type Value`
+help: the trait `HoldsValue<V>` is implemented for `Option<V>`
+  --> src/model_column.rs
+   |
+   | impl<V> HoldsValue<V> for Option<V> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::custom::CustomField::new`
+  --> src/custom.rs
+   |
+   |     fn new<M, C>(column: C, props: Self::Props) -> HostField<M, C::Value>
+   |        --- required by a bound in this associated function
+...
+   |         C::Value: FormValue + HoldsValue<Self::Value>,
+   |                               ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomField::new`

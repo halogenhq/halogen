@@ -8,7 +8,8 @@
 //! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
 //! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
 //! ([`CustomElements`](crate::CustomElements)). Each one's `Props` are described by a
-//! `<name>.schema.json` beside its component, which the renderer's TypeScript is generated from.
+//! `<name>.schema.json` beside its component, and a field's, column's or entry's `Value` under the
+//! schema's `$defs`, which the renderer's TypeScript is generated from.
 
 use std::any::{Any, TypeId};
 use std::future::Future;
@@ -27,14 +28,15 @@ use serde_json::Value;
 
 use crate::Panel;
 use crate::action::{Input, PageActions};
+use crate::cluster::ClusterInfo;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, field};
 use crate::http::PanelUser;
 use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, Searchable};
-use crate::navigation::Badge;
+use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
 /// The boxed future of a write that a page's [`transaction`](CustomPage::transaction) runs, as
@@ -48,7 +50,8 @@ use crate::{Admin, PanelId};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives the field's props with `Props` as `component.props`, and
-/// the field's value, which it writes back as the JSON that the column decodes from.
+/// the field's state, the JSON of its [`Value`](Self::Value), which it writes back for the form to
+/// decode.
 ///
 /// ```ignore
 /// #[derive(Serialize)]
@@ -61,9 +64,10 @@ use crate::{Admin, PanelId};
 /// impl CustomField for MapPicker {
 ///     const COMPONENT: &'static str = "MapPicker";
 ///     type Props = MapPickerProps;
+///     type Value = Location;
 /// }
 ///
-/// MapPicker::new(Meetup::location, MapPickerProps { zoom: 13 }).required()
+/// MapPicker::new(Venue::location, MapPickerProps { zoom: 13 }).required()
 /// ```
 ///
 /// The field validates and writes like a built-in: its rules, conditions and visibility are the
@@ -75,6 +79,11 @@ pub trait CustomField: 'static {
 
     /// What the component receives besides the field's own props.
     type Props: Serialize;
+
+    /// The value that the component writes, without its `Option`: the field binds to a column of
+    /// this type or an `Option` of it, and the component's `.schema.json` describes its JSON under
+    /// `$defs`.
+    type Value: FormValue;
 
     /// The field of `column`, with `props` for its component.
     ///
@@ -89,7 +98,7 @@ pub trait CustomField: 'static {
     fn new<M, C>(column: C, props: Self::Props) -> HostField<M, C::Value>
     where
         C: ModelColumn<M>,
-        C::Value: FormValue,
+        C::Value: FormValue + HoldsValue<Self::Value>,
     {
         HostField {
             field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
@@ -109,6 +118,9 @@ pub trait CustomColumn: 'static {
     /// What the component receives besides the column's own props.
     type Props: Serialize;
 
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
     /// The column of `column`, with `props` for its component.
     ///
     /// # Panics
@@ -119,7 +131,11 @@ pub trait CustomColumn: 'static {
         reason = "the implementing type names the component; `new` builds its column"
     )]
     #[track_caller]
-    fn new<M, C: ModelColumn<M>>(column: C, props: Self::Props) -> HostColumn<M, C::Value> {
+    fn new<M, C>(column: C, props: Self::Props) -> HostColumn<M, C::Value>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
         HostColumn {
             column: Column::new(column.name()),
             component: component_name(Self::COMPONENT),
@@ -141,6 +157,9 @@ pub trait CustomEntry: 'static {
     /// What the component receives besides the entry's own props.
     type Props: Serialize;
 
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
     /// The entry of `column`, with `props` for its component.
     ///
     /// # Panics
@@ -151,7 +170,11 @@ pub trait CustomEntry: 'static {
         reason = "the implementing type names the component; `new` builds its entry"
     )]
     #[track_caller]
-    fn new<M, C: ModelColumn<M>>(column: C, props: Self::Props) -> HostEntry<M> {
+    fn new<M, C>(column: C, props: Self::Props) -> HostEntry<M>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
         HostEntry {
             entry: EntryBase::new(column.name()),
             component: component_name(Self::COMPONENT),
@@ -546,8 +569,21 @@ pub trait CustomPage: Send + Sync + 'static {
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
 
+    /// The resource or the page whose item its item nests under, such as
+    /// `Some(NavigationParent::of::<PostResource>())`.
+    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
+
+    /// The icon in place of its item's icon while the page is open.
+    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
+
     /// Whether the sidebar has an item for the page.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
+
+    /// The [`Cluster`](crate::Cluster) that the page joins, such as
+    /// `Some(ClusterInfo::of::<WebsiteCluster>())`: the page lives under the cluster's path, as
+    /// `{panel}/website/reports`, starts its breadcrumbs with the cluster's and shows the cluster's
+    /// sub-navigation in place of an item in the panel's navigation.
+    const CLUSTER: Option<ClusterInfo> = None;
 
     /// How wide the page's content is at most, or the panel's
     /// [`max_content_width`](crate::Panel::max_content_width).
@@ -639,6 +675,8 @@ impl<P: CustomPage> PanelPage for P {
     type User = <P as CustomPage>::User;
 
     const SLUG: &'static str = <P as CustomPage>::SLUG;
+
+    const CLUSTER: Option<ClusterInfo> = <P as CustomPage>::CLUSTER;
 
     fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
         <P as CustomPage>::transaction(enabled, write)
@@ -871,7 +909,7 @@ impl<P: CustomPage> RegisteredPage<P> {
     /// The page for the panel `I`, which shows it as `options` say.
     pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
-            path: options.path(P::SLUG, None),
+            path: options.path(P::SLUG, P::CLUSTER),
             options,
             routes: Self::add_routes::<I>,
             actions: P::header_actions(PageActions::new()),
@@ -922,6 +960,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
+                parent: P::NAVIGATION_PARENT_ITEM,
+                active_icon: P::NAVIGATION_ACTIVE_ICON,
             })
         })
     }
@@ -962,6 +1002,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         })
     }
 
+    fn cluster(&self) -> Option<ClusterInfo> {
+        P::CLUSTER
+    }
+
     fn routes(&self, route: &mut Router) {
         (self.routes)(self, route);
     }
@@ -970,7 +1014,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 /// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
 /// content's width, the actions in its header that the user may see, as `headerActions`, and the
 /// props that the page gives the user for the query string's parameters, which a partial reload of
-/// `props` asks for alone.
+/// `props` asks for alone. A page of a cluster starts its breadcrumbs with the cluster's and shows
+/// the cluster's sub-navigation.
 pub async fn show<P: CustomPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -983,19 +1028,20 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
+    let cluster = page
+        .cluster()
+        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
-    Ok(inertia::render(
-        P::COMPONENT,
-        props! {
-            title => title,
-            maxContentWidth => P::MAX_CONTENT_WIDTH,
-            headerActions => header.actions,
-            actionStates => header.states,
-            props => inertia::lazy(async move || P::props(&user, query).await),
-        },
-    )
-    .without_ssr())
+    let mut props = props! {
+        title => title,
+        maxContentWidth => P::MAX_CONTENT_WIDTH,
+        headerActions => header.actions,
+        actionStates => header.states,
+        props => inertia::lazy(async move || P::props(&user, query).await),
+    };
+    props.extend(cluster.into_iter().flatten());
+    Ok(inertia::render(P::COMPONENT, props).without_ssr())
 }
 
 /// `component`, which names a registered component.
@@ -1034,19 +1080,23 @@ mod tests {
 
     struct Picker;
 
+    // Bound to `Post::BODY`, an `Option<String>`, and to `Post::TITLE`, a `String`.
     impl CustomField for Picker {
         const COMPONENT: &'static str = "MapPicker";
         type Props = PickerProps;
+        type Value = String;
     }
 
     impl CustomColumn for Picker {
         const COMPONENT: &'static str = "MapPreview";
         type Props = PickerProps;
+        type Value = String;
     }
 
     impl CustomEntry for Picker {
         const COMPONENT: &'static str = "MapPreview";
         type Props = PickerProps;
+        type Value = String;
     }
 
     #[test]
@@ -1071,6 +1121,9 @@ mod tests {
         assert_eq!(fields[0].name(), "body");
         assert!(fields[0].is_nullable());
         assert!(!fields[0].rules().is_empty());
+
+        let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
+        assert!(!FormComponent::<Post>::fields(&picker)[0].is_nullable());
     }
 
     #[test]
@@ -1214,6 +1267,7 @@ mod tests {
         impl CustomColumn for Nameless {
             const COMPONENT: &'static str = " ";
             type Props = ();
+            type Value = String;
         }
         let _ = Nameless::new(Post::TITLE, ());
     }

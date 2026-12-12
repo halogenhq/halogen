@@ -1,0 +1,34 @@
+/*
+ * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
+ * remove button; a colour picker's swatch without a colour, struck through; and the rich editor's placeholder in its
+ * empty first paragraph, as Tiptap's placeholder extension marks it, and the marker of a collapsible section's toggle.
+ */
+
+@utility grid-cols-key-value {
+    grid-template-columns: 1fr 1fr 2rem;
+}
+
+@utility swatch-none {
+    background-image: linear-gradient(
+        to top right,
+        transparent calc(50% - 1px),
+        var(--danger) 50%,
+        transparent calc(50% + 1px)
+    );
+}
+
+@utility editor-placeholder {
+    & p.is-editor-empty:first-child::before {
+        pointer-events: none;
+        float: inline-start;
+        height: 0;
+        color: var(--muted-foreground);
+        content: attr(data-placeholder);
+    }
+}
+
+@utility disclosure-marker {
+    &::before {
+        content: '▸';
+    }
+}
