@@ -137,6 +137,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - List tabs identify the list as their panel through UI SDK; right-to-left icons mirror from first paint.
 - A `NavigationItem`'s `badge_with` runs only for users who see its item; an item naming a cluster member fails the boot; route checks read clustered and `custom_page_with` paths as served.
 - The maintenance page, a `419` and a session lock's `423` carry the panel's Content Security Policy.
+- A relation manager's table loads only once its tab's `relation` is in the URL, which a load sent earlier could drop.
 - An import checks the policy's `import` before the file's rules, so a user it refuses gets `403` whatever the file.
 
 ## [0.2.0] - 2026-12-10

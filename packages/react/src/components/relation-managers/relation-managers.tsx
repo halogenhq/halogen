@@ -52,10 +52,10 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
     const keys = [...(content ? [CONTENT] : []), ...tabs.map((tab) => tab.name)];
     const [open, setOpen, landed] = useQueryKey(RELATION, keys);
-    // Whether the user has opened a tab, whose managers then load at once, from the URL that names it: a reload sent
-    // before the tab's write lands can answer with the URL it was sent from, which Inertia then puts back.
+    // Whether the user has opened a tab, whose managers then load at once.
     const [opened, setOpened] = useState(false);
-    const loadsAtOnce = (name: string) => opened && open === name && landed === name;
+    // A reload sent before the tab's URL lands carries the URL it was sent from, which Inertia then puts back.
+    const wait = open !== landed;
     const manager = (tab: RelationManagerTab, heading?: boolean, eager = false) => (
         <ManagerSection
             key={tab.name}
@@ -63,6 +63,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
             badge={badges?.[tab.name]}
             heading={heading}
             eager={eager}
+            wait={wait}
             resource={resource}
             record={record}
             readOnly={readOnly}
@@ -112,8 +113,8 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                 {tabs.map((tab) => (
                     <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-region pt-2">
                         {tab.managers?.length
-                            ? tab.managers.map((member) => manager(member, true, loadsAtOnce(tab.name)))
-                            : manager(tab, false, loadsAtOnce(tab.name))}
+                            ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
+                            : manager(tab, false, opened && open === tab.name)}
                     </TabsContent>
                 ))}
             </Tabs>
@@ -128,13 +129,15 @@ type SectionProps = {
     heading?: boolean;
     /** Whether the table loads as it mounts, in a tab that the user opened, rather than once it shows. */
     eager?: boolean;
+    // While the open tab's URL is still being written.
+    wait: boolean;
     resource: Resource;
     record: ResourceRecord;
     readOnly: boolean;
 };
 
 /** One manager's table, under its heading when it has one, which loads when it first shows. */
-function ManagerSection({ tab, badge, heading, eager = false, resource, record, readOnly }: SectionProps) {
+function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
         <h2 id={id} className="section-title flex items-center gap-2">
@@ -146,7 +149,8 @@ function ManagerSection({ tab, badge, heading, eager = false, resource, record, 
     const table = (
         <WhenShown
             prop={managerProp(tab.name)}
-            eager={eager}
+            eager={eager && !wait}
+            wait={wait}
             fallback={
                 <div className="flex flex-col gap-3">
                     {title}

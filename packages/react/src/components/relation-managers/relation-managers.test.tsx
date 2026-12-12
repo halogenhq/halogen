@@ -76,6 +76,36 @@ describe('RelationManagers', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('waits for the tab URL even when the observer reports its table visible', async () => {
+        const visible: Element[] = [];
+        globalThis.IntersectionObserver = class {
+            constructor(private readonly report: IntersectionObserverCallback) {}
+            observe(element: Element) {
+                visible.push(element);
+                this.report([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+            }
+            disconnect() {}
+        } as unknown as typeof IntersectionObserver;
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        const written: (() => void)[] = [];
+        vi.spyOn(router, 'replace').mockImplementation((visit) => void written.push(() => visit.onFinish?.(visit)));
+        render(<RelationManagers tabs={[posts, reviews]} resource={resource} record={record} />);
+        await waitFor(() =>
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relationManager:posts'] })),
+        );
+        fireEvent.click(screen.getByRole('tab', { name: /^Reviews/ }));
+        await waitFor(() =>
+            expect(visible.some((element) => element.contains(screen.getByText('Loading Reviews…')))).toBe(true),
+        );
+        expect(written).toHaveLength(1);
+        expect(reload, 'no reload starts from the URL without the tab').toHaveBeenCalledTimes(1);
+        act(() => written[0]());
+        await waitFor(() =>
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relationManager:reviewed_posts'] })),
+        );
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
     it("opens on the record's own tab when the managers' tabs follow it", () => {
         render(
             <RelationManagers
