@@ -167,6 +167,12 @@ export async function passChallenge(page: Page, email = 'test@example.com', labe
  */
 const sessions = new Map<string, Cookie[]>();
 
+async function dashboardReady(page: Page) {
+    await page.getByRole('main').waitFor();
+    // Navigating away during a dashboard reload can leave the session locked until its lease expires.
+    await page.waitForLoadState('networkidle');
+}
+
 /**
  * Logs in as the seeded staff member whose email is `email`: `test@example.com` is the admin, and `editor@`,
  * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`, and the
@@ -179,7 +185,7 @@ export async function logIn(page: Page, email = 'test@example.com') {
         await page.context().addCookies(cookies);
         await page.goto('/admin/forge');
         if (new URL(page.url()).pathname === '/admin/forge') {
-            await page.getByRole('main').waitFor();
+            await dashboardReady(page);
             return;
         }
         await page.context().clearCookies();
@@ -190,7 +196,7 @@ export async function logIn(page: Page, email = 'test@example.com') {
     await page.getByRole('button', { name: 'Log in' }).click();
     if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin/forge');
-    await page.getByRole('main').waitFor();
+    await dashboardReady(page);
     sessions.set(email, await page.context().cookies());
 }
 

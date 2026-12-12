@@ -160,6 +160,11 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await settle(page);
             const full = await page.evaluate(() => document.documentElement.scrollHeight);
             await page.setViewportSize({ width, height: Math.max(height, full) });
+            // The taller viewport exposes the comments queue's next page and its rows resize the columns.
+            if (name === 'comments-selected') {
+                await expect(page.getByRole('checkbox', { name: 'Select row' }).nth(10)).toBeAttached();
+                await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
+            }
             await settle(page);
             await expectTabsApart(page);
             await expect(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));

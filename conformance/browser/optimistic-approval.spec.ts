@@ -24,6 +24,8 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await expect(page.getByLabel('Author name', { exact: true })).toHaveValue(name);
+    await page.waitForLoadState('networkidle');
 }
 
 /**
