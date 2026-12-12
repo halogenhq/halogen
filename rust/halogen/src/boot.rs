@@ -28,7 +28,7 @@ use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
 use crate::import::Importer;
-use crate::page::{AnyPage, Page, Registered};
+use crate::page::{AnyPage, Page, Registered, SubPage};
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
@@ -684,6 +684,24 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                          model's resource, whose query scope and policy bound the records it offers",
                         page.slug(),
                     ));
+                }
+            }
+        }
+        for resource in &self.resources {
+            for page in resource.navigation().sub_navigation() {
+                let SubPage::Page(page) = page.kind() else {
+                    continue;
+                };
+                for (field, model) in page.related_models() {
+                    if self.resource_of(model).is_none() {
+                        problems.push(format!(
+                            "the `{}` resource's record page `{}`'s `{field}` relates to a model that the panel has \
+                             no resource for: add that model's resource, whose query scope and policy bound the \
+                             records it offers",
+                            resource.identity().slug(),
+                            page.slug(),
+                        ));
+                    }
                 }
             }
         }

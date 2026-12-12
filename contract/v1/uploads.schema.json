@@ -23,7 +23,7 @@
         },
         "UploadRequest": {
             "title": "UploadRequest",
-            "description": "The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.",
+            "description": "The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions; a record page names `page`, its path on the record, and `field`. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.",
             "type": "object",
             "properties": {
                 "resource": {
@@ -32,7 +32,7 @@
                 },
                 "page": {
                     "type": "string",
-                    "description": "The schema page's slug."
+                    "description": "The page's path under the panel, as `Page.slug` gives it: a schema page's slug, or a record page's path on its record, as `posts/12/seo-preview`."
                 },
                 "action": {
                     "type": "string",
