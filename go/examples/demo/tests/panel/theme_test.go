@@ -15,3 +15,12 @@ func TestTheWayHomeWearsTheAnvilOfTheMagazinesLogo(t *testing.T) {
 		Get("/admin/forge").
 		AssertProp("panel.icons", map[string]any{"dashboardNavigationItem": "anvil"})
 }
+
+func TestThePanelShowsTheMagazinesBranding(t *testing.T) {
+	tests.New(t).Get("/admin/login").AssertOK().
+		AssertProp("panel.brandName", "The Forge").
+		AssertProp("panel.brandLogo", "/logo.svg").
+		AssertProp("panel.darkModeBrandLogo", "/logo-dark.svg").
+		AssertProp("panel.brandLogoHeight", "2rem").
+		AssertProp("panel.brandLogoCollapsed", "/logo-mark.svg")
+}

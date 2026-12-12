@@ -43,6 +43,12 @@ func Panel() *halogen.Panel[models.User] {
 
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
+		BrandLogo("/logo.svg").
+		DarkModeBrandLogo("/logo-dark.svg").
+		BrandLogoHeight("2rem").
+		// The anvil alone, where the sidebar collapsed to its icons has no
+		// room for the wordmark.
+		BrandLogoCollapsed("/logo-mark.svg").
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
