@@ -1,0 +1,682 @@
+{
+  "form": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "component": "TextInput",
+                    "label": "Name",
+                    "maxLength": 255,
+                    "name": "name",
+                    "required": true
+                  },
+                  {
+                    "component": "TextInput",
+                    "deriveFrom": {
+                      "field": "name",
+                      "using": "slug"
+                    },
+                    "label": "Slug",
+                    "maxLength": 255,
+                    "name": "slug",
+                    "pattern": "^[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}]+(?:-[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}]+)*$",
+                    "required": true
+                  },
+                  {
+                    "columnSpan": {
+                      "default": "full"
+                    },
+                    "component": "RichEditor",
+                    "fileAttachmentsAcceptedFileTypes": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/gif",
+                      "image/webp"
+                    ],
+                    "fileAttachmentsMaxSize": 12288,
+                    "label": "Description",
+                    "name": "description",
+                    "nullable": true,
+                    "required": false,
+                    "toolbarButtons": [
+                      [
+                        "bold",
+                        "italic",
+                        "link"
+                      ],
+                      [
+                        "h2",
+                        "h3",
+                        "bulletList",
+                        "orderedList"
+                      ],
+                      [
+                        "undo",
+                        "redo"
+                      ]
+                    ]
+                  },
+                  {
+                    "columnSpan": {
+                      "default": "full"
+                    },
+                    "component": "KeyValue",
+                    "default": {},
+                    "keyLabel": "Specification",
+                    "keyPlaceholder": "Weight",
+                    "label": "Specifications",
+                    "name": "specifications",
+                    "required": false,
+                    "valuePlaceholder": "250 g"
+                  }
+                ],
+                "columns": {
+                  "default": 1,
+                  "md": 2
+                },
+                "component": "Section",
+                "heading": "Details"
+              },
+              {
+                "children": [
+                  {
+                    "component": "TextInput",
+                    "inputMode": "decimal",
+                    "label": "Price",
+                    "mask": {
+                      "money": {
+                        "decimal": ".",
+                        "precision": 2,
+                        "thousands": ","
+                      }
+                    },
+                    "minValue": 0,
+                    "name": "price",
+                    "prefix": "$",
+                    "required": true
+                  },
+                  {
+                    "component": "TextInput",
+                    "label": "SKU",
+                    "maxLength": 32,
+                    "name": "sku",
+                    "required": true
+                  },
+                  {
+                    "component": "TextInput",
+                    "default": 0,
+                    "helperText": "Reordered below 10 units.",
+                    "inputMode": "numeric",
+                    "label": "Stock",
+                    "minValue": 0,
+                    "name": "stock",
+                    "required": false,
+                    "suffix": "units",
+                    "type": "number"
+                  }
+                ],
+                "columns": {
+                  "2xl": 3,
+                  "default": 1,
+                  "md": 2
+                },
+                "component": "Section",
+                "heading": "Pricing & inventory"
+              },
+              {
+                "children": [
+                  {
+                    "component": "FileUpload",
+                    "default": [],
+                    "hiddenLabel": true,
+                    "image": true,
+                    "label": "Images",
+                    "maxFiles": 8,
+                    "multiple": true,
+                    "name": "images",
+                    "reorderable": true,
+                    "required": false
+                  },
+                  {
+                    "acceptedFileTypes": [
+                      "application/pdf"
+                    ],
+                    "component": "FileUpload",
+                    "downloadable": true,
+                    "fileNamesField": "manual_name",
+                    "label": "Manual",
+                    "maxSize": 20480,
+                    "name": "manual",
+                    "required": false
+                  },
+                  {
+                    "component": "Hidden",
+                    "label": "Manual name",
+                    "name": "manual_name",
+                    "required": false
+                  }
+                ],
+                "component": "Section",
+                "heading": "Media"
+              },
+              {
+                "children": [
+                  {
+                    "component": "TextInput",
+                    "inputMode": "decimal",
+                    "label": "Sale price",
+                    "minValue": 0,
+                    "name": "sale_price",
+                    "nullable": true,
+                    "prefix": "$",
+                    "required": false
+                  },
+                  {
+                    "children": [
+                      {
+                        "component": "DateTimePicker",
+                        "inputWidth": "10rem",
+                        "label": "Sale starts at",
+                        "minutesStep": 15,
+                        "name": "sale_starts_at",
+                        "required": false,
+                        "withoutSeconds": true
+                      },
+                      {
+                        "component": "DateTimePicker",
+                        "inputWidth": "10rem",
+                        "label": "Sale ends at",
+                        "minutesStep": 15,
+                        "name": "sale_ends_at",
+                        "required": false,
+                        "withoutSeconds": true
+                      }
+                    ],
+                    "component": "DateRangePicker",
+                    "label": "Runs"
+                  }
+                ],
+                "columns": {
+                  "default": 1,
+                  "md": 2
+                },
+                "component": "Section",
+                "heading": "Sale"
+              },
+              {
+                "children": [
+                  {
+                    "component": "CodeEditor",
+                    "helperText": "JSON-LD that the product page adds to its own.",
+                    "label": "Structured data",
+                    "language": "json",
+                    "name": "structured_data",
+                    "nullable": true,
+                    "required": false
+                  }
+                ],
+                "collapsible": true,
+                "component": "Section",
+                "heading": "Search engines"
+              }
+            ],
+            "component": "Group"
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "colors": {
+                      "active": "success",
+                      "archived": "warning",
+                      "draft": "gray"
+                    },
+                    "component": "ToggleButtons",
+                    "default": "draft",
+                    "grouped": true,
+                    "hiddenLabel": true,
+                    "icons": {
+                      "active": "circle-check",
+                      "archived": "archive",
+                      "draft": "pencil"
+                    },
+                    "label": "Status",
+                    "name": "status",
+                    "options": [
+                      {
+                        "label": "Draft",
+                        "value": "draft"
+                      },
+                      {
+                        "label": "Active",
+                        "value": "active"
+                      },
+                      {
+                        "label": "Archived",
+                        "value": "archived"
+                      }
+                    ],
+                    "required": false
+                  },
+                  {
+                    "component": "Toggle",
+                    "default": false,
+                    "helperText": "Shown on the store's home page.",
+                    "label": "Featured",
+                    "name": "featured",
+                    "required": false
+                  }
+                ],
+                "component": "Section",
+                "heading": "Status"
+              },
+              {
+                "children": [
+                  {
+                    "component": "TreeSelect",
+                    "label": "Category",
+                    "name": "category_id",
+                    "relationship": {
+                      "preload": true,
+                      "titleAttribute": "name"
+                    },
+                    "required": true
+                  },
+                  {
+                    "component": "Select",
+                    "default": [],
+                    "label": "Tags",
+                    "multiple": true,
+                    "name": "tags",
+                    "relationship": {
+                      "preload": true,
+                      "titleAttribute": "name"
+                    },
+                    "required": false
+                  }
+                ],
+                "component": "Section",
+                "heading": "Organization"
+              }
+            ],
+            "component": "Group",
+            "grow": false
+          }
+        ],
+        "component": "Flex",
+        "from": "3xl"
+      }
+    ]
+  },
+  "formActionsAreSticky": true,
+  "infolist": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "columnSpan": {
+          "default": "full"
+        },
+        "component": "TextEntry",
+        "hiddenLabel": true,
+        "label": "Name",
+        "name": "name",
+        "size": "lg",
+        "weight": "semibold"
+      },
+      {
+        "alt": "Photo of the product",
+        "columnSpan": {
+          "default": "full"
+        },
+        "component": "ImageEntry",
+        "label": "Images",
+        "limit": 4,
+        "name": "images",
+        "placeholder": "No photos",
+        "size": 96,
+        "stacked": true
+      },
+      {
+        "badge": true,
+        "colors": [
+          {
+            "color": "gray",
+            "value": "draft"
+          },
+          {
+            "color": "success",
+            "value": "active"
+          },
+          {
+            "color": "warning",
+            "value": "archived"
+          }
+        ],
+        "component": "TextEntry",
+        "label": "Status",
+        "labels": [
+          {
+            "label": "Draft",
+            "value": "draft"
+          },
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Archived",
+            "value": "archived"
+          }
+        ],
+        "name": "status"
+      },
+      {
+        "boolean": true,
+        "component": "IconEntry",
+        "label": "Featured",
+        "labels": [
+          {
+            "label": "On the home page",
+            "value": true
+          },
+          {
+            "label": "Not featured",
+            "value": false
+          }
+        ],
+        "name": "featured"
+      },
+      {
+        "component": "TextEntry",
+        "label": "Category",
+        "name": "category__name"
+      },
+      {
+        "component": "TextEntry",
+        "copyable": true,
+        "fontFamily": "mono",
+        "label": "SKU",
+        "name": "sku"
+      },
+      {
+        "component": "TextEntry",
+        "label": "Price",
+        "name": "price",
+        "numeric": {
+          "currency": "USD"
+        }
+      },
+      {
+        "component": "TextEntry",
+        "label": "Cost",
+        "name": "cost",
+        "numeric": {
+          "currency": "USD"
+        },
+        "placeholder": "Not set"
+      },
+      {
+        "component": "TextEntry",
+        "label": "Stock",
+        "name": "stock",
+        "numeric": {
+          "decimalPlaces": 0
+        },
+        "suffix": " units"
+      },
+      {
+        "component": "ColorEntry",
+        "label": "Colors",
+        "name": "colors",
+        "placeholder": "One color only",
+        "wrap": true
+      },
+      {
+        "columnSpan": {
+          "default": "full"
+        },
+        "component": "TextEntry",
+        "html": true,
+        "label": "Description",
+        "name": "description",
+        "placeholder": "Not written yet"
+      },
+      {
+        "columnSpan": {
+          "default": "full"
+        },
+        "component": "KeyValueEntry",
+        "keyLabel": "Specification",
+        "label": "Specifications",
+        "name": "specifications",
+        "placeholder": "No specifications"
+      },
+      {
+        "children": [
+          {
+            "badge": true,
+            "columnSpan": {
+              "default": "full"
+            },
+            "component": "TextEntry",
+            "label": "Keywords",
+            "name": "keywords",
+            "placeholder": "No keywords",
+            "separator": ","
+          },
+          {
+            "columnSpan": {
+              "default": "full"
+            },
+            "component": "CodeEntry",
+            "copyable": true,
+            "label": "Structured data",
+            "language": "json",
+            "name": "structured_data",
+            "placeholder": "None"
+          }
+        ],
+        "collapsible": true,
+        "component": "Section",
+        "heading": "Search engines",
+        "lazy": "search-engines"
+      }
+    ]
+  },
+  "modelLabel": "product",
+  "navigationLabel": "Products",
+  "pluralModelLabel": "products",
+  "recordRouteKeyName": "slug",
+  "recordTitleAttribute": "name",
+  "slug": "products",
+  "table": {
+    "columns": [
+      {
+        "alt": "Product photo",
+        "component": "ImageColumn",
+        "label": "Photos",
+        "limit": 3,
+        "name": "images",
+        "searchable": false,
+        "sortable": false,
+        "square": true,
+        "stacked": true,
+        "toggleable": false
+      },
+      {
+        "card": "title",
+        "component": "TextColumn",
+        "description": "sku",
+        "label": "Name",
+        "name": "name",
+        "searchable": true,
+        "sortable": true,
+        "toggleable": false
+      },
+      {
+        "alignment": "end",
+        "card": "meta",
+        "component": "TextColumn",
+        "label": "Price",
+        "name": "price",
+        "numeric": {
+          "currency": "USD"
+        },
+        "searchable": false,
+        "sortable": true,
+        "toggleable": false
+      },
+      {
+        "alignment": "end",
+        "card": "meta",
+        "component": "TextColumn",
+        "label": "Stock",
+        "name": "stock",
+        "numeric": {
+          "decimalPlaces": 0
+        },
+        "searchable": false,
+        "sortable": true,
+        "toggleable": false
+      },
+      {
+        "component": "ColorColumn",
+        "copyable": true,
+        "label": "Comes in",
+        "name": "colors",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false,
+        "wrap": true
+      },
+      {
+        "badge": true,
+        "card": "badge",
+        "colors": [
+          {
+            "color": "gray",
+            "value": "draft"
+          },
+          {
+            "color": "success",
+            "value": "active"
+          },
+          {
+            "color": "warning",
+            "value": "archived"
+          }
+        ],
+        "component": "TextColumn",
+        "label": "Status",
+        "labels": [
+          {
+            "label": "Draft",
+            "value": "draft"
+          },
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Archived",
+            "value": "archived"
+          }
+        ],
+        "name": "status",
+        "searchable": false,
+        "sortable": true,
+        "toggleable": false
+      }
+    ],
+    "createAnother": true,
+    "defaultPaginationPageOption": 10,
+    "filters": [
+      {
+        "component": "SelectFilter",
+        "label": "Status",
+        "name": "status",
+        "options": {
+          "active": "Active",
+          "archived": "Archived",
+          "draft": "Draft"
+        }
+      },
+      {
+        "component": "SelectFilter",
+        "label": "Category",
+        "name": "category",
+        "relationship": {
+          "name": "category",
+          "titleAttribute": "name"
+        }
+      },
+      {
+        "component": "QueryFilter",
+        "label": "Low stock",
+        "name": "low_stock",
+        "toggle": true
+      }
+    ],
+    "filtersFormColumns": {
+      "2xl": 3,
+      "4xl": 4,
+      "default": 1,
+      "md": 2
+    },
+    "filtersFormWidth": "sm",
+    "filtersLayout": "dropdown",
+    "headerActions": [],
+    "maxSelectableRecords": 1000,
+    "paginationPageOptions": [
+      10,
+      25,
+      50,
+      100
+    ],
+    "recordActions": [
+      {
+        "group": [
+          {
+            "icon": "pencil",
+            "label": "Edit",
+            "name": "edit",
+            "requiresConfirmation": false
+          },
+          {
+            "color": "danger",
+            "icon": "trash",
+            "label": "Delete",
+            "modalWidth": "md",
+            "name": "delete",
+            "requiresConfirmation": true
+          }
+        ]
+      }
+    ],
+    "searchable": true,
+    "toolbarActions": [
+      {
+        "color": "danger",
+        "deselectRecordsAfterCompletion": true,
+        "icon": "trash",
+        "label": "Delete",
+        "modalWidth": "md",
+        "name": "delete",
+        "requiresConfirmation": true
+      }
+    ]
+  },
+  "v": 1
+}
