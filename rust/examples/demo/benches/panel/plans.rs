@@ -1,0 +1,354 @@
+//! The plans of the queries that a case's request reads with, as the database explains them: the report keeps them
+//! beside the case's numbers, and the run fails when a page or a count that counts on an index plans without it.
+//!
+//! A query listener sees a query's SQL with its placeholders, never its values, so each plan is the one the database
+//! makes without them. On PostgreSQL, that is the generic plan of the statement prepared with its placeholders: a
+//! server plans a cached statement with its values for its first five runs, then runs the generic plan from then on
+//! when it costs no more than those did (`plan_cache_mode`'s `auto`), so the generic plan is the one a statement may
+//! settle on, not always the one it runs. On SQLite, it's `EXPLAIN QUERY PLAN` with each placeholder bound to NULL.
+//! MySQL and MariaDB explain no statement without its values, so their cases have no plans.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use laravel::db::{self, AssertSqlSafe, QueryInfo, Transaction};
+use serde::{Deserialize, Serialize};
+
+/// The read queries of the request that a case explains, while it runs.
+static CAPTURED: Mutex<Option<Vec<Statement>>> = Mutex::new(None);
+
+/// The prepared statements that the plans name, each its own.
+static PREPARED: AtomicUsize = AtomicUsize::new(0);
+
+/// A query that a case's request read with.
+pub struct Statement {
+    sql: String,
+    placeholders: usize,
+    ms: f64,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Plan {
+    /// The statement, with its placeholders.
+    pub sql: String,
+    /// How long the statement took in the request that the plan was taken from.
+    pub ms: f64,
+    /// The plan, a node per line, or nothing when the database couldn't explain the statement.
+    pub lines: Vec<String>,
+    /// Why the database couldn't explain the statement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Keeps `query` while a request's queries are captured, for the database's listener: the reads alone, since a
+/// transaction's begin and commit and a write have no plan to read.
+pub fn record(query: &QueryInfo) {
+    if !query.read {
+        return;
+    }
+    if let Ok(mut captured) = CAPTURED.lock()
+        && let Some(statements) = captured.as_mut()
+    {
+        statements.push(Statement {
+            sql: query.sql.clone(),
+            placeholders: query.bindings.len(),
+            ms: query.elapsed.as_secs_f64() * 1000.0,
+        });
+    }
+}
+
+/// Runs `work`, and returns its output with the read queries it ran.
+pub async fn capture<T>(work: impl Future<Output = T>) -> (T, Vec<Statement>) {
+    set(Some(Vec::new()));
+    let output = work.await;
+    let statements = set(None).unwrap_or_default();
+    (output, statements)
+}
+
+fn set(statements: Option<Vec<Statement>>) -> Option<Vec<Statement>> {
+    let mut captured = CAPTURED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::replace(&mut *captured, statements)
+}
+
+/// The plans of `statements` on `engine`, the slowest first, each statement once.
+pub async fn explain(engine: &str, statements: Vec<Statement>) -> Vec<Plan> {
+    if !matches!(engine, "postgres" | "sqlite") {
+        return Vec::new();
+    }
+    let mut slowest: HashMap<String, Statement> = HashMap::new();
+    for statement in statements {
+        match slowest.get_mut(&statement.sql) {
+            Some(kept) => kept.ms = kept.ms.max(statement.ms),
+            None => {
+                slowest.insert(statement.sql.clone(), statement);
+            }
+        }
+    }
+    let mut statements: Vec<Statement> = slowest.into_values().collect();
+    statements.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+
+    let mut plans = Vec::with_capacity(statements.len());
+    for statement in statements {
+        let explained = match engine {
+            "postgres" => postgres(&statement).await,
+            _ => sqlite(&statement).await,
+        };
+        let (lines, error) = match explained {
+            Ok(lines) => (lines, None),
+            Err(error) => (
+                Vec::new(),
+                Some(format!("{error:#}").lines().next().unwrap_or_default().to_owned()),
+            ),
+        };
+        plans.push(Plan {
+            sql: statement.sql,
+            ms: (statement.ms * 10.0).round() / 10.0,
+            lines,
+            error,
+        });
+    }
+    plans
+}
+
+/// PostgreSQL's generic plan of `statement`, explained with `plan_cache_mode` forcing the generic plan, which reads no
+/// value. The statement is prepared with each placeholder typed as the driver binds it: PostgreSQL infers a type from
+/// where a placeholder stands, as `varchar` beside a `varchar` column, while the driver binds every string as `text`,
+/// which can plan otherwise. So it is prepared once to read the inferred types, then again with each string as `text`.
+async fn postgres(statement: &Statement) -> laravel::Result<Vec<String>> {
+    let mut tx = db::default_connection()?.begin().await?;
+    tx.query("SET LOCAL plan_cache_mode = force_generic_plan")
+        .statement()
+        .await?;
+    let inferred = prepare(&mut tx, &statement.sql, None).await?;
+    let types: String = tx
+        .query("select array_to_string(parameter_types::text[], ',') from pg_prepared_statements where name = $1")
+        .bind(inferred.as_str())
+        .select()
+        .await?
+        .first()
+        .map_or(Ok(String::new()), |row| row.try_get(0))?;
+    let types: Vec<&str> = types
+        .split(',')
+        .filter(|kind| !kind.is_empty())
+        .map(|kind| match kind {
+            "character varying" | "character" => "text",
+            kind => kind,
+        })
+        .collect();
+    let name = prepare(&mut tx, &statement.sql, Some(&types)).await?;
+    let arguments = match statement.placeholders {
+        0 => String::new(),
+        count => format!("({})", vec!["NULL"; count].join(", ")),
+    };
+    let rows = tx
+        .query(AssertSqlSafe(format!("EXPLAIN (COSTS OFF) EXECUTE {name}{arguments}")))
+        .select()
+        .await?;
+    for name in [inferred, name] {
+        tx.query(AssertSqlSafe(format!("DEALLOCATE {name}")))
+            .statement()
+            .await?;
+    }
+    tx.rollback().await?;
+    rows.iter().map(|row| row.try_get::<String>(0)).collect()
+}
+
+/// Prepares `sql` under a name of its own, with its placeholders of `types`, or of the types PostgreSQL infers. A
+/// prepared statement outlives its transaction, so a plan that fails never leaves a name that the next one takes.
+async fn prepare(tx: &mut Transaction<'_>, sql: &str, types: Option<&[&str]>) -> laravel::Result<String> {
+    let name = format!("bench_plan_{}", PREPARED.fetch_add(1, Ordering::Relaxed));
+    let types = match types {
+        Some(types) if !types.is_empty() => format!("({})", types.join(", ")),
+        _ => String::new(),
+    };
+    tx.query(AssertSqlSafe(format!("PREPARE {name}{types} AS {sql}")))
+        .statement()
+        .await?;
+    Ok(name)
+}
+
+/// SQLite's `EXPLAIN QUERY PLAN` of `statement`, each node indented under its parent, as the shell prints it.
+async fn sqlite(statement: &Statement) -> laravel::Result<Vec<String>> {
+    let mut query = db::default_connection()?.query(AssertSqlSafe(format!("EXPLAIN QUERY PLAN {}", statement.sql)));
+    for _ in 0..statement.placeholders {
+        query = query.bind(None::<&str>);
+    }
+    let mut depths: HashMap<i64, usize> = HashMap::new();
+    let mut lines = Vec::new();
+    for row in query.select().await? {
+        let (id, parent, detail): (i64, i64, String) =
+            (row.try_get("id")?, row.try_get("parent")?, row.try_get("detail")?);
+        let depth = depths.get(&parent).map_or(0, |depth| depth + 1);
+        depths.insert(id, depth);
+        lines.push(format!("{}{detail}", "  ".repeat(depth)));
+    }
+    Ok(lines)
+}
+
+/// The indexes that the posts' and the subscribers' searches and pages read on PostgreSQL, by the names that the
+/// migrations gave them.
+pub struct Indexes {
+    full_text: String,
+    author: String,
+    trigrams: Vec<String>,
+}
+
+impl Indexes {
+    /// The indexes on `engine`, which only PostgreSQL's checks name.
+    pub async fn of(engine: &str) -> laravel::Result<Option<Self>> {
+        if engine != "postgres" {
+            return Ok(None);
+        }
+        let mut indexes: Vec<(String, String, String)> = Vec::new();
+        let rows = db::default_connection()?
+            .query(
+                "select tablename, indexname, indexdef from pg_indexes \
+                 where schemaname = current_schema() and tablename in ('posts', 'subscribers')",
+            )
+            .select()
+            .await?;
+        for row in rows {
+            indexes.push((row.try_get(0)?, row.try_get(1)?, row.try_get(2)?));
+        }
+        let named = |table: &str, definition: &str| -> Vec<String> {
+            indexes
+                .iter()
+                .filter(|(on, _, def)| on == table && def.contains(definition))
+                .map(|(_, name, _)| name.clone())
+                .collect()
+        };
+        let one = |table: &str, definition: &str| {
+            named(table, definition)
+                .into_iter()
+                .next()
+                .ok_or_else(|| laravel::Error::msg(format!("{table} has no index on `{definition}`")))
+        };
+        let trigrams = named("subscribers", "gin_trgm_ops");
+        if trigrams.len() != 3 {
+            return Err(laravel::Error::msg(format!(
+                "the subscribers' search has {} trigram indexes, not 3",
+                trigrams.len()
+            )));
+        }
+        Ok(Some(Self {
+            full_text: one("posts", "to_tsvector")?,
+            author: one("posts", "(user_id")?,
+            trigrams,
+        }))
+    }
+}
+
+/// What a case's plan must show: the plan of the statement that `reads` names and that holds `holds`, with every node
+/// of `shows` and none of `lacks`.
+struct Expected {
+    reads: Reads,
+    holds: &'static str,
+    shows: Vec<String>,
+    lacks: Vec<&'static str>,
+}
+
+/// A statement of a list's request, by what it reads of a table.
+#[derive(Clone, Copy)]
+enum Reads {
+    /// The page of records, which selects them by their key first.
+    Page(&'static str),
+    /// The count of the records that the list matches.
+    Count(&'static str),
+}
+
+impl Reads {
+    fn of(self, sql: &str) -> bool {
+        ['"', '`'].iter().any(|quote| match self {
+            Self::Page(table) => sql.starts_with(&format!("select {quote}{table}{quote}.{quote}id{quote}")),
+            Self::Count(table) => {
+                sql.starts_with("select count(*)") && sql.contains(&format!("from {quote}{table}{quote}"))
+            }
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Page(_) => "page",
+            Self::Count(_) => "count",
+        }
+    }
+}
+
+/// What the plan of the case `name` must show on `engine` at `rows` rows. A search's page and count read every match,
+/// as the posts' relevance does, so their plans start from the indexes. The subscribers' page, in their key's order,
+/// may walk the key until it holds a page of matches, so their count, which reads them all up to its limit, is the one
+/// that must use the trigram indexes, and only once the table is large: PostgreSQL plans a small one by its status's
+/// B-tree index.
+fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> Option<Expected> {
+    let scan = |index: &str| format!("Bitmap Index Scan on {index}");
+    match (engine, name, indexes) {
+        ("postgres", "posts: search" | "posts: search for pho", Some(indexes)) => Some(Expected {
+            reads: Reads::Page("posts"),
+            holds: "websearch_to_tsquery",
+            shows: vec![scan(&indexes.full_text)],
+            lacks: vec!["Seq Scan on posts"],
+        }),
+        ("postgres", "posts: search an author", Some(indexes)) => Some(Expected {
+            reads: Reads::Page("posts"),
+            holds: "websearch_to_tsquery",
+            shows: vec!["BitmapOr".to_owned(), scan(&indexes.full_text), scan(&indexes.author)],
+            lacks: vec!["Seq Scan on posts"],
+        }),
+        ("postgres", "posts: last page", Some(_)) => Some(Expected {
+            reads: Reads::Page("posts"),
+            holds: "order by",
+            shows: vec!["Index Scan Backward".to_owned()],
+            lacks: vec![],
+        }),
+        ("postgres", "subscribers: search", Some(indexes)) if rows >= 100_000 => Some(Expected {
+            reads: Reads::Count("subscribers"),
+            holds: "ilike",
+            shows: std::iter::once("BitmapOr".to_owned())
+                .chain(indexes.trigrams.iter().map(|index| scan(index)))
+                .collect(),
+            lacks: vec!["Seq Scan on subscribers"],
+        }),
+        ("sqlite", "posts: search" | "posts: search an author" | "posts: search for pho", _) => Some(Expected {
+            reads: Reads::Page("posts"),
+            holds: "posts_fts",
+            shows: vec!["SCAN posts_fts VIRTUAL TABLE INDEX".to_owned()],
+            lacks: vec!["SCAN posts"],
+        }),
+        _ => None,
+    }
+}
+
+/// Checks the plan of the case `name` on `engine` at `rows` rows against the indexes its search or its order counts
+/// on.
+pub fn check(engine: &str, name: &str, rows: u64, plans: &[Plan], indexes: Option<&Indexes>) -> Result<(), String> {
+    let Some(expected) = expected(engine, name, rows, indexes) else {
+        return Ok(());
+    };
+    let reads = expected.reads.name();
+    let Some(plan) = plans
+        .iter()
+        .find(|plan| expected.reads.of(&plan.sql) && plan.sql.contains(expected.holds))
+    else {
+        return Err(format!("read no {reads} with {}", expected.holds));
+    };
+    if let Some(error) = &plan.error {
+        return Err(format!("has no plan for its {reads}: {error}"));
+    }
+    if let Some(node) = expected.shows.iter().find(|node| !shows(&plan.lines, node)) {
+        return Err(format!("plans its {reads} without {node}"));
+    }
+    if let Some(node) = expected.lacks.iter().find(|node| shows(&plan.lines, node)) {
+        return Err(format!("plans its {reads} with {node}"));
+    }
+    Ok(())
+}
+
+/// Whether a line of `lines` holds the node `node`, followed by the line's end or by a space, so that `SCAN posts`
+/// isn't `SCAN posts_fts`.
+fn shows(lines: &[String], node: &str) -> bool {
+    lines.iter().any(|line| {
+        line.match_indices(node)
+            .any(|(at, _)| line[at + node.len()..].chars().next().is_none_or(|next| next == ' '))
+    })
+}

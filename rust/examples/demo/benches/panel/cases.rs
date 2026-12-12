@@ -10,12 +10,13 @@ use halogen::action::DeleteBulkAction;
 use halogen::export::MAX_ROWS;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
-use laravel::model::row;
+use laravel::model::{create, row};
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 use laravel::{queue, storage};
 
+use crate::plans;
 use crate::report::{Case, Failed, Scale, thousands};
 use crate::seed::forge;
 use crate::{HEAP, QUERIES, Settings};
@@ -48,6 +49,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let panel = || app.halogen::<User>().tenant(&forge);
     let mut run = Run {
         settings,
+        indexes: plans::Indexes::of(&settings.engine).await?,
         scale: Scale {
             rows,
             seed_seconds,
@@ -217,6 +219,42 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
+    // A reader's dish, searched as an editor types it, without its accents, which the full-text index folds. No seeded
+    // post names it, so the case files one and takes it away after.
+    let title = "Phở Hà Nội, from the stall to the stack";
+    let pho = create!(Post {
+        publication_id: forge.id,
+        user_id: admin.id,
+        title,
+        slug: "pho-ha-noi-from-the-stall-to-the-stack",
+        excerpt: Some(title.to_owned()),
+        content: Some(format!("<p>{title}.</p>")),
+    })
+    .await?;
+    let search_pho = || {
+        visit(
+            panel()
+                .search("pho")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        )
+    };
+    run.visit("posts: search for pho", async |_| Ok(search_pho())).await;
+    let shown = search_pho().await;
+    let found = serde_json::from_str::<serde_json::Value>(&shown.text())
+        .ok()
+        .and_then(|page| {
+            page.pointer("/props/records/data")?
+                .as_array()
+                .map(|records| records.iter().any(|record| record["id"].as_i64() == Some(pho.id)))
+        })
+        .unwrap_or_default();
+    if !found {
+        run.fail("posts: search for pho", format!("didn't find \"{title}\""));
+    }
+    Post::query().filter(Post::id.eq(pho.id)).delete().await?;
+
     // The oldest posts, on the list's last page, which the list reads from its end.
     let total = Post::query().count().await?;
     run.visit("posts: last page", async |_| {
@@ -372,6 +410,7 @@ async fn staff(role: Role) -> laravel::Result<User> {
 
 struct Run<'a> {
     settings: &'a Settings,
+    indexes: Option<plans::Indexes>,
     scale: Scale,
 }
 
@@ -409,10 +448,15 @@ impl Run<'_> {
         self.record(name, case)
     }
 
-    /// Keeps the numbers of the case `name`, or records why it failed.
+    /// Keeps the numbers of the case `name`, and fails it when it didn't answer, or when one of its plans lacks
+    /// an index that it counts on.
     fn record(&mut self, name: &str, case: laravel::Result<Case>) -> Option<&mut Case> {
         match case {
             Ok(case) => {
+                let (engine, rows, indexes) = (&self.settings.engine, self.scale.rows, self.indexes.as_ref());
+                if let Err(error) = plans::check(engine, name, rows, &case.plans, indexes) {
+                    self.fail(name, error);
+                }
                 self.scale.cases.push(case);
                 self.scale.cases.last_mut()
             }
@@ -448,7 +492,9 @@ impl Run<'_> {
             ..
         } = *self.settings;
         let started = Instant::now();
-        check(&request(0).await?.await, answer)?;
+        let first = request(0).await?;
+        let (response, statements) = plans::capture(async { first.await }).await;
+        check(&response, answer)?;
         then().await?;
 
         let (mut times, mut queries, mut heap) = (Vec::new(), Vec::new(), Vec::new());
@@ -481,6 +527,7 @@ impl Run<'_> {
             gzip_bytes: crate::bundle::gzip_len(&payload),
             peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
             rows: None,
+            plans: plans::explain(&self.settings.engine, statements).await,
         })
     }
 }
