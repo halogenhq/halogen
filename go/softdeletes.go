@@ -112,6 +112,9 @@ func (r *Resource[M, U]) trashScope(ctx context.Context, query schema.TableQuery
 }
 
 func (r *Resource[M, U]) deleteRecord(ctx context.Context, record *M) error {
+	if r.records != nil {
+		return r.deleteStored(ctx, record)
+	}
 	if !r.HasSoftDeletes() {
 		return model.Delete(ctx, record)
 	}
