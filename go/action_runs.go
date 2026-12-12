@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -366,6 +365,8 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
+		// The action may write the stored files before it fails.
+		stored.hold(r)
 		result, err = action.Handle(r, current, input)
 		if err != nil {
 			return err
@@ -413,6 +414,8 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The action may write the stored files before it fails.
+	stored.hold(r)
 	result, err := action.Handle(r, nil, input)
 	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
@@ -454,7 +457,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 		return pg.transaction(r, run)
 	}
 
-	return db.Transaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
 // current returns the record that a run of action runs on: record, or for

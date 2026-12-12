@@ -16,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
@@ -635,7 +634,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 		return write(r)
 	}
 
-	return db.Transaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+	return inWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
 // schemaProp returns the resource's schema as the user sees it as a once

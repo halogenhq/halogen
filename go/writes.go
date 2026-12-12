@@ -55,9 +55,14 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 		return r.store(req)
 	}
 
-	return db.TransactionValue(req, func(ctx context.Context) (any, error) {
-		return r.store(req.WithContext(ctx))
+	var record any
+	err := inWriteTransaction(req, func(ctx context.Context) error {
+		var err error
+		record, err = r.store(req.WithContext(ctx))
+		return err
 	})
+
+	return record, err
 }
 
 // store creates a record of the request's input.
@@ -105,7 +110,10 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 		if err := model.Create(req, record); err != nil {
 			return nil, err
 		}
+		stored.hold(req)
 	} else {
+		// A replaced create may write before it fails.
+		stored.hold(req)
 		created, err := r.createRecord(req, record)
 		if err != nil {
 			return nil, err
@@ -190,7 +198,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		return r.update(req, record.(*M))
 	}
 
-	return db.Transaction(req, func(ctx context.Context) error {
+	return inWriteTransaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
 			return r.update(req, record.(*M))
@@ -305,6 +313,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	if err := model.Update(req, record, values); err != nil {
 		return err
 	}
+	stored.hold(req)
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err

@@ -485,30 +485,68 @@ type storedFile struct {
 
 // storedFiles is the files that a save, or an action's run, stored: once it
 // commits, it deletes the uploads it took and the files that the record no
-// longer holds; when it fails, it deletes the copies it made, and the
-// uploads stay for the user to save again.
+// longer holds; when it fails before anything could hold the copies it made,
+// it deletes them, and the uploads stay for the user to save again.
 type storedFiles struct {
 	uploads  []storedFile
 	stored   []storedFile
 	replaced []storedFile
+	// held is whether the database may hold the stored files whatever comes
+	// after: a write reached it outside a transaction that the failure rolls
+	// back.
+	held bool
+}
+
+// hold marks the stored files as ones that the database may hold from now
+// on, unless the write on ctx runs in a transaction that Halogen opened for
+// it, which its failure rolls back.
+func (s *storedFiles) hold(ctx context.Context) {
+	if s != nil && !rollsBack(ctx) {
+		s.held = true
+	}
 }
 
 // settle commits the files once the outermost transaction of ctx commits,
-// when err, the save's outcome, is nil, or else discards them, and returns
-// err.
+// when err, the save's outcome, is nil or comes after the database took
+// them, or else deletes the copies, and returns err. A commit that never
+// comes leaves the copies where they are, since nothing tells of a rollback.
 func (s *storedFiles) settle(ctx context.Context, err error) error {
 	if s == nil {
 		return err
 	}
-	if err != nil {
+	if err != nil && !s.held {
 		deleteAll(ctx, s.stored)
 		return err
 	}
-
-	return db.AfterCommit(ctx, func(ctx context.Context) error {
+	committed := db.AfterCommit(ctx, func(ctx context.Context) error {
 		deleteAll(ctx, slices.Concat(s.uploads, s.replaced))
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	return committed
+}
+
+// writeTransaction is the key of the context of a transaction that Halogen
+// opened around a write, which the write's failure rolls back.
+type writeTransaction struct{}
+
+// inWriteTransaction runs write in a transaction whose failure rolls back
+// what write did, with the context that says so.
+func inWriteTransaction(ctx context.Context, write func(ctx context.Context) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		return write(context.WithValue(ctx, writeTransaction{}, true))
+	})
+}
+
+// rollsBack reports whether ctx is inside a transaction that Halogen opened
+// around a write, which the write's failure rolls back.
+func rollsBack(ctx context.Context) bool {
+	inside, _ := ctx.Value(writeTransaction{}).(bool)
+
+	return inside
 }
 
 // deleteAll deletes each file, and reports a file that it can't delete, as
@@ -1086,8 +1124,10 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 				row[image.Name] = jsontext.Value("null")
 				continue
 			}
+			// A missing image stays as it is stored, null, "" or [], which
+			// the column shows as its default image or its placeholder.
 			paths, ok := pathsOf(value)
-			if !ok {
+			if !ok || len(paths) == 0 {
 				continue
 			}
 			urls := make([]string, len(paths))
@@ -1099,13 +1139,8 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 				urls[i] = url
 			}
 			var resolved any = urls
-			var held any
-			if json.Unmarshal(value, &held) == nil {
-				if _, one := held.(string); one {
-					resolved = urls[0]
-				} else if held == nil {
-					continue
-				}
+			if _, one := decoded(value).(string); one {
+				resolved = urls[0]
 			}
 			encoded, err := json.Marshal(resolved)
 			if err != nil {
