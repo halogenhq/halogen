@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -152,9 +153,25 @@ func (SendIssue) Authorize(ctx context.Context, user *models.User, issue *models
 	return policies.SendIssue(issue)(ctx, user)
 }
 
-// Handle queues the issue's email to each subscribed reader, then marks it
-// sent.
+// Handle claims the issue by marking it sent, then queues its email to each
+// subscribed reader. Of two sends that run at once, both of which read the
+// issue unsent, only the one whose update finds it unsent mails anyone. The
+// panel runs the send in a transaction, whose commit the emails wait for,
+// and which a failure rolls back with the claim.
 func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User, _ struct{}) (*action.Result, error) {
+	claimed, err := model.Query[models.Issue]().
+		WhereEq("id", issue.ID).
+		Where("status", "!=", models.IssueStatusSent).
+		Update(ctx, db.Values{"status": models.IssueStatusSent, "sent_at": date.Now(ctx).UTC()})
+	if err != nil {
+		return nil, err
+	}
+	if claimed == 0 {
+		return nil, auth.Deny("The issue is already sent.")
+	}
+	if err := model.Refresh(ctx, issue); err != nil {
+		return nil, err
+	}
 	readers, err := model.Query[models.Subscriber]().
 		WhereEq("publication_id", issue.PublicationID).
 		WhereEq("status", models.SubscriberStatusSubscribed).
@@ -170,9 +187,6 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		if err := mail.To(mail.Addr(reader.Email)).Queue(ctx, email); err != nil {
 			return nil, err
 		}
-	}
-	if err := model.Update(ctx, issue, db.Values{"status": models.IssueStatusSent, "sent_at": date.Now(ctx).UTC()}); err != nil {
-		return nil, err
 	}
 	if len(readers) == 1 {
 		return action.Success("Sent to 1 reader."), nil

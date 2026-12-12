@@ -3,6 +3,7 @@ package audience
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -282,4 +284,51 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	halogentest.AssertRecordActionHidden(t, linh.Get(view), "", "send-issue")
 	halogentest.CallAction(linh, view, "send-issue", nil).AssertForbidden()
 	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+}
+
+// Two editors who send the same issue at once both find it unsent, and
+// both runs go on the queue: the first run that marks it sent mails the
+// readers, and the other is refused.
+func TestOfTwoSendsOfAnIssueAtOnceOneMailsTheReaders(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := models.Subscriber{PublicationID: forge.ID, Email: "ada@example.com", FirstName: "Ada", Status: models.SubscriberStatusSubscribed}
+	if err := model.Create(ctx, &reader); err != nil {
+		t.Fatal(err)
+	}
+	readers, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", forge.ID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := models.Issue{
+		PublicationID: forge.ID,
+		Number:        103,
+		Subject:       "Go 1.27 lands",
+		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
+			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
+		}},
+	}
+	if err := model.Create(ctx, &issue); err != nil {
+		t.Fatal(err)
+	}
+	first, second := issue, issue
+	sent := mailtest.New(client)
+
+	if _, err := (admin.SendIssue{}).Handle(ctx, &first, nil, struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (admin.SendIssue{}).Handle(ctx, &second, nil, struct{}{}); web.StatusOf(err) != http.StatusForbidden {
+		t.Errorf("the second send fails with %v, want a 403", err)
+	}
+	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+	if first.Status != models.IssueStatusSent || first.SentAt == nil {
+		t.Errorf("the sent issue is %s, sent at %v", first.Status, first.SentAt)
+	}
 }
