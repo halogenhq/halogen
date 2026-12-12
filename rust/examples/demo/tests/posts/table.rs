@@ -118,12 +118,16 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
     );
     let reading_time = column(&index, "reading_time").expect("the reading time column");
     assert_eq!(
-        (&reading_time["numeric"], &reading_time["suffix"]),
-        (&json!({ "decimalPlaces": 0 }), &json!(" min"))
+        (
+            &reading_time["component"],
+            &reading_time["type"],
+            &reading_time["suffix"]
+        ),
+        (&json!("TextInputColumn"), &json!("number"), &json!("min"))
     );
     assert_eq!(
-        (&reading_time["alignment"], &reading_time["visibleFrom"]),
-        (&json!("end"), &json!("3xl"))
+        (&reading_time["nullable"], &reading_time["visibleFrom"]),
+        (&json!(true), &json!("3xl"))
     );
     assert_eq!(
         (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
@@ -309,8 +313,13 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         ("B pitch", Stage::Pitch, 200),
         ("C draft", Stage::Draft, 400),
         ("D draft", Stage::Draft, 800),
-        ("E ready", Stage::Ready, 1_600),
-        ("F ready", Stage::Ready, 3_200),
+        ("E draft", Stage::Draft, 100),
+        ("F draft", Stage::Draft, 100),
+        ("G draft", Stage::Draft, 100),
+        ("H draft", Stage::Draft, 100),
+        ("I draft", Stage::Draft, 100),
+        ("J ready", Stage::Ready, 1_600),
+        ("K ready", Stage::Ready, 3_200),
     ] {
         create!(Post::factory() { user: &admin, title: title, stage: stage, fee: fee })
             .recycle(&forge)
@@ -320,22 +329,22 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
     let page = app
         .halogen()
         .tenant(&forge)
-        .query([("group", "stage"), ("sort", "title"), ("per_page", "5")])
+        .query([("group", "stage"), ("sort", "title"), ("per_page", "10")])
         .index::<PostResource>()
         .acting_as_staff(&admin)
         .await
         .assert_halogen();
     page.equals(
         "summaries",
-        json!({ "page": { "fee": { "sum": 3_100 } }, "all": { "fee": { "sum": 6_300 } } }),
+        json!({ "page": { "fee": { "sum": 3_600 } }, "all": { "fee": { "sum": 6_800 } } }),
     );
     // The ready stage goes on to the next page, and its total counts both of its posts.
     page.equals(
         "groups",
         json!([
             { "key": "pitch", "title": "Pitch", "start": 0, "count": 2, "summaries": { "fee": { "sum": 300 } } },
-            { "key": "draft", "title": "Draft", "start": 2, "count": 2, "summaries": { "fee": { "sum": 1_200 } } },
-            { "key": "ready", "title": "Ready", "start": 4, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
+            { "key": "draft", "title": "Draft", "start": 2, "count": 7, "summaries": { "fee": { "sum": 1_700 } } },
+            { "key": "ready", "title": "Ready", "start": 9, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
         ]),
     );
     Ok(())
