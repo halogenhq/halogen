@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -60,8 +61,13 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Confirmed readers, whom the list shows by default.
+	confirmed := time.Now()
 	reader := func(first, last, email string) models.Subscriber {
-		subscriber := models.Subscriber{PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}}}
+		subscriber := models.Subscriber{
+			PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}},
+			Status: models.SubscriberStatusSubscribed, ConfirmedAt: &confirmed,
+		}
 		if err := model.Create(ctx, &subscriber); err != nil {
 			t.Fatal(err)
 		}
