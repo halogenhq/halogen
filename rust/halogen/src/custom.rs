@@ -8,7 +8,8 @@
 //! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
 //! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
 //! ([`CustomElements`](crate::CustomElements)). Each one's `Props` are described by a
-//! `<name>.schema.json` beside its component, which the renderer's TypeScript is generated from.
+//! `<name>.schema.json` beside its component, and a field's, column's or entry's `Value` under the
+//! schema's `$defs`, which the renderer's TypeScript is generated from.
 
 use std::any::{Any, TypeId};
 use std::future::Future;
@@ -34,7 +35,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, Searchable};
+use crate::model_column::{HoldsValue, ModelColumn, Searchable};
 use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
@@ -49,7 +50,8 @@ use crate::{Admin, PanelId};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives the field's props with `Props` as `component.props`, and
-/// the field's value, which it writes back as the JSON that the column decodes from.
+/// the field's state, the JSON of its [`Value`](Self::Value), which it writes back for the form to
+/// decode.
 ///
 /// ```ignore
 /// #[derive(Serialize)]
@@ -62,9 +64,10 @@ use crate::{Admin, PanelId};
 /// impl CustomField for MapPicker {
 ///     const COMPONENT: &'static str = "MapPicker";
 ///     type Props = MapPickerProps;
+///     type Value = Location;
 /// }
 ///
-/// MapPicker::new(Meetup::location, MapPickerProps { zoom: 13 }).required()
+/// MapPicker::new(Venue::location, MapPickerProps { zoom: 13 }).required()
 /// ```
 ///
 /// The field validates and writes like a built-in: its rules, conditions and visibility are the
@@ -76,6 +79,11 @@ pub trait CustomField: 'static {
 
     /// What the component receives besides the field's own props.
     type Props: Serialize;
+
+    /// The value that the component writes, without its `Option`: the field binds to a column of
+    /// this type or an `Option` of it, and the component's `.schema.json` describes its JSON under
+    /// `$defs`.
+    type Value: FormValue;
 
     /// The field of `column`, with `props` for its component.
     ///
@@ -90,7 +98,7 @@ pub trait CustomField: 'static {
     fn new<M, C>(column: C, props: Self::Props) -> HostField<M, C::Value>
     where
         C: ModelColumn<M>,
-        C::Value: FormValue,
+        C::Value: FormValue + HoldsValue<Self::Value>,
     {
         HostField {
             field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
@@ -110,6 +118,9 @@ pub trait CustomColumn: 'static {
     /// What the component receives besides the column's own props.
     type Props: Serialize;
 
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
     /// The column of `column`, with `props` for its component.
     ///
     /// # Panics
@@ -120,7 +131,11 @@ pub trait CustomColumn: 'static {
         reason = "the implementing type names the component; `new` builds its column"
     )]
     #[track_caller]
-    fn new<M, C: ModelColumn<M>>(column: C, props: Self::Props) -> HostColumn<M, C::Value> {
+    fn new<M, C>(column: C, props: Self::Props) -> HostColumn<M, C::Value>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
         HostColumn {
             column: Column::new(column.name()),
             component: component_name(Self::COMPONENT),
@@ -142,6 +157,9 @@ pub trait CustomEntry: 'static {
     /// What the component receives besides the entry's own props.
     type Props: Serialize;
 
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
     /// The entry of `column`, with `props` for its component.
     ///
     /// # Panics
@@ -152,7 +170,11 @@ pub trait CustomEntry: 'static {
         reason = "the implementing type names the component; `new` builds its entry"
     )]
     #[track_caller]
-    fn new<M, C: ModelColumn<M>>(column: C, props: Self::Props) -> HostEntry<M> {
+    fn new<M, C>(column: C, props: Self::Props) -> HostEntry<M>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
         HostEntry {
             entry: EntryBase::new(column.name()),
             component: component_name(Self::COMPONENT),
@@ -1058,19 +1080,23 @@ mod tests {
 
     struct Picker;
 
+    // Bound to `Post::BODY`, an `Option<String>`, and to `Post::TITLE`, a `String`.
     impl CustomField for Picker {
         const COMPONENT: &'static str = "MapPicker";
         type Props = PickerProps;
+        type Value = String;
     }
 
     impl CustomColumn for Picker {
         const COMPONENT: &'static str = "MapPreview";
         type Props = PickerProps;
+        type Value = String;
     }
 
     impl CustomEntry for Picker {
         const COMPONENT: &'static str = "MapPreview";
         type Props = PickerProps;
+        type Value = String;
     }
 
     #[test]
@@ -1095,6 +1121,9 @@ mod tests {
         assert_eq!(fields[0].name(), "body");
         assert!(fields[0].is_nullable());
         assert!(!fields[0].rules().is_empty());
+
+        let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
+        assert!(!FormComponent::<Post>::fields(&picker)[0].is_nullable());
     }
 
     #[test]
@@ -1238,6 +1267,7 @@ mod tests {
         impl CustomColumn for Nameless {
             const COMPONENT: &'static str = " ";
             type Props = ();
+            type Value = String;
         }
         let _ = Nameless::new(Post::TITLE, ());
     }

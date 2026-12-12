@@ -82,8 +82,8 @@ pub use halogen_schema::{
 pub use http::PanelUser;
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, Position,
-    RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, Numeric,
+    Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};

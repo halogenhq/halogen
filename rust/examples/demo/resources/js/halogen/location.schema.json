@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "LocationProps",
-    "description": "What the `LocationColumn` and `LocationEntry` components receive besides their own props.",
+    "description": "What the `LocationColumn` and `LocationEntry` components receive besides their own props, and under `$defs` the `Location` that they show.",
     "type": "object",
     "properties": {
         "zoom": {
@@ -14,5 +14,24 @@
     "required": [
         "zoom"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "$defs": {
+        "Location": {
+            "description": "A place on the map, in degrees.",
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "additionalProperties": false
+        }
+    }
 }

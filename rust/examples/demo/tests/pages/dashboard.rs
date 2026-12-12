@@ -9,7 +9,9 @@ use app::admin::actions::Approve;
 use app::admin::dashboard::{AdminDashboard, AudienceDashboard, RemoveBouncedReaders};
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
-use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
+use app::models::{
+    Category, Comment, CommentStatus, Location, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue,
+};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
@@ -402,15 +404,21 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
         json!({ "title": null, "startsAt": null, "venue": null, "location": null, "calendarUrl": null }),
     );
 
-    let place = json!({ "lat": 21.0285, "lng": 105.8542 });
-    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: place.clone() }).await?;
+    let place = Location {
+        lat: 21.0285,
+        lng: 105.8542,
+    };
+    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: place }).await?;
     create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
     create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
     create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;
     let page = next().await.assert_halogen_partial_reload();
     page.equals("widget:next-meetup.title", "Rust Hanoi")
         .equals("widget:next-meetup.venue", "The Hanoi Hub")
-        .equals("widget:next-meetup.location", place);
+        .equals(
+            "widget:next-meetup.location",
+            json!({ "lat": 21.0285, "lng": 105.8542 }),
+        );
     // Its month on the Calendar, through the page's typed URL.
     let calendar = page
         .prop("widget:next-meetup.calendarUrl")

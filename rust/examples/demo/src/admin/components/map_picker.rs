@@ -1,8 +1,10 @@
 use halogen::custom::CustomField;
 use serde::Serialize;
 
+use crate::models::Location;
+
 /// What the `MapPicker` control receives besides its field's props, which
-/// `resources/js/halogen/map-picker.schema.json` describes.
+/// `resources/js/halogen/map-picker.schema.json` describes, with its `Location` under its `$defs`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapPickerProps {
@@ -11,11 +13,12 @@ pub struct MapPickerProps {
     pub zoom: u8,
 }
 
-/// A venue's place on the map, as `{ "lat": .., "lng": .. }`, picked with the `MapPicker` control of the
-/// demo's asset module (`public/build/halogen-extensions.js`).
+/// A venue's place on the map, picked with the `MapPicker` control of the demo's asset module
+/// (`public/build/halogen-extensions.js`).
 pub struct MapPicker;
 
 impl CustomField for MapPicker {
     const COMPONENT: &'static str = "MapPicker";
     type Props = MapPickerProps;
+    type Value = Location;
 }

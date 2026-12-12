@@ -25,7 +25,7 @@ export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) 
                     { key: 'where', label: 'Where', value: data.venue ?? 'Online' },
                 ]}
             />
-            {data.location && <PlaceLink value={data.location} zoom={15} />}
+            {data.location && <PlaceLink location={data.location} zoom={15} />}
             {data.calendarUrl && (
                 <Link href={data.calendarUrl} className="underline underline-offset-4">
                     See the month on the Calendar

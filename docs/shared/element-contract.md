@@ -27,18 +27,18 @@ A tag is lowercase with a hyphen, and `halogen-` starts none of yours. A name is
 
 | Kind | Core type | Assigned properties |
 |---|---|---|
-| Field | `HalogenFieldElement<P>` | `component`, `value`, `controlId`, `describedBy`, `error`, `disabled` |
-| Column | `HalogenColumnElement<P>` | `column`, `value`, `record` |
-| Entry | `HalogenEntryElement<P>` | `component`, `value` |
+| Field | `HalogenFieldElement<P, V>` | `component`, `value`, `controlId`, `describedBy`, `error`, `disabled` |
+| Column | `HalogenColumnElement<P, V>` | `column`, `value`, `record` |
+| Entry | `HalogenEntryElement<P, V>` | `component`, `value` |
 | Filter | `HalogenFilterElement<P>` | `filter`, `value`, `labelId` |
 | Layout | `HalogenLayoutElement<P>` | `component`, `slotNames` |
 | Widget | `HalogenWidgetElement<P>` | `widget`, `data` |
 | Hook | `HalogenHookElement<P>` | `props` |
 | Page | `HalogenPageElement<P>` | `pageTitle`, `maxContentWidth`, `props` |
 
-A field's, an entry's and a layout's own props are in `component.props`, a column's in `column.props` and a filter's in `filter.props`. A widget receives its data as `data`. Each property is a JavaScript value, never JSON in an HTML attribute.
+`P` is the type of the element's own props and `V` the type of the value that a field writes and a column or an entry shows, both generated from the component's `.schema.json`, the value from its `$defs`. A field's, an entry's and a layout's own props are in `component.props`, a column's in `column.props` and a filter's in `filter.props`. A widget receives its data as `data`. Each property is a JavaScript value, never JSON in an HTML attribute.
 
-A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties. A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, `undefined` while the filter is off, and its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
+A field's, a column's and an entry's `value` is `null` for a record that holds none. A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties. A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, `undefined` while the filter is off, and its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
 
 A column's tooltip and description, a filter's chips and a layout's place in its parent's grid and its visibility are the panel's: it draws them around the element, from the schema.
 
@@ -46,7 +46,7 @@ A column's tooltip and description, a filter's chips and a layout's place in its
 
 | Event | Source | Detail | Result |
 |---|---|---|---|
-| `halogen-change` | Field | The value to submit | Updates the form's state |
+| `halogen-change` | Field | The value to submit, a `V` or `null` | Updates the form's state |
 | `halogen-change` | Filter | The filter's value, or `undefined` to turn it off | Visits the list with the filter's value |
 | Native `focusout` | A field's control | The native event | Marks the field touched and runs its live update on blur |
 | `halogen-layout` | Page | `{ title?, breadcrumbs? }` | Updates the layout's title and breadcrumbs |

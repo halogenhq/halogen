@@ -1,0 +1,16 @@
+use {{ trait_path }};
+use serde::Serialize;
+
+/// What the `{{ name }}` component receives besides its own schema's props, which
+/// `resources/js/halogen/{{ kebab }}.schema.json` describes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct {{ name }}Props {}
+
+/// {{ what }} the `{{ name }}` component of the asset module renders.
+pub struct {{ name }};
+
+impl {{ trait }} for {{ name }} {
+    const COMPONENT: &'static str = "{{ name }}";
+    type Props = {{ name }}Props;
+}

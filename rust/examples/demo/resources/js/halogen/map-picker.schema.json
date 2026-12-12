@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "MapPickerProps",
-    "description": "What the `MapPicker` control receives besides its field's props.",
+    "description": "What the `MapPicker` control receives besides its field's props, and under `$defs` the `Location` that it writes.",
     "type": "object",
     "properties": {
         "center": {
@@ -23,5 +23,24 @@
         "center",
         "zoom"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "$defs": {
+        "Location": {
+            "description": "A place on the map, in degrees.",
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "additionalProperties": false
+        }
+    }
 }
