@@ -121,3 +121,28 @@ func TestAnAccountPageThatTakesAFieldOfThePanelsStopsTheBoot(t *testing.T) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
+
+func TestTheAccountPagesPasswordsAreRevealable(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).PasswordReset()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+
+	for path, passwords := range map[string]int{"/admin/login": 1, "/admin/reset-password/token?email=ann@example.com": 2} {
+		form := guest.Get(path).AssertOK().Prop[struct {
+			Components []struct {
+				Name       string `json:"name"`
+				Type       string `json:"type"`
+				Revealable bool   `json:"revealable"`
+			} `json:"components"`
+		}]("form")
+		revealable := 0
+		for _, field := range form.Components {
+			if field.Type == "password" && field.Revealable {
+				revealable++
+			}
+		}
+		if revealable != passwords {
+			t.Errorf("%s has %d revealable passwords", path, revealable)
+		}
+	}
+}
