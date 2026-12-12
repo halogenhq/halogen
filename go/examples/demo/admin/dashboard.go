@@ -1,0 +1,114 @@
+package admin
+
+import (
+	"context"
+	_ "embed"
+	"strconv"
+	"time"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
+	halogenwidgets "halogenhq.dev/halogen/widgets"
+
+	"demo/admin/widgets"
+	"demo/models"
+	"demo/policies"
+)
+
+// newsroomKey is a key of the newsroom's own catalog of messages.
+type newsroomKey string
+
+// newsroomDays labels the dashboards' range of days.
+const newsroomDays newsroomKey = "dashboard.days"
+
+var (
+	//go:embed lang/newsroom/en.json
+	newsroomEn []byte
+	//go:embed lang/newsroom/vi.json
+	newsroomVi []byte
+)
+
+// newsroomCatalog is the newsroom's messages, in English and Vietnamese, the
+// keys of the Rust edition's that the Go edition's pages show.
+var newsroomCatalog = i18n.NewCatalog("newsroom", newsroomDays).Messages("en", newsroomEn).Messages("vi", newsroomVi)
+
+// days is the dashboards' range of days, which their widgets read.
+func days(f *widgets.DashboardFilters) *form.DateRangePicker {
+	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))
+}
+
+// dashboards returns the panel's dashboards: its home, the newsroom's
+// figures for the days and the section that its filters choose, which the
+// browser keeps, and the audience desk's overview, for the staff who may see
+// readers, whose filters open from its header.
+func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen.DashboardPage[models.User] {
+	home := halogen.NewDashboard[models.User, widgets.DashboardFilters]("").
+		PersistFilters().
+		Filters(func(f *widgets.DashboardFilters) *form.Form {
+			return form.New(
+				days(f),
+				form.NewSelect(&f.CategoryID).
+					Relationship(&f.Category, "name").
+					Label("Section").
+					Placeholder("Every section").
+					VisibleFor(policies.ViewAnyCategories),
+			).Columns(2)
+		}).
+		Widgets(
+			halogenwidgets.New(widgets.AudienceOverview{}).Eager().ColumnSpanFull(),
+			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee),
+			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
+			halogenwidgets.New(widgets.PostsByCategory{}),
+		)
+	audience := halogen.NewDashboard[models.User, widgets.DashboardFilters]("audience").
+		Title("Audience").
+		NavigationLabel("Overview").
+		NavigationIcon("chart-line").
+		NavigationGroup(deskAudience).
+		NavigationSort(0).
+		FiltersInModal().
+		VisibleFor(policies.ManageSubscribers).
+		Filters(func(f *widgets.DashboardFilters) *form.Form { return form.New(days(f)) }).
+		Widgets(
+			halogenwidgets.New(widgets.NewSubscribers{}).Cache(10*time.Minute, time.Hour).VisibleFrom(schema.ContainerSizeLG),
+		).
+		HeaderActions(action.NewPageAction(RemoveBouncedReaders{}))
+
+	return []halogen.DashboardPage[models.User]{home, audience}
+}
+
+// RemoveBouncedReaders takes the readers whose address bounced off the
+// title's mailing list for good, from the audience desk's dashboard.
+type RemoveBouncedReaders struct{}
+
+func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Remove bounced readers").
+		Icon("mail-x").
+		RequiresConfirmation().
+		ModalDescription("The readers whose address bounced leave the mailing list for good.")
+}
+
+func (RemoveBouncedReaders) Authorize(ctx context.Context, user *models.User) error {
+	return policies.ManageSubscribers()(ctx, user)
+}
+
+func (RemoveBouncedReaders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
+	publication, _ := halogen.TenantKey[int64](ctx)
+	removed, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", publication).
+		WhereEq("status", models.SubscriberStatusBounced).
+		Delete(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if removed == 1 {
+		return action.Success("One bounced reader was removed."), nil
+	}
+
+	return action.Success(strconv.FormatInt(removed, 10) + " bounced readers were removed."), nil
+}

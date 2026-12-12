@@ -69,7 +69,8 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues"}) {
 		t.Errorf("Events holds %v", got)
 	}
-	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/subscribers", "/admin/forge/issues"}) {
+	// The desk's own dashboard leads it.
+	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/audience", "/admin/forge/subscribers", "/admin/forge/issues"}) {
 		t.Errorf("Audience holds %v", got)
 	}
 
