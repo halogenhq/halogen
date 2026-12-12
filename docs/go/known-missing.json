@@ -34,12 +34,9 @@
       "reason": "actions have no place in other panels (T70.38), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
-      "page": "actions/queued-actions",
-      "phase": "P70"
-    },
-    {
       "page": "actions/reference",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "undo (T70.29), a bulk handler over the whole selection (T70.28) and ResourceURLAction with its count badge (T70.17) remain open"
     },
     {
       "page": "actions/results",
@@ -78,10 +75,6 @@
       "phase": "P59"
     },
     {
-      "page": "concepts/writes",
-      "phase": "P70"
-    },
-    {
       "page": "deployment/checklist",
       "phase": "P70",
       "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on"
@@ -117,10 +110,6 @@
     },
     {
       "page": "deployment/realtime",
-      "phase": "P70"
-    },
-    {
-      "page": "deployment/workers",
       "phase": "P70"
     },
     {
@@ -452,7 +441,8 @@
     },
     {
       "page": "reference/boot-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "impersonation, whose refusal the page lists, remains open (T70.36)"
     },
     {
       "page": "reference/boot-configuration",
@@ -495,7 +485,8 @@
     },
     {
       "page": "reference/events",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the account events (T70.36) and the discussions' events (T70.37) remain open"
     },
     {
       "page": "reference/filament-map",
@@ -740,7 +731,8 @@
     },
     {
       "page": "testing/actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the undo assertions wait on undoable runs (T70.29)"
     },
     {
       "page": "testing/assistant",
