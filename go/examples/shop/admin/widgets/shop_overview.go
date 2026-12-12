@@ -2,6 +2,7 @@
 // over the last 30 days, its revenue per week and its orders by status.
 package widgets
 
+//#region tutorial/dashboard/1
 import (
 	"context"
 	"time"
@@ -90,3 +91,5 @@ func total(o *models.Order) *numeric.Decimal { return &o.Total }
 
 // joinedAt is when a customer first ordered from the shop.
 func joinedAt(c *models.Customer) *time.Time { return &c.CreatedAt }
+
+//#endregion tutorial/dashboard/1
