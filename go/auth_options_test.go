@@ -16,16 +16,19 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// reader is a user who receives mail.
+// reader is a user whose address may be verified, and who receives mail.
 type reader struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email"`
+	ID       int64  `json:"id"`
+	Email    string `json:"email"`
+	Verified bool   `json:"-"`
 }
 
-func (r reader) AuthIdentifier() string     { return strconv.FormatInt(r.ID, 10) }
-func (reader) AuthPassword() string         { return "" }
-func (reader) AuthRememberToken() string    { return "" }
-func (r *reader) MailAddress() mail.Address { return mail.Address{Email: r.Email} }
+func (r reader) AuthIdentifier() string       { return strconv.FormatInt(r.ID, 10) }
+func (reader) AuthPassword() string           { return "" }
+func (reader) AuthRememberToken() string      { return "" }
+func (r reader) HasVerifiedEmail() bool       { return r.Verified }
+func (r reader) EmailForVerification() string { return r.Email }
+func (r *reader) MailAddress() mail.Address   { return mail.Address{Email: r.Email} }
 
 func readers() func(context.Context, *reader) error {
 	return func(context.Context, *reader) error { return nil }

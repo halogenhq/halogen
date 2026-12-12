@@ -39,7 +39,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	logged := auth.User[U](r)
 	var user *schema.PanelUser
 	member := false
-	if logged != nil {
+	// The verification prompt and a denied user's error page share these
+	// props too, so the user's data goes only to a user the panel lets in.
+	if logged != nil && p.mayUsePanel(logged) {
 		allowed, err := isAllowed(auth.Authorize(r, p.access))
 		if err != nil {
 			return nil, err

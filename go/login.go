@@ -176,12 +176,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	}
 	dispatch(r, LoggedIn{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
 
-	target := urls.To(r, p.path)
-	if intended, ok := r.Session().Pull[string](p.intendedKey()); ok && intended != "" {
-		target = intended
-	}
-
-	return web.Redirect(target)
+	return p.redirectIntended(r)
 }
 
 // throttled returns the message of a login over its limit, which names the

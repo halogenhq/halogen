@@ -15,13 +15,14 @@ import (
 const defaultTimebox = 500 * time.Millisecond
 
 // accountOptions are how the panel's account pages answer: their paths,
-// their timebox and their password inputs.
+// their timebox, their password inputs and the email verification gate.
 type accountOptions struct {
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string
 	timebox                    time.Duration
 	withoutRevealablePasswords bool
+	emailVerification          bool
 }
 
 // LoginRouteSlug sets the login page's path segment, login unless set, as
@@ -124,7 +125,7 @@ func (p *Panel[U]) accountSlugs() []string {
 
 // accountProblems returns what keeps the account pages from working.
 func (p *Panel[U]) accountProblems() []error {
-	return p.passwordResetProblems()
+	return append(p.passwordResetProblems(), p.emailVerificationProblems()...)
 }
 
 // revealable returns whether the password inputs of the panel's own forms

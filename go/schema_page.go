@@ -451,6 +451,9 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(p, r, err)
 	}
+	if PanelPage[U](pg) == p.profile {
+		p.askVerificationLink(r)
+	}
 	if notification == nil {
 		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
 	}

@@ -2,6 +2,7 @@ package panel
 
 import (
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
@@ -25,7 +26,7 @@ var withMenuActions = laraveltest.OptionFunc(func(_ testing.TB, options *laravel
 func writer(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
 	t.Helper()
 	ctx := client.Context()
-	user := models.User{Name: "Minh Le", Email: email, Password: "unused", Role: role, Locale: "en"}
+	user := models.User{Name: "Minh Le", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
 	if err := model.Create(ctx, &user); err != nil {
 		t.Fatal(err)
 	}

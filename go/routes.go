@@ -33,8 +33,9 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			route.Post("/"+p.loginSlug(), p.login)
 			p.passwordResetRoutes(route)
 		})
-		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
-		member.Post("/logout", p.logout).Name("logout")
+		signedIn := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
+		signedIn.Post("/logout", p.logout).Name("logout")
+		member := p.emailVerificationRoutes(signedIn)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
