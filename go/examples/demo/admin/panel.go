@@ -73,6 +73,9 @@ func Panel() *halogen.Panel[models.User] {
 		// and abandoned drafts can't fill the newsroom's disk.
 		FilesDisk("local").
 		MaxPendingUploadBytes(64*1024*1024).
+		// The deploy sends traffic to a release once its tables and its
+		// queue pass the checks of halogen:doctor.
+		ReadinessRoute().
 		Translations("vi", vi).
 		Catalog(newsroomCatalog).
 		LocaleFunc(locale).
