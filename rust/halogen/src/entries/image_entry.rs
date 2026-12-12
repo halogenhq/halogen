@@ -27,6 +27,7 @@ pub struct ImageEntry<M, V, A = Undescribed> {
     entry: EntryBase<M>,
     builtin: schema::ImageEntry,
     storage: Option<FileStorage>,
+    checks_file_existence: bool,
     value: PhantomData<fn() -> (V, A)>,
 }
 
@@ -47,6 +48,7 @@ impl<M, V> ImageEntry<M, V> {
             entry: EntryBase::new(column.name()),
             builtin: schema::ImageEntry::default(),
             storage: None,
+            checks_file_existence: false,
             value: PhantomData,
         }
     }
@@ -69,6 +71,7 @@ impl<M, V> ImageEntry<M, V> {
             entry: self.entry,
             builtin: self.builtin,
             storage: self.storage,
+            checks_file_existence: self.checks_file_existence,
             value: PhantomData,
         }
     }
@@ -113,6 +116,14 @@ impl<M, V, A> ImageEntry<M, V, A> {
     /// visibility and no [`disk`](Self::disk) reads the images from the default disk.
     pub fn visibility(mut self, visibility: FileVisibility) -> Self {
         self.storage.get_or_insert_default().set_visibility(visibility);
+        self
+    }
+
+    /// Checks that each image's file is on the entry's [`disk`](Self::disk) before the View page
+    /// shows it: a missing file shows as no image, which the [`default_url`](Self::default_url) or the
+    /// placeholder stands in for, rather than as a broken one. Each check is a request to the disk.
+    pub fn check_file_existence(mut self) -> Self {
+        self.checks_file_existence = true;
         self
     }
 
@@ -192,20 +203,30 @@ impl<M: 'static, V> EntryKind<M> for ImageEntry<M, V, Described> {
         .into()
     }
 
-    /// Puts the URLs of the images on the entry's disk in place of their paths.
+    /// Puts the URLs of the images on the entry's disk in place of their paths, without the images
+    /// whose files are missing when the entry checks them.
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
             match state {
-                Value::String(path) => *path = storage.url(path).await?,
+                Value::String(path) => {
+                    *state = match self.checks_file_existence && !storage.exists(path).await? {
+                        true => Value::Null,
+                        false => Value::String(storage.url(path).await?),
+                    };
+                }
                 Value::Array(paths) => {
-                    for path in paths {
-                        if let Value::String(path) = path {
-                            *path = storage.url(path).await?;
+                    let mut urls = Vec::with_capacity(paths.len());
+                    for path in paths.drain(..) {
+                        match path {
+                            Value::String(path) if self.checks_file_existence && !storage.exists(&path).await? => {}
+                            Value::String(path) => urls.push(Value::String(storage.url(&path).await?)),
+                            other => urls.push(other),
                         }
                     }
+                    *paths = urls;
                 }
                 _ => {}
             }

@@ -78,6 +78,11 @@ impl FileStorage {
         disk(self.disk.as_deref())
     }
 
+    /// Whether the file at `path` is on the disk.
+    pub(crate) async fn exists(&self, path: &str) -> laravel::Result<bool> {
+        self.disk()?.exists(path).await
+    }
+
     /// The URL of the file at `path`: its public URL, or for a private file, a signed URL that lasts
     /// 30 minutes.
     pub(crate) async fn url(&self, path: &str) -> laravel::Result<String> {

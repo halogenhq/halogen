@@ -256,6 +256,26 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    storage::fake("local")?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, cover: "covers/cleaned-up.png", cover_licensed: true })
+        .recycle(&forge)
+        .await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.infolist.components.8.placeholder", "No cover")
+        .equals("record.cover", json!(null));
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;

@@ -482,10 +482,12 @@ impl PostResource {
                 .label("Article")
                 .placeholder("Not written yet")
                 .column_span_full(),
-            // The `local` disk is private: the cover shows by a signed URL that expires.
+            // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
+            // that a storage cleanup removed shows as no cover.
             ImageEntry::new(Post::cover)
                 .alt("Cover")
                 .disk("local")
+                .check_file_existence()
                 .placeholder("No cover")
                 .column_span_full(),
             TextEntry::new(Post::seo_title)
