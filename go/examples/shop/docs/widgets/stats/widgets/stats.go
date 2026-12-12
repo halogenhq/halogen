@@ -2,7 +2,6 @@ package widgets
 
 import (
 	"context"
-	"net/url"
 	"time"
 
 	"go.laravel.com/model"
@@ -35,9 +34,10 @@ func Carrier() *widgets.Stat {
 
 //#region widgets/stats/5
 
-// CustomerCount counts the customers whom the user may list.
+// CustomerCount counts the customers whom the user may list, labelled
+// Customers.
 func CustomerCount(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.Count(c.Scope(model.Query[models.Customer]())).Stat(ctx, "Customers")
+	return widgets.Count(c.Scope(model.Query[models.Customer]())).Stat(ctx)
 }
 
 //#endregion widgets/stats/5
@@ -48,11 +48,11 @@ func CustomerCount(ctx context.Context, c *widgets.Context[models.User, struct{}
 func OrderSizes(ctx context.Context, c *widgets.Context[models.User, struct{}]) ([]*widgets.Stat, error) {
 	orders := c.Scope(model.Query[models.Order]())
 	total := func(o *models.Order) *numeric.Decimal { return &o.Total }
-	average, err := widgets.Avg(orders, total).Stat(ctx, "Average order")
+	average, err := widgets.Avg(orders, total).Label("Average order").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	largest, err := widgets.Max(orders, total).Stat(ctx, "Largest order")
+	largest, err := widgets.Max(orders, total).Label("Largest order").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func OrderSizes(ctx context.Context, c *widgets.Context[models.User, struct{}]) 
 
 // OutOfStock counts the products that none are left of.
 func OutOfStock(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.Count(c.Scope(model.Query[models.Product]()).WhereEq("stock", 0)).Stat(ctx, "Out of stock")
+	return widgets.Count(c.Scope(model.Query[models.Product]()).WhereEq("stock", 0)).Label("Out of stock").Stat(ctx)
 }
 
 //#endregion widgets/stats/7
@@ -78,7 +78,8 @@ func OutOfStock(ctx context.Context, c *widgets.Context[models.User, struct{}]) 
 func NewCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
 	return widgets.Count(c.Scope(model.Query[models.Customer]())).
 		ComparePrevious(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, 30).
-		Stat(ctx, "New customers")
+		Label("New customers").
+		Stat(ctx)
 }
 
 //#endregion widgets/stats/8
@@ -128,7 +129,7 @@ func DailyOrders(ctx context.Context, c *widgets.Context[models.User, struct{}])
 	for i, day := range days {
 		points[i] = day.Aggregate
 	}
-	stat, err := widgets.Count(orders).Stat(ctx, "Orders")
+	stat, err := widgets.Count(orders).Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -152,18 +153,20 @@ func RisingReturns() *widgets.Stat {
 // ListLinks leads the pending orders to the list's Pending tab, and the
 // archived products to the list filtered by their status.
 func ListLinks(ctx context.Context) ([]*widgets.Stat, error) {
-	orders, err := admin.Orders().IndexURL(ctx)
+	pending, err := widgets.NewListURL(admin.Orders()).Tab("pending").URL(ctx)
 	if err != nil {
 		return nil, err
 	}
-	products, err := admin.Products().IndexURL(ctx)
+	archived, err := widgets.NewListURL(admin.Products()).
+		Filter(func(p *models.Product) *models.ProductStatus { return &p.Status }, models.ProductStatusArchived).
+		URL(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	return []*widgets.Stat{
-		widgets.NewStat("Pending", 12).URL(orders + "?" + url.Values{"tab": {"pending"}}.Encode()),
-		widgets.NewStat("Archived", 3).URL(products + "?" + url.Values{"filter[status]": {"archived"}}.Encode()),
+		widgets.NewStat("Pending", 12).URL(pending),
+		widgets.NewStat("Archived", 3).URL(archived),
 	}, nil
 }
 

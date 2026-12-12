@@ -29,11 +29,11 @@ func (CustomerOrders) Content(ctx context.Context, c *widgets.Context[models.Use
 	paid := c.Scope(model.Query[models.Order]()).
 		WhereEq("customer_id", customer).
 		WhereNe("status", models.OrderStatusCancelled)
-	orders, err := widgets.Count(paid).Stat(ctx, "Orders")
+	orders, err := widgets.Count(paid).Label("Orders").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spent, err := widgets.Sum(paid, func(o *models.Order) *numeric.Decimal { return &o.Total }).Stat(ctx, "Spent")
+	spent, err := widgets.Sum(paid, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -19,11 +19,11 @@ func (StockLevels) Content(ctx context.Context, c *widgets.Context[models.User, 
 	if id := c.Filters().CategoryID; id != nil {
 		products = products.WhereEq("category_id", *id)
 	}
-	units, err := widgets.Sum(products, func(p *models.Product) *int { return &p.Stock }).Stat(ctx, "Units in stock")
+	units, err := widgets.Sum(products, func(p *models.Product) *int { return &p.Stock }).Label("Units in stock").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	soldOut, err := widgets.Count(products.WhereEq("stock", 0)).Stat(ctx, "Sold out")
+	soldOut, err := widgets.Count(products.WhereEq("stock", 0)).Label("Sold out").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
