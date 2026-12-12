@@ -168,7 +168,7 @@ func filterValue(value any) (schema.FilterValue, error) {
 		return schema.FilterValue{Values: values}, nil
 	}
 
-	return schema.FilterValue{}, fmt.Errorf("its value is a %T: give a text, a list of texts or a schema.FilterValue", value)
+	return schema.FilterValue{}, fmt.Errorf("its value is of type %T: give a text, a list of texts or a schema.FilterValue", value)
 }
 
 func (*TableWidget[M]) component() string { return "TableWidget" }

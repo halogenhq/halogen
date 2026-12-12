@@ -102,7 +102,7 @@ func TestATableWidgetFailsWithWhatItsSettersFoundWrong(t *testing.T) {
 		Limit(0))
 	for _, want := range []string{
 		"its columns: a field of type string isn't a column of order",
-		"its filter placed: its value is a int: give a text, a list of texts or a schema.FilterValue",
+		"its filter placed: its value is of type int: give a text, a list of texts or a schema.FilterValue",
 		"it shows at most 0 records: give Limit one or more",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
