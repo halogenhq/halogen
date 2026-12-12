@@ -83,7 +83,7 @@ type entry[C any] struct {
 	columnSpan      *schema.Responsive[schema.ColumnSpan]
 	columnStart     *schema.Responsive[int]
 	columnOrder     *schema.Responsive[int]
-	suffixAction    string
+	suffixAction    reflect.Type
 	suffixURLAction interface {
 		BindAction(target bind.ActionTarget) (bind.ActionItem, error)
 	}
@@ -214,11 +214,14 @@ func (e *entry[C]) OpenURLInNewTab() C {
 	return e.self
 }
 
-// SuffixAction shows the resource's record action named name, one of its
+// SuffixAction shows the resource's record action A, one of its
 // RecordActions or ViewHeaderActions, after the value, on the record that
-// the View page shows. An infolist's entry alone takes it.
-func (e *entry[C]) SuffixAction(name string) C {
-	e.suffixAction = name
+// the View page shows. An infolist's entry alone takes it, and the panel
+// fails to boot when the resource offers no A:
+//
+//	entries.NewTextEntry(&p.PublishedAt).SuffixAction[Publish]()
+func (e *entry[C]) SuffixAction[A any]() C {
+	e.suffixAction = action.TypeOf(new(A))
 
 	return e.self
 }
@@ -325,7 +328,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		}
 	}
 	b.entry.Lazy = place.Lazy
-	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != "" || e.suffixURLAction != nil) {
+	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != nil || e.suffixURLAction != nil) {
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
 	b.entry.VisibleFor = allowedBy(append(slices.Clone(place.VisibleFor), e.visibleFor)...)

@@ -46,6 +46,8 @@ type post struct {
 
 type user struct{ ID int64 }
 
+type publish struct{}
+
 func (user) AuthIdentifier() string    { return "" }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
@@ -103,7 +105,7 @@ func TestAFormsEntryTakesNeitherAnAudienceNorARecordsVisibilityNorASuffixAction(
 		"VisibleFunc": func(p *post) form.Component {
 			return entries.NewTextEntry(&p.Title).VisibleFunc(func(*post) bool { return true })
 		},
-		"SuffixAction": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).SuffixAction("publish") },
+		"SuffixAction": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).SuffixAction[publish]() },
 	} {
 		probe, p := bind.NewProbe[post]()
 		_, err := form.New(entry(p)).BindForm(probe)

@@ -325,12 +325,18 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
+	return halogen.Kebab(TypeOf(action).Name())
+}
+
+// TypeOf returns the type of action, a value or a pointer to one, which an
+// entry's SuffixAction[A] names as A.
+func TypeOf(action any) reflect.Type {
 	t := reflect.TypeOf(action)
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 
-	return halogen.Kebab(t.Name())
+	return t
 }
 
 // checkTarget fails for an action over another model or user than the

@@ -65,7 +65,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				Since().
 				DateTimeTooltip().
 				Placeholder("Not published").
-				SuffixAction("publish"),
+				SuffixAction[Publish](),
 			entries.NewTextEntry(&p.ExpiresOn).Date().Placeholder("Never"),
 			entries.NewTextEntry(&p.ReadingTime).Numeric(0).Suffix(" min").Placeholder("Not timed"),
 		),

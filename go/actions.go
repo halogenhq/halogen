@@ -409,6 +409,17 @@ func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
 	return nil, false
 }
 
+// findActionOf returns the action of the type t among items.
+func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) {
+	for _, action := range bind.Actions(items) {
+		if action.Type == t {
+			return action, true
+		}
+	}
+
+	return nil, false
+}
+
 // Toast returns the toast as the page receives it.
 func (n *Notification) Toast() schema.Notification {
 	return n.toast
