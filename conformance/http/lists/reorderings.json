@@ -34,7 +34,7 @@
                 "from": "/admin/forge/categories",
                 "json": { "keys": ["opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
             },
-            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
@@ -90,14 +90,17 @@
                 "path": "/admin/forge/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "followRedirects": true,
                 "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases"] }
             },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "toasts": [{ "status": "danger", "title": "The list changed since it loaded. Reorder it again.", "$etc": true }]
+                    "toasts": [{ "status": "danger", "title": "Danh sách đã thay đổi kể từ khi tải. Hãy sắp xếp lại.", "$etc": true }]
                 },
                 "props": {
                     "records": {
