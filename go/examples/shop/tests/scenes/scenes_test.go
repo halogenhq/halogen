@@ -30,6 +30,7 @@ import (
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/database/factories"
+	confirmation "shop/docs/actions/confirmation/admin"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
@@ -71,10 +72,13 @@ import (
 	viewpagereading "shop/docs/resources/view-page/reading"
 	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
 	colorcolumn "shop/docs/tables/color-column/admin"
+	editablecells "shop/docs/tables/editable-cells/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
+	pagination "shop/docs/tables/pagination/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
+	selectcolumn "shop/docs/tables/select-column/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
@@ -136,6 +140,9 @@ var scenes = map[string]func() resource{
 	"forms/date-time-picker/3": customer(datetimepicker.Birthday),
 	"forms/date-time-picker/6": order(datetimepicker.Warehouse),
 
+	"actions/confirmation/1":        orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
+	"actions/confirmation/3":        orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
+	"actions/confirmation/4":        orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
@@ -268,6 +275,22 @@ var scenes = map[string]func() resource{
 	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
 	"tables/toggle-column/4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
+	},
+
+	"tables/editable-cells/1": func() resource {
+		return products().Form(editablecells.ProductForm).Table(editablecells.ProductsTable)
+	},
+	"tables/pagination/1": orderTable(pagination.OrdersTable),
+	"tables/pagination/6": func() resource {
+		return halogen.NewResource[models.Category, models.User]().Policy(halogen.Policy[models.Category, models.User]{
+			ViewAny: policies.ViewAnyCategories, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory,
+		}).Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).Table(pagination.CategoriesTable)
+	},
+	"tables/select-column/1": func() resource {
+		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)
+	},
+	"tables/select-column/4": func() resource {
+		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ShippingStages(o)) })
 	},
 }
 
