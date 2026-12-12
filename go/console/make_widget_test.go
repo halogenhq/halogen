@@ -14,7 +14,7 @@ func TestTheWidgetStubRendersGoForEachKind(t *testing.T) {
 	}{
 		{map[string]any{}, `widgets.NewStatsOverview(widgets.NewStat("Orders Overview", 0))`},
 		{map[string]any{"Chart": true}, `func (OrdersOverview) Heading(*widgets.Context[models.User, struct{}]) string`},
-		{map[string]any{"Model": "Order", "Headline": "Orders", "Plural": "orders"}, `widgets.Count(c.Scope(model.Query[models.Order]())).Stat(ctx, "Orders")`},
+		{map[string]any{"Model": "Order", "Headline": "Orders", "Plural": "orders"}, `widgets.Count(c.Scope(model.Query[models.Order]())).Stat(ctx)`},
 		{
 			map[string]any{"Model": "Order", "Headline": "Orders", "Plural": "orders", "Chart": true, "DateField": "PlacedAt", "Date": "*time.Time"},
 			`Trend(func(m *models.Order) **time.Time { return &m.PlacedAt })`,

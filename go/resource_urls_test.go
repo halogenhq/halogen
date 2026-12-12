@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
@@ -83,4 +84,27 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
 		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/mark-as-shipped")
+}
+
+func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*post) auth.Ability[staffer] { return all() }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	// The shelf creates nothing, so its form may leave the title out.
+	archived := posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").WithoutCreatePage().
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Disabled()) })
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts, archived)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	if posts.Labels().Slug != "posts" || archived.Labels().Slug != "archived-posts" {
+		t.Errorf("the slugs are %q and %q", posts.Labels().Slug, archived.Labels().Slug)
+	}
+	editor.Get("/admin/posts/create").AssertOK()
+	editor.Get("/admin/archived-posts/create").AssertNotFound()
+	editor.PostJSON("/admin/archived-posts", map[string]any{"title": "Shelved"}).AssertNotFound()
 }

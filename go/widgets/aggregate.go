@@ -5,9 +5,11 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"math"
+	"math/big"
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -15,6 +17,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
@@ -66,6 +69,7 @@ type Aggregate[M any] struct {
 	query    *model.Builder[M]
 	function function
 	column   string
+	label    string
 	kind     kind
 	compare  *comparison
 	problem  error
@@ -77,9 +81,13 @@ type comparison struct {
 	days int
 }
 
-// Count returns the number of query's rows.
+// Count returns the number of query's rows, whose stat is labelled with the
+// model's name in the plural, as its resource's navigation item is: "Blog
+// Posts" for BlogPost.
 func Count[M any](query *model.Builder[M]) *Aggregate[M] {
-	return &Aggregate[M]{query: query, function: functionCount, kind: kindInteger}
+	label := halogen.NewLabels(reflect.TypeFor[M]().Name()).NavigationLabel
+
+	return &Aggregate[M]{query: query, function: functionCount, label: label, kind: kindInteger}
 }
 
 // Sum returns the sum of column over query's rows.
@@ -102,10 +110,12 @@ func Max[M any, V Summable](query *model.Builder[M], column func(m *M) *V) *Aggr
 	return of(query, functionMax, column)
 }
 
-// of returns the aggregate function of column over query's rows.
+// of returns the aggregate function of column over query's rows, whose
+// stat is labelled with the column's label.
 func of[M any, V Summable](query *model.Builder[M], function function, column func(m *M) *V) *Aggregate[M] {
 	aggregate := &Aggregate[M]{query: query, function: function, kind: kindOf(reflect.TypeFor[V]())}
-	aggregate.column, aggregate.problem = columnOf(column)
+	field, err := fieldOf(column)
+	aggregate.column, aggregate.label, aggregate.problem = field.Column, field.Label(), err
 	if function == functionAvg && aggregate.kind == kindInteger {
 		aggregate.kind = kindFloat
 	}
@@ -130,36 +140,51 @@ func kindOf(t reflect.Type) kind {
 
 // columnOf returns the column of M that field points into.
 func columnOf[M, V any](field func(m *M) *V) (string, error) {
-	probe, m := bind.NewProbe[M]()
-	resolved, err := probe.Resolve(field(m))
-	if err != nil {
-		return "", err
-	}
+	resolved, err := fieldOf(field)
 
-	return resolved.Column, nil
+	return resolved.Column, err
+}
+
+// fieldOf returns the field of M that field points into.
+func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
+	probe, m := bind.NewProbe[M]()
+
+	return probe.Resolve(field(m))
+}
+
+// Label sets the label of the aggregate's stat, in place of the model's
+// name in the plural for a count, or the column's label.
+func (a *Aggregate[M]) Label(label string) *Aggregate[M] {
+	a.label = label
+
+	return a
 }
 
 // ComparePrevious windows a stat to the last days days by its date column,
-// and compares its value with that of the days before them.
+// one day or more, and compares its value with that of the days before
+// them, which the stat shows as "+12% vs the previous 30 days".
 func (a *Aggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days int) *Aggregate[M] {
 	column, err := columnOf(date)
 	if err != nil {
 		a.problem = err
 		return a
 	}
-	if days < 1 {
+	if days < 0 {
 		a.problem = fmt.Errorf("a stat compares the last %d days with the days before them: give ComparePrevious one day or more", days)
 		return a
 	}
-	a.compare = &comparison{date: column, days: days}
+	a.compare = &comparison{date: column, days: max(days, 1)}
 
 	return a
 }
 
-// Stat returns the aggregate's value as the stat labelled label: the number
-// of rows, or for a column the sum of none is 0, and an average, a smallest
-// and a largest value of none is null.
-func (a *Aggregate[M]) Stat(ctx context.Context, label string) (*Stat, error) {
+// Stat returns the aggregate's value as its stat: the number of rows, or
+// for a column the sum of none is 0, and an average, a smallest and a
+// largest value of none is null. A numeric.Decimal column's average is
+// divided exactly, rounded half to even to the scale of the column's sum,
+// and sent as text.
+func (a *Aggregate[M]) Stat(ctx context.Context) (*Stat, error) {
+	label := a.label
 	if a.problem != nil {
 		return nil, fmt.Errorf("the %s stat: %w", label, a.problem)
 	}
@@ -202,16 +227,11 @@ func (a *Aggregate[M]) value(ctx context.Context, query *model.Builder[M]) (json
 	case a.function == functionCount:
 		count, err := query.Count(ctx)
 		return wire(count), new(float64(count)), err
-	case a.function == functionAvg && a.kind == kindDecimal:
-		sum, err := query.Sum[numeric.Decimal](ctx, a.column)
-		if err != nil {
-			return nil, nil, err
-		}
-		count, err := query.WhereNotNull(a.column).Count(ctx)
-		if err != nil || count == 0 {
+	case a.isExactAverage():
+		average, err := a.exactAverage(ctx, query)
+		if err != nil || average == nil {
 			return jsontext.Value("null"), nil, err
 		}
-		average := sum.Div(numeric.FromInt(int64(count)), max(sum.Scale(), 0))
 		return wire(average.String()), new(average.Float64()), nil
 	case a.function == functionAvg || a.kind == kindFloat:
 		var value *float64
@@ -257,6 +277,73 @@ func (a *Aggregate[M]) value(ctx context.Context, query *model.Builder[M]) (json
 	}
 
 	return wire(value.String()), &float, nil
+}
+
+// isExactAverage reports whether the aggregate averages a numeric.Decimal
+// column, which it divides itself from the column's sum and count: a
+// database's average of a decimal is a float on SQLite, which holds about
+// 15 significant digits of an amount.
+func (a *Aggregate[M]) isExactAverage() bool {
+	return a.function == functionAvg && a.kind == kindDecimal
+}
+
+// averageRow is the sum and the count of a column's values, which one
+// query reads.
+type averageRow struct {
+	Total *numeric.Decimal `db:"total"`
+	Count int64            `db:"counted"`
+}
+
+// exactAverage returns the average of the aggregate's column over query's
+// rows, nil without a value.
+func (a *Aggregate[M]) exactAverage(ctx context.Context, query *model.Builder[M]) (*numeric.Decimal, error) {
+	column := db.From(ctx).Dialect().Quote(a.column)
+	rows, err := db.TableSub(query.Select(a.column), "halogen_rows").
+		SelectRaw("sum(" + column + ") as total, count(" + column + ") as counted").
+		Get[averageRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return decimalAverage(rows[0].Total, rows[0].Count), nil
+}
+
+// decimalAverage returns sum divided by count, rounded half to even to
+// sum's scale, which is the column's on PostgreSQL and MySQL and the stored
+// values' on SQLite, or nil without a value.
+func decimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
+	if sum == nil || count == 0 {
+		return nil
+	}
+	scale := max(sum.Scale(), 0)
+	quotient, ok := new(big.Rat).SetString(sum.String())
+	if !ok {
+		return nil
+	}
+	quotient.Quo(quotient, new(big.Rat).SetInt64(count))
+	quotient.Mul(quotient, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)))
+	whole, remainder := new(big.Int).QuoRem(quotient.Num(), quotient.Denom(), new(big.Int))
+	twice := new(big.Int).Lsh(new(big.Int).Abs(remainder), 1)
+	if c := twice.Cmp(quotient.Denom()); c > 0 || c == 0 && whole.Bit(0) == 1 {
+		whole.Add(whole, big.NewInt(int64(quotient.Num().Sign())))
+	}
+	digits := new(big.Int).Abs(whole).String()
+	if len(digits) <= scale {
+		digits = strings.Repeat("0", scale-len(digits)+1) + digits
+	}
+	text := digits
+	if scale > 0 {
+		text = digits[:len(digits)-scale] + "." + digits[len(digits)-scale:]
+	}
+	if whole.Sign() < 0 {
+		text = "-" + text
+	}
+	average, err := numeric.Parse(text)
+	if err != nil {
+		return nil
+	}
+
+	return &average
 }
 
 // TrendValue is a bucket of a trend: its first moment, in UTC, its
@@ -361,18 +448,20 @@ func (t *Trend[M]) Get(ctx context.Context) ([]TrendValue, error) {
 }
 
 // bucketRow is a bucket that the database read: its key, the aggregate
-// over its rows and how many of them have a value.
+// over its rows, or their sum for an exact average, and how many of them
+// have a value.
 type bucketRow struct {
-	Bucket string   `db:"bucket"`
-	Value  *float64 `db:"aggregate"`
-	Rows   int64    `db:"rows"`
+	Bucket string           `db:"bucket"`
+	Value  *numeric.Decimal `db:"aggregate"`
+	Count  int64            `db:"counted"`
 }
 
-// bucket is a bucket's rows, read by its first moment.
+// bucket is a bucket's rows, read by its first moment: their aggregate, or
+// their sum for an exact average, and how many of them have a value.
 type bucket struct {
 	start time.Time
-	value float64
-	rows  int64
+	value numeric.Decimal
+	count int64
 }
 
 // buckets reads the aggregate per bucket of grain over the rows dated from
@@ -392,7 +481,7 @@ func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to 
 	}
 	dated := db.TableSub(rows, "halogen_rows").SelectRaw(dialect.Bucket(d, grain, d.Quote(t.date)) + " as bucket, " + value + " as value")
 	read, err := db.TableSub(dated, "halogen_buckets").
-		SelectRaw("bucket, " + aggregateSQL(a.function, "value") + " as aggregate, count(value) as rows").
+		SelectRaw("bucket, " + a.sql("value") + " as aggregate, count(value) as counted").
 		GroupBy("bucket").
 		Get[bucketRow](ctx)
 	if err != nil {
@@ -404,23 +493,27 @@ func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to 
 		if err != nil {
 			return nil, fmt.Errorf("a trend's bucket %q: %w", row.Bucket, err)
 		}
-		value := 0.0
+		value := numeric.FromInt(0)
 		if row.Value != nil {
 			value = *row.Value
 		}
-		buckets = append(buckets, bucket{start: start, value: value, rows: row.Rows})
+		buckets = append(buckets, bucket{start: start, value: value, count: row.Count})
 	}
 
 	return buckets, nil
 }
 
-// aggregateSQL returns the SQL of function over value, a column's SQL.
-func aggregateSQL(function function, value string) string {
-	if function == functionCount {
+// sql returns the SQL of the aggregate over value, a column's SQL: for an
+// exact average, the sum, which it divides itself.
+func (a *Aggregate[M]) sql(value string) string {
+	switch {
+	case a.function == functionCount:
 		return "count(*)"
+	case a.isExactAverage():
+		return "sum(" + value + ")"
 	}
 
-	return [...]string{"", "sum", "avg", "min", "max"}[function] + "(" + value + ")"
+	return [...]string{"", "sum", "avg", "min", "max"}[a.function] + "(" + value + ")"
 }
 
 // start returns the first moment of the bucket that holds at.
@@ -494,7 +587,7 @@ func (t *Trend[M]) fill(from, to, now time.Time, rows []bucket) []TrendValue {
 		values = append(values, TrendValue{
 			Start:     start,
 			Interval:  t.interval,
-			Aggregate: combine(t.aggregate.function, own),
+			Aggregate: combine(t.aggregate.function, t.aggregate.isExactAverage(), own),
 			Partial:   !now.Before(start) && now.Before(t.next(start)),
 		})
 	}
@@ -503,41 +596,51 @@ func (t *Trend[M]) fill(from, to, now time.Time, rows []bucket) []TrendValue {
 }
 
 // combine returns the aggregate of a bucket from its rows, which are its
-// own, or for a week, its days'.
-func combine(function function, rows []bucket) float64 {
+// own, or for a week, its days': an exact average divides their sums' total
+// by their counts' total.
+func combine(function function, exact bool, rows []bucket) float64 {
 	if len(rows) == 0 {
 		return 0
 	}
-	switch function {
-	case functionMin:
+	switch {
+	case function == functionMin:
 		least := math.Inf(1)
 		for _, row := range rows {
-			least = math.Min(least, row.value)
+			least = math.Min(least, row.value.Float64())
 		}
 		return least
-	case functionMax:
+	case function == functionMax:
 		most := math.Inf(-1)
 		for _, row := range rows {
-			most = math.Max(most, row.value)
+			most = math.Max(most, row.value.Float64())
 		}
 		return most
-	case functionAvg:
+	case function == functionAvg && exact:
+		total, count := numeric.FromInt(0), int64(0)
+		for _, row := range rows {
+			total, count = total.Add(row.value), count+row.count
+		}
+		if average := decimalAverage(&total, count); average != nil {
+			return average.Float64()
+		}
+		return 0
+	case function == functionAvg:
 		var weighted, count float64
 		for _, row := range rows {
-			weighted += row.value * float64(row.rows)
-			count += float64(row.rows)
+			weighted += row.value.Float64() * float64(row.count)
+			count += float64(row.count)
 		}
 		if count == 0 {
 			return 0
 		}
 		return weighted / count
 	}
-	total := 0.0
+	total := numeric.FromInt(0)
 	for _, row := range rows {
-		total += row.value
+		total = total.Add(row.value)
 	}
 
-	return total
+	return total.Float64()
 }
 
 // PartitionValue is a group of a partition: the related record's label,
@@ -547,10 +650,13 @@ type PartitionValue struct {
 	Aggregate float64
 }
 
-// partitionRow is a group that the database read.
+// partitionRow is a group that the database read: its label, the
+// aggregate over its rows, or their sum for an exact average, and how many
+// of them have a value.
 type partitionRow struct {
-	Label *string  `db:"label"`
-	Value *float64 `db:"aggregate"`
+	Label *string          `db:"label"`
+	Value *numeric.Decimal `db:"aggregate"`
+	Count int64            `db:"counted"`
 }
 
 // Partition computes the aggregate per related record of relation, a
@@ -585,9 +691,13 @@ func (a *Aggregate[M]) Partition[R any](ctx context.Context, relation func(m *M)
 		value = dialect.Quote("halogen_rows." + a.column)
 	}
 	label := dialect.Quote(related + "." + titleColumn)
+	counted := "count(*)"
+	if a.column != "" {
+		counted = "count(" + value + ")"
+	}
 	read, err := db.TableSub(a.query.Select(columns...), "halogen_rows").
 		Join(related, related+"."+found.OwnerKey, "=", "halogen_rows."+found.ForeignKey).
-		SelectRaw(label+" as label, "+aggregateSQL(a.function, value)+" as aggregate").
+		SelectRaw(label+" as label, "+a.sql(value)+" as aggregate, "+counted+" as counted").
 		GroupBy("halogen_rows."+found.ForeignKey, related+"."+titleColumn).
 		OrderBy(related + "." + titleColumn).
 		Get[partitionRow](ctx)
@@ -600,8 +710,13 @@ func (a *Aggregate[M]) Partition[R any](ctx context.Context, relation func(m *M)
 		if row.Label != nil {
 			group.Label = *row.Label
 		}
-		if row.Value != nil {
-			group.Aggregate = *row.Value
+		switch {
+		case a.isExactAverage():
+			if average := decimalAverage(row.Value, row.Count); average != nil {
+				group.Aggregate = average.Float64()
+			}
+		case row.Value != nil:
+			group.Aggregate = row.Value.Float64()
 		}
 		values = append(values, group)
 	}

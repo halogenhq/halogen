@@ -39,6 +39,8 @@ type column[C any] struct {
 	labelKey               *i18n.Label
 	sortable               bool
 	searchable             bool
+	individually           bool
+	withoutGlobalSearch    bool
 	toggleable             bool
 	toggledHiddenByDefault bool
 	width                  string
@@ -350,10 +352,13 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 		Name:        shown.field.Column,
 		Label:       label,
 		Sortable:    c.sortable,
-		Searchable:  c.searchable,
+		Searchable:  c.searchable && !c.withoutGlobalSearch,
 		Toggleable:  c.toggleable,
 		VisibleFrom: c.visibleFrom,
 		Alignment:   c.alignment,
+	}
+	if c.searchable && c.individually {
+		base.SearchableIndividually = new(true)
 	}
 	if c.toggledHiddenByDefault {
 		base.ToggledHiddenByDefault = new(true)
@@ -526,6 +531,9 @@ type bound struct {
 	label   *i18n.Label
 	source  source
 	builtin schema.BuiltinColumn
+	// custom is the column that a component of the host's asset module
+	// draws, in place of a built-in one.
+	custom *schema.CustomColumn
 	// image is whether the column shows images, which the card leaves off
 	// its meta.
 	image bool
@@ -539,6 +547,10 @@ type bound struct {
 	// action is the record action that a click on the cell runs, which the
 	// resource checks it offers.
 	action string
+	// editable, when set, is what a write of the column's cell checks.
+	editable *bind.Editable
+	// summaries is what the list computes of the column's values.
+	summaries []bind.Summary
 }
 
 // ValueColor returns the color of the cells whose value is value.

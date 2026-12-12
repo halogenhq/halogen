@@ -43,8 +43,10 @@ func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 		t.Errorf("an editor's palette offers to create a staff member: %+v", editor)
 	}
 
-	// A board member reads everything and creates nothing, so the panel
-	// sends no list, as Rust's leaves an empty one out.
-	client.ActingAs(member(models.RoleViewer)).Get("/admin/forge/staff").AssertOK().
-		AssertPropMissing("panel.creatableResources")
+	// A board member reads everything and creates nothing.
+	viewer := client.ActingAs(member(models.RoleViewer)).Get("/admin/forge/staff").AssertOK().
+		Prop[[]schema.CreatableResource]("panel.creatableResources")
+	if len(viewer) > 0 {
+		t.Errorf("a board member's palette offers %+v", viewer)
+	}
 }

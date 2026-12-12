@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -95,6 +96,7 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	navigation resourceNavigation
 	badge      func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	width      schema.Width
+	in         *Cluster
 	actions    []ActionItem
 	bound      []bind.ActionItem
 	handlers   []pageHandler[U]
@@ -135,6 +137,19 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *
 
 	return c
 }
+
+// Cluster puts the page in cl, under its path, as website/redirect-check,
+// with cl's sub-navigation and breadcrumbs, in place of its own item in the
+// sidebar.
+func (c *RegisteredPage[U]) Cluster(cl *Cluster) *RegisteredPage[U] {
+	if c.in == nil {
+		c.in, c.slug = cl, cl.path(c.slug)
+	}
+
+	return c
+}
+
+func (c *RegisteredPage[U]) cluster() *Cluster { return c.in }
 
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (c *RegisteredPage[U]) NavigationIcon(icon schema.Icon) *RegisteredPage[U] {
@@ -362,7 +377,7 @@ func (c *RegisteredPage[U]) navigationBadge(ctx context.Context, base string) (s
 // show, actions for its header actions' runs, and handlers for its
 // handlers.
 func (c *RegisteredPage[U]) routes(p *Panel[U], route *routing.Router) {
-	route.Prefix("/" + c.slug).Name(c.slug + ".").Group(func(route *routing.Router) {
+	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
 		route.Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).
 			Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
@@ -394,14 +409,26 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 		width = schema.NewNullable(c.width)
 	}
 
-	return render(c.component, schema.HostPageProps{
+	props := schema.HostPageProps{
 		Title:           c.title(r),
 		MaxContentWidth: width,
 		HeaderActions:   header,
 		ActionStates:    states,
-	}, inertia.Props{"props": inertia.Lazy(func(ctx context.Context) (any, error) {
+	}
+	lazy := inertia.Props{"props": inertia.Lazy(func(ctx context.Context) (any, error) {
 		return c.props(r.WithContext(ctx), user)
-	})})
+	})}
+	if c.in != nil {
+		items, badges, err := p.clusterProps(r, c.in, c.slug)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props.SubNavigation = items
+		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(p.base(r)), {Title: props.Title}}
+		maps.Copy(lazy, badges)
+	}
+
+	return render(c.component, props, lazy)
 }
 
 // headerActionStates returns what each of a page's header actions, bound,

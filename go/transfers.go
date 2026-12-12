@@ -213,9 +213,11 @@ type transfers[U auth.Authenticatable] interface {
 // transferRoutes registers the routes of a resource's export and import:
 // POST exports, the signed stream of a streamed export, a queued export's
 // file, the import's example, POST imports and an import's failed rows.
-func (p *Panel[U]) transferRoutes(route *routing.Router, resource AnyResource) {
+func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]) {
+	resource := pages.resource
 	moves, ok := resource.(transfers[U])
 	if !ok {
+		p.recordPageRoutes(route, pages, nil)
 		return
 	}
 	handle := func(handler func(*Panel[U], *web.Request) *web.Response) web.Handler {
@@ -224,8 +226,8 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, resource AnyResource) {
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
 		route.Post("/exports", handle(moves.storeExport)).Name("store")
 		route.Get("/exports/streams/{token}", handle(moves.streamExport)).Name("stream")
-		route.Get("/{exports}/{file}", handle(moves.downloadExport)).Name("show").Where("exports", routing.In("exports"))
 	})
+	p.recordPageRoutes(route, pages, handle(moves.downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
 		route.Get("/imports/example", handle(moves.importExample)).Name("example")
 		p.importRoute(route.Post("/imports", handle(moves.storeImport)).Name("store"), resource)

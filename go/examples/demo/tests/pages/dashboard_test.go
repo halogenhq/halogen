@@ -93,7 +93,7 @@ func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T)
 		AssertProp("dashboard.filters.components.0.children.0.name", "from").
 		AssertProp("dashboard.filters.components.0.children.1.name", "to").
 		AssertProp("filterErrors", map[string]any{})
-	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "writer-fees", "new-subscribers", "posts-by-category"}) {
+	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "writer-fees", "new-subscribers", "posts-by-category", "next-meetup"}) {
 		t.Errorf("the dashboard lists %v", got)
 	}
 
@@ -128,7 +128,7 @@ func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 	halogentest.AssertWidgetHidden[widgets.WriterFees](t, page)
 	halogentest.AssertWidgetHidden[widgets.NewSubscribers](t, page)
 	halogentest.AssertWidgetVisible[widgets.PostsByCategory](t, page)
-	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "posts-by-category"}) {
+	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "posts-by-category", "next-meetup"}) {
 		t.Errorf("the author's dashboard lists %v", got)
 	}
 	if stats := halogentest.StatsOverviewData[widgets.AudienceOverview](t, page).Stats; len(stats) != 1 || stats[0].Label != "Upcoming meetups" {

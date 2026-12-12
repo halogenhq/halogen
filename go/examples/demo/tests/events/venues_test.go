@@ -205,3 +205,21 @@ func TestTheCommunityTeamBooksTheVenuesThatTheNewsroomReads(t *testing.T) {
 		return &place, model.Create(ctx, &place)
 	}, staff(t, client, models.RoleViewer), staff(t, client, models.RoleAuthor))
 }
+
+func TestTheVenuesShowAsCardsThatTheBrowserSortsAndSearches(t *testing.T) {
+	client := tests.New(t)
+	moderator := client.ActingAs(staff(t, client, models.RoleModerator))
+	venues, err := model.Query[models.Venue]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	list := moderator.Get("/admin/forge/venues").AssertOK().
+		AssertProp("resource.table.clientSide", true).
+		AssertProp("resource.table.contentGrid", map[string]any{"default": float64(1), "3xl": float64(2), "5xl": float64(3)}).
+		AssertProp("resource.table.columnsLayout.1.type", "split").
+		AssertProp("resource.table.columnsLayout.1.from", "xs").
+		AssertProp("resource.table.columnsLayout.1.components.0.type", "stack").
+		AssertProp("resource.table.columnsLayout.1.components.0.components.1.name", "city")
+	halogentest.AssertCountTableRecords(t, list, venues)
+}

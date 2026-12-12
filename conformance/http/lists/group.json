@@ -1,0 +1,90 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list groups its posts by stage, in the workflow's order that the stages' labels give, each group titled by its label, or by section, from the last name down, each group keyed by the section's key and titled by its name. The groups follow each other on the page, the default sort, by stage's value and the newest first, orders the records of each, and a group that the table doesn't offer groups nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "group": "stage", "per_page": "10" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 53, "$etc": true },
+                            { "id": 45, "$etc": true },
+                            { "id": 37, "$etc": true },
+                            { "id": 29, "$etc": true },
+                            { "id": 21, "$etc": true },
+                            { "id": 13, "$etc": true },
+                            { "id": 5, "$etc": true },
+                            { "id": 58, "$etc": true },
+                            { "id": 50, "$etc": true },
+                            { "id": 42, "$etc": true }
+                        ],
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "groups": [
+                        { "key": "pitch", "title": "Pitch", "start": 0, "count": 7 },
+                        { "key": "draft", "title": "Draft", "start": 7, "count": 3 }
+                    ],
+                    "query": { "group": { "name": "stage", "descending": false }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "group": "-category__name", "per_page": "50" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 42, "$etc": true },
+                            { "id": 18, "$etc": true },
+                            { "id": 47, "$etc": true },
+                            { "id": 39, "$etc": true },
+                            { "id": 23, "$etc": true },
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any",
+                            "$any", "$any", "$any", "$any", "$any"
+                        ],
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "groups": [
+                        { "key": "4", "title": "Tutorials", "start": 0, "count": 30 },
+                        { "key": "7", "title": "Opinion", "start": 30, "count": 10 },
+                        { "key": "1", "title": "News", "start": 40, "count": 10 }
+                    ],
+                    "query": { "group": { "name": "category__name", "descending": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "group": "published" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "groups": null,
+                    "query": { "group": null, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

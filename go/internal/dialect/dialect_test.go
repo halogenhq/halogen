@@ -1,6 +1,7 @@
 package dialect_test
 
 import (
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -42,6 +43,25 @@ func TestEachEngineFoldsCaseAndAccentsOrMatchesTheExactText(t *testing.T) {
 		if clause != c.clause || value != c.value {
 			t.Errorf("%s, folded %v: %s with %v, not %s with %v", c.dialect, c.folded, clause, value, c.clause, c.value)
 		}
+	}
+}
+
+func TestATrigramSearchFoldsThroughTheIndexedFunctionOnPostgreSQLAlone(t *testing.T) {
+	clause, value := dialect.Trigram(db.Postgres, "email", "lan_", true)
+	if want := `immutable_unaccent("email") ilike immutable_unaccent(?) escape '!'`; clause != want || value != "%lan!_%" {
+		t.Errorf("PostgreSQL: %s with %v", clause, value)
+	}
+	for _, d := range []db.Dialect{db.MySQL, db.MariaDB, db.SQLite} {
+		for _, folded := range []bool{true, false} {
+			clause, value := dialect.Trigram(d, "email", "lan_", folded)
+			contains, pattern := dialect.Contains(d, "email", "lan_", folded)
+			if clause != contains || value != pattern {
+				t.Errorf("%s, folded %v: %s, not Contains' %s", d, folded, clause, contains)
+			}
+		}
+	}
+	if clause, _ := dialect.Trigram(db.Postgres, "code", "x", false); !strings.HasPrefix(clause, "cast(") {
+		t.Errorf("an exact match on PostgreSQL is %s", clause)
 	}
 }
 

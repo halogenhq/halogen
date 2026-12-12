@@ -125,18 +125,18 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 // partRoutes registers the routes of the page's header actions, and with a
 // submit, of its form's actions and its live fields' changes.
 func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
-	path := "/" + pg.slug
+	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
 		if err := pg.allows(r); err != nil {
 			return web.Fail(err)
 		}
-		return runHeaderAction(p, r, pg.boundHeader, pg.slug)
-	}).Name(pg.slug + ".actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+		return runHeaderAction(p, r, pg.boundHeader, pg.path())
+	}).Name(name + ".actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	if pg.submit == nil {
 		return
 	}
-	route.Post(path+"/form-actions/{action}", func(r *web.Request) *web.Response { return pg.formAction(p, r) }).Name(pg.slug + ".form-actions")
-	route.Post(path+"/form-state", pg.formState).Name(pg.slug + ".form-state").Middleware(precognitionThrottle)
+	route.Post(path+"/form-actions/{action}", func(r *web.Request) *web.Response { return pg.formAction(p, r) }).Name(name + ".form-actions")
+	route.Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
 }
 
 // submitter returns the operation of the form for the user on ctx, who may
@@ -194,7 +194,7 @@ func (pg *Page[D, U]) formAction(p *Panel[U], r *web.Request) *web.Response {
 		}
 	}
 	pages := &resourcePages[U]{panel: p}
-	if err := pages.throttle(r, action.RateLimit, "form:page:"+pg.slug+"|"+name); err != nil {
+	if err := pages.throttle(r, action.RateLimit, "form:page:"+pg.path()+"|"+name); err != nil {
 		return web.Fail(err)
 	}
 	state, err := stateOf(run.State)

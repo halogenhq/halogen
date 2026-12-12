@@ -1,10 +1,13 @@
 package form
 
 import (
+	"encoding"
 	"fmt"
+	"net/netip"
 	"reflect"
 	"regexp"
 	"strings"
+	"uuid"
 
 	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
@@ -14,12 +17,19 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Scalar is the type of a column that a [TextInput] edits: text or a
-// number, a decimal, or a pointer to one for a nullable column.
+// Scalar is the type of a column that a [TextInput] edits: text, a number,
+// a decimal, a UUID or an IP address, or a pointer to one for a nullable
+// column.
 type Scalar interface {
-	~string | ~int | ~int32 | ~int64 | ~float32 | ~float64 | numeric.Decimal |
-		*string | *int | *int32 | *int64 | *float32 | *float64 | *numeric.Decimal
+	~string | ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
+		~float32 | ~float64 | numeric.Decimal | uuid.UUID | netip.Addr |
+		*string | *int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64 |
+		*float32 | *float64 | *numeric.Decimal | *uuid.UUID | *netip.Addr
 }
+
+// uuidPattern is the browser's pattern of a hyphenated UUID, which rule.UUID
+// requires on the server.
+const uuidPattern = `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
 
 // tel is Filament's pattern of a phone number.
 const tel = `^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$`
@@ -41,6 +51,7 @@ type TextInput struct {
 	inputType       schema.TextInputType
 	inputMode       schema.InputMode
 	number          numberRule
+	address         bool
 	password        bool
 	revealable      bool
 	copyable        bool
@@ -72,23 +83,30 @@ type TextInput struct {
 // Its label derives from the column's name, "Name" for name. A number
 // column's input takes a number, a whole one on an integer column, and a
 // decimal column's reads as one while it stays text, so that no float
-// rounds its digits. A page that writes a number column that isn't a
-// pointer requires it, unless the field has a default.
+// rounds its digits. An integer past what a JavaScript number holds
+// exactly travels as its text both ways. A UUID column's input requires a
+// UUID, and a netip.Addr column's an IP address. A page that writes a
+// number column that isn't a pointer requires it, unless the field has a
+// default.
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TextInput]{self: t}
 	// An empty number input sends null, which a column that isn't a pointer can't take.
 	t.needsValue = isNumber(reflect.TypeFor[V]()) && !isNullable(reflect.TypeFor[V]())
-	switch valueType(reflect.TypeFor[V]()).Kind() {
-	case reflect.Int, reflect.Int32, reflect.Int64:
+	switch column := valueType(reflect.TypeFor[V]()); {
+	case column == reflect.TypeFor[uuid.UUID]():
+		t.UUID()
+	case column == reflect.TypeFor[netip.Addr]():
+		t.IP()
+	case column == reflect.TypeFor[numeric.Decimal]():
+		t.Numeric()
+	case column.Kind() == reflect.Float32 || column.Kind() == reflect.Float64:
+		t.inputType = schema.TextInputTypeNumber
+		t.Numeric()
+	case isNumber(column):
 		t.inputType = schema.TextInputTypeNumber
 		t.Integer()
-	case reflect.Float32, reflect.Float64:
-		t.inputType = schema.TextInputTypeNumber
-		t.Numeric()
-	case reflect.Struct:
-		t.Numeric()
 	}
 
 	return t
@@ -114,6 +132,40 @@ func (t *TextInput) Tel() *TextInput {
 func (t *TextInput) URL() *TextInput {
 	t.inputMode = schema.InputModeURL
 	t.textRules = append(t.textRules, rule.URL)
+
+	return t
+}
+
+// IP requires an IPv4 or IPv6 address, without a zone.
+func (t *TextInput) IP() *TextInput {
+	t.address = true
+	t.textRules = append(t.textRules, rule.IP)
+
+	return t
+}
+
+// IPv4 requires an IPv4 address.
+func (t *TextInput) IPv4() *TextInput {
+	t.address = true
+	t.textRules = append(t.textRules, rule.IPv4)
+
+	return t
+}
+
+// IPv6 requires an IPv6 address, without a zone.
+func (t *TextInput) IPv6() *TextInput {
+	t.address = true
+	t.textRules = append(t.textRules, rule.IPv6)
+
+	return t
+}
+
+// UUID requires a hyphenated UUID, such as
+// 7c9e6679-7425-40de-944b-e07fc1f90ae7. The browser checks it too.
+func (t *TextInput) UUID() *TextInput {
+	t.address = true
+	t.patterns = append(t.patterns, uuidPattern)
+	t.textRules = append(t.textRules, rule.UUID)
 
 	return t
 }
@@ -402,6 +454,15 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		input.Nullable = new(true)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
+	if valueType(resolved.field.Type) == reflect.TypeFor[uuid.UUID]() {
+		// A UUID binds as text, so that rule.UUID's message names a value
+		// that doesn't parse.
+		resolved.input.Wire = reflect.TypeFor[string]()
+		if isNullable(resolved.field.Type) {
+			resolved.input.Wire = reflect.TypeFor[*string]()
+		}
+		resolved.input.Dehydrate = dehydrateText
+	}
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
 	resolved.input.Password = t.password
 	resolved.input.CurrentPassword = t.currentPassword
@@ -412,13 +473,12 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 // check returns what the input's setters ask of its column that the column
 // can't give.
 func (t *TextInput) check(column bind.Field) error {
-	kind := valueType(column.Type).Kind()
-	numeric := kind != reflect.String
+	numeric := isNumber(column.Type)
 	switch {
 	case !numeric && (t.minValue != nil || t.maxValue != nil || t.step != nil):
 		return fmt.Errorf("the %s field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength", column.Column)
-	case numeric && (t.inputType == schema.TextInputTypeEmail || t.inputType == schema.TextInputTypePassword || t.inputMode == schema.InputModeTel || t.inputMode == schema.InputModeURL):
-		return fmt.Errorf("the %s field is a number, which Email, Password, Tel and URL can't write", column.Column)
+	case numeric && (t.inputType == schema.TextInputTypeEmail || t.inputType == schema.TextInputTypePassword || t.inputMode == schema.InputModeTel || t.inputMode == schema.InputModeURL || t.address):
+		return fmt.Errorf("the %s field is a number, which Email, Password, Tel, URL, IP and UUID can't write", column.Column)
 	case t.revealable && !t.password:
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
 	case t.currentPassword && !t.password:
@@ -428,6 +488,28 @@ func (t *TextInput) check(column bind.Field) error {
 	}
 
 	return nil
+}
+
+// dehydrateText parses the input's text into a column that reads itself
+// from text, such as a UUID, which holds its zero value for no text.
+func dehydrateText(wire, column reflect.Value) error {
+	if wire.Kind() == reflect.Pointer {
+		if wire.IsNil() {
+			column.SetZero()
+			return nil
+		}
+		wire = wire.Elem()
+	}
+	if column.Kind() == reflect.Pointer {
+		column.Set(reflect.New(column.Type().Elem()))
+		column = column.Elem()
+	}
+	if wire.String() == "" {
+		column.SetZero()
+		return nil
+	}
+
+	return column.Addr().Interface().(encoding.TextUnmarshaler).UnmarshalText([]byte(wire.String()))
 }
 
 // patternRegex returns the regular expressions that a value of a mask's

@@ -37,7 +37,7 @@ func TestAFooterModalValidatesItsParentsInputWithTheApplicationsServices(t *test
 		return schema.ActionModal{}, nil
 	}}
 
-	if _, err := footerModal(r, footer, nil); err != nil {
+	if _, err := (&resourcePages[storyUser]{}).footerModal(r, footer, nil); err != nil {
 		t.Fatal(err)
 	}
 	if filled != "2027-01-04T09:00:00Z" {

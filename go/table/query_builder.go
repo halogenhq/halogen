@@ -1,0 +1,668 @@
+package table
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"go.laravel.com/date"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The limits of a query builder's tree: how many rules it holds, and how
+// deep its "or" blocks nest.
+const (
+	MaxRules = 100
+	MaxDepth = 5
+)
+
+// maxRuleText is how many characters a text rule compares at most, as a
+// search's term.
+const maxRuleText = 1000
+
+// inverse is the suffix of a rule's operator that keeps the records that
+// the operator doesn't.
+const inverse = ".inverse"
+
+// QueryBuilder is a filter that keeps the records that a tree of rules
+// matches, ?filter[builder][0][constraint]=title&…[operator]=contains&…[value]=rust:
+// each rule applies one of the builder's constraints, and an "or" block,
+// ?filter[builder][1][or][0][0][…], keeps the records that any of its groups
+// of rules matches. A tree with an unknown constraint or operator, a rule
+// without its value, or more rules or depth than the builder takes filters
+// nothing.
+type QueryBuilder struct {
+	filter
+
+	constraints []Constraint
+	maxRules    int
+	maxDepth    int
+	problems    []error
+}
+
+// NewQueryBuilder returns a query builder without constraints, which reads
+// ?filter[builder].
+func NewQueryBuilder() *QueryBuilder {
+	return &QueryBuilder{filter: filter{name: "builder"}, maxRules: MaxRules, maxDepth: MaxDepth}
+}
+
+// Name sets the filter's key in the query string, ?filter[name]=, in place
+// of builder.
+func (b *QueryBuilder) Name(name string) *QueryBuilder {
+	b.name = name
+
+	return b
+}
+
+// AlwaysVisible shows the builder whatever the user chooses, as a select
+// filter's AlwaysVisible does.
+func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
+	b.set("alwaysOn", true)
+
+	return b
+}
+
+// Label sets the builder's label: words, or a catalog's label, which reads
+// in the request's locale.
+func (b *QueryBuilder) Label[T i18n.Words](label T) *QueryBuilder {
+	b.label, b.labelKey = wordsOf(label)
+
+	return b
+}
+
+// Constraints adds constraints after the ones the builder already has,
+// which its rules may apply.
+func (b *QueryBuilder) Constraints(constraints ...Constraint) *QueryBuilder {
+	b.constraints = append(b.constraints, constraints...)
+
+	return b
+}
+
+// MaxRules lowers the most rules that the builder takes, MaxRules without
+// it.
+func (b *QueryBuilder) MaxRules(rules int) *QueryBuilder {
+	if rules < 1 || rules > MaxRules {
+		b.problems = append(b.problems, fmt.Errorf("a query builder takes from 1 to %d rules, not %d", MaxRules, rules))
+	}
+	b.maxRules = rules
+
+	return b
+}
+
+// MaxDepth lowers how deep the builder's rules nest, MaxDepth without it. A
+// depth of 1 offers no "or" block.
+func (b *QueryBuilder) MaxDepth(depth int) *QueryBuilder {
+	if depth < 1 || depth > MaxDepth {
+		b.problems = append(b.problems, fmt.Errorf("a query builder nests from 1 to %d levels, not %d", MaxDepth, depth))
+	}
+	b.maxDepth = depth
+
+	return b
+}
+
+func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
+	problems := slices.Clone(b.problems)
+	props := schema.QueryBuilderProps{Constraints: []schema.QueryConstraint{}, MaxRules: b.maxRules, MaxDepth: b.maxDepth}
+	var bound []boundConstraint
+	for _, declared := range b.constraints {
+		shown, constraint, err := declared.bindConstraint(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s query builder: %w", b.name, err))
+			continue
+		}
+		if slices.ContainsFunc(bound, func(other boundConstraint) bool { return other.name == constraint.name }) {
+			problems = append(problems, fmt.Errorf("the %s query builder has two constraints named %s: keep one", b.name, constraint.name))
+			continue
+		}
+		props.Constraints = append(props.Constraints, shown)
+		bound = append(bound, constraint)
+	}
+	b.set("constraints", props.Constraints)
+	b.set("maxRules", props.MaxRules)
+	b.set("maxDepth", props.MaxDepth)
+	filter, err := b.schema("QueryBuilder", b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label()))
+	problems = append(problems, err)
+	rules := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
+
+	return filter, rules.filter(b.name, props.Constraints), errors.Join(problems...)
+}
+
+func (rules tree) filter(name string, constraints []schema.QueryConstraint) bind.Filter {
+	return bind.Filter{
+		Name:      name,
+		Constrain: rules.constrain,
+		WithoutColumns: func(filter *bind.Filter, withheld []string) error {
+			kept := rules
+			kept.constraints = slices.DeleteFunc(slices.Clone(rules.constraints), func(c boundConstraint) bool { return slices.Contains(withheld, c.name) })
+			shown := slices.DeleteFunc(slices.Clone(constraints), func(c schema.QueryConstraint) bool { return slices.Contains(withheld, c.Name) })
+			encoded, err := json.Marshal(shown)
+			*filter = kept.filter(filter.Name, shown)
+			filter.Constraints = encoded
+			return err
+		},
+	}
+}
+
+// tree reads a query builder's rules.
+type tree struct {
+	constraints []boundConstraint
+	maxRules    int
+	maxDepth    int
+}
+
+func (t tree) constrain(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+	rules := 0
+	constraints, ok := t.group(ctx, value, 1, &rules)
+	if !ok {
+		return nil, nil
+	}
+	return constraints, nil
+}
+
+// group returns the constraints of the rules of value, a group at depth,
+// counting its rules in rules, and false for a group that the builder
+// doesn't take.
+func (t tree) group(ctx context.Context, value schema.FilterValue, depth int, rules *int) ([]bind.Constraint, bool) {
+	if depth > t.maxDepth {
+		return nil, false
+	}
+	positioned, ok := positions(value)
+	if !ok {
+		return nil, false
+	}
+	var constraints []bind.Constraint
+	for _, rule := range positioned {
+		if rule.Fields == nil {
+			return nil, false
+		}
+		if or, ok := rule.Fields["or"]; ok {
+			blocks, ok := positions(or)
+			if !ok {
+				return nil, false
+			}
+			var groups [][]bind.Constraint
+			for _, block := range blocks {
+				group, ok := t.group(ctx, block, depth+1, rules)
+				if !ok {
+					return nil, false
+				}
+				groups = append(groups, group)
+			}
+			if len(groups) > 0 {
+				constraints = append(constraints, bind.Constraint{Op: bind.ConstraintAny, Groups: groups})
+			}
+			continue
+		}
+		if *rules++; *rules > t.maxRules {
+			return nil, false
+		}
+		name, operator := rule.Fields["constraint"], rule.Fields["operator"]
+		at := slices.IndexFunc(t.constraints, func(constraint boundConstraint) bool { return constraint.name == name.Value })
+		if at < 0 || name.Value == "" {
+			return nil, false
+		}
+		constraint := t.constraints[at]
+		named, inverted := strings.CutSuffix(operator.Value, inverse)
+		if !slices.Contains(constraint.operators, schema.QueryOperator(named)) {
+			return nil, false
+		}
+		applied, ok := constraint.apply(ctx, schema.QueryOperator(named), rule.Fields["value"])
+		if !ok {
+			return nil, false
+		}
+		if inverted {
+			applied = invert(applied)
+		}
+		constraints = append(constraints, applied)
+	}
+
+	return constraints, true
+}
+
+// positions returns value's fields in the order of their keys, which are
+// all whole numbers, and false otherwise.
+func positions(value schema.FilterValue) ([]schema.FilterValue, bool) {
+	type positioned struct {
+		at    uint64
+		value schema.FilterValue
+	}
+	var fields []positioned
+	for key, field := range value.Fields {
+		at, err := strconv.ParseUint(key, 10, 32)
+		if err != nil {
+			return nil, false
+		}
+		fields = append(fields, positioned{at, field})
+	}
+	if value.Fields == nil && (value.Value != "" || len(value.Values) > 0) {
+		return nil, false
+	}
+	slices.SortFunc(fields, func(a, b positioned) int { return cmp.Compare(a.at, b.at) })
+	values := make([]schema.FilterValue, len(fields))
+	for i, field := range fields {
+		values[i] = field.value
+	}
+
+	return values, true
+}
+
+// invert returns the constraint that keeps the records with a value that
+// constraint doesn't keep: those that hold no value pass neither, as SQL's
+// not does.
+func invert(constraint bind.Constraint) bind.Constraint {
+	opposite := map[bind.ConstraintOp]bind.ConstraintOp{
+		bind.ConstraintNotNull: bind.ConstraintNull,
+		bind.ConstraintEq:      bind.ConstraintNe,
+		bind.ConstraintIn:      bind.ConstraintNotIn,
+		bind.ConstraintGt:      bind.ConstraintLe,
+		bind.ConstraintGe:      bind.ConstraintLt,
+		bind.ConstraintLt:      bind.ConstraintGe,
+		bind.ConstraintLe:      bind.ConstraintGt,
+		bind.ConstraintLike:    bind.ConstraintNotLike,
+		bind.ConstraintBetween: bind.ConstraintNotBetween,
+		bind.ConstraintHas:     bind.ConstraintDoesntHave,
+	}
+	if constraint.Op == bind.ConstraintEq {
+		if held, ok := constraint.Values[0].(bool); ok {
+			constraint.Values = []any{!held}
+			return constraint
+		}
+	}
+	constraint.Op = opposite[constraint.Op]
+
+	return constraint
+}
+
+// Constraint is what a query builder's rules may constrain: a column of the
+// table's model, such as a [TextConstraint], or a relationship.
+type Constraint interface {
+	bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error)
+}
+
+// boundConstraint is a constraint resolved over the probe.
+type boundConstraint struct {
+	name      string
+	operators []schema.QueryOperator
+	apply     func(ctx context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool)
+}
+
+// constraintBase is what every constraint shares: its column, its label and
+// the operators that a rule may apply.
+type constraintBase struct {
+	ptr       any
+	label     string
+	operators []schema.QueryOperator
+	nullable  bool
+	problems  []error
+}
+
+// resolve returns the column of the constraint's field, of a type that
+// accepts says it takes, with the constraint's label and its operators, the
+// default ones unless Operators chose some of them, and is filled for a
+// column that may hold NULL.
+func (c *constraintBase) resolve(probe *bind.Probe, kind schema.QueryConstraintKind, defaults []schema.QueryOperator, accepts func(t reflect.Type) bool) (bind.Field, schema.QueryConstraint, []schema.QueryOperator, error) {
+	field, err := probe.Resolve(c.ptr)
+	if err != nil {
+		return bind.Field{}, schema.QueryConstraint{}, nil, err
+	}
+	held := field.Type
+	if held.Kind() == reflect.Pointer {
+		held = held.Elem()
+	}
+	if !accepts(held) {
+		return bind.Field{}, schema.QueryConstraint{}, nil, fmt.Errorf("a %s constraint can't compare the %s column, whose type is %s", kind, field.Column, field.Type)
+	}
+	offered := slices.Clone(defaults)
+	if c.nullable || field.Type.Kind() == reflect.Pointer && kind != schema.QueryConstraintKindNumber && kind != schema.QueryConstraintKindSelect {
+		offered = append(offered, schema.QueryOperatorIsFilled)
+	}
+	operators := offered
+	if c.operators != nil {
+		operators = nil
+		for _, operator := range c.operators {
+			if !slices.Contains(offered, operator) {
+				return bind.Field{}, schema.QueryConstraint{}, nil, fmt.Errorf("the %s constraint can't offer %s", field.Column, operator)
+			}
+			if !slices.Contains(operators, operator) {
+				operators = append(operators, operator)
+			}
+		}
+		if len(operators) == 0 {
+			return bind.Field{}, schema.QueryConstraint{}, nil, fmt.Errorf("the %s constraint needs an operator", field.Column)
+		}
+	}
+	shown := schema.QueryConstraint{Name: field.Column, Label: cmp.Or(c.label, field.Label()), Kind: kind, Operators: operators}
+
+	return field, shown, operators, errors.Join(c.problems...)
+}
+
+// TextConstraint compares a text column: it contains, starts with, ends
+// with or equals the rule's text, whatever its case, and on a column that
+// may hold NULL, it is filled.
+type TextConstraint struct{ constraintBase }
+
+// NewTextConstraint returns a constraint on the column of field, a pointer
+// to a string field of the probe.
+func NewTextConstraint[V any](field *V) *TextConstraint {
+	return &TextConstraint{constraintBase{ptr: field}}
+}
+
+// Label sets what the builder calls the constraint, its column's name in
+// sentence case without it.
+func (c *TextConstraint) Label(label string) *TextConstraint {
+	c.label = label
+
+	return c
+}
+
+// Operators offers these of the constraint's operators alone, in order.
+func (c *TextConstraint) Operators(operators ...schema.QueryOperator) *TextConstraint {
+	c.operators = operators
+
+	return c
+}
+
+func (c *TextConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindText,
+		[]schema.QueryOperator{schema.QueryOperatorContains, schema.QueryOperatorStartsWith, schema.QueryOperatorEndsWith, schema.QueryOperatorEquals},
+		func(t reflect.Type) bool { return t.Kind() == reflect.String })
+
+	return shown, boundConstraint{name: field.Column, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool) {
+		if operator == schema.QueryOperatorIsFilled {
+			return bind.Constraint{Column: field.Column, Op: bind.ConstraintNotNull}, true
+		}
+		text := strings.TrimSpace(value.Value)
+		if text == "" || utf8.RuneCountInString(text) > maxRuleText {
+			return bind.Constraint{}, false
+		}
+		like := func(pattern string) bind.Constraint {
+			return bind.Constraint{Column: field.Column, Op: bind.ConstraintLike, Values: []any{pattern}}
+		}
+		switch operator {
+		case schema.QueryOperatorContains:
+			return like(dialect.Pattern(text)), true
+		case schema.QueryOperatorStartsWith:
+			return like(dialect.Escaped(text) + "%"), true
+		case schema.QueryOperatorEndsWith:
+			return like("%" + dialect.Escaped(text)), true
+		case schema.QueryOperatorEquals:
+			return bind.Constraint{Column: field.Column, Op: bind.ConstraintEq, Values: []any{text}}, true
+		}
+		return bind.Constraint{}, false
+	}}, err
+}
+
+// NumberConstraint compares a number column: it is at least, at most or
+// equal to the rule's number, and once Nullable, it is filled.
+type NumberConstraint struct{ constraintBase }
+
+// NewNumberConstraint returns a constraint on the column of field, a
+// pointer to a number field of the probe.
+func NewNumberConstraint[V any](field *V) *NumberConstraint {
+	return &NumberConstraint{constraintBase{ptr: field}}
+}
+
+// Label sets what the builder calls the constraint.
+func (c *NumberConstraint) Label(label string) *NumberConstraint {
+	c.label = label
+
+	return c
+}
+
+// Operators offers these of the constraint's operators alone, in order.
+func (c *NumberConstraint) Operators(operators ...schema.QueryOperator) *NumberConstraint {
+	c.operators = operators
+
+	return c
+}
+
+// Nullable offers is filled, for a column that may hold NULL.
+func (c *NumberConstraint) Nullable() *NumberConstraint {
+	c.nullable = true
+
+	return c
+}
+
+func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindNumber,
+		[]schema.QueryOperator{schema.QueryOperatorIsMin, schema.QueryOperatorIsMax, schema.QueryOperatorEquals},
+		func(t reflect.Type) bool { return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64 })
+	ops := map[schema.QueryOperator]bind.ConstraintOp{
+		schema.QueryOperatorIsMin: bind.ConstraintGe, schema.QueryOperatorIsMax: bind.ConstraintLe, schema.QueryOperatorEquals: bind.ConstraintEq,
+	}
+
+	return shown, boundConstraint{name: field.Column, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool) {
+		if operator == schema.QueryOperatorIsFilled {
+			return bind.Constraint{Column: field.Column, Op: bind.ConstraintNotNull}, true
+		}
+		number, err := strconv.ParseFloat(strings.TrimSpace(value.Value), 64)
+		op, ok := ops[operator]
+		if err != nil || !ok || math.IsInf(number, 0) || math.IsNaN(number) {
+			return bind.Constraint{}, false
+		}
+		compared := any(number)
+		if number == math.Trunc(number) && math.Abs(number) < 1<<53 {
+			compared = int64(number)
+		}
+		return bind.Constraint{Column: field.Column, Op: op, Values: []any{compared}}, true
+	}}, err
+}
+
+// DateConstraint compares a date or an instant column by days, in the
+// request's time zone: it is after, before or on the rule's day, in its
+// month or in its year, and on a column that may hold NULL, it is filled.
+type DateConstraint struct{ constraintBase }
+
+// NewDateConstraint returns a constraint on the column of field, a pointer
+// to a time.Time or a date.Date field of the probe.
+func NewDateConstraint[V any](field *V) *DateConstraint {
+	return &DateConstraint{constraintBase{ptr: field}}
+}
+
+// Label sets what the builder calls the constraint.
+func (c *DateConstraint) Label(label string) *DateConstraint {
+	c.label = label
+
+	return c
+}
+
+// Operators offers these of the constraint's operators alone, in order.
+func (c *DateConstraint) Operators(operators ...schema.QueryOperator) *DateConstraint {
+	c.operators = operators
+
+	return c
+}
+
+func (c *DateConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	var days bool
+	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindDate,
+		[]schema.QueryOperator{schema.QueryOperatorIsAfter, schema.QueryOperatorIsBefore, schema.QueryOperatorIsDate, schema.QueryOperatorIsMonth, schema.QueryOperatorIsYear},
+		func(t reflect.Type) bool {
+			days = t == reflect.TypeFor[date.Date]()
+			return days || t == reflect.TypeFor[time.Time]()
+		})
+
+	return shown, boundConstraint{name: field.Column, operators: operators, apply: func(ctx context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool) {
+		column := field.Column
+		if operator == schema.QueryOperatorIsFilled {
+			return bind.Constraint{Column: column, Op: bind.ConstraintNotNull}, true
+		}
+		zone := i18n.Timezone(ctx)
+		text := strings.TrimSpace(value.Value)
+		between := func(first, last date.Date) (bind.Constraint, bool) {
+			return bind.Constraint{Column: column, Op: bind.ConstraintBetween, Values: []any{end{day: first}.first(days, zone), end{day: last}.last(days, zone)}}, true
+		}
+		switch operator {
+		case schema.QueryOperatorIsAfter, schema.QueryOperatorIsBefore, schema.QueryOperatorIsDate:
+			day, err := date.Parse(text)
+			if err != nil {
+				return bind.Constraint{}, false
+			}
+			switch operator {
+			case schema.QueryOperatorIsAfter:
+				return bind.Constraint{Column: column, Op: bind.ConstraintGt, Values: []any{end{day: day}.last(days, zone)}}, true
+			case schema.QueryOperatorIsBefore:
+				return bind.Constraint{Column: column, Op: bind.ConstraintLt, Values: []any{end{day: day}.first(days, zone)}}, true
+			}
+			return between(day, day)
+		case schema.QueryOperatorIsMonth:
+			month, err := time.Parse("2006-1", text)
+			if err != nil {
+				return bind.Constraint{}, false
+			}
+			first := date.Of(month)
+			return between(first, first.AddMonths(1).AddDays(-1))
+		case schema.QueryOperatorIsYear:
+			year, err := strconv.Atoi(text)
+			if err != nil || year < 1 || year > 9999 {
+				return bind.Constraint{}, false
+			}
+			first := date.Date{Year: year, Month: time.January, Day: 1}
+			return between(first, first.AddYears(1).AddDays(-1))
+		}
+		return bind.Constraint{}, false
+	}}, err
+}
+
+// BooleanConstraint keeps the records whose bool column is true, or with
+// its inverse, false.
+type BooleanConstraint struct{ constraintBase }
+
+// NewBooleanConstraint returns a constraint on the column of field, a
+// pointer to a bool field of the probe.
+func NewBooleanConstraint[V any](field *V) *BooleanConstraint {
+	return &BooleanConstraint{constraintBase{ptr: field}}
+}
+
+// Label sets what the builder calls the constraint.
+func (c *BooleanConstraint) Label(label string) *BooleanConstraint {
+	c.label = label
+
+	return c
+}
+
+func (c *BooleanConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	field, shown, _, err := c.resolve(probe, schema.QueryConstraintKindBoolean, []schema.QueryOperator{schema.QueryOperatorIsTrue},
+		func(t reflect.Type) bool { return t.Kind() == reflect.Bool })
+	shown.Operators = []schema.QueryOperator{schema.QueryOperatorIsTrue}
+
+	return shown, boundConstraint{name: field.Column, operators: shown.Operators, apply: func(_ context.Context, operator schema.QueryOperator, _ schema.FilterValue) (bind.Constraint, bool) {
+		return bind.Constraint{Column: field.Column, Op: bind.ConstraintEq, Values: []any{true}}, operator == schema.QueryOperatorIsTrue
+	}}, err
+}
+
+// SelectConstraint keeps the records whose column holds one of the rule's
+// choices, which Options offers, and once Nullable, those that hold any.
+type SelectConstraint struct {
+	constraintBase
+
+	options []schema.SelectOption
+}
+
+// NewSelectConstraint returns a constraint on the column of field, a
+// pointer to a field of the probe.
+func NewSelectConstraint[V any](field *V) *SelectConstraint {
+	return &SelectConstraint{constraintBase: constraintBase{ptr: field}}
+}
+
+// Label sets what the builder calls the constraint.
+func (c *SelectConstraint) Label(label string) *SelectConstraint {
+	c.label = label
+
+	return c
+}
+
+// Options sets the choices, in the order they show. Only these values
+// constrain the list.
+func (c *SelectConstraint) Options(options ...schema.SelectOption) *SelectConstraint {
+	c.options = options
+
+	return c
+}
+
+// Nullable offers is filled, for a column that may hold NULL.
+func (c *SelectConstraint) Nullable() *SelectConstraint {
+	c.nullable = true
+
+	return c
+}
+
+func (c *SelectConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindSelect, []schema.QueryOperator{schema.QueryOperatorIs},
+		func(reflect.Type) bool { return true })
+	shown.Options = slices.Clone(c.options)
+	held := field.Type
+	if held != nil && held.Kind() == reflect.Pointer {
+		held = held.Elem()
+	}
+
+	return shown, boundConstraint{name: field.Column, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool) {
+		if operator == schema.QueryOperatorIsFilled {
+			return bind.Constraint{Column: field.Column, Op: bind.ConstraintNotNull}, true
+		}
+		chosen := value.Values
+		if value.Value != "" {
+			chosen = []string{value.Value}
+		}
+		var values []any
+		for _, text := range chosen {
+			offered := slices.ContainsFunc(c.options, func(option schema.SelectOption) bool { return option.Value == text })
+			decoded, ok := decode(text, held)
+			if !offered || !ok {
+				return bind.Constraint{}, false
+			}
+			values = append(values, decoded)
+		}
+		return bind.Constraint{Column: field.Column, Op: bind.ConstraintIn, Values: values}, len(values) > 0
+	}}, err
+}
+
+// RelationshipConstraint keeps the records that a relationship relates a
+// record to, or with its inverse, none.
+type RelationshipConstraint struct {
+	relation func(probe *bind.Probe) (bind.Relation, error)
+	label    string
+}
+
+// NewRelationshipConstraint returns a constraint on relation, a pointer to
+// a relationship's field of the probe, such as &p.Comments.
+func NewRelationshipConstraint[R any](relation *R) *RelationshipConstraint {
+	return &RelationshipConstraint{relation: func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) }}
+}
+
+// Label sets what the builder calls the constraint, its relationship's name
+// without it.
+func (c *RelationshipConstraint) Label(label string) *RelationshipConstraint {
+	c.label = label
+
+	return c
+}
+
+func (c *RelationshipConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
+	relation, err := c.relation(probe)
+	if err != nil {
+		return schema.QueryConstraint{}, boundConstraint{}, err
+	}
+	operators := []schema.QueryOperator{schema.QueryOperatorIsFilled}
+	shown := schema.QueryConstraint{
+		Name: relation.Name, Label: cmp.Or(c.label, bind.Field{Column: relation.Name}.Label()),
+		Kind: schema.QueryConstraintKindRelationship, Operators: operators,
+	}
+
+	return shown, boundConstraint{name: relation.Name, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, _ schema.FilterValue) (bind.Constraint, bool) {
+		return bind.Constraint{Column: relation.Name, Op: bind.ConstraintHas}, operator == schema.QueryOperatorIsFilled
+	}}, nil
+}

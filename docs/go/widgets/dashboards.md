@@ -60,9 +60,13 @@ Read the validated values from `Filters` on the widget's context.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/filters/widgets/daily_revenue.go#widgets/dashboards/6]{meta='title="admin/widgets/daily_revenue.go"'}
 
-The query string carries values such as `filters[from]=2026-11-01`. Invalid input shows errors on the form and gives the widgets default values. The dashboard's field-option route applies the related resource's policy and scope. It returns `404` if the panel has no resource for that model.
+Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option routes. That resource bounds the records a select offers, so a panel without a resource of the related model fails the boot:
 
-The boot check rejects `Unique`, `AfterStateUpdated`, file uploads, form actions and cycles between expressions in a dashboard's filters. Use `struct{}` for a dashboard without filters.
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes
+```
+
+The boot also refuses what a dashboard's filters can't do: the `Unique` rule, `AfterStateUpdated`, file uploads, form actions and expressions that read one another in a cycle. Use `struct{}` as the filters type for a dashboard without shared filters.
 
 `PersistFilters` remembers values for each user and tenant. URL values take precedence. Clearing the filters or logging out clears the saved values. With `FiltersInModal`, the **Filters** button shows the active count and opens the form in a modal.
 
@@ -76,7 +80,7 @@ Register the action in the dashboard's header.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/actions/reports.go#widgets/dashboards/8]{meta='title="admin/reports.go"'}
 
-Requests to `/admin/reports/actions/{action}` must pass both the dashboard's ability check and the action's `Authorize`. The panel rejects record actions, duplicate registrations and conflicting key bindings at boot. See [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses).
+Requests to `/admin/reports/actions/{action}` require both the dashboard's ability and the action's `Authorize`. An action that isn't a page action, an action listed twice and key bindings that clash fail the boot, as [Bind keys to actions](../actions/key-bindings.md#what-the-boot-check-refuses) describes, and so does an action without a label.
 
 ## Choose another home destination
 

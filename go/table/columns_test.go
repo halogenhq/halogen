@@ -367,7 +367,7 @@ func TestAColumnShownToSomeUsersLeavesTheListOfTheOthers(t *testing.T) {
 	if !reflect.DeepEqual(withheld, []string{"fee"}) || slices.Contains(list.Sortable, "fee") || slices.Contains(list.Searchable, "fee") || len(list.Filters) != 0 {
 		t.Errorf("the editor's list withholds %v, sorts by %v, searches %v and filters by %v", withheld, list.Sortable, list.Searchable, list.Filters)
 	}
-	if declared := bind.Withhold(bound.Schema, withheld, list.Filters); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
+	if declared := list.Withhold(bound.Schema, withheld); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
 		t.Errorf("the editor's table has %d columns and %d filters, not the title alone", len(declared.Columns), len(declared.Filters))
 	}
 	if list, withheld, err := bound.For(auth.WithUser(context.Background(), &member{ID: 1, Admin: true})); err != nil || withheld != nil || list != &bound {
@@ -385,3 +385,65 @@ type member struct {
 func (m member) AuthIdentifier() string    { return fmt.Sprint(m.ID) }
 func (m member) AuthPassword() string      { return "" }
 func (m member) AuthRememberToken() string { return "" }
+
+func TestQueryBuilderAndGroupsRespectColumnVisibility(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title),
+			table.NewTextColumn(&s.Status).Hidden(),
+			table.NewTextColumn(&s.Words).VisibleFor(func() auth.Ability[member] {
+				return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+			}),
+		).DefaultGroup(table.NewGroup(&s.Words)).Filters(table.NewQueryBuilder().Constraints(
+			table.NewTextConstraint(&s.Title), table.NewTextConstraint(&s.Status), table.NewNumberConstraint(&s.Words),
+		))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := "group=words&filter[builder][0][constraint]=words&filter[builder][0][operator]=equals&filter[builder][0][value]=100"
+	for _, admin := range []bool{false, true} {
+		ctx := auth.WithUser(t.Context(), &member{ID: 1, Admin: admin})
+		list, hidden, err := bound.For(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withhold(bound.Schema, hidden)
+		shown := string(declared.Filters[0].Props["constraints"])
+		if strings.Contains(shown, "status") || strings.Contains(shown, "words") != admin || !strings.Contains(shown, "title") {
+			t.Errorf("admin=%v sees constraints %s", admin, shown)
+		}
+		q := bind.ParseQuery(raw, list)
+		if (q.Group != nil) != admin || (declared.DefaultGroup != nil) != admin {
+			t.Errorf("admin=%v groups by %v", admin, q.Group)
+		}
+		constraints, err := list.Filters[0].Constrain(ctx, q.Filters["builder"])
+		if err != nil || (len(constraints) > 0) != admin {
+			t.Errorf("admin=%v filters by %v (%v)", admin, constraints, err)
+		}
+	}
+}
+
+func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title),
+			table.NewTextColumn(&s.WriterID).VisibleFor(func() auth.Ability[member] {
+				return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+			}),
+		).DefaultGroup(table.NewRelationshipGroup(&s.Writer, "name"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{false, true} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withhold(bound.Schema, hidden)
+		if (len(declared.Groups) != 0) != admin || (declared.DefaultGroup != nil) != admin || (len(list.Groups) != 0) != admin {
+			t.Errorf("admin=%v sees groups %v with default %v and bindings %v", admin, declared.Groups, declared.DefaultGroup, list.Groups)
+		}
+	}
+}

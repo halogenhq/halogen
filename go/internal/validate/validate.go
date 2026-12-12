@@ -91,8 +91,12 @@ func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation s
 		}
 		validated = append(validated, i)
 		own := field.RulesOn(operation, states.IsRequired(column))
-		if field.Exists != nil {
-			own = append(own[:len(own):len(own)], field.Exists)
+		chosen, err := chosenRule(r, field)
+		if err != nil {
+			return err
+		}
+		if chosen != nil {
+			own = append(own[:len(own):len(own)], chosen)
 		}
 		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.Messages), Label: field.AttributeIn(r)})
 		if _, sent := submitted[column]; sent {
@@ -124,6 +128,30 @@ func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation s
 	}
 
 	return nil
+}
+
+// chosenKey is the context key of what gives a relationship select's rule.
+type chosenKey struct{}
+
+// Chosen gives the rule of a relationship select's value, such as that it
+// is a record of the related model's resource's scope, or the field's
+// Exists rule for another field.
+type Chosen func(ctx context.Context, field bind.Input) (validation.Rule, error)
+
+// WithChosen returns ctx, under which Fill checks each relationship select's
+// value with the rule that chosen gives, in place of its Exists rule.
+func WithChosen(ctx context.Context, chosen Chosen) context.Context {
+	return context.WithValue(ctx, chosenKey{}, chosen)
+}
+
+// chosenRule returns the rule of field's value that ctx's Chosen gives, or
+// else its Exists rule.
+func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) {
+	if chosen, ok := ctx.Value(chosenKey{}).(Chosen); ok {
+		return chosen(ctx, field)
+	}
+
+	return field.Exists, nil
 }
 
 // check binds the request's body, or its member, into wire and runs rules

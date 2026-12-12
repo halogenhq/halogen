@@ -48,6 +48,10 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					KeyLabel("Detail").
 					ValueLabel("Value").
 					ColumnSpanFull(),
+				entries.NewCustomEntry(&v.Location, "LocationEntry").
+					Props(LocationProps{Zoom: 16}).
+					Label("Location").
+					ColumnSpanFull(),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label("Meetups").
 					Placeholder("No meetups yet").
@@ -63,18 +67,30 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					ColumnSpanFull(),
 			).Columns(2)
 		}).
+		// The venues show as cards: their photos, then their name and city
+		// beside their seats from the smallest container up. The meetups'
+		// venues stay a few dozen, which an organiser sorts and searches in
+		// the browser while planning.
 		Table(func(v *models.Venue) *table.Table {
-			return table.New(
-				table.NewImageColumn(&v.Photos).
-					Decorative().
-					Disk("public").
-					Visibility(halogen.FileVisibilityPublic).
-					Stacked().
-					Limit(3),
-				table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
-				table.NewTextColumn(&v.City).Sortable().Searchable(),
-				table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
-			)
+			return table.New().
+				ColumnsLayout(
+					table.NewImageColumn(&v.Photos).
+						Decorative().
+						Disk("public").
+						Visibility(halogen.FileVisibilityPublic).
+						Stacked().
+						Limit(3),
+					table.NewSplit(
+						table.NewStack(
+							table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
+							table.NewTextColumn(&v.City).Sortable().Searchable(),
+						),
+						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
+					).From(schema.ContainerSizeXS),
+					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationProps{Zoom: 15}).Label("Location")).Collapsed(),
+				).
+				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
+				ClientSide()
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
 }
@@ -155,6 +171,12 @@ func venueForm(v *models.Venue) *form.Form {
 			MaxFiles(10).
 			PanelLayout(schema.PanelLayoutGrid).
 			AppendFiles().
+			ColumnSpanFull(),
+		// Hanoi, where most of the venues are, until the organiser drops a
+		// pin.
+		form.NewCustomField(&v.Location, "MapPicker").
+			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 12}).
+			Label("Location").
 			ColumnSpanFull(),
 	).Columns(2)
 }

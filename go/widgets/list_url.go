@@ -1,0 +1,104 @@
+package widgets
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"net/url"
+	"slices"
+	"strings"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// ListURL is the URL of a resource's list of the model M, with the tab and
+// the filters that it opens with, which a stat leads to:
+//
+//	url, err := widgets.NewListURL(admin.Comments()).Tab("pending").URL(ctx)
+type ListURL[M any] struct {
+	index    func(ctx context.Context) (string, error)
+	pairs    [][2]string
+	problems []error
+}
+
+// NewListURL returns the URL of resource's list, as it opens by default.
+func NewListURL[M any, U auth.Authenticatable](resource *halogen.Resource[M, U]) *ListURL[M] {
+	return &ListURL[M]{index: resource.IndexURL}
+}
+
+// Tab opens the list's tab name.
+func (l *ListURL[M]) Tab(name string) *ListURL[M] {
+	l.pairs = append(l.pairs, [2]string{"filter[" + bind.TabKey + "]", name})
+
+	return l
+}
+
+// Filter sets the list's filter on column, a pointer to the probe's field,
+// to value: a text, a list of texts, or a schema.FilterValue for a filter
+// of several fields.
+func (l *ListURL[M]) Filter[V any](column func(m *M) *V, value any) *ListURL[M] {
+	name, err := columnOf(column)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Errorf("a list URL's filter: %w", err))
+		return l
+	}
+
+	return l.FilterNamed(name, value)
+}
+
+// FilterNamed sets the list's filter name to value, for a filter named
+// apart from a column, such as a query filter.
+func (l *ListURL[M]) FilterNamed(name string, value any) *ListURL[M] {
+	filter, err := filterValue(value)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Errorf("a list URL's filter %s: %w", name, err))
+		return l
+	}
+	l.pairs = append(l.pairs, queryPairs("filter["+name+"]", filter)...)
+
+	return l
+}
+
+// URL returns the list's URL in the panel and the tenant of the request on
+// ctx.
+func (l *ListURL[M]) URL(ctx context.Context) (string, error) {
+	if len(l.problems) > 0 {
+		return "", l.problems[0]
+	}
+	index, err := l.index(ctx)
+	if err != nil || len(l.pairs) == 0 {
+		return index, err
+	}
+	query := make([]string, 0, len(l.pairs))
+	for _, pair := range l.pairs {
+		query = append(query, url.QueryEscape(pair[0])+"="+url.QueryEscape(pair[1]))
+	}
+
+	return index + "?" + strings.Join(query, "&"), nil
+}
+
+// queryPairs returns the query string's pairs that set value under key:
+// one pair for a value, a key[] pair for each value of a list, and a
+// key[field] key for each field, in the fields' order.
+func queryPairs(key string, value schema.FilterValue) [][2]string {
+	switch {
+	case value.Fields != nil:
+		var pairs [][2]string
+		for _, field := range slices.Sorted(maps.Keys(value.Fields)) {
+			pairs = append(pairs, queryPairs(key+"["+field+"]", value.Fields[field])...)
+		}
+		return pairs
+	case value.Values != nil:
+		pairs := make([][2]string, 0, len(value.Values))
+		for _, item := range value.Values {
+			pairs = append(pairs, [2]string{key + "[]", item})
+		}
+		return pairs
+	}
+
+	return [][2]string{{key, value.Value}}
+}

@@ -85,6 +85,9 @@ type Inspection struct {
 	Searched []string
 	// Counted is whether each page of the list counts the records.
 	Counted bool
+	// WholeRecords is whether the pages receive every column of a record,
+	// rather than those that the resource shows (WithoutProjection).
+	WholeRecords bool
 	// Columns are the table's columns, none when the table doesn't exist.
 	Columns []db.ColumnInfo
 	// Indexes are the table's indexes, with its primary key.
@@ -186,6 +189,9 @@ func (i Inspection) Findings() []string {
 		if i.Counted {
 			findings = append(findings, fmt.Sprintf("`%s` holds %d rows, which each page of the list counts: SimplePaginate or CursorPaginate skip the count.", name, i.Rows))
 		}
+	}
+	if i.WholeRecords {
+		findings = append(findings, "WithoutProjection sends the pages whole records, every column a user may not see included.")
 	}
 
 	return findings

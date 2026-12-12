@@ -5,6 +5,7 @@ package admin
 
 //#region resources/view-page/4
 import (
+	"context"
 	"fmt"
 
 	"halogenhq.dev/halogen"
@@ -40,7 +41,9 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 func packingSlip() *action.URLAction[models.Order] {
 	return action.NewURLAction[models.Order]("Packing slip").
 		Icon("printer").
-		URLFunc(func(o *models.Order) string { return fmt.Sprintf("/orders/%s/packing-slip", o.Number) }).
+		URLFunc(func(_ context.Context, o *models.Order) (string, error) {
+			return fmt.Sprintf("/orders/%s/packing-slip", o.Number), nil
+		}).
 		OpenURLInNewTab()
 }
 

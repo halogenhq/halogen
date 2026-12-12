@@ -230,7 +230,7 @@ func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
 		return nil, err
 	}
 
-	return r.sheet(bind.Withhold(table, withheld, list.Filters), withheld), nil
+	return r.sheet(list.Withhold(table, withheld), withheld), nil
 }
 
 // exportKeys returns the keys of the records that body exports, in the
@@ -241,9 +241,9 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	if err != nil {
 		return nil, err
 	}
-	query := bind.ParseQuery(body.Query, &r.list)
+	query := bind.ParseQuery(body.Query, list)
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, err := bind.List(ctx, r.scoped(ctx), list, query, r.keyColumn)
+	builder, _, err := bind.List(ctx, r.scoped(ctx), list, query, r.keyColumn)
 	if err != nil {
 		return nil, err
 	}

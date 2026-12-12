@@ -21,6 +21,8 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/validate"
 )
 
 // The panel's routes run Halogen's own middleware stack, never the
@@ -131,7 +133,9 @@ func (p *Panel[U]) stack() web.Stack {
 func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 
-	return askForScheme(next(r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p)))))
+	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, requestPanel(p)), chosenIn)
+
+	return askForScheme(next(r.WithContext(ctx)))
 }
 
 // expirePage runs the application's CSRF check, and answers an Inertia

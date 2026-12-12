@@ -16,6 +16,20 @@
             }
         },
         {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "group": "stage", "per_page": "10" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "groups": [
+                        { "key": "pitch", "start": 0, "count": 7, "$etc": true },
+                        { "key": "draft", "start": 7, "count": 3, "summaries": { "fee": { "sum": 15500000 } }, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/posts",

@@ -86,7 +86,8 @@ func (p *Probe) Type() reflect.Type {
 
 // Resolve returns the column that ptr, a pointer to a field of the probe,
 // names. It fails on a pointer outside the probe, to a field that is no
-// column (a db:"-" field, or a relation's model:"..." field), or to a column
+// column (a db:"-" field, or a relation's model:"..." field), to an
+// encrypted column, whose value never leaves the server, or to a column
 // whose JSON name differs from the column's, since a form writes a field
 // from the request's value under its column's name.
 func (p *Probe) Resolve(ptr any) (Field, error) {
@@ -103,6 +104,9 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 		if value.Type() != target.Type().Elem() || value.Addr().UnsafePointer() != target.UnsafePointer() {
 			continue
 		}
+		if isEncrypted(value.Type()) {
+			return Field{}, fmt.Errorf("%s's %s column is a crypt.Encrypted, which never leaves the server: show what it may tell with a computed column, such as table.NewComputedTextColumn, and write it from an action's input or a hook", p.Model(), field.Column)
+		}
 		if name := jsonName(p.value.Elem().Type(), field.Index); name != field.Column {
 			return Field{}, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q, the name its form and table use", p.Model(), field.Column, name, field.Column)
 		}
@@ -111,6 +115,15 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 	}
 
 	return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
+}
+
+// isEncrypted reports whether t is a crypt.Encrypted, or a pointer to one.
+func isEncrypted(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t.PkgPath() == "go.laravel.com/crypt" && strings.HasPrefix(t.Name(), "Encrypted[")
 }
 
 // jsonName returns the name that encoding/json/v2 gives the field at index.

@@ -63,7 +63,7 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		if err != nil {
 			return nil, err
 		}
-		stat, err := widgets.Count(subscribed()).ComparePrevious(created, 30).Stat(ctx, "New subscribers")
+		stat, err := widgets.Count(subscribed()).ComparePrevious(created, 30).Label("New subscribers").Stat(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +73,7 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		}
 		stats = append(stats, stat.Icon("users").Color(schema.ColorSuccess).Chart(points...))
 	}
-	upcoming, err := widgets.Count(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Stat(ctx, "Upcoming meetups")
+	upcoming, err := widgets.Count(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +96,11 @@ func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, D
 		return c.Scope(model.Query[models.Post]()).WhereEq("published", true).WhereGe("published_at", month)
 	}
 	fee := func(p *models.Post) **int64 { return &p.Fee }
-	fees, err := widgets.Sum(published(), fee).Stat(ctx, "Fees")
+	fees, err := widgets.Sum(published(), fee).Label("Fees").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	highest, err := widgets.Max(published(), fee).Stat(ctx, "Highest fee")
+	highest, err := widgets.Max(published(), fee).Label("Highest fee").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

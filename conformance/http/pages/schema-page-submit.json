@@ -8,6 +8,12 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Pages/Show",
+                "rust": {
+                    "note": "Rust omits hasSubmit on a read-only page. The denial explains why the viewer cannot submit, and the write must return 403.",
+                    "replace": {
+                        "/props/page": { "title": "Settings", "submitDenial": "Only editors change the settings.", "$etc": true }
+                    }
+                },
                 "props": {
                     "page": {
                         "title": "Settings",

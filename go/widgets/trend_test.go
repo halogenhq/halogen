@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -18,9 +20,9 @@ func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t
 		t.Fatalf("the trend ends before %s, not %s", to, want)
 	}
 	days := []bucket{
-		{start: time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC), value: 2},
-		{start: time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC), value: 1},
-		{start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), value: 4},
+		{start: time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(2)},
+		{start: time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(1)},
+		{start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(4)},
 	}
 	values := trend.fill(from, to, now, days)
 	want := []struct {
@@ -46,8 +48,15 @@ func TestAnHourlyTrendLabelsItsBucketsWithTheirMomentInUTC(t *testing.T) {
 }
 
 func TestAnAverageOfWeeksDaysWeighsEachDayByItsRows(t *testing.T) {
-	got := combine(functionAvg, []bucket{{value: 10, rows: 1}, {value: 4, rows: 3}})
+	got := combine(functionAvg, false, []bucket{{value: numeric.FromInt(10), count: 1}, {value: numeric.FromInt(4), count: 3}})
 	if got != 5.5 {
 		t.Errorf("the week's average is %v, not 5.5", got)
+	}
+}
+
+func TestAnExactAverageOfWeeksDaysDividesTheirSumsTotal(t *testing.T) {
+	got := combine(functionAvg, true, []bucket{{value: numeric.MustParse("10.00"), count: 2}, {value: numeric.MustParse("0.05"), count: 2}})
+	if got != 2.51 {
+		t.Errorf("the week's average is %v, not 2.51, 10.05 / 4 rounded half to even", got)
 	}
 }

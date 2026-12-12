@@ -162,6 +162,12 @@ type Action struct {
 	Disabled func(ctx context.Context, record any) bool
 	// URL is where a URL action leads on record.
 	URL func(ctx context.Context, record any) (string, error)
+	// Optimistic, when set, returns the values that record's row shows at
+	// once as the action runs on it.
+	Optimistic func(ctx context.Context, record any) (map[string]jsontext.Value, error)
+	// Atomic is whether a bulk run runs on every selected record or on
+	// none, in one transaction.
+	Atomic bool
 	// Authorize says whether the user on ctx may run the action on record,
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
@@ -237,16 +243,35 @@ const (
 )
 
 // Result is what a run leads to: its toast, which Send sends on the
-// request, its toast as the page reads it, and where it goes.
+// request, its toast as the page reads it, and where it goes, as Leads
+// says.
 type Result struct {
 	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
+	Leads        Leads
+	// Data is the run's application data as JSON, which no page shows, or
+	// DataErr why it doesn't encode.
+	Data    jsontext.Value
+	DataErr error
 	// Download is the file that a download action's run answers with.
 	Download *web.Response
 	// Partial is the steps of a run that did part of its work.
 	Partial *Partial
 }
+
+// Leads is how a run goes to its Redirect.
+type Leads int
+
+// The ways a run goes to its Redirect.
+const (
+	// LeadsVisit visits the page, as an Inertia visit.
+	LeadsVisit Leads = iota
+	// LeadsExternal loads the page whole, as another site's page needs.
+	LeadsExternal
+	// LeadsNewTab opens the page in a new tab, while the run's page stays.
+	LeadsNewTab
+)
 
 // Partial is the steps of a run that finished and those that didn't.
 type Partial struct {

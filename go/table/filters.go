@@ -287,6 +287,14 @@ type SelectFilter struct {
 	multiple     bool
 	emptyOption  bool
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
+	// narrow and narrowed are QueryFunc's function and the records it
+	// narrows a query of.
+	narrow   func(ctx context.Context, query any) any
+	narrowed reflect.Type
+	// optionLabel and labelled are OptionLabelFunc's function and the
+	// records it labels.
+	optionLabel func(record any) string
+	labelled    reflect.Type
 }
 
 // relationshipFilter is a select filter's belongs-to relationship: the
@@ -321,13 +329,53 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if found.Kind != "belongs_to" {
 			return relationshipFilter{}, fmt.Errorf("the %s relationship's kind is %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
-		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
+		choices := bind.Choices[R]{Title: titleColumn}
+		if f.narrow != nil {
+			if f.narrowed != reflect.TypeFor[R]() {
+				return relationshipFilter{}, fmt.Errorf("the filter's QueryFunc narrows a query of %s, but the %s relationship's records are %s", f.narrowed, found.Name, reflect.TypeFor[R]())
+			}
+			choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
+				return f.narrow(ctx, query).(*model.Builder[R])
+			}
+		}
+		if f.optionLabel != nil {
+			if f.labelled != reflect.TypeFor[R]() {
+				return relationshipFilter{}, fmt.Errorf("the filter's OptionLabelFunc labels records of %s, but the %s relationship's records are %s", f.labelled, found.Name, reflect.TypeFor[R]())
+			}
+			choices.Label = func(record *R) string { return f.optionLabel(record) }
+		}
+		records, err := bind.NewRecords(choices)
 		if err != nil {
 			return relationshipFilter{}, err
 		}
 
 		return relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: reflect.TypeFor[R](), records: records}, nil
 	}
+
+	return f
+}
+
+// QueryFunc narrows the related records that a relationship's filter
+// offers, for the user, such as the writers among the staff:
+//
+//	table.NewRelationshipSelectFilter(&p.Author, "name").
+//		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+//			return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
+//		})
+func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
+	f.narrowed = reflect.TypeFor[R]()
+	f.narrow = func(ctx context.Context, query any) any {
+		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+	}
+
+	return f
+}
+
+// OptionLabelFunc labels each related record that a relationship's filter
+// offers, and its chip, by label, in place of its title column.
+func (f *SelectFilter) OptionLabelFunc[R any](label func(record *R) string) *SelectFilter {
+	f.labelled = reflect.TypeFor[R]()
+	f.optionLabel = func(record any) string { return label(record.(*R)) }
 
 	return f
 }
@@ -486,7 +534,12 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	filter, err := f.schema("SelectFilter", name, label)
 	problems = append(problems, err)
 	options := f.options
+	choices := options
+	if f.emptyOption {
+		choices = append(slices.Clone(options), emptyOption)
+	}
 	bound := bind.Filter{
+		Choices:  choices,
 		Name:     name,
 		Column:   columnOf(f.relationship == nil, column),
 		Default:  defaultOf(f.props),

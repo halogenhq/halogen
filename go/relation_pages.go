@@ -314,6 +314,11 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		BulkActions:   schema.BulkActionNames{},
 		Query:         query,
 	}
+	if summarizing, ok := resource.(summarizing); ok {
+		if table.Summaries, err = summarizing.summaries(r, query, listing); err != nil {
+			return schema.RelationManagerTable{}, err
+		}
+	}
 	for _, row := range listing.Rows {
 		key, err := resource.RouteKey(row)
 		if err != nil {
@@ -722,7 +727,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 // runAction runs a host's action on a manager's related record, as a
 // record's own action runs.
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
-	input, err := action.Prepare(r)
+	input, err := mp.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
 		return prepared(r, err)
 	}
