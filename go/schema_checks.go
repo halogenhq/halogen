@@ -57,24 +57,24 @@ func (p *Panel[U]) declaredSchemas(booted map[AnyResource]bool) []declaredSchema
 	}
 	for _, dashboard := range p.dashboards {
 		if withSchema, ok := dashboard.(interface{ declaredSchema() any }); ok {
-			declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard)+" dashboard", ""), withSchema.declaredSchema()})
+			declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard), ""), withSchema.declaredSchema()})
 		}
 	}
 
 	return declared
 }
 
-// dashboardName names dashboard in a problem: home for the panel's home,
-// or else its path.
+// dashboardName names dashboard in a problem: the home dashboard, or the
+// dashboard at its path.
 func dashboardName(dashboard interface {
 	isHome() bool
 	path() string
 }) string {
 	if dashboard.isHome() {
-		return "home"
+		return "home dashboard"
 	}
 
-	return strings.TrimPrefix(dashboard.path(), "/")
+	return fmt.Sprintf("dashboard at %q", dashboard.path())
 }
 
 // declaredSchema returns the resource's schema as its builders declare it.
@@ -285,7 +285,7 @@ func (p *Panel[U]) partsOf(booted map[AnyResource]bool) []labeledParts {
 			boundHeaderActions() []bind.ActionItem
 			formInputs() []bind.Input
 		}); ok {
-			parts = append(parts, labeledParts{p.owner(dashboardName(dashboard)+" dashboard", ""), d.boundHeaderActions(), d.formInputs()})
+			parts = append(parts, labeledParts{p.owner(dashboardName(dashboard), ""), d.boundHeaderActions(), d.formInputs()})
 		}
 	}
 
@@ -324,7 +324,7 @@ func (p *Panel[U]) partProblems(booted map[AnyResource]bool) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
 		}
 		for _, field := range unrelatedSelects(part.inputs, func(related reflect.Type) bool { _, ok := p.resourceOf(related); return ok }) {
-			problems = append(problems, fmt.Errorf("halogen: %s's %s relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
 		}
 	}
 
