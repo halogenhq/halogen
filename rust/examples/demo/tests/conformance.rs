@@ -117,6 +117,7 @@ cases! {
     actions_url_action => "actions/url-action",
     actions_resource_action => "actions/resource-action",
     relation_managers_owner_policy => "relation-managers/owner-policy",
+    relation_managers_owner_scope => "relation-managers/owner-scope",
     relation_managers_related_scope => "relation-managers/related-scope",
     widgets_deferred_reload => "widgets/deferred-reload",
     widgets_refused_widget => "widgets/refused-widget",

@@ -75,8 +75,8 @@ async fn bind_on<'a, U: PanelUser>(
         true => RecordPage::View,
         false => page,
     };
-    let related = related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.authorization().owner(user, key, page).await?;
+    let related = related_resource(panel, user, manager.related_model()).await?;
     let bound = manager.bind(owner, related)?;
     if !bound.is_visible() {
         return Err(laravel::abort(404));
@@ -157,8 +157,8 @@ pub(super) async fn manager_props<U: PanelUser>(
         let (key, query_string) = (key.to_owned(), query_string.to_owned());
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
-            let related = related_resource(&panel, &user, manager.related_model()).await?;
             let owner = resource.authorization().owner(&user, &key, page).await?;
+            let related = related_resource(&panel, &user, manager.related_model()).await?;
             let bound = manager.bind(owner, related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
@@ -194,8 +194,8 @@ async fn badges<U: PanelUser>(
     let mut badges = BTreeMap::new();
     for registered in managers {
         let manager = registered.manager();
-        let related = related_resource(panel, user, manager.related_model()).await?;
         let owner = resource.authorization().owner(user, key, page).await?;
+        let related = related_resource(panel, user, manager.related_model()).await?;
         if let Some(badge) = manager.bind(owner, related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
         }
