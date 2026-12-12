@@ -84,6 +84,7 @@ type panelShell[U auth.Authenticatable] struct {
 	items        []*navigation.Item[U]
 	menu         [][]*navigation.MenuItem[U]
 	menuPosition schema.UserMenuPosition
+	pages        []navigationPage
 }
 
 // problems returns what keeps the sidebar and the user menu from showing as
@@ -157,6 +158,15 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 		entries = append(entries, navigationEntry{group: place.Group, resource: resource, parent: place.Parent, item: resource.NavigationItem(base)})
 		if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
 			badges = true
+		}
+	}
+	for _, page := range s.pages {
+		entry, ok, err := page.navigationEntry(r, base)
+		if err != nil {
+			return err
+		}
+		if ok {
+			entries = append(entries, entry)
 		}
 	}
 	for _, item := range s.items {
