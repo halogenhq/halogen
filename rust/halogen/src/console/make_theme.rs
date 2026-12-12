@@ -50,6 +50,7 @@ pub(super) async fn make_theme(
                 let options = CrateOptions {
                     vendor: vendor.as_deref(),
                     repository: repository.as_deref(),
+                    migration: false,
                 };
                 make_crate(&base, &renderer, name, &options, flags.force)
             }
@@ -274,6 +275,7 @@ mod tests {
         let options = CrateOptions {
             vendor: None,
             repository: Some("https://github.com/halogenhq/halogen-soft-theme"),
+            migration: false,
         };
 
         let notes = make_crate(&project.0, &PanelRenderer::of::<Fixture>(), "Soft", &options, false).unwrap();
@@ -373,6 +375,7 @@ mod tests {
         let options = CrateOptions {
             vendor: Some("Acme"),
             repository: None,
+            migration: false,
         };
 
         let notes = make_crate(
