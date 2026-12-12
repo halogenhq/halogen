@@ -1,0 +1,37 @@
+name: website
+
+# halogenhq.dev's main docs follow main. After a push to main that changes what they're built from (the pages, the
+# Shops their samples come from, and the renderer and contract their previews draw with), this asks the website's
+# repository to rebuild and deploy them. halogen-bot's token makes the request, since the GITHUB_TOKEN reaches no other
+# repository.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - rust/examples/shop/**
+      - go/examples/shop/**
+      - packages/core/**
+      - packages/react/**
+      - contract/**
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
+          owner: halogenhq
+          repositories: website
+          permission-contents: write
+      - run: gh api repos/halogenhq/website/dispatches -f event_type=halogen-main -f "client_payload[sha]=$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
