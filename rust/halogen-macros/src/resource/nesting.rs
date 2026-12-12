@@ -93,8 +93,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                     scope: Scope<'_>,
                 ) -> ::laravel::db::Builder<ResourceModel> {
-                    let _ = scope;
-                    narrow(ResourceModel::query(), user.into())
+                    scoped_query_of(ResourceModel::query(), user.into(), scope)
+                }
+
+                fn scoped_query_of(
+                    query: ::laravel::db::Builder<ResourceModel>,
+                    user: ::core::option::Option<&#user>,
+                    _: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    narrow(query, user)
                 }
             },
             Some(configuration) => quote! {
@@ -115,7 +122,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                     scope: Scope<'_>,
                 ) -> ::laravel::db::Builder<ResourceModel> {
-                    narrow_in(ResourceModel::query(), user.into(), scope)
+                    scoped_query_of(ResourceModel::query(), user.into(), scope)
                 }
             },
         };
@@ -243,7 +250,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 scope: Scope<'_>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                let query = narrow(ResourceModel::query(), user.into());
+                scoped_query_of(ResourceModel::query(), user.into(), scope)
+            }
+
+            fn scoped_query_of(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = narrow(query, user);
                 match scope.0 {
                     ::core::option::Option::Some(parent) => {
                         let key = <ParentModel as ::laravel::model::Model>::META.key;

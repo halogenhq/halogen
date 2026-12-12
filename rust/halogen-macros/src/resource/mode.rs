@@ -780,9 +780,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
 /// `narrow`, which narrows a query to the records that the user, or a guest with `None`, may reach
 /// through the resource: the request's tenant's, when a tenant owns them, of its `query`, which
-/// `narrow_hook` calls. A configurable resource's `narrow_in` narrows it for the registration of a
-/// `Scope`, and its `narrow` for the configuration's `Default`. `scoped_query_of` narrows a query in
-/// a `Scope`, as a related resource's scope bounds the records that a write may choose.
+/// `narrow_hook` calls. A configurable resource uses its registration's configuration or its default.
 fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> TokenStream {
     match &args.configuration {
         None => quote! {
@@ -793,25 +791,16 @@ fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> Tok
                 let query = tenant_scope(query);
                 #narrow_hook
             }
-
-            fn scoped_query_of(
-                query: ::laravel::db::Builder<ResourceModel>,
-                user: ::core::option::Option<&#user>,
-                scope: Scope<'_>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                let _ = scope;
-                narrow(query, user)
-            }
         },
         Some(configuration) => quote! {
             fn narrow(
                 query: ::laravel::db::Builder<ResourceModel>,
                 user: ::core::option::Option<&#user>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                narrow_in(query, user, ::core::default::Default::default())
+                scoped_query_of(query, user, ::core::default::Default::default())
             }
 
-            fn narrow_in(
+            fn scoped_query_of(
                 query: ::laravel::db::Builder<ResourceModel>,
                 user: ::core::option::Option<&#user>,
                 scope: Scope<'_>,
@@ -821,14 +810,6 @@ fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> Tok
                 let configuration = scope.0.unwrap_or(&declared);
                 let _ = configuration;
                 #narrow_hook
-            }
-
-            fn scoped_query_of(
-                query: ::laravel::db::Builder<ResourceModel>,
-                user: ::core::option::Option<&#user>,
-                scope: Scope<'_>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                narrow_in(query, user, scope)
             }
         },
     }
