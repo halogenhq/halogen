@@ -126,7 +126,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // The sidebar stays mounted across visits.
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await sidebar.evaluate((element) => (element.dataset.e2e = 'kept'));
-    await visit(page, /\/admin\/forge\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
+    await visit(page, /\/admin\/forge\/posts$/, () => sidebar.getByRole('link', { name: 'Posts', exact: true }).click());
     await expect(sidebar, 'the persistent layout keeps the sidebar mounted').toHaveAttribute('data-e2e', 'kept');
 
     // Number pages, which a wide window has room for.

@@ -14,7 +14,7 @@ test('the login card carries its hook', async ({ page }) => {
 
 test("the shell's hooks and their states", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/forge/posts');
+    await page.goto('/admin/forge/posts/1');
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await expect(sidebar).toHaveAttribute('data-halogen-sidebar', '');
     await expect(sidebar).toHaveAttribute('data-halogen-state', 'expanded');
