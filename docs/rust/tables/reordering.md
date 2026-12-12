@@ -56,7 +56,7 @@ When a row drops, the list shows the order at once and sends the route key of ev
 
 ## Decide who may reorder
 
-Define the policy's `reorder` ability, which takes the user and no record. A reorderable resource whose policy lacks it fails to compile, with a note that names `pub fn reorder(user: &User)`.
+Define the policy's `reorder` ability, which takes the user and no record. A reorderable resource whose policy lacks it fails to compile, and the compiler's help names `pub fn reorder(user: &User)`.
 
 ```rust,standalone_crate {title="src/models/category.rs"}
 # use app::*;
