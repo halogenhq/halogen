@@ -38,12 +38,14 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_008000_add_position_to_categories_table", Run: addPositionToCategoriesTable},
 	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
 	{Name: "2026_12_10_009002_add_contact_channels_to_customers_table", Run: addContactChannelsToCustomersTable},
 	{Name: "2026_12_10_010000_add_cost_to_products_table", Run: addCostToProductsTable},
 	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
+	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
 }
 
 // createUnaccentExtension lets the panel's search ignore accents on
@@ -263,6 +265,12 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	})
 }
 
+func addPositionToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.Integer("position").Default(0)
+	})
+}
+
 // addColorsToProductsTable adds the colors a product comes in, as CSS
 // colors.
 func addColorsToProductsTable(ctx context.Context) error {
@@ -320,3 +328,23 @@ func addLocaleAndTimezoneToUsersTable(ctx context.Context) error {
 		table.String("timezone").Length(64).Nullable()
 	})
 }
+
+//#region tables/saved-views/2
+
+func createSavedViewsTable(ctx context.Context) error {
+	return schema.Create(ctx, "saved_views", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("resource")
+		table.String("name")
+		table.JSON("state")
+		table.Boolean("shared").Default(false)
+		table.Boolean("is_default").Default(false)
+		table.Timestamps()
+		table.Index("user_id")
+		table.Index("panel", "resource", "user_id")
+	})
+}
+
+//#endregion tables/saved-views/2
