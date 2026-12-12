@@ -757,8 +757,13 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
     for (file, contents) in [
         (
             "src/models/mod.rs",
-            "mod meetup;\nmod user;\nmod venue;\n\npub use meetup::{Audience, Level, Meetup, MeetupKind, MeetupPolicy, \
-             Speaker};\npub use user::{User, UserFactory};\npub use venue::{Amenity, Venue, VenuePolicy};\n",
+            "mod agenda_item;\nmod meetup;\nmod user;\nmod venue;\n\npub use agenda_item::{AgendaItem, \
+             AgendaItemPolicy};\npub use meetup::{Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker};\npub \
+             use user::{User, UserFactory};\npub use venue::{Amenity, Venue, VenuePolicy};\n",
+        ),
+        (
+            "src/models/agenda_item.rs",
+            include_str!("../src/models/agenda_item.rs"),
         ),
         ("src/models/venue.rs", include_str!("../src/models/venue.rs")),
         ("src/models/meetup.rs", include_str!("../src/models/meetup.rs")),
@@ -816,6 +821,11 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
     assert!(
         !meetups.contains("TextColumn::new(Meetup::cancellation_reason)"),
         "{meetups}"
+    );
+    // The agenda's manager reads its related model's table too.
+    has(
+        &unwrapped("src/admin/relation_managers/agenda_items.rs"),
+        &format!("TextInput::new(AgendaItem::title).required(){},", max_length(255)),
     );
 
     // The email's unique index makes the field check it.
