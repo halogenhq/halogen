@@ -12,9 +12,8 @@ import (
 
 // AgendaItems is the slots of a meetup's programme, nested under the
 // meetup: its Agenda page lists them at /meetups/{meetup}/agenda-items, and
-// each slot's pages follow, under the meetup's breadcrumbs. The meetup form
-// writes the same slots in order, and the agenda's policy authorizes each
-// of them on both.
+// each slot's pages follow, under the meetup's breadcrumbs, and the
+// agenda's policy authorizes each slot.
 func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Resource[models.AgendaItem, models.User] {
 	return halogen.NewResource[models.AgendaItem, models.User]().
 		WithoutTenantScope().
