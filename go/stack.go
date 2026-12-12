@@ -184,11 +184,37 @@ func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 }
 
 // admit lets the users in whom the panel's access ability allows, after
-// authenticate has sent a guest to log in.
+// authenticate has sent a guest to log in, and dispatches
+// AuthorizationDenied for a user whom it turns away, for a 403 that the
+// route answers them, and for a denial that the route answers otherwise,
+// as a write that goes back with the denial as a toast.
 func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
+	denied := func() {
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
+	}
 	if err := auth.Authorize(r, p.access); err != nil {
+		if web.StatusOf(err) == http.StatusForbidden {
+			denied()
+		}
 		return web.Fail(err)
 	}
+	noted := new(bool)
+	res := next(r.WithContext(context.WithValue(r.Context(), denialKey{}, noted)))
+	if res.Status == http.StatusForbidden || *noted {
+		denied()
+	}
 
-	return next(r)
+	return res
+}
+
+// denialKey is the context key of whether a route answered a denial
+// otherwise than with a 403.
+type denialKey struct{}
+
+// noteDenial marks the request on ctx as denied, for a route that answers
+// its 403 otherwise, so that admit still dispatches AuthorizationDenied.
+func noteDenial(ctx context.Context) {
+	if noted, ok := ctx.Value(denialKey{}).(*bool); ok {
+		*noted = true
+	}
 }

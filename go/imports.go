@@ -160,6 +160,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	if _, err := queue.NewBatch(jobs...).Name("halogen.import." + slug).Then(done).Catch(done).Dispatch(req); err != nil {
 		return web.Fail(err)
 	}
+	dispatch(req, ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
 	NewNotification(p.trans(req, "imports.queued.title", nil)).
 		Body(p.transChoice(req, "imports.queued.body", run.Rows)).
 		Status(StatusInfo).

@@ -83,6 +83,9 @@ func (p *Panel[U]) failure(r *web.Request, err error) *web.Response {
 		return web.Fail(err)
 	}
 	status := web.StatusOf(err)
+	if status == http.StatusForbidden {
+		noteDenial(r)
+	}
 	var toast *Notification
 	switch {
 	case status == http.StatusNotFound:
