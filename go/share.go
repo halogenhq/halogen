@@ -53,7 +53,10 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 }
 
 // panel returns the panel's configuration as the user sees it, with the
-// resources that a member may list in its navigation. In a panel with
+// resources that a member may list in its navigation and those whose
+// records they may create, which the command palette offers Create for:
+// the create page, or a simple resource's list with its create modal open.
+// In a panel with
 // tenants, a member's path and navigation are under the tenant that the
 // request's URL names, as /admin/forge. The tenant's own route
 // identifies it after the shared props, so a URL under a tenant that the
@@ -88,6 +91,21 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 		}
 		if allowed {
 			items = append(items, resource.NavigationItem(base))
+		}
+		creates, err := isAllowed(resource.AuthorizeCreate(r))
+		if err != nil {
+			return schema.Panel{}, err
+		}
+		if creates {
+			labels := resource.Labels()
+			url := base + "/" + labels.Slug + "/create"
+			if resource.IsSimple() {
+				url = base + "/" + labels.Slug + "?create=1"
+			}
+			panel.CreatableResources = append(panel.CreatableResources, schema.CreatableResource{
+				ModelLabel: labels.ModelLabel,
+				URL:        url,
+			})
 		}
 	}
 	panel.Navigation = []schema.NavigationGroup{{Items: items}}
