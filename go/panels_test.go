@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
@@ -149,4 +150,59 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 	if labels := articles.Labels(); labels.ModelLabel != "article" || labels.In(i18n.WithLocale(context.Background(), "vi")).NavigationLabel != "Bài báo" {
 		t.Errorf("the resource's labels are %+v at boot", labels)
 	}
+}
+
+func TestACustomPageShowsInTwoPanelsWithEachOnesOptions(t *testing.T) {
+	count := 2
+	words := i18n.NewCatalog("portal", "tally", "count").
+		Messages("en", []byte(`{"tally": "Word count", "count": "Count"}`))
+	renderer := halogentest.NewFixtureRenderer()
+	allowed := func(context.Context, *staffer) error { return nil }
+	staff := halogen.NewPanel("admin", allowed).Renderer(renderer).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).NavigationGroup("Desk")).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	writers := halogen.NewPanel("write", allowed).Renderer(renderer).Catalog(words).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).Title(words.Label("tally")).NavigationLabel(words.Label("count")).
+			NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+				return &schema.NavigationBadge{Label: "2"}, nil
+			})).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, writers}})
+	as := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	sidebar := func(page *webtest.Response) schema.NavigationItem {
+		groups := page.Prop[[]schema.NavigationGroup]("panel.navigation")
+		if len(groups) != 1 || len(groups[0].Items) != 1 {
+			t.Fatalf("the sidebar is %+v", groups)
+		}
+		return groups[0].Items[0]
+	}
+	admin := as.Get("/admin/tally").AssertOK().AssertProp("title", "Tally")
+	if item := sidebar(admin); item.Label != "Tally" {
+		t.Errorf("the staff's item is %+v", item)
+	}
+	portal := as.Get("/write/tally").AssertOK().AssertProp("title", "Word count").AssertProp("panel.hasNavigationBadges", true)
+	if item := sidebar(portal); item.Label != "Count" || item.URL != "/write/tally" {
+		t.Errorf("the writers' item is %+v", item)
+	}
+	portal.ReloadOnly("navigationBadges").AssertOK().AssertProp("navigationBadges", map[string]any{"/write/tally": map[string]any{"label": "2"}})
+}
+
+func TestASchemaPagesItemTakesItsOwnLabelAndBadge(t *testing.T) {
+	as := sidebar(t, func(panel *halogen.Panel[staffer], prefs halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		page := prefs.(*halogen.Page[preferences, staffer]).NavigationLabel("My preferences").
+			NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+				return &schema.NavigationBadge{Label: "new"}, nil
+			})
+		return panel.Pages(page)
+	})
+
+	page := as(1).Get("/admin/preferences").AssertOK().AssertProp("panel.hasNavigationBadges", true)
+	if got := outline(page.Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": preferences" {
+		t.Errorf("the sidebar is %q", got)
+	}
+	if label := page.Prop[[]schema.NavigationGroup]("panel.navigation")[0].Items[0].Label; label != "My preferences" {
+		t.Errorf("the page's item reads %q", label)
+	}
+	page.ReloadOnly("navigationBadges").AssertOK().AssertProp("navigationBadges", map[string]any{"/admin/preferences": map[string]any{"label": "new"}})
 }

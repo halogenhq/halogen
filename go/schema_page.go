@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/validate"
@@ -56,6 +57,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	submitLabelFunc func(user *U, data *D) string
 	headerActions   []ActionItem
 	widgets         [2][]WidgetItem
+	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 
 	booted       bool
 	bootErr      error
@@ -69,12 +71,14 @@ type Page[D any, U auth.Authenticatable] struct {
 	table        func(*web.Request) (schema.TableWidgetData, error)
 }
 
-// pageNavigation is where the sidebar shows a page's item.
+// pageNavigation is where the sidebar shows a page's item, and its label
+// when it isn't the page's title.
 type pageNavigation struct {
 	icon    schema.Icon
 	group   string
 	sort    *int64
 	without bool
+	label   func(ctx context.Context) string
 }
 
 // NewPage returns a schema page titled title, at the slug that the naming
@@ -144,6 +148,39 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 	return pg
 }
 
+// NavigationLabel sets the label of the page's item in the sidebar, its
+// title unless set: words, or a catalog's label, which reads in the
+// request's locale.
+func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
+	pg.navigation.label = wordsFunc(label)
+
+	return pg
+}
+
+// NavigationBadgeFunc shows the badge that badge returns for the user beside
+// the page's item, such as a count, or none when it returns nil. The page
+// loads the badges after it shows.
+func (pg *Page[D, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Page[D, U] {
+	pg.badge = badge
+
+	return pg
+}
+
+// navigationBadge returns the function that reads the badge of the page's
+// item for the user on ctx, nil when it has none.
+func (pg *Page[D, U]) navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error) {
+	if pg.badge == nil || pg.navigation.without {
+		return nil
+	}
+
+	return func(ctx context.Context) (*schema.NavigationBadge, error) {
+		if allowed, err := isAllowed(pg.allows(ctx)); err != nil || !allowed {
+			return nil, err
+		}
+		return pg.badge(ctx, auth.User[U](ctx))
+	}
+}
+
 // WithoutNavigation leaves the page's item out of the sidebar.
 func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
 	pg.navigation.without = true
@@ -183,6 +220,11 @@ func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
 	pg.submitAccess = ability
 
 	return pg
+}
+
+// badgedPage is a schema page whose item may show a badge.
+type badgedPage interface {
+	navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error)
 }
 
 // PanelPage is a page that a panel registers beside its resources, such as
@@ -286,9 +328,13 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 		return navigationEntry{}, false, err
 	}
 	url := base + "/" + pg.path()
+	label := pg.title
+	if pg.navigation.label != nil {
+		label = pg.navigation.label(ctx)
+	}
 
 	return navigationEntry{group: pg.navigation.group, item: schema.NavigationItem{
-		Label:         pg.title,
+		Label:         label,
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          pg.navigation.icon,
