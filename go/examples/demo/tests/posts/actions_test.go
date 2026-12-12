@@ -2,8 +2,11 @@ package posts
 
 import (
 	"context"
+	"net/http"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/model"
@@ -186,4 +189,46 @@ func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
 	}
 
 	return post
+}
+
+func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	nextYear := date.Now(ctx).UTC().AddDate(1, 0, 0).Truncate(time.Minute)
+
+	list := editor.Get("/admin/forge/posts").AssertOK()
+	list.AssertProp("resource.table.recordActions.0.extraFooterActions.0.name", "schedule-post").
+		AssertProp("resource.table.recordActions.0.extraFooterActions.0.label", "Schedule instead")
+
+	// Publish's modal offers "Schedule instead" to whom its policy lets
+	// schedule the post.
+	modal := halogentest.ActionModal(t, editor, "/admin/forge/posts", "publish", "5")
+	if _, ok := modal.FooterActions["schedule-post"]; !ok || len(modal.FooterActions) != 1 {
+		t.Errorf("Publish's modal offers %v", modal.FooterActions)
+	}
+
+	// "Schedule instead" starts from Publish's input once it is valid.
+	halogentest.FooterActionModal(t, editor, "/admin/forge/posts", "publish", "schedule-post", "5", map[string]any{"published_at": nextYear}).
+		AssertOK().
+		AssertProp("actionModal.fill.publish_on", nextYear.Format(time.RFC3339))
+	halogentest.FooterActionModal(t, editor, "/admin/forge/posts", "publish", "schedule-post", "5", map[string]any{"published_at": "someday"}).
+		AssertStatus(http.StatusUnprocessableEntity).
+		AssertJSONPath("errors.published_at", []string{"The publish at field must be a valid date."})
+
+	halogentest.CallFooterAction(editor, "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": date.Now(ctx).UTC()}).
+		AssertStatus(http.StatusUnprocessableEntity).
+		AssertJSONPath("errors.publish_on", []string{"The publish on field must be a date after now."})
+	scheduled := halogentest.CallFooterAction(editor.WithHeader("Referer", "/admin/forge/posts"), "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": nextYear})
+	scheduled.AssertInertia("Halogen/Resources/Index")
+	halogentest.AssertNotified(t, scheduled, schema.StatusSuccess, "Scheduled.")
+	post := postWithID(t, ctx, 5)
+	if post.Stage != models.StageReady || post.Published || post.PublishedAt == nil || !post.PublishedAt.Equal(nextYear) {
+		t.Errorf("the run left the post %+v", post)
+	}
+
+	// A contributor may not schedule an editor's post.
+	contributor := actAs(client.Client.NewBrowser(), "contributor")
+	halogentest.CallFooterAction(contributor, "/admin/forge/posts/2", "publish", "schedule-post", map[string]any{"publish_on": nextYear}).AssertForbidden()
 }

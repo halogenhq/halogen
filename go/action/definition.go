@@ -39,6 +39,7 @@ type Definition[M, I any] struct {
 	inModal              bool
 	rateLimit            *rate.Limit
 	requiresVersion      bool
+	downloads            bool
 	keyBindings          []KeyBinding
 	modalHeading         func(record *M) string
 	modalDescription     func(record *M) string
@@ -137,6 +138,17 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 	return d
 }
 
+// Downloads lets the action's Handle answer with a file through Download,
+// such as a statement that it writes as it streams. The run's request
+// checks and validates the input as any run does, then sends the browser to
+// a one-time link for the user, where the action runs and streams its file
+// while the page stays. Only a record action downloads.
+func (d *Definition[M, I]) Downloads() *Definition[M, I] {
+	d.downloads = true
+
+	return d
+}
+
 // RequiresVersion runs the action on the record as the page showed it: a
 // record that changed since is refused with a toast that says so.
 func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
@@ -199,6 +211,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
+	case d.downloads:
+		return "downloads no file: only a record action downloads"
 	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
 		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
@@ -280,6 +294,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		},
 		Denied:    d.denied,
 		RateLimit: d.rateLimit,
+		Downloads: d.downloads,
 	}
 	var problems []error
 	var inputs []bind.Input
@@ -325,12 +340,18 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
+	return halogen.Kebab(TypeOf(action).Name())
+}
+
+// TypeOf returns the type of action, a value or a pointer to one, which an
+// entry's SuffixAction[A] names as A.
+func TypeOf(action any) reflect.Type {
 	t := reflect.TypeOf(action)
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 
-	return halogen.Kebab(t.Name())
+	return t
 }
 
 // checkTarget fails for an action over another model or user than the
@@ -338,10 +359,10 @@ func nameOf(action any) string {
 func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
 	if target.Model != nil && target.Model != model {
-		return fmt.Errorf("the %s action runs on a %s, not the resource's %s", name, model, target.Model)
+		return fmt.Errorf("the %s action runs on the records of %s, not the resource's %s", name, model, target.Model)
 	}
 	if target.User != nil && target.User != user {
-		return fmt.Errorf("the %s action takes a %s, not the panel's user, a %s", name, user, target.User)
+		return fmt.Errorf("the %s action takes the user type %s, not the panel's, %s", name, user, target.User)
 	}
 
 	return nil

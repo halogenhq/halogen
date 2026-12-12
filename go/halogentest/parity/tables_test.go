@@ -5,13 +5,16 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"testing"
+	"time"
 
 	"go.laravel.com/pagination"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -24,6 +27,7 @@ func init() {
 		"tables/column-details":   columnDetails,
 		"tables/filters":          filters,
 		"tables/table-pagination": tablePagination,
+		"tables/tables":           tables,
 	})
 }
 
@@ -254,5 +258,54 @@ func tablePagination(t testing.TB) []any {
 			map[string]any{"role": "button", "name": map[string]any{"message": "table.selection.select_all", "replace": map[string]any{"records": "120 posts"}}},
 			roleNamed("checkbox", "table.selection.select_row"),
 		), 1, 120),
+	}
+}
+
+func tables(t testing.TB) []any {
+	titled := func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }
+	transfers := listCase(t, "a list that refreshes as records change, exports and imports", titled, posts,
+		roleNamed("button", "table.export"), roleNamed("button", "table.import"))
+	resource := halogen.NewResource[post, staff]().
+		Policy(allowAll[post]()).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title), form.NewTextInput(&p.Excerpt)) }).
+		Table(titled).
+		Import(func(p *post) *imports.Importer {
+			return imports.New(imports.NewColumn(&p.Title).RequiredMapping(), imports.NewColumn(&p.Excerpt).Label("Summary")).MaxRows(1000)
+		}).
+		Export(func(*post) *export.Exporter { return export.New() }).
+		ToolbarActions(action.NewImportAction(), action.NewExportAction())
+	if err := resource.Boot(); err != nil {
+		t.Fatal(err)
+	}
+	built := declared(t, resource)
+	shown := transfers["resource"].(schema.Resource)
+	// No builder sets the reserved live yet, and the case's list has no
+	// export's columns, as Rust's declaration sets the importer alone.
+	shown.Table.ToolbarActions, shown.Table.Importer, shown.Table.Live = built.Table.ToolbarActions, built.Table.Importer, &schema.Live{}
+	transfers["resource"] = shown
+
+	return []any{
+		listCase(t, "tabs with badges, a default sort, page sizes and a poll",
+			func(p *post) *table.Table {
+				return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status)).
+					Searchable(&p.Title).
+					Tabs(
+						table.NewTab("all").Label("All"),
+						table.NewTab("drafts").Label("Drafts").Icon("pencil").Filter(&p.Status, "draft").BadgeCount(),
+					).
+					DefaultSort(&p.Title, table.SortDirectionDesc).
+					Poll(30 * time.Second)
+			},
+			posts,
+			role("tab", "All"), role("tab", "Drafts"), roleNamed("textbox", "table.search"), role("columnheader", "Title"),
+		),
+		listCase(t, "an empty list with its own heading, description and icon",
+			func(p *post) *table.Table {
+				return titled(p).EmptyStateHeading("No posts yet").EmptyStateDescription("Write the first one.").EmptyStateIcon("file-text")
+			},
+			jsontext.Value(`[]`),
+			text("No posts yet"), text("Write the first one."),
+		),
+		transfers,
 	}
 }

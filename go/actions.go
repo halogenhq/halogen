@@ -102,7 +102,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	var problems []error
 	for place := range places {
 		if !r.actions.set[place] {
-			r.actions.bound[place] = defaults[place]
+			r.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
 			continue
 		}
 		r.actions.bound[place] = nil
@@ -121,6 +121,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			}
 			if seen[action.Schema.Name] {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
+			}
+			if problem := r.bindTransfer(action); problem != "" {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
 			if problem := uploadProblem(action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
@@ -146,7 +149,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		}
 		names[action.Schema.Name] = true
 		if action.User != nil && action.User != target.User {
-			problems = append(problems, fmt.Errorf("its form's %s action takes a %s, but the panel's user is a %s", action.Schema.Name, action.User, target.User))
+			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, target.User))
 		}
 	}
 
@@ -352,16 +355,9 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 	for _, item := range items {
 		switch {
 		case item.Action != nil:
-			action := item.Action.Schema
-			if item.Action.LabelKey != "" {
-				action.Label = translate(ctx, item.Action.LabelKey, item.Action.LabelReplace)
-			}
-			if len(item.Action.Adjustments) > 0 {
-				modal, err := bind.Adjust(ctx, item.Action.Adjustments, schema.Form{Components: action.Schema})
-				if err != nil {
-					return nil, err
-				}
-				action.Schema = modal.Components
+			action, err := shownAction(ctx, item.Action)
+			if err != nil {
+				return nil, err
 			}
 			shown = append(shown, schema.ActionItem{Action: &action})
 		case item.Group != nil:
@@ -372,6 +368,34 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 			}
 			group.Group = items
 			shown = append(shown, schema.ActionItem{Group: &group})
+		}
+	}
+
+	return shown, nil
+}
+
+// shownAction returns the schema of action, and of its footer actions, for
+// the request on ctx: a built-in's label in its locale, and its modal's
+// components as they are for its user.
+func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error) {
+	shown := action.Schema
+	if action.LabelKey != "" {
+		shown.Label = translate(ctx, action.LabelKey, action.LabelReplace)
+	}
+	if len(action.Adjustments) > 0 {
+		modal, err := bind.Adjust(ctx, action.Adjustments, schema.Form{Components: shown.Schema})
+		if err != nil {
+			return shown, err
+		}
+		shown.Schema = modal.Components
+	}
+	if len(action.Footers) > 0 {
+		shown.ExtraFooterActions = make([]schema.Action, len(action.Footers))
+		for i, footer := range action.Footers {
+			var err error
+			if shown.ExtraFooterActions[i], err = shownAction(ctx, footer); err != nil {
+				return shown, err
+			}
 		}
 	}
 
@@ -398,27 +422,37 @@ func translate(ctx context.Context, key string, replace map[string]string) strin
 // english is the translator of Halogen's en catalog alone.
 var english = sync.OnceValues(i18n.NewTranslator)
 
-// findAction returns the action named name in items, through their groups.
+// findAction returns the action named name in items, through their groups,
+// or a footer action under its parent's name, as publish.schedule-post.
 func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
+	name, footer, isFooter := strings.Cut(name, ".")
 	for _, action := range bind.Actions(items) {
-		if action.Schema.Name == name {
+		if action.Schema.Name != name {
+			continue
+		}
+		if !isFooter {
 			return action, true
 		}
+		footers := make([]bind.ActionItem, len(action.Footers))
+		for i, footer := range action.Footers {
+			footers[i] = bind.ActionItem{Action: footer}
+		}
+
+		return findAction(footers, footer)
 	}
 
 	return nil, false
 }
 
-// Toast returns the toast as the page receives it.
-func (n *Notification) Toast() schema.Notification {
-	return n.toast
-}
+// findActionOf returns the action of the type t among items.
+func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) {
+	for _, action := range bind.Actions(items) {
+		if action.Type == t {
+			return action, true
+		}
+	}
 
-// Persistent keeps the toast on the page until the user closes it.
-func (n *Notification) Persistent() *Notification {
-	n.toast.Duration = &schema.NotificationDurationPersistent
-
-	return n
+	return nil, false
 }
 
 // ActionRan is a record action's run on a record of a resource.

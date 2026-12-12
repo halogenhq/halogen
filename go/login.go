@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
+	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -43,23 +44,28 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
 		Form:                    p.loginForm(r),
 		URL:                     urls.To(r, p.path+"/login"),
-		RequestPasswordResetURL: schema.Null[string](),
+		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         schema.Null[string](),
 		SocialProviders:         []schema.SocialLoginProvider{},
 	}, nil)
+}
+
+// requestPasswordResetURL returns the page that asks for a reset link, in a
+// panel that resets passwords.
+func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {
+	if !p.passwordReset {
+		return schema.Null[string]()
+	}
+
+	return schema.NewNullable(urls.To(ctx, p.path+"/forgot-password"))
 }
 
 // loginForm returns the login form: the login, as an email address when the
 // panel's users log in with one, the password, revealable, and "Remember
 // me".
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
-	login := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
-		Autocomplete: schema.AutocompleteUsername,
-	}
-	if p.loginField == "email" {
-		login.Type = schema.TextInputTypeEmail
-	}
+	login := p.loginInputSchema(ctx)
+	login.Autofocus = new(true)
 	password := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,
@@ -202,4 +208,83 @@ func dispatch(r *web.Request, e any) {
 	if err := event.Dispatch(r, e); err != nil {
 		r.Report(err)
 	}
+}
+
+// accountRoutes registers the routes of the user's own account under the
+// panel's route: a member's password, with a profile, and notifications,
+// under the panel, or in a panel with tenants under each tenant, the path
+// that its pages reach them by, and the password outside any tenant too.
+// The router takes /{tenant}/database-notifications and
+// /database-notifications/{id} as equally specific, so a panel with tenants
+// keeps its notifications under its tenants alone.
+func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
+	if p.tenancy == nil {
+		p.ownRoutes(member)
+		return
+	}
+	p.passwordRoutes(member)
+	p.broadcastingRoutes(member)
+	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(p.ownRoutes)
+}
+
+// ownRoutes registers the user's password and notifications under route.
+func (p *Panel[U]) ownRoutes(route *routing.Router) {
+	p.passwordRoutes(route)
+	p.notificationRoutes(route)
+}
+
+// passwordRoutes registers the password update, PUT password, in a panel
+// with a profile, whose page offers it.
+func (p *Panel[U]) passwordRoutes(route *routing.Router) {
+	if p.profile != nil {
+		route.Put("/password", p.updatePassword)
+	}
+}
+
+// currentPasswordLimit is how many current passwords a user may try a
+// minute in a panel, through the password update and the fields that take
+// the current password alike.
+var currentPasswordLimit = rate.PerMinute(5)
+
+// passwordUpdate is the profile's form that changes the user's password.
+type passwordUpdate struct {
+	CurrentPassword string `json:"current_password"`
+	Password        string `json:"password"`
+}
+
+// updatePassword changes the user's password, PUT {panel}/password, after
+// checking their current one, five tries a minute under the budget that
+// the profile's current password fields share: one over it is a 429 with a
+// toast that tells when to try again. This session stays logged in, and
+// the user's other sessions end.
+func (p *Panel[U]) updatePassword(r *web.Request) *web.Response {
+	if _, err := rate.Attempt(r, currentPasswordKey(r), currentPasswordLimit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			p.throttledToast(r, tooMany)
+		}
+		return web.Fail(err)
+	}
+	var form passwordUpdate
+	if err := r.ValidateInto(&form,
+		rule.Field(&form.CurrentPassword, rule.Required),
+		rule.Field(&form.Password, rule.Required, rule.Password, rule.Confirmed),
+	); err != nil {
+		return web.Fail(err)
+	}
+	if !auth.CheckPassword(r, form.CurrentPassword) {
+		// Laravel for Go's wording of its own current password rule.
+		return web.Invalid("current_password", "The password is incorrect.")
+	}
+	if err := auth.UpdatePassword(r, form.Password); err != nil {
+		return web.Fail(err)
+	}
+	NewNotification(p.trans(r, "auth.profile.password.updated", nil)).Status(StatusSuccess).send(r)
+
+	return web.Back()
+}
+
+// currentPasswordKey is the counter of the current passwords that the user
+// on ctx tried in the panel.
+func currentPasswordKey(ctx context.Context) string {
+	return "halogen.password:" + panelOf(ctx) + "|" + auth.ID(ctx)
 }

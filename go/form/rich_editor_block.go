@@ -176,7 +176,7 @@ func (b *CustomBlock[C]) run(ctx context.Context, render func(ctx context.Contex
 	}
 	decoded, ok := b.decode(config)
 	if !ok {
-		return "", fmt.Errorf("the %s block's config %s doesn't decode into a %T", b.id, config, *new(C))
+		return "", fmt.Errorf("the %s block's config %s doesn't decode into its type, %T", b.id, config, *new(C))
 	}
 
 	return render(ctx, decoded)

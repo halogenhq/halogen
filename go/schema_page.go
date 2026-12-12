@@ -1,0 +1,589 @@
+package halogen
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"reflect"
+	"slices"
+	"strconv"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/rate"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
+)
+
+const pageShow = "Halogen/Pages/Show"
+
+// Page is a schema page of the panel, such as its settings or the user's
+// profile: a form over the data D, which MountFunc fills and SubmitFunc
+// takes, under an ability of the users of type U.
+//
+//	halogen.NewPage[forms.Settings, models.User]("Settings", policies.ViewSettings).
+//		Form(func(s *forms.Settings) *form.Form {
+//			return form.New(form.NewTextInput(&s.SiteName).Required())
+//		}).
+//		MountFunc(loadSettings).
+//		SubmitFunc(saveSettings).
+//		SubmitFor(policies.UpdateSettings)
+type Page[D any, U auth.Authenticatable] struct {
+	title           string
+	slug            string
+	subheading      string
+	submitLabel     string
+	maxContentWidth schema.Width
+	access          func() auth.Ability[U]
+	submitAccess    func() auth.Ability[U]
+	navigation      pageNavigation
+	form            func(probe *bind.Probe, p *D) (bind.Form, error)
+	mount           func(ctx context.Context, user *U) (*D, error)
+	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
+
+	booted      bool
+	bootErr     error
+	declared    schema.Form
+	inputs      []bind.Input
+	adjustments []bind.Adjustment
+}
+
+// pageNavigation is where the sidebar shows a page's item.
+type pageNavigation struct {
+	icon    schema.Icon
+	group   string
+	sort    *int64
+	without bool
+}
+
+// NewPage returns a schema page titled title, at the slug that the naming
+// rule gives the title, which the users whom access allows open.
+func NewPage[D any, U auth.Authenticatable](title string, access func() auth.Ability[U]) *Page[D, U] {
+	return &Page[D, U]{title: title, slug: Kebab(title), access: access}
+}
+
+// Slug serves the page at slug under the panel, in place of its title's.
+func (pg *Page[D, U]) Slug(slug string) *Page[D, U] {
+	pg.slug = slug
+
+	return pg
+}
+
+// Subheading sets the line under the page's heading.
+func (pg *Page[D, U]) Subheading(subheading string) *Page[D, U] {
+	pg.subheading = subheading
+
+	return pg
+}
+
+// SubmitLabel sets the label of the form's submit button, which says what
+// submitting does: "Save changes" unless set.
+func (pg *Page[D, U]) SubmitLabel(label string) *Page[D, U] {
+	pg.submitLabel = label
+
+	return pg
+}
+
+// MaxContentWidth sets how wide the page's content is at most, in place of
+// the panel's.
+func (pg *Page[D, U]) MaxContentWidth(width schema.Width) *Page[D, U] {
+	pg.maxContentWidth = width
+
+	return pg
+}
+
+// NavigationIcon sets the icon of the page's item in the sidebar.
+func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
+	pg.navigation.icon = icon
+
+	return pg
+}
+
+// NavigationGroup puts the page's item in the sidebar's group labeled label.
+func (pg *Page[D, U]) NavigationGroup(label string) *Page[D, U] {
+	pg.navigation.group = label
+
+	return pg
+}
+
+// NavigationSort places the page's item among its group's: the items with
+// a sort come first, lowest first.
+func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
+	pg.navigation.sort = new(int64(sort))
+
+	return pg
+}
+
+// WithoutNavigation leaves the page's item out of the sidebar.
+func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
+	pg.navigation.without = true
+
+	return pg
+}
+
+// Form sets the page's form, which build returns over p, a probe of the
+// data whose fields its components point to.
+func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
+	pg.form = func(probe *bind.Probe, p *D) (bind.Form, error) { return build(p).BindForm(probe) }
+
+	return pg
+}
+
+// MountFunc fills the form with the data that mount returns for the user,
+// which the page then edits; nil leaves the form to its fields' defaults.
+func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, error)) *Page[D, U] {
+	pg.mount = mount
+
+	return pg
+}
+
+// SubmitFunc makes the page submit its form to submit, with the data that
+// the fields' rules validated, which returns the toast that the page then
+// shows, or nil for the panel's "Saved.". A page without one shows its
+// form read-only.
+func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data D) (*Notification, error)) *Page[D, U] {
+	pg.submit = submit
+
+	return pg
+}
+
+// SubmitFor lets only the users whom ability allows submit the form; the
+// others see it read-only, under the denial's message.
+func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
+	pg.submitAccess = ability
+
+	return pg
+}
+
+// PanelPage is a page that a panel registers beside its resources, such as
+// a *Page.
+type PanelPage[U auth.Authenticatable] interface {
+	pageSlug() string
+	pageTitle() string
+	pageIcon() schema.Icon
+	boot() error
+	allows(ctx context.Context) error
+	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	routes(p *Panel[U], route *routing.Router)
+	uploadField(ctx context.Context, path string) (bind.Input, error)
+}
+
+func (pg *Page[D, U]) pageSlug() string { return pg.slug }
+
+func (pg *Page[D, U]) uploadInputs() []bind.Input { return pg.inputs }
+
+func (pg *Page[D, U]) pageTitle() string { return pg.title }
+
+func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
+
+// boot resolves the page's form over its data, once.
+func (pg *Page[D, U]) boot() error {
+	if pg.booted {
+		return pg.bootErr
+	}
+	pg.booted = true
+	var problems []error
+	if pg.title == "" {
+		problems = append(problems, errors.New("halogen: a schema page has no title: give NewPage one"))
+	}
+	if !IsKebab(pg.slug) {
+		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, Kebab(pg.slug)))
+	}
+	if pg.access == nil {
+		problems = append(problems, fmt.Errorf("halogen: the %s page has no access ability: give NewPage the ability that lets a user open it", pg.slug))
+	}
+	if pg.form != nil {
+		probe, p := bind.NewProbe[D]()
+		bound, err := pg.form(probe, p)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
+		}
+		if len(bound.Actions) > 0 {
+			problems = append(problems, fmt.Errorf("halogen: the %s page's form has actions, which a schema page doesn't run yet: leave them out", pg.slug))
+		}
+		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
+	}
+	pg.bootErr = errors.Join(problems...)
+
+	return pg.bootErr
+}
+
+// allows returns nil when the user on ctx may open the page.
+func (pg *Page[D, U]) allows(ctx context.Context) error {
+	return authorizeWith(ctx, pg.access)
+}
+
+// submitDenial returns the message of the denial that keeps the user on ctx
+// from submitting the form, or nil when they may.
+func (pg *Page[D, U]) submitDenial(ctx context.Context) (*string, error) {
+	err := authorizeWith(ctx, pg.submitAccess)
+	if denial, ok := errors.AsType[*auth.Denial](err); ok {
+		message := denial.Error()
+		return &message, nil
+	}
+
+	return nil, err
+}
+
+// navigationEntry returns the page's item in the sidebar under base, unless
+// the page leaves the sidebar or the user on ctx may not open it.
+func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
+	if pg.navigation.without {
+		return navigationEntry{}, false, nil
+	}
+	allowed, err := isAllowed(pg.allows(ctx))
+	if err != nil || !allowed {
+		return navigationEntry{}, false, err
+	}
+	url := base + "/" + pg.slug
+
+	return navigationEntry{group: pg.navigation.group, item: schema.NavigationItem{
+		Label:         pg.title,
+		URL:           url,
+		ActivePattern: url + "*",
+		Icon:          pg.navigation.icon,
+		Sort:          pg.navigation.sort,
+	}}, true, nil
+}
+
+// routes registers the page at its slug, halogen.<panel>.<slug>.show, and
+// with a submit, halogen.<panel>.<slug>.update.
+func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
+	path := "/" + pg.slug
+	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(pg.slug + ".show")
+	if pg.submit != nil {
+		route.Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(pg.slug + ".update").
+			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+	}
+}
+
+// operation returns the operation of the page's form: a page that submits
+// for the user edits the data that its mount gave, or creates it from its
+// fields' defaults, and one that doesn't shows it read-only.
+func (pg *Page[D, U]) operation(mounted, submits bool) Operation {
+	switch {
+	case pg.submit == nil || !submits:
+		return OperationView
+	case mounted:
+		return OperationEdit
+	}
+
+	return OperationCreate
+}
+
+// mounted returns the data that the page's mount gives the user on ctx, or
+// nil.
+func (pg *Page[D, U]) mounted(ctx context.Context) (*D, error) {
+	if pg.mount == nil {
+		return nil, nil
+	}
+
+	return pg.mount(ctx, auth.User[U](ctx))
+}
+
+// show renders the page, GET {panel}/{slug}, under its access ability: its
+// form as the user may see it, read-only under the submit's denial, and the
+// data that its mount gives as the record, with only the form's fields other
+// than passwords and without those hidden from the user.
+func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
+	if err := pg.allows(r); err != nil {
+		return web.Fail(err)
+	}
+	data, err := pg.mounted(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var denial *string
+	if pg.submit != nil {
+		if denial, err = pg.submitDenial(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+	access, err := bind.ResolveAccess(r, pg.inputs)
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := bind.Adjust(r, pg.adjustments, pg.declared)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form, err = bind.Defaults(r, pg.inputs, access.Form(form)); err != nil {
+		return web.Fail(err)
+	}
+	page := schema.Page{
+		Slug:          pg.slug,
+		Title:         pg.title,
+		Form:          form,
+		HasSubmit:     new(pg.submit != nil && denial == nil),
+		SubmitDenial:  denial,
+		HeaderActions: []schema.ActionItem{},
+	}
+	if pg.subheading != "" {
+		page.Subheading = &pg.subheading
+	}
+	if pg.submitLabel != "" {
+		page.SubmitLabel = &pg.submitLabel
+	}
+	page.MaxContentWidth = pg.maxContentWidth
+	props := schema.PagesShowProps{
+		Page:          page,
+		ActionStates:  map[string]schema.RecordActionState{},
+		EntryURLs:     map[string]string{},
+		FileURLs:      schema.FileURLs{},
+		FormActions:   map[string]schema.RecordActionState{},
+		HeaderWidgets: []schema.Widget{},
+		FooterWidgets: []schema.Widget{},
+		IsProfile:     p.profile == PanelPage[U](pg),
+	}
+	if data != nil {
+		record, err := pg.record(data, access)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
+			return web.Fail(err)
+		}
+		props.Record = schema.NewNullable(record)
+	}
+
+	return render(pageShow, props, nil)
+}
+
+// record returns what the form shows of data: its fields other than
+// passwords, as each formats its value, without those that access hides.
+func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord, error) {
+	all, err := wireRecord(data)
+	if err != nil {
+		return nil, err
+	}
+	var columns []string
+	for _, input := range pg.inputs {
+		if !input.Password {
+			columns = append(columns, input.Field.Column)
+		}
+	}
+	record := project(all, columns)
+	for _, input := range pg.inputs {
+		value, ok := record[input.Field.Column]
+		if input.Format == nil || !ok {
+			continue
+		}
+		formatted, err := input.Format(value)
+		if err != nil {
+			return nil, err
+		}
+		if formatted == nil {
+			delete(record, input.Field.Column)
+		} else {
+			record[input.Field.Column] = formatted
+		}
+	}
+	access.Hide(record)
+
+	return record, nil
+}
+
+// update submits the page's form, PATCH {panel}/{slug}, under its access
+// ability and the submit's, whose denial is a 403 with its message, to its
+// submit with the data that the fields' rules validated, in the panel's
+// database transaction when it has one, then shows its toast, or the
+// panel's "Saved.", and leads back to the page. A current password that ran
+// out of guesses is a 429 with a toast that tells when to try again. A
+// precognitive request validates the input and submits nothing.
+func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
+	if err := pg.allows(r); err != nil {
+		return web.Fail(err)
+	}
+	if err := authorizeWith(r, pg.submitAccess); err != nil {
+		return web.Fail(err)
+	}
+	data, err := pg.mounted(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	operation := pg.operation(data != nil, true)
+	var input D
+	var stored schema.ResourceRecord
+	if data != nil {
+		input = *data
+		if stored, err = wireRecord(data); err != nil {
+			return web.Fail(err)
+		}
+	}
+	err = validate.Fill(r, "", pg.inputs, operation, &input)
+	if _, ok := precognitionOf(r); ok {
+		return prepared(r, err)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	body, err := r.Bind[map[string]any]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := checkCurrentPasswords(r, pg.inputs, body); err != nil {
+		return pg.failed(p, r, err)
+	}
+	var notification *Notification
+	submit := func(r *web.Request) error {
+		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
+		settled, _, err := storeForm(r, files.PageTarget(pg.slug), pg.inputs, names, reflect.ValueOf(&input), stored)
+		if err != nil {
+			return err
+		}
+		// The submit may write the stored files before it fails.
+		settled.hold(r)
+		notification, err = pg.submit(r, auth.User[U](r), input)
+		return settled.settle(r, err)
+	}
+	if p.databaseTransactions {
+		err = inWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
+	} else {
+		err = submit(r)
+	}
+	if err != nil {
+		return pg.failed(p, r, err)
+	}
+	if notification == nil {
+		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
+	}
+	if err := notification.Send(r); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.RedirectRoute(p.routeName(pg.slug, "show"), routeParams(r)...)
+}
+
+// failed answers a submit that failed: invalid input as the framework's
+// 422, a current password out of guesses as a 429 with a toast, and any
+// other error of the user's as a danger toast back on the page.
+func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		p.throttledToast(r, tooMany)
+		return web.Fail(err)
+	}
+	status := web.StatusOf(err)
+	if status == http.StatusUnprocessableEntity || status < http.StatusBadRequest || status >= http.StatusInternalServerError {
+		return web.Fail(err)
+	}
+	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
+
+	return web.Back()
+}
+
+// uploadField returns the file field at path of the page's form, which the
+// user on ctx may open and submit: a 404 when path names none.
+func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input, error) {
+	if pg.submit == nil {
+		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	if err := pg.allows(ctx); err != nil {
+		return bind.Input{}, err
+	}
+	if err := authorizeWith(ctx, pg.submitAccess); err != nil {
+		return bind.Input{}, err
+	}
+	data, err := pg.mounted(ctx)
+	if err != nil {
+		return bind.Input{}, err
+	}
+
+	return uploadFieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
+}
+
+// throttledToast sends the toast of a request over its limit, which tells
+// when to try again.
+func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
+	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
+	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
+		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
+		Status(StatusDanger).
+		send(ctx)
+}
+
+// Pages adds the schema pages, each at its slug under the panel, with an
+// item in the sidebar unless it opts out.
+func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
+	p.pages = append(p.pages, pages...)
+
+	return p
+}
+
+// Profile adds page as the user's profile, at its slug as Pages adds it,
+// but first in the user menu, with its title and icon, or circle-user,
+// in place of the sidebar. Below its form, the profile offers to change the
+// user's password, which asks for the current one and logs the user out of
+// their other sessions.
+func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
+	p.profile = page
+
+	return p.Pages(page)
+}
+
+// pageProblems returns what keeps the panel's pages from registering: their
+// own problems, and a slug that another page, a resource or one of the
+// panel's own paths takes.
+func (p *Panel[U]) pageProblems() []error {
+	var problems []error
+	taken := []string{"login", "logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "forgot-password", "reset-password"}
+	for _, resource := range p.resources {
+		taken = append(taken, resource.Labels().Slug)
+	}
+	for _, page := range p.pages {
+		if err := page.boot(); err != nil {
+			problems = append(problems, err)
+		}
+		if slices.Contains(taken, page.pageSlug()) {
+			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.pageSlug()))
+		}
+		taken = append(taken, page.pageSlug())
+	}
+
+	return problems
+}
+
+// pageRoutes registers each page's routes under its slug.
+func (p *Panel[U]) pageRoutes(route *routing.Router) {
+	for _, page := range p.pages {
+		page.routes(p, route)
+	}
+}
+
+// pageBySlug returns the panel's page whose slug is slug, or nil.
+func (p *Panel[U]) pageBySlug(slug string) PanelPage[U] {
+	for _, page := range p.pages {
+		if page.pageSlug() == slug {
+			return page
+		}
+	}
+
+	return nil
+}
+
+// profileItem returns the user menu's link to the profile under base, when
+// the user on ctx may open it.
+func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuItem, bool, error) {
+	if p.profile == nil {
+		return schema.MenuItem{}, false, nil
+	}
+	allowed, err := isAllowed(p.profile.allows(ctx))
+	if err != nil || !allowed {
+		return schema.MenuItem{}, false, err
+	}
+	url := base + "/" + p.profile.pageSlug()
+
+	return schema.MenuItem{Label: p.profile.pageTitle(), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+}
+
+// sidebarPages returns the panel's pages but its profile, which leads the
+// user menu instead.
+func (p *Panel[U]) sidebarPages() []PanelPage[U] {
+	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile })
+}

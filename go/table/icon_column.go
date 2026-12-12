@@ -90,17 +90,18 @@ func (c *IconColumn) FalseColor(color schema.Color) *IconColumn {
 }
 
 // Icons shows an icon by value, as table.ValueIcon("draft", "pencil") gives
-// it.
+// it. A later icon of a value replaces the earlier one.
 func (c *IconColumn) Icons(icons ...schema.ValueIcon) *IconColumn {
-	c.icons = append(c.icons, icons...)
+	c.icons = bind.AddIcons(c.icons, icons)
 
 	return c
 }
 
 // Colors colors the icons by value, as table.ValueColor("published",
-// schema.ColorSuccess) gives it.
+// schema.ColorSuccess) gives it. A later color of a value replaces the
+// earlier one.
 func (c *IconColumn) Colors(colors ...schema.ValueColor) *IconColumn {
-	c.colors = append(c.colors, colors...)
+	c.colors = bind.AddColors(c.colors, colors)
 
 	return c
 }
@@ -157,7 +158,7 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	var problems []error
 	isBool := field.Type.Kind() == reflect.Bool || field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Bool
 	if c.boolean && !isBool {
-		problems = append(problems, fmt.Errorf("the %s column shows a %s as yes or no, which only a bool column holds", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, shows yes or no, which only a bool column holds", field.Column, field.Type))
 	}
 	if c.boolean && len(c.icons) > 0 {
 		problems = append(problems, fmt.Errorf("the %s column shows yes or no and icons by value: keep one", field.Column))
@@ -183,6 +184,9 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 	if c.boolean {
 		icon.Boolean = new(true)
+	}
+	if c.sortable && isList(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column holds a list, which the table can't sort by: leave Sortable off", field.Column))
 	}
 	if c.wrap {
 		if !isList(field.Type) {

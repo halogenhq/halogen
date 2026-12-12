@@ -298,6 +298,7 @@ func CorpusParts(corpusCase jsontext.Value) ([]CorpusPart, error) {
 	var parts []CorpusPart
 	for _, part := range []struct{ name, definition string }{
 		{"form", "schema.schema.json#/$defs/Form"},
+		{"dashboard", "schema.schema.json#/$defs/Dashboard"},
 		{"infolist", "schema.schema.json#/$defs/Infolist"},
 		{"resource", "schema.schema.json#/$defs/Resource"},
 		{"operation", "schema.schema.json#/$defs/Operation"},
@@ -321,6 +322,11 @@ func CorpusParts(corpusCase jsontext.Value) ([]CorpusPart, error) {
 			parts = append(parts, CorpusPart{Name: fmt.Sprintf("%s/%d", list.name, i), Definition: list.definition, Value: item})
 		}
 	}
+	data, err := widgetData(fields)
+	if err != nil {
+		return nil, err
+	}
+	parts = append(parts, data...)
 	var props map[string]jsontext.Value
 	if value, ok := fields["props"]; ok {
 		if err := json.Unmarshal(value, &props); err != nil {
@@ -333,6 +339,53 @@ func CorpusParts(corpusCase jsontext.Value) ([]CorpusPart, error) {
 			return nil, err
 		}
 		parts = append(parts, part)
+	}
+
+	return parts, nil
+}
+
+// widgetData returns the parts of a case's widgets' data, each by the
+// definition of its widget's component, which the case's widgets, or its
+// dashboard's, name.
+func widgetData(fields map[string]jsontext.Value) ([]CorpusPart, error) {
+	var data map[string]jsontext.Value
+	if value, ok := fields["data"]; ok {
+		if err := json.Unmarshal(value, &data); err != nil {
+			return nil, fmt.Errorf("data: %w", err)
+		}
+	}
+	if len(data) == 0 {
+		return nil, nil
+	}
+	var widgets []schema.Widget
+	if value, ok := fields["widgets"]; ok {
+		if err := json.Unmarshal(value, &widgets, json.RejectUnknownMembers(false)); err != nil {
+			return nil, fmt.Errorf("widgets: %w", err)
+		}
+	}
+	if value, ok := fields["dashboard"]; ok {
+		var dashboard struct {
+			Widgets []schema.Widget `json:"widgets"`
+		}
+		if err := json.Unmarshal(value, &dashboard, json.RejectUnknownMembers(false)); err != nil {
+			return nil, fmt.Errorf("dashboard: %w", err)
+		}
+		widgets = append(widgets, dashboard.Widgets...)
+	}
+	definitions := map[string]string{
+		"StatsOverviewWidget": "schema.schema.json#/$defs/StatsOverview",
+		"ChartWidget":         "schema.schema.json#/$defs/Chart",
+		"TableWidget":         "schema.schema.json#/$defs/TableWidgetData",
+	}
+	var parts []CorpusPart
+	for _, name := range slices.Sorted(maps.Keys(data)) {
+		index := slices.IndexFunc(widgets, func(widget schema.Widget) bool { return widget.Name == name })
+		if index < 0 {
+			return nil, fmt.Errorf("data/%s: no widget of the case is named %s", name, name)
+		}
+		if definition, ok := definitions[widgets[index].Component]; ok {
+			parts = append(parts, CorpusPart{Name: "data/" + name, Definition: definition, Value: data[name]})
+		}
 	}
 
 	return parts, nil

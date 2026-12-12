@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,9 @@ type modelField struct {
 	// a belongs_to's column.
 	relation   string
 	foreignKey string
+	// hasDefault is a column tagged db:",default", which the database fills
+	// when an insert leaves it out.
+	hasDefault bool
 }
 
 // modelStruct is a model's struct, as its source declares it.
@@ -266,10 +270,11 @@ func readFields(fields *ast.StructType) []modelField {
 			}
 			read := modelField{name: name.Name, column: db.ColumnName(name.Name), goType: goType}
 			if dbTag, ok := tag.Lookup("db"); ok {
-				column, _, _ := strings.Cut(dbTag, ",")
+				column, options, _ := strings.Cut(dbTag, ",")
 				if column == "-" {
 					continue
 				}
+				read.hasDefault = slices.Contains(strings.Split(options, ","), "default")
 				if column != "" {
 					read.column = column
 				}

@@ -1,0 +1,22 @@
+package plugins
+
+import (
+	"halogenhq.dev/halogen"
+
+	"{{.Module}}/models"
+)
+
+// {{.Plugin}} is the {{.Title}} plugin, which adds its resources, pages,
+// navigation items and render hooks to a panel under its ID. List it with
+// `.Plugins(plugins.{{.Plugin}}{})` on the panel.
+type {{.Plugin}} struct{}
+
+// ID returns the plugin's ID, unique among the panel's plugins.
+func ({{.Plugin}}) ID() string { return "{{.ID}}" }
+
+// Schema returns the version of the schema that the plugin is built for.
+func ({{.Plugin}}) Schema() int { return {{.Schema}} }
+
+// Register adds what the plugin brings to panel with the panel's own
+// setters, such as Resources, CustomPages and RenderHooks.
+func ({{.Plugin}}) Register(*halogen.Panel[models.User]) {}

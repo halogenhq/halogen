@@ -2,9 +2,13 @@ package admin
 
 import (
 	"context"
+	"encoding/csv"
+	"io"
 	"net/http"
 	"strconv"
+	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -25,7 +29,8 @@ import (
 // Under a staff member's record, their posts and the posts they review, each
 // in a tab. A writer reaches their own record alone, and a moderator none.
 // A staff member who still writes posts stays until they're handed over.
-func Staff() *halogen.Resource[models.User, models.User] {
+// posts is the posts resource, whose pages a published post's toasts open.
+func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.User, models.User] {
 	return halogen.NewResource[models.User, models.User]().
 		WithoutTenantScope().
 		Slug("staff").
@@ -90,7 +95,15 @@ func Staff() *halogen.Resource[models.User, models.User] {
 				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 			)
 		}).
-		RelationManagers(StaffPosts(), Reviews())
+		// An admin sends a freelancer a statement of what the magazine
+		// owes them from their row.
+		RecordActions(action.NewActionGroup(
+			action.NewViewAction(),
+			action.NewEditAction(),
+			action.NewRecordAction(DownloadFeeStatement{}),
+			action.NewDeleteAction(),
+		)).
+		RelationManagers(StaffPosts(posts), Reviews())
 }
 
 // roles are the magazine's roles, in the order the role's select lists them.
@@ -104,6 +117,54 @@ func roleLabels() []schema.ValueLabel {
 	}
 
 	return labels
+}
+
+// DownloadFeeStatement downloads what the magazine owes a freelance writer:
+// a CSV file of their posts that carry a fee, newest first, which accounts
+// reconciles with the writer's invoice. The rows stream as they are read,
+// so a long-standing writer's statement never has to fit in memory. Only
+// admins, who see the fees, download one.
+type DownloadFeeStatement struct{}
+
+// Definition labels the action and lets it answer with the file.
+func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
+	return d.Label("Download fee statement").Icon("download").Downloads()
+}
+
+// Authorize lets the admins, who see the fees, download a statement.
+func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
+	if err := policies.ViewFee()(ctx, user); err != nil {
+		return auth.Deny("Only admins see what the magazine pays.")
+	}
+
+	return nil
+}
+
+// Handle streams the statement of member's posts that carry a fee.
+func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *models.User, _ struct{}) (*action.Result, error) {
+	posts := model.Query[models.Post]().Where("user_id", "=", member.ID).WhereNotNull("fee").Latest("created_at")
+
+	return action.Download(member.Name+" fee statement.csv", func(w io.Writer) error {
+		rows := csv.NewWriter(w)
+		if err := rows.Write([]string{"Title", "Published at", "Fee (VND)"}); err != nil {
+			return err
+		}
+		for post, err := range posts.Cursor(ctx) {
+			if err != nil {
+				return err
+			}
+			published := ""
+			if post.PublishedAt != nil {
+				published = post.PublishedAt.Format(time.RFC3339)
+			}
+			if err := rows.Write([]string{post.Title, published, strconv.FormatInt(*post.Fee, 10)}); err != nil {
+				return err
+			}
+		}
+		rows.Flush()
+
+		return rows.Error()
+	}), nil
 }
 
 // handedOver refuses to delete a staff member who still writes posts, which
@@ -126,7 +187,8 @@ func handedOver(ctx context.Context, member *models.User) error {
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
 // Posts tab. Its posts never share an address, as the posts list's don't.
-func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User] {
+// posts is the posts resource, whose pages a published post's toasts open.
+func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
 		Icon("newspaper").
 		AfterCreate(uniqueSlug).
@@ -155,7 +217,7 @@ func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User
 				table.NewIconColumn(&p.Published).Boolean(),
 			).SimplePaginate()
 		}).
-		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{}), action.NewDeleteAction())
+		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{posts: posts}), action.NewDeleteAction())
 }
 
 // Reviews is the posts a staff member reviews, which their record assigns to

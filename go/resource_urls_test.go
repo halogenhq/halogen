@@ -1,0 +1,60 @@
+package halogen_test
+
+import (
+	"context"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/table"
+)
+
+// markAsShipped and the links page are fixtures: a record action of posts,
+// and a page that links to its modal on a post.
+
+type markAsShipped struct{}
+
+func (markAsShipped) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
+	return d
+}
+
+func (markAsShipped) Authorize(context.Context, *staffer, *post) error { return nil }
+
+func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+type links struct {
+	posts *halogen.Resource[post, staffer]
+}
+
+func (links) Component() string                         { return "Links" }
+func (links) Slug() string                              { return "links" }
+func (links) Title(context.Context) string              { return "Links" }
+func (links) Authorize(context.Context, *staffer) error { return nil }
+
+func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]string, error) {
+	ship, err := l.posts.ActionURL[markAsShipped](ctx, &post{ID: 12})
+
+	return map[string]string{"ship": ship}, err
+}
+
+func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*post) auth.Ability[staffer] { return all() }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+		RecordActions(action.NewRecordAction(markAsShipped{}))
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts}))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	editor.Get("/admin/links").AssertOK().AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12")
+}

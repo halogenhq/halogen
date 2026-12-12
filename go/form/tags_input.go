@@ -170,11 +170,11 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	text := valueType(column.Type).Kind() == reflect.String
 	switch {
 	case t.separated && !text:
-		problems = append(problems, fmt.Errorf("the %s tags input joins its tags with a separator, which takes a text column, not a %s: use NewTagsInput", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s tags input joins its tags with a separator, which takes a text column, not one of type %s: use NewTagsInput", column.Column, column.Type))
 	case t.separated && strings.TrimSpace(t.separator) == "":
 		problems = append(problems, fmt.Errorf("the separator of the %s tags input must hold more than whitespace", column.Column))
 	case !t.separated && !isList(column.Type):
-		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, a %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
 	}
 	var own []validation.Rule
 	if t.processing > 0 {

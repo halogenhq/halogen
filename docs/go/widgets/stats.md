@@ -1,0 +1,214 @@
+---
+title: Stats widgets
+description: Display scoped counts and aggregates with comparisons, sparklines, formatting and links to the measured records.
+type: reference
+related:
+  - widgets/write-a-widget
+  - widgets/charts
+  - testing/pages-and-widgets
+prerequisites:
+  - widgets
+filament: StatsOverviewWidget
+---
+
+`widgets.StatsOverview` arranges labelled figures as cards with optional comparisons, descriptions and sparklines.
+
+## Usage
+
+Build the aggregates in the widget's `Content` method, over scoped queries:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
+
+A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. An aggregate runs when you call its `Stat` method, which gives a `*widgets.Stat` whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
+
+**Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number or a string that you give `widgets.NewStat`.
+
+**Compiles only on:** a `widgets.Summable` column for sums, averages, minima and maxima: one of Go's number types or a `numeric.Decimal` of `go.laravel.com/numeric`, or a pointer to one for a nullable column. A period comparison needs a `widgets.Moment` column: a `time.Time` or a `date.Date` of `go.laravel.com/date`, or a pointer to either.
+
+<details>
+<summary>Compiler rejection</summary>
+
+`go build` refuses the overview with its revenue summed over an order's number, a `string`:
+
+```text
+string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float32 | ~float64 | go.laravel.com/numeric.Decimal | *int | *int32 | *int64 | *uint | *uint32 | *uint64 | *float32 | *float64 | *go.laravel.com/numeric.Decimal)
+```
+
+</details>
+
+## Options
+
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Cards](#cards) | `widgets.NewStatsOverview` | `...*widgets.Stat` | Sets the cards and their order. |
+| [Empty content](#empty-content) | `EmptyState` | `*widgets.EmptyState` | Replaces an overview without stats. |
+| [Supplied values](#supplied-values) | `widgets.NewStat` | label, number or text | Shows your application's data. |
+| [Counts](#counts) | `widgets.Count` | `*model.Builder[M]` | Counts records. |
+| [Numeric aggregates](#numeric-aggregates) | `widgets.Sum`, `Avg`, `Min`, `Max` | query, `func(m *M) *V` | Computes a value over a column. |
+| [Record scope](#record-scope) | `Context.Scope` | `*model.Builder[M]` | Narrows the query to the records that the user may list. |
+| [Labels](#labels) | `Aggregate.Stat` | `ctx`, label | Runs the aggregate and labels its stat. |
+| [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, days | Compares two consecutive periods. |
+| [Money](#money) | `Money` | currency code | Formats the value as an amount. |
+| [Locale](#locale) | `Locale` | language tag | Overrides the value's formatting. |
+| [Icons](#icons) | `Icon` | `schema.Icon` | Adds an icon beside the label. |
+| [Descriptions](#descriptions) | `Description`, `DescriptionIcon` | text; `schema.Icon` | Adds supporting text and its icon. |
+| [Sparklines](#sparklines) | `Chart` | `...float64` | Plots a sequence under the value. |
+| [Colors](#colors) | `Color`, `DescriptionColor`, `ChartColor` | `schema.Color` | Colors the description and the sparkline. |
+| [Links](#links) | `URL` | URL | Makes the card lead to a page. |
+
+The setters of a widget's place, its span, its loading and who sees it belong to `widgets.Item`, which `widgets.New` returns, in the [widgets package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Item).
+
+## Overview content
+
+### Cards
+
+Give the stats in the order the user reads them. An overview spans the full grid unless its item's `ColumnSpan` says otherwise:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/2]{meta='title="admin/widgets/stats.go"'}
+
+[Overview API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatsOverview).
+
+### Empty content
+
+An overview without stats shows its `EmptyState`, or nothing when it has none. `widgets.NewEmptyState` takes the heading, and `Description`, `Icon` and `Action` add the rest:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/customer_spend.go#widgets/stats/3]{meta='title="admin/widgets/customer_spend.go"'}
+
+`Context.RecordKey` gives the route key of the record whose page shows the widget, and an empty string on a dashboard. `CreateURL` gives the orders' create page in the panel and tenant of the request. An overview that holds a stat whose value is zero isn't empty. [Empty-state API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#EmptyState).
+
+## Values
+
+### Supplied values
+
+`widgets.NewStat` shows a value that your code computes elsewhere, or text such as the carrier's name:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/4]{meta='title="admin/widgets/stats.go"'}
+
+The value is any of Go's number types or a string. An integer past 2^53 travels as text, so the browser keeps every digit, and a float that is no number, such as `math.NaN()`, shows as a missing value. [Stat constructor](https://pkg.go.dev/halogenhq.dev/halogen/widgets#NewStat).
+
+### Counts
+
+`widgets.Count` takes the query whose rows it counts, and `Stat` its label:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/5]{meta='title="admin/widgets/stats.go"'}
+
+[Count API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Count).
+
+### Numeric aggregates
+
+`widgets.Sum`, `Avg`, `Min` and `Max` take the query and a column, a function that returns the pointer to a field of the model. A sum of no records is zero, as Laravel's `sum` is, and any other aggregate of no records is a missing value:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/6]{meta='title="admin/widgets/stats.go"'}
+
+A sum, a minimum or a maximum keeps the column's kind of number. An integer travels as a JSON number up to 2^53 and as text past it, and a `numeric.Decimal` always travels as text, which the card formats as a number with every digit kept.
+
+An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, reads the column's sum and its count of values, and Halogen divides them as decimals with `numeric.Decimal.Div`, which rounds half away from zero to the sum's scale. On PostgreSQL that scale is the column's, so the average of orders of `10.00`, `10.00` and `10.01` is `10.00`. SQLite stores a decimal as an integer or a float, so there the sum keeps a float's digits, and the same orders average `10.003333333333333`.
+
+[Aggregate constructors](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Sum).
+
+### Record scope
+
+`Context.Scope` narrows a query to the records that the user may list through its model's resource in the panel: its tenant's, and those its `QueryFunc` keeps. A model without a resource keeps its query. Pass the scoped query to the aggregate, with any condition of your own:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/7]{meta='title="admin/widgets/stats.go"'}
+
+An aggregate over `model.Query[M]()` alone reads every row of the table, whatever the resource's scope.
+
+[Scope API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Context.Scope).
+
+### Labels
+
+An aggregate has no label of its own: `Stat(ctx, label)` names the stat as it runs the aggregate's queries. Word the label so that it names the period and the unit it measures.
+
+[Label API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.Stat).
+
+### Period comparisons
+
+`ComparePrevious` takes the date column and a number of days. The stat counts the last days alone and compares them with the period of the same length before them, in two queries:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/8]{meta='title="admin/widgets/stats.go"'}
+
+A rise shows in the success color and a fall in the danger color. A previous value of zero, or none, leaves the comparison out. The direction alone doesn't say whether the result is good for the business, so word the label to make that plain.
+
+A comparison takes one day or more. With fewer, `Stat` returns an error, and the widget's content fails with it:
+
+```text
+the New customers stat: a stat compares the last 0 days with the days before them: give ComparePrevious one day or more
+```
+
+[Comparison API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.ComparePrevious).
+
+### Money
+
+`Money` takes a three-letter ISO 4217 currency code, which it uppercases:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/9]{meta='title="admin/widgets/stats.go"'}
+
+The stat sends the code as you give it, so give a code that ISO 4217 lists. [Money API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Money).
+
+### Locale
+
+`Locale` takes a BCP 47 tag such as `vi-VN`, which formats the value in place of the page's locale. The comparison keeps the page's locale. The stat sends the tag as you give it, so write it with a hyphen, as `vi-VN` and never `vi_VN`.
+
+[Locale API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Locale).
+
+## Appearance
+
+### Icons
+
+`Icon` places an icon beside the label:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/10]{meta='title="admin/widgets/stats.go"'}
+
+[Icon API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Icon).
+
+### Descriptions
+
+`Description` adds supporting text under the value, and `DescriptionIcon` draws an icon beside it when there is one:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/11]{meta='title="admin/widgets/stats.go"'}
+
+[Description API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Description).
+
+### Sparklines
+
+`Chart` takes the points of a line in order, and a line needs at least two. A trend gives evenly spaced buckets, whose `Aggregate` is each bucket's value:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/12]{meta='title="admin/widgets/stats.go"'}
+
+The trend's methods are on the [Chart widgets](charts.md#trends) page. [Sparkline API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Chart).
+
+### Colors
+
+`Color` colors the description and the sparkline, and `DescriptionColor` and `ChartColor` override each of those parts. A comparison's color keeps following its direction:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/13]{meta='title="admin/widgets/stats.go"'}
+
+[Color API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Color).
+
+## Links
+
+`URL` makes the card lead to the records behind its figure:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/pending.go#widgets/stats/14]{meta='title="admin/widgets/pending.go"'}
+
+Build the link to a resource's list from the resource rather than from a panel path written by hand. `IndexURL(ctx)` gives the list's URL in the panel and tenant of the request, and the list's query selects what it shows, as [Query strings](../../shared/query.md#query-grammar) lists: `tab` selects a tab, and `filter[name]` a filter's value:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/15]{meta='title="admin/widgets/stats.go"'}
+
+`IndexURL` fails outside a request of the panel, with `halogen: a URL of the panel is in the panel of the request it serves, and the context carries none`.
+
+[URL API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.URL).
+
+## Testing
+
+`halogentest.StatsOverviewData[W]` reads the overview's data from the page: the page's own when the widget is eager, or else the partial reload for the widget's prop that the browser sends. It checks the data against the contract and returns its `schema.StatsOverview`. `halogentest.AssertWidgetVisible[W]` and `AssertWidgetHidden[W]` check who sees the widget:
+
+::include[../../../go/examples/shop/docs/widgets/stats/tests/dashboard_test.go#widgets/stats/16]{meta='title="tests/dashboard_test.go"'}
+
+## See also
+
+- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- Reference: [Chart widgets](charts.md)
+- How-to: [Add tabs to a list](../tables/tabs.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

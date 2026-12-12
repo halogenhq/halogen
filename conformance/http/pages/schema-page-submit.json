@@ -1,0 +1,69 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The publication's settings, a schema page under its ability: a viewer reads them read-only under the submit's denial and can't save them, and an editor, who reads the panel in Vietnamese, saves them and goes back to the page with its toast, which then holds the new name.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "page": {
+                        "title": "Settings",
+                        "hasSubmit": false,
+                        "submitDenial": "Only editors change the settings.",
+                        "$etc": true
+                    },
+                    "record": { "site_name": "The Forge", "contact_email": "newsroom@example.com", "$etc": true },
+                    "isProfile": false,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": "Software, written well.",
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": "Software, written well.",
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "persona": "editor", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "flash": { "toasts": [{ "status": "success", "title": "Đã lưu.", "$etc": true }] },
+                "props": {
+                    "page": { "hasSubmit": true, "$etc": true },
+                    "record": { "site_name": "The Forge Weekly", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

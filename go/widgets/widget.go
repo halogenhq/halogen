@@ -1,0 +1,299 @@
+// Package widgets holds what a dashboard and a resource's pages show above
+// and below their content: stats, charts over typed aggregates, and tables
+// of records, each a type that builds its content for the request's user.
+package widgets
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Content is what a widget shows: a *StatsOverview, a *Chart or a
+// *TableWidget.
+type Content interface {
+	component() string
+	whenVisible() bool
+	model() reflect.Type
+	data(ctx context.Context, run bind.WidgetRun) (any, error)
+}
+
+// Widget is a widget for the users of type U, which reads the filters F of
+// the dashboard that shows it, struct{} for one that reads none or shows on
+// a resource's page, and builds its content C for each request. A widget is
+// a type, usually an empty struct, named by its type's name in kebab case,
+// as PostsPerWeek is posts-per-week:
+//
+//	type PostsPerWeek struct{}
+//
+//	func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error)
+//
+// A widget may also have a Heading(c *Context[U, F]) string method, its
+// heading for the request, and a Description() string method.
+type Widget[U, F any, C Content] interface {
+	Content(ctx context.Context, c *Context[U, F]) (C, error)
+}
+
+// Context is what a widget reads of the request that shows it.
+type Context[U, F any] struct {
+	ctx context.Context
+	run bind.WidgetRun
+}
+
+// User returns the user that the widget shows to.
+func (c *Context[U, F]) User() *U {
+	return auth.User[U](c.ctx)
+}
+
+// Filters returns the dashboard's filters, validated, or their zero value
+// on a resource's page.
+func (c *Context[U, F]) Filters() *F {
+	if filters, ok := c.run.Filters.(*F); ok && filters != nil {
+		return filters
+	}
+
+	return new(F)
+}
+
+// Page returns the resource's page that shows the widget, and false on a
+// dashboard.
+func (c *Context[U, F]) Page() (halogen.WidgetPage, bool) {
+	return halogen.WidgetPage(c.run.Page), c.run.Page != ""
+}
+
+// RecordKey returns the route key of the record whose edit or View page
+// shows the widget, "" elsewhere.
+func (c *Context[U, F]) RecordKey() string {
+	return c.run.RecordKey
+}
+
+// TableQuery returns the list's query, with its search, filters and tab, on
+// the list page, and false elsewhere.
+func (c *Context[U, F]) TableQuery() (schema.TableQuery, bool) {
+	if c.run.TableQuery == nil {
+		return schema.TableQuery{}, false
+	}
+
+	return *c.run.TableQuery, true
+}
+
+// Scope narrows query to the records that the user may list through its
+// model's resource in the panel, its tenant's and those its QueryFunc keeps,
+// so that the widget counts only those. A model without a resource keeps
+// its query.
+func (c *Context[U, F]) Scope[M any](query *model.Builder[M]) *model.Builder[M] {
+	if c.run.Scope == nil {
+		return query
+	}
+	if scoped, ok := c.run.Scope(c.ctx, reflect.TypeFor[M](), query).(*model.Builder[M]); ok {
+		return scoped
+	}
+
+	return query
+}
+
+// ChartFilter returns the option of a chart's filter that the user picked,
+// or else the first of options, which is the default.
+func (c *Context[U, F]) ChartFilter[V Option](options ...V) V {
+	picked := c.run.Query.Get("filter")
+	for _, option := range options {
+		if fmt.Sprint(option) == picked {
+			return option
+		}
+	}
+	var none V
+	if len(options) == 0 {
+		return none
+	}
+
+	return options[0]
+}
+
+// Option is an option of a chart's filter: a constant of an enum type, whose
+// text is the value that the query string carries, and its label.
+type Option interface {
+	comparable
+	Label() string
+}
+
+// Item is a widget as a page places it: where it shows, who sees it, how it
+// loads and how much of the grid it takes.
+type Item struct {
+	bound    bind.Widget
+	user     reflect.Type
+	filters  reflect.Type
+	problems []error
+}
+
+// New returns w as a page places it, which its setters configure:
+//
+//	widgets.New(PostsPerWeek{}).On(halogen.WidgetPageIndex).ColumnSpanFull()
+func New[U, F any, C Content](w Widget[U, F, C]) *Item {
+	var content C
+	t := reflect.TypeOf(w)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	item := &Item{
+		user:    reflect.TypeFor[U](),
+		filters: reflect.TypeFor[F](),
+		bound: bind.Widget{
+			Name:        halogen.Kebab(t.Name()),
+			Type:        t,
+			Component:   content.component(),
+			WhenVisible: content.whenVisible(),
+			Model:       content.model(),
+		},
+	}
+	if spanned, ok := any(content).(interface {
+		columnSpan() schema.Responsive[schema.ColumnSpan]
+	}); ok {
+		span := spanned.columnSpan()
+		item.bound.ColumnSpan = &span
+	}
+	if described, ok := w.(interface{ Description() string }); ok {
+		item.bound.Description = described.Description()
+	}
+	headed, _ := w.(interface{ Heading(c *Context[U, F]) string })
+	item.bound.Heading = func(ctx context.Context, run bind.WidgetRun) string {
+		if headed == nil {
+			return ""
+		}
+		return headed.Heading(&Context[U, F]{ctx: ctx, run: run})
+	}
+	item.bound.Content = func(ctx context.Context, run bind.WidgetRun) (any, error) {
+		content, err := w.Content(ctx, &Context[U, F]{ctx: ctx, run: run})
+		if err != nil {
+			return nil, err
+		}
+		if reflect.ValueOf(content).IsNil() {
+			return nil, fmt.Errorf("the %s widget's Content returned no %s", item.bound.Name, item.bound.Component)
+		}
+		return content.data(ctx, run)
+	}
+
+	return item
+}
+
+// On shows a resource's header or footer widget on pages alone, every page
+// of the resource unless set. A dashboard shows each of its widgets.
+func (i *Item) On(pages ...halogen.WidgetPage) *Item {
+	for _, page := range pages {
+		i.bound.Pages = append(i.bound.Pages, string(page))
+	}
+
+	return i
+}
+
+// VisibleFrom shows the widget only once its page's container reaches size.
+func (i *Item) VisibleFrom(size schema.ContainerSize) *Item {
+	i.bound.VisibleFrom = size
+
+	return i
+}
+
+// PlaceholderHeight sets the height, in pixels, of what the widget shows
+// while it loads.
+func (i *Item) PlaceholderHeight(pixels int) *Item {
+	height := int64(pixels)
+	i.bound.PlaceholderHeight = &height
+
+	return i
+}
+
+// VisibleFor shows the widget only to the users whom ability allows, which
+// the panel checks before it sends the widget's schema and on every reload
+// of its data.
+func (i *Item) VisibleFor[U any](ability func() auth.Ability[U]) *Item {
+	if reflect.TypeFor[U]() != i.user {
+		i.problems = append(i.problems, fmt.Errorf("the %s widget is for %s users, but its VisibleFor ability is for %s users", i.bound.Name, i.user.Name(), reflect.TypeFor[U]().Name()))
+		return i
+	}
+	i.bound.Visible = func(ctx context.Context) (bool, error) {
+		err := auth.Authorize(ctx, ability())
+		if _, ok := errors.AsType[*auth.Denial](err); ok {
+			return false, nil
+		}
+		return err == nil, err
+	}
+
+	return i
+}
+
+// Poll reloads the widget's data every interval while its page is open.
+func (i *Item) Poll(interval time.Duration) *Item {
+	i.bound.Poll = interval
+
+	return i
+}
+
+// Eager loads the widget's data with its page, rather than after it.
+func (i *Item) Eager() *Item {
+	i.bound.Eager = true
+
+	return i
+}
+
+// Cache keeps the widget's data for each user, filters, page and tenant:
+// fresh for fresh, then until stale still served while it is computed
+// again in the background.
+func (i *Item) Cache(fresh, stale time.Duration) *Item {
+	i.bound.Fresh, i.bound.Stale = fresh, stale
+
+	return i
+}
+
+// ColumnSpan sets how many of the grid's columns the widget takes, by
+// container size: one, or every one for a stats overview, unless set.
+func (i *Item) ColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
+	i.bound.ColumnSpan = &span
+
+	return i
+}
+
+// ColumnSpanFull makes the widget take the grid's whole width.
+func (i *Item) ColumnSpanFull() *Item {
+	return i.ColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)})
+}
+
+// BindWidget binds the widget to its page, which refuses a widget for
+// another user type or for other filters than its own.
+func (i *Item) BindWidget(target bind.WidgetTarget) (bind.Widget, error) {
+	problems := slices.Clone(i.problems)
+	if target.User != nil && target.User != i.user {
+		problems = append(problems, fmt.Errorf("the %s widget is for %s users, but its page is for %s users", i.bound.Name, i.user.Name(), target.User.Name()))
+	}
+	if i.filters != target.Filters && i.filters != reflect.TypeFor[struct{}]() {
+		problems = append(problems, fmt.Errorf("the %s widget reads %s filters, which its page doesn't have: a dashboard's widgets read its filters, and a resource's page has none", i.bound.Name, nameOf(i.filters)))
+	}
+	if i.bound.Fresh < 0 || i.bound.Stale < i.bound.Fresh {
+		problems = append(problems, fmt.Errorf("the %s widget's cache turns stale before it is fresh: give Cache a fresh duration and a longer stale one", i.bound.Name))
+	}
+	if i.bound.Poll < 0 {
+		problems = append(problems, fmt.Errorf("the %s widget polls every %s: give Poll a positive duration", i.bound.Name, i.bound.Poll))
+	}
+
+	return i.bound, errors.Join(problems...)
+}
+
+// nameOf returns the name of t, or what it is when it has none.
+func nameOf(t reflect.Type) string {
+	if t == nil {
+		return "no"
+	}
+	if t.Name() == "" {
+		return t.String()
+	}
+
+	return t.Name()
+}

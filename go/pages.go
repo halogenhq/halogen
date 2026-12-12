@@ -95,6 +95,10 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageIndex, &query)
+	if err != nil {
+		return web.Fail(err)
+	}
 	page := schema.ResourcesIndexProps{
 		Records:          listing.Records,
 		Query:            &query,
@@ -105,8 +109,8 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		BulkActions:      schema.NewNullable(bulkActions),
 		RecordVersions:   versions,
 		HeaderActions:    headerActions,
-		HeaderWidgets:    []schema.Widget{},
-		FooterWidgets:    []schema.Widget{},
+		HeaderWidgets:    headerWidgets,
+		FooterWidgets:    footerWidgets,
 		FilterIndicators: listing.FilterIndicators,
 	}
 	resourceProp, err := pg.schemaProp(r)
@@ -129,6 +133,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	maps.Copy(lazy, widgetProps)
 
 	return render(pageIndex, page, lazy)
 }
@@ -207,7 +212,9 @@ func isForbidden(err error) bool {
 // the query string's action names shows of the record that its record
 // names, which the page asks for as the modal opens, under the run's
 // authorization. On a record's page, a relation in the query string names
-// the manager whose row action it is, on a related record.
+// the manager whose row action it is, on a related record. A footer
+// action's name follows its parent's, as publish.schedule-post, and its
+// modal starts from the parent's input that the query string's input sends.
 func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inertia.Prop {
 	query := r.URL.Query()
 	name, key, relation := query.Get("action"), query.Get("record"), query.Get(relationQuery)
@@ -232,11 +239,20 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if err := actions.offers(r, action, record); err != nil {
 			return schema.ActionModal{}, err
 		}
-		if action.Modal == nil {
-			return schema.ActionModal{}, nil
+		if action.Parent != nil {
+			return footerModal(r, action, record)
+		}
+		var modal schema.ActionModal
+		if action.Modal != nil {
+			if modal, err = action.Modal(r, record); err != nil {
+				return modal, err
+			}
+		}
+		if len(action.Footers) > 0 {
+			modal.FooterActions, err = actions.footerStates(r, action, record)
 		}
 
-		return action.Modal(r, record)
+		return modal, err
 	})
 }
 
@@ -400,6 +416,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
+		return web.Fail(err)
+	}
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -427,6 +446,11 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	lazy["resource"] = resourceProp
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageView, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(lazy, widgetProps)
 	props := schema.ResourcesViewProps{
 		Record:                   attributes,
 		OptionLabels:             schema.NewNullable(optionLabels),
@@ -434,8 +458,8 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		ActionStates:             actionStates,
 		EntryURLs:                map[string]string{},
 		HeaderActions:            headerActions,
-		HeaderWidgets:            []schema.Widget{},
-		FooterWidgets:            []schema.Widget{},
+		HeaderWidgets:            headerWidgets,
+		FooterWidgets:            footerWidgets,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
@@ -456,6 +480,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := pg.resource.Attributes(r, record)
@@ -496,6 +523,11 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	}
 	lazy["resource"] = resourceProp
 	lazy["actionModal"] = pg.actionModal(r, recordEdit)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageEdit, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(lazy, widgetProps)
 	entryURLs := map[string]string{}
 	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
@@ -507,8 +539,8 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		ActionStates:             actionStates,
 		FormActions:              formActions,
 		HeaderActions:            headerActions,
-		HeaderWidgets:            []schema.Widget{},
-		FooterWidgets:            []schema.Widget{},
+		HeaderWidgets:            headerWidgets,
+		FooterWidgets:            footerWidgets,
 		EntryURLs:                entryURLs,
 		FileURLs:                 fileURLs,
 		OptionLabels:             optionLabels,
@@ -610,7 +642,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 		return web.Back()
 	case status == http.StatusNotFound:
 		message = pg.panel.trans(r, "resources.missing", nil)
@@ -618,7 +650,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		r.Report(err)
 		message = pg.panel.trans(r, "resources.failed", nil)
 	}
-	NewNotification(message).Status(StatusDanger).Send(r)
+	NewNotification(message).Status(StatusDanger).send(r)
 
 	return web.Back()
 }
@@ -779,8 +811,8 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	if hooks != nil {
 		toast, ok, err := hooks.savedToast(r, record, created)
 		if ok || err != nil {
-			if toast != nil {
-				toast.Send(r)
+			if toast != nil && err == nil {
+				err = toast.Send(r)
 			}
 			return err
 		}
@@ -790,7 +822,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		message = "resources.notifications.created"
 	}
 	labels := pg.resource.Labels()
-	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel})))
+	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)
 		if err != nil {
@@ -815,7 +847,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		}
 		toast.Actions(NewNotificationAction(pg.panel.trans(r, "actions.view", nil)).URL(location))
 	}
-	toast.Send(r)
+	toast.send(r)
 
 	return nil
 }

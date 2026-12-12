@@ -1,0 +1,46 @@
+package console
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTheWidgetStubRendersGoForEachKind(t *testing.T) {
+	for _, kind := range []struct {
+		data map[string]any
+		want string
+	}{
+		{map[string]any{}, `widgets.NewStatsOverview(widgets.NewStat("Orders Overview", 0))`},
+		{map[string]any{"Chart": true}, `func (OrdersOverview) Heading(*widgets.Context[models.User, struct{}]) string`},
+		{map[string]any{"Model": "Order", "Headline": "Orders", "Plural": "orders"}, `widgets.Count(c.Scope(model.Query[models.Order]())).Stat(ctx, "Orders")`},
+		{
+			map[string]any{"Model": "Order", "Headline": "Orders", "Plural": "orders", "Chart": true, "DateField": "PlacedAt", "Date": "*time.Time"},
+			`Trend(func(m *models.Order) **time.Time { return &m.PlacedAt })`,
+		},
+	} {
+		kind.data["Module"], kind.data["Widget"], kind.data["Label"] = "app", "OrdersOverview", "Orders Overview"
+		source, err := render(t.TempDir(), "widget.go.stub", kind.data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(source), kind.want) {
+			t.Errorf("the widget doesn't hold %s:\n%s", kind.want, source)
+		}
+	}
+}
+
+func TestAModelsChartBucketsItsRecordsByTheirCreationTime(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "models.go"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	field, goType, err := dateField(dir, "Post")
+	if err != nil || field != "CreatedAt" || goType != "time.Time" {
+		t.Errorf("the chart buckets posts by %s, a %s: %v", field, goType, err)
+	}
+	if _, _, err := dateField(dir, "Author"); err == nil || !strings.Contains(err.Error(), "Author has no time field") {
+		t.Errorf("an author's chart is refused with %v", err)
+	}
+}

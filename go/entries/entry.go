@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -26,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -83,7 +83,7 @@ type entry[C any] struct {
 	columnSpan      *schema.Responsive[schema.ColumnSpan]
 	columnStart     *schema.Responsive[int]
 	columnOrder     *schema.Responsive[int]
-	suffixAction    string
+	suffixAction    reflect.Type
 	suffixURLAction interface {
 		BindAction(target bind.ActionTarget) (bind.ActionItem, error)
 	}
@@ -214,11 +214,14 @@ func (e *entry[C]) OpenURLInNewTab() C {
 	return e.self
 }
 
-// SuffixAction shows the resource's record action named name, one of its
+// SuffixAction shows the resource's record action A, one of its
 // RecordActions or ViewHeaderActions, after the value, on the record that
-// the View page shows. An infolist's entry alone takes it.
-func (e *entry[C]) SuffixAction(name string) C {
-	e.suffixAction = name
+// the View page shows. An infolist's entry alone takes it, and the panel
+// fails to boot when the resource offers no A:
+//
+//	entries.NewTextEntry(&p.PublishedAt).SuffixAction[Publish]()
+func (e *entry[C]) SuffixAction[A any]() C {
+	e.suffixAction = action.TypeOf(new(A))
 
 	return e.self
 }
@@ -309,7 +312,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		b.entry.State = related(relation.Name, e.column)
 	case sourceComputed:
 		if e.model != probe.Type() {
-			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows a %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
+			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
 		}
 		b.entry.Name = e.name
 		compute := e.compute
@@ -325,23 +328,23 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		}
 	}
 	b.entry.Lazy = place.Lazy
-	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != "" || e.suffixURLAction != nil) {
+	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != nil || e.suffixURLAction != nil) {
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
 	b.entry.VisibleFor = allowedBy(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
 	if e.visible != nil {
 		if e.visibleModel != probe.Type() {
-			problems = append(problems, fmt.Errorf("the %s entry's VisibleFunc reads a *%s, but it shows a %s: write it over *%s", name, e.visibleModel.Name(), probe.Model(), probe.Model()))
+			problems = append(problems, fmt.Errorf("the %s entry's VisibleFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.visibleModel.Name(), probe.Model(), probe.Model()))
 		}
 		b.entry.VisibleOn = e.visible
 	}
 	if e.url != nil {
 		if e.urlModel != probe.Type() {
-			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows a %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
+			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
 		}
 		link := e.url
 		b.entry.URL = func(record any) string {
-			if location := link(record); isSafeURL(location) {
+			if location := link(record); location != "" && safeurl.IsSafe(location) {
 				return location
 			}
 			return ""
@@ -467,20 +470,6 @@ func textOf(state any) (string, bool) {
 	return "", false
 }
 
-// isSafeURL reports whether an entry may link to location: a relative URL,
-// or one over the web, mail or the phone.
-func isSafeURL(location string) bool {
-	if location == "" {
-		return false
-	}
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return false
-	}
-
-	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
-}
-
 // allowedBy returns the check that every one of checks allows, or nil
 // without any.
 func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx context.Context) (bool, error) {
@@ -528,6 +517,21 @@ func textOrNil(text string) *string {
 	}
 
 	return &text
+}
+
+// valueOf returns t, a column's type, without its pointer and without
+// Laravel for Go's db.JSON around the value it holds.
+func valueOf(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
+		if value, ok := t.FieldByName("V"); ok {
+			t = value.Type
+		}
+	}
+
+	return t
 }
 
 // isMoment reports whether a column of type t holds a moment: a time.Time

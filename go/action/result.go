@@ -1,21 +1,28 @@
 package action
 
 import (
+	"io"
+
+	"go.laravel.com/web"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
 // Result is what an action's run leads to: its toast, and the page it goes
-// to, back to the page it ran from unless Redirect sets one.
+// to, back to the page it ran from unless Redirect sets one, or the file it
+// downloads.
 type Result struct {
 	notification *halogen.Notification
 	redirect     string
+	download     *web.Response
+	partial      *bind.Partial
 }
 
 // Success returns a run's result whose toast is a success titled title, as
 // in Success("Published.").
 func Success(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title)}
+	return &Result{notification: halogen.NewNotification(title).Status(halogen.StatusSuccess)}
 }
 
 // Danger returns a run's result whose toast is a danger titled title, for a
@@ -36,6 +43,50 @@ func None() *Result {
 	return &Result{}
 }
 
+// Download returns a run's result that answers with the file name, which
+// write writes as the browser saves it, such as a statement streamed from
+// the records it reads, while the page stays. Only a record action whose
+// Definition sets Downloads answers with one: the panel fails the run of
+// any other with a 500. A download shows no toast.
+func Download(name string, write func(w io.Writer) error) *Result {
+	return &Result{download: web.StreamDownload(name, write)}
+}
+
+// Partial returns the result of a run that did part of its work: the
+// steps in completed finished and those in incomplete didn't, such as an
+// issue emailed to its readers whose post to a partner's feed failed. The
+// panel shows it as a warning toast titled "Done in part" that lists both.
+func Partial(completed, incomplete []*Step) *Result {
+	partial := &bind.Partial{}
+	for _, step := range completed {
+		partial.Completed = append(partial.Completed, bind.Step{Label: step.label, Reason: step.reason})
+	}
+	for _, step := range incomplete {
+		partial.Incomplete = append(partial.Incomplete, bind.Step{Label: step.label, Reason: step.reason})
+	}
+
+	return &Result{partial: partial}
+}
+
+// Step is a step of an action's run, which Partial reports as finished or
+// not.
+type Step struct {
+	label, reason string
+}
+
+// NewStep returns the step labelled label, such as "Emailed the readers".
+func NewStep(label string) *Step {
+	return &Step{label: label}
+}
+
+// Reason sets why the step didn't finish, which the toast shows beside its
+// label.
+func (s *Step) Reason(reason string) *Step {
+	s.reason = reason
+
+	return s
+}
+
 // Redirect goes to url once the action has run, such as the record's edit
 // page.
 func (r *Result) Redirect(url string) *Result {
@@ -49,7 +100,7 @@ func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	result := &bind.Result{Redirect: r.redirect}
+	result := &bind.Result{Redirect: r.redirect, Download: r.download, Partial: r.partial}
 	if r.notification != nil {
 		toast := r.notification.Toast()
 		result.Notification = &toast

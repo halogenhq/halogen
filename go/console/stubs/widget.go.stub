@@ -1,0 +1,78 @@
+package widgets
+
+import (
+	"context"{{if .Date}}
+	"time"{{end}}{{if .Model}}
+
+	"go.laravel.com/model"{{end}}
+{{if and .Model .Chart}}
+	"halogenhq.dev/halogen/schema"{{end}}
+	"halogenhq.dev/halogen/widgets"
+
+	"{{.Module}}/models"
+)
+{{if .Model}}{{if .Chart}}
+// {{.Widget}} is the {{.Plural}} that the user may list, created each day of
+// the last 30. Place it with `widgets.New(widgets.{{.Widget}}{})` on a
+// dashboard or a resource's page.
+type {{.Widget}} struct{}
+
+// Heading returns the chart's heading.
+func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+	return "{{.Label}}"
+}
+
+// Content returns the chart.
+func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
+	days, err := widgets.Count(c.Scope(model.Query[models.{{.Model}}]())).
+		Trend(func(m *models.{{.Model}}) *{{.Date}} { return &m.{{.DateField}} }).
+		Per(schema.IntervalDay).
+		Last(30).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewLineChart().Trend("{{.Headline}}", days), nil
+}
+{{else}}
+// {{.Widget}} is the number of {{.Plural}} that the user may list, beside
+// which more figures go, such as widgets.Sum over a column. Place it with
+// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+type {{.Widget}} struct{}
+
+// Content returns the widget's stats.
+func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	count, err := widgets.Count(c.Scope(model.Query[models.{{.Model}}]())).Stat(ctx, "{{.Headline}}")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(count), nil
+}
+{{end}}{{else}}{{if .Chart}}
+// {{.Widget}} is a chart of datasets with a value per label, such as a
+// widgets.Trend of a model's records per day. Place it with
+// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+type {{.Widget}} struct{}
+
+// Heading returns the chart's heading.
+func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+	return "{{.Label}}"
+}
+
+// Content returns the chart.
+func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
+	return widgets.NewLineChart().Labels("Mon", "Tue", "Wed").Dataset(widgets.NewDataset("{{.Label}}", 1, 3, 2)), nil
+}
+{{else}}
+// {{.Widget}} is figures side by side, which widgets.Count and widgets.Sum
+// compute from a model's records. Place it with
+// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+type {{.Widget}} struct{}
+
+// Content returns the widget's stats.
+func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	return widgets.NewStatsOverview(widgets.NewStat("{{.Label}}", 0)), nil
+}
+{{end}}{{end}}

@@ -36,3 +36,15 @@ func manages(_ context.Context, user *models.User) error {
 
 	return auth.Deny("Readers' addresses are private.")
 }
+
+// ExportSubscribers lets the admins and the moderators export the mailing
+// list, which leaves the panel for the mailing service and the sponsors.
+func ExportSubscribers() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleAdmin || user.Role == models.RoleModerator {
+			return nil
+		}
+
+		return auth.Deny("Only admins and moderators export the mailing list.")
+	}
+}

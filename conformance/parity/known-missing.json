@@ -38,11 +38,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/tables",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/table-layout",
             "phase": "P70"
         },
@@ -84,16 +79,6 @@
         {
             "language": "go",
             "declaration": "tables/table-options",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "widgets/chart-widgets",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "widgets/dashboards",
             "phase": "P70"
         },
         {

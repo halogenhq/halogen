@@ -44,7 +44,7 @@ func (f itemForm) bind(what string) ([]schema.Component, []bind.Input, error) {
 	// An item's components take no props for each request: they keep the
 	// schema's own, such as a label in the panel's default words.
 	adjustments, components, placeErr := adjusting.placed(components)
-	problems := []error{err, placeErr}
+	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
 	if slices.ContainsFunc(adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
 		problems = append(problems, fmt.Errorf("%s can't hold a layout with a VisibleFor, which only a form's own components take", what))
 	}
@@ -372,9 +372,9 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	case r.items == nil:
 		problems = append(problems, fmt.Errorf("the %s repeater has no item form: give it one with Schema or Simple", column.Column))
 	case !isList:
-		problems = append(problems, fmt.Errorf("the %s repeater writes a list of items, which its column, a %s, can't hold: use a db.JSON[[]%s]", column.Column, column.Type, r.items.item))
+		problems = append(problems, fmt.Errorf("the %s repeater writes a list of items, which its column, of type %s, can't hold: use a db.JSON[[]%s]", column.Column, column.Type, r.items.item))
 	case item != r.items.item:
-		problems = append(problems, fmt.Errorf("the %s repeater's items are %s, but its Schema's function takes a %s", column.Column, item, r.items.item))
+		problems = append(problems, fmt.Errorf("the %s repeater's items are %s, but its Schema's function takes items of type %s", column.Column, item, r.items.item))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err

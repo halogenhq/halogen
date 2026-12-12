@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -45,6 +46,8 @@ type post struct {
 }
 
 type user struct{ ID int64 }
+
+type publish struct{}
 
 func (user) AuthIdentifier() string    { return "" }
 func (user) AuthPassword() string      { return "" }
@@ -80,6 +83,53 @@ func TestAnImageWithoutATextAlternativeStopsTheBoot(t *testing.T) {
 	wantProblem(t, err, "describe them with Alt, or mark them Decorative")
 }
 
+func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
+	tests := map[string]struct {
+		build func(p *post) *entries.Infolist
+		want  string
+	}{
+		"colors of a number": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.AuthorID)) },
+			"the author_id entry shows CSS colors, which its column, whose type is int64, doesn't hold",
+		},
+		"wrapped swatches of one color": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.Cover).Wrap()) },
+			"the cover entry shows one color, which Wrap doesn't apply to",
+		},
+		"yes or no of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewIconEntry(&p.Title).Boolean()) },
+			"the title entry, whose type is string, shows yes or no, which only a bool column holds",
+		},
+		"pairs of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewKeyValueEntry(&p.Content)) },
+			"the content entry shows pairs of text, which its column, of type string, doesn't hold",
+		},
+		"items of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRepeatableEntry(&p.Content).Schema(func(c *comment) []form.Component {
+					return []form.Component{entries.NewTextEntry(&c.Body)}
+				}))
+			},
+			"the content entry repeats a list of items, which its column, of type string, doesn't hold",
+		},
+		"items of another type": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(a *author) []form.Component {
+					return []form.Component{entries.NewTextEntry(&a.Name)}
+				}))
+			},
+			"the pinned entry's items are entries_test.comment, but its Schema reads a *entries_test.author",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := infolist(t, test.build)
+
+			wantProblem(t, err, test.want)
+		})
+	}
+}
+
 func TestAStackedImagesRingIsAtMostEightPixels(t *testing.T) {
 	_, err := infolist(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewImageEntry(&p.Cover).Decorative().Ring(9))
@@ -103,7 +153,7 @@ func TestAFormsEntryTakesNeitherAnAudienceNorARecordsVisibilityNorASuffixAction(
 		"VisibleFunc": func(p *post) form.Component {
 			return entries.NewTextEntry(&p.Title).VisibleFunc(func(*post) bool { return true })
 		},
-		"SuffixAction": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).SuffixAction("publish") },
+		"SuffixAction": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).SuffixAction[publish]() },
 	} {
 		probe, p := bind.NewProbe[post]()
 		_, err := form.New(entry(p)).BindForm(probe)
@@ -324,4 +374,43 @@ func TestARepeatableEntryLoadsTheRelationshipsThatItsItemsRead(t *testing.T) {
 		}))
 	})
 	wantProblem(t, err, "which relate to no records")
+}
+
+func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.ID).Money("VND").Locale("vi_VN"))
+	})
+
+	wantProblem(t, err, "locale")
+}
+
+func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "comment").
+		Messages("en", []byte(`{"comment": "Comment"}`)).
+		Messages("vi", []byte(`{"comment": "Bình luận"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component {
+				return []form.Component{entries.NewTextEntry(&c.Body).Label(catalog.Label("comment"))}
+			}).
+			Table(entries.NewTableColumn(catalog.Label("comment"))))
+	})
+
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var children, table []struct {
+		Label string `json:"label"`
+	}
+	props := adjusted.Components[0].Props
+	if err := json.Unmarshal(props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(props["table"], &table); err != nil {
+		t.Fatal(err)
+	}
+	if len(children) != 1 || children[0].Label != "Bình luận" || len(table) != 1 || table[0].Label != "Bình luận" {
+		t.Errorf("the entry in vi has the children %+v and the table %+v", children, table)
+	}
 }

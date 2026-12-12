@@ -61,7 +61,7 @@ halogen: the admin panel's products resource: its form: the form's component 1: 
 Boot also checks the panel's ID and each resource's slug in kebab case, a renderer and an access ability on the panel, a table on each resource, fields that are columns of the resource's model, two fields on one column, a form field named `version` beside the version check, and in a panel with tenants a user type that implements `halogen.HasTenants[T]` and each resource's tenant ownership. A pointer to a field of another value reports:
 
 ```text
-a string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
+a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
 ```
 
 Shop's tests build the application as `laraveltest.New` does, which fails the test with the joined report, so any test exercises these checks. This one does nothing else:

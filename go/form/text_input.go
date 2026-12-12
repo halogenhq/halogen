@@ -403,6 +403,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
+	resolved.input.Password = t.password
 	resolved.input.CurrentPassword = t.currentPassword
 
 	return component, []bind.Input{resolved.input}, err

@@ -1,0 +1,118 @@
+package halogentest
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
+	"slices"
+	"testing"
+
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The assertions on a page's widgets: a dashboard's, or a resource page's
+// header and footer widgets. A widget is named by its type W, as
+// widgets.New names it, so a renamed widget fails to compile its tests
+// rather than pass them.
+
+// AssertWidgetVisible asserts that the page shows the user the widget W.
+func AssertWidgetVisible[W any](t testing.TB, response *webtest.Response) {
+	t.Helper()
+	name := widgetName[W]()
+	if names := widgetNames(t, response); !slices.Contains(names, name) {
+		t.Fatalf("expected the page to show the %s widget, but it shows %v", name, names)
+	}
+}
+
+// AssertWidgetHidden asserts that the page doesn't show the user the widget
+// W, and holds none of its data.
+func AssertWidgetHidden[W any](t testing.TB, response *webtest.Response) {
+	t.Helper()
+	name := widgetName[W]()
+	if names := widgetNames(t, response); slices.Contains(names, name) {
+		t.Fatalf("expected the page to hide the %s widget, but it shows %v", name, names)
+	}
+	if _, ok := readCheckedPage(t, response).Props["widget:"+name]; ok {
+		t.Fatalf("expected the page to hold none of the %s widget's data", name)
+	}
+}
+
+// StatsOverviewData returns the data of the stats overview W that the page
+// shows: the page's own when W is eager, or else that of the partial reload
+// of the page for W's prop that the browser sends.
+func StatsOverviewData[W any](t testing.TB, response *webtest.Response) schema.StatsOverview {
+	t.Helper()
+
+	return loadWidget[W, schema.StatsOverview](t, response, "schema.schema.json#/$defs/StatsOverview")
+}
+
+// ChartData returns the data of the chart W that the page shows: the page's
+// own when W is eager, or else that of the partial reload of the page for
+// W's prop that the browser sends once the chart scrolls into view.
+func ChartData[W any](t testing.TB, response *webtest.Response) schema.Chart {
+	t.Helper()
+
+	return loadWidget[W, schema.Chart](t, response, "schema.schema.json#/$defs/Chart")
+}
+
+func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition string) D {
+	t.Helper()
+	name := widgetName[W]()
+	AssertWidgetVisible[W](t, response)
+	data, ok := readCheckedPage(t, response).Props["widget:"+name]
+	if !ok {
+		data, ok = readCheckedPage(t, response.ReloadOnly("widget:"+name).AssertOK()).Props["widget:"+name]
+		if !ok {
+			t.Fatalf("expected the reload to load the %s widget's data, but it holds none", name)
+		}
+	}
+	if err := Validate(definition, data); err != nil {
+		t.Fatalf("the %s widget's data breaks the contract: %v", name, err)
+	}
+	var decoded D
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("the %s widget's data: %v", name, err)
+	}
+
+	return decoded
+}
+
+func widgetName[W any]() string {
+	return halogen.Kebab(reflect.TypeFor[W]().Name())
+}
+
+// widgetNames returns the names of the widgets that the page lists: its
+// dashboard's, or its header's and its footer's.
+func widgetNames(t testing.TB, response *webtest.Response) []string {
+	t.Helper()
+	p := readCheckedPage(t, response)
+	var lists []jsontext.Value
+	if dashboard, ok := p.Props["dashboard"]; ok {
+		var d struct {
+			Widgets jsontext.Value `json:"widgets"`
+		}
+		if err := json.Unmarshal(dashboard, &d, json.RejectUnknownMembers(false)); err != nil {
+			t.Fatalf("the dashboard: %v", err)
+		}
+		lists = append(lists, d.Widgets)
+	}
+	lists = append(lists, p.Props["headerWidgets"], p.Props["footerWidgets"])
+	var names []string
+	for _, list := range lists {
+		if list == nil {
+			continue
+		}
+		var widgets []schema.Widget
+		if err := json.Unmarshal(list, &widgets); err != nil {
+			t.Fatalf("the page's widgets: %v", err)
+		}
+		for _, widget := range widgets {
+			names = append(names, widget.Name)
+		}
+	}
+
+	return names
+}

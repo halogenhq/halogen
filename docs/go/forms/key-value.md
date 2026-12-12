@@ -30,7 +30,7 @@ filament: KeyValue
 `laravel.New` returns, for Shop with a key-value field over a customer's newsletters, a `db.JSON[[]Newsletter]`:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the newsletters field edits pairs of text, which its column, a *db.JSON[[]shop/models.Newsletter], can't hold: use a db.JSON[map[string]string]
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the newsletters field edits pairs of text, which its column, of type *db.JSON[[]shop/models.Newsletter], can't hold: use a db.JSON[map[string]string]
 ```
 
 </details>

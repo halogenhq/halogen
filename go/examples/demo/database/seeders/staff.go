@@ -74,6 +74,11 @@ func staff(ctx context.Context) error {
 		return err
 	}
 	for index, member := range staffMembers {
+		if member.avatar != "" {
+			if err := store(ctx, "public", member.avatar); err != nil {
+				return err
+			}
+		}
 		joined := at(ctx, -720+index*30, 9, 0)
 		user := models.User{
 			Name:      member.name,

@@ -1,13 +1,16 @@
-// Package migrations creates Shop's tables: its team and their sessions, the
-// customers, the catalog's categories, products and tags, and the orders and
-// their items, under the names and in the order of Rust Shop's migrations of
-// those tables.
+// Package migrations creates Shop's tables: its team, their sessions and
+// their notifications, the queue's jobs and batches, which its imports run
+// on, the customers, the catalog's categories, products and tags, the orders
+// and their items, and the store's settings, under the names and in the order
+// of Rust Shop's migrations of those tables, and the queue's under the name
+// that Laravel for Go gives them.
 package migrations
 
 import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/queue"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
 )
@@ -16,6 +19,7 @@ import (
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
 	{Name: "0001_01_01_000001_create_sessions_table", Run: session.CreateTable},
+	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 	{Name: "0001_01_01_000003_create_customers_table", Run: createCustomersTable},
 	{Name: "0001_01_01_000004_create_categories_table", Run: createCategoriesTable},
 	{Name: "0001_01_01_000005_create_products_table", Run: createProductsTable},
@@ -32,6 +36,11 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
+	{Name: "2026_12_10_009002_add_contact_channels_to_customers_table", Run: addContactChannelsToCustomersTable},
+	{Name: "2026_12_10_010000_add_cost_to_products_table", Run: addCostToProductsTable},
+	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
+	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 }
 
@@ -237,6 +246,57 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
 		table.JSON("addresses").Nullable()
+	})
+}
+
+// addColorsToProductsTable adds the colors a product comes in, as CSS
+// colors.
+func addColorsToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.JSON("colors").Nullable()
+	})
+}
+
+// addContactChannelsToCustomersTable adds how a customer agreed to be
+// contacted about their orders.
+func addContactChannelsToCustomersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
+		table.JSON("contact_channels").Nullable()
+	})
+}
+
+// addCostToProductsTable adds what the shop pays its supplier for a product.
+func addCostToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Decimal("cost", 10, 2).Nullable()
+	})
+}
+
+//#region notifications/database/2
+
+func createNotificationsTable(ctx context.Context) error {
+	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.JSON("data")
+		table.Timestamp("read_at").Nullable()
+		table.Timestamp("created_at")
+
+		// The bell's pages, newest first, and its unread count.
+		table.Index("user_id", "created_at", "id")
+		table.Index("user_id", "read_at")
+	})
+}
+
+//#endregion notifications/database/2
+
+func createSettingsTable(ctx context.Context) error {
+	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("store_name")
+		table.String("support_email")
+		table.Decimal("free_shipping_threshold", 10, 2).Nullable()
+		table.Timestamps()
 	})
 }
 

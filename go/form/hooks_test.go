@@ -48,7 +48,7 @@ func TestAStateHookOfAnotherTypeThanItsColumnsKeepsThePanelFromBooting(t *testin
 	_, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewTextInput(&s.Words).AfterStateHydrated(func(words string) string { return words }))
 	})
-	if want := "AfterStateHydrated takes a string, which isn't its column's type, a int"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "AfterStateHydrated takes the type string, which isn't its column's type, int"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the panel boots with %v, not %q", err, want)
 	}
 	_, err = bindIssue(t, func(i *issue) *form.Form {

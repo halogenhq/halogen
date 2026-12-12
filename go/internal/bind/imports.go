@@ -1,0 +1,172 @@
+package bind
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
+	"slices"
+	"strings"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// Importer is a resource's import once its columns are resolved.
+type Importer struct {
+	Columns      []ImportColumn
+	MaxRows      int
+	ChunkSize    int
+	MaxBytes     int64
+	HeaderOffset int
+	// Resolve is the column whose value finds the record that a row
+	// updates, or "" for an import that creates every row.
+	Resolve    string
+	UpdateOnly bool
+	// Fill is the values that a row writes to columns when it creates a
+	// record, by column.
+	Fill map[string]any
+	Disk string
+	// Read reads a file into its rows, the header's first, past the
+	// import's header offset and without its blank rows, or refuses it
+	// with an *ImportRefusal.
+	Read func(data []byte) ([][]string, error)
+	// Line writes cells as a line of a CSV file, each that protected says
+	// so kept from running as a formula.
+	Line func(cells []string, protected []bool) string
+}
+
+// ImportColumn is a column that an import writes.
+type ImportColumn struct {
+	Name, Label string
+	Required    bool
+	Guesses     []string
+	Example     *string
+	Cast        func(text string) string
+	Separator   *string
+	IgnoreBlank bool
+	Sensitive   bool
+	Fallback    *string
+	// Type is the type of the model's field that the column writes.
+	Type reflect.Type
+	// Related finds, of a relationship's column, the key of the related
+	// record whose title the cell holds.
+	Related *RelatedTitle
+}
+
+// RelatedTitle is the related model of a relationship's import column: its
+// table, its key's column and the column of its records' titles.
+type RelatedTitle struct {
+	Model             reflect.Type
+	Table, Key, Title string
+}
+
+// ImportRefusal is why an import refuses a file: unreadable, too_large,
+// empty, too_many_rows, too_many_columns or cell_too_long, with the row of
+// a cell too long.
+type ImportRefusal struct {
+	Reason string
+	Row    int
+}
+
+func (r *ImportRefusal) Error() string { return "halogen: the import refuses the file: " + r.Reason }
+
+// Schema returns the import as its dialog offers it.
+func (i *Importer) Schema() schema.Importer {
+	importer := schema.Importer{Columns: make([]schema.ImportColumn, 0, len(i.Columns)), MaxRows: int64(i.MaxRows)}
+	for _, column := range i.Columns {
+		shown := schema.ImportColumn{Name: column.Name, Label: column.Label, Example: column.Example, Guesses: column.Guesses}
+		if column.Required {
+			shown.IsMappingRequired = new(true)
+		}
+		importer.Columns = append(importer.Columns, shown)
+	}
+	if i.HeaderOffset > 0 {
+		importer.HeaderOffset = new(int64(i.HeaderOffset))
+	}
+
+	return importer
+}
+
+// Map returns the position in header of the file's column that each column
+// of the import reads, by name: the header that mapping names for it,
+// exactly once trimmed, none when mapping names it null or blank, and else
+// the first whose text is the column's name, one of its guesses or its
+// label, ignoring case. It returns the required columns that read none.
+func (i *Importer) Map(header []string, mapping map[string]*string) (map[string]int, []ImportColumn) {
+	positions := map[string]int{}
+	var missing []ImportColumn
+	for _, column := range i.Columns {
+		at := -1
+		if chosen, ok := mapping[column.Name]; ok {
+			if chosen != nil && strings.TrimSpace(*chosen) != "" {
+				at = slices.IndexFunc(header, func(cell string) bool { return strings.TrimSpace(cell) == strings.TrimSpace(*chosen) })
+			}
+		} else {
+			names := append([]string{column.Name, column.Label}, column.Guesses...)
+			at = slices.IndexFunc(header, func(cell string) bool {
+				return slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(strings.TrimSpace(cell), name) })
+			})
+		}
+		if at >= 0 {
+			positions[column.Name] = at
+		} else if column.Required {
+			missing = append(missing, column)
+		}
+	}
+
+	return positions, missing
+}
+
+// Value returns what the column writes of text, a cell of the file: the
+// cast text, trimmed, as the JSON of the field's type, a list's items split
+// by its separator, and null for a blank cell. It reports false for a blank
+// cell of a column that ignores blanks.
+func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
+	if c.Cast != nil {
+		text = c.Cast(text)
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return jsontext.Value("null"), !c.IgnoreBlank
+	}
+	if c.Related != nil {
+		encoded, _ := json.Marshal(text)
+		return encoded, true
+	}
+	field := c.Type
+	for field != nil && field.Kind() == reflect.Pointer {
+		field = field.Elem()
+	}
+	// Laravel for Go's db.JSON holds its value in V.
+	if field != nil && field.Kind() == reflect.Struct && field.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(field.Name(), "JSON[") {
+		if value, ok := field.FieldByName("V"); ok {
+			field = value.Type
+		}
+	}
+	if field != nil && field.Kind() == reflect.Slice && field.Elem().Kind() != reflect.Uint8 {
+		separator := ","
+		if c.Separator != nil {
+			separator = *c.Separator
+		}
+		items := []jsontext.Value{}
+		for item := range strings.SplitSeq(text, separator) {
+			if item = strings.TrimSpace(item); item != "" {
+				items = append(items, textJSON(field.Elem(), item))
+			}
+		}
+		encoded, _ := json.Marshal(items)
+		return encoded, true
+	}
+
+	return textJSON(field, text), true
+}
+
+// textJSON returns text as the JSON of a value of type t: as it is when it
+// reads as one, such as a number, and else as a string.
+func textJSON(t reflect.Type, text string) jsontext.Value {
+	if t != nil && json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
+		return jsontext.Value(text)
+	}
+	quoted, _ := json.Marshal(text)
+
+	return quoted
+}

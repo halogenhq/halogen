@@ -30,7 +30,7 @@ Ask whether an order has a shipment time, and label the answers for that workflo
 `laravel.New` returns, for Shop with a ternary filter over a product's SKU:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the sku ternary filter keeps a string column, which is neither a bool nor nullable
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the sku ternary filter keeps a column whose type string is neither a bool nor nullable
 ```
 
 </details>
@@ -86,7 +86,7 @@ The panel checks the pairing when it registers. A query filter without `QueryFun
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table's has_orders filter applies a query that it has none of: give it one with QueryFunc
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table's has_orders filter's function narrows a *model.Builder[Order] for a *User, but the resource lists Customer for a User: write it over *model.Builder[Customer] and *User
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table's has_orders filter's function narrows a *model.Builder[Order] for the user type *User, but the resource lists Customer for *User: write it over *model.Builder[Customer] and *User
 ```
 
 [`NewQueryTernaryFilter` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#NewQueryTernaryFilter)

@@ -14,7 +14,10 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
+	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
 )
@@ -34,11 +37,28 @@ var vi []byte
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
-// seconds.
+// seconds. The publication's settings are a page of the Administration
+// desk, and each staff member's profile leads the user menu. Staff reset a
+// forgotten password from the login page, by a link mailed to them. The
+// Calendar shows the month's posts and meetups at the Events desk.
 func Panel() *halogen.Panel[models.User] {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
+	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
+		BrandLogo("/logo.svg").
+		DarkModeBrandLogo("/logo-dark.svg").
+		BrandLogoHeight("2rem").
+		// The anvil alone, where the sidebar collapsed to its icons has no
+		// room for the wordmark.
+		BrandLogoCollapsed("/logo-mark.svg").
+		// The way home in the sidebar wears the anvil of the magazine's
+		// logo, in the line of the panel's other icons.
+		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		PasswordReset().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
@@ -54,12 +74,19 @@ func Panel() *halogen.Panel[models.User] {
 		FilesDisk("local").
 		MaxPendingUploadBytes(64*1024*1024).
 		Translations("vi", vi).
+		Catalog(newsroomCatalog).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
-		NavigationItems(sidebarItems()...).
+		NavigationItems(sidebarItems(posts)...).
 		UserMenuItems(userMenuLinks()...).
-		Resources(newsroom()...)
+		DatabaseNotifications(Notifications).
+		Broadcasting().
+		Resources(newsroom(posts, meetups)...).
+		Dashboards(dashboards(meetups)...).
+		Pages(SettingsPage()).
+		Profile(ProfilePage()).
+		CustomPages(Calendar(posts, meetups))
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
@@ -67,18 +94,21 @@ func Panel() *halogen.Panel[models.User] {
 // under their item, the tags, which lead the sidebar, the meetups and their
 // venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom() []halogen.AnyResource {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
-
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
-		Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1),
-		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2),
-		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
+		meetups,
+		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
+			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogen.WidgetPageView)),
+		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
+			HeaderWidgets(
+				halogenwidgets.New(widgets.AudienceGrowth{}),
+				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
+			),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
 	}
 }
 

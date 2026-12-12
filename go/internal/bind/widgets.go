@@ -1,0 +1,72 @@
+package bind
+
+import (
+	"context"
+	"net/url"
+	"reflect"
+	"time"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// WidgetTarget is what a page binds its widgets over: the types of its
+// user and of its filters' input, which a widget that names other types is
+// refused for at boot.
+type WidgetTarget struct {
+	User    reflect.Type
+	Filters reflect.Type
+}
+
+// Widget is a widget bound to its page: what its schema says, and what the
+// panel reads of it for each request.
+type Widget struct {
+	// Name is the widget's name, which its prop is named by.
+	Name string
+	// Type is the widget's own type, which names it in a problem.
+	Type      reflect.Type
+	Component string
+	// Pages are the resource's pages that a header or footer widget shows
+	// on, "index", "edit" or "view", every one when empty.
+	Pages []string
+	// WhenVisible is whether the widget loads once it scrolls into view,
+	// as a chart does, rather than in the page's deferred group.
+	WhenVisible bool
+	Eager       bool
+	// Poll is how often the browser reloads the widget, 0 for never.
+	Poll              time.Duration
+	ColumnSpan        *schema.Responsive[schema.ColumnSpan]
+	VisibleFrom       schema.ContainerSize
+	PlaceholderHeight *int64
+	Description       string
+	// Visible, when set, reports whether the user on ctx may see the widget.
+	Visible func(ctx context.Context) (bool, error)
+	// Model is the model whose records a table widget lists, whose resource
+	// in the panel must let the user list them, nil for any other widget.
+	Model reflect.Type
+	// Fresh and Stale are how long the widget's data stays in the cache:
+	// fresh, then until stale served while it refreshes, 0 for no cache.
+	Fresh, Stale time.Duration
+	// Heading returns the widget's heading for a run, "" for none.
+	Heading func(ctx context.Context, run WidgetRun) string
+	// Content returns the widget's data for a run, as JSON.
+	Content func(ctx context.Context, run WidgetRun) (any, error)
+}
+
+// WidgetRun is what a widget reads of the request that shows it.
+type WidgetRun struct {
+	// Filters is the dashboard's validated filters, a pointer to its input,
+	// or nil on a resource's page.
+	Filters any
+	// Page is the resource's page that shows the widget, "" on a dashboard.
+	Page string
+	// RecordKey is the route key of the record of an edit or View page.
+	RecordKey string
+	// TableQuery is the list's query on the list page, nil elsewhere.
+	TableQuery *schema.TableQuery
+	// Query is the widget's own part of the query string, under its name.
+	Query url.Values
+	// Scope narrows query, a *model.Builder of model, to the records that
+	// the user may reach through the model's resource in the panel, and
+	// keeps it when the panel has none.
+	Scope func(ctx context.Context, model reflect.Type, query any) any
+}

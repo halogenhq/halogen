@@ -1,0 +1,74 @@
+package admin
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// Profile is what the profile page edits of the logged-in staff member.
+type Profile struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	// Avatar is the round portrait beside their articles, on the public
+	// disk.
+	Avatar *string `json:"avatar"`
+	// Bio is the few lines that the website prints under their articles.
+	Bio *string `json:"bio"`
+	// Locale is the language the panel speaks to them.
+	Locale string `json:"locale"`
+}
+
+// ProfilePage is a staff member's own profile, which leads the user menu: a
+// schema page that reads it in its mount and writes it in its submit, below
+// which the panel offers to change the password. The address that they log
+// in with shows read-only until the profile changes it through a link sent
+// to the new one.
+func ProfilePage() *halogen.Page[Profile, models.User] {
+	return halogen.NewPage[Profile, models.User]("Profile", policies.ViewPanel).
+		Form(func(p *Profile) *form.Form {
+			return form.New(
+				form.NewSection("Account").Schema(
+					form.NewTextInput(&p.Name).Required().MaxLength(255),
+					form.NewTextInput(&p.Email).Email().Disabled(),
+				),
+				form.NewSection("About you").Schema(
+					// The staff form's portrait: a square that the editor crops
+					// round.
+					form.NewFileUpload(&p.Avatar).
+						Label("Portrait").
+						Avatar().
+						CircleCropper().
+						Disk("public").
+						Directory("avatars").
+						Visibility(halogen.FileVisibilityPublic).
+						MaxSize(1024),
+					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
+					form.NewRadio(&p.Locale).
+						Label("Language").
+						Options(schema.SelectOption{Value: "en", Label: "English"}, schema.SelectOption{Value: "vi", Label: "Tiếng Việt"}).
+						Required().
+						Inline(),
+				),
+			)
+		}).
+		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {
+			return &Profile{Name: user.Name, Email: user.Email, Avatar: user.Avatar, Bio: user.Bio, Locale: user.Locale}, nil
+		}).
+		SubmitFunc(func(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
+			values := db.Values{"name": profile.Name, "avatar": profile.Avatar, "bio": profile.Bio, "locale": profile.Locale}
+			if err := model.Update(ctx, user, values); err != nil {
+				return nil, err
+			}
+
+			return halogen.NewNotification("Profile saved.").Status(halogen.StatusSuccess), nil
+		})
+}

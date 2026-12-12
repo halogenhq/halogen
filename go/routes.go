@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -13,47 +12,58 @@ import (
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
-// that runs a record's action, bulk-actions for the one that runs a toolbar
+// that runs a record's action, action-downloads for the one-time link where
+// a record's download action runs, bulk-actions for the one that runs a toolbar
 // action on the selected records, resource-actions for the one that runs an
 // action on no record, form-actions for the one that runs a
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// relations.<verb> for a record's relation managers' endpoints, and the
-// panel's uploads, for the endpoint that keeps a file field's upload.
+// relations.<verb> for a record's relation managers' endpoints, the
+// panel's uploads, for the endpoint that keeps a file field's upload, and
+// each custom page's halogen.<panel>.<slug>.show, actions and handlers.
 // In a panel with tenants, the dashboard and the resources' routes move
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
+	p.passwordResetLinkRoute(route)
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")
 			route.Post("/login", p.login)
+			p.passwordResetRoutes(route)
 		})
 		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
 		member.Post("/logout", p.logout).Name("logout")
+		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
-			member.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(member.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(member)
+			p.pageRoutes(member)
+			p.customPageRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
-			route.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(route.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(route)
+			p.pageRoutes(route)
+			p.customPageRoutes(route)
 		})
 	})
 }
 
 // resourceRoutes registers each resource's routes under its slug.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+	p.dashboardRoutes(route)
 	for _, resource := range p.resources {
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
 		route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
 			route.Get("/", pages.index).Name("index")
+			p.transferRoutes(route, resource)
 			route.Get("/create", pages.create).Name("create")
 			route.Post("/", pages.store).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
@@ -80,6 +90,9 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/{record}/edit", pages.edit).Name("edit")
 			route.Patch("/{record}", pages.update).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/{record}/actions/{action}", pages.action).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			// A fixed segment would make the link's route as specific as
+			// /fields/{field}/options, so In keeps a parameter to it.
+			route.Get("/{record}/{downloads}/{token}", pages.actionDownload).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
 			route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
 				route.Post("/", pages.relationStore).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 				route.Get("/{related}", pages.relationEdit).Name("edit")
@@ -94,10 +107,11 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 	}
 }
 
-// dashboard answers the panel's home, its dashboard, under the request's
-// tenant in a panel with tenants.
-func (p *Panel[U]) dashboard(*web.Request) *web.Response {
-	return inertia.Render(pageDashboard, inertia.Props{})
+// customPageRoutes registers each custom page's routes under its slug.
+func (p *Panel[U]) customPageRoutes(route *routing.Router) {
+	for _, page := range p.customPages {
+		page.routes(p, route)
+	}
 }
 
 // routeName returns the name of a resource's route.

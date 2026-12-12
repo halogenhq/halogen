@@ -56,7 +56,8 @@ type RecordAction[M, U, I any] struct {
 	trigger[*RecordAction[M, U, I]]
 	modal[*RecordAction[M, U, I]]
 
-	action Record[M, U, I]
+	action  Record[M, U, I]
+	footers []func(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // NewRecordAction returns the record action that action declares.
@@ -85,12 +86,16 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	a.trigger.apply(&bound.Schema, "")
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionRecord
+	bound.Type = TypeOf(a.action)
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
 	}
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, record.(*M), auth.User[U](ctx), input.(I))
 		return result.bound(), err
+	}
+	if err := a.bindFooters(bound, target); err != nil {
+		return bind.ActionItem{}, err
 	}
 
 	return bind.ActionItem{Action: bound}, nil
@@ -136,6 +141,9 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	bound, err := definition.bind(name)
 	if err != nil {
 		return bind.ActionItem{}, err
+	}
+	if definition.downloads {
+		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records: only a record action downloads", bound.Schema.Name)
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.modal.apply(&bound.Schema)

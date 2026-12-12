@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/mail"
 )
 
 // Role is what a member of the shop's team does, which the policies read.
@@ -55,4 +56,10 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+// MailAddress is where the panel mails the member, such as a password reset
+// link.
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
 }

@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -157,6 +158,13 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		problems = append(problems, fmt.Errorf("%s shows nothing of its items: declare them with Schema", what))
 		return e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
 	}
+	if b.relation == nil && b.field != nil {
+		if list := valueOf(b.field); list.Kind() != reflect.Slice {
+			problems = append(problems, fmt.Errorf("%s repeats a list of items, which its column, of type %s, doesn't hold: use a db.JSON[[]%s]", what, b.field, e.itemType))
+		} else if list.Elem() != e.itemType {
+			problems = append(problems, fmt.Errorf("%s's items are %s, but its Schema reads a *%s: write it over *%s", what, list.Elem(), e.itemType, list.Elem()))
+		}
+	}
 	items, childErr := e.children(what, e.columns)
 	if childErr != nil {
 		problems = append(problems, childErr)
@@ -227,15 +235,17 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	}
 	component, labels, err := e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
 
-	return component, joinProps(labels, shownItems(items, repeatable.Table)), err
+	return component, joinProps(labels, shownItems(items, e.table)), err
 }
 
 // shownItems returns the props that the entry takes for each request when
-// its items' entries or layouts vary by user or locale: its children, and
-// its table's columns, as the user sees them, without the entries that their
-// VisibleFor hides from the user and the layouts that those leave empty.
-func shownItems(items bind.Infolist, table []schema.RepeatableEntryColumn) func(ctx context.Context) (map[string]any, error) {
-	if len(items.Adjustments) == 0 && !slices.ContainsFunc(items.Entries, func(entry bind.Entry) bool { return entry.VisibleFor != nil }) {
+// its items' entries or layouts, or its table's headers, vary by user or
+// locale: its children, and its table's columns, as the user sees them,
+// without the entries that their VisibleFor hides from the user and the
+// layouts that those leave empty.
+func shownItems(items bind.Infolist, table []*TableColumn) func(ctx context.Context) (map[string]any, error) {
+	if len(items.Adjustments) == 0 && !slices.ContainsFunc(items.Entries, func(entry bind.Entry) bool { return entry.VisibleFor != nil }) &&
+		!slices.ContainsFunc(table, func(column *TableColumn) bool { return column.labelKey != nil }) {
 		return nil
 	}
 
@@ -269,7 +279,7 @@ func shownItems(items bind.Infolist, table []schema.RepeatableEntryColumn) func(
 			}
 			children = append(children, kept[0])
 			if len(table) > 0 {
-				columns = append(columns, table[i])
+				columns = append(columns, table[i].schema(ctx))
 			}
 		}
 		props := map[string]any{"children": children}
@@ -353,12 +363,28 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 // TableColumn is a column of a RepeatableEntry's table, which heads the
 // cells of one of its entries.
 type TableColumn struct {
-	column schema.RepeatableEntryColumn
+	column   schema.RepeatableEntryColumn
+	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed by label.
-func NewTableColumn(label string) *TableColumn {
-	return &TableColumn{column: schema.RepeatableEntryColumn{Label: label}}
+// NewTableColumn returns a column headed by label, words or a catalog's key,
+// which reads in the request's locale.
+func NewTableColumn[T i18n.Words](label T) *TableColumn {
+	if key, ok := any(label).(i18n.Label); ok {
+		return &TableColumn{column: schema.RepeatableEntryColumn{Label: key.Message(context.Background())}, labelKey: &key}
+	}
+
+	return &TableColumn{column: schema.RepeatableEntryColumn{Label: any(label).(string)}}
+}
+
+// schema returns the column as the request on ctx reads it.
+func (c *TableColumn) schema(ctx context.Context) schema.RepeatableEntryColumn {
+	column := c.column
+	if c.labelKey != nil {
+		column.Label = c.labelKey.Message(ctx)
+	}
+
+	return column
 }
 
 // HiddenHeaderLabel reads the header out to screen readers alone.

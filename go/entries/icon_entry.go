@@ -2,6 +2,8 @@ package entries
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -61,24 +63,27 @@ func (e *IconEntry) FalseColor(color schema.Color) *IconEntry {
 	return e.Boolean()
 }
 
-// Icons sets the icon of each value, as table.ValueIcon gives it.
+// Icons sets the icon of each value, as table.ValueIcon gives it. A later
+// icon of a value replaces the earlier one.
 func (e *IconEntry) Icons(icons ...schema.ValueIcon) *IconEntry {
-	e.icon.Icons = append(e.icon.Icons, icons...)
+	e.icon.Icons = bind.AddIcons(e.icon.Icons, icons)
 
 	return e
 }
 
-// Colors sets the color of each value, as table.ValueColor gives it.
+// Colors sets the color of each value, as table.ValueColor gives it. A
+// later color of a value replaces the earlier one.
 func (e *IconEntry) Colors(colors ...schema.ValueColor) *IconEntry {
-	e.icon.Colors = append(e.icon.Colors, colors...)
+	e.icon.Colors = bind.AddColors(e.icon.Colors, colors)
 
 	return e
 }
 
 // Labels sets the words of each value, as table.ValueLabel gives them,
-// which show beside its icon and name it to assistive technology.
+// which show beside its icon and name it to assistive technology. A later
+// label of a value replaces the earlier one.
 func (e *IconEntry) Labels(labels ...schema.ValueLabel) *IconEntry {
-	e.icon.Labels = append(e.icon.Labels, labels...)
+	e.icon.Labels = bind.AddLabels(e.icon.Labels, labels)
 
 	return e
 }
@@ -110,8 +115,12 @@ func (e *IconEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
+	problems := []error{err}
+	if e.icon.Boolean != nil && b.field != nil && valueOf(b.field).Kind() != reflect.Bool {
+		problems = append(problems, fmt.Errorf("the %s entry, whose type is %s, shows yes or no, which only a bool column holds", b.entry.Name, b.field))
+	}
 	icon := e.icon
 	icon.EntryBase = b.base
 
-	return e.finish(probe, b, schema.BuiltinComponent{IconEntry: &icon}, err)
+	return e.finish(probe, b, schema.BuiltinComponent{IconEntry: &icon}, joinErrors(problems))
 }

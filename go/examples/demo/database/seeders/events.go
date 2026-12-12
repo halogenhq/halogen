@@ -235,8 +235,14 @@ const hanoiOffset = 7
 // speakers; then the newsroom's latest post invites its readers to the next
 // meetup with its card.
 func events(ctx context.Context) error {
+	if err := store(ctx, "public", slides); err != nil {
+		return err
+	}
 	venueIDs := make([]int64, len(venues))
 	for i, p := range venues {
+		if err := store(ctx, "public", p.photos...); err != nil {
+			return err
+		}
 		venue := models.Venue{
 			Name:        p.name,
 			Address:     p.address,

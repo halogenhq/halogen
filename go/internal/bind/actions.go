@@ -82,6 +82,9 @@ const (
 	BuiltinDetach     Builtin = "detach"
 	BuiltinAssociate  Builtin = "associate"
 	BuiltinDissociate Builtin = "dissociate"
+	// The built-ins that open the dialogs of a list's export and import.
+	BuiltinExport Builtin = "export"
+	BuiltinImport Builtin = "import"
 )
 
 // NewBuiltinAction returns the built-in action as Halogen declares it, of
@@ -111,6 +114,13 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.Icon = "plus"
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = "link"
+	case BuiltinExport, BuiltinImport:
+		action.LabelKey = "table." + string(builtin)
+		if kind == ActionBulk {
+			action.Schema.Icon = "download"
+		} else {
+			action.Schema.IsResourceAction = new(true)
+		}
 	}
 	if kind == ActionBulk {
 		action.Schema.DeselectRecordsAfterCompletion = new(true)
@@ -132,6 +142,9 @@ func (a *Action) LabelCreate(model string) {
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
 	Schema schema.Action
+	// Type is the action's own type, which an entry's suffix action names,
+	// nil for a built-in.
+	Type reflect.Type
 	// Adjustments are what the components of the action's modal change for
 	// each request, as a form's do.
 	Adjustments []Adjustment
@@ -164,8 +177,20 @@ type Action struct {
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Footers are the actions beside the modal's submit button, which run
+	// at the action's endpoint as {action}.{footer}.
+	Footers []*Action
+	// Parent is the action whose modal offers this one as a footer action,
+	// nil for another action.
+	Parent *Action
+	// FooterModal returns what a footer action's modal shows of record for
+	// the user on ctx, filled from parent, its parent's validated input.
+	FooterModal func(ctx context.Context, record any, parent any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *rate.Limit
+	// Downloads is a record action whose run answers with a file, which a
+	// one-time link runs once the request has checked the input.
+	Downloads bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// Create is a relation manager's Create's write in place of the insert,
@@ -210,9 +235,23 @@ const (
 // Result is what a run leads to: its toast, which Send sends on the
 // request, its toast as the page reads it, and where it goes.
 type Result struct {
-	Send         func(ctx context.Context)
+	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
+	// Download is the file that a download action's run answers with.
+	Download *web.Response
+	// Partial is the steps of a run that did part of its work.
+	Partial *Partial
+}
+
+// Partial is the steps of a run that finished and those that didn't.
+type Partial struct {
+	Completed, Incomplete []Step
+}
+
+// Step is a step of a run, with why it didn't finish when it says.
+type Step struct {
+	Label, Reason string
 }
 
 // Skip is the error of a bulk action's run on one record that it skips,

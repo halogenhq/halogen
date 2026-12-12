@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -46,6 +45,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 	View    func(record *M) auth.Ability[U]
 	Update  func(record *M) auth.Ability[U]
 	Delete  func(record *M) auth.Ability[U]
+	Export  func() auth.Ability[U]
+	Import  func() auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -63,6 +64,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
 	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	navigation          resourceNavigation
+	widgets             resourceWidgets
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
@@ -73,6 +75,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	withoutVersionCheck bool
 	withoutTransactions bool
 	title               func(probe *bind.Probe, p *M) (bind.Field, error)
+	exporter            func(probe *bind.Probe, p *M) (bind.Exporter, error)
+	importer            func(probe *bind.Probe, p *M) (bind.Importer, error)
 	rules               []columnRules[M]
 	formLocked          func(ctx context.Context, record *M) (string, error)
 	createRecord        func(ctx context.Context, record *M) (*M, error)
@@ -116,6 +120,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	updatedAt    *bind.Field
 	actions      resourceActions
 	entries      resourceEntries
+	export       *bind.Exporter
+	imports      *bind.Importer
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -654,14 +660,7 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 // url returns the URL of the resource's route verb with params in the panel
 // of the request on ctx.
 func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
-	panel, ok := ctx.Value(panelKey{}).(interface {
-		routeName(slug, verb string) string
-	})
-	if !ok {
-		return "", errors.New("halogen: a resource's URL is in the panel of the request it serves, and the context carries none")
-	}
-
-	return urls.Route(ctx, panel.routeName(r.labels.Slug, verb), routeParams(ctx, params...)...)
+	return panelURL(ctx, r.labels.Slug, verb, params...)
 }
 
 // fillQuery returns the query string of the create page's form that fill
@@ -865,7 +864,9 @@ func (r *Resource[M, U]) boot() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootTransfers(probe, p, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
@@ -965,6 +966,11 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
+// RecordKey returns the record's key, as the write events carry it.
+func (r *Resource[M, U]) RecordKey(record any) (any, error) {
+	return model.RouteKey(record, r.keyColumn)
+}
+
 // IsSimple reports whether the resource creates and edits its records in
 // its list's modal.
 func (r *Resource[M, U]) IsSimple() bool {
@@ -999,6 +1005,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
+	r.declareTransfers(&declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
@@ -1089,10 +1096,23 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 	return builder
 }
 
+// ScopedQuery returns the query of the records that the user on ctx reaches
+// through the resource in the request's panel, under its tenant, as its
+// list starts from them, for a badge's count or a custom page's own query.
+func (r *Resource[M, U]) ScopedQuery(ctx context.Context) *model.Builder[M] {
+	return r.scoped(ctx)
+}
+
 // scope returns the query of the records that the user may reach in ctx's
 // request through the resource, of all owners for a relation manager's.
 func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
-	builder := model.Query[M]()
+	return r.narrow(ctx, model.Query[M]())
+}
+
+// narrow returns builder narrowed to the records that the user may reach in
+// ctx's request through the resource, of all owners for a relation
+// manager's.
+func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
 	}

@@ -32,27 +32,38 @@ import (
 // errors under its name.
 func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error) {
 	var input I
-	Clean(r, inputs, schema.OperationCreate, member)
+	err := Fill(r, member, inputs, schema.OperationCreate, &input)
+
+	return input, err
+}
+
+// Fill writes the input that the request's body holds into target, as
+// Input does, for operation's page. On a create, a field that the input
+// leaves out takes its default; on an edit, as a schema page's form with
+// the data that its mount gave, it keeps target's value, as does a field
+// that the user may not see or change.
+func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target *I) error {
+	Clean(r, inputs, operation, member)
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
-		return input, err
+		return err
 	}
 	submitted := body
 	if member != "" {
 		submitted, _ = body[member].(map[string]any)
 	}
 	if err := ItemsForProcessing(inputs, submitted); err != nil {
-		return input, err
+		return err
 	}
 	access, err := bind.ResolveAccess(r, inputs)
 	if err != nil {
-		return input, err
+		return err
 	}
-	defaults, values, err := startValues(r, inputs, submitted)
+	defaults, values, err := startValues(r, inputs, submitted, operation == schema.OperationCreate)
 	if err != nil {
-		return input, err
+		return err
 	}
-	states, unsettled, settled := bind.ResolveStates(inputs, values, schema.OperationCreate, access)
+	states, unsettled, settled := bind.ResolveStates(inputs, values, operation, access)
 	if !settled {
 		var invalid validation.Errors
 		for _, column := range unsettled {
@@ -63,10 +74,10 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 				}
 			}
 		}
-		return input, &web.InputError{Fields: invalid}
+		return &web.InputError{Fields: invalid}
 	}
 
-	wire := Wire(inputs, schema.OperationCreate)
+	wire := Wire(inputs, operation)
 	var rules []validation.FieldRules
 	var written, defaulted, validated []int
 	for i, field := range inputs {
@@ -79,7 +90,7 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 			continue
 		}
 		validated = append(validated, i)
-		own := field.RulesOn(schema.OperationCreate, states.IsRequired(column))
+		own := field.RulesOn(operation, states.IsRequired(column))
 		if field.Exists != nil {
 			own = append(own[:len(own):len(own)], field.Exists)
 		}
@@ -88,31 +99,31 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 			written = append(written, i)
 		}
 	}
-	if err := Items(r, inputs, validated, wire, schema.OperationCreate, check(r, member, wire, submitted, rules)); err != nil {
-		return input, err
+	if err := Items(r, inputs, validated, wire, operation, check(r, member, wire, submitted, rules)); err != nil {
+		return err
 	}
 	// Binding sets every field of the wire, so the defaults go in after.
 	for _, i := range defaulted {
 		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
-			return input, fmt.Errorf("halogen: the default of the modal's %s field: %w", inputs[i].Field.Column, err)
+			return fmt.Errorf("halogen: the default of the modal's %s field: %w", inputs[i].Field.Column, err)
 		}
 		written = append(written, i)
 	}
 
-	target := reflect.ValueOf(&input).Elem()
+	into := reflect.ValueOf(target).Elem()
 	for _, i := range written {
 		field, value := inputs[i], wire.Elem().Field(i)
-		column := target.FieldByIndex(field.Field.Index)
+		column := into.FieldByIndex(field.Field.Index)
 		if field.Dehydrate == nil {
 			column.Set(value)
 			continue
 		}
 		if err := field.Dehydrate(value, column); err != nil {
-			return input, fmt.Errorf("halogen: the modal's %s field: %w", field.Field.Column, err)
+			return fmt.Errorf("halogen: the modal's %s field: %w", field.Field.Column, err)
 		}
 	}
 
-	return input, nil
+	return nil
 }
 
 // check binds the request's body, or its member, into wire and runs rules
@@ -165,7 +176,7 @@ func withoutMember(err error, member string) error {
 // startValues returns the defaults of the fields that submitted leaves out,
 // by the fields' places, and the values that the fields' expressions read:
 // submitted's, and those defaults.
-func startValues(ctx context.Context, inputs []bind.Input, submitted map[string]any) (map[int]jsontext.Value, map[string]any, error) {
+func startValues(ctx context.Context, inputs []bind.Input, submitted map[string]any, defaulted bool) (map[int]jsontext.Value, map[string]any, error) {
 	defaults := map[int]jsontext.Value{}
 	values := map[string]any{}
 	for column, value := range submitted {
@@ -173,7 +184,7 @@ func startValues(ctx context.Context, inputs []bind.Input, submitted map[string]
 	}
 	for i, field := range inputs {
 		column := field.Field.Column
-		if _, sent := submitted[column]; sent {
+		if _, sent := submitted[column]; sent || !defaulted {
 			continue
 		}
 		start := field.Default

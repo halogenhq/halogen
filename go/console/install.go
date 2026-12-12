@@ -14,7 +14,7 @@ import (
 
 // Install is halogen:install, which writes the application's admin panel
 // for its models.User, drawn by the renderer package that --renderer names,
-// once.
+// and the test that it boots, each once.
 type Install struct {
 	dir      string
 	renderer string
@@ -47,25 +47,35 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	source, err := render("panel.go.stub", map[string]string{
+	data := map[string]string{
 		"Package":      i.dir,
 		"Module":       module,
 		"Renderer":     i.renderer,
 		"RendererName": name,
-	})
+	}
+	source, err := render(base, "panel.go.stub", data)
 	if err != nil {
 		return err
 	}
 	display := filepath.ToSlash(filepath.Join(i.dir, "panel.go"))
-	err = create(filepath.Join(base, i.dir, "panel.go"), source)
-	if exists(err) {
+	created := create(filepath.Join(base, i.dir, "panel.go"), source)
+	switch {
+	case exists(created):
 		c.Warnf("The panel is at `%s` already.", display)
-		return nil
+	case created != nil:
+		return created
+	default:
+		c.Successf("Panel created at `%s`.", display)
 	}
-	if err != nil {
+	test := filepath.Join(i.dir, "panel_test.go")
+	if err := write(base, test, "panel_test.go.stub", data); err == nil {
+		c.Successf("Created `%s`, whose TestThePanelBoots fails on what would stop the panel from booting.", filepath.ToSlash(test))
+	} else if !exists(err) {
 		return err
 	}
-	c.Successf("Panel created at `%s`.", display)
+	if created != nil {
+		return nil
+	}
 	// The console keeps standard input only when it's a terminal, and a test answers through its own reader.
 	if _, ok := c.Input.(*os.File); ok {
 		offerStar(ctx, c)

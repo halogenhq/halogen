@@ -223,7 +223,7 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	kind := field.Type.Kind()
 	checksNull := kind == reflect.Pointer && field.Type.Elem().Kind() != reflect.Bool
 	if kind != reflect.Bool && kind != reflect.Pointer {
-		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s ternary filter keeps a %s column, which is neither a bool nor nullable", field.Column, field.Type)
+		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s ternary filter keeps a column whose type %s is neither a bool nor nullable", field.Column, field.Type)
 	}
 	label := f.label
 	if label == "" {
@@ -319,7 +319,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 			return relationshipFilter{}, err
 		}
 		if found.Kind != "belongs_to" {
-			return relationshipFilter{}, fmt.Errorf("the %s relationship is a %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
+			return relationshipFilter{}, fmt.Errorf("the %s relationship's kind is %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
 		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
 		if err != nil {

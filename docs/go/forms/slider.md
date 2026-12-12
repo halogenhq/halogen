@@ -30,7 +30,7 @@ filament: Slider
 `laravel.New` returns, for Shop with a slider over a customer's country:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country slider slides a number or a pair of them, which its column, a string, isn't: use a number, or a db.JSON[[2]float64] for a range
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country slider slides a number or a pair of them, which its column, of type string, isn't: use a number, or a db.JSON[[2]float64] for a range
 ```
 
 </details>

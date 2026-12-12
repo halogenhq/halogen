@@ -74,7 +74,7 @@ func (s *Slider) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64 || t == reflect.TypeFor[numeric.Decimal]()
 	}
 	if ranged && (t.Kind() != reflect.Array || t.Len() != 2 || !number(t.Elem())) || !ranged && !number(t) {
-		problems = append(problems, fmt.Errorf("the %s slider slides a number or a pair of them, which its column, a %s, isn't: use a number, or a db.JSON[[2]float64] for a range", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s slider slides a number or a pair of them, which its column, of type %s, isn't: use a number, or a db.JSON[[2]float64] for a range", column.Column, column.Type))
 	}
 	if s.min >= s.max {
 		problems = append(problems, fmt.Errorf("the %s slider's lowest value, %v, isn't below its highest, %v", column.Column, s.min, s.max))

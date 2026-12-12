@@ -21,7 +21,9 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -259,18 +261,55 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// An editor publishes a post from its row, and opens the original
 		// of a syndicated one.
 		RecordActions(
-			action.NewRecordAction(Publish{}),
+			publish(posts),
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
-		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
-		// An editor pulls the syndication partners' articles in from the
-		// list's header.
-		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
+		// The list as a spreadsheet, for the editors' weekly planning and
+		// the syndication partners, who pick its columns in the export's
+		// dialog, with each syndicated post's original URL and its tags.
+		Export(func(p *models.Post) *export.Exporter {
+			return export.New(
+				export.NewColumn(&p.CanonicalURL).Label("Original URL"),
+				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+			)
+		}).
+		// The partners' syndicated articles, from the spreadsheet their feeds
+		// export: each is filed by its original URL, so that importing the
+		// same feed again updates the articles rather than filing them
+		// twice. A partner's section that the magazine lacks files the
+		// article under News, and the partners write the day their licence
+		// ends day first.
+		Import(func(p *models.Post) *imports.Importer {
+			return imports.New(
+				imports.NewColumn(&p.Title).RequiredMapping().Example("Async traits land"),
+				imports.NewColumn(&p.CanonicalURL).Label("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
+				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
+				imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Fallback("News").Example("Rust"),
+				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
+			).ResolveRecord(&p.CanonicalURL)
+		}).
+		// The export sits with the selection's actions, as it exports what
+		// the list above it selects.
+		ToolbarActions(action.NewExportAction(), action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
+		// The partners' articles come in from above the list, by their feed
+		// or by their spreadsheet.
+		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
-		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction()).
+		EditHeaderActions(publish(posts), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(publish(posts), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
+}
+
+// dayFirst reads a day written day first, as 31/12/2026, as the date
+// field reads it.
+func dayFirst(cell string) string {
+	parts := strings.Split(cell, "/")
+	if len(parts) != 3 {
+		return cell
+	}
+
+	return fmt.Sprintf("%s-%02s-%02s", parts[2], parts[1], parts[0])
 }
 
 // savedPost returns the toast of a post's save, which tells whoever saved a
@@ -280,7 +319,7 @@ func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.
 	if post.Published {
 		body = post.Title + " is live: readers see this version now."
 	}
-	toast := halogen.NewNotification("Post saved").Body(body)
+	toast := halogen.NewNotification("Post saved").Status(halogen.StatusSuccess).Body(body)
 	if view, err := posts.ViewURL(ctx, post); err == nil {
 		toast.Actions(halogen.NewNotificationAction("View").URL(view))
 	}
@@ -363,11 +402,19 @@ type PublishInput struct {
 }
 
 // Publish publishes a post, at once or at the time its modal sets, from the
-// posts list and from the post's pages. An editor publishes the post they
-// reviewed: the run carries the post's version as the page showed it, and
-// a post that its writer changed since is refused with "The post changed
-// since you opened it", publishing nothing.
-type Publish struct{}
+// posts list and from the post's pages, where its modal offers to schedule
+// the post instead (SchedulePost), and from a writer's posts on their staff
+// record. When an editor publishes another writer's post, its author finds
+// it in their notifications, and sees it as a toast in the panel if they
+// have it open. An editor publishes the post they reviewed: the run carries
+// the post's version as the page showed it, and a post that its writer
+// changed since is refused with "The post changed since you opened it",
+// publishing nothing.
+type Publish struct {
+	// posts is the posts resource, whose pages the toast and the author's
+	// notification open.
+	posts *halogen.Resource[models.Post, models.User]
+}
 
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
@@ -397,9 +444,12 @@ func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Po
 	return policies.PublishPost(post)(ctx, user)
 }
 
-// Handle publishes post, with a toast that stays until the user closes it.
-// The publish counts as a save, so an edit form opened before it is stale.
-func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, input PublishInput) (*action.Result, error) {
+// Handle publishes post, with a toast that stays until the user closes it or
+// follows its link to the post. The publish counts as a save, so an edit
+// form opened before it is stale. The author's notification is stored in the
+// action's transaction, so a publish that rolls back notifies nobody, and
+// shows at once as a toast in each page of the panel that they have open.
+func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.User, input PublishInput) (*action.Result, error) {
 	publishedAt := date.Now(ctx).UTC()
 	if input.PublishedAt != nil {
 		publishedAt = *input.PublishedAt
@@ -408,8 +458,103 @@ func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, in
 	if err := model.Update(ctx, post, values); err != nil {
 		return nil, err
 	}
+	if post.UserID != user.ID {
+		author, err := model.Find[models.User](ctx, post.UserID)
+		if err != nil {
+			return nil, err
+		}
+		published, err := openThePost(ctx, p.posts, halogen.NewNotification("Published"), post)
+		if err != nil {
+			return nil, err
+		}
+		published.Status(halogen.StatusSuccess).Icon("send")
+		if err := published.SendToDatabase(ctx, author); err != nil {
+			return nil, err
+		}
+		if err := published.Broadcast(ctx, author); err != nil {
+			return nil, err
+		}
+	}
+	view, err := p.posts.ViewURL(ctx, post)
+	if err != nil {
+		return nil, err
+	}
 
-	return action.Notify(halogen.NewNotification("Published.").Body(post.Title).Persistent()), nil
+	return action.Notify(halogen.NewNotification("Published.").
+		Status(halogen.StatusSuccess).
+		Body(post.Title).
+		Persistent().
+		Actions(halogen.NewNotificationAction("View post").URL(view))), nil
+}
+
+// openThePost returns notification about post, with its headline and a link
+// to its edit page that marks the notification read.
+func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], notification *halogen.Notification, post *models.Post) (*halogen.Notification, error) {
+	edit, err := posts.EditURL(ctx, post)
+	if err != nil {
+		return nil, err
+	}
+
+	return notification.
+		Body(post.Title).
+		Status(halogen.StatusInfo).
+		Icon("newspaper").
+		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
+}
+
+// publish returns Publish on the posts resource, whose modal offers to
+// schedule the post instead.
+func publish(posts *halogen.Resource[models.Post, models.User]) *action.RecordAction[models.Post, models.User, PublishInput] {
+	return action.NewRecordAction(Publish{posts: posts}).ExtraFooterAction(SchedulePost{})
+}
+
+// SchedulePostInput is when a post that SchedulePost schedules goes out.
+type SchedulePostInput struct {
+	// PublishOn is to come.
+	PublishOn *time.Time `json:"publish_on"`
+}
+
+// SchedulePost plans a post into the editorial calendar at a time to come,
+// ready to go out, without publishing it yet: "Schedule instead" in
+// Publish's modal, which opens on the time that Publish's modal holds.
+type SchedulePost struct{}
+
+// Definition asks for a time to come.
+func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
+	return d.Label("Schedule instead").
+		Icon("calendar-clock").
+		Schema(func(in *SchedulePostInput) []form.Component {
+			return []form.Component{
+				form.NewDateTimePicker(&in.PublishOn).
+					Label("Publish on").
+					Required().
+					AfterDate(form.RelativeDateNow).
+					HelperText("The post waits in the editorial calendar until then."),
+			}
+		}).
+		ModalHeading("Schedule the post").
+		ModalSubmitActionLabel("Schedule").
+		ModalIcon("calendar-clock")
+}
+
+// Authorize lets an editor schedule any post, and an author their own.
+func (SchedulePost) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
+	return policies.PublishPost(post)(ctx, user)
+}
+
+// Handle makes post ready to go out at the time the modal set.
+func (SchedulePost) Handle(ctx context.Context, post *models.Post, _ *models.User, input SchedulePostInput) (*action.Result, error) {
+	values := db.Values{"stage": models.StageReady, "published_at": *input.PublishOn, "lock_version": nextVersion}
+	if err := model.Update(ctx, post, values); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Scheduled."), nil
+}
+
+// Fill starts the modal from the time that Publish's modal holds.
+func (SchedulePost) Fill(_ *models.Post, _ *models.User, publish PublishInput) SchedulePostInput {
+	return SchedulePostInput{PublishOn: publish.PublishedAt}
 }
 
 // PublishSelected publishes the selected posts at once, at most ten times a

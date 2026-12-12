@@ -1,0 +1,36 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"{{.Module}}/models"
+)
+
+// {{.Name}}Props is what the {{.Name}} page component receives as props,
+// which resources/js/halogen/{{.Kebab}}.schema.json describes.
+type {{.Name}}Props struct{}
+
+// {{.Page}} is a page of the panel that the {{.Name}} component of the
+// asset module renders. List it with
+// `.CustomPages(halogen.NewCustomPage({{.Page}}{}))` on the panel.
+type {{.Page}} struct{}
+
+// Component returns the name that the asset module registers the page's
+// component under.
+func ({{.Page}}) Component() string { return "{{.Name}}" }
+
+// Slug returns the page's path under the panel.
+func ({{.Page}}) Slug() string { return "{{.Kebab}}" }
+
+// Title returns the page's heading and the title of its browser tab.
+func ({{.Page}}) Title(context.Context) string { return "{{.Title}}" }
+
+// Authorize lets in the users whom the panel lets in.
+func ({{.Page}}) Authorize(ctx context.Context, user *models.User) error {
+	return viewPanel()(ctx, user)
+}
+
+// Props returns what the page's component receives for user.
+func ({{.Page}}) Props(context.Context, *models.User, struct{}) ({{.Name}}Props, error) {
+	return {{.Name}}Props{}, nil
+}

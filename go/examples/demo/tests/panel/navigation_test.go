@@ -52,24 +52,28 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 		t.Errorf("the Newsroom is %+v", newsroom)
 	}
 	// Writers start a post from the sidebar, beside the posts, which file
-	// their categories under them.
-	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/posts/create"}) {
+	// their categories under them. The posts' create URL is the route's,
+	// with the application's host.
+	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "http://example.com/admin/forge/posts/create"}) {
 		t.Errorf("the Newsroom holds %v", got)
 	}
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
 		t.Errorf("the posts hold %v", got)
 	}
+	// The settings page follows the resources, and the panel's own items
+	// follow it.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "https://analytics.theforge.example"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/settings", "https://analytics.theforge.example"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
-	if analytics := administration.Items[1]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
+	if analytics := administration.Items[2]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
-	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues"}) {
+	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar"}) {
 		t.Errorf("Events holds %v", got)
 	}
-	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/subscribers", "/admin/forge/issues"}) {
+	// The desk's own dashboard leads it.
+	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/audience", "/admin/forge/subscribers", "/admin/forge/issues"}) {
 		t.Errorf("Audience holds %v", got)
 	}
 
@@ -88,13 +92,17 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
+	// The profile leads every member's user menu.
 	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 1 || len(links[0]) != 1 || links[0][0].Label != "Style guide" || *links[0][0].URL != "https://theforge.example/style-guide" {
+	if len(links) != 1 || len(links[0]) != 2 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 
-	actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts").AssertOK().AssertPropMissing("panel.userMenu")
+	links = actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts").AssertOK().Prop[[][]schema.MenuItem]("panel.userMenu.groups")
+	if len(links) != 1 || len(links[0]) != 1 || links[0][0].Label != "Profile" {
+		t.Errorf("the viewer's user menu holds %+v", links)
+	}
 }
 
 func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
