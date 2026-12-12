@@ -3,7 +3,11 @@
   "pages": [
     "form-state",
     "---Guides---",
+    "validation",
+    "expressions",
     "transforming-values",
+    "---Reference---",
+    "field-basics",
     "---Fields---",
     "text-input",
     "checkbox-list",

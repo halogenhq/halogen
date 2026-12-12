@@ -191,22 +191,12 @@
       "phase": "P70"
     },
     {
-      "page": "forms/expressions",
-      "phase": "P70",
-      "reason": "fields have no VisibleOn and forms no DisabledWhen or locking (T70.9)"
-    },
-    {
       "page": "forms/extra-inputs",
       "phase": "P70"
     },
     {
       "page": "forms/field-authorization",
       "phase": "P70"
-    },
-    {
-      "page": "forms/field-basics",
-      "phase": "P70",
-      "reason": "fields have no VisibleOn, no hint actions (T70.9) and no panel FormDefaults (T70.7)"
     },
     {
       "page": "forms/file-upload",
@@ -275,11 +265,6 @@
     {
       "page": "forms/tree-selects",
       "phase": "P70"
-    },
-    {
-      "page": "forms/validation",
-      "phase": "P70",
-      "reason": "resources have no rules hook and no exists rule setter, and panels no FormDefaults (T70.7)"
     },
     {
       "page": "forms/validation-rules",
@@ -626,18 +611,8 @@
       "phase": "P70"
     },
     {
-      "page": "resources/create-page",
-      "phase": "P70",
-      "reason": "resources have no create page redirect or created notification and panels no redirect default (T70.45), and the Create page has no header actions, content width or WithoutStickyFormActions"
-    },
-    {
       "page": "resources/definition",
       "phase": "P70"
-    },
-    {
-      "page": "resources/edit-page",
-      "phase": "P70",
-      "reason": "resources have no edit page redirect or saved notification and panels no redirect default (T70.45), the Edit page has no WithoutStickyFormActions, and its section sample needs RichEditor (T70.14)"
     },
     {
       "page": "resources/exports",
