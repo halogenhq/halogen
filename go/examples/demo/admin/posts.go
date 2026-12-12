@@ -261,11 +261,17 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 			)
 		}).
-		// An editor publishes a post from its row, and opens the original
-		// of a syndicated one.
+		// An editor publishes a post from its row, hands it over from the
+		// menu's Editorial section, and opens the original of a syndicated
+		// one.
 		RecordActions(
 			publish(posts),
-			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
+			action.NewActionGroup(
+				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts})).Label("Editorial"),
+				openOriginal(),
+				action.NewEditAction(),
+				action.NewDeleteAction(),
+			),
 		).
 		// The list as a spreadsheet, for the editors' weekly planning and
 		// the syndication partners, who pick its columns in the export's
@@ -297,10 +303,10 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// The partners' articles come in from above the list, by their feed
 		// or by their spreadsheet.
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
-		// The editor publishes and opens the original of the post they're
-		// reading or editing, as from its row.
-		EditHeaderActions(publish(posts), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(publish(posts), openOriginal(), action.NewEditAction()).
+		// The editor publishes, hands over and opens the original of the post
+		// they're reading or editing, as from its row.
+		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
 }
 

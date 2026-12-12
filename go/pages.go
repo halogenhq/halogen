@@ -281,9 +281,12 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		var modal schema.ActionModal
 		switch {
 		case action.Parent != nil:
-			modal, err = footerModal(r, action, record)
+			modal, err = actions.footerModal(r, action, record)
 		case action.Modal != nil:
 			modal, err = action.Modal(r, record)
+		}
+		if err == nil && len(modal.Fill) > 0 {
+			modal.OptionLabels, err = actions.modalLabels(r, action, modal.Fill)
 		}
 		if err != nil {
 			return modal, err

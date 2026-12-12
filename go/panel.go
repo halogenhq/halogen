@@ -340,6 +340,7 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	problems = append(problems, p.slugProblems(owned)...)
+	problems = append(problems, p.modalSelectProblems(booted)...)
 
 	return append(problems, p.managerProblems(booted)...)
 }
