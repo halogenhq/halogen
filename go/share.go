@@ -74,7 +74,8 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
-	p.notifications.shell(&panel, member, panel.Path)
+	p.notifications.shell(&panel)
+	p.broadcasting.shell(&panel, member, panel.Path)
 	shared, err := propsOf(panel)
 	if err != nil {
 		return nil, err
@@ -96,13 +97,16 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		})
 	}
 	if member {
-		p.notifications.share(r, props, (*logged).AuthIdentifier())
+		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
-		props["navigationBadges"] = inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
+		if props["navigationBadges"], err = p.liveBadges(r, badges); err != nil {
+			return nil, err
+		}
 	}
 
 	return props, nil

@@ -61,6 +61,7 @@ type Panel[U auth.Authenticatable] struct {
 	boundWidgets          []bind.Widget
 	home                  *homeURL[U]
 	notifications         panelNotifications
+	broadcasting          panelBroadcasting
 	savedViews            *savedviews.Views
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
@@ -270,10 +271,13 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
-	p.notifications.register(app.Config())
+	p.broadcasting.register(app.Config())
 	p.served = p.csp.clone()
-	if p.notifications.connection != nil {
-		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.notifications.connection))
+	if p.broadcasting.connection != nil {
+		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
+	}
+	if p.broadcasting.enabled {
+		app.Listeners(p.recordListeners()...)
 	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
@@ -326,6 +330,7 @@ func (p *Panel[U]) problems() []error {
 		}
 		booted[resource] = true
 		slug = resource.Labels().Slug
+		problems = append(problems, p.liveChannelProblems(resource, owner)...)
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))

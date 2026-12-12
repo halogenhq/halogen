@@ -171,6 +171,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	pg.panel.liveList(r, resource, lazy)
 	maps.Copy(lazy, widgetProps)
 	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
 		return web.Fail(err)
@@ -417,7 +418,7 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	resourceProp, err := onceSchema(declared)
+	resourceProp, err := pg.panel.onceSchema(declared)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -646,7 +647,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return render(pageEdit, schema.ResourcesEditProps{
+	page := schema.ResourcesEditProps{
 		SubNavigation:            subNavigation,
 		Record:                   attributes,
 		HeaderWidgets:            headerWidgets,
@@ -654,7 +655,17 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		EntryURLs:                entryURLs,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
-	}, lazy)
+	}
+	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if live != nil {
+		lazy["record"] = live
+		page.Presence = schema.NewNullable(presence)
+	}
+
+	return render(pageEdit, page, lazy)
 }
 
 // find reads the record that the route names, within the resource's scope,
@@ -799,7 +810,7 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 		return nil, err
 	}
 
-	return onceSchema(declared)
+	return pg.panel.onceSchema(declared)
 }
 
 // declared returns the resource's schema for the request, whose
@@ -872,7 +883,7 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 		declared.Form = *locked
 	}
 
-	return onceSchema(declared)
+	return pg.panel.onceSchema(declared)
 }
 
 // lockedFormOf returns the form that locks record's edit page for the user
@@ -889,8 +900,9 @@ func lockedFormOf(ctx context.Context, resource AnyResource, record any) (*schem
 }
 
 // onceSchema returns declared as a once prop under a key that changes with
-// it.
-func onceSchema(declared schema.Resource) (*inertia.Prop, error) {
+// it, with the table of a panel that broadcasts live.
+func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
+	p.broadcasting.liveTable(&declared.Table)
 	encoded, err := json.Marshal(declared, json.Deterministic(true))
 	if err != nil {
 		return nil, err

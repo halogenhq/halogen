@@ -282,10 +282,12 @@ func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	})
 }
 
-// ownRoutes registers the user's password and notifications under route.
+// ownRoutes registers the user's password and notifications, and the
+// authorization of the panel's channels, under route.
 func (p *Panel[U]) ownRoutes(route *routing.Router) {
 	p.passwordRoutes(route)
 	p.notificationRoutes(route)
+	p.broadcastingRoutes(route)
 }
 
 // passwordRoutes registers the password update, PUT password, in a panel
