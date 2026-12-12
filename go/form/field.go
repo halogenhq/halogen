@@ -421,6 +421,14 @@ func (f *field[F]) setDefault(value any) {
 	f.defaultValue, f.hasDefault = value, true
 }
 
+// defaultUnlessSet sets value, the empty value of a list or a map, as the
+// default of a field that sets neither a Default nor a DefaultFunc.
+func (f *field[F]) defaultUnlessSet(value any) {
+	if !f.hasDefault && f.defaultFunc == nil {
+		f.setDefault(value)
+	}
+}
+
 // DefaultFunc sets the value that the create page starts with to what fill
 // returns for the request, such as one worked out for the user on ctx,
 // which a create also writes when the request leaves the field out. Its

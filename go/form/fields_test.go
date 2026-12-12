@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -330,6 +331,40 @@ func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
 	} {
 		if _, err := bindForm(t, build); err == nil {
 			t.Error("a default that isn't the column's, or a second one, binds")
+		}
+	}
+}
+
+// credit is an item of a lineup's list of credits.
+type credit struct {
+	Name string `json:"name"`
+}
+
+// lineup is a record of lists that start empty unless a default fills them.
+type lineup struct {
+	ID      int64             `json:"id"`
+	Credits db.JSON[[]credit] `json:"credits"`
+	Photos  []string          `json:"photos"`
+	Topics  []string          `json:"topics"`
+}
+
+func TestAListsDefaultFuncReplacesItsEmptyDefault(t *testing.T) {
+	credits := func(context.Context) (db.JSON[[]credit], error) {
+		return db.JSON[[]credit]{V: []credit{{Name: "Editor"}}}, nil
+	}
+	none := func(context.Context) ([]string, error) { return []string{"rust"}, nil }
+	probe, l := bind.NewProbe[lineup]()
+	bound, err := form.New(
+		form.NewRepeater(&l.Credits).Simple(func(c *credit) form.Component { return form.NewTextInput(&c.Name) }).DefaultFunc(credits),
+		form.NewFileUpload(&l.Photos).DefaultFunc(none),
+		form.NewTagsInput(&l.Topics).DefaultFunc(none),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range bound.Inputs {
+		if input.DefaultFunc == nil {
+			t.Errorf("the %s field lost its DefaultFunc", input.Field.Column)
 		}
 	}
 }

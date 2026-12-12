@@ -352,8 +352,8 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 			upload.Names = names.Column
 		}
 	}
-	if multiple && !f.hasDefault {
-		f.setDefault([]string{})
+	if multiple {
+		f.defaultUnlessSet([]string{})
 	}
 	resolved, err := f.resolve(probe, own...)
 	if err != nil {

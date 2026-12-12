@@ -274,9 +274,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		blocks = append(blocks, schemaBlock)
 		kinds = append(kinds, bind.ItemKind{Block: block.name, Label: label, MaxItems: block.maxItems, Inputs: inputs})
 	}
-	if !b.hasDefault {
-		b.setDefault(reflect.MakeSlice(reflect.SliceOf(element), 0, 0).Interface())
-	}
+	b.defaultUnlessSet(reflect.MakeSlice(reflect.SliceOf(element), 0, 0).Interface())
 	resolved, err := b.resolve(probe, b.listRules()...)
 	if err := errors.Join(append(problems, err)...); err != nil {
 		return schema.Component{}, nil, err

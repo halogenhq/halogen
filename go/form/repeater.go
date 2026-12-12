@@ -392,9 +392,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	if len(r.table) > 0 && len(children) != len(r.table) {
 		problems = append(problems, fmt.Errorf("the %s repeater's table has %d columns for the %d components of its items", column.Column, len(r.table), len(children)))
 	}
-	if !r.hasDefault {
-		r.setDefault(reflect.MakeSlice(reflect.SliceOf(item), 0, 0).Interface())
-	}
+	r.defaultUnlessSet(reflect.MakeSlice(reflect.SliceOf(item), 0, 0).Interface())
 	resolved, err := r.resolve(probe, r.listRules()...)
 	if err != nil {
 		problems = append(problems, err)

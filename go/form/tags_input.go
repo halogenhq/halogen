@@ -193,8 +193,8 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	if t.separated {
 		t.defaultWire = reflect.TypeFor[[]string]()
 	}
-	if !t.separated && !t.hasDefault && isList(column.Type) {
-		t.setDefault([]string{})
+	if !t.separated && isList(column.Type) {
+		t.defaultUnlessSet([]string{})
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
