@@ -115,7 +115,7 @@ pub use self::global_search::{
 };
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
-pub use self::json::AssertsHalogenJson;
+pub use self::json::{AssertsHalogenJson, OptionPage};
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
     app_authentication_code,

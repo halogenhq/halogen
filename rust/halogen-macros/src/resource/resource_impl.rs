@@ -112,6 +112,8 @@ const CAPABILITIES: [Capability; 13] = [
             "index_schema",
             "form_for",
             "create_form_for",
+            "create_option_form_for",
+            "create_option_form_problems",
             "form_fields",
             "form_actions",
             "table_actions_for",
@@ -188,6 +190,7 @@ const CAPABILITIES: [Capability; 13] = [
         "ResourceWrites",
         &[
             "store",
+            "store_with_form",
             "update",
             "delete_model",
             "has_soft_deletes",
@@ -442,6 +445,35 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(::halogen::macro_support::fill_form(self, &self.form, user, fill, fill_value))
         }
 
+        fn create_option_form_for<'a>(
+            &'a self,
+            user: &'a #user,
+            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+            ::std::boxed::Box::pin(async move {
+                let form = ::halogen::macro_support::form_of::<ResourceModel>(form)?;
+                ::halogen::macro_support::form_for(self, form, user).await
+            })
+        }
+
+        fn create_option_form_problems(
+            &self,
+            form: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::std::vec::Vec<::std::string::String> {
+            let ::core::result::Result::Ok(form) = ::halogen::macro_support::form_of::<ResourceModel>(form) else {
+                return ::std::vec![::std::string::String::from("it is a form of another model")];
+            };
+            let mut problems: ::std::vec::Vec<::std::string::String> = form
+                .fields()
+                .filter(|field| !self.form.fields().any(|own| own.name() == field.name()))
+                .map(|field| ::std::format!("the resource's own form has no field `{}`, which it could save", field.name()))
+                .collect();
+            if let ::core::result::Result::Err(error) = form.check(&required()) {
+                problems.push(error.to_string());
+            }
+            problems
+        }
+
         fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {
             self.form.fields().collect()
         }
@@ -528,7 +560,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
             options: &'a ::halogen::macro_support::RecordOptions,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::pagination::Paginator<::halogen::schema::SelectOption>> {
             ::std::boxed::Box::pin(async move {
                 let mut builder = offered(user, self.current_scope(), options)?;
                 if let ::core::option::Option::Some(term) = options.search() {
@@ -539,12 +571,21 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                         .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                     builder = builder.filter(::laravel::db::any(conditions));
                 }
-                let records: ::std::vec::Vec<ResourceModel> = builder
+                // The key after the title keeps the pages apart when two records share a title.
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                let page = builder
                     .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .limit(options.limit())
-                    .get()
+                    .order_by(column(key).order(::laravel::db::Direction::Asc))
+                    .paginate(options.limit())
+                    .page(options.page())
                     .await?;
-                record_options(&records, options)
+                let offered = record_options(page.items(), options)?;
+                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(
+                    offered,
+                    page.total(),
+                    page.per_page(),
+                    page.current_page(),
+                ))
             })
         }
 
@@ -916,7 +957,21 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
             database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
+            self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
+        }
+
+        fn store_with_form<'a>(
+            &'a self,
+            user: &'a #user,
+            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            input: Map<String, Value>,
+            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            database_transactions: bool,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+            match ::halogen::macro_support::form_of::<ResourceModel>(form) {
+                ::core::result::Result::Ok(form) => self.store_input(form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write),
+                ::core::result::Result::Err(error) => ::std::boxed::Box::pin(async move { ::core::result::Result::Err(error) }),
+            }
         }
 
         fn update<'a>(

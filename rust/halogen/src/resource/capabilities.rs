@@ -12,6 +12,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::pagination::Paginator;
 use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
@@ -297,6 +298,27 @@ pub trait ResourceSchema<U>: Send + Sync {
         self.form_for(user)
     }
 
+    /// The create option form's `form`, a `Form` of the resource's model that a relationship select
+    /// shows in place of the resource's own (see
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as
+    /// [`form_for`](Self::form_for) gives the resource's own to `user`.
+    fn create_option_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        form: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        let _ = (user, form);
+        Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
+    }
+
+    /// What keeps the resource from saving `form` as a create option form: a form of another model,
+    /// a field that the resource's own form hasn't, or a column that a create needs and that the
+    /// form leaves out.
+    fn create_option_form_problems(&self, form: &(dyn Any + Send + Sync)) -> Vec<String> {
+        let _ = form;
+        vec!["the resource saves no form but its own".to_owned()]
+    }
+
     /// The fields of the form, which the uploads of its file fields and the previews of their files
     /// read.
     fn form_fields(&self) -> Vec<&Field>;
@@ -482,13 +504,14 @@ pub trait ResourceReads<U>: Send + Sync {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
-    /// This resource's records as the options of another resource's relationship: those of the
-    /// user's query scope that `options` finds, ordered by their title (see [`RecordOptions`]).
+    /// This resource's records as the options of another resource's relationship: the page of
+    /// `options` among those of the user's query scope that it finds, ordered by their title, with
+    /// their total (see [`RecordOptions`]).
     fn record_options<'a>(
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+    ) -> BoxFuture<'a, Paginator<schema::SelectOption>>;
 
     /// The options of the records whose keys are `keys` among those that `options` finds, without its
     /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
@@ -524,6 +547,21 @@ pub trait ResourceWrites<U>: Send + Sync {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord>;
+
+    /// Creates a record from `input` as [`store`](Self::store) does, through `form`, a `Form` of the
+    /// resource's model that a relationship select's create option form shows in place of the
+    /// resource's own.
+    fn store_with_form<'a>(
+        &'a self,
+        user: &'a U,
+        form: &'a (dyn Any + Send + Sync),
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, SavedRecord> {
+        let _ = (user, form, input, related, database_transactions);
+        Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
+    }
 
     /// Updates the record from `input`. When the input carries the `version` that the edit page's
     /// record had, and the record's version has changed since, another save overtook it: nothing is

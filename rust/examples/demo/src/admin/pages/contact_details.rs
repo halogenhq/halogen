@@ -2,7 +2,7 @@ use halogen::form::{Form, RuleKind, Select, TextInput};
 use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::{StaffResource, TIMEZONES};
+use crate::admin::resources::{StaffResource, time_zone_label, time_zones_matching};
 use crate::models::User;
 
 /// How the newsroom reaches a staff member.
@@ -29,7 +29,8 @@ impl ContactDetailsPage {
                 .validation_message(RuleKind::Unique, "A colleague already has this address."),
             Select::new(Contact::timezone)
                 .label("Time zone")
-                .options(TIMEZONES)
+                .search_results_with(time_zones_matching)
+                .option_label_with(time_zone_label)
                 .placeholder("Hanoi, the newsroom's")
                 .helper_text("The panel shows them times in this zone."),
         ))

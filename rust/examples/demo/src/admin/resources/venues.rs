@@ -215,3 +215,23 @@ impl VenueResource {
         managers.add_with::<MeetupsRelationManager>(RelationManager::eager)
     }
 }
+
+/// The form that books a venue from a meetup's venue select: what the night needs, its name, seats
+/// and address. Its photos, amenities and door code wait for the venue's own page.
+pub(super) fn booking_form(form: Form<Venue>) -> Form<Venue> {
+    form.columns(2).components((
+        TextInput::new(Venue::name).required().max_length(255),
+        TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
+        TextInput::new(Venue::address)
+            .required()
+            .max_length(255)
+            .column_span_full(),
+        TextInput::new(Venue::city).required().max_length(100),
+        TextInput::new(Venue::country_code)
+            .label("Country")
+            .required()
+            .alpha()
+            .length(2)
+            .one_of(["VN", "SG", "TH"]),
+    ))
+}

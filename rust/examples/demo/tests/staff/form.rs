@@ -499,6 +499,40 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_time_zone_is_found_among_every_zone_as_the_admin_types(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let dung = staff(Role::Viewer).await?;
+    let found = app
+        .halogen()
+        .tenant(&forge)
+        .search("sao pa")
+        .options::<StaffResource>("timezone")
+        .acting_as_staff(&admin)
+        .await
+        .assert_options();
+    let found: Vec<_> = found
+        .iter()
+        .map(|option| (option.value.as_str(), option.label.as_str()))
+        .collect();
+    assert_eq!(found, [("America/Sao_Paulo", "America/Sao Paulo")]);
+
+    // The edit page names the zone that the member keeps before any search.
+    dung.clone()
+        .update()
+        .timezone(Some("America/Sao_Paulo".to_owned()))
+        .await?;
+    app.halogen()
+        .tenant(&forge)
+        .edit::<StaffResource>(dung.id)
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen()
+        .equals("optionLabels.timezone", "America/Sao Paulo");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_staff_member_away_from_the_newsroom_gets_their_time_zone(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;

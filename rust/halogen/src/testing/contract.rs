@@ -26,6 +26,8 @@ pub(crate) enum Wire {
     FormStatePatch,
     /// The options that a relationship select's option search answers.
     Options,
+    /// A page of a relationship select's options, which its option search answers with `?page=`.
+    OptionPage,
     /// The modal of a relationship select's option form.
     OptionForm,
     /// The token that an upload answers.
@@ -99,6 +101,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::GlobalSearch => "pages.schema.json#/$defs/GlobalSearchResultGroup".to_owned(),
         Wire::FormStatePatch => "schema.schema.json#/$defs/FormStatePatch".to_owned(),
         Wire::Options => "schema.schema.json#/$defs/SelectOption".to_owned(),
+        Wire::OptionPage => "paginator.schema.json#/$defs/SelectOptionPaginator".to_owned(),
         Wire::OptionForm => "schema.schema.json#/$defs/OptionForm".to_owned(),
         Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
         Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),

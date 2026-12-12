@@ -297,13 +297,16 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
     quote! {
         impl #write_target {
             /// Creates a record from `input`, as the create page writes it, or an import's row with
-            /// its columns, `imported`. The form writes an import's columns even when it shows them
-            /// disabled or read-only.
+            /// its columns, `imported`, through `declared`, the resource's form or a create option
+            /// form's. The form writes an import's columns even when it shows them disabled or
+            /// read-only.
             ///
             /// Boxed, as is `update_input`: on the `sync` queue an import's whole run nests inside the
             /// request that starts it, and each caller's stack would otherwise hold the write's future.
+            #[allow(clippy::too_many_arguments)]
             fn store_input<'a>(
                 &'a self,
+                declared: &'a ::halogen::form::Form<ResourceModel>,
                 user: &'a #user,
                 input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
@@ -322,7 +325,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                     let saved = transaction(#store_transactions, async || {
                         let mut form = trace
                             .validate(validate(
-                                &self.form,
+                                declared,
                                 ::halogen::form::Operation::Create,
                                 user,
                                 ::core::option::Option::None,
@@ -333,7 +336,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                             .await?;
                         #take_extra_input
                         files = form
-                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
+                            .store_files(declared, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
                             .await?;
                         #take_links
                         #take_children

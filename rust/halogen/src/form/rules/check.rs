@@ -34,6 +34,9 @@ impl<M: 'static> Form<M> {
                     error: error.clone(),
                 });
             }
+            if field.search_options().is_some_and(|options| !options.is_labelled()) {
+                return Err(SchemaError::UnlabelledSearchResults([field.name()]));
+            }
             if let Some(names) = field.upload().and_then(|upload| upload.names_field())
                 && !fields.iter().any(|other| other.name() == names)
             {
@@ -82,6 +85,9 @@ pub enum SchemaError {
         /// Why it doesn't compile.
         error: String,
     },
+    /// The select finds its options as the user types, and labels no chosen value, which the edit
+    /// page and a save need.
+    UnlabelledSearchResults([&'static str; 1]),
     /// The file field keeps its files' names in a column that no field of the form writes.
     MissingFileNames {
         /// The file field.
@@ -96,7 +102,9 @@ impl SchemaError {
     pub fn fields(&self) -> &[&'static str] {
         match self {
             Self::RequiredColumns(fields) | Self::ExpressionCycle(fields) => fields,
-            Self::InvalidRegex { field, .. } | Self::MissingFileNames { field, .. } => field,
+            Self::InvalidRegex { field, .. }
+            | Self::MissingFileNames { field, .. }
+            | Self::UnlabelledSearchResults(field) => field,
         }
     }
 }
@@ -131,6 +139,12 @@ impl fmt::Display for SchemaError {
             Self::InvalidRegex { field, pattern, error } => {
                 write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
             }
+            Self::UnlabelledSearchResults(field) => write!(
+                f,
+                "`{}` finds its options with `search_results_with` and labels none of its values: add \
+                 `option_label_with(..)`, which labels the record's values and checks a save's",
+                field[0]
+            ),
             Self::MissingFileNames { field, names } => write!(
                 f,
                 "`{}` keeps its files' names in `{names}`, which no field of the form writes: add \

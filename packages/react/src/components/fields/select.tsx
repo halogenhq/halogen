@@ -95,6 +95,8 @@ export type Choice = {
 export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
     const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
+    // A relationship select's records, and a search-results select's options, come from the server as the user types.
+    const remote = !!relationship || !!component.searchResults;
     const field = encodeURIComponent(props.path ?? name);
     const url = `${props.optionsUrl}/fields/${field}/options`;
     // A boolean select sends `true` and `false` rather than their keys.
@@ -166,13 +168,13 @@ export function SelectField(props: Props) {
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             <Affixes component={component}>
-                {relationship && multiple ? (
+                {remote && multiple ? (
                     <RelationshipMultiple
                         {...list}
                         labels={Array.isArray(optionLabel) ? optionLabel : []}
                         related={related}
                     />
-                ) : relationship ? (
+                ) : remote ? (
                     <RelationshipSingle
                         {...single}
                         label={typeof optionLabel === 'string' ? optionLabel : undefined}

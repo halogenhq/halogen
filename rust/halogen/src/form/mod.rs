@@ -45,7 +45,8 @@ pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorNode, RichEditorPlugin, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
-pub use fields::select::{ParentValue, Parents, Select};
+pub use fields::select::{ParentValue, Parents, SearchResults, Select};
+pub(crate) use fields::select::{search_result_labels, search_results};
 pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};

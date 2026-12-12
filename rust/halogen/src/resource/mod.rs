@@ -128,7 +128,8 @@ type LabelFn = dyn Fn(&dyn Any) -> Option<String> + Send + Sync;
 /// which [`ResourceReads::record_options`] reads from the related model's resource: the records of its
 /// query scope, narrowed by the relationship's `modify_query`, whose search columns contain the
 /// search, without the record being edited when the relationship ignores it, ordered by the title
-/// column and labelled by it or by the relationship's `option_label`.
+/// column and then the key, a page of `limit` at a time, and labelled by the title or by the
+/// relationship's `option_label`.
 #[derive(Clone)]
 pub struct RecordOptions {
     title: &'static str,
@@ -139,11 +140,13 @@ pub struct RecordOptions {
     option_image: Option<Arc<LabelFn>>,
     parent: Option<&'static str>,
     create_option_form: bool,
+    create_form: Option<Arc<dyn Any + Send + Sync>>,
     edit_option_form: bool,
     ignore_record: bool,
     search: Option<String>,
     except: Option<String>,
     limit: u64,
+    page: u64,
     /// The related model, when the builder knows its type, as a dashboard's filters need to find its
     /// resource without `#[halogen::resource]`.
     model: Option<TypeId>,
@@ -162,11 +165,13 @@ impl RecordOptions {
             option_image: None,
             parent: None,
             create_option_form: false,
+            create_form: None,
             edit_option_form: false,
             ignore_record: false,
             search: None,
             except: None,
             limit,
+            page: 1,
         }
     }
 
@@ -199,9 +204,14 @@ impl RecordOptions {
         self.parent
     }
 
-    /// The most records to read.
+    /// The most records to read, which is a page's size.
     pub fn limit(&self) -> u64 {
         self.limit
+    }
+
+    /// The page of records to read, from 1.
+    pub fn page(&self) -> u64 {
+        self.page
     }
 
     /// `query`, a query of the related model, as the relationship's `modify_query` narrows it for
@@ -303,6 +313,18 @@ impl RecordOptions {
         self.create_option_form = true;
     }
 
+    /// The `Form` of the related model that the create option form shows and saves in place of its
+    /// resource's, when the select sets one (see
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)).
+    pub(crate) fn create_form(&self) -> Option<Arc<dyn Any + Send + Sync>> {
+        self.create_form.clone()
+    }
+
+    pub(crate) fn set_create_form<R: 'static>(&mut self, form: crate::form::Form<R>) {
+        self.create_option_form = true;
+        self.create_form = Some(Arc::new(form));
+    }
+
     pub(crate) fn set_edit_option_form(&mut self) {
         self.edit_option_form = true;
     }
@@ -331,6 +353,10 @@ impl RecordOptions {
         self.except = record.map(Into::into);
     }
 
+    pub(crate) fn set_page(&mut self, page: u64) {
+        self.page = page.max(1);
+    }
+
     /// The related model, `R`, whose resource serves the options.
     pub(crate) fn of_model<R: 'static>(mut self) -> Self {
         self.model = Some(TypeId::of::<R>());
@@ -350,11 +376,13 @@ impl fmt::Debug for RecordOptions {
             .field("search_columns", &self.search_columns)
             .field("parent", &self.parent)
             .field("create_option_form", &self.create_option_form)
+            .field("create_form", &self.create_form.is_some())
             .field("edit_option_form", &self.edit_option_form)
             .field("ignore_record", &self.ignore_record)
             .field("search", &self.search)
             .field("except", &self.except)
             .field("limit", &self.limit)
+            .field("page", &self.page)
             .finish_non_exhaustive()
     }
 }

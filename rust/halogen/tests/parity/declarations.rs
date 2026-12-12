@@ -4214,6 +4214,21 @@ fn select_choices() -> Vec<Value> {
     ]
 }
 
+fn select_search_results() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "options that the server finds as the user types, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::new(Post::category)
+                .search_results_with(|search: String| async move { Ok([(search.clone(), search)]) })
+                .option_label_with(|category: String| async move { Ok(Some(category)) }),)),
+            json!({ "category": "rust" }),
+            vec![role("combobox", "Category")],
+        ),
+        json!({ "optionLabels": { "category": "Rust" } }),
+    )]
+}
+
 fn tree_select() -> Vec<Value> {
     vec![with_props(
         form(
@@ -4626,6 +4641,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tables/table-options", table_options),
         ("actions/relation-manager-actions", relation_manager_actions),
         ("forms/select-choices", select_choices),
+        ("forms/select-search-results", select_search_results),
         ("forms/tree-select", tree_select),
         ("widgets/chart-widgets", chart_widgets),
         ("widgets/dashboards", dashboards),

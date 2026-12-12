@@ -17,7 +17,7 @@ use super::defaults::FormDefaults;
 use super::expr::{FieldState, any_of, fields_read};
 use super::fields::file_upload::Upload;
 use super::fields::repeater::Items;
-use super::fields::select::OptionsFrom;
+use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
@@ -81,6 +81,7 @@ pub struct Field {
     visible_for: Option<FieldAbility>,
     editable_for: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
+    search_options: Option<SearchOptions>,
     relationship: Option<RecordOptions>,
     upload: Option<Upload>,
     items: Option<Items>,
@@ -160,6 +161,7 @@ impl Field {
             visible_for: None,
             editable_for: None,
             options_from: None,
+            search_options: None,
             relationship: None,
             upload: None,
             items: None,
@@ -893,6 +895,15 @@ impl Field {
 
     pub(crate) fn set_options_from(&mut self, options: OptionsFrom) {
         self.options_from = Some(options);
+    }
+
+    /// The options of a select that the server finds as the user types.
+    pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
+        self.search_options.as_ref()
+    }
+
+    pub(crate) fn search_options_mut(&mut self) -> &mut Option<SearchOptions> {
+        &mut self.search_options
     }
 
     /// The records of a related model that a relationship field offers.

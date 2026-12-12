@@ -767,6 +767,26 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     ));
                 }
             }
+            for field in resource.schema().form_fields() {
+                let Some(options) = field.relationship() else {
+                    continue;
+                };
+                let (Some(form), Some(related)) = (
+                    options.create_form(),
+                    options.model().and_then(|model| self.resource_of(model)),
+                ) else {
+                    continue;
+                };
+                for problem in related.schema().create_option_form_problems(&*form) {
+                    problems.push(format!(
+                        "the `{}` resource's `{}` creates a record through a form that the `{}` resource can't \
+                         save: {problem}",
+                        resource.identity().slug(),
+                        field.name(),
+                        related.identity().slug(),
+                    ));
+                }
+            }
             for manager in resource.schema().relation_managers() {
                 let manager = manager.manager();
                 problems.extend_from_slice(manager.problems());

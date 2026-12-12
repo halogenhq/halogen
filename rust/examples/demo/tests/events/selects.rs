@@ -1,6 +1,6 @@
-//! The meetup form's selects: a venue booked, or its details fixed, from the meetup without leaving
-//! it, with the door code kept from those who don't open the venue, and the languages in the order
-//! the meetup speaks them.
+//! The meetup form's selects: a venue booked through a short form, or its details fixed, from the
+//! meetup without leaving it, with the door code kept from those who don't open the venue, and the
+//! languages in the order the meetup speaks them.
 
 use std::collections::BTreeMap;
 
@@ -79,6 +79,59 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
         .flash("option.value", booked.id.to_string())
         .flash("option.label", "Toong Hoàn Kiếm (Hanoi)");
     assert_eq!(Venue::find_or_fail(booked.id).await?.city, "Hanoi");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_venue_booked_from_a_meetup_takes_what_the_night_needs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let modal = app
+        .halogen()
+        .tenant(&forge)
+        .option_form::<MeetupResource>("venue_id")
+        .acting_as_staff(&moderator)
+        .await
+        .assert_option_form();
+    assert_eq!(modal.heading, "Create venue");
+    let form = serde_json::to_value(&modal.form)?;
+    let fields: Vec<_> = form["components"]
+        .as_array()
+        .expect("the booking form's fields")
+        .iter()
+        .map(|field| field["name"].clone())
+        .collect();
+    assert_eq!(fields, ["name", "capacity", "address", "city", "country_code"]);
+
+    // The venue saves through the venue resource, which leaves what the form doesn't ask for.
+    let door_code = Json(BTreeMap::from([("Door code".to_owned(), "2468#".to_owned())]));
+    app.halogen()
+        .tenant(&forge)
+        .create_option::<MeetupResource, Venue>(
+            "venue_id",
+            venue("Toong Hoàn Kiếm", "Hà Nội").set(Venue::details, door_code),
+        )
+        .acting_as_staff(&moderator)
+        .from("/admin/forge/meetups/create")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("option.label", "Toong Hoàn Kiếm (Hà Nội)");
+    let booked = Venue::first_where(Venue::name.eq("Toong Hoàn Kiếm"))
+        .await?
+        .expect("the venue is booked");
+    assert!(booked.details.0.is_empty());
+
+    // The form's own rules hold.
+    app.halogen()
+        .tenant(&forge)
+        .create_option::<MeetupResource, Venue>("venue_id", venue("Elsewhere", "Huế").set(Venue::country_code, "FR"))
+        .acting_as_staff(&moderator)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["country_code"]);
+    app.assert_database_missing("venues", json!({ "name": "Elsewhere" }))
+        .await;
     Ok(())
 }
 

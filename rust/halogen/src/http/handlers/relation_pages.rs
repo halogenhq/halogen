@@ -8,7 +8,7 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::field_options::{parent, search};
+use super::field_options::{FieldOptions, parent, search};
 use super::relation_managers::{self, manager_page, related_resource};
 use super::resources::{self, page_schema};
 use crate::PanelId;
@@ -21,7 +21,7 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
 use crate::resource::RecordPage;
-use crate::schema::{PageComponent, SelectOption};
+use crate::schema::PageComponent;
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
@@ -114,7 +114,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, page, field))): Params<Segments<(String, String, String, String)>>,
     request: Request,
-) -> laravel::Result<Json<Vec<SelectOption>>> {
+) -> laravel::Result<Json<FieldOptions>> {
     let resource = panel.resource_at(&user, &slug).await?;
     let Ok(record_page) = find_record_page(&*resource, &page) else {
         let nested = panel.resource_at(&user, &record_page_path(&slug, &key, &page)).await?;
@@ -132,7 +132,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
             parent(&request),
         )
         .await?;
-    Ok(Json(options))
+    Ok(Json(FieldOptions::List(options)))
 }
 
 /// The record page at `page` in `resource`'s sub-navigation, or a `404`.
