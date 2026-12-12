@@ -48,6 +48,11 @@ func (*StatsOverview) component() string   { return "StatsOverviewWidget" }
 func (*StatsOverview) whenVisible() bool   { return false }
 func (*StatsOverview) model() reflect.Type { return nil }
 
+// columnSpan is every column of the grid, as the stats lay out side by side.
+func (*StatsOverview) columnSpan() schema.Responsive[schema.ColumnSpan] {
+	return schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
+}
+
 func (s *StatsOverview) data(context.Context, bind.WidgetRun) (any, error) {
 	return s.Schema(), nil
 }

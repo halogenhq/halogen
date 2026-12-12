@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A widget's data loads apart from its page: an editor opens The Forge Loft's View page, whose footer lists the venue's activity with none of its data, then reloads the page for the widget's prop alone, as the browser does right after the page, and gets the venue's one meetup held so far and the seats it reserved, with no other prop.",
+    "description": "A widget's data loads apart from its page: an editor opens The Forge Loft's View page, whose footer lists the venue's activity across the whole grid, as every stats overview spans it, with none of its data, then reloads the page for the widget's prop alone, as the browser does right after the page, and gets the venue's one meetup held so far and the seats it reserved, with no other prop.",
     "persona": "editor",
     "steps": [
         {
@@ -8,7 +8,10 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/View",
-                "props": { "footerWidgets": [{ "name": "venue-activity", "component": "StatsOverviewWidget" }], "$etc": true }
+                "props": {
+                    "footerWidgets": [{ "name": "venue-activity", "component": "StatsOverviewWidget", "columnSpan": { "default": "full" } }],
+                    "$etc": true
+                }
             }
         },
         {
