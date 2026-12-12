@@ -125,7 +125,7 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	return render(pageRequestPasswordReset, schema.AuthRequestPasswordResetProps{
 		Form:     accountForm(p.account.requestPasswordReset, authForm(login)),
 		URL:      urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
-		LoginURL: urls.To(r, p.path+"/"+p.loginSlug()),
+		LoginURL: p.loginURL(r),
 	}, nil)
 }
 
@@ -287,7 +287,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	dispatch(r, PasswordReset{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
 	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(StatusSuccess).send(r)
 
-	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
+	return web.Redirect(p.loginURL(r))
 }
 
 // loginInputSchema returns the login field of the account pages: the

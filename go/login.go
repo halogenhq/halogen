@@ -63,7 +63,7 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
-		URL:                     urls.To(r, p.path+"/"+p.loginSlug()),
+		URL:                     p.loginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.RegistrationURL(r),
 		SocialProviders:         p.SocialProviders(r),
@@ -247,7 +247,7 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	dispatch(r, LoggedOut{Panel: p.path, Actor: actor})
 	inertia.ClearHistory(r)
 
-	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
+	return web.Redirect(p.loginURL(r))
 }
 
 // dispatch logs and dispatches a security event, whose listeners' failure,

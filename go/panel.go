@@ -317,6 +317,7 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	problems = append(problems, p.setterProblems()...)
+	problems = append(problems, p.layoutProblems()...)
 	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
@@ -370,6 +371,29 @@ func (p *Panel[U]) problems() []error {
 	problems = append(problems, p.clusterProblems()...)
 
 	return append(problems, p.managerProblems(booted)...)
+}
+
+// layoutProblems returns the shell's parts that another leaves no room
+// for, as Rust's Shell refuses them.
+func (p *Panel[U]) layoutProblems() []error {
+	brand := p.shell.brand
+	top, sidebarless, topbarless := deref(brand.TopNavigation), deref(brand.WithoutNavigation), deref(brand.WithoutTopbar)
+	conflicts := []struct {
+		conflict bool
+		problem  string
+	}{
+		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar"},
+		{top && sidebarless, "it has TopNavigation and WithoutNavigation: drop one of them"},
+		{sidebarless && topbarless, "it has WithoutNavigation and WithoutTopbar, which leave its user menu no place: keep one of the sidebar and the topbar"},
+	}
+	var problems []error
+	for _, conflict := range conflicts {
+		if conflict.conflict {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s", p.id, conflict.problem))
+		}
+	}
+
+	return problems
 }
 
 // managerProblems binds the relation managers of each resource that booted

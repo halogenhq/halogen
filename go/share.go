@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -60,7 +59,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if logged == nil {
-		panel.LoginURL = new(urls.To(r, p.path+"/"+p.loginSlug()))
+		panel.LoginURL = new(p.loginURL(r))
 	}
 	var admitted *U
 	if member {
@@ -359,6 +358,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.FormattingLocale = i18n.FormattingLocale(r)
 	panel.Locale = i18n.Locale(r)
+	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
