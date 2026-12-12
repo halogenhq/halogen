@@ -806,8 +806,8 @@ impl<P: Page> Registered<P> {
     /// Validates `user`'s `input` against the form, as a resource's save does, with the `unique` rules
     /// of the columns that its fields' `unique_in` name, checks that each relationship select chooses
     /// one of the records that it offers `user` in `panel`, stores the uploads that its file fields
-    /// submit, and decodes it into the page's data, with the files that the submit commits once it
-    /// succeeds. `mounted` is the data that the form started from, whose values the fields that the
+    /// submit, and decodes it into the page's data, with the files that settle once the submit's
+    /// transaction ends. `mounted` is the data that the form started from, whose values the fields that the
     /// user may not change keep, whose choices its relationship selects may keep, and whose paths its
     /// file fields may keep. A Precognition request stops once its fields are valid.
     pub(crate) async fn validate(
@@ -1138,8 +1138,8 @@ where
     /// [`Registered::validate`]): its `unique_in` rules ignore `record`, its relationship selects
     /// choose among the records that they offer `user` in `panel`, and its file fields store the
     /// uploads for the page on that record. It decodes the input into the page's data, with the
-    /// files that the submit commits once it succeeds. A Precognition request stops once its fields
-    /// are valid.
+    /// files that settle once the submit's transaction ends. A Precognition request stops once its
+    /// fields are valid.
     pub(crate) async fn validate(
         &self,
         panel: &AnyPanel<<P::Resource as ModelResource>::User>,

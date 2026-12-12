@@ -453,7 +453,10 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         Box::pin(async move {
             let (input, files) =
                 super::run::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
-            files.settle(A::handle(user, input).await).await
+            // The run is inside the page's transaction, so its uploads go once that commits.
+            let ran = A::handle(user, input).await;
+            crate::model_database::settle(files, ran.is_ok()).await?;
+            ran
         })
     }
 

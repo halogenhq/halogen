@@ -13,7 +13,7 @@ use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
 use crate::action::Input;
-use crate::form::{FieldAccess, Form, Operation, file_urls};
+use crate::form::{FieldAccess, Form, Operation, StoredFiles, file_urls};
 use crate::http::precognition::{self, Precognition};
 use crate::page::{AnyPage, Page, Registered, TABLE};
 use crate::panel::AnyPanel;
@@ -164,11 +164,13 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
+    let mut stored = None;
     let submitted = P::transaction(
         panel.database_transactions,
-        Box::pin(submit(&panel, page, &user, input)),
+        Box::pin(submit(&panel, page, &user, input, &mut stored)),
     )
     .await;
+    settle(stored, has_committed(&submitted)).await?;
     if Precognition::current().is_some() {
         return precognition::respond(submitted);
     }
@@ -191,19 +193,45 @@ pub(crate) async fn update<P: Page, I: PanelId>(
 }
 
 /// Validates `input` against the page's form, starting from the data that `mount` gives, and hands
-/// the data to the page's `submit`, which commits the files that the form uploaded once it succeeds.
+/// the data to the page's `submit`, keeping the files that the form uploaded in `stored` for
+/// [`settle`] once the save's transaction ends.
 async fn submit<P: Page>(
     panel: &AnyPanel<P::User>,
     page: &Registered<P>,
     user: &P::User,
     input: Map<String, Value>,
+    stored: &mut Option<StoredFiles>,
 ) -> laravel::Result<ActionResult> {
     let mounted = match P::mount(user).await? {
         Some(data) => Some(object(serde_json::to_value(&data)?)?),
         None => None,
     };
     let (data, files) = page.validate(panel, user, input, mounted).await?;
-    files.settle(P::submit(user, data).await).await
+    *stored = Some(files);
+    P::submit(user, data).await
+}
+
+/// Settles the files that a save kept in `stored` once its transaction has ended: commits them,
+/// which deletes the uploads and the files the record no longer holds, when it `committed`, or else
+/// deletes the copies it stored, as a rollback or a failed `COMMIT` left no row that holds them.
+async fn settle(stored: Option<StoredFiles>, committed: bool) -> laravel::Result<()> {
+    let Some(files) = stored else {
+        return Ok(());
+    };
+    if committed {
+        return files.commit().await;
+    }
+    files.discard().await;
+    Ok(())
+}
+
+/// Whether a save whose transaction ended with `outcome` wrote its rows: it succeeded, or it
+/// committed and the work that waited for the commit failed.
+fn has_committed<T>(outcome: &laravel::Result<T>) -> bool {
+    match outcome {
+        Ok(_) => true,
+        Err(error) => error.is::<laravel::db::AfterCommitError>(),
+    }
 }
 
 /// The options of a select of a schema page's form that loads them, `GET {panel}/{slug}/fields/{field}/options`,
@@ -354,9 +382,9 @@ pub(crate) mod record {
     /// the input carries the `version` that the page showed and the record changed since, as another
     /// save on this page or on the record's edit page left it, nothing is written and the page receives
     /// the `conflict` with the form's current values to merge, as an edit page does (D24). Otherwise
-    /// the page's `submit` gets the record and the data that the fields' rules validated, which
-    /// commits the files that the form uploaded once it succeeds, then the page shows its toast and
-    /// goes where it leads, or back to the page. A page without `submit` is a `404`, and a
+    /// the page's `submit` gets the record and the data that the fields' rules validated, and the
+    /// files that the form uploaded settle once the transaction has committed or rolled back, then
+    /// the page shows its toast and goes where it leads, or back to the page. A page without `submit` is a `404`, and a
     /// Precognition request validates the input and submits nothing (D29).
     pub(crate) async fn update<P: RecordPage>(
         page: &RegisteredRecordPage<P>,
@@ -379,6 +407,7 @@ pub(crate) mod record {
         let path = record_page_path(resource.identity().slug(), key, P::SLUG);
         // The row stays locked from the check to the write, as an edit page's does.
         let transaction = panel.database_transactions || sent.is_some();
+        let mut stored = None;
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
             let record: Model<P> = resource.authorization().locked_owner(user, key).await?.downcast()?;
@@ -398,12 +427,13 @@ pub(crate) mod record {
             }
             let mounted = object(serde_json::to_value(data)?)?;
             let (data, files) = page.validate(panel, user, &record, &path, input, mounted).await?;
-            files
-                .settle(P::submit(user, &record, data).await)
+            stored = Some(files);
+            P::submit(user, &record, data)
                 .await
                 .map(|result| Submitted::Saved(Box::new(result)))
         };
         let submitted = P::transaction(transaction, Box::pin(submit)).await;
+        settle(stored, has_committed(&submitted)).await?;
         if Precognition::current().is_some() {
             return precognition::respond(submitted);
         }
@@ -458,6 +488,16 @@ fn object(value: Value) -> laravel::Result<Map<String, Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_save_settles_its_files_as_its_transaction_ended() {
+        assert!(has_committed(&Ok(())));
+        // A save that failed, or whose `COMMIT` failed, rolled back: its copies go, and its uploads stay.
+        assert!(!has_committed::<()>(&Err(laravel::abort(422))));
+        assert!(!has_committed::<()>(&Err(laravel::Error::msg(
+            "could not serialize access"
+        ))));
+    }
 
     #[test]
     fn a_denial_shows_its_own_message() {
