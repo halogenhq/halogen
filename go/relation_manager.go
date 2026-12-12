@@ -526,7 +526,14 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if err := inner.Boot(); err != nil {
 		return err
 	}
-	if err := inner.managedProblems(); err != nil {
+	problems := []error{inner.managedProblems()}
+	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
+		// A download's one-time link is a route of the resource's own rows.
+		if action.Downloads {
+			problems = append(problems, fmt.Errorf("its %s action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages", action.Schema.Name))
+		}
+	}
+	if err := errors.Join(problems...); err != nil {
 		return err
 	}
 	m.bound[resource] = &inner
