@@ -245,11 +245,13 @@
     },
     {
       "page": "forms/repeater",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built (T70.14)"
     },
     {
       "page": "forms/rich-editor",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the editor's extensions (Rust's plugin) aren't built (T70.14), nor its shared editing (T70.37)"
     },
     {
       "page": "forms/select",
@@ -438,7 +440,8 @@
     },
     {
       "page": "pages/schema-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "schema pages aren't built, so Go Shop has no settings page (T70.15)"
     },
     {
       "page": "panels/branding",
@@ -495,7 +498,8 @@
     },
     {
       "page": "panels/navigation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, and no navigation item stands for a resource or a page, as NavigationItem::resource does (T70.15)"
     },
     {
       "page": "panels/user-menu",
@@ -662,7 +666,7 @@
     {
       "page": "resources/lifecycle-hooks",
       "phase": "P70",
-      "reason": "resources have no extra input for their hooks"
+      "reason": "a resource's hooks take no extra input (T70.45)"
     },
     {
       "page": "resources/linking",
@@ -688,7 +692,7 @@
     {
       "page": "resources/relation-managers",
       "phase": "P70",
-      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no suppliers for its attach samples (T70.11)"
+      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no stores or suppliers for the attach samples (T70.11)"
     },
     {
       "page": "resources/replacing-writes",
@@ -701,7 +705,7 @@
     {
       "page": "resources/simple-resources",
       "phase": "P70",
-      "reason": "its sample sets the navigation's icon, group and sort (T70.15), and the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
+      "reason": "the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
     },
     {
       "page": "resources/soft-deletes",
