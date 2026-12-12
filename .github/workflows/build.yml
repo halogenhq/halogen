@@ -6,9 +6,10 @@ name: build
 # catalog, packages/core/lang/en.json, which halogen and halogenhq.dev/halogen/lang embed from their copies in
 # rust/halogen/resources/lang/en.json and go/lang/en.json; and The Forge's theme and asset module under
 # rust/examples/demo/public/build.
-# Pull requests leave it out. After a push to main that changes what it's built from,
-# this workflow builds it from main's latest commit and commits it as github-actions[bot]. A push made with the
-# GITHUB_TOKEN starts no workflow run, so the bot's commit starts neither this workflow nor any other.
+# Pull requests leave it out. After a push to main that changes what it's built from, or what The Forge's binary is
+# built from, this workflow builds it from main's latest commit and commits it as github-actions[bot]. A push made with
+# the GITHUB_TOKEN starts no workflow run, so the bot's commit starts neither this workflow nor any other. The demo
+# workflow deploys The Forge once this one completes, so the demo always runs on its commit's build output.
 
 on:
   push:
@@ -17,13 +18,16 @@ on:
       - contract/**
       - packages/core/**
       - packages/react/**
-      - rust/examples/demo/resources/css/**
-      - rust/examples/demo/resources/js/**
-      - rust/examples/demo/vite.halogen.config.ts
-      - rust/examples/demo/package.json
       - package.json
       - package-lock.json
       - .node-version
+      - rust/Cargo.toml
+      - rust/Cargo.lock
+      - rust/halogen/**
+      - rust/halogen-macros/**
+      - rust/halogen-react/**
+      - rust/halogen-schema/**
+      - rust/examples/demo/**
       - .github/workflows/build.yml
   workflow_dispatch:
 
