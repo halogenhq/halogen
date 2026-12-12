@@ -185,7 +185,7 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 	}
 
 	actAs(client.Client.NewBrowser(), "moderator").Delete(cancel).AssertNotFound()
-	linh.From(subscribersList).Delete(cancel).AssertRedirect(subscribersList)
+	linh.WithoutRedirects().From(subscribersList).Delete(cancel).AssertRedirect(subscribersList)
 	linh.Get(subscribersList).AssertProp("queuedRuns.0.isCancelled", true)
 
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()

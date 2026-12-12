@@ -299,7 +299,7 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	halogentest.Import(actAs(client.Client.NewBrowser(), "moderator").From(list), list, "meetup.csv", sheet, nil).
 		AssertRedirect(list)
 
-	linh.From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
+	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
 	linh.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
 	halogentest.Import(linh.From(list), list, "meetup.csv", sheet, nil).AssertRedirect(list)
 }
