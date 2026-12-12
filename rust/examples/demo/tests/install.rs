@@ -410,8 +410,11 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "vite build --config vite.halogen.config.ts --watch"
     );
     let panel = skeleton.read("src/admin/mod.rs");
+    // rustfmt breaks a long call after its parenthesis.
+    let unwrapped: String = panel.split_whitespace().collect();
     assert_eq!(
-        panel.matches(".asset_module(AssetModule::new::<").count() + panel.matches(".asset_module(halogen::").count(),
+        unwrapped.matches(".asset_module(AssetModule::new::<").count()
+            + unwrapped.matches(".asset_module(halogen::AssetModule::new::<").count(),
         2,
         "{panel}"
     );
@@ -744,6 +747,16 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
 /// writing into the skeleton that `Skeleton::new("tables")` makes.
 fn with_tables() -> Application {
     let base = std::env::temp_dir().join(format!("halogen-skeleton-tables-{}", std::process::id()));
+    // The demo's panel boots on the skeleton's public directory, which needs its theme and asset module.
+    for file in ["build/halogen/theme.css", "build/halogen-extensions.js"] {
+        let target = base.join("public").join(file);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("public").join(file),
+            target,
+        )
+        .unwrap();
+    }
     app::testing::configure()
         .with_env("APP_BASE_PATH", base.to_string_lossy())
         .create()

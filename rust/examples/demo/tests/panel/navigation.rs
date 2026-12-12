@@ -39,10 +39,12 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // Admins and the board review the day's changes from the Administration desk.
+    // The Redirects plugin's resource leads the sidebar, since a plugin can't take the magazine's group,
+    // and admins and the board review the day's changes from the Administration desk.
     assert_eq!(
         sidebar(&page),
         json!([
+            [null, ["Redirects"]],
             [
                 "Newsroom",
                 [
@@ -57,36 +59,43 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",
-                ["Staff", "Website", "Analytics", "Activity", "Search Console"]
+                [
+                    "Staff",
+                    "Website",
+                    "Check a link",
+                    "Analytics",
+                    "Activity",
+                    "Search Console"
+                ]
             ],
         ])
     );
-    page.equals("panel.navigation.0.icon", "newspaper")
-        .equals("panel.navigation.0.collapsible", true)
+    page.equals("panel.navigation.1.icon", "newspaper")
         .equals("panel.navigation.1.collapsible", true)
         .equals("panel.navigation.2.collapsible", true)
-        .missing("panel.navigation.2.collapsed")
         .equals("panel.navigation.3.collapsible", true)
-        .equals("panel.navigation.3.collapsed", true)
-        .equals("panel.navigation.0.items.0.sort", 1)
-        .equals("panel.navigation.0.items.0.children.0.url", "/admin/forge/categories")
-        .equals("panel.navigation.0.items.0.children.0.icon", "folder")
-        .equals("panel.navigation.0.items.1.url", "/admin/forge/archived-posts")
+        .missing("panel.navigation.3.collapsed")
+        .equals("panel.navigation.4.collapsible", true)
+        .equals("panel.navigation.4.collapsed", true)
+        .equals("panel.navigation.1.items.0.sort", 1)
+        .equals("panel.navigation.1.items.0.children.0.url", "/admin/forge/categories")
+        .equals("panel.navigation.1.items.0.children.0.icon", "folder")
+        .equals("panel.navigation.1.items.1.url", "/admin/forge/archived-posts")
         .equals(
-            "panel.navigation.0.items.2.url",
+            "panel.navigation.1.items.2.url",
             "http://localhost/admin/forge/posts/create",
         )
-        .missing("panel.navigation.0.items.2.shouldOpenUrlInNewTab")
-        .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
-        .equals("panel.navigation.3.items.1.icon", "globe")
-        .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.2.icon", "chart-line")
-        .equals("panel.navigation.3.items.2.shouldOpenUrlInNewTab", true)
+        .missing("panel.navigation.1.items.2.shouldOpenUrlInNewTab")
+        .equals("panel.navigation.4.items.1.url", "/admin/forge/website")
+        .equals("panel.navigation.4.items.1.icon", "globe")
+        .equals("panel.navigation.4.items.3.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.4.items.3.icon", "chart-line")
+        .equals("panel.navigation.4.items.3.shouldOpenUrlInNewTab", true)
         .equals(
-            "panel.navigation.3.items.3.url",
+            "panel.navigation.4.items.4.url",
             "http://localhost/admin/forge/activity",
         )
-        .equals("panel.navigation.3.items.3.icon", "activity");
+        .equals("panel.navigation.4.items.4.icon", "activity");
     Ok(())
 }
 

@@ -53,7 +53,7 @@ async fn the_portal_offers_only_its_own_languages(app: Application) -> laravel::
 #[laravel::test]
 async fn the_staff_panel_offers_no_choice_of_language(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as(&editor)
         .with_multi_factor_challenge_passed(&editor)
         .await

@@ -116,15 +116,17 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
             { "value": "ready", "color": "success" },
         ])
     );
+    // A writer corrects the reading time in its row, as a number of minutes.
     let reading_time = column(&index, "reading_time").expect("the reading time column");
     assert_eq!(
-        (&reading_time["numeric"], &reading_time["suffix"]),
-        (&json!({ "decimalPlaces": 0 }), &json!(" min"))
+        (
+            &reading_time["component"],
+            &reading_time["type"],
+            &reading_time["suffix"]
+        ),
+        (&json!("TextInputColumn"), &json!("number"), &json!("min"))
     );
-    assert_eq!(
-        (&reading_time["alignment"], &reading_time["visibleFrom"]),
-        (&json!("end"), &json!("3xl"))
-    );
+    assert_eq!(reading_time["visibleFrom"], "3xl");
     assert_eq!(
         (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
         (&json!(true), &json!(true))
@@ -291,14 +293,17 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
 ) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = User::factory().has(User::publications, &forge).admin().create().await?;
-    for (title, stage, fee) in [
+    // Eleven posts, the last of which goes on to the list's second page of ten.
+    let mut plan = vec![
         ("A pitch", Stage::Pitch, 100),
         ("B pitch", Stage::Pitch, 200),
         ("C draft", Stage::Draft, 400),
         ("D draft", Stage::Draft, 800),
         ("E ready", Stage::Ready, 1_600),
-        ("F ready", Stage::Ready, 3_200),
-    ] {
+    ];
+    plan.extend(["F ready", "G ready", "H ready", "I ready", "J ready"].map(|title| (title, Stage::Ready, 0)));
+    plan.push(("K ready", Stage::Ready, 3_200));
+    for (title, stage, fee) in plan {
         create!(Post::factory() { user: &admin, title: title, stage: stage, fee: fee })
             .recycle(&forge)
             .await?;
@@ -307,7 +312,7 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
     let page = app
         .halogen()
         .tenant(&forge)
-        .query([("group", "stage"), ("sort", "title"), ("per_page", "5")])
+        .query([("group", "stage"), ("sort", "title")])
         .index::<PostResource>()
         .acting_as_staff(&admin)
         .await
@@ -316,13 +321,13 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         "summaries",
         json!({ "page": { "fee": { "sum": 3_100 } }, "all": { "fee": { "sum": 6_300 } } }),
     );
-    // The ready stage goes on to the next page, and its total counts both of its posts.
+    // The ready stage goes on to the next page, and its total counts each of its posts.
     page.equals(
         "groups",
         json!([
             { "key": "pitch", "title": "Pitch", "start": 0, "count": 2, "summaries": { "fee": { "sum": 300 } } },
             { "key": "draft", "title": "Draft", "start": 2, "count": 2, "summaries": { "fee": { "sum": 1_200 } } },
-            { "key": "ready", "title": "Ready", "start": 4, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
+            { "key": "ready", "title": "Ready", "start": 4, "count": 6, "summaries": { "fee": { "sum": 4_800 } } },
         ]),
     );
     Ok(())

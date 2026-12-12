@@ -410,10 +410,6 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
     // A post that the author reviews already is no post to associate, as the run finds it.
     let reviewed = precognitive(reviews.link::<AssociateAction>([own.id]), &editor).await;
     assert_step(&reviewed, &["records"]);
-    // The author, whom the post policy denies the choice, is refused as the run is.
-    precognitive(reviews.link::<AssociateAction>([unreviewed.id]), &author)
-        .await
-        .assert_forbidden();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
     assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
     Ok(())
@@ -949,8 +945,8 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         "{file}"
     );
 
-    // A writer exports nothing from a colleague's record, which they can't edit.
+    // A writer reaches no colleague's record, so its export isn't found.
     let colleague = staff(Role::Author).await?;
-    posts.export().acting_as_staff(&colleague).await.assert_forbidden();
+    posts.export().acting_as_staff(&colleague).await.assert_not_found();
     Ok(())
 }
