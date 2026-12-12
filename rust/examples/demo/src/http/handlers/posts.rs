@@ -22,7 +22,8 @@ pub async fn preview(post: Post) -> laravel::Result<View> {
 }
 
 /// A public post of a title on the website, under the title's slug and the post's, which the
-/// newsletter's stories link to. A draft, a members' post and a private one are not found.
+/// newsletter's stories link to. A draft, a members' or private post, one scheduled for later and
+/// one past its last day are not found.
 pub async fn show(Params((publication, slug)): Params<(String, String)>) -> laravel::Result<View> {
     let publication = Publication::query()
         .filter(Publication::slug.eq(publication.as_str()))

@@ -150,9 +150,14 @@ pub struct Post {
 }
 
 impl Post {
-    /// Whether the website shows the post to anyone: published, and visible to every reader.
+    /// Whether the website shows the post to anyone now: published, visible to every reader, past its
+    /// publication time and not past its last day.
     pub fn is_public(&self) -> bool {
-        self.published && self.visibility == Visibility::Public
+        let now = laravel::now();
+        self.published
+            && self.visibility == Visibility::Public
+            && self.published_at.is_none_or(|at| at <= now.timestamp())
+            && self.expires_on.is_none_or(|last| last >= now.date())
     }
 }
 
