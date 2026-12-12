@@ -4,8 +4,9 @@ package verification
 
 import (
 	"go.laravel.com/auth"
-	"go.laravel.com/urls"
 	"go.laravel.com/web"
+
+	accounts "halogenhq.dev/halogen/auth"
 
 	"demo/models"
 )
@@ -18,5 +19,5 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(urls.To(r, "/admin/verify-email"))
+	return web.Redirect(accounts.VerificationPrompt(r, "/admin/verify-email"))
 }

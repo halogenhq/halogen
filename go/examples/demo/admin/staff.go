@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -105,6 +106,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewEditAction(),
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewRecordAction(ResetMultiFactorAuthentication{}),
+			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction[models.User](),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews()).

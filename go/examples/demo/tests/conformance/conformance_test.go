@@ -34,7 +34,7 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 	missing := halogentest.ReadKnownMissing(t, "known-missing.json")
 	all.RunEach(t, forge, missing, func(t *testing.T) (*laraveltest.Client, halogentest.ActAs) {
 		client := tests.New(t)
-		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") {
+		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") || strings.HasSuffix(t.Name(), "/accounts/impersonation") {
 			ctx := client.Context()
 			digest, err := hash.Make(ctx, "forgeadmin-singlecode")
 			if err != nil {

@@ -16,8 +16,9 @@ import (
 
 // Profile is what the profile page edits of the logged-in staff member.
 type Profile struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	Name            string  `json:"name"`
+	Email           string  `json:"email"`
+	CurrentPassword *string `json:"current_password"`
 	// Avatar is the round portrait beside their articles, on the public
 	// disk.
 	Avatar *string `json:"avatar"`
@@ -29,16 +30,15 @@ type Profile struct {
 
 // ProfilePage is a staff member's own profile, which leads the user menu: a
 // schema page that reads it in its mount and writes it in its submit, below
-// which the panel offers to change the password. The address that they log
-// in with shows read-only until the profile changes it through a link sent
-// to the new one.
+// which the panel offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile, models.User]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewSection("Account").Schema(
 					form.NewTextInput(&p.Name).Required().MaxLength(255),
-					form.NewTextInput(&p.Email).Email().Disabled(),
+					form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
+					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
 				),
 				form.NewSection("About you").Schema(
 					// The staff form's portrait: a square that the editor crops
@@ -64,6 +64,9 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 			return &Profile{Name: user.Name, Email: user.Email, Avatar: user.Avatar, Bio: user.Bio, Locale: user.Locale}, nil
 		}).
 		SubmitFunc(func(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
+			if err := requestAddress(ctx, user, profile); err != nil {
+				return nil, err
+			}
 			values := db.Values{"name": profile.Name, "avatar": profile.Avatar, "bio": profile.Bio, "locale": profile.Locale}
 			if err := model.Update(ctx, user, values); err != nil {
 				return nil, err
