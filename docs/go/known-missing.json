@@ -166,7 +166,8 @@
     },
     {
       "page": "forms/builder",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a select in a block can't choose a related record, as the sample's product block does, since a block's item is no model, and Go Shop's categories have no page of blocks (T70.16)"
     },
     {
       "page": "forms/checkbox",
@@ -197,7 +198,8 @@
     },
     {
       "page": "forms/extra-inputs",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a form has no input beside its model's columns (T70.16)"
     },
     {
       "page": "forms/field-authorization",
@@ -554,7 +556,8 @@
     },
     {
       "page": "reference/boot-forms",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no collaborative field, whose missing drafts one of its errors names (T70.37)"
     },
     {
       "page": "reference/boot-resources",
@@ -724,7 +727,8 @@
     },
     {
       "page": "tables/color-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no colors, which the column shows (T70.16)"
     },
     {
       "page": "tables/column-basics",
@@ -907,7 +911,8 @@
     },
     {
       "page": "testing/forms",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's products have no images, which its upload test sends (T70.16)"
     },
     {
       "page": "testing/http-api",
