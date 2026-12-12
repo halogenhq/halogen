@@ -428,15 +428,18 @@ func (p *Panel[U]) identifyTenant(r *web.Request, next web.Next) *web.Response {
 }
 
 // defaultTenant sends the user from the panel's own path to their default
-// tenant's home, on its host with a tenant domain. A user who belongs to no
-// tenant goes to the page that registers one when the panel has it and they
-// may open it, and otherwise learns that they wait for one, a 403.
+// tenant's home, on its host with a tenant domain, which an Inertia visit
+// reaches through a full page load. A user who belongs to no tenant goes to
+// the page that registers one when the panel has it and they may open it,
+// and otherwise learns that they wait for one, a 403.
 func (p *Panel[U]) defaultTenant(r *web.Request) *web.Response {
 	current, ok, err := p.tenancy.defaultTenant(r, auth.User[U](r))
 	if err != nil {
 		return web.Fail(err)
 	}
-	if ok {
+	// A tenant whose segment can't be a label of its host has no home on a
+	// tenant domain.
+	if ok && (p.tenantOptions.domain == "" || tenant.IsHostLabel(current.Segment)) {
 		home, err := urls.Route(r, "halogen."+p.id+".dashboard", "tenant", current.Segment)
 		if err != nil {
 			return web.Fail(err)
