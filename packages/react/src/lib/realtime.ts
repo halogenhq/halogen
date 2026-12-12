@@ -40,6 +40,7 @@ let authEndpoint = '';
 export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
     authEndpoint = broadcasting.authEndpoint;
     connected ??= import('pusher-js').then(({ default: Pusher }) => {
+        let authorizations = new AbortController();
         const client = new Pusher(broadcasting.key, {
             cluster: '',
             wsHost: broadcasting.wsHost,
@@ -53,6 +54,7 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
                         .request({
                             method: 'post',
                             url: authEndpoint,
+                            signal: authorizations.signal,
                             data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
                             headers: { Accept: 'application/json', 'content-type': 'application/json' },
                         })
@@ -66,9 +68,16 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
         });
+        // Channel requests queued behind logout on the session lock would run as a guest.
+        router.on('start', ({ detail: { visit } }) => {
+            if (visit.method === 'post' && visit.url.pathname.endsWith('/logout')) authorizations.abort();
+        });
         router.on('beforeUpdate', ({ detail }) => {
             const next = (detail.page.props as Partial<SharedProps>).panel?.broadcasting?.authEndpoint;
-            if (next) authEndpoint = next;
+            if (next) {
+                authEndpoint = next;
+                if (authorizations.signal.aborted) authorizations = new AbortController();
+            }
         });
         router.on('live', ({ detail }) => {
             if (!isWriting()) return;
