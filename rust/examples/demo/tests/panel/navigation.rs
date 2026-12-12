@@ -1,7 +1,8 @@
 //! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the Activity
 //! page's item under Administration (T53.5), Categories under Posts (T50.7), the archive of posts
 //! beside them (T50.6), the Website cluster's one item (T50.3), the resources left out of it, the
-//! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6).
+//! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6);
+//! and beside it the resources that the command palette offers Create for on every page (T42.10).
 
 use app::admin::resources::TagResource;
 use app::models::Role;
@@ -180,5 +181,51 @@ async fn the_first_paint_shows_categories_under_posts(app: Application) -> larav
         .assert_ok()
         .text();
     assert!(html.contains(r#"<div class="item">Posts</div><div class="item child">Categories</div>"#));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_palette_offers_create_for_what_each_role_may_create(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let creatable = |page: &AssertableHalogenPage| -> Vec<(String, String)> {
+        let resources = page
+            .prop("panel.creatableResources")
+            .expect("the panel shares what the user may create");
+        let text = |value: &Value| value.as_str().expect("a string").to_owned();
+        resources
+            .as_array()
+            .expect("a list of resources")
+            .iter()
+            .map(|resource| (text(&resource["modelLabel"]), text(&resource["url"])))
+            .collect()
+    };
+    let create = |label: &str, url: &str| (label.to_owned(), url.to_owned());
+
+    // An editor on the comments queue starts a post from there.
+    let queue = app.get("/admin/forge/comments").acting_as_staff(&masthead.editor).await;
+    let editor = creatable(&queue.assert_halogen());
+    assert!(editor.contains(&create("post", "/admin/forge/posts/create")));
+    // Categories are simple: Create opens the list's modal.
+    assert!(editor.contains(&create("category", "/admin/forge/categories?create=1")));
+    // The archive creates no posts, the media library takes uploads rather than a form, and a slot of
+    // a programme is added under its meetup.
+    assert_eq!(editor.iter().filter(|(label, _)| label == "post").count(), 1);
+    assert!(
+        !editor
+            .iter()
+            .any(|(label, _)| label == "image" || label == "agenda item")
+    );
+
+    let queue = app
+        .get("/admin/forge/comments")
+        .acting_as_staff(&masthead.moderator)
+        .await;
+    let moderator = creatable(&queue.assert_halogen());
+    assert!(moderator.contains(&create("comment", "/admin/forge/comments/create")));
+    assert!(
+        !moderator
+            .iter()
+            .any(|(label, _)| label == "post" || label == "category")
+    );
     Ok(())
 }

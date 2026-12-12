@@ -28,7 +28,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Dashboard` | None |
 | `Halogen/Error` | `error` |
 | `Halogen/Pages/Show` | `page`, `fileUrls`, `entryUrls`, `formActions`, `isProfile`, `headerWidgets`, `footerWidgets` |
-| `Halogen/Resources/Index` | `records`, `can`, `query`, `canCreate`, `headerActions`, `actionStates`, `headerWidgets`, `footerWidgets` |
+| `Halogen/Resources/Index` | `canCreate`, `headerActions`, `actionStates`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Create` | `optionLabels`, `formActions`, `headerActions`, `actionStates` |
 | `Halogen/Resources/Edit` | `record`, `optionLabels`, `fileUrls`, `entryUrls`, `headerActions`, `actionStates`, `formActions`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/View` | `record`, `entryUrls`, `headerActions`, `actionStates`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
@@ -41,6 +41,8 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 `panel` and `auth` are required on a full shared-props object. `auth.user` is required and nullable. A guest receives `{"user": null}`; a member's user has required `id`, `name`, `email` and `avatarUrl`. Email and avatar URL are nullable. The object contains no other model attributes.
 
 The panel includes required `path`, `brandName`, `loginField`, `locale`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape.
+
+A member's `navigation`, `creatableResources` and `userMenu` are once props: the browser keeps them across visits, and a visit from a page that has them leaves them out until the user's attributes, the tenant or the locale change. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
 
 | Shared prop | Delivery and meaning |
 |---|---|
@@ -57,6 +59,8 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 ## Loading modes
 
 A resource schema is a once prop. Visits sharing that schema can leave `resource` out. Optional modal props load when a modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
+
+A list whose table sets `isLazyLoaded` leaves its records out of its first response: `records`, `can` and `query`, with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `summaries`, `filterIndicators` and `searchCapped`, arrive as deferred props in the `default` group, which the browser asks for in one partial reload right after the page paints. Later visits of the list, a turned page or a search among them, carry them as on any list.
 
 Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups and version tokens.
 
@@ -192,7 +196,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `actionModal` | Optional, nullable | What the modal of the record action that the URL names shows of its record, which the page asks for when the modal opens. |
 | `actionStates` | Required | What each action of the header and the table's toolbar that runs on no record is for the user, by name. |
 | `bulkActions` | Optional, nullable | The bulk actions that each record of the page allows. |
-| `can` | Required | What the user may do to each record of the page. |
+| `can` | Optional | What the user may do to each record of the page, absent where `records` is. |
 | `canCreate` | Required | Whether the user may create a record. |
 | `expansion` | Optional, nullable | The states of the table's expansion's entries on the record that the query string's `expand` names, which the page asks for as the record's row expands. |
 | `filterIndicators` | Optional | What the custom filters that the query sets keep, by filter name, as their `indicators` say: none for a filter without them, whose chip shows its label. |
@@ -202,12 +206,12 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `headerActions` | Required | The header's actions, such as the import, which run on no record. |
 | `headerWidgets` | Required | The widgets above the table that the user may see, which read its query. |
 | `heading` | Optional | What the page shows above its content in place of its title, heading, subheading and last breadcrumb, as the resource sets them. |
-| `query` | Required | The table's search, sort, group, filters, tab and page. |
+| `query` | Optional | The table's search, sort, group, filters, tab and page, absent where `records` is. |
 | `recordActions` | Optional, nullable | What each record action is on each record of the page. |
 | `recordModal` | Optional, nullable | What the modal that creates a record of a simple resource, or edits the record that the query string's `edit` names, starts from, which the page asks for as the modal opens. |
 | `recordUrls` | Optional, nullable | Where the rows that the table's `record_url` gives a URL lead. |
 | `recordVersions` | Optional, nullable | The version of each record that a bulk action requiring versions may select. |
-| `records` | Required | The page of records that the query asks for. |
+| `records` | Optional | The page of records that the query asks for, absent from the first response of a list whose table is lazily loaded, which asks for it right after it paints. On a list that scrolls infinitely, a partial reload whose query string's `row` names a record's route key holds that record's row alone. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `savedViews` | Optional, nullable | The views of the list that the user may apply, which the panel's `saved_views` keeps: none for a panel without them and for a table `without_saved_views`. |
 | `searchCapped` | Optional | Whether the search engine found more records than the list reads of it, so that the search should be refined. |

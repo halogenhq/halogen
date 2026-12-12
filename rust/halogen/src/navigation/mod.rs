@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 pub(crate) use self::badges::{badges_prop, has_badges};
-pub(crate) use self::build::{key, navigation, problems};
+pub(crate) use self::build::{creatable_resources, key, navigation, problems};
 pub(crate) use self::items::BoxUrl;
 pub use self::items::{Badge, NavigationItem, NavigationParent};
 pub(crate) use self::tenants::{tenant, tenants};

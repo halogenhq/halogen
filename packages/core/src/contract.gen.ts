@@ -12476,6 +12476,24 @@ export interface Broadcasting {
     wsPort: number;
 }
 /**
+ * A resource whose records the user may create, which the command palette offers Create for on
+ * every page.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "CreatableResource".
+ */
+export interface CreatableResource {
+    /**
+     * The name of one of its records, such as `post`.
+     */
+    modelLabel: string;
+    /**
+     * Where the user creates one: the resource's create page, or a simple resource's list with its
+     * create modal open.
+     */
+    url: string;
+}
+/**
  * A notification that a user keeps in their notifications until they remove it.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -12700,6 +12718,11 @@ export interface Panel {
      * each panel they have open.
      */
     broadcasting?: Broadcasting;
+    /**
+     * The resources whose records the user may create, in the panel's order, which the command
+     * palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
+     */
+    creatableResources?: CreatableResource[];
     /**
      * The logo shown in dark mode instead of `brandLogo`.
      */

@@ -297,6 +297,38 @@ pub(crate) async fn navigation<U: PanelUser>(
     Ok(group(&panel.navigation_groups, entries))
 }
 
+/// The resources whose records `user` may create, in the panel's order, each with the URL that
+/// creates one: its create page, or a simple resource's list with its create modal open. A nested
+/// resource, whose records are created under a parent record, and a resource without a create page
+/// have none, and outside a tenant, whose resources the panel has none of, there are none.
+pub(crate) async fn creatable_resources<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Vec<schema::CreatableResource>> {
+    let mut creatable = Vec::new();
+    if panel.is_outside_tenant() {
+        return Ok(creatable);
+    }
+    for resource in &panel.resources {
+        let simple = resource.identity().is_simple();
+        if resource.identity().parent_model().is_some()
+            || !(simple || resource.authorization().has_create_page())
+            || !resource.authorization().can_create(user).await?
+        {
+            continue;
+        }
+        let list = resource_url(panel, &**resource);
+        creatable.push(schema::CreatableResource {
+            model_label: resource.identity().labels().model_label.text(),
+            url: match simple {
+                true => format!("{list}?create=1"),
+                false => format!("{list}/create"),
+            },
+        });
+    }
+    Ok(creatable)
+}
+
 /// Whether the panel has an Activity page that `user` may open, or a guest when `user` is `None`,
 /// whom it is closed to.
 pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<bool> {

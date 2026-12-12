@@ -71,8 +71,8 @@ pub use global_search::{
 };
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    Breadcrumb, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize, Sidebar,
-    SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
+    Breadcrumb, CreatableResource, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize,
+    Sidebar, SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -148,6 +148,10 @@ pub struct Panel {
     /// keeps it from page to page, so a visit from a page that has it leaves it out.
     #[serde(default)]
     pub navigation: Vec<NavigationGroup>,
+    /// The resources whose records the user may create, in the panel's order, which the command
+    /// palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub creatable_resources: Vec<CreatableResource>,
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
@@ -1485,7 +1489,7 @@ mod tests {
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
-        assert!(panel.get("hasNavigationBadges").is_none());
+        assert!(panel.get("hasNavigationBadges").is_none() && panel.get("creatableResources").is_none());
         assert_eq!(panel["density"], json!("comfortable"));
     }
 

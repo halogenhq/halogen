@@ -114,6 +114,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             timezone: i18n::timezone_name(),
             formatting_locale: i18n::formatting_locale(),
             navigation: Vec::new(),
+            creatable_resources: Vec::new(),
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self
                 .0
@@ -337,9 +338,10 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         )
     }
 
-    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see under
-    /// the tenant whose segment the URL names, as `once` props under [`navigation::key`]: the browser
-    /// keeps them from page to page, and a visit from a page that has them computes neither.
+    /// `panel` with the sidebar, the resources that the command palette offers Create for and the user
+    /// menu that `user`, a user the panel lets in, may see under the tenant whose segment the URL
+    /// names, as `once` props under [`navigation::key`]: the browser keeps them from page to page, and
+    /// a visit from a page that has them computes none of them.
     fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, tenant: Option<&str>, locale: &str) -> Props {
         let key = navigation::key(&self.0, attributes, tenant, locale);
         let (shell, member) = (self.0.clone(), user.clone());
@@ -347,6 +349,12 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             "navigation",
             inertia::lazy(async move || navigation::navigation(&shell, Some(&member)).await)
                 .once_as(format!("halogen.navigation.{key}")),
+        );
+        let (shell, member) = (self.0.clone(), user.clone());
+        let panel = panel.with(
+            "creatableResources",
+            inertia::lazy(async move || navigation::creatable_resources(&shell, &member).await)
+                .once_as(format!("halogen.creatableResources.{key}")),
         );
         if self.0.shell.without_user_menu {
             return panel;

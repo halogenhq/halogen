@@ -28,6 +28,16 @@ type Broadcasting struct {
 	WsPort int `json:"wsPort"`
 }
 
+// CreatableResource is a resource whose records the user may create, which the command palette offers
+// Create for on every page.
+type CreatableResource struct {
+	// ModelLabel is the name of one of its records, such as `post`.
+	ModelLabel string `json:"modelLabel"`
+	// URL is where the user creates one: the resource's create page, or a simple resource's list with
+	// its create modal open.
+	URL string `json:"url"`
+}
+
 // DatabaseNotification is a notification that a user keeps in their notifications until they remove
 // it.
 type DatabaseNotification struct {
@@ -204,6 +214,10 @@ type Panel struct {
 	// its writes over Reverb: the lists then refresh as their records change, and the user's
 	// notifications reach each panel they have open.
 	Broadcasting *Broadcasting `json:"broadcasting,omitzero"`
+	// CreatableResources is the resources whose records the user may create, in the panel's order,
+	// which the command palette offers Create for. The browser keeps them from page to page as it keeps
+	// the sidebar.
+	CreatableResources []CreatableResource `json:"creatableResources,omitzero"`
 	// DarkModeBrandLogo is the logo shown in dark mode instead of `brandLogo`.
 	DarkModeBrandLogo *string `json:"darkModeBrandLogo,omitzero"`
 	// DatabaseNotifications is the users' notifications, when the panel keeps them: the bell in the
