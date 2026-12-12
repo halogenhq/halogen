@@ -87,6 +87,17 @@ func PublishPost(post *models.Post) auth.Ability[models.User] {
 	}
 }
 
+// ChangeAuthor lets the editors hand a post to another writer.
+func ChangeAuthor(*models.Post) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role.CanEdit() {
+			return nil
+		}
+
+		return auth.Deny("An editor hands posts over.")
+	}
+}
+
 // FeaturePosts lets the editors pin a post to the home page.
 func FeaturePosts() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {

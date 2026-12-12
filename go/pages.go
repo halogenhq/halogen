@@ -125,6 +125,17 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			read, err := rows()
 			return read.listing.FilterIndicators, err
 		}),
+		"summaries": inertia.Lazy(func(context.Context) (*schema.TableSummaries, error) {
+			summarizing, ok := resource.(summarizing)
+			if !ok {
+				return nil, nil
+			}
+			read, err := rows()
+			if err != nil {
+				return nil, err
+			}
+			return summarizing.summaries(r, query, read.listing)
+		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
 	pg.listProps(r, query, rows, lazy)
@@ -290,9 +301,12 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		var modal schema.ActionModal
 		switch {
 		case action.Parent != nil:
-			modal, err = footerModal(r, action, record)
+			modal, err = actions.footerModal(r, action, record)
 		case action.Modal != nil:
 			modal, err = action.Modal(r, record)
+		}
+		if err == nil && len(modal.Fill) > 0 {
+			modal.OptionLabels, err = actions.modalLabels(r, action, modal.Fill)
 		}
 		if err != nil {
 			return modal, err

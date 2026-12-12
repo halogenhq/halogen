@@ -228,10 +228,13 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
 				table.NewTextColumn(&p.ExpiresOn).Date().Toggleable(),
+				table.NewToggleColumn(&p.Featured).OnIcon("pin").OffIcon("pin-off").VisibleFor(policies.FeaturePosts),
 			)).Columns(
-				// Staff writers' posts carry no fee, and show 0 ₫.
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
+				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
+				// A post that draws abuse closes its comments from the list.
+				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
 				// Covers are landscape, as the website crops them.
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
@@ -303,11 +306,17 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
 				ColumnManagerColumns(2)
 		}).
-		// An editor publishes a post from its row, and opens the original
-		// of a syndicated one.
+		// An editor publishes a post from its row, hands it over from the
+		// menu's Editorial section, and opens the original of a syndicated
+		// one.
 		RecordActions(
 			publish(posts),
-			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
+			action.NewActionGroup(
+				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts})).Label("Editorial"),
+				openOriginal(),
+				action.NewEditAction(),
+				action.NewDeleteAction(),
+			),
 		).
 		// The list as a spreadsheet, for the editors' weekly planning and
 		// the syndication partners, who pick its columns in the export's
@@ -339,10 +348,10 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// The partners' articles come in from above the list, by their feed
 		// or by their spreadsheet.
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
-		// The editor publishes and opens the original of the post they're
-		// reading or editing, as from its row.
-		EditHeaderActions(publish(posts), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(publish(posts), openOriginal(), action.NewEditAction()).
+		// The editor publishes, hands over and opens the original of the post
+		// they're reading or editing, as from its row.
+		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
 }
 
@@ -717,11 +726,11 @@ func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 func openOriginal() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Open original").
 		Icon("external-link").
-		URLFunc(func(post *models.Post) string {
+		URLFunc(func(_ context.Context, post *models.Post) (string, error) {
 			if post.CanonicalURL == nil {
-				return ""
+				return "", nil
 			}
-			return *post.CanonicalURL
+			return *post.CanonicalURL, nil
 		}).
 		OpenURLInNewTab()
 }

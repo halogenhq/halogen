@@ -539,6 +539,10 @@ type bound struct {
 	// action is the record action that a click on the cell runs, which the
 	// resource checks it offers.
 	action string
+	// editable, when set, is what a write of the column's cell checks.
+	editable *bind.Editable
+	// summaries is what the list computes of the column's values.
+	summaries []bind.Summary
 }
 
 // ValueColor returns the color of the cells whose value is value.

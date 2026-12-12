@@ -85,6 +85,7 @@ type Table struct {
 	groups       []*Group
 	defaultGroup *Group
 	problems     []error
+	reorder      reorder
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -359,6 +360,20 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.action != "" {
 			table.ClickActions = append(table.ClickActions, column.action)
 		}
+		if len(column.summaries) > 0 {
+			if table.Summaries == nil {
+				table.Summaries = map[string][]bind.Summary{}
+			}
+			table.Summaries[column.base.Name] = column.summaries
+		}
+		if column.editable != nil {
+			if table.Editable == nil {
+				table.Editable = map[string]bind.Editable{}
+			}
+			editable := *column.editable
+			editable.Label, editable.Message = column.base.Label, messageOf(column.label)
+			table.Editable[column.base.Name] = editable
+		}
 		columns = append(columns, column)
 	}
 	for _, ptr := range t.searchable {
@@ -501,7 +516,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, settled(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table))
 
 	return table, errors.Join(problems...)
 }

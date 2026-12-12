@@ -14,13 +14,16 @@ type AspectRatio struct {
 	Width int64 `json:"width"`
 }
 
-// CellState is what a column's functions, such as a text column's TooltipFunc, give one record's
-// cell. The list's row carries it under [CellStates], and it wins over the column's own props.
+// CellState is what a column's functions, such as a text column's TooltipFunc or an editable
+// column's DisabledFunc, give one record's cell. The list's row carries it under [CellStates], and it wins over the column's own props.
 type CellState struct {
 	// Color is the color of the cell's value.
 	Color Color `json:"color,omitzero"`
 	// Description is the text shown, smaller, below the value.
 	Description *string `json:"description,omitzero"`
+	// Disabled is whether an editable column's control is disabled in this record's cell, whose
+	// write the server refuses.
+	Disabled *bool `json:"disabled,omitzero"`
 	// Icon is the icon of the cell's value.
 	Icon Icon `json:"icon,omitzero"`
 	// Tooltip is the text shown on hover or focus of the cell.

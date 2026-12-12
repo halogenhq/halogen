@@ -88,7 +88,8 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			)
 		}).
-		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewEditAction(), action.NewDeleteAction())
+		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewEditAction(), action.NewDeleteAction()).
+		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
 // speakers is a meetup's guest speakers, who have no account; a keynote

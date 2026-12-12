@@ -69,3 +69,9 @@ func UpdateCategory(*models.Category) auth.Ability[models.User] {
 func DeleteCategory(*models.Category) auth.Ability[models.User] {
 	return editors("The editors keep the sections.")
 }
+
+// ReorderCategories lets the editors put the sections in the order of the
+// website's menu.
+func ReorderCategories() auth.Ability[models.User] {
+	return editors("The editors keep the sections.")
+}

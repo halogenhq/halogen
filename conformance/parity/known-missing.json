@@ -53,22 +53,12 @@
         },
         {
             "language": "go",
-            "declaration": "tables/editable-columns",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/one-time-code-input",
             "phase": "P70"
         },
         {
             "language": "go",
             "declaration": "resources/soft-deletes",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "actions/optimistic-actions",
             "phase": "P70"
         },
         {

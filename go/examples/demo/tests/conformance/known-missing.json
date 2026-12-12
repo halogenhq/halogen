@@ -3,8 +3,6 @@
     "missing": [
         { "case": "lists/cell-write-row", "phase": "P70" },
         { "case": "lists/date-filter", "phase": "P70" },
-        { "case": "lists/reorderings", "phase": "P70" },
-        { "case": "lists/summaries", "phase": "P70" },
         { "case": "pages/schema-page-submit", "phase": "P70" },
         { "case": "nested/bulk-action", "phase": "P70" },
         { "case": "nested/cell-write", "phase": "P70" },

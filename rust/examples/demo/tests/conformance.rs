@@ -131,4 +131,6 @@ cases! {
     nested_other_parent => "nested/other-parent",
     lists_cell_write_row => "lists/cell-write-row",
     lists_reorderings => "lists/reorderings",
+    editable_columns_cell_write => "editable-columns/cell-write",
+    editable_columns_cell_refused => "editable-columns/cell-refused",
 }

@@ -15,7 +15,8 @@ import (
 // Categories is each title's sections, in a tree, found by their slugs in
 // URLs and named by their names, which the list creates and edits in its
 // modal: a list that searches and sorts them by name and counts each
-// section's posts, and the form that names them, nests them and picks their
+// section's posts, in the order of the website's menu, which the editors
+// change by dragging a section's row, and the form that names them, nests them and picks their
 // accents. Sections under different parents may share a name, as News ›
 // Releases and Events › Releases do, so only the top-level ones need their
 // own; the slug is the section's URL on the website, which no other section
@@ -31,6 +32,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			View:    policies.ViewCategory,
 			Update:  policies.UpdateCategory,
 			Delete:  policies.DeleteCategory,
+			Reorder: policies.ReorderCategories,
 		}).
 		Form(func(c *models.Category) *form.Form {
 			return form.New(
@@ -75,6 +77,8 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
-			).ClientSide()
+			).ClientSide().
+				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).ClientSide().
+				Reorderable(&c.Position)
 		})
 }

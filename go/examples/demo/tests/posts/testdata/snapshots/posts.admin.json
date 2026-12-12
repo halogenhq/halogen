@@ -745,7 +745,8 @@
         "columns": [
           "published",
           "published_at",
-          "expires_on"
+          "expires_on",
+          "featured"
         ],
         "label": "Publishing"
       }
@@ -876,6 +877,29 @@
         "toggleable": true
       },
       {
+        "component": "ToggleColumn",
+        "label": "Featured",
+        "name": "featured",
+        "offIcon": "pin-off",
+        "onIcon": "pin",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
+      },
+      {
+        "component": "TextInputColumn",
+        "label": "Reading time",
+        "name": "reading_time",
+        "nullable": true,
+        "searchable": false,
+        "sortable": false,
+        "suffix": "min",
+        "toggleable": true,
+        "toggledHiddenByDefault": true,
+        "type": "number",
+        "visibleFrom": "3xl"
+      },
+      {
         "alignment": "end",
         "component": "TextColumn",
         "default": 0,
@@ -886,6 +910,12 @@
         },
         "searchable": false,
         "sortable": false,
+        "summarizers": [
+          {
+            "kind": "sum",
+            "label": "Fees"
+          }
+        ],
         "toggleable": false
       },
       {
@@ -896,6 +926,14 @@
         "numeric": {
           "decimalPlaces": 0
         },
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
+      },
+      {
+        "component": "CheckboxColumn",
+        "label": "Comments open",
+        "name": "comments_enabled",
         "searchable": false,
         "sortable": false,
         "toggleable": false
@@ -981,6 +1019,16 @@
         },
         {
           "isSelected": true,
+          "label": "Featured",
+          "name": "featured"
+        },
+        {
+          "isSelected": false,
+          "label": "Reading time",
+          "name": "reading_time"
+        },
+        {
+          "isSelected": true,
           "label": "Fee (VND)",
           "name": "fee"
         },
@@ -988,6 +1036,11 @@
           "isSelected": true,
           "label": "Comments",
           "name": "comments_count"
+        },
+        {
+          "isSelected": true,
+          "label": "Comments open",
+          "name": "comments_enabled"
         },
         {
           "isSelected": true,
@@ -1244,6 +1297,34 @@
       },
       {
         "group": [
+          {
+            "group": [
+              {
+                "hasRecordModal": true,
+                "icon": "user-pen",
+                "label": "Change author",
+                "modalDescription": "The new author can edit, publish and delete it.",
+                "modalHeading": "Hand the post over",
+                "modalIcon": "user-pen",
+                "modalSubmitActionLabel": "Change author",
+                "modalWidth": "md",
+                "name": "change-author",
+                "requiresConfirmation": false,
+                "schema": [
+                  {
+                    "component": "Select",
+                    "label": "New author",
+                    "name": "user_id",
+                    "relationship": {
+                      "titleAttribute": "name"
+                    },
+                    "required": true
+                  }
+                ]
+              }
+            ],
+            "label": "Editorial"
+          },
           {
             "icon": "external-link",
             "label": "Open original",

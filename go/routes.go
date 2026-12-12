@@ -84,6 +84,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/actions/{action}", pages.resourceAction).Name("resource-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Post("/reorderings", pages.reorderings).Name("reorderings")
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
 			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
 			// The router finds /fields/{field}/option-form as specific as
@@ -105,6 +106,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/{record}/edit", pages.edit).Name("edit")
 			route.Patch("/{record}", pages.update).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/{record}/actions/{action}", pages.action).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			route.Patch("/{record}/columns/{column}", pages.updateColumn).Name("columns.update")
 			// A fixed segment would make the link's route as specific as
 			// /fields/{field}/options, so In keeps a parameter to it.
 			route.Get("/{record}/{downloads}/{token}", pages.actionDownload).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
