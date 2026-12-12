@@ -11,7 +11,6 @@ import {
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
@@ -45,6 +44,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';

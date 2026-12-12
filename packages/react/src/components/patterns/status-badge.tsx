@@ -1,7 +1,7 @@
 import { colorClass, type Color } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/cn';
 
 /** A record's state in a schema colour's subtle tint, with an optional icon before it. */
 export function StatusBadge({

@@ -9,7 +9,6 @@ import {
     type FormStore,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { cn } from 'cn';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -42,6 +41,7 @@ import {
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A block of the list: its type's name, and the values of that type's fields. */

@@ -13,7 +13,6 @@ import type {
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
 import type { Column as TanStackColumn, ReactTable, Row } from '@tanstack/react-table';
-import { cn } from 'cn';
 import {
     Fragment,
     lazy,
@@ -39,6 +38,7 @@ import { SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 

@@ -1,5 +1,5 @@
-import { cn } from 'cn';
 import type { ComponentProps, ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /**
  * A page's header: its breadcrumbs, then its title and description beside its actions, which share the row with the

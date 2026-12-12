@@ -23,7 +23,6 @@ import {
     type OptionLabels,
 } from '@halogenhq/core';
 import type { UploadTarget } from '@halogenhq/core/upload';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
@@ -36,6 +35,7 @@ import { chunks, lazyExport, valueChunk } from '@/components/form-chunks';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**

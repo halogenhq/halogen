@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { cn } from 'cn';
 import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
 
 /** The look of an auth page's secondary link, in a sentence or on a line of its own under the form. */
 export const AUTH_LINK =

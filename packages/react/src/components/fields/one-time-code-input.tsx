@@ -1,10 +1,10 @@
 import { errorId, textValue, type FieldProps, type OneTimeCodeInput } from '@halogenhq/core';
 import { OTPInput, OTPInputGroup, OTPInputSlot } from '@ui-sdk/react/otp-input';
-import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 
 /**
  * A one-time code of digits, one slot each, on UI SDK's OTP input: one native input under the slots, which takes a

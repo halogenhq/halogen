@@ -1,10 +1,10 @@
-import { cn } from 'cn';
 import { FilterIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** An active filter, shown as a chip that removes it. */

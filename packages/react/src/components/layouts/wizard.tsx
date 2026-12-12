@@ -2,7 +2,6 @@ import type { Operation, Step, Wizard } from '@halogenhq/core';
 import { stepper } from '@halogenhq/core/stepper';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
-import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import { createContext, Fragment, use, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
@@ -10,6 +9,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useQueryKey } from '@/hooks/use-query-key';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const parts = createParts(stepper, { root: 'ol', step: 'button' });

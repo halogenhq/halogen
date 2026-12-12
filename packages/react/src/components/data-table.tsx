@@ -51,7 +51,6 @@ import {
 } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { SearchIcon, Settings2Icon } from 'lucide-react';
 import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import {
@@ -107,6 +106,7 @@ import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useListQuery } from '@/hooks/use-list-query';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 

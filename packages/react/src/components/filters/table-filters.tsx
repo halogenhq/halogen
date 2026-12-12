@@ -15,7 +15,6 @@ import {
     isCustomFilter,
     shownFilters,
 } from '@halogenhq/core/filters';
-import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -31,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The controls that only some lists draw load with the first list that has one: the date filter's calendar, the

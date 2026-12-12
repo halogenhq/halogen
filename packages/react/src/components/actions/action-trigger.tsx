@@ -11,7 +11,6 @@ import {
     type RecordActionState,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { clsx, cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
@@ -19,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type TriggerProps = {
@@ -210,8 +210,7 @@ export function TriggerContent({
 function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean }) {
     return (
         <span
-            // Joined rather than merged, which would take `text-count`, a size, for a color that the tint's text overrides.
-            className={clsx(
+            className={cn(
                 'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums',
                 !inline && 'absolute -end-1.5 -top-1.5 ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),

@@ -8,7 +8,6 @@ import {
 } from '@halogenhq/core';
 import { filterTenants, isOtherOrigin, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -22,6 +21,7 @@ import { Separator } from '@/components/ui/separator';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** An entry of the menu as it is drawn: a link, or a button that runs an action. */

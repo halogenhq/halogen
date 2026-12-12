@@ -1,7 +1,7 @@
-import { cn } from 'cn';
 import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 
 type GroupProps = {
     /** What the group's row says, as core's `groupTitle` writes it. */

@@ -6,7 +6,6 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
@@ -15,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { WhenShown } from '@/components/when-shown';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The query string key that names the open manager's tab, whose table the server sends with the page. */

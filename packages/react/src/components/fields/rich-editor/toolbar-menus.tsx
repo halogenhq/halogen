@@ -1,7 +1,6 @@
 import type { MessageKey, RichEditorTool } from '@halogenhq/core';
 import { MenuCheckboxItem } from '@ui-sdk/react/menu';
 import { ToolbarButton } from '@ui-sdk/react/toolbar';
-import { cn } from 'cn';
 import { type RefObject } from 'react';
 import { toolClassName } from '@/components/fields/editor-toolbar';
 import { Icon } from '@/components/icon';
@@ -16,6 +15,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { TOOLS } from './tools';
 import { keepSelection, useTools } from './tools-context';

@@ -1,7 +1,7 @@
 import { colorClass, type Color } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** How an action's button is drawn: filled, outlined, or as its text alone (`ghost` and `link`). */

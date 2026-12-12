@@ -1,5 +1,4 @@
 import { cellState, type CellState, colorClass, type IconColumn, type IconSize } from '@halogenhq/core';
-import { cn } from 'cn';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -7,6 +6,7 @@ import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const SIZES: Record<IconSize, string> = {

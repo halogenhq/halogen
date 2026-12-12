@@ -1,8 +1,8 @@
 import { type Filter, type FilterValue } from '@halogenhq/core';
 import { chosenSummary, placeholder, toList, type FilterOption } from '@halogenhq/core/filters';
-import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export type FilterProps = {

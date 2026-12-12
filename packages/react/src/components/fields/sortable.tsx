@@ -1,9 +1,9 @@
 import { sortable, sortableMessage, type SortableOptions } from '@halogenhq/core/sortable';
 import { createParts, type PartProps } from '@ui-sdk/react/primitive';
-import { cn } from 'cn';
 import { GripVerticalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button' });

@@ -1,5 +1,4 @@
 import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
-import { cn } from 'cn';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { Fragment, use, useRef, useState } from 'react';
 import {
@@ -22,6 +21,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

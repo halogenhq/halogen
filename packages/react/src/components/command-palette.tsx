@@ -3,7 +3,6 @@ import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal
 import { router, usePage } from '@inertiajs/react';
 import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
-import { cn } from 'cn';
 import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
@@ -23,6 +22,7 @@ import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-sear
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

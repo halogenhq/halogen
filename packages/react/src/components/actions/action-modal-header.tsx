@@ -5,12 +5,12 @@ import {
     type Alignment,
     type Translator,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import { TriangleExclamationPointIcon } from 'lucide-react';
 import { type RunOptions } from '@/components/actions/action-runner';
 import { actionLabel } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { AlertDialogMedia } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/cn';
 
 /**
  * The classes of the modal's `modalAlignment`, for its header and for its buttons. Without one, a small modal is

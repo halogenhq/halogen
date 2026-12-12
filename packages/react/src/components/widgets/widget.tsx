@@ -8,7 +8,6 @@ import {
     type Widget,
 } from '@halogenhq/core';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
-import { cn } from 'cn';
 import { lazy, type ReactNode, useEffect } from 'react';
 import { Suspense } from '@/components/suspense';
 import * as grid from '@/components/fields/grid';
@@ -19,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WhenShown } from '@/components/when-shown';
 import { TableWidget } from '@/components/widgets/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
