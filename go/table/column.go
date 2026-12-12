@@ -531,6 +531,9 @@ type bound struct {
 	label   *i18n.Label
 	source  source
 	builtin schema.BuiltinColumn
+	// custom is the column that a component of the host's asset module
+	// draws, in place of a built-in one.
+	custom *schema.CustomColumn
 	// image is whether the column shows images, which the card leaves off
 	// its meta.
 	image bool

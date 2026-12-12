@@ -64,6 +64,9 @@ func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen
 			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee),
 			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
 			halogenwidgets.New(widgets.PostsByCategory{}),
+			halogenwidgets.New(widgets.NextMeetup{Calendar: func(ctx context.Context) (string, error) {
+				return halogen.PageURL(ctx, CalendarPage{})
+			}}),
 		)
 	audience := halogen.NewDashboard[models.User, widgets.DashboardFilters]("audience").
 		Title("Audience").

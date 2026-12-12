@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/webtest"
@@ -69,7 +70,35 @@ func TableWidgetData[W any](t testing.TB, response *webtest.Response) schema.Tab
 	return loadWidget[W, schema.TableWidgetData](t, response, "schema.schema.json#/$defs/TableWidgetData")
 }
 
-func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition string) D {
+// CustomWidgetData returns the data D of the widget W that a component of
+// the host's asset module draws, which the page shows as loadWidget's do,
+// once schema, the component's <name>.schema.json, accepts it:
+//
+//	next := halogentest.CustomWidgetData[widgets.NextMeetup, widgets.NextMeetupData](t, page, schema)
+func CustomWidgetData[W, D any](t testing.TB, response *webtest.Response, schema []byte) D {
+	t.Helper()
+	name := widgetName[W]()
+	data := loadedWidget[W](t, response)
+	compiled := compileProps(t, name, schema)
+	var decoded any
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("the %s widget's data: %v", name, err)
+	}
+	if problems := violations(compiled, decoded, "widget:"+name); len(problems) > 0 {
+		t.Fatalf("the data of the %s widget isn't what its schema describes:\n%s", name, strings.Join(problems, "\n"))
+	}
+	var typed D
+	if err := json.Unmarshal(data, &typed); err != nil {
+		t.Fatalf("the %s widget's data: %v", name, err)
+	}
+
+	return typed
+}
+
+// loadedWidget returns the JSON of the data of the widget W that the page
+// shows: the page's own when W is eager, or else that of the partial reload
+// of the page for W's prop.
+func loadedWidget[W any](t testing.TB, response *webtest.Response) jsontext.Value {
 	t.Helper()
 	name := widgetName[W]()
 	AssertWidgetVisible[W](t, response)
@@ -80,6 +109,14 @@ func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition s
 			t.Fatalf("expected the reload to load the %s widget's data, but it holds none", name)
 		}
 	}
+
+	return data
+}
+
+func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition string) D {
+	t.Helper()
+	name := widgetName[W]()
+	data := loadedWidget[W](t, response)
 	if err := Validate(definition, data); err != nil {
 		t.Fatalf("the %s widget's data breaks the contract: %v", name, err)
 	}

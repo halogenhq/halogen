@@ -20,9 +20,9 @@ filament: TextInput
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/1]{meta='title="admin/customers.go"'}
 
-**Binds to:** a `string`, `int`, `int32`, `int64`, `float32`, `float64` or `numeric.Decimal` field, a type defined over one of the first six, such as a `string` enum, and a pointer to one of the seven for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
+**Binds to:** a field of text, of a signed or unsigned integer type, of `float32` or `float64`, a `numeric.Decimal`, a `uuid.UUID` or a `netip.Addr`, a type defined over text or a number, such as a `string` enum, and a pointer to any of them for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
 
-**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field; a number column refuses `Email`, `Password`, `Tel` and `URL`; `Revealable` and `CurrentPassword` need `Password`. The server binds the input into the column's type before it validates it.
+**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field; a number column refuses `Email`, `Password`, `Tel`, `URL`, `IP`, `IPv4`, `IPv6` and `UUID`; `Revealable` and `CurrentPassword` need `Password`. A `crypt.Encrypted` column takes no field at all, since its value never leaves the server. The server binds the input into the column's type before it validates it.
 
 <details>
 <summary>Boot error</summary>
@@ -77,11 +77,11 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Initial value](#default) | `Default` | a value of the column's type | Start the create page with a value, which a create also writes when the request leaves the field out. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Work the create page's value out for the request, such as from its user. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, and the text's `MaxLength`, `MinLength` and `Regex`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form), with the text's `MaxLength`, `MinLength` and `Regex`, and `IP`, `IPv4`, `IPv6` and `UUID`, which require an address or a UUID in a text column. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Kinds of input
 
-The column chooses numeric or text entry. These setters refine the keyboard and add validation for particular values.
+The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, which the browser checks too, and a `netip.Addr` column an IPv4 or IPv6 address, with no setter. These setters refine the keyboard and add validation for particular values.
 
 ### Email addresses [#email]
 
@@ -131,7 +131,7 @@ The column chooses numeric or text entry. These setters refine the keyboard and 
 
 ## Numbers
 
-A number column takes numeric entry with no setter: a whole number on an integer column, and a number on a float or a `numeric.Decimal` column. A decimal stays text that reads as a number, so that no float rounds its digits. A non-nullable number column writes 0 for an empty input, so add `Required` or a `Default` where 0 isn't what an empty input means.
+A number column takes numeric entry with no setter: a whole number on an integer column, and a number on a float or a `numeric.Decimal` column. A decimal stays text that reads as a number, so that no float rounds its digits. An integer past what a JavaScript number holds exactly, 2^53 - 1 either way, reaches the browser as its text and comes back as text, which the server reads into the column's type. An unsigned column refuses a negative number, and any integer column a number outside its type's range. A non-nullable number column writes 0 for an empty input, so add `Required` or a `Default` where 0 isn't what an empty input means.
 
 ### Numeric text [#numeric]
 

@@ -58,12 +58,12 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 // listProps adds the list's groups of its page's records, which read reads,
 // and the states of an expanding row's entries, an optional prop of the row
 // that ?expand= names, to lazy.
-func (pg *resourcePages[U]) listProps(r *web.Request, query schema.TableQuery, read func() (indexRows, error), lazy inertia.Props) {
+func (pg *resourcePages[U]) listProps(r *web.Request, query schema.TableQuery, read func() (indexRows, error), lazy inertia.Props, lazyLoaded bool) {
 	reads, ok := pg.resource.(groupedReads)
 	if !ok {
 		return
 	}
-	lazy["groups"] = inertia.Lazy(func(ctx context.Context) (schema.Nullable[[]schema.RecordGroup], error) {
+	lazy["groups"] = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[[]schema.RecordGroup], error) {
 		rows, err := read()
 		if err != nil {
 			return schema.Nullable[[]schema.RecordGroup]{}, err

@@ -41,19 +41,19 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 		return nil, err
 	}
 
-	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Stat(ctx, "Revenue")
+	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Label("Revenue").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Stat(ctx, "New orders")
+	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Label("New orders").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	customersStat, err := widgets.Count(customers).ComparePrevious(joinedAt, 30).Stat(ctx, "New customers")
+	customersStat, err := widgets.Count(customers).ComparePrevious(joinedAt, 30).Label("New customers").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	averageStat, err := widgets.Avg(paid, total).ComparePrevious(placedAt, 30).Stat(ctx, "Average order")
+	averageStat, err := widgets.Avg(paid, total).ComparePrevious(placedAt, 30).Label("Average order").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

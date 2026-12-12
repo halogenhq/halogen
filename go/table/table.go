@@ -89,6 +89,7 @@ type Table struct {
 	countLimit     int
 	searchMode     schema.SearchMode
 	searchLanguage string
+	lazyLoaded     bool
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -422,6 +423,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
 		&table.Schema.WithoutPagination:       t.clientSide,
+		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
 			*flag = new(true)
@@ -515,7 +517,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	t.present(&table.Schema, names)
 	for _, column := range columns {
 		label := column.label
-		column, err := schema.ColumnOf(column.builtin)
+		column, err := column.schema()
 		if err != nil {
 			problems = append(problems, err)
 			continue

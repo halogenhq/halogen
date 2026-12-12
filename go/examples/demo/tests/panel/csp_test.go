@@ -20,7 +20,8 @@ func TestStyleElementsNeedTheResponsesNonceAsScriptsDo(t *testing.T) {
 	for _, want := range []string{
 		"script-src 'nonce-" + nonce + "' 'strict-dynamic';",
 		"; style-src-elem 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline';",
-		"; img-src 'self' data: blob:;",
+		// The venues' maps draw OpenStreetMap's tiles.
+		"; img-src 'self' data: blob: https://tile.openstreetmap.org;",
 	} {
 		if !strings.Contains(policy, want) {
 			t.Errorf("the policy doesn't hold %q: %s", want, policy)

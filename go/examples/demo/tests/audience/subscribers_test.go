@@ -87,8 +87,24 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 		"duc luu":   duc,
 		"ĐỨC":       duc,
 	} {
-		list := moderator.Get("/admin/forge/subscribers?search=" + url.QueryEscape(search)).AssertOK()
+		list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search="+url.QueryEscape(search)).AssertOK())
 		halogentest.AssertCountTableRecords(t, list, 1)
 		halogentest.AssertCanSeeTableRecords(t, list, found.ID)
 	}
+}
+
+func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
+	client := tests.New(t)
+	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+
+	// The list's first response holds its frame and widgets, and defers its
+	// readers and what goes with them, which the page asks for at once.
+	list := moderator.Get("/admin/forge/subscribers").AssertOK().
+		AssertProp("resource.table.isLazyLoaded", true).
+		AssertPropMissing("records").
+		AssertPropMissing("query").
+		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")
+	loaded := halogentest.LoadTable(t, list)
+	halogentest.AssertCountTableRecords(t, loaded, 500)
+	loaded.AssertProp("query.page", 1)
 }

@@ -121,7 +121,8 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 				// The team searches and filters the list rather than reading
 				// it to its end, so the list counts its first 10,000 readers
 				// and no more, and a search narrows it to an exact count.
-				CountLimit(10_000)
+				CountLimit(10_000).
+				LazyLoaded()
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook

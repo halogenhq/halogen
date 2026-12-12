@@ -57,7 +57,7 @@ Generate the resource:
 laravel make:halogen-resource Product --generate
 ```
 
-The generator reads the model and its table and writes `admin/products.go`, with a policy that allows every ability and a warning to narrow it. Its last line asks you to list the resource with `.Resources(Products())` on the panel: add that call in `admin/panel.go`. Then replace the generated resource with this declaration, which names the policy, the decimal price input and the money column:
+The generator reads the model and its table and writes `admin/products.go`, with a policy that allows every ability and a warning to narrow it, and `admin/products_test.go` beside it. It warns when `database/factories` has no factory that the test creates its records with. Its last line asks you to list the resource with `.Resources(Products())` on the panel: add that call in `admin/panel.go`. Then replace the generated resource with this declaration, which names the policy, the decimal price input and the money column:
 
 ::include[../../../go/examples/shop/docs/getting-started/quickstart/admin/products.go#getting-started/quickstart/6]{meta='title="admin/products.go"'}
 
@@ -75,14 +75,14 @@ These outcomes come from validation and policy checks on the server. [How a pane
 
 ## Request checks and schema snapshots cover the resource
 
-The generator writes no test, so add one. Shop runs this file against its own products resource, and Shop's `tests.New` builds the application on its seed for each test:
+Use the generated test file. The application's `tests.New` builds the application for each test, and `factories.User` and `factories.Product` make its records:
 
-::include[../../../go/examples/shop/docs/getting-started/quickstart/tests/products_test.go#getting-started/quickstart/7]{meta='title="tests/products_test.go"'}
+::include[../../../go/examples/shop/admin/products_test.go#getting-started/quickstart/7]{meta='title="admin/products_test.go"'}
 
-The factory leaves stock at zero, which lets the smoke test's user delete the product under your policy. `AssertResourceSmoke` compares requests with policy answers: it walks the list with each sort, filter and tab, opens the create and edit pages, updates the record, deletes it and creates it again, and checks every page it reads against the contract. `AssertSchemaSnapshot` records the schema that the user sees in `testdata/snapshots/products.admin.json` beside the test. Its last argument names the role of the file; it takes any string type, so an application without roles passes a label such as `"user"`. Run:
+The factory leaves stock at zero, which lets the smoke test's user delete the product under your policy. `AssertResourceSmoke` compares requests with policy answers: it walks the list with each sort, filter and tab, opens the create and edit pages, updates the record, deletes it and creates it again, and checks every page it reads against the contract. `AssertSchemaSnapshot` records the schema that the user sees in `admin/testdata/snapshots/products.user.json`. Its last argument names the role of the file; it takes any string type, so an application with roles passes the user's role, such as `models.RoleAdmin`. Run:
 
 ```shell
-go test ./tests -run TestProducts
+go test ./admin -run TestProducts
 ```
 
 A missing snapshot is written for review and fails its assertion. Read it before accepting the file, then rerun the command. Commit the reviewed snapshot with the declaration.

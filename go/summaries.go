@@ -37,7 +37,7 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 	}
 	// The order of the records changes no summary.
 	query.Sort = nil
-	matching, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	matching, _, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
 	if err != nil {
 		return nil, err
 	}

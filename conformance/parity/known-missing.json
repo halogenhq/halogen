@@ -28,22 +28,12 @@
         },
         {
             "language": "go",
-            "declaration": "tables/table-lazy-loaded",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/table-query",
             "phase": "P70"
         },
         {
             "language": "go",
             "declaration": "tables/summaries",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/lazy-column-state",
             "phase": "P70"
         },
         {
@@ -59,11 +49,6 @@
         {
             "language": "go",
             "declaration": "tables/reordering",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/custom-colors",
             "phase": "P70"
         }
     ]

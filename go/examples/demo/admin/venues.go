@@ -48,6 +48,10 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					KeyLabel("Detail").
 					ValueLabel("Value").
 					ColumnSpanFull(),
+				entries.NewCustomEntry(&v.Location, "LocationEntry").
+					Props(LocationProps{Zoom: 16}).
+					Label("Location").
+					ColumnSpanFull(),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label("Meetups").
 					Placeholder("No meetups yet").
@@ -166,6 +170,12 @@ func venueForm(v *models.Venue) *form.Form {
 			MaxFiles(10).
 			PanelLayout(schema.PanelLayoutGrid).
 			AppendFiles().
+			ColumnSpanFull(),
+		// Hanoi, where most of the venues are, until the organiser drops a
+		// pin.
+		form.NewCustomField(&v.Location, "MapPicker").
+			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 12}).
+			Label("Location").
 			ColumnSpanFull(),
 	).Columns(2)
 }

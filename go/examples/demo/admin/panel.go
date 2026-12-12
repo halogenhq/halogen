@@ -118,9 +118,10 @@ func Panel() *halogen.Panel[models.User] {
 		// over the server's 16 MB refuses.
 		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again.").
 		// The newsroom's log shows what the strict policy refused, as when a
-		// plugin's update injects a style.
+		// plugin's update injects a style. The venues' maps draw
+		// OpenStreetMap's tiles.
 		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-			return csp.ReportToPanel()
+			return csp.ReportToPanel().Add(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org")
 		}).
 		DatabaseNotifications(Notifications).
 		SavedViews(SavedViews).

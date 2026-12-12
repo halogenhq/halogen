@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin"
 	"demo/models"
 	"demo/policies"
 	"demo/tests"
@@ -230,7 +231,8 @@ func desk() *halogen.Panel[models.User] {
 			}).
 			Table(func(p *models.Post) *table.Table {
 				return table.New(table.NewTextColumn(&p.Title))
-			}))
+			}),
+			admin.Tags())
 }
 
 // linkedPosts returns how many posts the tag of key tags.
