@@ -5,6 +5,10 @@
     "---Guides---",
     "panel-access",
     "password-reset",
-    "email-verification"
+    "email-verification",
+    "email-change",
+    "social-login",
+    "password-confirmation",
+    "impersonation"
   ]
 }

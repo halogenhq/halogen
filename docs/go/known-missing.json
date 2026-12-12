@@ -586,7 +586,8 @@
     },
     {
       "page": "testing/accounts",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "passkey challenges and test helpers for starting with a confirmed password or an impersonated user need T70.41"
     },
     {
       "page": "testing/actions",
@@ -652,16 +653,9 @@
       "reason": "the panel's own login fields need configurable defaults (T70.18)"
     },
     {
-      "page": "users-and-access/email-change",
-      "phase": "P70"
-    },
-    {
       "page": "users-and-access/guest-access",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/impersonation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "guest View pages need the read-only form fallback and policy-scoped relationship labels (T70.41). Record stores and the login link for panels with WithoutLogin need T70.38"
     },
     {
       "page": "users-and-access/login",
@@ -672,10 +666,6 @@
       "page": "users-and-access/mfa",
       "phase": "P70",
       "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
-    },
-    {
-      "page": "users-and-access/password-confirmation",
-      "phase": "P70"
     },
     {
       "page": "users-and-access/policies",
@@ -689,11 +679,8 @@
     },
     {
       "page": "users-and-access/registration",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/social-login",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "make:halogen-page --registration, RegistrationRouteSlug and the EndsWith rule need T70.41. WithoutLogin and tenant registration pages need T70.38"
     },
     {
       "page": "widgets/write-a-widget",
