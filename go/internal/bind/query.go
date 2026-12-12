@@ -23,9 +23,11 @@ const (
 
 // ParseQuery returns the list's query that rawQuery, a query string without
 // its ?, asks of table, as contract/v1/query.schema.json reads it: search,
-// which the table's searchable columns take; sort, a comma-separated list of
-// its sortable columns, each -column from the highest value down, or else
-// the table's default sort; filter[name], filter[name][] and
+// which the table's searchable columns take; search_columns[name], the
+// search of a column that searches on its own; sort, a comma-separated list
+// of its sortable columns, each -column from the highest value down, or
+// else the table's default sort, but for a full-text search, which orders
+// what it finds by relevance; filter[name], filter[name][] and
 // filter[name][field], its filters' values, or else their defaults while
 // the query string sets none of them, which an empty filter[] does; tab or
 // filter[tab], one of its tabs, or else its default tab or its first; page, or cursor for a
@@ -78,6 +80,11 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		default:
 			if brackets, ok := strings.CutPrefix(key, "filter"); ok {
 				readFilterKey(query.Filters, brackets, value)
+			} else if name, ok := strings.CutPrefix(key, "search_columns["); ok {
+				name = strings.TrimSuffix(name, "]")
+				if _, individual := table.Individual[name]; individual {
+					query.SearchColumns[name] = value
+				}
 			}
 		}
 	}
@@ -86,7 +93,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			delete(query.Filters, name)
 		}
 	}
-	if len(query.Sort) == 0 {
+	if len(query.Sort) == 0 && !table.OrdersByRelevance(query) {
 		if level := table.Schema.DefaultSort; level != nil {
 			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
 		}

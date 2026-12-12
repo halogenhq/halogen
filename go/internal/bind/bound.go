@@ -219,6 +219,19 @@ type Table struct {
 	Simple bool
 	// CountLimit is the most records that the list counts, or 0 for all.
 	CountLimit int
+	// SearchMode is how ?search= matches the searchable columns, as
+	// Contains does when empty.
+	SearchMode schema.SearchMode
+	// SearchLanguage is PostgreSQL's text search configuration of a
+	// full-text search, or "" for english.
+	SearchLanguage string
+	// FullText are the searchable text columns that the search folds, which
+	// the model's full-text index covers, as a user who sees every column
+	// searches them.
+	FullText []string
+	// Individual are the columns that search on their own,
+	// ?search_columns[name]=, by name, each with what its search looks in.
+	Individual map[string]Searched
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
@@ -273,9 +286,31 @@ type Table struct {
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
 }
 
-// Searched returns the columns that the table's search looks in.
+// Searched returns the columns that the table's search looks in, and how it
+// matches them. A full-text search whose index covers a column withheld
+// from the user matches as Contains does, since MySQL and MariaDB read an
+// index only over all the columns that it covers, and a match in the
+// withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	return Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated}
+	searched := Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched.Key, _ = KeyColumn(t.Model)
+	if t.SearchMode == schema.SearchModeFullText {
+		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {
+			searched.Mode = schema.SearchModeContains
+		} else {
+			searched.FullText = t.FullText
+		}
+	}
+
+	return searched
+}
+
+// OrdersByRelevance reports whether the list orders the records that query
+// finds by their relevance to its search, as a full-text search does while
+// the list asks for no sort.
+func (t *Table) OrdersByRelevance(query schema.TableQuery) bool {
+	return query.Search != nil && len(query.Sort) == 0 && t.Searched().Mode == schema.SearchModeFullText &&
+		len(searchTerms(*query.Search)) > 0
 }
 
 // Columns returns the columns of the model t that may hold NULL, its
@@ -318,6 +353,10 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
 	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), out)
+	narrowed.Individual = maps.Clone(t.Individual)
+	for _, name := range withheld {
+		delete(narrowed.Individual, name)
+	}
 	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
 		for _, name := range withheld {
 			if related, ok := t.Related[name]; ok && related == column {

@@ -14,11 +14,12 @@ import (
 
 // List returns b, the query of the records that the user may reach, as the
 // list's page reads it for query: loading what its columns show, keeping
-// the records whose searchable columns contain each word of the search and
-// those that its filters and its open tab keep, in the sort's order and
-// then key's, in the direction of the sort's last level, so that a page
-// holds the same records each time.
-func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string) (*model.Builder[M], error) {
+// the records that the searches find and those that its filters and its
+// open tab keep, in the sort's order, or by relevance to a full-text search
+// while it asks for none, then key's, in the direction of the sort's last
+// level, so that a page holds the same records each time. It reports
+// whether a search engine found more records than the list reads.
+func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string) (*model.Builder[M], bool, error) {
 	if relations := table.Relations(); len(relations) > 0 {
 		b = b.With(relations...)
 	}
@@ -35,12 +36,15 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 			b = b.WithAvg(aggregate.Relation, aggregate.Column)
 		}
 	}
-	if query.Search != nil {
-		b = Search(ctx, b, table.Searched(), *query.Search)
-	}
-	b, err := Narrow(ctx, b, table, query)
+	b, capped, err := Searches(ctx, b, table, query)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if b, err = Narrow(ctx, b, table, query); err != nil {
+		return nil, false, err
+	}
+	if table.OrdersByRelevance(query) {
+		b = Relevance(ctx, b, table.Searched(), *query.Search)
 	}
 	var sorted []string
 	descending := false
@@ -60,7 +64,34 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 		b = b.OrderBy(key)
 	}
 
-	return b, nil
+	return b, capped, nil
+}
+
+// Searches keeps b's records to those that query's search finds in the
+// table's searchable columns, and those that each of its columns' own
+// searches finds in the column, and reports whether a search engine found
+// more records than the list reads. A column's own search matches the text
+// that the column contains, through a trigram index in Trigram mode.
+func Searches[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery) (*model.Builder[M], bool, error) {
+	capped := false
+	if query.Search != nil {
+		var err error
+		if b, capped, err = Search(ctx, b, table.Searched(), *query.Search); err != nil {
+			return nil, false, err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(query.SearchColumns)) {
+		searched, ok := table.Individual[name]
+		if !ok {
+			continue
+		}
+		if table.SearchMode == schema.SearchModeTrigram {
+			searched.Mode = schema.SearchModeTrigram
+		}
+		b = containsSearch(ctx, b, searched, searchTerms(query.SearchColumns[name]))
+	}
+
+	return b, capped, nil
 }
 
 // Narrow keeps b's records to those that query's filters and its open tab

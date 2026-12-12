@@ -1207,7 +1207,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, err := bind.List(req, scoped, list, query, r.keyColumn)
+	builder, capped, err := bind.List(req, scoped, list, query, r.keyColumn)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1227,7 +1227,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		records := &schema.SimplePaginator{}
 		rows, err := r.listed(list, columns, paginator, paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
 		paginator, err := builder.CursorPaginate(req, page)
 		if err != nil {
@@ -1236,7 +1236,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		records := &schema.CursorPaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators}, err
+		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
 		paginator, err := builder.SimplePaginate(req, page)
 		if err != nil {
@@ -1245,7 +1245,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		records := &schema.SimplePaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	}
 	paginator, err := r.paginate(req, builder, page)
 	if err != nil {
@@ -1254,7 +1254,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	records := &schema.Paginator{}
 	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
+	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 }
 
 // paginate reads page of builder's records with their total. A table with a
@@ -1332,16 +1332,16 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 	return counts, nil
 }
 
-// matching returns the resource's records that query's search, filters and
-// tab match, within its scope.
+// matching returns the resource's records that query's searches, filters
+// and tab match, within its scope.
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
 		return nil, err
 	}
-	builder := r.scoped(ctx)
-	if query.Search != nil {
-		builder = bind.Search(ctx, builder, list.Searched(), *query.Search)
+	builder, _, err := bind.Searches(ctx, r.scoped(ctx), list, query)
+	if err != nil {
+		return nil, err
 	}
 
 	return bind.Narrow(ctx, builder, list, query)

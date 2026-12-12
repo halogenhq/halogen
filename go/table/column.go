@@ -39,6 +39,8 @@ type column[C any] struct {
 	labelKey               *i18n.Label
 	sortable               bool
 	searchable             bool
+	individually           bool
+	withoutGlobalSearch    bool
 	toggleable             bool
 	toggledHiddenByDefault bool
 	width                  string
@@ -350,10 +352,13 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 		Name:        shown.field.Column,
 		Label:       label,
 		Sortable:    c.sortable,
-		Searchable:  c.searchable,
+		Searchable:  c.searchable && !c.withoutGlobalSearch,
 		Toggleable:  c.toggleable,
 		VisibleFrom: c.visibleFrom,
 		Alignment:   c.alignment,
+	}
+	if c.searchable && c.individually {
+		base.SearchableIndividually = new(true)
 	}
 	if c.toggledHiddenByDefault {
 		base.ToggledHiddenByDefault = new(true)

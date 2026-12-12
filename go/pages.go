@@ -125,6 +125,12 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if filters, ok := pg.filtersProp(r, declared.Table.Filters); ok {
 		lazy["filters"] = filters
 	}
+	if declared.Table.SearchMode == schema.SearchModeEngine {
+		lazy["searchCapped"] = inertia.Lazy(func(context.Context) (bool, error) {
+			read, err := rows()
+			return read.listing.SearchCapped, err
+		})
+	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)

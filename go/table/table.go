@@ -82,6 +82,8 @@ type Table struct {
 	emptyDescription      string
 	emptyIcon             schema.Icon
 	countLimit            int
+	searchMode            schema.SearchMode
+	searchLanguage        string
 	problems              []error
 }
 
@@ -488,7 +490,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, settled(&table))
+	problems = append(problems, settled(&table), t.searchProblem())
+	t.searching(&table)
 
 	return table, errors.Join(problems...)
 }
@@ -529,6 +532,19 @@ func list(table *bind.Table, column bound) error {
 	}
 	if column.base.Searchable && shown.related == nil && shown.computed == nil {
 		table.Searchable = append(table.Searchable, name)
+	}
+	if individually := column.base.SearchableIndividually; individually != nil && *individually {
+		if table.Individual == nil {
+			table.Individual = map[string]bind.Searched{}
+		}
+		switch {
+		case shown.related != nil:
+			table.Individual[name] = bind.Searched{Related: []bind.RelatedColumn{*shown.related}}
+		case shown.computed != nil:
+			table.Individual[name] = bind.Searched{Columns: shown.searchBy}
+		default:
+			table.Individual[name] = bind.Searched{Columns: []string{name}}
+		}
 	}
 	switch {
 	case shown.count != "":
