@@ -91,11 +91,11 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	}{
 		"a date of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Date()) },
-			"as a date",
+			"whose type is string, shows a date",
 		},
 		"yes or no of text": {
 			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status).Boolean()) },
-			"as yes or no",
+			"whose type is string, shows yes or no",
 		},
 		"an icon column without icons": {
 			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status)) },
@@ -131,11 +131,11 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		},
 		"bullets of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Bulleted()) },
-			"a list's, can't show",
+			"holds no list",
 		},
 		"Markdown of a number": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Words).Markdown()) },
-			"a text's, can't show",
+			"holds no text",
 		},
 		"a date style of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).DateTimeTooltip()) },

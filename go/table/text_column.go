@@ -618,7 +618,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		}
 	}
 	if c.format != "" && c.kind != kindComputed && !isMoment(field.Type) {
-		problems = append(problems, fmt.Errorf("the %s column shows a %s as a date, which only a time.Time or a date.Date column holds", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, shows a date, which only a time.Time or a date.Date column holds", field.Column, field.Type))
 	}
 	if c.timezone != "" {
 		problems = append(problems, c.checkTimezone(field))
@@ -677,10 +677,10 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		problems = append(problems, fmt.Errorf("the %s column's date styles and tooltips are a date's, which only a time.Time or a date.Date column holds", field.Column))
 	}
 	if (c.bulleted || c.expandableLimitedList) && !computed && !isList(field.Type) {
-		problems = append(problems, fmt.Errorf("the %s column holds a %s, which Bulleted and ExpandableLimitedList, a list's, can't show", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, holds no list, which Bulleted and ExpandableLimitedList show", field.Column, field.Type))
 	}
 	if (c.rendering != renderNone || c.words > 0 || c.separator != "") && !computed && !isText(field.Type) {
-		problems = append(problems, fmt.Errorf("the %s column holds a %s, which Markdown, HTML, Words and Separator, a text's, can't show", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, holds no text, which Markdown, HTML, Words and Separator show", field.Column, field.Type))
 	}
 	for value, set := range map[**bool]bool{
 		&text.WithoutClick:          c.withoutClick,
@@ -733,7 +733,7 @@ func (c *TextColumn) checkTimezone(field bind.Field) error {
 	case shown == reflect.TypeFor[date.Date]():
 		return fmt.Errorf("the %s column holds a date, which no time zone shifts: drop Timezone", field.Column)
 	case shown != reflect.TypeFor[time.Time]():
-		return fmt.Errorf("the %s column shows a %s in a time zone, which only a time.Time column holds", field.Column, field.Type)
+		return fmt.Errorf("the %s column, whose type is %s, shows a time in a time zone, which only a time.Time column holds", field.Column, field.Type)
 	}
 	if _, err := i18n.LoadZone(c.timezone); err != nil {
 		return fmt.Errorf("the %s column's time zone: %w", field.Column, err)

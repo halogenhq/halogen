@@ -57,7 +57,7 @@ func (c *ColorColumn) bind(probe *bind.Probe) (bound, error) {
 		text = text.Elem()
 	}
 	if shown.computed == nil && !list && text.Kind() != reflect.String {
-		problems = append(problems, fmt.Errorf("the %s column shows CSS colors, which its column, a %s, doesn't hold: use a string column, or a list of them", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column shows CSS colors, which its column, whose type is %s, doesn't hold: use a string column, or a list of them", field.Column, field.Type))
 	}
 	if c.wrap && !list {
 		problems = append(problems, fmt.Errorf("the %s column shows one color, which Wrap doesn't apply to", field.Column))

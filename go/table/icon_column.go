@@ -157,7 +157,7 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	var problems []error
 	isBool := field.Type.Kind() == reflect.Bool || field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Bool
 	if c.boolean && !isBool {
-		problems = append(problems, fmt.Errorf("the %s column shows a %s as yes or no, which only a bool column holds", field.Column, field.Type))
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, shows yes or no, which only a bool column holds", field.Column, field.Type))
 	}
 	if c.boolean && len(c.icons) > 0 {
 		problems = append(problems, fmt.Errorf("the %s column shows yes or no and icons by value: keep one", field.Column))
