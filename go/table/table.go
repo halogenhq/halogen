@@ -92,6 +92,8 @@ type Table struct {
 	searchMode     schema.SearchMode
 	searchLanguage string
 	lazyLoaded     bool
+	infiniteScroll bool
+	wholeSearch    bool
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -338,7 +340,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
-	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
+	table := bind.Table{WholeSearch: t.wholeSearch, Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
@@ -443,6 +445,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
 		&table.Schema.WithoutPagination:       t.withoutPagination,
+		&table.Schema.InfiniteScroll:          t.infiniteScroll,
 		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
@@ -550,7 +553,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem())
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	t.searching(&table)
 
 	return table, errors.Join(problems...)

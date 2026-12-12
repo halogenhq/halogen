@@ -82,6 +82,21 @@ func AssertCellEnabled(t testing.TB, response *webtest.Response, key any, name s
 // list page, carries a read-only state for its cell of the column name.
 func cellDisabled(t testing.TB, response *webtest.Response, key any, name string) bool {
 	t.Helper()
+	state := cellState(t, response, key, name)
+	return state.Disabled != nil && *state.Disabled
+}
+
+// AssertCellLabel checks the label that a relationship select renders for a record.
+func AssertCellLabel(t testing.TB, response *webtest.Response, key any, name, want string) {
+	t.Helper()
+	state := cellState(t, response, key, name)
+	if state.Label == nil || *state.Label != want {
+		t.Errorf("the %s cell of record %v should show %q, got %+v", name, key, want, state)
+	}
+}
+
+func cellState(t testing.TB, response *webtest.Response, key any, name string) schema.CellState {
+	t.Helper()
 	p := listPage(t, response)
 	resource := listResource(t, p)
 	for _, row := range tableRecords(t, p).Data {
@@ -95,10 +110,9 @@ func cellDisabled(t testing.TB, response *webtest.Response, key any, name string
 				t.Fatalf("the record %v's cells: %v", key, err)
 			}
 		}
-		state := cells[name]
-		return state.Disabled != nil && *state.Disabled
+		return cells[name]
 	}
 	t.Fatalf("the list shows no record %v", key)
 
-	return false
+	return schema.CellState{}
 }

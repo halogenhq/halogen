@@ -834,6 +834,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
+	if action.HandleCollection != nil {
+		return pg.runCollection(r, trace, action, keys, run.Versions, input)
+	}
 	if action.Atomic {
 		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
 	}
@@ -1352,7 +1355,7 @@ func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, e
 		return nil, err
 	}
 
-	return input, checkChosen(r, pg.resource, action.Inputs, input)
+	return pg.withSelection(r, action, input, checkChosen(r, pg.resource, action.Inputs, input))
 }
 
 // checkChosen checks that each relationship select of a modal's inputs

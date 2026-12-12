@@ -79,6 +79,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
+	through             *parentScope[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
 	shared              bool
 	simple              bool
@@ -816,7 +817,7 @@ func (r *Resource[M, U]) boot() []error {
 		r.routeKey = named.RouteKeyName()
 	}
 
-	problems := r.policyProblems()
+	problems := append(r.policyProblems(), r.parentProblem())
 	probe, p := bind.NewProbe[M]()
 	if r.title != nil {
 		field, err := r.title(probe, p)
@@ -1053,7 +1054,7 @@ func (r *Resource[M, U]) IsSimple() bool {
 // HasTenantOwnership reports whether the resource names its tenant's column
 // or shares its records across tenants.
 func (r *Resource[M, U]) HasTenantOwnership() bool {
-	return r.owner != nil || r.shared
+	return r.owner != nil || r.through != nil || r.shared
 }
 
 // Declared returns the resource's schema as the user on ctx sees it:
@@ -1198,6 +1199,9 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
 	}
+	if r.through != nil {
+		builder = r.through.narrow(ctx, builder)
+	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))
 	}
@@ -1210,7 +1214,7 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 // page or cursor, and per_page, with the table's defaults where it asks for
 // none, and without what the table doesn't allow.
 func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
-	return bind.ParseQuery(req.URL.RawQuery, &r.list)
+	return listQuery(req, &r.list)
 }
 
 // Index returns the page of records that query asks for, within the
@@ -1231,7 +1235,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, capped, err := bind.List(req, scoped, list, query, r.keyColumn)
+	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1253,14 +1257,14 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
-		paginator, err := builder.CursorPaginate(req, page)
+		paginator, err := r.cursorPage(req, builder, page, query)
 		if err != nil {
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		return Listing{Records: schema.Records{Cursor: records}, scroll: paginator.ScrollMetadata(), Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
 		paginator, err := builder.SimplePaginate(req, page)
 		if err != nil {

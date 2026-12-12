@@ -34,6 +34,7 @@ func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.
 		return bind.Editable{}, false, err
 	}
 	column, ok := table.Editable[name]
+	column.InfiniteScroll = deref(table.Schema.InfiniteScroll)
 
 	return column, ok, nil
 }
@@ -45,7 +46,7 @@ func (r *Resource[M, U]) editableProblems() []error {
 	var problems []error
 	for _, name := range slices.Sorted(maps.Keys(r.list.Editable)) {
 		if !slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
-			return input.Field.Column == name && input.Writes(OperationEdit)
+			return input.Field.Column == name && input.Writes(OperationEdit) && writesChoice(r.list.Editable[name], input)
 		}) {
 			problems = append(problems, fmt.Errorf("its table's %s column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit", name))
 		}
@@ -148,7 +149,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Back()
+	return columnRedirect(r, column)
 }
 
 // cellRequest returns r as the edit page's save of the column name alone,
@@ -176,9 +177,9 @@ func isChoice(column bind.Editable, value any) bool {
 	case nil:
 		return column.Clears
 	case string:
-		return slices.Contains(column.Options, value)
+		return column.Relationship != nil || slices.Contains(column.Options, value)
 	case float64:
-		return slices.Contains(column.Options, strconv.FormatFloat(value, 'f', -1, 64))
+		return column.Relationship != nil || slices.Contains(column.Options, strconv.FormatFloat(value, 'f', -1, 64))
 	}
 
 	return false
