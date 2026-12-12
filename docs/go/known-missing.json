@@ -255,7 +255,7 @@
     {
       "page": "panels/clusters",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "resources lack a public cluster setter (T70.41), and placing a member in a cluster per panel needs T70.38"
     },
     {
       "page": "panels/command-palette",
@@ -448,12 +448,12 @@
     {
       "page": "resources/nested-resources",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "nested resource URL helpers need a parent key and deferred parent badges need to reload on child broadcasts (T70.41)"
     },
     {
       "page": "resources/record-pages",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "record forms lack a page-specific access ability, a title callback and version checks on save (T70.41). Tenant-scoped uniqueness needs T70.38"
     },
     {
       "page": "resources/record-stores",
@@ -496,11 +496,6 @@
       "reason": "column URL callbacks and links to a related record need T70.10"
     },
     {
-      "page": "tables/custom-data",
-      "phase": "P70",
-      "reason": "unblocked by T70.27"
-    },
-    {
       "page": "tables/empty-state",
       "phase": "P70",
       "reason": "Table has no EmptyStateAction for a list header action or EmptyState for a render hook's component (T70.10)"
@@ -511,11 +506,6 @@
       "reason": "IconColumn lacks value labels and the IconOnly display option (T70.10, T70.41)"
     },
     {
-      "page": "tables/index",
-      "phase": "P70",
-      "reason": "unblocked by T70.27"
-    },
-    {
       "page": "tables/large-tables",
       "phase": "P70",
       "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
@@ -523,7 +513,7 @@
     {
       "page": "tables/layout",
       "phase": "P70",
-      "reason": "the row color function and the ability that makes a table read-only remain open (T70.27)"
+      "reason": "tables need a per-record color callback and a policy ability for read-only access (T70.27)"
     },
     {
       "page": "tables/relationship-columns",
@@ -538,7 +528,7 @@
     {
       "page": "tables/search",
       "phase": "P70",
-      "reason": "a custom table search function, search on blur and searching an unlisted related column need T70.27"
+      "reason": "tables lack a custom search callback, search on blur and search over an undisplayed relationship field (T70.27)"
     },
     {
       "page": "tables/select-filter",
@@ -548,7 +538,7 @@
     {
       "page": "tables/sort",
       "phase": "P70",
-      "reason": "the default sort accepts stored columns but no named sort function (T70.27)"
+      "reason": "DefaultSortBy needs a named sort callback for orders that stored columns alone cannot express (T70.27)"
     },
     {
       "page": "tables/text-formatting",
@@ -586,7 +576,8 @@
     },
     {
       "page": "testing/accounts",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "passkey challenges and test helpers for starting with a confirmed password or an impersonated user need T70.41"
     },
     {
       "page": "testing/actions",
@@ -638,11 +629,6 @@
       "reason": "the examples select a second panel (T70.38)"
     },
     {
-      "page": "testing/tables",
-      "phase": "P70",
-      "reason": "unblocked by T70.27"
-    },
-    {
       "page": "testing/tenancy",
       "phase": "P70"
     },
@@ -652,16 +638,9 @@
       "reason": "the panel's own login fields need configurable defaults (T70.18)"
     },
     {
-      "page": "users-and-access/email-change",
-      "phase": "P70"
-    },
-    {
       "page": "users-and-access/guest-access",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/impersonation",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "guest View pages need the read-only form fallback and policy-scoped relationship labels (T70.41). Record stores and the login link for panels with WithoutLogin need T70.38"
     },
     {
       "page": "users-and-access/login",
@@ -672,10 +651,6 @@
       "page": "users-and-access/mfa",
       "phase": "P70",
       "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
-    },
-    {
-      "page": "users-and-access/password-confirmation",
-      "phase": "P70"
     },
     {
       "page": "users-and-access/policies",
@@ -689,11 +664,8 @@
     },
     {
       "page": "users-and-access/registration",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/social-login",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "make:halogen-page --registration, RegistrationRouteSlug and the EndsWith rule need T70.41. WithoutLogin and tenant registration pages need T70.38"
     },
     {
       "page": "widgets/write-a-widget",
