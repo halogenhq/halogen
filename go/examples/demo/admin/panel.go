@@ -126,6 +126,7 @@ func Panel() *halogen.Panel[models.User] {
 		}).
 		DatabaseNotifications(Notifications).
 		SavedViews(SavedViews).
+		ActivityLog(Activity).ActivityLogPage(viewActivity()).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, meetups, agenda)...).
 		Dashboards(dashboards(meetups)...).
@@ -159,14 +160,14 @@ func avatar(u *models.User) *string {
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
 // desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which lead the sidebar, the meetups, with
+// under their item, the tags, which editors reach through posts, the meetups, with
 // their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
 func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
-		Tags().NavigationIcon("tags"),
+		Tags().NavigationIcon("tags").WithoutNavigation(),
 		meetups,
 		agenda,
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).

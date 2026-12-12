@@ -81,6 +81,8 @@ macro_rules! cases {
 }
 
 cases! {
+    activity_log_tenant => "activity-log/tenant",
+    global_search_staff_by_role => "global-search/staff-by-role",
     authentication_challenge => "authentication/challenge",
     authentication_recovery_code => "authentication/recovery-code",
     authentication_login => "authentication/login",

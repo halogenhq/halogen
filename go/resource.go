@@ -51,6 +51,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 	Delete  func(record *M) auth.Ability[U]
 	Export  func() auth.Ability[U]
 	Import  func() auth.Ability[U]
+	// ViewActivity can further restrict a record's timeline.
+	ViewActivity func(record *M) auth.Ability[U]
 	// ShareViews lets a user share their views of the list with the team.
 	ShareViews func() auth.Ability[U]
 	Reorder    func() auth.Ability[U]
@@ -66,6 +68,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 //
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
+	withoutActivityLog  bool
+	search              globalSearch[M]
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
@@ -932,6 +936,7 @@ func (r *Resource[M, U]) boot() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootSearch(probe, p)...)
 	problems = append(problems, r.bootTransfers(probe, p, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
 	problems = append(problems, r.bootWidgets()...)
