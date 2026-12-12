@@ -444,6 +444,10 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         Box::pin(super::run::modal_for(self.form.as_ref(), user))
     }
 
+    fn input_json_schema<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, schemars::Schema> {
+        Box::pin(super::run::input_json_schema(self.form.as_ref(), user))
+    }
+
     fn run<'a>(
         &'a self,
         user: &'a P::User,
