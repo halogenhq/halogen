@@ -8,11 +8,11 @@ related:
   - shared/accessibility
 ---
 
-Design tokens give panel components and application content the same colors, spacing and control sizes. Themes override variables; primitives and patterns consume them.
+Design tokens give the panel's components and your own content the same colors, spacing and control sizes. A theme overrides the variables, and the primitives and patterns read them.
 
 ## Stylesheet entries
 
-Import the renderer's stylesheet when building an application theme. A renderer author imports Tailwind, core's `preset.css`, then `tokens.css`, with core's `fonts.css` linked for the fonts. The preset maps variables to utilities and includes pattern styles.
+Import the renderer's stylesheet when you build an application theme. A renderer's author imports Tailwind, core's `preset.css`, then `tokens.css`, and links core's `fonts.css` for the fonts. The preset maps the variables to utilities and carries the patterns' styles.
 
 | Entry | Provides |
 |---|---|
@@ -22,18 +22,18 @@ Import the renderer's stylesheet when building an application theme. A renderer 
 
 ## Colors
 
-These are the base token values. Panel branding or a theme may override them. `--border` is a decorative hairline; `--input` is a control boundary with stronger contrast.
+These are the default theme's values, which the panel's colors or a theme may replace. `--border` is a decorative hairline; `--input` is a control's boundary, with stronger contrast.
 
 | Token | Light | Dark |
 |---|---|---|
 | `--background` | `#f8f9fb` | `#0d0e11` |
-| `--inset` | `#f2f4f6` | `#121315` |
-| `--card` | `#ffffff` | `#16171a` |
-| `--popover` | `#ffffff` | `#1c1e21` |
-| `--row-hover` | `#e8eaee` | `#1f2124` |
+| `--inset` | `#f2f4f6` | `#121417` |
+| `--card` | `#ffffff` | `#191a1d` |
+| `--popover` | `#ffffff` | `#1f2023` |
+| `--row-hover` | `#e8eaee` | `#242629` |
 | `--inverse` | `#121418` | `#eff0f3` |
 | `--inverse-foreground` | `#ffffff` | `#0d0e11` |
-| `--border` | `#e2e4e7` | `#26282c` |
+| `--border` | `#e2e4e7` | `#2c2e31` |
 | `--border-strong` | `#83868e` | `#656970` |
 | `--input` | `#868991` | `#7a7d84` |
 | `--ring` | `#141a94` | `#9bb6ff` |
@@ -45,9 +45,9 @@ These are the base token values. Panel branding or a theme may override them. `-
 | `--sidebar-accent` | `#e7e9ee` | `#1f2024` |
 | `--sidebar-accent-foreground` | `#111419` | `#f4f5f7` |
 | `--sidebar-border` | `#e2e4e7` | `#212327` |
-| `--primary` | `#3654d5` | `#4366e8` |
+| `--primary` | `#3654d5` | `#4c6cd9` |
 | `--primary-foreground` | `#fbfcfe` | `#ffffff` |
-| `--primary-hover` | `#2c46be` | `#3756d6` |
+| `--primary-hover` | `#2c46be` | `#3f5dc8` |
 | `--primary-subtle` | `#ebf0fd` | `#18213b` |
 | `--primary-text` | `#324fcf` | `#90aefe` |
 | `--success` | `#1e8347` | `#329d5a` |
@@ -73,7 +73,7 @@ These are the base token values. Panel branding or a theme may override them. `-
 | `--gray` | `#656970` | `#7d8088` |
 | `--gray-foreground` | `#ffffff` | `#0c0d0f` |
 | `--gray-hover` | `#4f5359` | `#8f929a` |
-| `--gray-subtle` | `#eff0f3` | `#25262a` |
+| `--gray-subtle` | `#eff0f3` | `#28292d` |
 | `--gray-text` | `#4f5359` | `#c1c4c9` |
 | `--chart-1` | `#3e5ed8` | `#668af9` |
 | `--chart-2` | `#1d9999` | `#36baba` |
@@ -81,7 +81,9 @@ These are the base token values. Panel branding or a theme may override them. `-
 | `--chart-4` | `#c34189` | `#e670ac` |
 | `--chart-5` | `#7c808a` | `#828690` |
 
-Semantic colors have solid, foreground, hover, subtle and text roles. Use `-foreground` on the solid color and `-text` on a surface or subtle tint. A warning's solid foreground is dark; white text isn't appropriate for every semantic solid.
+Light surfaces rise by shadow and dark ones by lightness. In dark mode each surface up is lighter: the card stands 1.1:1 off the page, the popover a step above the card, and a hairline 1.28:1 off a card, close to light mode's 1.27:1. Dark mode's primary keeps less of the brand's chroma than light mode's, so a large fill doesn't glare.
+
+Semantic colors have solid, foreground, hover, subtle and text roles. Use `-foreground` on the solid color and `-text` on a surface or a subtle tint. A warning's solid takes dark text: white isn't right on every semantic solid.
 
 A color that the panel registers beside the six has the same five roles under its name: registering `teal` sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both appearances, so a registered name never replaces a theme token. The schema names that color `custom:teal`. The renderer draws it through the `--tone` variables, which the class `custom-color-teal` binds to its tokens, and a chart series in it uses `--custom-teal`.
 
@@ -99,22 +101,22 @@ A color that the panel registers beside the six has the same five roles under it
 | `--sidebar-width-open`, `--sidebar-width-rail` | `16rem`, `3rem` | Sidebar states |
 | `--radius` | `0.375rem` | Base corner radius |
 
-`--sticky-offset` includes the topbar and visible section links. `--sticky-offset-bottom` accounts for the action bar. Scroll padding leaves focused controls visible around these layers.
+`--sticky-offset` covers the topbar and the section links while they show, and `--sticky-offset-bottom` the action bar. Scroll padding keeps a focused control clear of these layers.
 
-Schema container sizes differ from viewport breakpoints. Containers span `xs` at 20rem through `7xl` at 80rem. Viewport `sm`, `md`, `lg`, `xl` and `2xl` are 40, 48, 64, 80 and 96rem. A dialog's form must follow its own container.
+The schema's container sizes differ from the viewport's breakpoints. Containers span `xs` at 20rem through `7xl` at 80rem; the viewport's `sm`, `md`, `lg`, `xl` and `2xl` are 40, 48, 64, 80 and 96rem. A dialog's form follows its own container.
 
 ## Density
 
-| Token | Comfortable | Compact |
-|---|---|---|
-| `--control-h` | `2.25rem` | `2rem` |
-| `--control-h-sm` | `2rem` | `1.75rem` |
-| `--control-h-lg` | `2.5rem` | `2.25rem` |
-| `--row-h` | `3rem` | `2.5rem` |
-| `--nav-item-h` | `2rem` | `1.75rem` |
-| `--section-padding`, `--field-gap-y` | `1.5rem` | `1rem` |
+| Token | Comfortable | Compact | Utilities |
+|---|---|---|---|
+| `--control-h` | `2rem` | `1.75rem` | `h-control`, `size-control`, `min-h-control` |
+| `--control-h-sm` | `1.75rem` | `1.5rem` | `h-control-sm`, `size-control-sm` |
+| `--control-h-lg` | `2.25rem` | `2rem` | `h-control-lg`, `size-control-lg` |
+| `--row-h` | `3rem` | `2.5rem` | `h-row`, `min-h-row` |
+| `--nav-item-h` | `2rem` | `1.75rem` | `h-nav-item` |
+| `--section-padding`, `--field-gap-y` | `1.5rem` | `1rem` | `p-section`, `gap-y-field` |
 
-Density attributes restate variables so a comfortable table can sit inside a compact panel. On coarse pointers, control heights and `--hit` become `2.75rem` (44px), rows `3.25rem`, navigation `2.75rem`. The `hit-area` utility extends small controls without changing their visible size.
+In the comfortable density the default, small and large control heights are the registry's button and input heights, 32, 28 and 36px, so what you size by the tokens lines up with the primitives beside it; the compact density takes each 4px less. A density attribute restates the variables, so a comfortable table can sit inside a compact panel. On a coarse pointer every control height and `--hit` become `2.75rem` (44px), rows `3.25rem` and navigation items `2.75rem`. The `hit-area` utility extends a small control's target without changing its visible size.
 
 ## Type roles
 
@@ -127,17 +129,19 @@ Density attributes restate variables so a comfortable table can sit inside a com
 | `text-page-title` | 24 / 32px | 600 |
 | `text-stat` | 30 / 36px | 600 |
 
-`text-count` is the count on a trigger's corner, such as an action's badge or the unread notifications. The page-header pattern reduces page titles to 20 / 28px on phones. `--font-sans`, `--font-mono` and `--font-serif` supply the type families. Use tabular figures for comparable numbers.
+`text-count` is the count on a trigger's corner, such as an action's badge or the unread notifications. The page-header pattern sets page titles at 20 / 28px on phones. `--font-sans`, `--font-mono` and `--font-serif` supply the type families. Use tabular figures for numbers that readers compare.
+
+The roles are font sizes. A class merge that doesn't know them, such as tailwind-merge's or `cn`'s default configuration, takes `text-small` for a text color and drops it when a color follows, so a merge in your components lists them in its font-size group, as the React renderer's does.
 
 ## Motion and depth
 
 Durations are `--duration-fast: 100ms`, `--duration-base: 160ms` and `--duration-slow: 220ms`. Reduced motion caps base and slow at the fast duration and removes slide, zoom and spin effects. `--control-transition` lists what a control's hover, focus and invalid states change, its color, border color and ring, for `transition-(--control-transition)`.
 
-`--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg` provide theme-specific shadows. Dark surfaces also separate by lightness. `shadow-scrim` dims the page around a box with `--overlay`, as the image editor does around its crop. Layer tokens are raised 1, sticky 10, shell 20, overlay 40 and toast 50. Menus and dialogs using the browser's top layer don't need arbitrary larger z-index values.
+`--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg` give each theme's shadows. `shadow-scrim` dims the page around a box with `--overlay`, as the image editor does around its crop. The layer tokens are raised 1, sticky 10, shell 20, overlay 40 and toast 50. Menus and dialogs open in the browser's top layer and need no larger z-index.
 
 ## Styling primitives
 
-Compose exported primitives and patterns in custom React content. Use `bg-card`, `text-foreground`, `text-muted-foreground`, `p-page` and the type roles rather than independent color and spacing scales. Verify token overrides for text contrast, boundaries, focus and chart marks in both appearances.
+Compose the exported primitives and patterns in your own React content. Use `bg-card`, `text-foreground`, `text-muted-foreground`, `p-page`, `h-control` and the type roles rather than separate color and spacing scales. Verify a token override for text contrast, boundaries, focus and chart marks in both appearances.
 
 ## See also
 

@@ -1,10 +1,10 @@
 import { colorClass, type Color, type TextInputColumn } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Icon } from '@/components/icon';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { cn } from '@/lib/cn';
 
 /** The text an input shows for the record's value: a dash's empty input for none. */
 function textOf(value: unknown) {

@@ -1,5 +1,4 @@
 import { colorClass, toastPlacement, toastTranslator, type Status } from '@halogenhq/core';
-import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
@@ -12,6 +11,7 @@ import {
     ToastTitle,
     createToaster,
 } from '@/components/ui/toast';
+import { cn } from '@/lib/cn';
 import type { ToastData } from '@/lib/toast';
 
 /**

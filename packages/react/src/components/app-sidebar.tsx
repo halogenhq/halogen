@@ -1,5 +1,4 @@
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
 import { lazy, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -22,6 +21,7 @@ import {
     SidebarRail,
 } from '@/components/ui/sidebar';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
 /** The docked sidebar's id, which the toggles that open and close it control. */

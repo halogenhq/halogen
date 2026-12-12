@@ -116,6 +116,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
 - Queue-fake tests run `BatchAssertions::queued_export_plan` with `app.job` before `assert_export_queued` or `queued_export` can find the batch.
 - A live list doesn't poll while a Reverb connection reaches its panel, as a live widget doesn't.
+- `--control-h`, `--control-h-sm` and `--control-h-lg` are the registry's 32, 28 and 36 px in the comfortable density and 28, 24 and 32 px in the compact one.
+- Dark mode's inset, card, popover, row hover, hairline and neutral tint are lighter, so a card stands 1.1:1 off the page and a hairline 1.28:1 off a card.
+- Dark mode's primary solid and hover keep 85 % of the brand's chroma, in the default theme (`#4c6cd9`) and in `Colors`' derived shades in both editions.
 
 ### Removed
 
@@ -168,6 +171,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Docs previews and the renderer's corpus test draw an infolist's suffix and header actions.
 - A cluster member's `NAVIGATION_ACTIVE_ICON` fails the boot, as `navigation_active_icon` beside `cluster` fails to compile.
 - `TextColumn::relationship` over a to-many relation leaves out the related records in the trash when the related resource soft-deletes them.
+- The React renderer's class merge keeps the type roles before a text color, so the brand monogram keeps `text-small`.
 
 ## [0.2.0] - 2026-12-10
 

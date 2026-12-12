@@ -1,5 +1,4 @@
 import { colorClass, formatDate, proseClass, splitList, type TextEntry } from '@halogenhq/core';
-import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { isBlank } from '@/components/columns/placeholder';
@@ -15,6 +14,7 @@ import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 

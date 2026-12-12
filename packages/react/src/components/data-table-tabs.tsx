@@ -1,9 +1,9 @@
 import { colorClass, type TableTab } from '@halogenhq/core';
 import { cappedCount } from '@halogenhq/core/table';
-import { cn } from 'cn';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

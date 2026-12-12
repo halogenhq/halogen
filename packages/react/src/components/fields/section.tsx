@@ -1,5 +1,4 @@
 import { readStorage, writeStorage, type EntryAction, type FormAction, type Section } from '@halogenhq/core';
-import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -9,6 +8,7 @@ import { sectionId } from '@/components/layouts/table-of-contents';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useRememberedKey } from '@/hooks/use-query-key';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

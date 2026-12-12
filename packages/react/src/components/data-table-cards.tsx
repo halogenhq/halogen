@@ -1,10 +1,10 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
-import { cn } from 'cn';
 import { use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { DataCell, RowsContext, SelectRowCheckbox } from '@/components/data-table-cells';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A split lays its parts side by side once its card is as wide as its container size, and stacks them below it. */

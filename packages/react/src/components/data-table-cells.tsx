@@ -1,12 +1,12 @@
 import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
 import { config, Link } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
 import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and

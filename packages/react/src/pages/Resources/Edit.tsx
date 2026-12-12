@@ -8,7 +8,6 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
@@ -16,6 +15,7 @@ import { RenderHook } from '@/components/render-hook';
 import { formWidth, ResourceForm } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 

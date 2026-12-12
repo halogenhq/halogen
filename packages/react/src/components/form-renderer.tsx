@@ -27,7 +27,6 @@ import {
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
 import { router } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
@@ -55,6 +54,7 @@ import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { cn } from '@/lib/cn';
 
 type Props = {
     store: FormStore;

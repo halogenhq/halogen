@@ -9,11 +9,11 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
 import { Link } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 

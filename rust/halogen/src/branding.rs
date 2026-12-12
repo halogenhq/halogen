@@ -300,13 +300,13 @@ fn style(css: &str) -> String {
 /// ```
 ///
 /// A color takes the brand's hue and chroma into the five tokens that the renderer uses, in light and
-/// dark mode: the solid of buttons, switches and selections; the text on it, white or near-black;
-/// its hover; the subtle background of badges and callouts; and its text on a page, a card or the
-/// subtle. Each starts at the default theme's lightness and moves until its text reads at 4.5:1 and
-/// the primary color's focus ring and chart mark at 3:1 on the theme's surfaces. The primary color
-/// sets the focus ring and the first chart color too. A color that isn't set keeps the theme's, and
-/// [`register`](Self::register) derives further colors beside the six, which builders name with
-/// [`Color::custom`].
+/// dark mode, where the solid and its hover soften the chroma: the solid of buttons, switches and
+/// selections; the text on it, white or near-black; its hover; the subtle background of badges and
+/// callouts; and its text on a page, a card or the subtle. Each starts at the default theme's
+/// lightness and moves until its text reads at 4.5:1 and the primary color's focus ring and chart
+/// mark at 3:1 on the theme's surfaces. The primary color sets the focus ring and the first chart
+/// color too. A color that isn't set keeps the theme's, and [`register`](Self::register) derives
+/// further colors beside the six, which builders name with [`Color::custom`].
 #[derive(Debug, Clone, Default)]
 pub struct Colors {
     palettes: Vec<(Color, Palette)>,

@@ -1,4 +1,4 @@
-import { parse, rgb, wcagContrast } from 'culori';
+import { oklch, parse, rgb, wcagContrast, wcagLuminance } from 'culori';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -111,6 +111,13 @@ describe('density', () => {
         }
     });
 
+    it("sizes the default, small and large controls as the registry's primitives in comfortable, smaller in compact", () => {
+        const heights = (theme: Map<string, string>) =>
+            ['control-h', 'control-h-sm', 'control-h-lg'].map((token) => theme.get(token));
+        expect(heights(light)).toEqual(['2rem', '1.75rem', '2.25rem']);
+        expect(heights(densities.compact)).toEqual(['1.75rem', '1.5rem', '2rem']);
+    });
+
     it('keeps every control and hit area at least 24 px with a mouse in either density', () => {
         for (const theme of [light, densities.compact]) {
             for (const token of ['control-h-sm', 'nav-item-h'])
@@ -123,6 +130,28 @@ describe('density', () => {
         for (const token of ['control-h', 'control-h-sm', 'control-h-lg', 'hit', 'nav-item-h', 'row-h']) {
             expect(rem(coarse.get(token)!)).toBeGreaterThanOrEqual(2.75);
         }
+    });
+});
+
+describe('dark surfaces', () => {
+    it('rise in lightness from the page to the inset, the card and the popover', () => {
+        const luminances = ['background', 'inset', 'card', 'popover'].map((token) =>
+            wcagLuminance(parse(resolve(dark, token))!),
+        );
+        expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
+    });
+
+    it('step apart: a card from the page, a popover from a card, a hairline and a menu item from what they sit on', () => {
+        expect(contrast(dark, 'card', 'background')).toBeGreaterThanOrEqual(1.1);
+        expect(contrast(dark, 'popover', 'card')).toBeGreaterThanOrEqual(1.05);
+        expect(contrast(dark, 'border', 'card')).toBeGreaterThanOrEqual(1.25);
+        expect(contrast(dark, 'accent', 'popover')).toBeGreaterThanOrEqual(1.1);
+    });
+
+    it("soften the primary's chroma", () => {
+        const chroma = (theme: Map<string, string>, token: string) => oklch(parse(resolve(theme, token))!)!.c;
+        for (const token of ['primary', 'primary-hover'])
+            expect(chroma(dark, token)).toBeLessThan(chroma(light, token));
     });
 });
 

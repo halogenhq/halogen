@@ -1,7 +1,7 @@
 import { colorClass, type Color } from '@halogenhq/core';
-import { cn } from 'cn';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /** A banner's tone. */
 export type BannerTone = 'info' | 'success' | 'warning' | 'danger';

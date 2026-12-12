@@ -1,8 +1,8 @@
 import type { Alignment, AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
 export type RenderSchema = (

@@ -8,13 +8,13 @@ import {
     showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { cn } from 'cn';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
 import { Button } from '@/components/ui/button';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

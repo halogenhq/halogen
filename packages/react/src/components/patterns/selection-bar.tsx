@@ -1,7 +1,7 @@
-import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**

@@ -9,7 +9,6 @@ import {
     type EntryComponent,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { lazy, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { isPanelUrl } from '@/components/actions/action-trigger';
@@ -23,6 +22,7 @@ import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 
 // Loaded on the first page that shows code, since it brings CodeMirror.
 const CodeEntryContent = lazy(() =>

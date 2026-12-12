@@ -8,7 +8,8 @@ import (
 )
 
 // The shades of a color that the panel's tokens need, derived from one
-// brand color (DS-02): each slot keeps the brand's hue and chroma, starts at
+// brand color (DS-02): each slot keeps the brand's hue and its chroma up to
+// the slot's limit, softer for the dark theme's solid and hover, starts at
 // the lightness of the default theme's own slot and moves away from what it
 // sits on until it reaches WCAG 2.x contrast against the theme's surfaces.
 // csscolorparser reads the brand color and converts it to and from Oklch;
@@ -105,31 +106,37 @@ type paletteTheme struct {
 	// out, as they do on dark surfaces.
 	isDark bool
 	solid  func(l float64) float64
-	subtle [3]float64
-	text   [2]float64
-	ring   [2]float64
-	chart  [2]float64
+	// solidChroma is the share of the brand's chroma that the solid and its
+	// hover keep: dark surfaces soften it, so that a large fill doesn't
+	// glare.
+	solidChroma float64
+	subtle      [3]float64
+	text        [2]float64
+	ring        [2]float64
+	chart       [2]float64
 }
 
 var lightTheme = paletteTheme{
-	surfaces: [4]rgb{{0xf8, 0xf9, 0xfb}, {0xf2, 0xf4, 0xf6}, white, white},
-	darkText: rgb{0x12, 0x14, 0x18},
-	solid:    func(l float64) float64 { return min(max(l, 0.45), 0.8) },
-	subtle:   [3]float64{0.96, 0.2, 0.04},
-	text:     [2]float64{0.5, 0.2},
-	ring:     [2]float64{0.55, 0.19},
-	chart:    [2]float64{0.53, 0.19},
+	surfaces:    [4]rgb{{0xf8, 0xf9, 0xfb}, {0xf2, 0xf4, 0xf6}, white, white},
+	darkText:    rgb{0x12, 0x14, 0x18},
+	solid:       func(l float64) float64 { return min(max(l, 0.45), 0.8) },
+	solidChroma: 1,
+	subtle:      [3]float64{0.96, 0.2, 0.04},
+	text:        [2]float64{0.5, 0.2},
+	ring:        [2]float64{0.55, 0.19},
+	chart:       [2]float64{0.53, 0.19},
 }
 
 var darkTheme = paletteTheme{
-	surfaces: [4]rgb{{0x0d, 0x0e, 0x11}, {0x12, 0x13, 0x15}, {0x16, 0x17, 0x1a}, {0x1c, 0x1e, 0x21}},
-	darkText: rgb{0x0d, 0x0e, 0x11},
-	isDark:   true,
-	solid:    func(l float64) float64 { return min(max(l+0.06, 0.5), 0.85) },
-	subtle:   [3]float64{0.27, 0.25, 0.05},
-	text:     [2]float64{0.78, 0.14},
-	ring:     [2]float64{0.7, 0.15},
-	chart:    [2]float64{0.66, 0.17},
+	surfaces:    [4]rgb{{0x0d, 0x0e, 0x11}, {0x12, 0x14, 0x17}, {0x19, 0x1a, 0x1d}, {0x1f, 0x20, 0x23}},
+	darkText:    rgb{0x0d, 0x0e, 0x11},
+	isDark:      true,
+	solid:       func(l float64) float64 { return min(max(l+0.06, 0.5), 0.85) },
+	solidChroma: 0.85,
+	subtle:      [3]float64{0.27, 0.25, 0.05},
+	text:        [2]float64{0.78, 0.14},
+	ring:        [2]float64{0.7, 0.15},
+	chart:       [2]float64{0.66, 0.17},
 }
 
 // shades is a color's slots in one theme: its solid, the text on it, its
@@ -151,7 +158,8 @@ func derivePalette(brand oklch) palette {
 
 func deriveShades(brand oklch, theme paletteTheme) shades {
 	at := func(l, chroma float64) oklch { return oklch{l, chroma, brand.hue} }
-	start := at(theme.solid(brand.l), brand.chroma)
+	solidChroma := brand.chroma * theme.solidChroma
+	start := at(theme.solid(brand.l), solidChroma)
 	first := toRGB(start)
 	foreground := theme.darkText
 	if contrast(white, first) >= contrast(theme.darkText, first) {
@@ -165,7 +173,7 @@ func deriveShades(brand oklch, theme paletteTheme) shades {
 	if away {
 		hoverL = solidL + 0.05
 	}
-	_, hover := fit(at(hoverL, brand.chroma), away, []rgb{foreground}, 4.5, 1)
+	_, hover := fit(at(hoverL, solidChroma), away, []rgb{foreground}, 4.5, 1)
 	subtle := toRGB(at(theme.subtle[0], min(brand.chroma*theme.subtle[1], theme.subtle[2])))
 	behindText := append(theme.surfaces[:], subtle)
 	shade := func(slot [2]float64) oklch { return at(slot[0], min(brand.chroma, slot[1])) }

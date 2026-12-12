@@ -1,11 +1,11 @@
 import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { useScrollEdges } from '@/hooks/use-table-scrolling';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

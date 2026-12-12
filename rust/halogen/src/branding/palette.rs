@@ -1,7 +1,8 @@
 //! The shades of a color that the panel's tokens need, derived from one brand color (DS-02): each slot keeps the
-//! brand's hue and chroma, starts at the lightness of the default theme's own slot and moves away from what it sits on
-//! until it reaches WCAG 2.x contrast against the theme's surfaces. `csscolorparser` reads the brand color and `palette`
-//! does the color science; this module holds only Halogen's policy.
+//! brand's hue and its chroma up to the slot's limit, softer for the dark theme's solid and hover, starts at the
+//! lightness of the default theme's own slot and moves away from what it sits on until it reaches WCAG 2.x contrast
+//! against the theme's surfaces. `csscolorparser` reads the brand color and `palette` does the color science; this
+//! module holds only Halogen's policy.
 
 use palette::color_difference::Wcag21RelativeContrast;
 use palette::convert::FromColorUnclamped;
@@ -59,6 +60,9 @@ struct Theme {
     /// Whether text, rings and chart marks get lighter to stand out, as they do on dark surfaces.
     is_dark: bool,
     solid: fn(f64) -> f64,
+    /// The share of the brand's chroma that the solid and its hover keep: dark surfaces soften it, so that a large fill
+    /// doesn't glare.
+    solid_chroma: f64,
     subtle: (f64, f64, f64),
     text: (f64, f64),
     ring: (f64, f64),
@@ -70,6 +74,7 @@ const LIGHT: Theme = Theme {
     dark_text: Rgb::new(0x12, 0x14, 0x18),
     is_dark: false,
     solid: |l| l.clamp(0.45, 0.8),
+    solid_chroma: 1.0,
     subtle: (0.96, 0.2, 0.04),
     text: (0.5, 0.2),
     ring: (0.55, 0.19),
@@ -79,13 +84,14 @@ const LIGHT: Theme = Theme {
 const DARK: Theme = Theme {
     surfaces: [
         Rgb::new(0x0d, 0x0e, 0x11),
-        Rgb::new(0x12, 0x13, 0x15),
-        Rgb::new(0x16, 0x17, 0x1a),
-        Rgb::new(0x1c, 0x1e, 0x21),
+        Rgb::new(0x12, 0x14, 0x17),
+        Rgb::new(0x19, 0x1a, 0x1d),
+        Rgb::new(0x1f, 0x20, 0x23),
     ],
     dark_text: Rgb::new(0x0d, 0x0e, 0x11),
     is_dark: true,
     solid: |l| (l + 0.06).clamp(0.5, 0.85),
+    solid_chroma: 0.85,
     subtle: (0.27, 0.25, 0.05),
     text: (0.78, 0.14),
     ring: (0.7, 0.15),
@@ -123,7 +129,8 @@ impl Palette {
 
 fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     let at = |l, chroma| Oklch { l, chroma, ..brand };
-    let start = at((theme.solid)(brand.l), brand.chroma);
+    let solid_chroma = brand.chroma * theme.solid_chroma;
+    let start = at((theme.solid)(brand.l), solid_chroma);
     let first = to_rgb(start);
     let foreground = if contrast(WHITE, first) >= contrast(theme.dark_text, first) {
         WHITE
@@ -134,7 +141,7 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     let away = foreground != WHITE;
     let (solid_l, solid) = fit(start, away, &[foreground], 4.5, 1.0);
     let hover_l = if away { solid_l + 0.05 } else { solid_l - 0.05 };
-    let (_, hover) = fit(at(hover_l, brand.chroma), away, &[foreground], 4.5, 1.0);
+    let (_, hover) = fit(at(hover_l, solid_chroma), away, &[foreground], 4.5, 1.0);
     let (subtle_l, scale, most) = theme.subtle;
     let subtle = to_rgb(at(subtle_l, (brand.chroma * scale).min(most)));
     let mut behind_text = theme.surfaces.to_vec();
@@ -247,15 +254,57 @@ mod tests {
         }
     }
 
+    // The default cobalt and The Forge's blue, as `go/branding_palette_test.go` derives them: solid, foreground, hover,
+    // subtle, text, ring and chart, in light and dark mode.
+    const SHADES: [(&str, [&str; 7], [&str; 7]); 2] = [
+        (
+            "#3654d5",
+            [
+                "#3654d5", "#ffffff", "#2a44c4", "#ecf2ff", "#3552d3", "#141a94", "#3e5ed8",
+            ],
+            [
+                "#4c6cd9", "#ffffff", "#3f5dc8", "#1c253f", "#99b5ff", "#9bb6ff", "#668af9",
+            ],
+        ),
+        (
+            "#1447e6",
+            [
+                "#1447e6", "#ffffff", "#0834d4", "#ebf2ff", "#2655d3", "#032096", "#3261d8",
+            ],
+            [
+                "#3164e7", "#ffffff", "#2353d6", "#1a263f", "#94b6ff", "#96b8ff", "#5d8cf9",
+            ],
+        ),
+    ];
+
     #[test]
-    fn forge_cobalt_derives_close_to_the_brief() {
-        let Palette { light, dark } = Palette::derive(parse("#3654d5").unwrap());
-        assert_eq!(light.solid, rgb("#3654d5"));
-        assert_eq!(light.foreground, WHITE);
-        assert_eq!(dark.foreground, WHITE);
-        let near = |a: Rgb, b: &str| (oklch(a).l - oklch(rgb(b)).l).abs() < 0.03;
-        assert!(near(dark.solid, "#4366e8") && near(light.text, "#324fcf") && near(dark.text, "#90aefe"));
-        assert!(near(light.subtle, "#ebf0fd") && near(dark.subtle, "#18213b"));
+    fn both_editions_derive_the_same_shades() {
+        for (brand, light, dark) in SHADES {
+            let palette = Palette::derive(parse(brand).unwrap());
+            for (mode, shades, expected) in [("light", palette.light, light), ("dark", palette.dark, dark)] {
+                let derived = [
+                    shades.solid,
+                    shades.foreground,
+                    shades.hover,
+                    shades.subtle,
+                    shades.text,
+                    shades.ring,
+                    shades.chart,
+                ];
+                for (shade, expected) in derived.into_iter().zip(expected) {
+                    assert_eq!(shade, rgb(expected), "{brand} in {mode} mode");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_dark_solid_is_softer_than_the_light_one() {
+        for brand in ["#3654d5", "#1447e6", "#16a34a", "#dc2626", "#9333ea"] {
+            let Palette { light, dark } = Palette::derive(parse(brand).unwrap());
+            assert!(oklch(dark.solid).chroma < oklch(light.solid).chroma, "{brand}");
+            assert!(oklch(dark.hover).chroma < oklch(light.hover).chroma, "{brand}");
+        }
     }
 
     #[test]

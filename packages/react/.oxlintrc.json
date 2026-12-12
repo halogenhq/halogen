@@ -10,9 +10,36 @@
                         "regex": "^cmdk(/|$)",
                         "message": "Build a command menu on UI SDK's `@ui-sdk/react/command` (D54)."
                     },
-                    { "regex": "^tinykeys(/|$)", "message": "Bind keys with UI SDK's `@ui-sdk/react/shortcuts` (D54)." }
+                    {
+                        "regex": "^tinykeys(/|$)",
+                        "message": "Bind keys with UI SDK's `@ui-sdk/react/shortcuts` (D54)."
+                    },
+                    { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }
                 ]
             }
         ]
-    }
+    },
+    "overrides": [
+        {
+            "files": ["src/components/ui/**"],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            { "regex": "^@base-ui(/|$)", "message": "Every primitive comes from UI SDK (D54)." },
+                            {
+                                "regex": "^cmdk(/|$)",
+                                "message": "Build a command menu on UI SDK's `@ui-sdk/react/command` (D54)."
+                            },
+                            {
+                                "regex": "^tinykeys(/|$)",
+                                "message": "Bind keys with UI SDK's `@ui-sdk/react/shortcuts` (D54)."
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
 }

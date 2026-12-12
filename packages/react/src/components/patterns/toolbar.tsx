@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +7,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A control of a toolbar, and its entry in the "More" menu when the row has no room for it. */

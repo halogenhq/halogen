@@ -1,8 +1,8 @@
 import { Toggle } from '@ui-sdk/react/toggle';
 import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar';
-import { cn } from 'cn';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { toggleVariants } from '@/components/ui/toggle';
+import { cn } from '@/lib/cn';
 
 /**
  * An editor's toolbar: `groups` of tools, which `renderTool` renders, set apart by separators. UI SDK's toolbar makes it

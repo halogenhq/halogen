@@ -1,6 +1,5 @@
 import { colorClass, errorId, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
-import { cn } from 'cn';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -20,6 +19,7 @@ import {
 } from '@/components/ui/combobox';
 import { Field, FieldError } from '@/components/ui/field';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** Why the list closes when the person moves on from the input, which keeps the text they typed. */

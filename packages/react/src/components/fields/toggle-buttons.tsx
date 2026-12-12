@@ -1,5 +1,4 @@
 import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
@@ -8,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The toggle's size for each of an action's: the form's controls are `md`. */

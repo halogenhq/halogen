@@ -28,13 +28,13 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { marked } from 'marked';
-import { cn } from 'cn';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */

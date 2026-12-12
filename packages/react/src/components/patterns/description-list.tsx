@@ -1,5 +1,5 @@
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /** A label and its value in a description list. */
 export interface DescriptionItem {
