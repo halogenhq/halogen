@@ -15,8 +15,11 @@ import (
 // home is how the shop did over the last month, with the orders and the
 // customers under Sales, the catalog's products, categories and tags under
 // Catalog, the orders' lines, which the team reaches under their order, and
-// the store's settings, which an admin changes. Its pickers leave out the
-// seconds, since orders are placed and shipped to the minute.
+// the store's settings, which an admin changes. A member resets a forgotten
+// password from the login page, keeps their name and password on their
+// profile, and finds what waits for them, such as a product that runs low,
+// behind the bell. Its pickers leave out the seconds, since orders are placed
+// and shipped to the minute.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		BrandName("Shop").
@@ -25,7 +28,10 @@ func Panel() *halogen.Panel[models.User] {
 			navigation.NewGroup(sales).Icon("shopping-cart"),
 			navigation.NewGroup(catalog).Icon("store"),
 		).
+		PasswordReset().
+		Profile(ProfilePage()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
+		DatabaseNotifications(Notifications).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
 		Pages(SettingsPage())

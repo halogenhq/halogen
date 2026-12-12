@@ -36,7 +36,7 @@
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "actions have no place on dashboards (T70.17), in the user menu (T70.18) or in other panels (T70.38), and there is no ResourceURLAction (T70.17)"
+      "reason": "actions have no place in the user menu (T70.18) or in other panels (T70.38), a schema page has no header actions (T70.20), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
       "page": "actions/queued-actions",
@@ -401,25 +401,19 @@
       "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
-      "page": "notifications/broadcast",
-      "phase": "P70"
-    },
-    {
-      "page": "notifications/database",
-      "phase": "P70"
-    },
-    {
       "page": "notifications/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its Guides and Reference list the toasts guide and the notification options, whose Go pages wait on their own missing pieces"
     },
     {
       "page": "notifications/reference",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a notification's action can't run a record action, as Rust's NotificationAction::run does, and has none of the trigger options Label, Size, Outlined, Badge, IconPosition, LabeledFrom and CountBadge (T70.18)"
     },
     {
       "page": "notifications/toasts",
       "phase": "P70",
-      "reason": "panels have no error notification for a status (T70.15), and Go Shop sends no toast of its own (T70.16)"
+      "reason": "panels have no ErrorNotification or WithoutErrorNotifications for a failed request's toast (T70.15), and a notification's action can't run a record action (T70.18)"
     },
     {
       "page": "pages/custom-pages",
@@ -978,7 +972,7 @@
     {
       "page": "users-and-access/customize-auth-pages",
       "phase": "P70",
-      "reason": "the account pages have no replacements of the application's own and no `Authenticate` hook (T70.18)"
+      "reason": "the panel has no Login, RequestPasswordReset or ResetPassword page types to replace its own account forms, and no Authenticate hook (T70.18)"
     },
     {
       "page": "users-and-access/email-change",
@@ -987,7 +981,7 @@
     {
       "page": "users-and-access/email-verification",
       "phase": "P70",
-      "reason": "email verification waits on the host's verify route, which LG5 brings (T70.18)"
+      "reason": "the panel has no EmailVerification gate over Laravel for Go's auth.MustVerifyEmail and verification routes, with its prompt, its resend and its redirect to the intended page (T70.18)"
     },
     {
       "page": "users-and-access/guest-access",
@@ -1003,7 +997,8 @@
     },
     {
       "page": "users-and-access/login",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel has no LoginRateLimit (T70.23), no Timebox with its overrun warning, LoginRouteSlug or WithoutRevealablePasswords (T70.18), and no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
     },
     {
       "page": "users-and-access/mfa",
@@ -1016,7 +1011,7 @@
     {
       "page": "users-and-access/password-reset",
       "phase": "P70",
-      "reason": "the reset pages have no route slug setters, no replacements of the application's own and no `Timebox` (T70.18's customizable account pages)"
+      "reason": "the reset pages have no RequestPasswordResetRouteSlug or ResetPasswordRouteSlug and no replacements of the application's own, and the panel no Timebox with its overrun warning (T70.18)"
     },
     {
       "page": "users-and-access/policies",
@@ -1025,7 +1020,7 @@
     {
       "page": "users-and-access/profile",
       "phase": "P70",
-      "reason": "there is no `make:halogen-page` (T70.20), no email change (T70.36) and no second factors (T70.34)"
+      "reason": "make:halogen-page writes no profile (T70.20), the profile can't request an email change (T70.36), and there are no second factors (T70.34)"
     },
     {
       "page": "users-and-access/registration",
