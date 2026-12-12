@@ -134,8 +134,8 @@ func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation s
 type chosenKey struct{}
 
 // Chosen gives the rule of a relationship select's value, such as that it
-// is a record of the related model's resource's scope, or nil for another
-// field.
+// is a record of the related model's resource's scope, or the field's
+// Exists rule for another field.
 type Chosen func(ctx context.Context, field bind.Input) (validation.Rule, error)
 
 // WithChosen returns ctx, under which Fill checks each relationship select's
