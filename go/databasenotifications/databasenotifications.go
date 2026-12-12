@@ -10,7 +10,6 @@
 //
 //	laravel.Options{
 //		Packages: []laravel.Package{
-//			react.New(),
 //			notifications,
 //			halogen.NewPanel("admin", policies.ViewPanel).
 //				DatabaseNotifications(notifications),
