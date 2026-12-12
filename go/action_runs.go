@@ -857,7 +857,11 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	scope := pg.resource.Labels().Slug + "|" + name
+	// A run on the edit page counts against its record alone.
+	scope := "form:" + pg.resource.Labels().Slug + "|" + name
+	if run.Action == "update" {
+		scope += "|" + run.Key
+	}
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
