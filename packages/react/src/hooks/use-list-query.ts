@@ -10,7 +10,6 @@ import {
 } from '@halogenhq/core';
 import {
     cappedTotal,
-    LIST_SEARCH,
     listParams,
     namespaced,
     paginationSummary,
@@ -19,7 +18,6 @@ import {
     sameSearches,
     searchDebounce,
     searchParams,
-    sortLevels,
     withoutCarriedTotal,
     withoutNamespace,
     type ListParams,
@@ -121,14 +119,8 @@ export function useListQuery({
         else router.get(base, state, visitOptions);
     };
 
-    /**
-     * Shows a sort or a search of a client-side table, which the browser applies itself, in the list's address and its
-     * `query` prop, without a request.
-     */
-    const showQuery = (changes: ListParams, next: Partial<TableQuery>) => client?.show(base, params(changes), next);
-
     const sortBy = (sort: string | undefined) =>
-        client ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined });
+        client ? client.sort(base, params({ sort }), sort) : visit({ sort, page: undefined });
 
     const applyFilters = (next: Record<string, FilterValue>) => visit({ page: undefined }, next);
     const changeFilter = (name: string, value: FilterValue | undefined) => {
@@ -149,12 +141,9 @@ export function useListQuery({
     const commitSearch = (next = searches) => {
         if (sameSearches(next, searched.current)) return;
         searched.current = next;
-        if (!client) return visit({ ...searchParams(next), page: undefined });
-        const { [LIST_SEARCH]: search, ...columns } = next;
-        showQuery(searchParams(next), {
-            search: search || null,
-            searchColumns: Object.fromEntries(Object.entries(columns).filter(([, value]) => value)),
-        });
+        const changes = searchParams(next);
+        if (client) client.search(base, params(changes), next);
+        else visit({ ...changes, page: undefined });
     };
 
     useEffect(() => {

@@ -462,7 +462,8 @@ function ListTable({
     // search, a filter or a sort ends.
     const reorderable = !!resource.table.reorderable && !embedded && !cards;
     const [reorderingOn, setReordering] = useState(false);
-    const reordering = reorderable && reorderingOn && listsTableOrder(query);
+    const inTableOrder = listsTableOrder(query, resource.table);
+    const reordering = reorderable && reorderingOn && inTableOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The table's expansion, which loads as a prop of the list's page, so that an embedded table has none.
     const expansion = embedded ? undefined : (resource.table.expansion ?? undefined);
@@ -985,7 +986,9 @@ function ListTable({
                             />
                         </Suspense>
                     )}
-                    {reorderable && <ReorderToggle reordering={reordering} onToggle={setReordering} query={query} />}
+                    {reorderable && (
+                        <ReorderToggle reordering={reordering} onToggle={setReordering} inTableOrder={inTableOrder} />
+                    )}
                     {hasFilters && (
                         <div
                             className={cn(

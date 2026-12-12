@@ -250,6 +250,7 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
             .filter(|sql| names(sql, table) && sql.contains("max("))
             .count()
     };
+    // The Author filter's options are whole writers, which its label reads, so the check is of the rows' authors.
     let whole_users = |queries: &[String]| -> Vec<String> {
         queries
             .iter()

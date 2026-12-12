@@ -158,8 +158,18 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
         const page = async (page: Page, name: string) => {
             await page.addStyleTag({ path: fileURLToPath(new URL('visual.css', import.meta.url)) });
             await settle(page);
+            // The queue's cards can still be loading after the widget's request finishes. Measure all ten rows.
+            if (name === 'dashboard') {
+                const queue = widget(page, 'Pending comments');
+                await expect(queue.getByRole('combobox', { name: 'Status' })).toHaveCount(10);
+            }
             const full = await page.evaluate(() => document.documentElement.scrollHeight);
             await page.setViewportSize({ width, height: Math.max(height, full) });
+            // The taller viewport exposes the comments queue's next page and its rows resize the columns.
+            if (name === 'comments-selected') {
+                await expect(page.getByRole('checkbox', { name: 'Select row' }).nth(10)).toBeAttached();
+                await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
+            }
             await settle(page);
             await expectTabsApart(page);
             await expect(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));

@@ -303,7 +303,7 @@ pub(super) fn global_search(
             }
             let builder = builder.filter(::laravel::db::any(branches));
             ::core::result::Result::Ok(match relevance_in(table, &index, search)? {
-                ::core::option::Option::Some((relevance, direction)) => builder.order_by(relevance.order(direction)),
+                ::core::option::Option::Some(relevance) => ranked(builder, &relevance, relevance.direction),
                 ::core::option::Option::None => builder,
             })
         }

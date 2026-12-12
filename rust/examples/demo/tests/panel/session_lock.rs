@@ -94,6 +94,7 @@ async fn a_logout_while_the_bell_polls_stays_logged_out(app: Application) -> lar
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin/login");
+    // A code can only be used once per period.
     app.travel(30.seconds());
     log_in(&app, &editor).await.assert_redirect_to("/admin");
     Ok(())

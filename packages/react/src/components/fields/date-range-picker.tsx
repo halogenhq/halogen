@@ -116,7 +116,12 @@ export function DateRangePickerField({
                                 .filter(Boolean)
                                 .join(' ') || undefined;
                         return (
-                            <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
+                            <div
+                                key={field.id}
+                                data-halogen-field="DateTimePicker"
+                                data-halogen-state={error ? 'invalid' : 'valid'}
+                                className="flex min-w-0 flex-col gap-1.5"
+                            >
                                 <FieldHeading component={field.component} id={field.id} />
                                 <div className="flex flex-wrap items-center gap-2">
                                     <div className={DATE_BOX} style={inputWidth(field.component)}>

@@ -51,9 +51,11 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
     const t = useTranslator();
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
     const keys = [...(content ? [CONTENT] : []), ...tabs.map((tab) => tab.name)];
-    const [open, setOpen] = useQueryKey(RELATION, keys);
+    const [open, setOpen, landed] = useQueryKey(RELATION, keys);
     // Whether the user has opened a tab, whose managers then load at once.
     const [opened, setOpened] = useState(false);
+    // A reload sent before the tab's URL lands carries the URL it was sent from, which Inertia then puts back.
+    const wait = open !== landed;
     const manager = (tab: RelationManagerTab, heading?: boolean, eager = false) => (
         <ManagerSection
             key={tab.name}
@@ -61,6 +63,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
             badge={badges?.[tab.name]}
             heading={heading}
             eager={eager}
+            wait={wait}
             resource={resource}
             record={record}
             readOnly={readOnly}
@@ -126,13 +129,15 @@ type SectionProps = {
     heading?: boolean;
     /** Whether the table loads as it mounts, in a tab that the user opened, rather than once it shows. */
     eager?: boolean;
+    // While the open tab's URL is still being written.
+    wait: boolean;
     resource: Resource;
     record: ResourceRecord;
     readOnly: boolean;
 };
 
 /** One manager's table, under its heading when it has one, which loads when it first shows. */
-function ManagerSection({ tab, badge, heading, eager = false, resource, record, readOnly }: SectionProps) {
+function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
         <h2 id={id} className="section-title flex items-center gap-2">
@@ -144,7 +149,8 @@ function ManagerSection({ tab, badge, heading, eager = false, resource, record, 
     const table = (
         <WhenShown
             prop={managerProp(tab.name)}
-            eager={eager}
+            eager={eager && !wait}
+            wait={wait}
             fallback={
                 <div className="flex flex-col gap-3">
                     {title}

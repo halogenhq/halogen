@@ -5,7 +5,7 @@
 // creates a staff member whose email is unique to the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, logInFresh, test, toast } from './support';
 
 /** A logged-in session of its own, with its own cookies, whose realtime connection never reaches the server. */
 async function session(browser: Browser) {
@@ -15,7 +15,7 @@ async function session(browser: Browser) {
         (url) => url.pathname.startsWith('/app/'),
         () => {},
     );
-    await logIn(page);
+    await logInFresh(page);
     return page;
 }
 

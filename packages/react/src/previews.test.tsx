@@ -64,7 +64,8 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
     if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
     const { unmount } = await act(async () => render(<SceneView scene={scene} />));
-    // A component that loads its chunk, such as the wizard or an action's modal, draws once the chunk is in.
+    // Let lazy components finish importing before checking the content, especially the first chart.
+    await act(() => vi.dynamicImportSettled());
     await waitFor(() => expect(document.body.textContent).not.toBe(''));
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
     if ('actions' in scene) {
@@ -78,6 +79,18 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     }
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
+});
+
+it('opens the restock preview with the footer action its record allows', async () => {
+    const scene = scenes['../../../rust/examples/shop/previews/actions/modals/6.json'];
+    Object.assign(page, scenePage(scene));
+    vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
+    const { unmount } = render(<SceneView scene={scene} />);
+    const modal = within(await screen.findByRole('dialog'));
+    await modal.findByRole('button', { name: 'Restock and activate' });
+    expect(modal.getByRole('button', { name: 'Add to stock' })).toBeTruthy();
+    expect(modal.getByLabelText('Units received', { exact: false })).toBeTruthy();
+    unmount();
 });
 
 /**

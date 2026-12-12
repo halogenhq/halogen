@@ -1,4 +1,5 @@
 import { foldSearch, type Column, type TableQuery } from '@halogenhq/core';
+import { LIST_SEARCH, sortLevels, type ListParams } from '@halogenhq/core/table';
 import { mergeDataIntoQueryString, type RequestPayload } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import {
@@ -58,13 +59,22 @@ export const clientTable: ClientTable = {
             },
         };
     },
-    show: (base, params, next) => {
-        const [url] = mergeDataIntoQueryString('get', base, params as RequestPayload);
-        router.replace({
-            url,
-            preserveState: true,
-            preserveScroll: true,
-            props: (current) => ({ ...current, query: { ...(current.query as TableQuery), ...next } }),
+    sort: (base, params, sort) => showQuery(base, params, { sort: sortLevels(sort) }),
+    search: (base, params, searches) => {
+        const { [LIST_SEARCH]: search, ...columns } = searches;
+        showQuery(base, params, {
+            search: search || null,
+            searchColumns: Object.fromEntries(Object.entries(columns).filter(([, value]) => value)),
         });
     },
 };
+
+function showQuery(base: string, params: ListParams, next: Partial<TableQuery>) {
+    const [url] = mergeDataIntoQueryString('get', base, params as RequestPayload);
+    router.replace({
+        url,
+        preserveState: true,
+        preserveScroll: true,
+        props: (current) => ({ ...current, query: { ...(current.query as TableQuery), ...next } }),
+    });
+}

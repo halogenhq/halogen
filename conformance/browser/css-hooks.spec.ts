@@ -14,12 +14,14 @@ test('the login card carries its hook', async ({ page }) => {
 
 test("the shell's hooks and their states", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/forge/posts');
+    await page.goto('/admin/forge/posts/1');
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await expect(sidebar).toHaveAttribute('data-halogen-sidebar', '');
     await expect(sidebar).toHaveAttribute('data-halogen-state', 'expanded');
-    const topbar = page.getByRole('banner');
-    await expect(topbar).toHaveAttribute('data-halogen-topbar', '');
+    // A <header> inside the shell's <main> is no banner, which axe's landmark-banner-is-top-level keeps it from being.
+    const topbar = page.locator('[data-halogen-topbar]');
+    await expect(topbar, 'the topbar').toHaveCount(1);
+    await expect(topbar).toBeVisible();
     await expect(topbar.locator('[data-halogen-breadcrumbs]'), 'the breadcrumbs in the topbar').toHaveCount(1);
 
     // An item holds its children's items, so the last item that holds a link is the link's own.
@@ -56,7 +58,8 @@ test("a list's tabs, header, rows and cells carry their hooks", async ({ page })
     await expect(row).toHaveAttribute('data-halogen-table-row', '');
     await expect(row).toHaveAttribute('data-halogen-state', 'unselected');
     await expect(row.getByRole('cell').nth(1)).toHaveAttribute('data-halogen-table-cell', /.+/);
-    await row.getByRole('checkbox').check();
+    // The row's selection, apart from the post's "Comments open" column (889401198).
+    await row.getByRole('checkbox', { name: 'Select row' }).check();
     await expect(row, 'a selected row').toHaveAttribute('data-halogen-state', 'selected');
 });
 

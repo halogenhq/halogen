@@ -8,7 +8,7 @@
 // clicked, gets its typed props, marks the coordinate that half a point lacks and round-trips its value through a
 // save, which the location column in the venue's card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
 // creates a venue named for the run.
-import { audit, cards, expect, logIn, test } from './support';
+import { audit, cards, expect, logIn, redirectsNotice, test } from './support';
 
 declare global {
     interface Window {
@@ -16,16 +16,18 @@ declare global {
     }
 }
 
-const NOTICE = 'Renamed posts keep their old /posts/ links.';
-
 test("the plugin's custom element, the host's icon and the panel's hooks", async ({ page }) => {
     await logIn(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
 
-    const notice = page.getByText(NOTICE, { exact: true });
-    await expect(notice, 'the banner is on the edit pages of posts alone').toHaveCount(0);
+    const anyNotice = redirectsNotice(page, false);
+    await expect(anyNotice, 'the banner is on the edit pages of posts alone').toHaveCount(0);
     await page.goto('/admin/forge/posts/1/edit');
-    await expect(notice, "the plugin's render hook shows its banner with its props").toBeVisible();
+    const notice = redirectsNotice(page);
+    await expect(
+        notice,
+        "the plugin's render hook shows its banner with its props, the post's old links",
+    ).toBeVisible();
     expect(
         await notice.evaluate(
             (element) => element.closest('redirects-notice') instanceof customElements.get('redirects-notice')!,
@@ -51,7 +53,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
     await page.goto('/admin/forge/website/redirects');
     await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Redirects');
     await expect(page.locator('[data-halogen-table]'), 'the table').toHaveCount(1);
-    await expect(notice, 'the banner stays off the lists').toHaveCount(0);
+    await expect(anyNotice, 'the banner stays off the lists').toHaveCount(0);
     await audit(page, "the Redirects plugin's list");
 
     await page.goto('/admin/forge/venues/create');
