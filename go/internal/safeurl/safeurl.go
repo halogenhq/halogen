@@ -1,0 +1,65 @@
+// Package safeurl holds the panel's allow-list of the URLs that it links to
+// from the host's data: URL actions, record URLs, entries, notifications'
+// actions and the rich editor's links and images. The renderer checks them
+// again in the browser.
+package safeurl
+
+import (
+	"net/url"
+	"slices"
+	"strings"
+)
+
+// Schemes are the schemes that the panel links to. Any other, such as
+// javascript: or data:, could run script in the panel.
+var Schemes = []string{"http", "https", "mailto", "tel"}
+
+// IsSafe reports whether location is relative, or has one of the Schemes,
+// as a browser reads it: one that hides javascript: behind spaces, control
+// characters, tabs, newlines or capitals is refused too.
+func IsSafe(location string) bool {
+	scheme, ok := Scheme(location)
+	if !ok {
+		return true
+	}
+	if !slices.Contains(Schemes, scheme) {
+		return false
+	}
+	if scheme != "http" && scheme != "https" {
+		return true
+	}
+	// A web URL needs a host, as the URL Standard's special schemes do.
+	parsed, err := url.Parse(clean(location))
+
+	return err == nil && parsed.Host != ""
+}
+
+// clean returns location as the URL Standard's parser starts reading it:
+// with the C0 controls and spaces around it trimmed, and every tab and
+// newline removed.
+func clean(location string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return -1
+		}
+		return r
+	}, strings.TrimFunc(location, func(r rune) bool { return r <= ' ' }))
+}
+
+// Scheme returns location's scheme in lowercase, as a browser reads it, and
+// false for a relative URL.
+func Scheme(location string) (string, bool) {
+	location = clean(location)
+	for i, c := range []byte(location) {
+		switch {
+		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
+		case i > 0 && (c >= '0' && c <= '9' || c == '+' || c == '-' || c == '.'):
+		case i > 0 && c == ':':
+			return strings.ToLower(location[:i]), true
+		default:
+			return "", false
+		}
+	}
+
+	return "", false
+}

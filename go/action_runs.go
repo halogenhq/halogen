@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -191,7 +192,7 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 			}
 		}
 		location, err := action.URL(r, record)
-		if err != nil || location == "" || !isSafeURL(location) {
+		if err != nil || location == "" || !safeurl.IsSafe(location) {
 			return nil, err
 		}
 		return &schema.RecordActionState{URL: &location}, nil
@@ -1021,15 +1022,4 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	}
 
 	return denial.Message, true
-}
-
-// isSafeURL reports whether a URL action may open location: a relative URL,
-// or one over the web, mail or the phone.
-func isSafeURL(location string) bool {
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return false
-	}
-
-	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
 }
