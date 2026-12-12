@@ -368,7 +368,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     let tutorials = id_of("Tutorials").expect("the Tutorials section is seeded");
     create!(SavedView {
         // The HTTP cases name the shared view by its key.
-        id: "01JFG7Q6TTWEEKSTVT0R1A1S00".parse()?,
+        id: "01JFG7Q6TTWEEKSTVT0R1A1S00".parse::<Ulid>()?,
         user_id: editor.id,
         panel: format!("/admin/{}", forge.id),
         resource: "posts",
