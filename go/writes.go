@@ -621,10 +621,6 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	return result, nil
 }
 
-// currentPasswordLimit is how many current passwords a user may try a
-// minute in a panel.
-var currentPasswordLimit = rate.PerMinute(5)
-
 // checkCurrentPasswords checks each filled field of fields that takes the
 // user's current password against their hash, five tries a minute under
 // the user's counter in the panel, and fails on the field of a wrong one. A
@@ -637,7 +633,7 @@ func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[stri
 		if !field.CurrentPassword || password == "" {
 			continue
 		}
-		if _, err := rate.Attempt(req, "halogen.password:"+panelOf(req)+"|"+auth.ID(req), currentPasswordLimit); err != nil {
+		if _, err := rate.Attempt(req, currentPasswordKey(req), currentPasswordLimit); err != nil {
 			return err
 		}
 		if !auth.CheckPassword(req, password) {

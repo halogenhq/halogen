@@ -25,10 +25,12 @@ import (
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
+	p.passwordResetLinkRoute(route)
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")
 			route.Post("/login", p.login)
+			p.passwordResetRoutes(route)
 		})
 		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
 		member.Post("/logout", p.logout).Name("logout")
@@ -37,6 +39,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			member.Get("/", p.dashboard).Name("dashboard")
 			member.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(member)
+			p.pageRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
@@ -44,6 +47,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
 			route.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(route)
+			p.pageRoutes(route)
 		})
 	})
 }

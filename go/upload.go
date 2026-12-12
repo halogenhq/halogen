@@ -118,8 +118,9 @@ type resourceUploads interface {
 // with the field's label, and waits on the panel's files disk for a day,
 // for a save of the form, or a run of the action, in this session. A user
 // uploads 60 files a minute, and with MaxPendingUploadBytes, keeps no more
-// bytes waiting. A schema page's form takes no uploads, and is a 404, since
-// the panel has no schema pages.
+// bytes waiting. A schema page's form, with the page's slug in place of a
+// resource's, takes uploads for a user who may open and submit it; a page's
+// header action takes none, and is a 404.
 func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	owner := files.Owner(auth.ID(r))
 	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
@@ -129,19 +130,7 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	resource := p.resourceBySlug(sent.Resource)
-	if resource == nil || sent.Page != "" || sent.Field == "" {
-		return web.Abort(http.StatusNotFound)
-	}
-	slug := resource.Labels().Slug
-	var field bind.Input
-	target := files.ResourceTarget(slug)
-	if sent.Action != "" {
-		target = files.ResourceActionTarget(slug, sent.Action)
-		field, err = p.actionUploadField(r, resource, sent)
-	} else {
-		field, err = formUploadField(r, resource, sent)
-	}
+	field, target, err := p.uploadTarget(r, sent)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -177,6 +166,36 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(map[string]string{"token": token})
+}
+
+// uploadTarget returns the file field that sent names, of a resource's form
+// or action's modal, or of a schema page's form, and where its uploads go.
+func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
+	notFound := web.Errorf(http.StatusNotFound, "Not Found")
+	if sent.Field == "" {
+		return bind.Input{}, "", notFound
+	}
+	if sent.Page != "" {
+		page := p.pageBySlug(sent.Page)
+		if page == nil || sent.Resource != "" || sent.Action != "" {
+			return bind.Input{}, "", notFound
+		}
+		field, err := page.uploadField(r, sent.Field)
+
+		return field, files.PageTarget(sent.Page), err
+	}
+	resource := p.resourceBySlug(sent.Resource)
+	if resource == nil {
+		return bind.Input{}, "", notFound
+	}
+	slug := resource.Labels().Slug
+	if sent.Action != "" {
+		field, err := p.actionUploadField(r, resource, sent)
+		return field, files.ResourceActionTarget(slug, sent.Action), err
+	}
+	field, err := formUploadField(r, resource, sent)
+
+	return field, files.ResourceTarget(slug), err
 }
 
 // formUploadField returns the file field at sent's field of resource's

@@ -46,6 +46,9 @@ type Panel[U auth.Authenticatable] struct {
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
 	notifications         panelNotifications
+	pages                 []PanelPage[U]
+	profile               PanelPage[U]
+	passwordReset         bool
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -217,6 +220,8 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	problems := append(p.problems(), p.notifications.problems(p.id)...)
+	problems = append(problems, p.pageProblems()...)
+	problems = append(problems, p.passwordResetProblems()...)
 	for _, problem := range p.languages.boot() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}

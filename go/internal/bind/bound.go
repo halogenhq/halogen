@@ -133,6 +133,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// Password is whether the field masks a password, which a schema page
+	// never shows from the data that its mount gives.
+	Password bool
 	// CurrentPassword is whether the field takes the user's current
 	// password, which a write checks against their hash once the input is
 	// valid.
