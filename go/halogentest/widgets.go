@@ -15,8 +15,8 @@ import (
 
 // The assertions on a page's widgets: a dashboard's, or a resource page's
 // header and footer widgets. A widget is named by its type W, as
-// widgets.New names it, so a renamed widget fails to compile its tests
-// rather than pass them.
+// widgets.New names it, by its Name method or else its type's name, so a
+// renamed widget fails to compile its tests rather than pass them.
 
 // AssertWidgetVisible asserts that the page shows the user the widget W.
 func AssertWidgetVisible[W any](t testing.TB, response *webtest.Response) {
@@ -80,7 +80,16 @@ func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition s
 	return decoded
 }
 
+// widgetName returns the name of the widget W: its Name method's, or else
+// its type's name in kebab case.
 func widgetName[W any]() string {
+	if named, ok := any(*new(W)).(interface{ Name() string }); ok {
+		return named.Name()
+	}
+	if named, ok := any(new(W)).(interface{ Name() string }); ok {
+		return named.Name()
+	}
+
 	return halogen.Kebab(reflect.TypeFor[W]().Name())
 }
 

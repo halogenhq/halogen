@@ -39,7 +39,10 @@ type Content interface {
 //	func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error)
 //
 // A widget may also have a Heading(c *Context[U, F]) string method, its
-// heading for the request, and a Description() string method.
+// heading for the request, a Description() string method, and a
+// Name() string method, its name in place of its type's, which keeps its
+// prop and its query string when the type is renamed, or tells apart two
+// types of one name in other packages.
 type Widget[U, F any, C Content] interface {
 	Content(ctx context.Context, c *Context[U, F]) (C, error)
 }
@@ -154,6 +157,12 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			WhenVisible: content.whenVisible(),
 			Model:       content.model(),
 		},
+	}
+	if named, ok := w.(interface{ Name() string }); ok {
+		item.bound.Name = named.Name()
+		if !halogen.IsKebab(item.bound.Name) {
+			item.problems = append(item.problems, fmt.Errorf("the %s widget's name %q isn't in kebab case: give its Name lowercase words and digits between single dashes, such as %q", t.Name(), item.bound.Name, halogen.Kebab(item.bound.Name)))
+		}
 	}
 	if spanned, ok := any(content).(interface {
 		columnSpan() schema.Responsive[schema.ColumnSpan]
