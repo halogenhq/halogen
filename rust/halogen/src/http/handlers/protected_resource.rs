@@ -2,13 +2,13 @@
 //! `/.well-known/oauth-protected-resource{panel}/mcp`, and `POST {panel}/mcp` behind the resource
 //! server, which answers MCP's challenges to a request without a working credential.
 
-use laravel::http::{StatusCode, header};
+use laravel::http::header;
 use laravel::prelude::*;
 
 use crate::ai::oauth::protected_resource_metadata;
 use crate::ai::resource_server::{self, mcp_url};
 use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, mcp};
 
 /// The protected resource's metadata, `GET /.well-known/oauth-protected-resource{panel}/mcp`: the
 /// MCP server's URL, the panel's authorization server when it turned OAuth on, the four scopes and
@@ -21,8 +21,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
 }
 
 /// A call to the panel's MCP server, `POST {panel}/mcp`, which the resource server authenticates
-/// first. The server's tools answer an authenticated call once the panel serves them; until then it
-/// is `501 Not Implemented`.
+/// before the server answers it.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
@@ -30,6 +29,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let mcp = panel.mcp.as_ref().ok_or_else(|| laravel::abort(404))?;
     match resource_server::authenticate(&panel, mcp, &request).await? {
         Err(refusal) => Ok(refusal),
-        Ok(_caller) => Ok(StatusCode::NOT_IMPLEMENTED.into_response()),
+        Ok(_caller) => Ok(mcp::serve(&panel, request).await),
     }
 }

@@ -9,10 +9,11 @@
 //! [`assert_nested_resource_smoke`] a nested one under a parent record,
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
 //! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
-//! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host. A plugin
-//! crate, which has no application of its own, checks its plugin with [`assert_plugin_conforms_in`]
-//! in a panel of any ID and tenant, and runs its feature tests in [`plugin_app`] as a
-//! [`FixtureUser`], and a theme crate checks its theme with [`assert_theme_conforms`].
+//! [`TestMcp`] calls the panel's MCP server as one, and [`HttpCases`] runs the HTTP conformance
+//! cases of `conformance/http` against the host. A plugin crate, which has no application of its
+//! own, checks its plugin with [`assert_plugin_conforms_in`] in a panel of any ID and tenant, and
+//! runs its feature tests in [`plugin_app`] as a [`FixtureUser`], and a theme crate checks its theme
+//! with [`assert_theme_conforms`].
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -69,6 +70,7 @@ mod global_search;
 mod http_case;
 mod impersonation;
 mod json;
+mod mcp;
 mod multi_factor_authentication;
 mod page;
 mod panel;
@@ -117,6 +119,7 @@ pub use self::global_search::{
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::{AssertsHalogenJson, OptionPage};
+pub use self::mcp::{McpResponse, McpTools, TestMcp};
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
     app_authentication_code,
@@ -146,6 +149,7 @@ pub mod prelude {
     pub use super::AssertsHalogenJson;
     pub use super::StoreFixtures;
     pub use super::TestAccessToken;
+    pub use super::TestMcp;
     #[cfg(feature = "contract-checks")]
     pub use super::assert_custom_props;
     pub use super::{ActivityEvent, ActivityLogAssertions};
