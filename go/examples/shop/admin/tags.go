@@ -22,6 +22,9 @@ func Tags() *halogen.Resource[models.Tag, models.User] {
 			Update:  policies.UpdateTag,
 			Delete:  policies.DeleteTag,
 		}).
+		NavigationIcon("tags").
+		NavigationGroup(catalog).
+		NavigationSort(3).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
 				form.NewTextInput(&t.Name).Required().MaxLength(255).Unique(),

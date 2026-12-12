@@ -10,9 +10,11 @@ import (
 )
 
 // OrderItems is the orders' lines: which product, how many of it and the
-// price the customer paid for each, on which order.
+// price the customer paid for each, on which order. The team reaches them
+// under their order, so they have no place in the navigation.
 func OrderItems() *halogen.Resource[models.OrderItem, models.User] {
 	return halogen.NewResource[models.OrderItem, models.User]().
+		WithoutNavigation().
 		Policy(halogen.Policy[models.OrderItem, models.User]{
 			ViewAny: policies.ViewAnyOrderItems,
 			Create:  policies.CreateOrderItem,

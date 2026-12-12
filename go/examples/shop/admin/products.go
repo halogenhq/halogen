@@ -31,6 +31,10 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Update:  policies.UpdateProduct,
 			Delete:  policies.DeleteProduct,
 		}).
+		NavigationIcon("package").
+		NavigationGroup(catalog).
+		NavigationSort(1).
+		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(
 				form.NewGroup().Schema(
@@ -42,6 +46,13 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							MaxLength(255).
 							Regex(slugPattern).
 							Unique(),
+						form.NewRichEditor(&p.Description).
+							ToolbarButtons(
+								[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
+								[]schema.RichEditorTool{schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolBulletList, schema.RichEditorToolOrderedList},
+								[]schema.RichEditorTool{schema.RichEditorToolUndo, schema.RichEditorToolRedo},
+							).
+							ColumnSpanFull(),
 						form.NewKeyValue(&p.Specifications).
 							KeyLabel("Specification").
 							KeyPlaceholder("Weight").
@@ -60,6 +71,15 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							Default(0).
 							Suffix("units").
 							HelperText("Reordered below 10 units."),
+					),
+					form.NewSection("Media").Schema(
+						form.NewFileUpload(&p.Images).
+							HiddenLabel().
+							Image().
+							Disk("public").
+							Directory("products").
+							Reorderable().
+							MaxFiles(8),
 					),
 					form.NewSection("Sale").Columns(2).Schema(
 						form.NewTextInput(&p.SalePrice).Prefix("$").MinValue(0),
