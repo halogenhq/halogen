@@ -210,6 +210,8 @@ func (pg *resourcePages[U]) runCollection(r *web.Request, trace trace, action *b
 	if err == nil && result != nil {
 		return pg.panel.respond(r, result)
 	}
-	pg.bulkSummary(r, action, outcome).send(r)
+	if err := pg.bulkToast(r, action, outcome); err != nil {
+		return web.Fail(err)
+	}
 	return web.Back()
 }

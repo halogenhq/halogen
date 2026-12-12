@@ -12,8 +12,6 @@ import (
 	"demo/tests"
 )
 
-const queue = "/admin/forge/comments"
-
 func TestTheQueuePagesInBothDirectionsAndMergesByRouteKey(t *testing.T) {
 	client := tests.New(t)
 	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
