@@ -4,11 +4,46 @@ use std::fmt::Display;
 
 use serde_json::Value;
 
-use super::{AssertableHalogenPage, component_names};
+use super::{AssertableHalogenPage, FRAMEWORK_PROPS, component_names};
 use crate::schema::props::{SavedView, SavedViews};
 use crate::{ModelColumn, ModelResource};
 
 impl<R> AssertableHalogenPage<R> {
+    /// Loads the records of a list whose table is [`lazy_loaded`](crate::table::Table::lazy_loaded),
+    /// as its page asks for them right after it paints, and asserts on the page that then holds them
+    /// beside the props it had. The page of a list that holds its records already is itself.
+    ///
+    /// ```ignore
+    /// app.get("/admin/subscribers")
+    ///     .acting_as(&editor)
+    ///     .await
+    ///     .assert_halogen()
+    ///     .load_table()
+    ///     .await
+    ///     .assert_can_see_table_records([subscriber.id]);
+    /// ```
+    pub fn load_table(&self) -> impl Future<Output = Self> + Send + use<R> {
+        let page = self.page.page();
+        let deferred: Vec<String> = page.metadata.deferred_props.values().flatten().cloned().collect();
+        let reload = deferred.iter().any(|prop| prop == "records").then(|| {
+            let props: Vec<&str> = page
+                .props
+                .keys()
+                .map(String::as_str)
+                .filter(|name| !FRAMEWORK_PROPS.contains(name))
+                .chain(deferred.iter().map(String::as_str))
+                .collect();
+            self.reload_only(&props)
+        });
+        let page = self.clone();
+        async move {
+            match reload {
+                Some(reload) => reload.await,
+                None => page,
+            }
+        }
+    }
+
     /// Assert that the table shows the records whose route keys are `keys`: ids, or slugs when the
     /// model's route key is a slug.
     #[track_caller]

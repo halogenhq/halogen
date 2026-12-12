@@ -681,6 +681,10 @@ pub struct Table {
     /// it, rather than returning to them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_query_persistence: bool,
+    /// Whether the list loads its records after its page, which paints the table's frame and
+    /// placeholders of its rows at once, for a table whose query is slow.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_lazy_loaded: bool,
     /// Whether the list offers no Views menu, though the panel keeps saved views.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_saved_views: bool,

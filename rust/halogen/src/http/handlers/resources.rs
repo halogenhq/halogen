@@ -129,19 +129,22 @@ pub(super) async fn list<U: PanelUser>(
         )?,
         false => Vec::new(),
     };
+    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
-    let row_prop = |pick| match infinite {
-        true => records_prop(page, pick).merge(),
-        false => live(records_prop(page, pick), &listeners),
+    let row_prop = |pick| {
+        after_page(match infinite {
+            true => records_prop(page, pick).merge(),
+            false => live(records_prop(page, pick), &listeners),
+        })
     };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => match infinite {
+            records => after_page(match infinite {
                 true => scrolled(records(&resource, Some(&user), &query, row), &route_key),
                 false => live(records_prop(page, |page| page.records.clone()), &listeners),
-            },
+            }),
             can => row_prop(|page| json(&page.can)),
             recordUrls => row_prop(|page| json(&page.record_urls)),
             recordActions => match read_only {
@@ -157,14 +160,14 @@ pub(super) async fn list<U: PanelUser>(
                 false => row_prop(|page| json(&page.record_versions)),
             },
             groups => row_prop(|page| json(&page.groups)),
-            summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
+            summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
             lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
-            query => inertia::lazy({
+            query => after_page(inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
                 async move || page.await.map(|page| with_current_page(query, &page))
-            }),
-            filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
-            searchCapped => live(records_prop(page, |page| page.search_capped), &listeners),
+            })),
+            filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
+            searchCapped => after_page(live(records_prop(page, |page| page.search_capped), &listeners)),
             tabCounts => match has_tab_counts {
                 true => live(tab_counts, &listeners),
                 false => tab_counts,
@@ -221,27 +224,29 @@ async fn guest_list<U: PanelUser>(
         }
     };
     let page = (&resource, None, &query, None);
+    // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
+    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
-        records => match schema.table.infinite_scroll {
+        records => after_page(match schema.table.infinite_scroll {
             true => scrolled(records(&resource, None, &query, None), &schema.record_route_key_name),
             false => records_prop(page, |page| page.records.clone()),
-        },
-        can => records_prop(page, |page| json(&page.can)),
-        recordUrls => records_prop(page, |page| json(&page.record_urls)),
+        }),
+        can => after_page(records_prop(page, |page| json(&page.can))),
+        recordUrls => after_page(records_prop(page, |page| json(&page.record_urls))),
         recordActions => inertia::null(),
         bulkActions => inertia::null(),
         recordVersions => inertia::null(),
-        groups => records_prop(page, |page| json(&page.groups)),
-        summaries => records_prop(page, |page| json(&page.summaries)),
+        groups => after_page(records_prop(page, |page| json(&page.groups))),
+        summaries => after_page(records_prop(page, |page| json(&page.summaries))),
         lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
-        query => inertia::lazy({
+        query => after_page(inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query, None));
             async move || page.await.map(|page| with_current_page(query, &page))
-        }),
-        filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
-        searchCapped => records_prop(page, |page| page.search_capped),
+        })),
+        filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
+        searchCapped => after_page(records_prop(page, |page| page.search_capped)),
         tabCounts => tab_counts,
         canCreate => false,
         headerActions => Vec::<schema::ActionItem>::new(),
@@ -437,6 +442,16 @@ impl inertia::ProvidesScrollMetadata for ScrollPage {
 /// A value of the page of the list's records as JSON, which the props that a list merges share.
 fn json(value: &impl Serialize) -> Value {
     serde_json::to_value(value).unwrap_or_default()
+}
+
+/// What a list makes of each prop that its records give: a deferred prop, which the page asks for
+/// with the others right after it paints, for a table that is
+/// [`lazy_loaded`](crate::table::Table::lazy_loaded), or else the prop as it is.
+fn loaded_after_page(lazy: bool) -> impl Fn(Prop) -> Prop + Copy {
+    move |prop| match lazy {
+        true => prop.deferred(),
+        false => prop,
+    }
 }
 
 /// `prop` made live on `listeners`, or as it is without any.

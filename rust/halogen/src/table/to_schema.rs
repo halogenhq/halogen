@@ -59,6 +59,7 @@ impl<M: 'static> Table<M> {
                 }),
                 selectable: self.selectable,
                 without_query_persistence: self.without_query_persistence,
+                is_lazy_loaded: self.lazy_loaded,
                 without_saved_views: self.without_saved_views,
                 density: self.density,
                 column_manager_layout: self.column_manager_layout,

@@ -288,6 +288,49 @@ export function DataTable(props: Props) {
     return <ListTable key={client ? 'client' : 'server'} {...props} client={client} />;
 }
 
+/**
+ * What a list whose records load after its page shows until they arrive: placeholders of its rows in the table's frame,
+ * or of its cards where it lays its records out as cards, as on a phone.
+ */
+export function DataTableLoading({ resource }: { resource: Resource }) {
+    const t = useTranslator();
+    const narrow = useIsBelow('sm');
+    const label = t('table.loading', { label: resource.pluralModelLabel });
+    if (showsCards(resource, narrow)) return <CardsLoading label={label} />;
+    const columns = Math.min(Math.max(resource.table.columns.length, 1), 4);
+    return (
+        <div role="status" className="flex flex-col divide-y overflow-hidden rounded-lg border">
+            <span className="sr-only">{label}</span>
+            {Array.from({ length: SKELETON_ROWS + 1 }, (_, row) => (
+                <div key={row} aria-hidden className="flex gap-4 px-3 py-3">
+                    {Array.from({ length: columns }, (_, column) => (
+                        <Skeleton key={column} className="h-4 flex-1 motion-reduce:animate-none" />
+                    ))}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** Whether the list lays its records out as cards: always with a columns layout, and on a phone unless it opts out. */
+function showsCards(resource: Resource, narrow: boolean) {
+    return (
+        (resource.table.columnsLayout ?? []).length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true)
+    );
+}
+
+/** Cards of placeholders in the place of a list's records, which `label` names to assistive technology. */
+function CardsLoading({ label }: { label: string }) {
+    return (
+        <div role="status" className="flex flex-col gap-3">
+            <span className="sr-only">{label}</span>
+            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <Skeleton key={index} className="h-24 rounded-lg motion-reduce:animate-none" />
+            ))}
+        </div>
+    );
+}
+
 /** What sorts and searches a client-side table's records in the browser, once its chunk has loaded. */
 function useClientTable(enabled: boolean): ClientTable | undefined {
     const [client, setClient] = useState<ClientTable>();
@@ -413,7 +456,7 @@ function ListTable({
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
     // out, and a table with a columns layout lays its records out as cards at every width.
     const columnsLayout = resource.table.columnsLayout ?? [];
-    const cards = columnsLayout.length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true);
+    const cards = showsCards(resource, narrow);
     // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
     // search, a filter or a sort ends.
     const reorderable = !!resource.table.reorderable && !embedded && !cards;
@@ -809,14 +852,7 @@ function ListTable({
     );
 
     /** Cards of placeholders in the place of the records, while a visit loads them or their cards' code loads. */
-    const cardsLoading = (
-        <div role="status" className="flex flex-col gap-3">
-            <span className="sr-only">{t('table.loading', { label: resource.pluralModelLabel })}</span>
-            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                <Skeleton key={index} className="h-24 rounded-lg" />
-            ))}
-        </div>
-    );
+    const cardsLoading = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
 
     /**
      * The rows or cards of a list that scrolls infinitely, which load the next page as their end shows. The scroll comes

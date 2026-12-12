@@ -651,6 +651,22 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// Loads the list's records after its page, which paints at once with the table's frame and
+    /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
+    /// records, and what goes with them, arrive as deferred props in one request. A table widget of
+    /// the resource loads its records with the widget's own data either way. The boot refuses it on
+    /// a list that scrolls infinitely and on a relation manager's table.
+    pub fn lazy_loaded(mut self) -> Self {
+        self.lazy_loaded = true;
+        self
+    }
+
+    /// Whether the list loads its records after its page, as [`lazy_loaded`](Self::lazy_loaded)
+    /// sets.
+    pub fn is_lazy_loaded(&self) -> bool {
+        self.lazy_loaded
+    }
+
     /// How dense the rows are until the viewer chooses in the column manager: compact by default,
     /// or comfortable for a list read row by row on touch screens.
     pub fn density(mut self, density: TableDensity) -> Self {

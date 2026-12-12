@@ -274,6 +274,10 @@
             "corpus": "v1/table-pagination.json"
         },
         {
+            "declaration": "tables/table-lazy-loaded",
+            "corpus": "v1/table-lazy-loaded.json"
+        },
+        {
             "declaration": "tables/saved-views",
             "corpus": "v1/saved-views.json"
         },

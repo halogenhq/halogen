@@ -1,9 +1,10 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
-//! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
-//! the form doesn't have, a rule on a column that the form doesn't have, a relationship select of a
-//! column that no relation holds its key in, two actions of one page on one key binding, actions
-//! placed where they can't run, and a component that no asset module lists.
+//! that the panel or another resource has, nullable cursor sorts, a lazily loaded list that scrolls
+//! infinitely, a modal relationship select that the form doesn't have, a rule on a column that the
+//! form doesn't have, a relationship select of a column that no relation holds its key in, two
+//! actions of one page on one key binding, actions placed where they can't run, and a component
+//! that no asset module lists.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -87,6 +88,7 @@ impl CategoryTreeResource {
                 Group::new(Category::name).labels([("News", "News first")]),
             ))
             .infinite_scroll()
+            .lazy_loaded()
     }
 }
 
@@ -193,6 +195,8 @@ fn every_misuse_fails_the_boot_in_one_report() {
          Remove `sortable()` or `infinite_scroll()`
 - CategoryTreeResource can't sort `accent` by `color`: a cursor-paginated table can't sort by a column that holds \
          NULL. Sort it by columns that hold none, or remove `infinite_scroll()`
+- CategoryTreeResource can't load its records after its page and scroll infinitely, which appends each page's \
+         records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \

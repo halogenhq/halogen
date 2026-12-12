@@ -3488,6 +3488,18 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+fn table_lazy_loaded() -> Vec<Value> {
+    vec![list(
+        "a list that loads its records after its page",
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .lazy_loaded()
+            .to_schema(),
+        posts(),
+        vec![role("columnheader", "Title")],
+    )]
+}
+
 /// `case` on page `page` of `total` posts, ten to a page, as the paginator of a numbered page sends it, which the
 /// scene's records fill.
 fn on_page(case: Value, page: u64, total: u64) -> Value {
@@ -4617,6 +4629,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("actions/toolbar-actions", toolbar_actions),
         ("tables/table-layout", table_layout),
         ("tables/table-pagination", table_pagination),
+        ("tables/table-lazy-loaded", table_lazy_loaded),
         ("tables/saved-views", saved_views),
         ("tables/table-chrome", table_chrome),
         ("tables/table-cards", table_cards),

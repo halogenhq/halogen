@@ -3186,9 +3186,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     bulkActions?: BulkActionNames | null;
     /**
-     * What the user may do to each record of the page.
+     * What the user may do to each record of the page, absent where `records` is.
      */
-    can: RecordAbilities;
+    can?: RecordAbilities;
     /**
      * Whether the user may create a record.
      */
@@ -3241,9 +3241,9 @@ export type ResourcesIndexProps = SharedProps & {
         [k: string]: ResourceRecord;
     } | null;
     /**
-     * The table's search, sort, group, filters, tab and page.
+     * The table's search, sort, group, filters, tab and page, absent where `records` is.
      */
-    query: TableQuery;
+    query?: TableQuery;
     /**
      * What each record action is on each record of the page.
      */
@@ -3262,11 +3262,13 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordVersions?: RecordVersions | null;
     /**
-     * The page of records that the query asks for. On a list that scrolls infinitely, a partial
-     * reload whose query string's `row` names a record's route key holds that record's row alone,
-     * which the browser matches to the row it holds by the route key, as a cell's write asks for it.
+     * The page of records that the query asks for, absent from the first response of a list whose
+     * table is lazily loaded, which asks for it right after it paints. On a list that scrolls
+     * infinitely, a partial reload whose query string's `row` names a record's route key holds that
+     * record's row alone, which the browser matches to the row it holds by the route key, as a cell's
+     * write asks for it.
      */
-    records: Records;
+    records?: Records;
     /**
      * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
@@ -11920,6 +11922,11 @@ export interface Table {
      * records of each joining those above them.
      */
     infiniteScroll?: boolean;
+    /**
+     * Whether the list loads its records after its page, which paints the table's frame and
+     * placeholders of its rows at once, for a table whose query is slow.
+     */
+    isLazyLoaded?: boolean;
     /**
      * Refreshes the records as they change.
      */

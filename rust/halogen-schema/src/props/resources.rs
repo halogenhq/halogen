@@ -31,12 +31,14 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub filters: Option<Option<Vec<Filter>>>,
-    /// The page of records that the query asks for. On a list that scrolls infinitely, a partial
-    /// reload whose query string's `row` names a record's route key holds that record's row alone,
-    /// which the browser matches to the row it holds by the route key, as a cell's write asks for it.
+    /// The page of records that the query asks for, absent from the first response of a list whose
+    /// table is lazily loaded, which asks for it right after it paints. On a list that scrolls
+    /// infinitely, a partial reload whose query string's `row` names a record's route key holds that
+    /// record's row alone, which the browser matches to the row it holds by the route key, as a cell's
+    /// write asks for it.
     #[serde(default)]
     pub records: Value,
-    /// What the user may do to each record of the page.
+    /// What the user may do to each record of the page, absent where `records` is.
     #[serde(default)]
     pub can: RecordAbilities,
     /// Where the rows that the table's `record_url` gives a URL lead.
@@ -91,7 +93,7 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub lazy_states: Option<Option<BTreeMap<String, ResourceRecord>>>,
-    /// The table's search, sort, group, filters, tab and page.
+    /// The table's search, sort, group, filters, tab and page, absent where `records` is.
     #[serde(default)]
     pub query: TableQuery,
     /// Whether the search engine found more records than the list reads of it, so that the search

@@ -2695,7 +2695,7 @@
                             "description": "The bulk actions that each record of the page allows."
                         },
                         "can": {
-                            "description": "What the user may do to each record of the page.",
+                            "description": "What the user may do to each record of the page, absent where `records` is.",
                             "allOf": [
                                 {
                                     "$ref": "./records.schema.json#/$defs/RecordAbilities"
@@ -2787,7 +2787,7 @@
                             ]
                         },
                         "query": {
-                            "description": "The table's search, sort, group, filters, tab and page.",
+                            "description": "The table's search, sort, group, filters, tab and page, absent where `records` is.",
                             "allOf": [
                                 {
                                     "$ref": "./query.schema.json#/$defs/TableQuery"
@@ -2839,7 +2839,7 @@
                             "description": "The version of each record that a bulk action requiring versions may select."
                         },
                         "records": {
-                            "description": "The page of records that the query asks for. On a list that scrolls infinitely, a partial\nreload whose query string's `row` names a record's route key holds that record's row alone,\nwhich the browser matches to the row it holds by the route key, as a cell's write asks for it.",
+                            "description": "The page of records that the query asks for, absent from the first response of a list whose\ntable is lazily loaded, which asks for it right after it paints. On a list that scrolls\ninfinitely, a partial reload whose query string's `row` names a record's route key holds that\nrecord's row alone, which the browser matches to the row it holds by the route key, as a cell's\nwrite asks for it.",
                             "allOf": [
                                 {
                                     "$ref": "./paginator.schema.json#/$defs/Records"
@@ -2915,9 +2915,6 @@
                         "^widget:.+$": true
                     },
                     "required": [
-                        "records",
-                        "can",
-                        "query",
                         "canCreate",
                         "headerActions",
                         "actionStates",

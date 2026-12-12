@@ -1,6 +1,6 @@
 ---
 title: Keep large tables fast
-description: Reduce large-list query costs with indexes, capped counts, keyset pagination and indexed search.
+description: Reduce large-list query costs with indexes, capped counts, keyset pagination, indexed search and records loaded after the page.
 type: how-to
 related:
   - tables/pagination
@@ -13,7 +13,7 @@ prerequisites:
 filament: Large tables
 ---
 
-Bound the work a list performs as the catalog and the order history grow.
+Bound the work a list performs as the catalog and the order history grow, and show the list before its slowest query answers.
 
 Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
@@ -99,6 +99,62 @@ table
 # fn main() {}
 ```
 
+## Show the list before its records
+
+Call `Table::lazy_loaded` when the records query stays slow after indexing, as a filtered count over a million customers can. The list's first response leaves the records out: the page paints its header, widgets, tabs, filters and the table's frame at once, with placeholders of its rows that announce **Loading customers…** to screen readers. The browser then asks for the records in one partial reload, and the rows replace the placeholders in the same frame.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Customer>) -> Table<Customer> {
+table
+    .columns((TextColumn::new(Customer::email).searchable(),))
+    .count_limit(10_000)
+    .lazy_loaded()
+# }
+# fn main() {}
+```
+
+The records arrive as Inertia's deferred props: `records`, `can` and `query`, and with them the row URLs, actions, versions, groups, summaries and filter indicators. A turned page, a search or a sort reloads them as on any list. A guest's list on a panel with guest access loads its records after its page too. A table widget of the resource loads its rows with the widget's own data, which already arrives after the page.
+
+The boot check refuses two combinations:
+
+```text
+CustomerResource can't load its records after its page and scroll infinitely, which appends each page's records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`
+```
+
+```text
+ItemsRelationManager can't load its records after its tab: a relation manager's tab loads them as it opens. Remove `lazy_loaded()`
+```
+
+A feature test reads the list's first response without its records. Call `load_table` on the page to make the partial reload that the browser makes, then assert on the rows:
+
+```rust,no_run,test_harness {title="tests/customers.rs"}
+use app::admin::resources::CustomerResource;
+use app::models::{Customer, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_customers_arrive_after_the_list(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let customer = Customer::factory().create().await?;
+
+    app.halogen()
+        .index::<CustomerResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .load_table()
+        .await
+        .assert_can_see_table_records([customer.id]);
+    Ok(())
+}
+```
+
+`load_table` returns the page as it is on a list that holds its records already, so a test keeps working when the table drops `lazy_loaded`. The API is [`Table::lazy_loaded`](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.lazy_loaded).
+
 ## Ask for less on each visit
 
 The list's partial reloads keep the schema and the navigation across page turns. A cell write reloads its row, and polling refreshes the records alone. A lazy computed column asks for the values of the rows in view that wait for them, and no others. Relationship filter choices load separately. Each record-dependent closure still runs once per returned row, so leave out decorations the team doesn't use.
@@ -108,4 +164,5 @@ The list's partial reloads keep the schema and the navigation across page turns.
 - Explanation: [Where a panel spends its time](../concepts/performance.md)
 - How-to: [Paginate and count](pagination.md)
 - How-to: [Search a table](search.md)
-- Reference: [Relationship and aggregate columns](relationship-columns.md)
+- How-to: [Set content widths and navigation layout](../panels/layout.md)
+- Testing: [Test tables](../testing/tables.md)

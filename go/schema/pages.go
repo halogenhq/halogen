@@ -585,8 +585,8 @@ type ResourcesIndexProps struct {
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// BulkActions is the bulk actions that each record of the page allows.
 	BulkActions Nullable[BulkActionNames] `json:"bulkActions,omitzero"`
-	// Can is what the user may do to each record of the page.
-	Can RecordAbilities `json:"can"`
+	// Can is what the user may do to each record of the page, absent where Records is.
+	Can RecordAbilities `json:"can,omitzero"`
 	// CanCreate is whether the user may create a record.
 	CanCreate bool `json:"canCreate"`
 	// Expansion is the states of the table's expansion's entries on the record that the query string's
@@ -614,8 +614,8 @@ type ResourcesIndexProps struct {
 	// the records whose route keys the query string's `lazy[]` names alone. Null for a table without
 	// lazy columns.
 	LazyStates Nullable[map[string]ResourceRecord] `json:"lazyStates,omitzero"`
-	// Query is the table's search, sort, group, filters, tab and page.
-	Query TableQuery `json:"query"`
+	// Query is the table's search, sort, group, filters, tab and page, absent where Records is.
+	Query *TableQuery `json:"query,omitzero"`
 	// RecordActions is what each record action is on each record of the page.
 	RecordActions Nullable[RecordActionStates] `json:"recordActions,omitzero"`
 	// RecordModal is what the modal that creates a record of a simple resource, or edits the record
@@ -625,7 +625,8 @@ type ResourcesIndexProps struct {
 	RecordURLs Nullable[RecordURLs] `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a bulk action requiring versions may select.
 	RecordVersions Nullable[RecordVersions] `json:"recordVersions,omitzero"`
-	// Records is the page of records that the query asks for.
+	// Records is the page of records that the query asks for, absent from the first response of a list
+	// whose table is lazily loaded, which asks for it right after it paints.
 	Records Records `json:"records,omitzero"`
 	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
 	// same schema leaves it out.
