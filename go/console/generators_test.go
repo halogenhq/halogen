@@ -151,3 +151,27 @@ func TestMakePluginWritesAPluginBuiltForThisSchema(t *testing.T) {
 		"func (SeoTools) Register(*halogen.Panel[models.User]) {}",
 	)
 }
+
+func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "database/factories"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "database/factories/user.go"), []byte("package factories\n\nvar User = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("make:halogen-resource BlogPost").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/blog_posts_test.go`, whose first run writes the schema's snapshot for you to review and commit.").
+		AssertErrorOutputContains("`admin/blog_posts_test.go` creates its BlogPost records with `factories.BlogPost`: give BlogPost a factory before you run it.").
+		AssertErrorOutputMissing("its User records")
+	assertHolds(t, read(t, base, "admin/blog_posts_test.go"),
+		"package admin_test",
+		`"app/database/factories"`,
+		"func TestBlogPostsPassTheSmokeTest(t *testing.T) {",
+		`halogentest.AssertResourceSmoke(t, client, "admin", admin.BlogPosts(), &user, func(ctx context.Context) (*models.BlogPost, error) {`,
+		"record, err := factories.BlogPost.Create(ctx)",
+		"// TestBlogPostsKeepTheirSchema keeps what a user sees of the blog posts'\n// form and table in testdata/snapshots/blog-posts.user.json.",
+		`halogentest.AssertSchemaSnapshot(t, client, "admin", admin.BlogPosts(), &user, "user")`,
+	)
+}
