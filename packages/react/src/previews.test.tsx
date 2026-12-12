@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { Scene } from '@halogenhq/conformance';
-import { router } from '@inertiajs/react';
-import { act, render, waitFor } from '@testing-library/react';
+import { http, router } from '@inertiajs/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import { previewClient } from '../preview/http';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
@@ -58,6 +59,7 @@ it('has the scenes of the docs pages that show a preview', () => {
 
 it.each(Object.entries(scenes))('draws %s with no unknown component and no error', async (_, scene) => {
     const errors = vi.spyOn(console, 'error');
+    vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
     Object.assign(page, scenePage(scene));
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
     if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
@@ -67,6 +69,18 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
+});
+
+it('opens the restock preview with the footer action its record allows', async () => {
+    const scene = scenes['../../../rust/examples/shop/previews/actions/modals/6.json'];
+    Object.assign(page, scenePage(scene));
+    vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
+    const { unmount } = render(<SceneView scene={scene} />);
+    const modal = within(await screen.findByRole('dialog'));
+    await modal.findByRole('button', { name: 'Restock and activate' });
+    expect(modal.getByRole('button', { name: 'Add to stock' })).toBeTruthy();
+    expect(modal.getByLabelText('Units received', { exact: false })).toBeTruthy();
+    unmount();
 });
 
 /**
