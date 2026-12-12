@@ -113,6 +113,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Two imports that resolve one record by a column at once create it once: each row finds and writes its record under a cache lock of the panel, tenant, resource and value.
 - Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
 - Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
 - Release packaging includes `@halogenhq/react`'s library build instead of building only the excluded panel bundle.
