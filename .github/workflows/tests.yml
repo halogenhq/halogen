@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Full debug info in every test binary exhausted the runner's 16 GB of memory and 14 GB of disk.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 # A newer commit on the same branch or pull request supersedes a run that hasn't finished.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -255,9 +259,10 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
-      - run: cargo test --workspace --exclude halogen-demo
+      # A failing test binary doesn't stop the ones after it.
+      - run: cargo test --workspace --exclude halogen-demo --no-fail-fast
       - name: Run the demo host's feature tests against Postgres
-        run: cargo test -p halogen-demo
+        run: cargo test -p halogen-demo --no-fail-fast
       - name: Package halogen against the local halogen-schema and halogen-macros
         # Packaging the crates in one call verifies halogen against this halogen-schema and
         # halogen-macros, not the ones on crates.io, which may be older releases of the same version
@@ -463,7 +468,7 @@ jobs:
           key: ${{ matrix.feature }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run the demo host's feature tests
-        run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
+        run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked --no-fail-fast
         env:
           DATABASE_URL: ${{ matrix.url }}
       - run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
