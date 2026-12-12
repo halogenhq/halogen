@@ -5,6 +5,7 @@
     "workers",
     "files",
     "realtime",
+    "observability",
     "csp"
   ]
 }

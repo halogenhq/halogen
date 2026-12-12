@@ -1,4 +1,4 @@
-# The Forge, cross-compiled for x86_64 Linux and copied in as is: no step runs inside the image while it builds.
+# The Forge, built for x86_64 Linux and copied in as is: no step runs inside the image while it builds.
 FROM --platform=linux/amd64 debian:trixie-slim
 WORKDIR /app
 COPY app/ /app/
