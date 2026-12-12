@@ -1,7 +1,8 @@
 // Package policies says what each member of the shop's team may do: the
-// whole team enters the admin panel, reads the catalog, looks after the
-// customers and takes and ships their orders, and an admin alone changes the
-// catalog and deletes a customer or an order.
+// whole team enters the admin panel, reads the catalog and the store's
+// settings, looks after the customers and takes and ships their orders, and
+// an admin alone changes the catalog and the settings and deletes a customer
+// or an order.
 package policies
 
 import (
@@ -159,6 +160,18 @@ func UpdateOrderItem(*models.OrderItem) auth.Ability[models.User] {
 // DeleteOrderItem lets the whole team delete an order's line.
 func DeleteOrderItem(*models.OrderItem) auth.Ability[models.User] {
 	return everyone
+}
+
+// UpdateSettings lets an admin change the store's settings, which the whole
+// team reads.
+func UpdateSettings() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleAdmin {
+			return nil
+		}
+
+		return auth.Deny("Only an admin changes the store's settings.")
+	}
 }
 
 // everyone allows the whole team.

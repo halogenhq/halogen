@@ -1,8 +1,8 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
 // scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table, a record action or a resource's page,
-// is that part of the Rust scene of the same ID, which stands for both
-// editions.
+// fields of an input struct, a table, a record action, a resource's page or
+// a widget's content, is that part of the Rust scene of the same ID, which
+// stands for both editions.
 package scenes
 
 import (
@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 
 	"shop/database/factories"
 	writeanaction "shop/docs/actions/write-an-action/admin"
@@ -51,6 +52,8 @@ import (
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/tabs/admin"
+	charts "shop/docs/widgets/charts/widgets"
+	stats "shop/docs/widgets/stats/widgets"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -170,6 +173,29 @@ var pageScenes = map[string]pageScene{
 	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
+// widgetScenes builds the content of each previewed Go sample of a widget,
+// by its ID, as the contract describes it: a stats overview, which holds a
+// sample's lone stat, or a chart.
+var widgetScenes = map[string]func() any{
+	"widgets/stats/2":   func() any { return stats.Warehouses().Schema() },
+	"widgets/stats/4":   overview(stats.Carrier),
+	"widgets/stats/9":   overview(stats.ShippingThisMonth),
+	"widgets/stats/10":  overview(stats.Customers),
+	"widgets/stats/11":  overview(stats.Returns),
+	"widgets/stats/13":  overview(stats.RisingReturns),
+	"widgets/stats/14":  overview(stats.Pending),
+	"widgets/charts/2":  func() any { return charts.OrdersPerDay().Schema() },
+	"widgets/charts/4":  func() any { return charts.PricesAndSales().Schema() },
+	"widgets/charts/5":  func() any { return charts.OrdersAndReturns().Schema() },
+	"widgets/charts/11": func() any { return charts.NothingSold().Schema() },
+}
+
+// overview returns the content of the stats overview that holds a sample's
+// lone stat, as the Rust scene draws it.
+func overview(stat func() *widgets.Stat) func() any {
+	return func() any { return widgets.NewStatsOverview(stat()).Schema() }
+}
+
 // pageScene is a sample's resource, which the test registers alone in
 // Shop's panel to serve its page on Shop's seed, with the resource's path and
 // the member of the scene's record that its URL names.
@@ -285,6 +311,20 @@ func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
 	}
 }
 
+func TestEachPreviewedWidgetDrawsItsRustScene(t *testing.T) {
+	for id, build := range widgetScenes {
+		t.Run(id, func(t *testing.T) {
+			var scene struct {
+				Data struct {
+					Preview any `json:"preview"`
+				} `json:"data"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			compare(t, "content", build(), scene.Data.Preview)
+		})
+	}
+}
+
 // region is a region's opening marker in a Go file of Shop.
 var region = regexp.MustCompile(`(?m)^//#region (\S+)$`)
 
@@ -302,7 +342,8 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
 				_, ok := scenes[id]
 				_, input := inputScenes[id]
-				if _, page := pageScenes[id]; !ok && !input && !page {
+				_, widget := widgetScenes[id]
+				if _, page := pageScenes[id]; !ok && !input && !page && !widget {
 					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
 				}
 			}

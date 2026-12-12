@@ -1,7 +1,7 @@
 // Package migrations creates Shop's tables: its team and their sessions, the
-// customers, the catalog's categories, products and tags, and the orders and
-// their items, under the names and in the order of Rust Shop's migrations of
-// those tables.
+// customers, the catalog's categories, products and tags, the orders and
+// their items, and the store's settings, under the names and in the order of
+// Rust Shop's migrations of those tables.
 package migrations
 
 import (
@@ -32,6 +32,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 }
 
@@ -237,6 +238,16 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
 		table.JSON("addresses").Nullable()
+	})
+}
+
+func createSettingsTable(ctx context.Context) error {
+	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("store_name")
+		table.String("support_email")
+		table.Decimal("free_shipping_threshold", 10, 2).Nullable()
+		table.Timestamps()
 	})
 }
 

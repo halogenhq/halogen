@@ -155,6 +155,12 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			Model:       content.model(),
 		},
 	}
+	if spanned, ok := any(content).(interface {
+		columnSpan() schema.Responsive[schema.ColumnSpan]
+	}); ok {
+		span := spanned.columnSpan()
+		item.bound.ColumnSpan = &span
+	}
 	if described, ok := w.(interface{ Description() string }); ok {
 		item.bound.Description = described.Description()
 	}
@@ -248,7 +254,7 @@ func (i *Item) Cache(fresh, stale time.Duration) *Item {
 }
 
 // ColumnSpan sets how many of the grid's columns the widget takes, by
-// container size.
+// container size: one, or every one for a stats overview, unless set.
 func (i *Item) ColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
 	i.bound.ColumnSpan = &span
 
