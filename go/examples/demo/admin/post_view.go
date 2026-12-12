@@ -45,6 +45,9 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			Label("Article").
 			Placeholder("Not written yet").
 			ColumnSpanFull(),
+		// The local disk is private: the cover shows by a signed URL that
+		// expires.
+		entries.NewImageEntry(&p.Cover).Alt("Cover").Disk("local").Placeholder("No cover").ColumnSpanFull(),
 		entries.NewTextEntry(&p.SEOTitle).Label("SEO title").Limit(60).Placeholder("The title"),
 		entries.NewTextEntry(&p.Slug).FontFamily(schema.FontFamilyMono).Copyable(),
 		entries.NewTextEntry(&p.CanonicalURL).

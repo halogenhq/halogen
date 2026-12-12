@@ -1,7 +1,8 @@
 // Package events tests the events desk of The Forge in Go: a meetup's guest
 // speakers, a JSON list that a repeater writes, each item validated with its
-// own form's rules, GitHub accounts distinct across the items, and the cap on
-// the items that a save processes.
+// own form's rules, GitHub accounts distinct across the items, headshots that
+// upload inside their item, and the cap on the items that a save processes;
+// the speakers' decks; the venues, and the venue select's option forms.
 package events
 
 import (
@@ -9,7 +10,9 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,7 +94,7 @@ func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 		t.Errorf("the speakers are %v", speakers)
 	}
 	children, _ := speakers["children"].([]any)
-	if len(children) != 6 {
+	if len(children) != 7 {
 		t.Fatalf("a speaker's form has %d fields", len(children))
 	}
 	if github, _ := children[3].(map[string]any); github["prefix"] != "github.com/" || github["label"] != "GitHub" {
@@ -233,4 +236,61 @@ func must[T any](value T, err error) T {
 	}
 
 	return value
+}
+
+// portrait uploads a portrait for the field at path of the resource's
+// create form, as browser, and returns its token.
+func portrait(browser *webtest.Client, resource, path string) string {
+	return browser.WithHeader("Accept", "application/json").
+		Upload("/admin/forge/uploads", url.Values{"resource": {resource}, "field": {path}}, webtest.FakeImage("file", "portrait.png", 64, 64)).
+		AssertOK().
+		JSON[map[string]string]()["token"]
+}
+
+func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	headshot := portrait(admin, "meetups", "speakers.headshot")
+	linh := map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": headshot}
+	grace := map[string]any{"name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": nil}
+	admin.WithoutRedirects().PostJSON("/admin/forge/meetups", meetup([]any{linh, grace})).AssertFound()
+
+	saved, err := model.Query[models.Meetup]().WhereEq("title", "Rust Hanoi").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := saved.Speakers.V[0].Headshot
+	if path == nil || !strings.HasPrefix(*path, "speakers/") || !strings.HasSuffix(*path, ".png") {
+		t.Fatalf("Linh's headshot is %v", path)
+	}
+	client.Disk("public").AssertExists(*path)
+	if saved.Speakers.V[1].Headshot != nil {
+		t.Errorf("Grace's headshot is %v", *saved.Speakers.V[1].Headshot)
+	}
+
+	// The edit page previews it from its public URL, under the item field's
+	// path.
+	edit := "/admin/forge/meetups/" + itoa(saved.ID)
+	urls := admin.Get(edit + "/edit").AssertOK().Prop[map[string]map[string]string]("fileUrls")
+	if preview := urls["speakers.headshot"][*path]; !strings.HasSuffix(preview, *path) {
+		t.Errorf("the headshot's URL is %q, of %v", preview, urls)
+	}
+
+	// A token uploaded for the items of another list, or a path the record
+	// doesn't hold, fills no headshot.
+	logo := portrait(admin, "issues", "sections.sponsor.logo")
+	for _, forged := range []string{logo, "speakers/someone-else.png"} {
+		linh["headshot"], grace["headshot"] = *path, forged
+		if names := errorNames(t, admin.PatchJSON(edit, meetup([]any{linh, grace}))); !slices.Equal(names, []string{"speakers.1.headshot"}) {
+			t.Errorf("a forged headshot %s fails %v", forged, names)
+		}
+	}
+	unchanged, err := model.Find[models.Meetup](ctx, saved.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unchanged.Speakers.V[1].Headshot != nil {
+		t.Errorf("a forged headshot reached Grace: %v", *unchanged.Speakers.V[1].Headshot)
+	}
 }

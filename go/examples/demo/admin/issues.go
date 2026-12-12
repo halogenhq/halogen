@@ -116,8 +116,9 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 }
 
 // sections is an issue's blocks, in order. An issue pays for itself with one
-// sponsor at most. A late story goes in where it belongs, between the
-// sections around it, and a written story is only deleted once confirmed.
+// sponsor at most, whose logo the email shows beside its blurb. A late story
+// goes in where it belongs, between the sections around it, and a written
+// story is only deleted once confirmed.
 func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
 		Block(form.NewBuilderBlock(models.IssueSectionHeading, func(h *models.HeadingBlock) []form.Component {
@@ -135,6 +136,12 @@ func sections(i *models.Issue) *form.Builder {
 				form.NewTextInput(&s.Name).Required().MaxLength(100),
 				form.NewTextInput(&s.URL).Label("URL").Required().URL(),
 				form.NewTextarea(&s.Blurb).Required().MaxLength(300).ColumnSpanFull(),
+				form.NewFileUpload(&s.Logo).
+					Image().
+					Disk("public").
+					Directory("sponsors").
+					Visibility(halogen.FileVisibilityPublic).
+					MaxSize(1024),
 			}
 		}).Icon("badge-dollar-sign").MaxItems(1).Columns(2)).
 		BlockIcons().

@@ -43,10 +43,19 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					MinutesStep(15).
 					ColumnSpanFull(),
 				form.NewToggle(&m.Online).Default(false),
-				form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").Label("Venue").Preload(),
+				form.NewSelect(&m.VenueID).
+					Relationship(&m.Venue, "name").
+					Label("Venue").
+					Preload().
+					OptionLabelFunc(func(v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
+					// A moderator books a new venue, or fixes one's details,
+					// from the meetup.
+					CreateOptionForm().
+					EditOptionForm(),
 				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
-				// The website shows the blurb, and links the chapter's
-				// calendar feed for subscribers' calendar apps.
+				// The website shows the blurb, so its images keep their public
+				// URLs, and it links the chapter's calendar feed for
+				// subscribers' calendar apps.
 				form.NewRichEditor(&m.Description).
 					ToolbarButtons(
 						[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
@@ -56,7 +65,20 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					LinkProtocols("webcal").
 					FileAttachmentsDisk("public").
 					FileAttachmentsDirectory("meetups").
+					FileAttachmentsVisibility(halogen.FileVisibilityPublic).
 					ColumnSpanFull(),
+				// The event page offers each deck under the name its speaker
+				// gave it.
+				form.NewFileUpload(&m.Slides).
+					Disk("public").
+					Directory("slides").
+					AcceptedFileTypes("application/pdf").
+					MaxSize(20_480).
+					StoreFileNamesIn(&m.SlideNames).
+					Downloadable().
+					HelperText("The speakers' decks, after the meetup.").
+					ColumnSpanFull(),
+				form.NewHidden(&m.SlideNames),
 				speakers(m),
 			).Columns(2)
 		}).
@@ -66,14 +88,14 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			)
 		}).
-		RecordActions(action.NewEditAction(), action.NewDeleteAction())
+		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewEditAction(), action.NewDeleteAction())
 }
 
 // speakers is a meetup's guest speakers, who have no account; a keynote
-// speaker leaves an email. No two speakers share a GitHub account. The
-// organisers drag the speakers into the order they take the stage, which
-// their numbers show, and copy a keynote speaker's email to write to them
-// about the night.
+// speaker leaves an email. No two speakers share a GitHub account, and the
+// event page shows each one's headshot. The organisers drag the speakers into
+// the order they take the stage, which their numbers show, and copy a
+// keynote speaker's email to write to them about the night.
 func speakers(m *models.Meetup) *form.Repeater {
 	return form.NewRepeater(&m.Speakers).
 		Schema(func(s *models.Speaker) []form.Component {
@@ -90,6 +112,12 @@ func speakers(m *models.Meetup) *form.Repeater {
 					Distinct(),
 				form.NewToggle(&s.Keynote),
 				form.NewTextInput(&s.Email).Email().RequiredIfAccepted(&s.Keynote),
+				form.NewFileUpload(&s.Headshot).
+					Avatar().
+					Disk("public").
+					Directory("speakers").
+					Visibility(halogen.FileVisibilityPublic).
+					MaxSize(1024),
 			}
 		}).
 		Columns(2).
