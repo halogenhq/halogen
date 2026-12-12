@@ -34,9 +34,7 @@ export function SelectColumnCell({
     optionsUrl,
 }: ColumnCellProps<SelectColumn> & { optionsUrl?: string }) {
     if (column.relationship)
-        return (
-            <RelationshipCell column={column} value={value} record={record} write={write} optionsUrl={optionsUrl} />
-        );
+        return <RelationshipCell column={column} value={value} record={record} write={write} optionsUrl={optionsUrl} />;
     return <OptionsCell column={column} value={value} record={record} write={write} />;
 }
 

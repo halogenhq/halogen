@@ -95,28 +95,28 @@ export function DataCell({
               </CellLink>
           )
         : action
-        ? (content: ReactNode) => (
-              <button
-                  type="button"
-                  className="cursor-pointer rounded-sm text-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  onClick={(event) => action.run(event.currentTarget)}
-              >
-                  {content}
-                  <span className="sr-only">: {action.label}</span>
-              </button>
-          )
-        : target && column.name === rows.linkColumn
           ? (content: ReactNode) => (
-                <RowLink
-                    target={target}
-                    panelPath={rows.panelPath}
-                    focusable={rows.focusableLinks}
-                    newTab={rows.newTab}
+                <button
+                    type="button"
+                    className="cursor-pointer rounded-sm text-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    onClick={(event) => action.run(event.currentTarget)}
                 >
                     {content}
-                </RowLink>
+                    <span className="sr-only">: {action.label}</span>
+                </button>
             )
-          : undefined;
+          : target && column.name === rows.linkColumn
+            ? (content: ReactNode) => (
+                  <RowLink
+                      target={target}
+                      panelPath={rows.panelPath}
+                      focusable={rows.focusableLinks}
+                      newTab={rows.newTab}
+                  >
+                      {content}
+                  </RowLink>
+              )
+            : undefined;
     const editable = isEditableColumn(column);
     const title = column.name === rows.title;
     const ownClick = withoutClick(column) || editable || !!url;
