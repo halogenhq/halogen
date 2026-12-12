@@ -666,9 +666,11 @@ type storedFile struct {
 }
 
 // storedFiles is the files that a save, or an action's run, stored: once it
-// commits, it deletes the uploads it took and the files that the record no
-// longer holds; when it fails before anything could hold the copies it made,
-// it deletes them, and the uploads stay for the user to save again.
+// commits, it deletes the uploads it took, but those of a collaborative
+// document, whose draft holds their tokens until settleAttachments settles
+// it, and the files that the record no longer holds; when it fails before
+// anything could hold the copies it made, it deletes them, and the uploads
+// stay for the user to save again.
 type storedFiles struct {
 	uploads  []storedFile
 	stored   []storedFile
@@ -918,10 +920,11 @@ type settling struct {
 	attached *attachedDocuments
 }
 
-// pendingCopy is an upload that a save copies: where it waits, and where
-// the save stores it.
+// pendingCopy is an upload that a save copies: its token, as the form sent
+// it and read, where it waits, and where the save stores it.
 type pendingCopy struct {
 	storage     files.Storage
+	id          string
 	token       files.Token
 	destination string
 }
@@ -1042,7 +1045,7 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 	}
 	destination := upload.Destination(token.Name, token.Path)
 	uploaded[destination] = token.Name
-	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, token: token, destination: destination})
+	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, id: id, token: token, destination: destination})
 
 	return destination, "", nil
 }
@@ -1108,7 +1111,9 @@ func (s *settling) items(lists []bind.Input, values map[string]any, path, key st
 
 // copy copies each upload that the save takes to its field's disk, and
 // returns the files that it stored, or deletes them all when one copy
-// fails.
+// fails. An upload of the collaborative document of the record that the
+// save writes waits for its draft to hold its stored path, which
+// settleAttachments deletes it after.
 func (s *settling) copy() (*storedFiles, error) {
 	settled := &storedFiles{replaced: s.replaced}
 	for _, pending := range s.pending {
@@ -1117,7 +1122,15 @@ func (s *settling) copy() (*storedFiles, error) {
 			deleteAll(s.req, settled.stored)
 			return nil, err
 		}
-		settled.uploads = append(settled.uploads, storedFile{storage: waiting, path: pending.token.Path})
+		upload := storedFile{storage: waiting, path: pending.token.Path}
+		if document := pending.token.Document; document != "" && s.attached != nil && document == s.attached.key {
+			if s.attached.waiting == nil {
+				s.attached.waiting = map[string]storedFile{}
+			}
+			s.attached.waiting[pending.id] = upload
+		} else {
+			settled.uploads = append(settled.uploads, upload)
+		}
 		settled.stored = append(settled.stored, storedFile{storage: pending.storage, path: pending.destination})
 	}
 

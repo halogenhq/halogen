@@ -454,11 +454,13 @@ type attachment struct {
 
 // attachedDocuments is what a save of a record settles in its
 // collaborative documents' drafts: the record's primary key, whose
-// documents hold their uploads, and the attachments that the save stored,
-// by field and then by token.
+// documents hold their uploads, the attachments that the save stored, by
+// field and then by token, and the uploads that they were, by token, which
+// wait until the drafts hold their stored paths.
 type attachedDocuments struct {
 	key       string
 	documents map[string]map[string]attachment
+	waiting   map[string]storedFile
 }
 
 // attachedKey is the context key of the attachments that a save settles.
@@ -517,21 +519,31 @@ func (s *settling) attach(upload *files.Upload, path, id, destination string) {
 // resource slug stored in its collaborative fields' drafts: each image that
 // holds one of their tokens holds its path and its URL instead, and the
 // change reaches every open editor of the document, the saver's too, so
-// that the next save sends the stored path rather than a spent token. A
-// draft that can't be settled is reported, as the save stands, and its
-// editors keep the tokens until the next save takes them.
+// that the next save sends the stored path rather than a spent token. The
+// uploads that the tokens stood for go once their draft holds the paths. A
+// draft that can't be settled, as when its store fails or other updates
+// keep overtaking it, is reported, as the save stands, and its uploads stay
+// with it, so that the next save takes its tokens again.
 func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *attachedDocuments) {
-	if p.collaboration.drafts == nil || attached.key == "" {
-		return
+	unsettled := map[string]bool{}
+	if p.collaboration.drafts != nil && attached.key != "" {
+		for field, attachments := range attached.documents {
+			document := Document{Panel: p.path, Resource: slug, Key: attached.key, Field: field}
+			update, err := settleDraft(ctx, p.collaboration.drafts, document, attachments)
+			switch {
+			case err != nil:
+				laravel.Report(ctx, err)
+				for token := range attachments {
+					unsettled[token] = true
+				}
+			case update != nil && p.broadcasting.isConnected():
+				p.relay(ctx, document, update)
+			}
+		}
 	}
-	for field, attachments := range attached.documents {
-		document := Document{Panel: p.path, Resource: slug, Key: attached.key, Field: field}
-		update, err := settleDraft(ctx, p.collaboration.drafts, document, attachments)
-		switch {
-		case err != nil:
-			laravel.Report(ctx, err)
-		case update != nil && p.broadcasting.isConnected():
-			p.relay(ctx, document, update)
+	for token, upload := range attached.waiting {
+		if !unsettled[token] {
+			deleteAll(ctx, []storedFile{upload})
 		}
 	}
 }

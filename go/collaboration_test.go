@@ -1,11 +1,18 @@
 package halogen
 
 import (
+	"context"
 	"encoding/base64"
+	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/reearth/ygo/crdt"
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen/internal/files"
 )
 
 func TestADocumentsChannelNamesThePanelTheResourceTheRecordAndTheField(t *testing.T) {
@@ -193,5 +200,78 @@ func TestADraftWithoutTheSavesTokensIsLeftAsItIs(t *testing.T) {
 	}
 	if _, err := settledImages([]byte("not an update"), attachments); err == nil {
 		t.Error("garbage settles")
+	}
+}
+
+// heldDraft is a store of one draft, whose Replace fails with failure, or
+// loses to another update each time when overtaken.
+type heldDraft struct {
+	draft     Draft
+	failure   error
+	overtaken bool
+}
+
+func (d *heldDraft) Find(context.Context, Document) (*Draft, error) {
+	found := d.draft
+
+	return &found, nil
+}
+
+func (d *heldDraft) Create(context.Context, Document, []byte) (bool, error) { return false, nil }
+
+func (d *heldDraft) Replace(_ context.Context, _ Document, version int64, state []byte) (bool, error) {
+	if d.failure != nil {
+		return false, d.failure
+	}
+	if d.overtaken || version != d.draft.Version {
+		d.draft.Version++
+		return false, nil
+	}
+	d.draft = Draft{State: state, Version: version + 1}
+
+	return true, nil
+}
+
+func (d *heldDraft) Prune(context.Context, string, time.Time) (int64, error) { return 0, nil }
+
+func (d *heldDraft) HasTable(context.Context) (bool, error) { return true, nil }
+
+func TestADraftThatCantBeSettledKeepsTheUploadsOfItsTokens(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{}, laraveltest.FakeDisk("local"))
+	ctx := client.Context()
+	disk := files.Storage{Disk: "local"}
+	for name, test := range map[string]struct {
+		drafts  *heldDraft
+		settles bool
+	}{
+		"settled":           {drafts: &heldDraft{}, settles: true},
+		"store-failed":      {drafts: &heldDraft{failure: errors.New("the drafts' table is gone")}},
+		"overtaken-each-go": {drafts: &heldDraft{overtaken: true}},
+	} {
+		upload := storedFile{storage: disk, path: files.TemporaryDirectory + "/" + name + ".png"}
+		if err := disk.Use(ctx).Put(ctx, upload.path, []byte("png")); err != nil {
+			t.Fatal(err)
+		}
+		test.drafts.draft = Draft{State: article(t, "token-a"), Version: 1}
+		panel := &Panel[storyUser]{path: "/admin"}
+		panel.collaboration.drafts = test.drafts
+		attached := &attachedDocuments{
+			key:       "42",
+			documents: map[string]map[string]attachment{"content": {"token-a": {path: "posts/a.png"}}},
+			waiting:   map[string]storedFile{"token-a": upload},
+		}
+
+		panel.settleAttachments(ctx, "posts", attached)
+
+		if waits, _ := disk.Use(ctx).Exists(ctx, upload.path); waits == test.settles {
+			t.Errorf("%s: the upload waits %v", name, waits)
+		}
+		want := "token-a"
+		if test.settles {
+			want = "posts/a.png"
+		}
+		if got := imagesOf(t, test.drafts.draft.State); len(got) != 1 || got[0][0] != want {
+			t.Errorf("%s: the draft's images are %q", name, got)
+		}
 	}
 }
