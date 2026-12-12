@@ -31,7 +31,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
         0,
     );
     return (
-        <TableRow data-halogen-table-summary="" className="hover:bg-transparent">
+        <TableRow className="hover:bg-transparent">
             {span > 0 && (
                 <TableHead scope="row" colSpan={span} className="text-muted-foreground">
                     {heading}
