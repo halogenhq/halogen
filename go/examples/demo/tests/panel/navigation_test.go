@@ -1,7 +1,10 @@
 package panel
 
 import (
+	"encoding/json/v2"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/webtest"
@@ -111,4 +114,64 @@ func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
 	halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").
 		Get("/admin/forge/posts").
 		AssertProp("panel.unsavedChangesAlerts", true)
+}
+
+// pageScript is the script that holds a full visit's page.
+var pageScript = regexp.MustCompile(`(?s)<script data-page="app" type="application/json">(.*?)</script>`)
+
+// onceProps returns the version of a full visit's page and its once props'
+// keys by the prop that each keeps.
+func onceProps(t *testing.T, page *webtest.Response) (string, map[string]string) {
+	t.Helper()
+	match := pageScript.FindStringSubmatch(page.Body)
+	if match == nil {
+		t.Fatal("the response holds no page")
+	}
+	var read struct {
+		Version   string `json:"version"`
+		OnceProps map[string]struct {
+			Prop string `json:"prop"`
+		} `json:"onceProps"`
+	}
+	if err := json.Unmarshal([]byte(match[1]), &read); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]string{}
+	for key, once := range read.OnceProps {
+		keys[once.Prop] = key
+	}
+
+	return read.Version, keys
+}
+
+func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	version, keys := onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
+	for _, prop := range []string{"panel.navigation", "panel.userMenu", "panel.creatableResources"} {
+		if !strings.HasPrefix(keys[prop], "halogen.") {
+			t.Fatalf("the page keeps %s under %q", prop, keys[prop])
+		}
+	}
+	kept := strings.Join([]string{keys["panel.navigation"], keys["panel.userMenu"], keys["panel.creatableResources"]}, ",")
+
+	// A visit from a page that holds them computes none of them, and still
+	// shares the rest of the panel.
+	next := editor.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Except-Once-Props", kept).Get("/admin/forge/tags").AssertOK()
+	next.AssertPropMissing("panel.navigation").AssertPropMissing("panel.userMenu").AssertPropMissing("panel.creatableResources").
+		AssertProp("panel.path", "/admin/forge")
+
+	// Another member's sidebar is theirs, under a key of their own.
+	_, author := onceProps(t, actAs(client.Client.NewBrowser(), "author").Get("/admin/forge/posts").AssertOK())
+	if author["panel.navigation"] == keys["panel.navigation"] {
+		t.Errorf("the author keeps the editor's sidebar, %s", author["panel.navigation"])
+	}
+	// The Anvil's items lead under The Anvil.
+	_, anvil := onceProps(t, editor.Get("/admin/anvil/posts").AssertOK())
+	if anvil["panel.navigation"] == keys["panel.navigation"] {
+		t.Errorf("The Anvil keeps The Forge's sidebar, %s", anvil["panel.navigation"])
+	}
 }
