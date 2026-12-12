@@ -68,12 +68,12 @@
     {
       "page": "concepts/performance",
       "phase": "P70",
-      "reason": "there is no CountLimit or search mode (T70.28), no cap on the search input (T70.23) and no lazy computed column"
+      "reason": "there is no CountLimit or search mode (T70.28) and no lazy computed column (T70.24)"
     },
     {
       "page": "concepts/security",
       "phase": "P70",
-      "reason": "search caps neither its length nor its terms, where Rust's stops at 1,000 characters and 50 terms (T70.23)"
+      "reason": "there is no opt-out of the projection, whose wider records the page weighs (T70.24)"
     },
     {
       "page": "concepts/three-doors",
@@ -625,7 +625,7 @@
     {
       "page": "resources/stale-saves",
       "phase": "P70",
-      "reason": "the page versions record pages (T70.29), a conflicting autosave's merge dialog and restored drafts (T70.25), and store-backed resources' tokens (T70.38)"
+      "reason": "the page versions record pages (T70.29) and store-backed resources' tokens (T70.38)"
     },
     {
       "page": "tables/checkbox-column",
