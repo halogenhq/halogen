@@ -34,7 +34,8 @@ use crate::{ActionResult, Notification, Panel};
 /// `authorize_submit` denies sees the form read-only, under the denial's message. The labels of the
 /// records that its relationship selects hold come as `optionLabels`. The widgets that the user may
 /// see load after the page, and its table under the form reads its own query, `table[..]`, which a
-/// partial reload of `table` asks for alone.
+/// partial reload of `table` asks for alone. A resource's table shows to the users whom the resource
+/// lets list its records, as a table widget does, and the page leaves it out for anyone else.
 pub(crate) async fn show<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -140,7 +141,11 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if P::HAS_DISCUSSIONS {
         props = crate::discussions::context::page_props(&panel, &user, TypeId::of::<P>(), props).await?;
     }
-    if P::table().is_some() {
+    let shows_table = match P::table() {
+        Some(table) => table.can_view(&panel, &user).await?,
+        None => false,
+    };
+    if shows_table {
         let (panel, user, path) = (Arc::new((*panel).clone()), user.clone(), page.slug().to_owned());
         props.insert(
             TABLE,

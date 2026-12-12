@@ -32,7 +32,7 @@ use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, 
 use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
 use crate::schema::{self, Icon, SelectOption, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
-use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, table_page};
+use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, can_list, table_page};
 use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
@@ -341,6 +341,23 @@ impl<U: PanelUser> PageTable<U> {
         }
     }
 
+    /// The model whose resource lists the table's records, for a resource's table.
+    fn model(&self) -> Option<TypeId> {
+        match &self.content {
+            TableContent::Resource(defaults) => Some(defaults.model()),
+            TableContent::Source(_) => None,
+        }
+    }
+
+    /// Whether `user` sees the table: a resource's table shows to the users whom the resource lets
+    /// list its records, as a table widget does, and a source's to everyone who opens the page.
+    pub(crate) async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+        match &self.content {
+            TableContent::Resource(defaults) => can_list(panel, user, defaults.model()).await,
+            TableContent::Source(_) => Ok(true),
+        }
+    }
+
     /// The table's data for `user` on the page at `slug`, from its own query in `query_string`.
     pub(crate) async fn data(
         self,
@@ -487,6 +504,11 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     /// options: a dashboard's filters' or a schema page's form's.
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         Vec::new()
+    }
+
+    /// The model whose resource lists the records of the page's table, when it shows a resource's.
+    fn table_model(&self) -> Option<TypeId> {
+        None
     }
 
     /// The cluster that the page joins, if any.
@@ -907,6 +929,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         related_models(&self.form)
+    }
+
+    fn table_model(&self) -> Option<TypeId> {
+        P::table().and_then(|table| table.model())
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {

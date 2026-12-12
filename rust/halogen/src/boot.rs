@@ -686,6 +686,16 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     ));
                 }
             }
+            if page
+                .table_model()
+                .is_some_and(|model| self.resource_of(model).is_none())
+            {
+                problems.push(format!(
+                    "the `{}` page's table lists the records of a model that the panel has no resource for: add \
+                     that model's resource, whose table and policy the page's table follows",
+                    page.slug(),
+                ));
+            }
         }
         for resource in &self.resources {
             for page in resource.navigation().sub_navigation() {
