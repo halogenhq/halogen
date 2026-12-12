@@ -26,7 +26,7 @@
     {
       "page": "actions/modals",
       "phase": "P70",
-      "reason": "an action's modal has no extra footer actions (T70.20), and no test covers a wizard's steps in a modal"
+      "reason": "an action's modal that FillFunc fills sends no labels of the records that its relationship selects hold (T70.9), a page's header action takes no uploads, where the page uploads from record, resource and page actions alike (T70.13), and no test covers a wizard's steps in an action's modal (T70.9)"
     },
     {
       "page": "actions/optimistic",
@@ -141,7 +141,7 @@
     {
       "page": "extending/custom-components",
       "phase": "P70",
-      "reason": "Go has custom entries and rich editor blocks alone: no custom field, column, filter or layout and no asset modules (T70.25), and no make:halogen-component (T70.20)"
+      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), no asset modules or their manifest (T70.25), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
     },
     {
       "page": "extending/custom-elements",
@@ -149,7 +149,8 @@
     },
     {
       "page": "extending/generators",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go has no asset modules, their manifest or the extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
     },
     {
       "page": "extending/index",
@@ -158,7 +159,7 @@
     {
       "page": "extending/render-hooks",
       "phase": "P70",
-      "reason": "render hooks have no asset modules (T70.25), and HookPage no record key (T70.20)"
+      "reason": "render hooks have no asset modules, and the boot doesn't check a hook's component against a module's manifest (T70.25)"
     },
     {
       "page": "extending/renderer-integration",
@@ -626,7 +627,8 @@
     },
     {
       "page": "resources/exports",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a relation manager has no export (T70.19); a format of your own can't name the cell type that export.Format's Write takes, since package export has no alias of it (T70.19); a queued export's file has no retention, no 410 past it and no boot check of the panel's database notifications or a missing or public files disk (T70.19); and typed export options aren't built in either edition (T17.5, then T70.19)"
     },
     {
       "page": "resources/global-search",
@@ -634,7 +636,8 @@
     },
     {
       "page": "resources/imports",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "an import reads no workbook (T70.19) and has no relation manager's import (T70.19); imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and typed import options aren't built in either edition (T17.7, then T70.19)"
     },
     {
       "page": "resources/index",
@@ -660,7 +663,8 @@
     },
     {
       "page": "resources/list-page",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "a table has no EmptyStateAction (T70.10), a panel adds no actions or columns to every resource's list, as Rust's resources_with with PanelColumn and the panel's actions does (T70.40), and the page shows atomic bulk runs (T70.28) and password confirmation (T70.36)"
     },
     {
       "page": "resources/nested-resources",
@@ -876,7 +880,8 @@
     },
     {
       "page": "testing/exports-and-imports",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogentest has no ImportRow (T70.19), a queued export's download has no retention or 410 and a refused export emits no security event (T70.19, T70.23), and imports have no workflow that RunImportWorkflow steps through (T70.32)"
     },
     {
       "page": "testing/extensions",
