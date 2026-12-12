@@ -690,11 +690,6 @@
       "phase": "P70"
     },
     {
-      "page": "resources/relation-managers",
-      "phase": "P70",
-      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no stores or suppliers for the attach samples (T70.11)"
-    },
-    {
       "page": "resources/replacing-writes",
       "phase": "P70"
     },
