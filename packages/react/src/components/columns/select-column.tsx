@@ -1,7 +1,9 @@
-import type { SelectColumn } from '@halogenhq/core';
+import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core';
 import { useState } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
+import { labelOf } from '@/components/fields/select-parts';
+import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
@@ -21,9 +23,24 @@ const DASH = '—';
 /**
  * A select named by the column's header, which writes the record's column as an option is chosen. A disabled option
  * shows but can't be chosen, a nullable column offers to clear the choice unless it is `withoutSelectablePlaceholder`,
- * and `searchableOptions` filters the options as the user types.
+ * and `searchableOptions` filters the options as the user types. A relationship's options are related records, which
+ * `optionsUrl` serves as the user searches.
  */
-export function SelectColumnCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
+export function SelectColumnCell({
+    column,
+    value,
+    record,
+    write,
+    optionsUrl,
+}: ColumnCellProps<SelectColumn> & { optionsUrl?: string }) {
+    if (column.relationship)
+        return (
+            <RelationshipCell column={column} value={value} record={record} write={write} optionsUrl={optionsUrl} />
+        );
+    return <OptionsCell column={column} value={value} record={record} write={write} />;
+}
+
+function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     const t = useTranslator();
     const { error, save, disabled } = useCellWrite(write);
     const [button, setButton] = useState<HTMLButtonElement | null>(null);
@@ -100,6 +117,97 @@ export function SelectColumnCell({ column, value, write }: ColumnCellProps<Selec
                     ))}
                 </SelectContent>
             </Select>
+        </CellControl>
+    );
+}
+
+/**
+ * A select of a related model's records, which loads them from `optionsUrl` as it opens and searches them on the server
+ * as the user types. The chosen record shows by the label that its row carries, until the user chooses another.
+ */
+function RelationshipCell({
+    column,
+    value,
+    record,
+    write,
+    optionsUrl,
+}: ColumnCellProps<SelectColumn> & { optionsUrl?: string }) {
+    const t = useTranslator();
+    const { error, save, disabled } = useCellWrite(write);
+    const [button, setButton] = useState<HTMLButtonElement | null>(null);
+    const placeholder = column.placeholder ?? DASH;
+    const clearable = column.nullable === true && column.withoutSelectablePlaceholder !== true;
+    const chosen = value === null || value === undefined ? '' : String(value);
+    const label = cellState(record, column.name)?.label;
+    // The chosen record keeps its label while the options show the results of a search.
+    const [known, setKnown] = useState<SelectOption[]>(() =>
+        chosen === '' ? [] : [{ value: chosen, label: label ?? chosen }],
+    );
+    const related = useRelatedSearch({ url: optionsUrl ?? '', preload: false, params: {} }, known);
+    const cleared: SelectOption[] = clearable ? [{ value: '', label: placeholder }] : [];
+    const items = [...cleared, ...related.options];
+    const labelFor = (key: string) => labelOf([...cleared, ...known, ...related.options], key);
+    const choose = (next: string | null) => {
+        const key = next ?? '';
+        const option = related.options.find((candidate) => candidate.value === key);
+        if (option) setKnown([option]);
+        if (key !== chosen) save(key === '' ? null : key);
+    };
+
+    return (
+        <CellControl error={error}>
+            <Combobox<string>
+                {...related.props}
+                items={items.map((item) => item.value)}
+                itemToLabel={labelFor}
+                value={chosen}
+                onValueChange={choose}
+                onOpenChangeComplete={(open: boolean) => {
+                    if (!open) button?.focus();
+                }}
+                disabled={disabled || optionsUrl === undefined}
+            >
+                <ComboboxTrigger
+                    ref={setButton}
+                    aria-label={column.label}
+                    aria-invalid={!!error}
+                    render={
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
+                        />
+                    }
+                >
+                    <span className="truncate">{chosen === '' ? placeholder : labelFor(chosen)}</span>
+                </ComboboxTrigger>
+                <ComboboxContent anchor={button}>
+                    {column.searchableOptions === true && (
+                        <ComboboxInput
+                            autoFocus
+                            showTrigger={false}
+                            placeholder={t('forms.fields.select.search')}
+                            aria-label={t('table.filters.search', { label: column.label })}
+                        />
+                    )}
+                    <ComboboxEmpty>
+                        {(state) =>
+                            state.loading
+                                ? t('forms.fields.select.searching')
+                                : related.failed
+                                  ? t('forms.fields.select.failed')
+                                  : t('forms.fields.select.empty')
+                        }
+                    </ComboboxEmpty>
+                    <ComboboxList>
+                        {(key: string) => (
+                            <ComboboxItem key={key} value={key} label={labelFor(key)}>
+                                <span className="truncate">{labelFor(key)}</span>
+                            </ComboboxItem>
+                        )}
+                    </ComboboxList>
+                </ComboboxContent>
+            </Combobox>
         </CellControl>
     );
 }

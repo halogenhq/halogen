@@ -143,6 +143,11 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn is_lazy(&self) -> bool {
         false
     }
+
+    /// The related records that a relationship select column offers, none for any other column.
+    fn relationship(&self) -> Option<&crate::resource::RecordOptions> {
+        None
+    }
 }
 
 /// A filter of a `Table<M>`.

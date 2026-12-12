@@ -1,6 +1,6 @@
 ---
 title: SelectColumn
-description: Edit an option-valued record column with a select in each table row.
+description: Edit an option-valued or related-record column with a select in each table row.
 type: reference
 related:
   - tables/editable-cells
@@ -13,11 +13,11 @@ filament: SelectColumn
 roadmap: [P26]
 ---
 
-`SelectColumn` saves a selected option from a table cell through the resource's form.
+`SelectColumn` saves the option chosen in a table cell through the resource's form: one of a fixed set of options, or one of a related model's records.
 
 ## Usage
 
-Offer the order status choices on each row. Invalid and disabled choices are rejected by the server.
+Offer the order status choices on each row. The server rejects invalid and disabled choices.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders with a status select in each row, on Shipped, Processing and Pending."}
 # use app::*;
@@ -52,9 +52,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-**Binds to:** Selectable text, numbers, enums and nullable equivalents. `enum_options` requires `HasOptions`; a same-named form field must participate in edit writes.
+**Binds to:** selectable text, numbers, enums and their nullable forms. `enum_options` requires `HasOptions`, and `SelectColumn::relationship` a foreign key of the related model's key type. The form's field of the same name must write on the edit page.
 
-**Compiles only on:** the form's `FormValue` types; `enum_options` additionally requires an enum with `HasOptions`.
+**Compiles only on:** the form's `FormValue` types; `enum_options` also requires an enum with `HasOptions`, and `SelectColumn::relationship` a key column whose type holds the related model's key.
 
 <details>
 <summary><code>enum_options()</code> on a text column</summary>
@@ -72,6 +72,8 @@ error[E0277]: `std::string::String` isn't a column of a type with options
 
 </details>
 
+The panel refuses to boot when the form has no field of the column's name that its edit page writes:
+
 ```text
 OrderResource's SelectColumn `status` writes through the form's field of its name, which the form must have and its edit page write
 ```
@@ -82,7 +84,7 @@ OrderResource's SelectColumn `status` writes through the form's field of its nam
 |---|---|---|---|
 | [Choices](#options-1) | `options` | `(value, label)` pairs | Sets the options, in order. |
 | [Enum choices](#enum_options) | `enum_options` | — | Sets an enum's values as the options. |
-| [Relationship choices](#selectcolumnrelationship) | `SelectColumn::relationship` | a foreign key and a title column | Offers the related model's records. |
+| [Related records](#selectcolumnrelationship) | `SelectColumn::relationship` | a foreign key and a title column | Offers the related model's records, a page at a time. |
 | [Disabled choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows some options but keeps them from being chosen. |
 | [Choice search](#searchable_options) | `searchable_options` | — | Lets the user filter the options by typing. |
 | [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | The text while nothing is chosen. |
@@ -98,7 +100,7 @@ Also use the shared [column options](column-basics.md).
 
 ### Choices [#options-1]
 
-Set `(value, label)` choices in display order. Each value must serialize to a string or number and decode as the column's type. Duplicate values panic while building the table. Writes accept only enabled options.
+Set `(value, label)` choices in display order. Each value must serialize to a string or number and decode as the column's type. A duplicate value panics while the table is built. Writes accept only enabled options.
 
 ```rust,standalone_crate {preview="A Status column of selects with the sample's own labels: On its way, Packing and Waiting for payment."}
 # use app::models::{Order, OrderStatus};
@@ -122,7 +124,7 @@ Call `enum_options()` when the column's enum implements `HasOptions`. Its varian
 
 ### Disabled choices [#disabled_options_with]
 
-Use `disabled_options_with(|value: &str| ..)` to retain visible options while denying their selection. The closure receives serialized option text. The server rejects disabled choices too.
+Use `disabled_options_with(|value: &str| ..)` to keep options visible while denying their selection. The closure receives the option's value as text. The server rejects disabled choices too.
 
 ```rust,standalone_crate
 # use app::models::Order;
@@ -137,33 +139,51 @@ SelectColumn::new(Order::status)
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disabled_options_with)
 
-## Relationship choices [#selectcolumnrelationship]
+## Related records [#selectcolumnrelationship]
 
-Bind a foreign key and related title column to offer related records as cell choices. This follows the form select's relationship contract. Choices use the related resource's scope and title ordering; the stored key remains acceptable alongside offered keys.
+`SelectColumn::relationship` takes the model's foreign key and the related model's title column, and offers the related model's records in each row's select:
 
-```rust,ignore {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::models::{Category, Product};
+# use halogen::table::SelectColumn;
+# fn main() {
 SelectColumn::relationship(Product::category_id, Category::name)
     .label("Category")
-    .searchable_options()
+    .searchable_options();
+# }
 ```
+
+The options are the records of the related model's resource in the panel, in its query scope, ordered by title and then by key. The cell loads the first 50 from `GET {panel}/{resource}/columns/{column}/options` as it opens and the next 50 as the list reaches its end, and with `searchable_options()` the server searches the title column as the user types. The user must be allowed to `view_any` the related resource, or the endpoint answers `403`.
+
+Each row carries the title of the record its key names, so the cell shows the category's name rather than its key before it opens. One `in (..)` query reads the titles of the whole page. A row whose key is `null` shows the [placeholder](#placeholder).
+
+The write goes through the form's `Select::relationship` over the same column, which checks the chosen key as an edit does. The panel refuses to boot when the form's field of the column's name chooses no related record:
+
+```text
+ProductResource's SelectColumn `category_id` chooses a related record, so the form's field of its name must be a `Select::relationship` over the same column
+```
+
+A CSV export writes the column's stored key.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.relationship)
 
 ## Choosing
 
 ### Choice search [#searchable_options]
 
-Call `searchable_options()` to let users narrow a long set of cell choices by typing. It doesn't enable table search.
+Call `searchable_options()` to let users narrow a long set of cell choices by typing: in the column's options, or on the server for [related records](#selectcolumnrelationship). It doesn't add the column to the table's search.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.searchable_options)
 
 ### Empty value text [#placeholder]
 
-Name the empty choice with `placeholder`. Selecting it clears a nullable value unless `without_selectable_placeholder()` forbids clearing.
+Name the empty choice with `placeholder`. Choosing it clears a nullable value unless `without_selectable_placeholder()` forbids clearing.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.placeholder)
 
 ### Clearing opt-out [#without_selectable_placeholder]
 
-Call `without_selectable_placeholder()` to prevent clearing a choice after one is selected, even when the stored column is nullable.
+Call `without_selectable_placeholder()` to prevent clearing a choice once one is made, even when the stored column is nullable.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.without_selectable_placeholder)
 
@@ -171,7 +191,7 @@ Call `without_selectable_placeholder()` to prevent clearing a choice after one i
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. By default the cell shows the pending choice and restores the saved value after a failure. Both paths use the form field's validation and the record's update policy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.without_optimistic)
 
@@ -197,19 +217,19 @@ SelectColumn::new(Order::status)
 
 ### Sorting [#sortable]
 
-Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
+Calling `sortable()` exposes the stored value in the header and the **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.sortable)
 
 ### Search [#searchable]
 
-Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists don't become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
+Calling `searchable()` includes a text value in the table's search. Column-level text search requires `String` or `Option<String>`. [Search a table](search.md) covers matching and indexed modes.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.searchable)
 
 ## Testing
 
-Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. [Test tables](../testing/tables.md) covers row versions and cell requests.
+Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. For a related-record column, `column_options` requests the options that the cell loads, with `search` for a typed search. [Test tables](../testing/tables.md) covers row versions and cell requests.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -253,6 +273,7 @@ async fn the_staff_move_an_order_to_processing(app: Application) -> laravel::Res
 ## See also
 
 - How-to: [Lay out a table on every screen](layout.md)
+- Reference: [Relationship selects](../forms/relationship-select.md)
 - Reference: [Column basics](column-basics.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

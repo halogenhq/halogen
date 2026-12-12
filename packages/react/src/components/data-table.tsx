@@ -729,6 +729,7 @@ function ListTable({
             const rowKey = key(record);
             return {
                 url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
+                optionsUrl: `${base}/columns/${encodeURIComponent(column.name)}/options`,
                 slug: resource.slug,
                 keyName: resource.recordRouteKeyName,
                 key: rowKey,

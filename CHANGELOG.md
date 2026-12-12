@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `queued_relation_manager_run` returns the jobs and callback of a relation manager's last queued action run.
 - `assert_render_hook_props` validates a render hook's computed props against its `.schema.json` when `contract-checks` is enabled.
 - `make:halogen-relation-manager --generate` and `make:halogen-resource --generate` read the related model's table for a manager's fields.
+- `SelectColumn::relationship` chooses a related record in a row, searched through `GET {panel}/{resource}/columns/{column}/options` and labelled by the row's `$cells`; `TestPanel::column_options` requests it.
 
 ### Changed
 

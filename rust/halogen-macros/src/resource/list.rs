@@ -317,6 +317,7 @@ pub(super) fn sorting(
             };
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
+            ::halogen::macro_support::label_related_cells(table, user, &mut records).await?;
             table.render_values(&mut records);
             ::core::result::Result::Ok(::halogen::macro_support::IndexRecords {
                 records,

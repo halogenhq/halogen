@@ -4,7 +4,7 @@ pub(super) mod checkbox_column;
 pub(super) mod color_column;
 pub(super) mod icon_column;
 pub(crate) mod image_column;
-pub(super) mod select_column;
+pub(crate) mod select_column;
 pub(crate) mod text_column;
 pub(super) mod text_input_column;
 pub(super) mod toggle_column;
@@ -16,23 +16,32 @@ use crate::schema::{self, CellState, Color, Icon, Operation};
 const EDITABLE: [&str; 4] = ["ToggleColumn", "CheckboxColumn", "SelectColumn", "TextInputColumn"];
 
 /// What the editable columns of the resource `name`'s table need that its form hasn't: a column's
-/// cell writes the record through the form's field of its name, which the edit page must write.
+/// cell writes the record through the form's field of its name, which the edit page must write, and
+/// a relationship select column's through a relationship select, which checks the chosen record.
 pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Field]) -> Vec<String> {
     table
         .columns
         .iter()
         .filter(|column| EDITABLE.contains(&column.component.as_str()))
-        .filter(|column| {
-            !fields
+        .filter_map(|column| {
+            let written = fields
                 .iter()
-                .any(|field| field.name() == column.name && field.is_writable_on(Operation::Edit))
-        })
-        .map(|column| {
-            format!(
-                "{name}'s {} `{}` writes through the form's field of its name, which the form must have and \
-                 its edit page write",
-                column.component, column.name,
-            )
+                .find(|field| field.name() == column.name && field.is_writable_on(Operation::Edit));
+            match written {
+                None => Some(format!(
+                    "{name}'s {} `{}` writes through the form's field of its name, which the form must have and \
+                     its edit page write",
+                    column.component, column.name,
+                )),
+                Some(field) if column.props.contains_key("relationship") && field.relationship().is_none() => {
+                    Some(format!(
+                        "{name}'s SelectColumn `{}` chooses a related record, so the form's field of its name \
+                         must be a `Select::relationship` over the same column",
+                        column.name,
+                    ))
+                }
+                Some(_) => None,
+            }
         })
         .collect()
 }
@@ -129,7 +138,7 @@ impl<M> CellStates<M> {
             color: self.color.as_ref().and_then(|cell| cell(record)),
             icon: self.icon.as_ref().and_then(|cell| cell(record)),
             description: self.description.as_ref().and_then(|cell| cell(record)),
-            disabled: false,
+            ..CellState::default()
         };
         (!state.is_empty()).then_some(state)
     }
@@ -160,6 +169,26 @@ mod tests {
         assert_eq!(problems.len(), 2);
         assert!(problems[0].starts_with("PostResource's TextInputColumn `title`"));
         assert!(problems[1].contains("`views`"));
+    }
+
+    #[test]
+    fn a_relationship_select_column_writes_through_a_relationship_select() {
+        use crate::form::Select;
+        use crate::model_column::fixtures::User;
+        use crate::table::SelectColumn;
+
+        let table = Table::<Post>::new()
+            .columns((SelectColumn::relationship(Post::ID, User::NAME),))
+            .to_schema();
+        let plain = Form::<Post>::new().components((Select::new(Post::ID).options([(1, "One")]),));
+        let fields: Vec<_> = plain.fields().collect();
+        let problems = editable_problems("PostResource", &table, &fields);
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("must be a `Select::relationship`"), "{problems:?}");
+
+        let related = Form::<Post>::new().components((Select::relationship(Post::ID, User::NAME),));
+        let fields: Vec<_> = related.fields().collect();
+        assert!(editable_problems("PostResource", &table, &fields).is_empty());
     }
 
     #[test]

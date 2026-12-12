@@ -562,6 +562,16 @@ impl<M: 'static> Table<M> {
         }
     }
 
+    /// The related records that the relationship select column `name` offers, when the table has
+    /// such a column, whether or not the user sees it.
+    pub fn relationship_column_options(&self, name: &str) -> Option<RecordOptions> {
+        self.columns
+            .iter()
+            .filter(|column| column.column().name() == name)
+            .find_map(|column| column.relationship())
+            .cloned()
+    }
+
     /// The related records that the first shown relationship filter of the relation `relation`
     /// offers.
     fn relationship_filter(&self, relation: &str) -> Option<&RecordOptions> {

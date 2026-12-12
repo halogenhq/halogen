@@ -2254,6 +2254,10 @@
                         }
                     ]
                 },
+                "label": {
+                    "description": "The words of the cell's value where the column's own options don't hold them, as the title\nof the related record that a relationship select column's value keys.",
+                    "type": "string"
+                },
                 "tooltip": {
                     "description": "The text shown on hover or focus of the cell.",
                     "type": "string"
@@ -9485,7 +9489,7 @@
         },
         "SelectColumn": {
             "title": "SelectColumn",
-            "description": "A column whose cell is a select that writes the record's column, through the column-update\nendpoint, as an option is chosen.",
+            "description": "A column whose cell is a select that writes the record's column, through the column-update\nendpoint, as an option is chosen: one of `options`, or with `relationship`, one of a related\nmodel's records.",
             "type": "object",
             "allOf": [
                 {
@@ -9515,6 +9519,14 @@
                         "placeholder": {
                             "description": "The text shown while nothing is chosen, in place of the catalog's.",
                             "type": "string"
+                        },
+                        "relationship": {
+                            "description": "The related model whose records the cell chooses from, in place of `options`: the\ncolumn-options endpoint serves them a page at a time as the user searches, and each row's\ncell state labels the record that its value keys.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/Relationship"
+                                }
+                            ]
                         },
                         "searchableOptions": {
                             "description": "Whether the user can filter the options by typing.",

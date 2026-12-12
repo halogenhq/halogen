@@ -676,6 +676,7 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         rich_content::stored_block_preview::<U, I>,
     );
     route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
+    route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
 }
 
 /// The routes of a record's edit page and its writes, at `/{resource}/{key}`.

@@ -271,15 +271,20 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .equals("records.data.0.title", "By Ann")
         .equals("records.data.0.user__name", "Ann Writer")
         .equals("records.data.1.user__name", "Zoe Writer")
-        .equals("records.data.1.category__name", "News");
+        .equals("records.data.1.$cells.category_id.label", "News");
     let queries = log.take();
-    for table in ["users", "categories"] {
-        assert_eq!(
-            titles(&queries, table),
-            1,
-            "one query reads the page's {table}' names: {queries:#?}"
-        );
-    }
+    assert_eq!(
+        titles(&queries, "users"),
+        1,
+        "one query reads the page's authors' names: {queries:#?}"
+    );
+    // The section cell, a select, labels the sections that the page's posts are filed under, all
+    // read by one `in (..)` query.
+    let sections = queries
+        .iter()
+        .filter(|sql| names(sql, "categories") && sql.contains(" in ("))
+        .count();
+    assert_eq!(sections, 1, "one query labels the page's sections: {queries:#?}");
     assert_eq!(whole_users(&queries), Vec::<String>::new());
 
     let file = by_author.export_rows::<PostResource>(&editor).await?;

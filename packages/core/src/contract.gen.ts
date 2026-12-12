@@ -5858,7 +5858,8 @@ export type CheckboxColumn = ColumnBase & {
 };
 /**
  * A column whose cell is a select that writes the record's column, through the column-update
- * endpoint, as an option is chosen.
+ * endpoint, as an option is chosen: one of `options`, or with `relationship`, one of a related
+ * model's records.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectColumn".
@@ -5880,6 +5881,12 @@ export type SelectColumn = ColumnBase & {
      * The text shown while nothing is chosen, in place of the catalog's.
      */
     placeholder?: string;
+    /**
+     * The related model whose records the cell chooses from, in place of `options`: the
+     * column-options endpoint serves them a page at a time as the user searches, and each row's
+     * cell state labels the record that its value keys.
+     */
+    relationship?: Relationship;
     /**
      * Whether the user can filter the options by typing.
      */
@@ -10699,6 +10706,11 @@ export interface CellState {
      * The icon of the cell's value.
      */
     icon?: Icon;
+    /**
+     * The words of the cell's value where the column's own options don't hold them, as the title
+     * of the related record that a relationship select column's value keys.
+     */
+    label?: string;
     /**
      * The text shown on hover or focus of the cell.
      */

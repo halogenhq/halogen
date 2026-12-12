@@ -641,6 +641,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
     }
 
+    /// Fetches a page of the related records that the relationship select column `column` offers,
+    /// filtered by the [`search`](Self::search), as its cell loads them.
+    #[track_caller]
+    pub fn column_options<R: Resource<U> + Default>(&self, column: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/columns/{column}/options")))
+    }
+
     /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
     /// before the save, `POST {panel}/uploads`: `upload::<PostResource>("cover", file)`, whose token
     /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
