@@ -1,0 +1,129 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor runs Publish selected, which runs ten times a minute, eleven times in a row: the first ten go back to the list, each rejecting the already published post that it was given, and the eleventh answers 429 with Retry-After before it runs on any record, so the ready post that it names stays unpublished.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["4"], "input": {} }
+            },
+            "response": { "status": 429, "headers": { "Retry-After": "$any" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/4/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 4, "published": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
