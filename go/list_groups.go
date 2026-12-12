@@ -37,7 +37,13 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 		records[i] = record
 	}
 
-	return schema.NewNullable(group.RecordGroups(ctx, records)), nil
+	groups := group.RecordGroups(ctx, records)
+	if !group.Date && len(groups) > 0 && len(list.Summaries) > 0 {
+		if err := r.summarizeGroups(ctx, list, query, group.Column, rows, groups); err != nil {
+			return schema.Nullable[[]schema.RecordGroup]{}, err
+		}
+	}
+	return schema.NewNullable(groups), nil
 }
 
 // expansion returns the states of the entries that the row of the record

@@ -35,9 +35,7 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 	if err != nil || len(list.Summaries) == 0 {
 		return nil, err
 	}
-	// The order of the records changes no summary.
-	query.Sort = nil
-	matching, _, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	matching, err := r.summaryRows(req, list, query)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +60,45 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 	}
 
 	return summaries, nil
+}
+
+func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (*model.Builder[M], error) {
+	matched, _, err := bind.Searches(ctx, r.scoped(ctx), list, query)
+	if err != nil {
+		return nil, err
+	}
+	return bind.Narrow(ctx, matched, list, query)
+}
+
+func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, column string, rows []any, groups []schema.RecordGroup) error {
+	matched, err := r.summaryRows(ctx, list, query)
+	if err != nil {
+		return err
+	}
+	for i, group := range groups {
+		// The first row supplies the typed column or foreign key, even when the group spans pages.
+		records := matched.WhereNull(column)
+		if group.Key != nil {
+			value, err := columnValue(rows[group.Start], column)
+			if err != nil {
+				return err
+			}
+			records = matched.WhereEq(column, value)
+		}
+		totals, err := summarize(ctx, records, list.Summaries)
+		if err != nil {
+			return err
+		}
+		groups[i].Summaries = make(map[string]jsontext.Value, len(totals))
+		for name, summary := range totals {
+			encoded, err := json.Marshal(summary)
+			if err != nil {
+				return err
+			}
+			groups[i].Summaries[name] = encoded
+		}
+	}
+	return nil
 }
 
 // isPaged reports whether records are one page of several, whose
