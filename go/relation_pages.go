@@ -586,8 +586,8 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 	if hooks, ok := mp.resource.(savingHooks); ok {
 		toast, ok, err := hooks.savedToast(r, record, created)
 		if ok || err != nil {
-			if toast != nil {
-				toast.Send(r)
+			if toast != nil && err == nil {
+				err = toast.Send(r)
 			}
 			return err
 		}
@@ -596,7 +596,7 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 	if created {
 		message = "resources.created"
 	}
-	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return nil
 }
@@ -672,7 +672,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return web.Back()
 }
@@ -804,7 +804,7 @@ func (pg *resourcePages[U]) relationLink(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	message := map[bind.Builtin]string{bind.BuiltinAttach: "relation_managers.attached", bind.BuiltinAssociate: "relation_managers.associated"}[action.Builtin]
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return web.Back()
 }

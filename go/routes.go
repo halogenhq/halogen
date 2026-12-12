@@ -32,6 +32,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		})
 		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
 		member.Post("/logout", p.logout).Name("logout")
+		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
 			member.Post("/uploads", p.upload).Name("uploads")

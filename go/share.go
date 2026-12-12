@@ -55,6 +55,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
+	p.notifications.shell(&panel, member, panel.Path)
 	props := inertia.Props{
 		"auth":         schema.Auth{User: user},
 		"panel":        panel,
@@ -65,6 +66,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
 			return p.renderHookProps(ctx, resource)
 		})
+	}
+	if member {
+		p.notifications.share(r, props, (*logged).AuthIdentifier())
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path

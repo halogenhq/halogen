@@ -610,7 +610,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 		return web.Back()
 	case status == http.StatusNotFound:
 		message = pg.panel.trans(r, "resources.missing", nil)
@@ -618,7 +618,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		r.Report(err)
 		message = pg.panel.trans(r, "resources.failed", nil)
 	}
-	NewNotification(message).Status(StatusDanger).Send(r)
+	NewNotification(message).Status(StatusDanger).send(r)
 
 	return web.Back()
 }
@@ -779,8 +779,8 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	if hooks != nil {
 		toast, ok, err := hooks.savedToast(r, record, created)
 		if ok || err != nil {
-			if toast != nil {
-				toast.Send(r)
+			if toast != nil && err == nil {
+				err = toast.Send(r)
 			}
 			return err
 		}
@@ -790,7 +790,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		message = "resources.notifications.created"
 	}
 	labels := pg.resource.Labels()
-	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel})))
+	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)
 		if err != nil {
@@ -815,7 +815,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		}
 		toast.Actions(NewNotificationAction(pg.panel.trans(r, "actions.view", nil)).URL(location))
 	}
-	toast.Send(r)
+	toast.send(r)
 
 	return nil
 }

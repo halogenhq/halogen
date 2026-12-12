@@ -30,3 +30,23 @@ func TestMarkdownRendersOnTheServerAndLosesWhatIsUnsafe(t *testing.T) {
 		}
 	}
 }
+
+func TestADocumentKeepsItsParagraphsAndTables(t *testing.T) {
+	html := markdown.Document("**Rust 2027** moves to *Friday*. [Calendar](/admin/calendar)\n\n| Day | Room |\n|---|---|\n| Fri | A |")
+	for _, want := range []string{
+		"<p><strong>Rust 2027</strong> moves to <em>Friday</em>.",
+		`<a href="/admin/calendar" rel="noopener noreferrer nofollow">Calendar</a>`,
+		"<table>",
+		"<td>Fri</td>",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the document lacks %s: %s", want, html)
+		}
+	}
+	hostile := markdown.Document("[x](javascript:alert(1)) <script>alert(1)</script><img src=x onerror=alert(1)>")
+	for _, unsafe := range []string{"javascript:", "<script", "onerror"} {
+		if strings.Contains(hostile, unsafe) {
+			t.Errorf("the hostile document keeps %s: %s", unsafe, hostile)
+		}
+	}
+}

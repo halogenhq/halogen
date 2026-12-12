@@ -210,7 +210,7 @@ const (
 // Result is what a run leads to: its toast, which Send sends on the
 // request, its toast as the page reads it, and where it goes.
 type Result struct {
-	Send         func(ctx context.Context)
+	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
 }

@@ -1,7 +1,8 @@
 // Package markdown renders the short Markdown of a field's hint, helper text
-// and slots, and of a column's or an entry's text, to HTML on the server, as
-// CommonMark with strikethrough, which keeps what the rich editor's
-// allow-list keeps, as Rust's renderer has it.
+// and slots, of a column's or an entry's text, and of a notification's body,
+// to HTML on the server, as CommonMark with strikethrough, and tables in a
+// notification's, which keeps what the rich editor's allow-list keeps, as
+// Rust's renderer has it.
 package markdown
 
 import (
@@ -21,6 +22,24 @@ var renderer = goldmark.New(
 	// CommonMark and Rust's renderer have it.
 	goldmark.WithRendererOptions(html.WithUnsafe()),
 )
+
+// documents renders a notification's body, which may hold GitHub's tables.
+var documents = goldmark.New(
+	goldmark.WithExtensions(extension.Strikethrough, extension.Table),
+	goldmark.WithRendererOptions(html.WithUnsafe()),
+)
+
+// Document renders source, a notification's body, to sanitized HTML, its
+// paragraphs and tables kept.
+func Document(source string) string {
+	var rendered bytes.Buffer
+	if err := documents.Convert([]byte(source), &rendered); err != nil {
+		// goldmark fails only on its writer's errors, which a buffer has none of.
+		panic(err)
+	}
+
+	return Sanitize(strings.TrimSpace(rendered.String()))
+}
 
 // HTML renders source to sanitized HTML. A single paragraph loses its <p>,
 // as a line of text beside a label or under an input reads.

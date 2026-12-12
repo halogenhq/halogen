@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
+	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -202,4 +203,19 @@ func dispatch(r *web.Request, e any) {
 	if err := event.Dispatch(r, e); err != nil {
 		r.Report(err)
 	}
+}
+
+// accountRoutes registers the routes of the user's own account under the
+// panel's route: a member's notifications, under the panel, or in a panel
+// with tenants under each tenant, the path that its pages reach them by.
+// The router takes /{tenant}/database-notifications and
+// /database-notifications/{id} as equally specific, so a panel with tenants
+// keeps them under its tenants alone.
+func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
+	if p.tenancy == nil {
+		p.notificationRoutes(member)
+		return
+	}
+	p.broadcastingRoutes(member)
+	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(p.notificationRoutes)
 }

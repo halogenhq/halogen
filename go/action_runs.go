@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -191,7 +192,7 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 			}
 		}
 		location, err := action.URL(r, record)
-		if err != nil || location == "" || !isSafeURL(location) {
+		if err != nil || location == "" || !safeurl.IsSafe(location) {
 			return nil, err
 		}
 		return &schema.RecordActionState{URL: &location}, nil
@@ -434,7 +435,7 @@ func (pg *resourcePages[U]) delete(r *web.Request, record any) *web.Response {
 	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
+	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
 
 	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
 }
@@ -494,7 +495,7 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).Send(r)
+	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
 
 	return web.Back()
 }
@@ -505,7 +506,9 @@ func respond(r *web.Request, result *bind.Result) *web.Response {
 		return web.Back()
 	}
 	if result.Send != nil {
-		result.Send(r)
+		if err := result.Send(r); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if result.Redirect != "" {
 		return web.Redirect(result.Redirect)
@@ -526,7 +529,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *rate.Limit, scope st
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 	}
 
 	return err
@@ -572,7 +575,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if run.All && requiresVersion(action) {
-		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).Send(r)
+		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
 		return web.Back()
 	}
 	keys, err := pg.selected(r, run)
@@ -594,7 +597,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
 	}
 	inertia.Flash(r, "bulkOutcome", outcome)
-	pg.bulkSummary(r, action, outcome).Send(r)
+	pg.bulkSummary(r, action, outcome).send(r)
 
 	return web.Back()
 }
@@ -630,7 +633,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, err
 	if !fits {
 		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 		return nil, nil
 	}
 
@@ -1021,15 +1024,4 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	}
 
 	return denial.Message, true
-}
-
-// isSafeURL reports whether a URL action may open location: a relative URL,
-// or one over the web, mail or the phone.
-func isSafeURL(location string) bool {
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return false
-	}
-
-	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
 }
