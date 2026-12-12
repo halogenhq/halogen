@@ -107,16 +107,20 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
     const skeleton = page.getByRole('status').filter({ hasText: /^Loading$/ });
     await expect(skeleton, 'the skeleton shows once the visit runs long').toBeVisible();
     await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'in the place of the page it leaves').toBeHidden();
-    await expect(page.locator('[aria-busy="true"]').filter({ has: skeleton }), 'which the content marks busy').toHaveCount(
-        1,
-    );
+    await expect
+        .poll(() => skeleton.evaluate((element) => !!element.closest('[aria-busy="true"]')), {
+            message: 'which the content marks busy',
+        })
+        .toBe(true);
 
     release();
     await expect(page.getByRole('table', { name: 'Categories', exact: true }), 'the next page lands').toBeVisible();
     await expect(skeleton).toBeHidden();
-    await expect(page.locator('[aria-busy="true"]').filter({ has: page.locator('[data-halogen-page-header]') })).toHaveCount(
-        0,
-    );
+    await expect
+        .poll(() =>
+            page.locator('[data-halogen-page-header]').evaluate((header) => !!header.closest('[aria-busy="true"]')),
+        )
+        .toBe(false);
 });
 
 test("the subscribers' table paints its frame before its readers arrive", async ({ page }) => {
