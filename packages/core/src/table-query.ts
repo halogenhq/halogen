@@ -16,7 +16,14 @@ export const RECORD_PROPS = [
     'recordVersions',
     'filterIndicators',
     'searchCapped',
+    'summaries',
 ];
+
+/**
+ * The props that a cell's write reloads on a list that scrolls infinitely: those of the written row alone, which the
+ * server reads as the redirect's `row` names it and the page matches by route key, and the tabs' counts.
+ */
+export const ROW_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions', 'tabCounts'];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 export const TAB = 'tab';
@@ -26,6 +33,15 @@ export const GROUP = 'group';
 
 /** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
 export const LIST_SEARCH = '';
+
+// A reorderable table takes only this list's order, since the server writes every record's position.
+export function listsTableOrder(query: TableQuery): boolean {
+    const searched = !!query.search || Object.values(query.searchColumns).some(Boolean);
+    const filtered = Object.values(query.filters).some((value) =>
+        typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
+    );
+    return !searched && !filtered && !query.group && query.sort.length === 0;
+}
 
 /** The searches as a list's inputs hold them: the list's, under `LIST_SEARCH`, and each column's that searches alone. */
 export function querySearches(query: TableQuery): Record<string, string> {

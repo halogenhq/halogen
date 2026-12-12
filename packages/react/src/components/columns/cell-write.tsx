@@ -11,8 +11,8 @@ export type CellWrite = (value: FormDataConvertible, onError: (message: string) 
 
 /**
  * Where an editable cell of a list's row writes: the column-update endpoint of its record, the record's route key and
- * the key's attribute, the resource's slug, whose cache the write invalidates, and the row's version as the latest
- * visit sent it.
+ * the key's attribute, the resource's slug, whose cache the write invalidates, the row's version as the latest visit
+ * sent it, and the props that the write reloads, when it reloads some alone.
  */
 export type CellEdit = {
     url: string;
@@ -20,13 +20,14 @@ export type CellEdit = {
     keyName: string;
     key: string;
     version: () => string | number | undefined;
+    only?: string[];
 };
 
 /**
  * The write of the cells of `column` to `edit`. It waits for the requests in flight, as every write does (see
  * `isRequesting`), then shows its value at once, unless the column is `withoutOptimistic`, until the server saved it,
  * or refused it and the cell rolls back. The page that the write lands back on brings the rows as saved, with their
- * versions.
+ * versions, or the props of `edit.only` alone, under the URL that the page shows.
  */
 export function cellWrite(edit: CellEdit, column: Column): CellWrite {
     return (value, onError) =>
@@ -37,6 +38,7 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
                 {
                     preserveScroll: true,
                     preserveState: true,
+                    ...(edit.only && { only: edit.only, preserveUrl: true }),
                     invalidateCacheTags: resourceCacheTag(edit.slug),
                     optimistic:
                         'withoutOptimistic' in column && column.withoutOptimistic === true

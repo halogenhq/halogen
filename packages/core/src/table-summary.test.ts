@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import type { Column } from './contract.gen';
+import type { MessageKey, Replacements } from './i18n';
+import { summarizers, summaryTexts } from './table-summary';
+
+const t = (key: MessageKey) => key;
+
+const base = { label: 'Fee', sortable: false, searchable: false, toggleable: false };
+
+const fee = {
+    ...base,
+    component: 'TextColumn',
+    name: 'fee',
+    numeric: { currency: 'EUR' },
+    summarizers: [{ kind: 'sum', label: 'Total fees' }, { kind: 'average' }, { kind: 'count' }, { kind: 'range' }],
+} as Column;
+
+describe('table summaries', () => {
+    it("are a text column's alone", () => {
+        const title = { ...base, component: 'TextColumn', name: 'title' } as Column;
+        const icon = { ...base, component: 'IconColumn', name: 'published', summarizers: [{ kind: 'count' }] } as Column;
+        expect(summarizers(fee)).toHaveLength(4);
+        expect(summarizers(title)).toEqual([]);
+        expect(summarizers(icon)).toEqual([]);
+    });
+
+    it('write each value as the column writes its values, under its label or its kind', () => {
+        const values = { sum: '3750.50', average: 1875.25, count: 2, range: { min: '1250.50', max: '2500.00' } };
+        expect(summaryTexts(fee, values, t, { locale: 'en' })).toEqual([
+            { kind: 'sum', label: 'Total fees', value: '€3,750.50' },
+            { kind: 'average', label: 'table.summary.average', value: '€1,875.25' },
+            { kind: 'count', label: 'table.summary.count', value: '2' },
+            { kind: 'range', label: 'table.summary.range', value: 'table.summary.between' },
+        ]);
+    });
+
+    it('write a summary of no values as none, and a pinned locale over the page', () => {
+        const pinned = {
+            ...base,
+            component: 'TextColumn',
+            name: 'reading_time',
+            suffix: ' min',
+            summarizers: [{ kind: 'average', locale: 'de' }, { kind: 'sum' }],
+        } as Column;
+        expect(summaryTexts(pinned, { average: 7.5, sum: null }, t, { locale: 'en' })).toEqual([
+            { kind: 'average', label: 'table.summary.average', value: '7,5 min' },
+            { kind: 'sum', label: 'table.summary.sum', value: 'table.summary.none' },
+        ]);
+    });
+
+    it('write the range of a date column as its dates', () => {
+        const published = {
+            ...base,
+            component: 'TextColumn',
+            name: 'embargo_on',
+            format: 'date',
+            summarizers: [{ kind: 'range' }],
+        } as Column;
+        const between = (key: MessageKey, values?: Replacements) =>
+            key === 'table.summary.between' ? `${values?.min} to ${values?.max}` : key;
+        const range = { range: { min: '2026-11-01', max: '2026-11-20' } };
+        const written = summaryTexts(published, range, between, { locale: 'en' });
+        expect(written[0].value).toBe('Nov 1, 2026 to Nov 20, 2026');
+    });
+});

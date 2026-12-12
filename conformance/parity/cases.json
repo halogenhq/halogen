@@ -282,6 +282,14 @@
             "corpus": "v1/table-query.json"
         },
         {
+            "declaration": "tables/summaries",
+            "corpus": "v1/summaries.json"
+        },
+        {
+            "declaration": "tables/lazy-column-state",
+            "corpus": "v1/lazy-column-state.json"
+        },
+        {
             "declaration": "tables/table-options",
             "corpus": "v1/table-options.json"
         },
@@ -324,6 +332,14 @@
         {
             "declaration": "resources/resource-names",
             "corpus": "v1/resource-names.json"
+        },
+        {
+            "declaration": "actions/optimistic-actions",
+            "corpus": "v1/optimistic-actions.json"
+        },
+        {
+            "declaration": "tables/reordering",
+            "corpus": "v1/reordering.json"
         }
     ]
 }

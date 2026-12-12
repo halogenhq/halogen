@@ -384,6 +384,8 @@ func scenePart(key string, value jsontext.Value) (CorpusPart, error) {
 		"formActions":  "ResourcesEditProps",
 		"query":        "ResourcesIndexProps",
 		"groups":       "ResourcesIndexProps",
+		"summaries":    "ResourcesIndexProps",
+		"lazyStates":   "ResourcesIndexProps",
 		"tabCounts":    "ResourcesIndexProps",
 		"searchCapped": "ResourcesIndexProps",
 		"savedViews":   "ResourcesIndexProps",

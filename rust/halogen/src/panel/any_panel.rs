@@ -396,6 +396,15 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .find(|r| r.identity().slug() == slug && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
+    /// The resource of `nested`'s parent records: the panel's resource of its parent model that isn't
+    /// nested, under whose records its pages live.
+    pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
+        let model = nested.identity().parent_model()?;
+        self.resources
+            .iter()
+            .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
+    }
+
     /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
     pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources

@@ -41,6 +41,16 @@ describe('TextColumnCell', () => {
         expect(text({ labels: [{ value: true, label: 'Has an agenda' }] }, true)).toBe('Has an agenda');
     });
 
+    it('holds a lazy column’s place until its row holds the value', () => {
+        const { container } = render(
+            <TextColumnCell column={{ ...base, lazy: true }} value={undefined} record={{ id: 1 }} />,
+        );
+        expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+        expect(container.textContent).toBe('Loading Value…');
+        cleanup();
+        expect(text({ lazy: true }, 1280, { id: 1, value: 1280 })).toBe('1280');
+    });
+
     it('shows the default, or else the placeholder, for a missing value', () => {
         expect(text({ default: 'draft', labels: [{ value: 'draft', label: 'Draft' }] }, null)).toBe('Draft');
         cleanup();

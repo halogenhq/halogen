@@ -59,22 +59,10 @@ impl BulkActionRun {
 }
 
 /// The route keys of the records of `resource` that `run` selects, as its [`Selection`] resolves
-/// them with the table's search, filters and tab in `query`. None when they are more than the
-/// table's `max_selectable_records`, which a danger toast then tells (D12).
-pub(super) async fn selected_keys<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &dyn Resource<U>,
-    run: &BulkActionRun,
-    query: &str,
-) -> laravel::Result<Option<Vec<String>>> {
-    let max = resource.schema().declared().table.max_selectable_records;
-    selected_up_to(panel, user, resource, (run, max), query).await
-}
-
-/// The route keys of the records of `resource` that `run` selects, as [`selected_keys`] finds them,
-/// but under `max`: [`MAX_QUEUED_RECORDS`] for a queued action's run.
-async fn selected_up_to<U: PanelUser>(
+/// them with the table's search, filters and tab in `query`. None when they are more than `max`, the
+/// table's `max_selectable_records` or [`MAX_QUEUED_RECORDS`] for a queued action's run, which a
+/// danger toast then tells (D12).
+pub(super) async fn selected_up_to<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
@@ -187,27 +175,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             panel.database_transactions,
         )
         .await?;
-    let ran: BTreeSet<&str> = outcome
-        .records()
-        .iter()
-        .filter(|record| record.outcome == RecordOutcome::Succeeded)
-        .map(|record| record.key.as_str())
-        .collect();
-    // A delete on a resource that soft-deletes its records is undone by restoring them, from a toast
-    // that stays until the user closes it. The undo names the resource by its whole slug, under its
-    // cluster's path too, as its write events do.
-    let slug = resource.identity().slug();
-    let undo = match action == BuiltinActionName::Delete.as_str() {
-        true => {
-            let deleted: Vec<String> = ran.iter().map(|key| (*key).to_owned()).collect();
-            undo::offer_restore(&panel, &user, &**resource, slug, &deleted)
-                .await?
-                .map(|action| (action, true))
-        }
-        false => undo::offer(&panel, &user, &**resource, slug, |key| ran.contains(key))
-            .await?
-            .map(|action| (action, false)),
-    };
+    let undo = bulk_undo(&panel, &user, &**resource, &action, &succeeded(&outcome)).await?;
     bulk_response(
         &panel,
         &action,
@@ -216,6 +184,42 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         undo,
         request.header("referer"),
     )
+}
+
+/// The route keys of the records that a bulk action's run ran on.
+pub(super) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
+    outcome
+        .records()
+        .iter()
+        .filter(|record| record.outcome == RecordOutcome::Succeeded)
+        .map(|record| record.key.clone())
+        .collect()
+}
+
+/// What the toast of a run of the bulk action named `action` on the records of `resource` whose
+/// route keys are `ran` offers under it, and whether it keeps the toast until the user closes it: a
+/// delete on a resource that soft-deletes its records is undone by restoring them, and an undoable
+/// action's run by putting back what it changed. The undo names the resource by its whole slug,
+/// under its cluster's path too, as its write events do.
+pub(super) async fn bulk_undo<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    action: &str,
+    ran: &[String],
+) -> laravel::Result<Option<(NotificationAction, bool)>> {
+    let slug = resource.identity().slug();
+    Ok(match action == BuiltinActionName::Delete.as_str() {
+        true => undo::offer_restore(panel, user, resource, slug, ran)
+            .await?
+            .map(|action| (action, true)),
+        false => {
+            let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
+            undo::offer(panel, user, resource, slug, |key| ran.contains(key))
+                .await?
+                .map(|action| (action, false))
+        }
+    })
 }
 
 /// Goes back from a request that queued the action labelled `label`, with a toast that says it runs

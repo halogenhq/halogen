@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { colorClass, type Action, type Records, type Resource, type TableQuery } from '@halogenhq/core';
+import {
+    colorClass,
+    type Action,
+    type BulkActionNames,
+    type Records,
+    type Resource,
+    type TableQuery,
+} from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -200,11 +207,13 @@ describe('DataTableBulkBar', () => {
         table = resource.table,
         allMatching = false,
         narrowed = query,
+        allowed = {},
     }: {
         selected: string[];
         table?: Resource['table'];
         allMatching?: boolean;
         narrowed?: TableQuery;
+        allowed?: BulkActionNames;
     }) {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
@@ -230,6 +239,7 @@ describe('DataTableBulkBar', () => {
                 runner={runner}
                 states={{ 'sync-partner-feed': {} }}
                 versions={{ '1': 3, '2': '2026-12-06 09:00:00' }}
+                allowed={allowed}
                 onDeselected={() => {}}
             />
         );
@@ -285,6 +295,45 @@ describe('DataTableBulkBar', () => {
         render(<Toolbar selected={['1', '2']} table={table} allMatching />);
         const all = within(screen.getByRole('region', { name: 'Selected posts' }));
         expect(all.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it("shows a bulk action's patch at once over each selected row that allows it", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = {
+            name: 'approve',
+            label: 'Approve',
+            requiresConfirmation: false,
+            optimistic: { status: 'approved' },
+        };
+        const page = {
+            records: {
+                ...records,
+                data: ['1', '2', '3'].map((id) => ({ id: Number(id), status: 'pending' })),
+            },
+        };
+        const statuses = (patched: unknown) =>
+            (patched as typeof page).records.data.map((record) => `${record.id}:${record.status}`);
+        const table = { ...resource.table, toolbarActions: [approve] };
+        const allowed = { '1': ['approve'], '2': ['approve'], '3': [] };
+        render(<Toolbar selected={['1', '3']} table={table} allowed={allowed} />);
+        fireEvent.click(
+            within(screen.getByRole('region', { name: 'Selected posts' })).getByRole('button', { name: 'Approve' }),
+        );
+        await vi.waitFor(() => expect(post).toHaveBeenCalled());
+        const [url, data, options] = post.mock.calls[0] ?? [];
+        expect(url).toBe('/admin/posts/bulk-actions/approve');
+        expect(data).toEqual({ keys: ['1', '3'], input: {} });
+        expect(statuses(options?.optimistic?.(page as never))).toEqual(['1:approved', '2:pending', '3:pending']);
+        cleanup();
+        post.mockClear();
+
+        render(<Toolbar selected={['1', '2']} table={table} allowed={allowed} allMatching />);
+        fireEvent.click(
+            within(screen.getByRole('region', { name: 'Selected posts' })).getByRole('button', { name: 'Approve' }),
+        );
+        await vi.waitFor(() => expect(post).toHaveBeenCalled());
+        const [, , every] = post.mock.calls[0] ?? [];
+        expect(statuses(every?.optimistic?.(page as never))).toEqual(['1:approved', '2:approved', '3:pending']);
     });
 
     it("runs a bulk action on every match of the list's search, column searches and filters", () => {

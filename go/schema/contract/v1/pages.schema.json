@@ -2307,6 +2307,14 @@
                             "$ref": "./schema.schema.json#/$defs/Resource"
                         }
                     ]
+                },
+                "summaries": {
+                    "description": "The summaries of the columns that summarize their values, when any does.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/TableSummaries"
+                        }
+                    ]
                 }
             },
             "required": [
@@ -2705,6 +2713,16 @@
                                 }
                             ]
                         },
+                        "lazyStates": {
+                            "additionalProperties": {
+                                "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                            },
+                            "description": "The values of the table's lazy columns, by the route key of each record and then by column name,\nwhich the page asks for as its rows show: those of the page's records, or those of the records\nwhose route keys the query string's `lazy[]` names alone, as a list asks for the rows that it\nappended or reloaded. `null` for a table without lazy columns.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
                         "query": {
                             "description": "The table's search, sort, group, filters, tab and page.",
                             "allOf": [
@@ -2758,7 +2776,7 @@
                             "description": "The version of each record that a bulk action requiring versions may select."
                         },
                         "records": {
-                            "description": "The page of records that the query asks for.",
+                            "description": "The page of records that the query asks for. On a list that scrolls infinitely, a partial\nreload whose query string's `row` names a record's route key holds that record's row alone,\nwhich the browser matches to the row it holds by the route key, as a cell's write asks for it.",
                             "allOf": [
                                 {
                                     "$ref": "./paginator.schema.json#/$defs/Records"
@@ -2798,6 +2816,17 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "summaries": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/TableSummaries"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The summaries of the columns that summarize their values: none for a table without any."
                         },
                         "tabCounts": {
                             "additionalProperties": {

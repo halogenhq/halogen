@@ -16,9 +16,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::sent_version;
-use super::bulk_action_runs::{BulkActionRun, bulk_response, refuses_all, selected_keys};
+use super::bulk_action_runs::{
+    BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
+};
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::PanelId;
+use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
@@ -26,16 +29,16 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
 use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
-use crate::schema::props::RecordGroup;
+use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
-use crate::{Notification, Panel, Resource};
+use crate::{ActionResult, Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
-/// owner's or the related resource's policy denies gets a `403`.
-async fn bind<'a, U: PanelUser>(
+/// owner's or the related resource's policy denies gets a `403`. A queued run's job binds it so too.
+pub(crate) async fn bind<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
@@ -246,7 +249,8 @@ pub(super) fn modal_prop<U: PanelUser>(
 
 /// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
 /// user may run, the labels of the records that its create modal's relationship selects start with,
-/// and a page of its records, with what the user may do to each.
+/// and a page of its records, with their join rows' columns that the table shows and what the user
+/// may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ManagerPage {
@@ -263,6 +267,9 @@ pub(super) struct ManagerPage {
     /// The groups of the page's records, in order, when the query groups them.
     #[serde(skip_serializing_if = "Option::is_none")]
     groups: Option<Vec<RecordGroup>>,
+    /// The summaries of the table's columns, when they have any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summaries: Option<TableSummaries>,
     query: TableQuery,
 }
 
@@ -296,17 +303,19 @@ pub(super) async fn manager_page<U: PanelUser>(
     };
     let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
     let IndexRecords {
-        records,
+        mut records,
         can,
         record_actions,
         bulk_actions,
         record_versions,
         groups,
+        summaries,
         ..
     } = manager
         .reads()
         .index(Some(user), query.clone(), Narrowing::default())
         .await?;
+    manager.add_join_rows(user, &mut records).await?;
     if read_only {
         schema.table.record_actions = schema
             .table
@@ -343,6 +352,7 @@ pub(super) async fn manager_page<U: PanelUser>(
             false => record_versions,
         },
         groups,
+        summaries,
         query,
     })
 }
@@ -502,7 +512,14 @@ pub(crate) mod actions {
     /// and the host's actions under their own `authorize` and the related policy's `update`. An
     /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
     /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
-    /// `handle` shows its message as a danger toast, as a resource's action's does.
+    /// `handle` shows its message as a danger toast, as a resource's action's does. A
+    /// [queued](crate::ActionDefinition::queued) action runs nothing here once the run is
+    /// authorized and its input valid: the manager's job runs it, and the answer goes back at once.
+    ///
+    /// The toast offers what the related resource's own rows offer, under its whole slug: the
+    /// Restore of a delete into its trash, and the Undo of an
+    /// [undoable](crate::ActionDefinition::undoable) action. A related resource nested under
+    /// another offers neither, since the undo's URL would name it without its parent record.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -528,8 +545,35 @@ pub(crate) mod actions {
         if Precognition::current().is_some() {
             return precognition::respond(ran);
         }
+        let ran = match ran {
+            Ok(mut result) if result.is_pending_queue() => {
+                let (input, label) = result.take_pending_queue().unwrap_or_default();
+                let queued = QueuedRun::record(&user, (&slug, &action, &label), related_key, version, input)
+                    .managed(key, relation);
+                manager.actions().queue_run(&user, queued).await?;
+                return queued_response(&panel, &label, request.header("referer"));
+            }
+            ran => ran,
+        };
+        let undoes = undoing(&panel, &*manager);
+        if action == BuiltinActionName::Delete.as_str() {
+            let restore = match (ran.is_ok(), undoes) {
+                (true, Some(related)) => {
+                    let slug = related.identity().slug();
+                    undo::offer_restore(&panel, &user, related, slug, std::slice::from_ref(&related_key)).await?
+                }
+                _ => None,
+            };
+            let toast = |_: &ActionResult| {
+                let toast = Notification::new(panel.trans("resources.deleted", &[])).status(Status::Success);
+                Some(match restore {
+                    Some(restore) => toast.action(restore).persistent(),
+                    None => toast,
+                })
+            };
+            return respond_with(&panel, ran, toast, |_| Redirect::back());
+        }
         let message = match action.as_str() {
-            name if name == BuiltinActionName::Delete.as_str() => Some("resources.deleted"),
             name if name == BuiltinActionName::Detach.as_str() => Some("relation_managers.detached"),
             name if name == BuiltinActionName::Dissociate.as_str() => Some("relation_managers.dissociated"),
             _ => None,
@@ -538,7 +582,20 @@ pub(crate) mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(result) => result.respond(&*panel, request.header("referer")),
+            Ok(result) => {
+                let undo = match undoes {
+                    Some(related) => {
+                        let slug = related.identity().slug();
+                        undo::offer(&panel, &user, related, slug, |ran| ran == related_key).await?
+                    }
+                    None => None,
+                };
+                match undo {
+                    Some(undo) => result.with_toast_action(undo, &*panel),
+                    None => result,
+                }
+                .respond(&*panel, request.header("referer"))
+            }
             Err(error) if shows_as_toast(&error) => {
                 Notification::new(error.to_string()).status(Status::Danger).send()?;
                 Ok(Redirect::back().into_response())
@@ -572,7 +629,9 @@ pub(crate) mod bulk_actions {
     /// the toast that sums the run up and its outcome in the flash, as a resource's bulk action does.
     /// Each record is one of the owner's related records in the related resource's scope, and the
     /// action's own `authorize` and, for one that changes it, the related policy's `update` must
-    /// allow it; the others are rejected.
+    /// allow it; the others are rejected. A [queued](crate::ActionDefinition::queued) action
+    /// validates the input and counts the run here, then queues its run on the selected keys, under
+    /// [`MAX_QUEUED_RECORDS`], and goes back at once.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -610,10 +669,33 @@ pub(crate) mod bulk_actions {
             return Ok(Redirect::back().into_response());
         }
         let query = request.uri().query().unwrap_or_default();
-        let Some(keys) = selected_keys(&panel, &user, &*manager, &run, query).await? else {
+        let max = match definition.queued {
+            true => MAX_QUEUED_RECORDS,
+            false => manager.schema().declared().table.max_selectable_records,
+        };
+        let Some(keys) = selected_up_to(&panel, &user, &*manager, (&run, max), query).await? else {
             return Ok(Redirect::back().into_response());
         };
         let versions = run.versions();
+        if definition.queued {
+            // As a resource's: a run on no record validates the input and counts the run.
+            manager
+                .actions()
+                .run_bulk_action(
+                    &user,
+                    &action,
+                    &[],
+                    BTreeMap::new(),
+                    run.input.clone(),
+                    &related,
+                    panel.database_transactions,
+                )
+                .await?;
+            let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
+                .managed(key, relation);
+            manager.actions().queue_run(&user, queued).await?;
+            return queued_response(&panel, &definition.label, request.header("referer"));
+        }
         let outcome = manager
             .actions()
             .run_bulk_action(
@@ -626,15 +708,27 @@ pub(crate) mod bulk_actions {
                 panel.database_transactions,
             )
             .await?;
+        let undo = match undoing(&panel, &*manager) {
+            Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
+            None => None,
+        };
         bulk_response(
             &panel,
             &action,
             &definition.label,
             outcome,
-            None,
+            undo,
             request.header("referer"),
         )
     }
+}
+
+/// The panel's resource of `manager`'s related records, which offers the Undo and the Restore of
+/// the manager's runs under its whole slug: none when it is nested under another resource, whose
+/// undo's URL would name it without its parent record.
+fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
+    let related = panel.resource_of(manager.identity().model())?;
+    related.identity().parent_model().is_none().then_some(&**related)
 }
 
 /// The header actions that link existing records to the owner: `attach` and `associate`.

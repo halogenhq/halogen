@@ -157,6 +157,23 @@
             "value": []
         },
         {
+            "field": "lazyStates",
+            "state": "absent"
+        },
+        {
+            "field": "lazyStates",
+            "state": "null"
+        },
+        {
+            "field": "lazyStates",
+            "state": "value",
+            "value": {
+                "42": {
+                    "page_views": 1280
+                }
+            }
+        },
+        {
             "field": "recordActions",
             "state": "absent"
         },
@@ -228,6 +245,36 @@
             "value": {
                 "views": [],
                 "canShare": false
+            }
+        },
+        {
+            "field": "summaries",
+            "state": "absent"
+        },
+        {
+            "field": "summaries",
+            "state": "null"
+        },
+        {
+            "field": "summaries",
+            "state": "value",
+            "value": {
+                "page": {
+                    "fee": {
+                        "sum": "3100.00"
+                    }
+                },
+                "all": {
+                    "fee": {
+                        "sum": "6300.50",
+                        "average": "1050.08",
+                        "count": 6,
+                        "range": {
+                            "min": "100.00",
+                            "max": "3200.25"
+                        }
+                    }
+                }
             }
         },
         {

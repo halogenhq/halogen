@@ -12,6 +12,7 @@ mod collaboration;
 mod conflicts;
 mod crud;
 mod discussions;
+mod editable_cells;
 mod export;
 mod fields;
 mod form;

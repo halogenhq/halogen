@@ -1,0 +1,353 @@
+{
+    "description": "TextColumn::summarize: a footer of a column's sums, averages and ranges over the page's records and all the matching ones, and each group's summaries under its records.",
+    "cases": [
+        {
+            "name": "a footer that sums and averages the page's fees apart from all the records', and ranges their reading times",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "currency": "USD"
+                            },
+                            "summarizers": [
+                                {
+                                    "kind": "sum",
+                                    "label": "Total fees"
+                                },
+                                {
+                                    "kind": "average"
+                                }
+                            ],
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "decimalPlaces": 0
+                            },
+                            "suffix": " min",
+                            "summarizers": [
+                                {
+                                    "kind": "range"
+                                }
+                            ],
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "rowheader",
+                    "name": {
+                        "message": "table.summary.page"
+                    }
+                },
+                {
+                    "role": "rowheader",
+                    "name": {
+                        "message": "table.summary.all",
+                        "replace": {
+                            "label": "posts"
+                        }
+                    }
+                },
+                {
+                    "text": "Total fees"
+                },
+                {
+                    "text": "$3,750.50"
+                },
+                {
+                    "text": "$1,875.25"
+                },
+                {
+                    "text": "7 min to 12 min"
+                }
+            ],
+            "props": {
+                "summaries": {
+                    "page": {
+                        "fee": {
+                            "sum": 1250.5,
+                            "average": 1250.5
+                        },
+                        "reading_time": {
+                            "range": {
+                                "min": 7,
+                                "max": 7
+                            }
+                        }
+                    },
+                    "all": {
+                        "fee": {
+                            "sum": 3750.5,
+                            "average": 1875.25
+                        },
+                        "reading_time": {
+                            "range": {
+                                "min": 7,
+                                "max": 12
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "a group's row of summaries under its records, over all of the group's records",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "currency": "USD"
+                            },
+                            "summarizers": [
+                                {
+                                    "kind": "sum"
+                                }
+                            ],
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "groups": [
+                        {
+                            "name": "status",
+                            "label": "Status"
+                        }
+                    ],
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "rowheader",
+                    "name": "Published"
+                },
+                {
+                    "role": "rowheader",
+                    "name": "Draft"
+                },
+                {
+                    "text": "$0.00"
+                }
+            ],
+            "props": {
+                "query": {
+                    "group": {
+                        "name": "status",
+                        "descending": true
+                    }
+                },
+                "groups": [
+                    {
+                        "key": "published",
+                        "title": "Published",
+                        "start": 0,
+                        "count": 1,
+                        "summaries": {
+                            "fee": {
+                                "sum": 1250.5
+                            }
+                        }
+                    },
+                    {
+                        "key": "draft",
+                        "title": "Draft",
+                        "start": 1,
+                        "count": 1,
+                        "summaries": {
+                            "fee": {
+                                "sum": 0
+                            }
+                        }
+                    }
+                ],
+                "summaries": {
+                    "all": {
+                        "fee": {
+                            "sum": 1250.5
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

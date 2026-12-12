@@ -72,11 +72,11 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 // The files stay until the user is told, so that a notification that fails sends
                 // again from them.
                 run.step("finish", async {
-                    let notification = import.finish::<#user>().await?;
+                    let notification = import.finish(&self.user).await?;
                     (&Notifies(&self.user)).send(notification).await
                 })
                 .await?;
-                run.step("forget", import.discard::<#user>()).await
+                run.step("forget", import.discard()).await
             }
 
             // A failed run keeps its files and the record of its rows, which `workflow:retry`
@@ -127,7 +127,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             async fn finally(self) -> ::laravel::Result<()> {
                 let resumed = ::laravel::workflow::resume(self.token, ()).await?;
                 if resumed == ::laravel::workflow::Resumed::NotFound {
-                    self.import.discard::<#user>().await?;
+                    self.import.discard().await?;
                 }
                 ::core::result::Result::Ok(())
             }
@@ -232,17 +232,6 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             })
         }
 
-        fn forget_imported_rows<'a>(&'a self, import: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-            ::std::boxed::Box::pin(async move {
-                connection()?
-                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                    .filter(::laravel::db::col("import_id").eq(import))
-                    .delete()
-                    .await?;
-                ::core::result::Result::Ok(())
-            })
-        }
-
         fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
             ::std::boxed::Box::pin(async move {
                 connection()?
@@ -258,7 +247,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             &'a self,
             user: &'a #user,
             import: ::halogen::import::QueuedImport,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::workflow::RunId> {
             ::std::boxed::Box::pin(async move {
                 let workflow = #workflow {
                     user: ::core::clone::Clone::clone(user),
@@ -266,12 +255,24 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 };
                 let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
-                if let ::laravel::workflow::Started::Existing(_) = start.await? {
-                    import.discard::<#user>().await?;
-                    return ::core::result::Result::Err(::halogen::import::QueuedImport::already_running::<#user>().await?);
+                match start.await? {
+                    ::laravel::workflow::Started::Existing(_) => {
+                        import.discard().await?;
+                        ::core::result::Result::Err(::halogen::import::QueuedImport::already_running::<#user>().await?)
+                    }
+                    started => ::core::result::Result::Ok(started.id()),
                 }
-                ::core::result::Result::Ok(())
             })
+        }
+
+        fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
+            ::std::boxed::Box::pin(async move {
+                connection()?.schema().has_table(::halogen::import::IMPORTED_ROWS_TABLE).await
+            })
+        }
+
+        fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {
+            <ResourceModel as ::laravel::model::Model>::META.connection
         }
     };
     ImportCode { items, methods }

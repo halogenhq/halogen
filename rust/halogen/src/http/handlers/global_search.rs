@@ -38,8 +38,10 @@ pub(crate) fn throttle() -> Throttle {
 /// results, under its label (see [`crate::global_search`]).
 ///
 /// Each resource searches as its [`ResourceGlobalSearch::search`](crate::ResourceGlobalSearch::search)
-/// does: only for a user whom its policy lets `view_any`, otherwise without a query. The groups follow the resources'
-/// `global_search_sort`, a resource without one at 0, and then the order the panel registered them
+/// does: only for a user whom its policy lets `view_any`, otherwise without a query. A nested resource
+/// searches under its parent records, as its
+/// [`ResourceGlobalSearch::search_nested`](crate::ResourceGlobalSearch::search_nested) does with the
+/// panel's resource of its parent model. The groups follow the resources' `global_search_sort`, a resource without one at 0, and then the order the panel registered them
 /// in; the providers' groups follow, in the order the panel added them. The search is trimmed and cut
 /// to 1,000 characters, as the list's is, and an empty one answers `[]` without a query. The resources
 /// search concurrently, then the providers, within one budget of two seconds, and a resource or a
@@ -82,8 +84,15 @@ async fn groups<U: PanelUser>(
         let Some(searchable) = resource.global_search() else {
             return Ok(None);
         };
+        let found = match resource.identity().parent_model() {
+            None => searchable.search(user, search),
+            Some(_) => match panel.parent_of(&**resource) {
+                Some(parent) => searchable.search_nested(user, search, &**parent),
+                None => return Ok(None),
+            },
+        };
         let left = deadline.saturating_duration_since(Instant::now());
-        match task::timeout(left, searchable.search(user, search)).await {
+        match task::timeout(left, found).await {
             Ok(group) => group,
             Err(_) => {
                 tracing::warn!(

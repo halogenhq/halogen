@@ -71,10 +71,10 @@ impl CountBadge {
     }
 }
 
-/// The values that a record's row shows at once as an [`optimistic_with`](ActionDefinition::optimistic_with)
-/// action runs on it, by column, before the server answers: what the action writes, as
-/// `RowPatch::new().set(Comment::status, CommentStatus::Approved)`. Each value is the column's
-/// Rust type, which the row holds as the record's JSON does.
+/// The values that a record's row shows at once as an [`optimistic`](ActionDefinition::optimistic) or
+/// [`optimistic_with`](ActionDefinition::optimistic_with) action runs on it, by column, before the
+/// server answers: what the action writes, as `RowPatch::new().set(Comment::status, CommentStatus::Approved)`.
+/// Each value is the column's Rust type, which the row holds as the record's JSON does.
 pub struct RowPatch<M> {
     values: Map<String, Value>,
     model: PhantomData<fn(&M)>,
@@ -141,11 +141,6 @@ impl<M> Default for PerRecord<M> {
 }
 
 impl<M> PerRecord<M> {
-    /// Whether the row shows the run's outcome at once (see [`ActionDefinition::optimistic_with`]).
-    pub(super) fn is_optimistic(&self) -> bool {
-        self.optimistic.is_some()
-    }
-
     fn is_set(&self) -> bool {
         self.label.is_some()
             || self.icon.is_some()
@@ -257,6 +252,8 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) titles: Titles,
     pub(super) replica: Replica<M>,
     pub(super) requires_version: bool,
+    /// The values that each row the action runs on shows at once (see [`ActionDefinition::optimistic`]).
+    pub(super) optimistic: Option<Map<String, Value>>,
     pub(super) undoable: bool,
     pub(super) queued: bool,
     /// The write that `EditAction::save_with` or `DeleteAction::delete_with` puts in place of the model's.
@@ -279,6 +276,7 @@ impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
             .field("downloads", &self.downloads)
             .field("atomic", &self.atomic)
             .field("requires_version", &self.requires_version)
+            .field("optimistic", &self.optimistic)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
             .finish_non_exhaustive()
@@ -314,6 +312,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             titles: Titles::default(),
             replica: Replica::default(),
             requires_version: false,
+            optimistic: None,
             undoable: false,
             queued: false,
             write: None,
@@ -758,6 +757,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             in_modal: self.in_modal,
             key_bindings: self.key_bindings.clone(),
             requires_version: self.requires_version,
+            optimistic: self.optimistic.clone(),
             queued: self.queued,
             ..schema::Action::default()
         };
@@ -779,25 +779,53 @@ impl<M, I> ActionDefinition<M, I> {
     pub(super) fn trigger_label(&self) -> Option<Label> {
         self.trigger.label.clone()
     }
+
+    /// Whether the rows show the run's outcome at once, with [`optimistic`](ActionDefinition::optimistic)
+    /// or [`optimistic_with`](ActionDefinition::optimistic_with).
+    pub(super) fn is_optimistic(&self) -> bool {
+        self.optimistic.is_some() || self.per_record.optimistic.is_some()
+    }
 }
 
 impl<M: 'static> ActionDefinition<M, ()> {
-    /// Shows the run's outcome in the record's row at once, before the server answers, as
-    /// `patch` gives it for the record: what the action writes, such as a comment's status. A
-    /// modal closes as the run starts. A run that the server refuses, such as for the policy or for
-    /// a record that changed since the row showed it, puts the row back and shows the refusal's
-    /// toast; a run that goes through shows the record as saved.
+    /// Shows the run's outcome at once, before the server answers, in the row of each record that it
+    /// runs on: `patch`'s values, the same on every record, which is what the action writes, such as
+    /// an approved comment's status. A record action's row and every selected row of a bulk action
+    /// show it, and a modal closes as the run starts. A run that the server refuses, such as for the
+    /// policy or for a record that changed since the row showed it, puts the rows back and shows the
+    /// refusal's toast; a run that goes through shows each record as saved, so a record that the bulk
+    /// action skipped shows its own values again.
     ///
     /// ```ignore
-    /// definition.optimistic_with(|_comment| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+    /// definition.optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
+    /// ```
+    ///
+    /// The patch doesn't read the record, so it holds whatever another user changed since, and the
+    /// run carries no version unless [`requires_version`](Self::requires_version) asks for one. An
+    /// action with input has fields whose errors keep its modal open, so only an action without input
+    /// shows its outcome at once.
+    pub fn optimistic(mut self, patch: RowPatch<M>) -> Self {
+        self.optimistic = Some(patch.values);
+        self.per_record.optimistic = None;
+        self
+    }
+
+    /// Shows the run's outcome in the record's row at once, before the server answers, as `patch`
+    /// gives it from the record as its row showed it, such as a flag that the action turns over. A
+    /// modal closes as the run starts. A run that the server refuses puts the row back and shows the
+    /// refusal's toast; a run that goes through shows the record as saved.
+    ///
+    /// ```ignore
+    /// definition.optimistic_with(|post| RowPatch::new().set(Post::featured, !post.featured))
     /// ```
     ///
     /// The run carries the row's version, as [`requires_version`](Self::requires_version) has it,
-    /// so a patch never stands for a record that someone else changed. An action with input has
-    /// fields whose errors keep its modal open, so only an action without input shows its outcome
-    /// at once, and only a record action has a row.
+    /// so a patch never stands for a record that someone else changed. Only a record action without
+    /// input has one row to read it from; a patch that is the same on every record is
+    /// [`optimistic`](Self::optimistic)'s.
     pub fn optimistic_with(mut self, patch: impl Fn(&M) -> RowPatch<M> + Send + Sync + 'static) -> Self {
         self.per_record.optimistic = Some(Box::new(patch));
+        self.optimistic = None;
         self.requires_version = true;
         self
     }
@@ -937,6 +965,58 @@ mod tests {
         let _ = ActionDefinition::<(), ()>::new()
             .optimistic_with(|()| RowPatch::new().set(Status, "spam"))
             .to_schema("mark-as-spam");
+    }
+
+    #[test]
+    fn a_fixed_patch_shows_on_every_row_without_a_version() {
+        let schema = ActionDefinition::<(), ()>::new()
+            .label("Approve")
+            .optimistic(RowPatch::new().set(Status, "approved"))
+            .to_schema("approve-selected");
+        assert_eq!(
+            schema.optimistic.map(Value::Object),
+            Some(json!({ "status": "approved" })),
+            "a bulk action's schema carries the patch, since no row's state does"
+        );
+        assert!(!schema.requires_version);
+        let required = ActionDefinition::<(), ()>::new()
+            .optimistic(RowPatch::new().set(Status, "approved"))
+            .requires_version()
+            .to_schema("approve");
+        assert!(required.requires_version);
+    }
+
+    #[test]
+    fn a_fixed_patch_and_a_patch_per_record_replace_each_other() {
+        let fixed = ActionDefinition::<(), ()>::new()
+            .optimistic_with(|()| RowPatch::new().set(Status, "spam"))
+            .optimistic(RowPatch::new().set(Status, "approved"));
+        assert!(fixed.per_record.optimistic.is_none());
+        assert!(fixed.is_optimistic());
+        let per_record = ActionDefinition::<(), ()>::new()
+            .optimistic(RowPatch::new().set(Status, "approved"))
+            .optimistic_with(|()| RowPatch::new().set(Status, "spam"));
+        assert!(per_record.optimistic.is_none());
+        assert!(per_record.is_optimistic());
+    }
+
+    #[test]
+    #[should_panic(expected = "show its outcome at once")]
+    fn a_queued_action_shows_no_fixed_patch() {
+        let definition = ActionDefinition::<(), ()>::new()
+            .optimistic(RowPatch::new().set(Status, "approved"))
+            .queued();
+        super::super::queued::assert_queueable("approve-selected", &definition);
+    }
+
+    #[test]
+    #[should_panic(expected = "no row to show its outcome in at once")]
+    fn an_action_on_no_record_shows_no_patch() {
+        let _ = super::super::RecordLessAction::<()>::defined(
+            "sync-partner-feed",
+            "SyncPartnerFeed",
+            ActionDefinition::<(), ()>::new().optimistic(RowPatch::new().set(Status, "synced")),
+        );
     }
 
     #[test]

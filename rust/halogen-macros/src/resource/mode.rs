@@ -7,7 +7,7 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Context;
-use super::bulk::{bulk_items, bulk_run};
+use super::bulk::{RunReport, bulk_items, bulk_run};
 use super::columns::title_name;
 use super::doctor::doctor;
 use super::nesting::{NestedImpl, Nesting, nesting};
@@ -117,6 +117,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     };
     let export_ability = policy_ability("export", false);
     let import_ability = policy_ability("import", false);
+    let reorder_ability = policy_ability("reorder", false);
     let abilities_method = {
         let view = args.view.then(|| {
             let view = policy_ability("view", true);
@@ -141,6 +142,9 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
                 if self.import.is_some() {
                     abilities.push(#import_ability);
+                }
+                if self.table.is_reorderable() {
+                    abilities.push(#reorder_ability);
                 }
                 abilities
             }
@@ -190,6 +194,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         quote!(true),
         quote!(trace.write(run.run(user, &mut record)).await?;),
         title_name,
+        RunReport {
+            version: quote!(current_version(resource, record)),
+            changes: quote!(changes(
+                ::core::option::Option::Some(before),
+                ::core::option::Option::Some(record)
+            )?),
+        },
     );
     let Nesting {
         scope_items,
@@ -277,6 +288,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
 
                 fn force_delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn reorder(_: &U) -> bool
                 where
                     Self: ::halogen::macro_support::ResourcePolicy,
                 {
@@ -372,6 +390,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     ::halogen::macro_support::hooked(#import_ability, ::core::option::Option::Some(user), PickAbility::pick(#policy::import, user, default)).await
                 }
             }
+        }
+
+        /// What the policy says of exporting or importing the records that `scope` reaches.
+        async fn exchange_access(
+            user: &#user,
+            scope: Scope<'_>,
+            ability: ::halogen::ResourceAbility,
+            is_update_only: bool,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            let _ = scope;
+            resource_access(user, ability, is_update_only).await
         }
 
         // The policy checks return a named type, so that a missing policy method is one error
@@ -669,6 +698,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #trash_methods
             #abilities_method
 
+            fn policy_allows<'a>(
+                &'a self,
+                user: &'a #user,
+                ability: ::halogen::ResourceAbility,
+                is_update_only: bool,
+            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                ::std::boxed::Box::pin(async move {
+                    ::core::result::Result::Ok(resource_access(user, ability, is_update_only).await?.allowed())
+                })
+            }
+
             fn delete_model<'a>(
                 &'a self,
                 user: &'a #user,
@@ -729,7 +769,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
 /// The name of `policy`, a path to its type as the resource names it, by which
 /// `halogen::PolicyAbility` tells its abilities apart: `PostPolicy` for `crate::models::PostPolicy`.
-fn policy_name(policy: &syn::Path) -> String {
+pub(super) fn policy_name(policy: &syn::Path) -> String {
     policy
         .segments
         .last()

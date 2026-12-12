@@ -54,9 +54,9 @@ impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
     }
 }
 
-/// Columns of the model `M`, which [`Table::searchable`](crate::table::Table::searchable) and
-/// `halogen::testing`'s `assert_has_form_errors` take: a tuple of up to 32 columns, or an array or
-/// `Vec` of one column type.
+/// Columns of the model `M`, which `halogen::testing`'s `assert_has_form_errors` and a field's
+/// `derive_from_template` take: a tuple of up to 32 columns, or an array or `Vec` of one column
+/// type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of columns of `{M}`",
     label = "expected a tuple, array or `Vec` of `{M}`'s columns",
@@ -570,6 +570,31 @@ impl Numeric for Decimal {
 impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
 }
+
+/// An integer column that keeps an order, `i16`, `i32` or `i64`: what a has-many repeater's
+/// [`order_column`](crate::form::Repeater::order_column) writes each item's position to, and a
+/// [`reorderable`](crate::table::Table::reorderable) table each record's.
+#[diagnostic::on_unimplemented(
+    message = "can't keep an order in a column of type `{Self}`",
+    label = "this column isn't an integer",
+    note = "`order_column` and `reorderable` take an `i16`, `i32` or `i64` column, which holds each record's position"
+)]
+pub trait Position: TryFrom<usize> + position_sealed::Sealed {}
+
+mod position_sealed {
+    pub trait Sealed {}
+}
+
+macro_rules! position {
+    ($($ty:ty),*) => {
+        $(
+            impl position_sealed::Sealed for $ty {}
+            impl Position for $ty {}
+        )*
+    };
+}
+
+position!(i16, i32, i64);
 
 /// A column type that holds a file's path or URL, a JSON array of them, or an `Option` of either:
 /// what `FileUpload` writes and `ImageColumn` shows.

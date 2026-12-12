@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::{DisabledFn, editable, editable_cell_state};
 use crate::form::FormValue;
 use crate::model_column::{ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
@@ -12,7 +13,8 @@ use crate::table::{Column, TableColumn, column};
 /// A select in each row that writes the record's column as an option is chosen, through the
 /// resource's form field of the same name: `PATCH {panel}/{resource}/{key}/columns/{name}` allows
 /// only the column's options but the disabled ones, then checks the policy's `update`, the field's
-/// rules and the row's version, and the cell rolls back when the write fails.
+/// rules and the row's version, and the cell rolls back when the write fails. A record that
+/// `disabled_with` holds for shows its value in a disabled select.
 ///
 /// ```ignore
 /// SelectColumn::new(Comment::status).enum_options().disabled_options_with(|value| value == "spam")
@@ -20,7 +22,8 @@ use crate::table::{Column, TableColumn, column};
 pub struct SelectColumn<M, V> {
     column: Column,
     builtin: schema::SelectColumn,
-    disabled: Option<Box<DisabledFn>>,
+    disabled_options: Option<Box<DisabledOptionFn>>,
+    disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -30,7 +33,7 @@ impl<M, V> std::fmt::Debug for SelectColumn<M, V> {
     }
 }
 
-type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
+type DisabledOptionFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> SelectColumn<M, V> {
     /// A select that writes `column`, headed by the column's name unless `label` sets another. A
@@ -44,6 +47,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                 nullable: V::NULLABLE,
                 ..schema::SelectColumn::default()
             },
+            disabled_options: None,
             disabled: None,
             model: PhantomData,
         }
@@ -110,7 +114,7 @@ impl<M, V> SelectColumn<M, V> {
     /// Shows the options whose value `disabled` holds for, as text, but keeps them from being
     /// chosen, and a write from choosing them.
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.disabled = Some(Box::new(disabled));
+        self.disabled_options = Some(Box::new(disabled));
         self
     }
 
@@ -131,19 +135,14 @@ impl<M, V> SelectColumn<M, V> {
         self.builtin.without_selectable_placeholder = true;
         self
     }
-
-    /// Shows the new value only once the server saved it, rather than at once.
-    pub fn without_optimistic(mut self) -> Self {
-        self.builtin.without_optimistic = true;
-        self
-    }
 }
 
 column!(SelectColumn<V>);
+editable!(SelectColumn);
 
 impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
     fn to_schema(&self) -> schema::Column {
-        let disabled_options = match &self.disabled {
+        let disabled_options = match &self.disabled_options {
             Some(disabled) => self
                 .builtin
                 .options
@@ -167,6 +166,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        editable_cell_state(self.disabled.as_ref(), record)
     }
 }
 

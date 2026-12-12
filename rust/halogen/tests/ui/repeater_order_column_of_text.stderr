@@ -1,4 +1,4 @@
-error[E0277]: a repeater can't keep its order in a column of type `String`
+error[E0277]: can't keep an order in a column of type `String`
   --> tests/ui/repeater_order_column_of_text.rs:21:23
    |
 21 |         .order_column(Comment::body),));
@@ -7,9 +7,9 @@ error[E0277]: a repeater can't keep its order in a column of type `String`
    |          required by a bound introduced by this call
    |
    = help: the trait `Position` is not implemented for `String`
-   = note: `order_column` takes an `i16`, `i32` or `i64` column of the related model, which holds each item's position
+   = note: `order_column` and `reorderable` take an `i16`, `i32` or `i64` column, which holds each record's position
 help: the following other types implement trait `Position`
-  --> src/form/fields/repeater_relationship.rs
+  --> src/model_column.rs
    |
    |             impl Position for $ty {}
    |             ^^^^^^^^^^^^^^^^^^^^^

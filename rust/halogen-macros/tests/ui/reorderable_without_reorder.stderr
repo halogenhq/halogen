@@ -1,0 +1,21 @@
+error[E0277]: `CategoryPolicy` lacks a method that `#[halogen::resource]` authorizes with
+  --> tests/ui/reorderable_without_reorder.rs:30:48
+   |
+30 | #[halogen::resource(model = Category, policy = CategoryPolicy, user = User)]
+   |                                                ^^^^^^^^^^^^^^ this policy needs `view_any`, `create`, `update` and `delete`
+   |
+help: the trait `halogen::macro_support::ResourcePolicy` is not implemented for `CategoryPolicy`
+  --> tests/ui/reorderable_without_reorder.rs:9:1
+   |
+ 9 | pub struct CategoryPolicy;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with `view = true`, `pub fn view(user: &User, record: &Post)`
+   = note: a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and `pub fn force_delete(user: &User, record: &Post)`
+   = note: a resource whose table is `reorderable` also has `pub fn reorder(user: &User)`
+   = note: each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`
+note: required by a bound in `PolicyFallback::reorder`
+  --> tests/ui/reorderable_without_reorder.rs:30:1
+   |
+30 | #[halogen::resource(model = Category, policy = CategoryPolicy, user = User)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PolicyFallback::reorder`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)

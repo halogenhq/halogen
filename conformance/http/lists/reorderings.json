@@ -1,0 +1,112 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor puts The Forge's sections in the order of the website's menu: `POST /reorderings` with the slugs of every section writes their positions and goes back to the list without a toast. An author and a moderator, whom the policy's `reorder` denies, get a `403`; a section of The Anvil is a `404`; and a list that lacks a section writes nothing and goes back with a toast that tells the list changed.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "table": { "reorderable": true, "$etc": true }, "$etc": true },
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true },
+                            { "slug": "opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "keys": ["opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "opinion", "$etc": true },
+                            { "slug": "news", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "persona": "author",
+                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases", "web"] }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "persona": "moderator",
+                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases", "web"] }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "keys": ["boards", "opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "followRedirects": true,
+                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "The list changed since it loaded. Reorder it again.", "$etc": true }]
+                },
+                "props": {
+                    "records": {
+                        "data": [{ "slug": "opinion", "$etc": true }, "$any", "$any", "$any", "$any", "$any", "$any"],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

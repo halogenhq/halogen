@@ -15,7 +15,8 @@ import {
     FieldLegend,
     FieldSet,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { FileDropZone } from '@/components/fields/file-drop-zone';
+import { DescriptionList } from '@/components/patterns/description-list';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -36,11 +37,12 @@ type Props = {
 };
 
 /**
- * The dialog of a list's import: the file, a CSV file or an Excel workbook, then for each of the import's columns, the
- * file's column that it reads. The dialog reads a CSV file's header row and guesses each column's header by its label,
- * name or guesses; a workbook's headers are the server's to read, which matches them by the same rules. The server
- * reads the file again and checks it before any row is written, then writes the rows over a queue batch and notifies
- * the user once it's done.
+ * The dialog of a list's import: the file, a CSV file or an Excel workbook, dropped, pasted or picked on UI SDK's File
+ * Input, then for each of the import's columns, the file's column that it reads. Before a file is chosen, it lists the
+ * columns that the import reads, with those it requires and their examples. The dialog reads a CSV file's header row
+ * and guesses each column's header by its label, name or guesses; a workbook's headers are the server's to read, which
+ * matches them by the same rules. The server reads the file again and checks it before any row is written, then writes
+ * the rows over a queue batch, shows its progress among the user's runs and notifies the user once it's done.
  */
 export function ImportDialog({ importer, url, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
@@ -104,16 +106,40 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                 <FieldGroup>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
                         <FieldLabel htmlFor={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
-                        <Input
+                        <FileDropZone
                             id={`${id}-file`}
-                            type="file"
+                            multiple={false}
                             accept={ACCEPT}
-                            aria-invalid={fileErrors.length > 0 || undefined}
-                            onChange={(event) => void choose(event.target.files?.[0] ?? null)}
-                        />
-                        {workbook && <FieldDescription>{t('imports.dialog.workbook')}</FieldDescription>}
+                            room={1}
+                            replacing={file !== null}
+                            invalid={fileErrors.length > 0}
+                            ariaDescribedBy={`${id}-file-hint`}
+                            onFiles={(files) => void choose(files[0] ?? null)}
+                        >
+                            {file && <span className="min-w-0 truncate font-medium text-foreground">{file.name}</span>}
+                        </FileDropZone>
+                        <FieldDescription id={`${id}-file-hint`}>
+                            {workbook ? t('imports.dialog.workbook') : t('imports.dropzone.hint')}
+                        </FieldDescription>
                         <FieldError errors={fileErrors.map((message) => ({ message }))} />
                     </Field>
+                    {headers.length === 0 && (
+                        <FieldSet>
+                            <FieldLegend variant="label">{t('imports.columns.expected')}</FieldLegend>
+                            <DescriptionList
+                                items={importer.columns.map((column) => ({
+                                    key: column.name,
+                                    label: column.label,
+                                    value: [
+                                        t(column.isMappingRequired ? 'imports.columns.required' : 'imports.columns.optional'),
+                                        column.example ? t('imports.columns.example', { example: column.example }) : null,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · '),
+                                }))}
+                            />
+                        </FieldSet>
+                    )}
                     {headers.length > 0 && (
                         <FieldSet>
                             <FieldLegend variant="label">{t('imports.dialog.columns')}</FieldLegend>

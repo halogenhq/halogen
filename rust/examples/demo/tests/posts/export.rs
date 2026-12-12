@@ -228,7 +228,9 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             "Published",
             "Published at",
             "Expires on",
+            "Featured",
             "Comments",
+            "Comments open",
             "Created",
             "Original URL",
             "Tags",
@@ -247,8 +249,8 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             "false"
         ]
     );
-    assert_eq!(row[9], "2");
-    assert_eq!(row[11], "https://elsewhere.example/rust");
+    assert_eq!(row[10], "2");
+    assert_eq!(row[13], "https://elsewhere.example/rust");
 
     // Only admins see pay, in the list and in its export. The amount stays a number, and the header
     // names its currency.
@@ -331,7 +333,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
         file,
         [
             ["Title", "Author", "Reading time", "Comments", "Tags"],
-            ["Rust, again", "Ann Writer", "12 min", "1", "Rust; Web"]
+            ["Rust, again", "Ann Writer", "12", "1", "Rust; Web"]
         ]
     );
 

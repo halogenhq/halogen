@@ -29,6 +29,12 @@ macro_rules! model {
             }
         }
 
+        impl<T> halogen::table::SearchColumn<$model> for support::Column<$model, T> {
+            fn search_key(&self, _keys: &[halogen::table::RelationKey]) -> Option<&'static str> {
+                Some(self.0)
+            }
+        }
+
         /// A query of the model, as the conditions that narrow it.
         impl halogen::macro_support::HasQuery for $model {
             type Query = Vec<&'static str>;

@@ -1,15 +1,17 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::export::ExportAction;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::{Badge, HasColor, HasOptions, Icon};
 
 use crate::admin::actions::Publish;
-use crate::models::{Category, Post, Stage, Tag, User};
+use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
 
 /// A writer's work, under their staff record, whose modal files and tags a post, and whose rows
 /// publish a draft as the posts list does. A post created here is theirs. The tab counts the posts
 /// once the page shows, and the table pages by previous and next only, without counting them again.
-/// A moderator or a viewer writes nothing, so their record has no Posts tab.
+/// A moderator or a viewer writes nothing, so their record has no Posts tab. An admin exports one
+/// writer's posts, with the fee of each, for their fee review.
 #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
 impl PostsRelationManager {
     async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
@@ -39,8 +41,18 @@ impl PostsRelationManager {
                     .labels(Stage::options())
                     .colors(Stage::colors()),
                 IconColumn::new(Post::published).boolean(),
+                TextColumn::new(Post::published_at).date().sortable(),
+                TextColumn::new(Post::fee)
+                    .money("VND")
+                    .default(0)
+                    .visible_for(PostPolicy::view_fee),
             ))
             .simple_paginate()
+    }
+
+    /// The writer's posts as the table lists them, the fee among their columns for those who see it.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

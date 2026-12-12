@@ -3,8 +3,10 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::form::{FormValue, relation_name};
-use crate::model_column::{HasRelation, ModelColumn, Searchable};
+use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
+use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
+use crate::options::{EnumColumn, enum_options};
+use crate::resource::RecordOptions;
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
@@ -13,25 +15,30 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 pub const EMPTY_OPTION: &str = "__empty";
 
 /// Filters on a column equal to the chosen value. It takes the columns that a form's `Select` can
-/// write, and decodes the query-string value as the column's type, so that `filter[views]=3`
-/// compares `views` with the number 3. A [`relationship`](Self::relationship) filter keeps the
-/// records that a relation relates to the chosen record instead.
+/// write, of type `V`, and decodes the query-string value as the column's type, so that
+/// `filter[views]=3` compares `views` with the number 3. A [`relationship`](Self::relationship)
+/// filter keeps the records that a relation relates to the chosen record of the related model `R`
+/// instead.
 ///
 /// ```ignore
-/// SelectFilter::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).multiple()
+/// SelectFilter::new(Post::status).enum_options().multiple()
 /// SelectFilter::relationship(Post::user, User::name).label("Author").searchable()
 /// ```
-pub struct SelectFilter<M> {
+pub struct SelectFilter<M, V = (), R = ()> {
     filter: Filter,
     decode: fn(&str) -> Option<Value>,
     options: Vec<String>,
     multiple: bool,
     empty_option: bool,
-    relationship: bool,
-    model: PhantomData<fn() -> M>,
+    /// The related records that a relationship filter offers, and how it labels them.
+    relationship: Option<RecordOptions>,
+    types: Types<M, V, R>,
 }
 
-impl<M> std::fmt::Debug for SelectFilter<M> {
+/// The filter's model, its column's value and its related model, none of which it holds.
+type Types<M, V, R> = PhantomData<fn() -> (M, V, R)>;
+
+impl<M, V, R> std::fmt::Debug for SelectFilter<M, V, R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("SelectFilter").finish_non_exhaustive()
     }
@@ -39,13 +46,13 @@ impl<M> std::fmt::Debug for SelectFilter<M> {
 
 impl<M> SelectFilter<M> {
     /// A filter of options on `column`, labelled from the column's name unless `label` sets another.
-    pub fn new<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> SelectFilter<M, C::Value>
     where
         C: ModelColumn<M>,
         C::Value: FormValue,
         <C::Value as FormValue>::Input: Serialize,
     {
-        Self::with_filter(Filter::new(column.name()), decode::<C::Value>)
+        SelectFilter::with_filter(Filter::new(column.name()), decode::<C::Value>)
     }
 
     /// A select over the records that `relation`, a relation such as `Post::user`, relates, each
@@ -58,11 +65,12 @@ impl<M> SelectFilter<M> {
     /// The list page offers the related records, ordered by `title`, to the users whom the related
     /// model's resource in the panel lets `view_any`, from that resource's query scope. To anyone
     /// else, and when the panel has no such resource, it offers none. The page carries at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: a filter of more related records
-    /// searches them as the user types, starting with the first ones, as a
-    /// [`searchable`](Self::searchable) one that [`preload`](Self::preload)s them does. A searchable
-    /// one that doesn't preload them loads none with the page.
-    pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
+    /// [`OPTIONS_LIMIT`] of them: a filter of more related records searches them as the user types,
+    /// starting with the first ones, as a [`searchable`](SelectFilter::searchable) one that
+    /// [`preload`](SelectFilter::preload)s them does. A searchable one that doesn't preload them
+    /// loads none with the page. [`query_with`](SelectFilter::query_with) narrows the related
+    /// records, and [`option_label_with`](SelectFilter::option_label_with) labels them.
+    pub fn relationship<R, Q, T>(_relation: R, title: T) -> SelectFilter<M, (), <M as HasRelation<R>>::Related>
     where
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R>,
@@ -70,14 +78,54 @@ impl<M> SelectFilter<M> {
         T::Value: Searchable,
     {
         let name = relation_name::<R>();
-        let mut select = Self::with_filter(Filter::new(name), |key| Some(Value::String(key.to_owned())));
-        select.relationship = true;
+        let mut select = SelectFilter::with_filter(Filter::new(name), |key| Some(Value::String(key.to_owned())));
+        select.relationship =
+            Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<R>>::Related>());
         select
             .filter
             .prop("relationship", json!({ "name": name, "titleAttribute": title.name() }));
         select
     }
+}
 
+impl<M, V: EnumColumn, R> SelectFilter<M, V, R> {
+    /// Sets the choices of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// an enum, or an `Option` of one: each of its values, labelled by its
+    /// [`HasLabel`](crate::HasLabel), in their order.
+    pub fn enum_options(self) -> Self {
+        self.options(enum_options::<V>())
+    }
+}
+
+impl<M, R: HasQuery> SelectFilter<M, (), R> {
+    /// Narrows the related records that a relationship filter offers with `modify`, which takes the
+    /// query of the related model's records and the panel's user, as in
+    /// `query_with(|query, _user: &User| query.filter(User::role.eq(Role::Author)))`.
+    /// The options keep to the related model's resource's query scope too. A key of a record
+    /// outside them matches no record.
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
+    {
+        if let Some(options) = &mut self.relationship {
+            options.set_modify_query(modify);
+        }
+        self
+    }
+
+    /// Labels each related record with what `label` gives it, as in
+    /// `option_label_with(|user: &User| format!("{} ({})", user.name, user.email))`, in place of its
+    /// title. The search still looks in the title column, which orders the records too.
+    pub fn option_label_with<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
+        if let Some(options) = &mut self.relationship {
+            options.set_option_label(move |record: &R| label(record).into());
+        }
+        self
+    }
+}
+
+impl<M, V, R> SelectFilter<M, V, R> {
     fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>) -> Self {
         Self {
             filter,
@@ -85,22 +133,34 @@ impl<M> SelectFilter<M> {
             options: Vec::new(),
             multiple: false,
             empty_option: false,
-            relationship: false,
-            model: PhantomData,
+            relationship: None,
+            types: PhantomData,
         }
     }
 
-    /// Sets the choices, as `(value, label)` pairs in the order they are shown. Only these values
-    /// filter the table then; any other value is ignored.
-    pub fn options<V: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
+    /// Sets the choices, as `(value, label)` pairs in the order they are shown, each value one of
+    /// the column's, such as `[(Stage::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. Only these
+    /// values filter the table then; any other value is ignored.
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't text or a number, or isn't one of the column's, so that the panel fails
+    /// to boot.
+    #[track_caller]
+    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+        let name = self.filter.name();
         let mut labels = Map::new();
         self.options.clear();
         for (value, label) in options {
-            let value = match serde_json::to_value(value) {
-                Ok(Value::String(value)) => value,
-                Ok(value) => value.to_string(),
-                Err(error) => panic!("a select filter's option value must serialize to JSON: {error}"),
-            };
+            let value = serde_json::to_value(value)
+                .ok()
+                .as_ref()
+                .and_then(option_text)
+                .unwrap_or_else(|| panic!("an option of the `{name}` filter must serialize to text or a number"));
+            assert!(
+                (self.decode)(&value).is_some(),
+                "the option `{value}` of the `{name}` filter isn't a value of its column"
+            );
             labels.insert(value.clone(), Value::String(label.into()));
             self.options.push(value);
         }
@@ -175,7 +235,7 @@ impl<M> SelectFilter<M> {
     ///
     /// When `value` isn't text, a number, a boolean, or a list of them.
     #[track_caller]
-    pub fn default<V: Serialize>(mut self, value: V) -> Self {
+    pub fn default<D: Serialize>(mut self, value: D) -> Self {
         let text = |value: &Value| {
             option_text(value).unwrap_or_else(|| panic!("a select filter's default can't be `{value}`"))
         };
@@ -209,9 +269,9 @@ where
     serde_json::to_value(input).ok()
 }
 
-filter!(SelectFilter);
+filter!(SelectFilter<M, V, R>);
 
-impl<M: 'static> TableFilter<M> for SelectFilter<M> {
+impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R> {
     fn to_schema(&self) -> schema::Filter {
         self.filter.to_schema("SelectFilter")
     }
@@ -226,8 +286,9 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
     /// relation relates the record of one of the keys, or with the empty option, relates none.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
+        let is_relationship = self.relationship.is_some();
         if self.empty_option && value.as_str() == Some(EMPTY_OPTION) {
-            return Some(match self.relationship {
+            return Some(match is_relationship {
                 true => Constraint::Unrelated(column),
                 false => Constraint::IsNull(column),
             });
@@ -237,12 +298,16 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
             is_option.then(|| (self.decode)(value)).flatten()
         };
         let values: Vec<Value> = value.values().iter().filter_map(decode).collect();
-        match (value, self.relationship) {
+        match (value, is_relationship) {
             (_, true) => (!values.is_empty()).then_some(Constraint::Related(column, values)),
             (FilterValue::One(_), false) => Some(Constraint::Equals(column, values.into_iter().next()?)),
             (FilterValue::Many(_), false) => (!values.is_empty()).then_some(Constraint::In(column, values)),
             (FilterValue::Fields(_), false) => None,
         }
+    }
+
+    fn record_options(&self) -> Option<&RecordOptions> {
+        self.relationship.as_ref()
     }
 }
 
@@ -252,6 +317,7 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::{Post, User};
+    use crate::options::fixtures::Status;
 
     #[test]
     fn static_options_are_props_and_the_only_values() {
@@ -437,5 +503,58 @@ mod tests {
     #[should_panic(expected = "can't be `multiple`")]
     fn an_empty_option_and_several_values_dont_mix() {
         let _ = SelectFilter::<Post>::new(Post::BODY).has_empty_option().multiple();
+    }
+
+    struct Stage;
+
+    impl ModelColumn<Post> for Stage {
+        type Value = Status;
+
+        fn name(&self) -> &'static str {
+            "stage"
+        }
+    }
+
+    #[test]
+    fn an_enums_options_are_its_values_with_their_labels() {
+        let filter = SelectFilter::new(Stage).enum_options().multiple();
+        assert_eq!(
+            serde_json::to_value(filter.to_schema()).unwrap()["options"],
+            json!({ "draft": "Draft", "in_review": "In review", "published": "Published" })
+        );
+        assert_eq!(
+            filter.constraint(&["in_review", "archived"].into()),
+            Some(Constraint::In("stage", vec![json!("in_review")]))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the option `low` of the `views` filter isn't a value of its column")]
+    fn an_option_is_a_value_of_its_column() {
+        let _ = SelectFilter::<Post>::new(Post::VIEWS).options([("low", "Low")]);
+    }
+
+    #[test]
+    fn a_relationship_offers_the_related_records_that_its_query_keeps() {
+        let plain = SelectFilter::relationship(Post::user, User::NAME);
+        let options = plain.record_options().expect("a relationship filter offers records");
+        assert_eq!((options.title(), options.limit()), ("name", OPTIONS_LIMIT));
+        assert!(!options.modifies_query());
+
+        let writers = SelectFilter::relationship(Post::user, User::NAME)
+            .query_with(|mut query, user: &String| {
+                query.push(format!("writers of {user}"));
+                query
+            })
+            .option_label_with(|_: &User| "A writer");
+        let options = writers.record_options().expect("a relationship filter offers records");
+        assert!(options.modifies_query());
+        assert_eq!(
+            options.modify_query(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
+            ["writers of ann"]
+        );
+        let ann = json!({ "id": 4, "name": "Ann" });
+        assert_eq!(options.option(&User, &ann, "id").label, "A writer");
+        assert!(SelectFilter::<Post>::new(Post::TITLE).record_options().is_none());
     }
 }

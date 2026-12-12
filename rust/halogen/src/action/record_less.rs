@@ -131,6 +131,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         action
     }
 
+    /// The schema of the built-in `export` or `import`, as a relation manager's header shows it.
+    pub(crate) fn builtin_schema(name: BuiltinActionName) -> schema::Action {
+        Self::builtin(name).localized_schema()
+    }
+
     /// The URL action `action` of the resource `R`, which opens a page rather than running.
     ///
     /// # Panics
@@ -167,7 +172,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// # Panics
     ///
     /// When the modal can't be submitted (see [`check_modal`]), or the definition requires a record's
-    /// version, is undoable or queued, which an action on no record has no record for.
+    /// version, shows its outcome at once, is undoable or queued, which an action on no record has no
+    /// record for.
     pub(super) fn defined<I: Input>(
         name: &str,
         source: &'static str,
@@ -182,6 +188,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         assert!(
             !definition.undoable,
             "the action `{name}` runs on no record, so it changes no record's values to undo",
+        );
+        assert!(
+            definition.optimistic.is_none(),
+            "the action `{name}` runs on no record, so it has no row to show its outcome in at once",
         );
         assert!(
             !definition.queued,

@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -82,6 +82,9 @@ enum Source {
     Computed,
     /// A relation of the record. The column is named once the table knows the relation's name.
     Relation(RelationSource),
+    /// The join row, of the type whose `TypeId` it holds, that links the record to a relation
+    /// manager's owner.
+    JoinRow(TypeId),
 }
 
 impl Column {
@@ -103,6 +106,11 @@ impl Column {
             RelationValue::Exists => "exists",
         };
         Self::of(name, Source::Relation(source))
+    }
+
+    /// A column of `name` in the join row `J` that links each record to a relation manager's owner.
+    pub(crate) fn join_row<J: 'static>(name: &'static str) -> Self {
+        Self::of(name, Source::JoinRow(TypeId::of::<J>()))
     }
 
     fn of(name: &'static str, source: Source) -> Self {
@@ -196,6 +204,15 @@ impl Column {
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
     pub fn is_computed(&self) -> bool {
         matches!(self.source, Source::Computed)
+    }
+
+    /// The `TypeId` of the join row whose column the column shows, for a column of a relation
+    /// manager's join row.
+    pub fn join_row_type(&self) -> Option<TypeId> {
+        match self.source {
+            Source::JoinRow(join_row) => Some(join_row),
+            _ => None,
+        }
     }
 
     /// Whether the column is left out of every user's table.

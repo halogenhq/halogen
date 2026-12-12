@@ -24,8 +24,10 @@ pub(super) const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
 ];
 
 /// The resource's global search (P12), which `globally_searchable_attributes` opts into: its
-/// columns, typed against the model and its `#[belongs_to]` relations, and `global_search`, which
-/// searches as the list does and keeps the records the policy lets the user `view` or `update`.
+/// columns, typed against the model and its `#[belongs_to]` relations, and `search`, which searches
+/// as the list does and keeps the records the policy lets the user `view` or `update`. A nested
+/// resource searches in `search_nested` instead, under the parent records of the parent resource's
+/// query scope that its policy lets the user `view`, and links each result under its parent record.
 pub(super) fn global_search(
     args: &Args,
     resource: &Ident,
@@ -72,13 +74,6 @@ pub(super) fn global_search(
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
             "a relation manager's records are searched through their own resource",
-        ));
-    }
-    if let Some(parent) = &args.parent {
-        return Err(syn::Error::new_spanned(
-            parent,
-            "a nested resource's records live under their parent record, whose own resource is the one \
-             the global search finds",
         ));
     }
     for name in GLOBAL_SEARCH_HOOKS {
@@ -313,60 +308,149 @@ pub(super) fn global_search(
             })
         }
     };
+    // A nested resource's records are those under a parent record of the parent resource's query
+    // scope, which one query keeps, and a result is a record whose parent the parent's policy lets the
+    // user `view`, linked under that parent.
+    let nested = args.parent.as_ref().zip(args.parent_relationship.as_ref());
+    let start = match nested {
+        Some((_, relation)) => quote! {
+            let parents: ::laravel::db::Builder<ParentModel> = parent
+                .authorization()
+                .scope(
+                    ::core::option::Option::Some(user),
+                    ::halogen::relation_manager::ModelQuery::new(<ParentModel>::query()),
+                )
+                .downcast();
+            let under_parents = ::laravel::model::Relation::exists_where(
+                ResourceModel::#relation,
+                <ParentModel as ::laravel::model::Model>::META
+                    .key
+                    .is_in(parents.select_column(<ParentModel as ::laravel::model::Model>::META.key)),
+            );
+            let builder = narrow(ResourceModel::query(), ::core::option::Option::Some(user)).filter(under_parents);
+        },
+        None => quote! {
+            let builder = scoped(user, scope);
+        },
+    };
+    let load_parents = nested.map(|(_, relation)| quote!(let builder = builder.with(ResourceModel::#relation);));
+    // `Into` reads the parent of a `BelongsTo<Parent>` and of a `BelongsTo<Option<Parent>>` alike.
+    let parent_check = nested.map(|(_, relation)| {
+        quote! {
+            let ::core::option::Option::Some(owner) = record
+                .#relation
+                .try_loaded()
+                .and_then(::core::convert::Into::<::core::option::Option<&ParentModel>>::into)
+            else {
+                continue;
+            };
+            if !parent.authorization().access(user, owner, ::halogen::RecordAbility::View).await?.allowed() {
+                continue;
+            }
+        }
+    });
+    let page_url = match nested {
+        Some(_) => quote!(nested_record_url(record, &parent_route_key(owner)?, page)?),
+        None => quote!(<#resource as ::halogen::ModelResource>::record_url(record, page)?),
+    };
+    let body = quote! {
+        ::std::boxed::Box::pin(async move {
+            let global = #resource::global_search_of();
+            let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+            let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
+            if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?);
+            let columns = global.columns_for(&table);
+            if columns.is_empty() || table.search_terms(search).is_empty() {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let scope = self.current_scope();
+            #start
+            let builder = trashed_scope(builder, ::core::option::Option::None);
+            let builder = global_searched(builder, &table, &global, &columns, search).await?;
+            let builder = #modify.limit(global.limit());
+            #load_parents
+            let records = trace.query(builder.get()).await?;
+            let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
+            let actions = global.visible_actions(actions, user).await?;
+            let mut results = ::std::vec::Vec::new();
+            for record in &records {
+                #parent_check
+                let can_view = #has_view
+                    && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
+                let page = if can_view {
+                    ::halogen::macro_support::RecordPage::View
+                } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
+                    ::halogen::macro_support::RecordPage::Edit
+                } else {
+                    continue;
+                };
+                let page = #page_url;
+                let title: ::std::string::String = #title;
+                let custom: ::core::option::Option<::std::string::String> = #url;
+                let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
+                results.extend(global.result(slug, record, title, (page, custom), details, &actions));
+            }
+            ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
+                resource: ::core::option::Option::Some(::std::string::String::from(slug)),
+                provider: ::core::option::Option::None,
+                label: self.labels.navigation_label.text(),
+                results,
+            }))
+        })
+    };
+    let searches = match nested {
+        Some(_) => quote! {
+            fn search<'a>(
+                &'a self,
+                user: &'a #user,
+                search: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
+                let _ = (user, search);
+                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::core::option::Option::None) })
+            }
+
+            fn search_nested<'a>(
+                &'a self,
+                user: &'a #user,
+                search: &'a str,
+                parent: &'a dyn ::halogen::Resource<#user>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
+                #body
+            }
+        },
+        None => quote! {
+            fn search<'a>(
+                &'a self,
+                user: &'a #user,
+                search: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
+                #body
+            }
+        },
+    };
     let methods = quote! {
         fn global_search_sort(&self) -> ::core::option::Option<i32> {
             #resource::global_search_of().sort_order()
         }
 
-        fn search<'a>(
-            &'a self,
-            user: &'a #user,
-            search: &'a str,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
-            ::std::boxed::Box::pin(async move {
-                let global = #resource::global_search_of();
-                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
-                let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-                if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                }
-                let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?);
-                let columns = global.columns_for(&table);
-                if columns.is_empty() || table.search_terms(search).is_empty() {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                }
-                let scope = self.current_scope();
-                let builder = trashed_scope(scoped(user, scope), ::core::option::Option::None);
-                let builder = global_searched(builder, &table, &global, &columns, search).await?;
-                let builder = #modify.limit(global.limit());
-                let records = trace.query(builder.get()).await?;
-                let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
-                let actions = global.visible_actions(actions, user).await?;
-                let mut results = ::std::vec::Vec::new();
-                for record in &records {
-                    let can_view = #has_view
-                        && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
-                    let page = if can_view {
-                        ::halogen::macro_support::RecordPage::View
-                    } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
-                        ::halogen::macro_support::RecordPage::Edit
-                    } else {
-                        continue;
-                    };
-                    let page = <#resource as ::halogen::ModelResource>::record_url(record, page)?;
-                    let title: ::std::string::String = #title;
-                    let custom: ::core::option::Option<::std::string::String> = #url;
-                    let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
-                    results.extend(global.result(slug, record, title, (page, custom), details, &actions));
-                }
-                ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
-                    resource: ::core::option::Option::Some(::std::string::String::from(slug)),
-                    provider: ::core::option::Option::None,
-                    label: self.labels.navigation_label.text(),
-                    results,
-                }))
-            })
+        #searches
+    };
+    let parent_route_key = nested.map(|_| {
+        quote! {
+            /// The route key of `parent`, which names it in the paths of its nested records' pages.
+            fn parent_route_key(parent: &ParentModel) -> ::laravel::Result<::std::string::String> {
+                let record = ::halogen::macro_support::to_wire(::halogen::json::to_value(parent)?);
+                let name = <ParentModel as ::laravel::model::Model>::META.route_key;
+                ::halogen::macro_support::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
+            }
         }
+    });
+    let items = quote! {
+        #items
+        #parent_route_key
     };
     Ok(GlobalSearchCode { items, methods })
 }
@@ -410,5 +494,36 @@ mod tests {
             columns.contains("SEARCHES_ENGINE && matches ! (mode , SearchMode :: Engine) && false"),
             "{columns}"
         );
+    }
+
+    #[test]
+    fn a_nested_resource_searches_under_the_parent_records_that_the_user_may_view() {
+        let args = Args::parse(quote!(
+            model = AgendaItem,
+            policy = AgendaItemPolicy,
+            parent = MeetupResource,
+            parent_relationship = AgendaItem::meetup,
+            globally_searchable_attributes = [AgendaItem::title]
+        ))
+        .unwrap();
+        let block: ItemImpl = syn::parse2(quote!(impl AgendaItemResource {})).unwrap();
+        let resource = self_type(&block, "halogen::resource", "AgendaItemResource")
+            .unwrap()
+            .clone();
+        let code = global_search(&args, &resource, &syn::parse_quote!(User), &block.items, false).unwrap();
+        let methods = code.methods.to_string();
+        let (search, nested) = methods.split_once("fn search_nested").expect(&methods);
+        assert!(!search.contains("scoped (user , scope)"), "{search}");
+        for part in [
+            "parent . authorization () . scope (:: core :: option :: Option :: Some (user)",
+            "Relation :: exists_where (ResourceModel :: meetup",
+            "let builder = builder . with (ResourceModel :: meetup)",
+            "record . meetup . try_loaded ()",
+            "parent . authorization () . access (user , owner , :: halogen :: RecordAbility :: View)",
+            "nested_record_url (record , & parent_route_key (owner) ? , page)",
+        ] {
+            assert!(nested.contains(part), "expected `{part}` in {nested}");
+        }
+        assert!(code.items.to_string().contains("fn parent_route_key"));
     }
 }

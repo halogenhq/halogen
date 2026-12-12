@@ -19,8 +19,8 @@ use crate::http::handlers::{
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
     imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
     oauth_clients, oauth_consents, oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes,
-    relation_managers, relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo,
-    uploads, user_menu_actions,
+    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, tenant_menu_actions,
+    undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -164,6 +164,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .resources
         .iter()
         .filter_map(|resource| resource.imports().and_then(|imports| imports.importer()))
+        .chain(panel.resources.iter().flat_map(|resource| {
+            let managers = resource.schema().relation_managers().iter();
+            managers.filter_map(|tab| tab.manager().importer())
+        }))
         .map(Importer::max_bytes);
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
@@ -610,6 +614,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route
         .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
+    route.post("/{resource}/reorderings", reorderings::store::<U, I>);
     route.post("/{resource}/undo/{id}", undo::store::<U, I>);
     route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
     route
@@ -682,6 +687,28 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route.get(
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
         relation_managers::field_options::index::<U, I>,
+    );
+    route.post(
+        "/{resource}/{key}/relations/{relation}/exports",
+        exports::store_related::<U, I>,
+    );
+    route.get(
+        "/{resource}/{key}/relations/{relation}/exports/{file}",
+        exports::files::show_related::<U, I>,
+    );
+    route
+        .post(
+            "/{resource}/{key}/relations/{relation}/imports",
+            imports::store_related::<U, I>,
+        )
+        .middleware(import_uploads);
+    route.get(
+        "/{resource}/{key}/relations/{relation}/imports/example",
+        imports::example::show_related::<U, I>,
+    );
+    route.get(
+        "/{resource}/{key}/relations/{relation}/imports/{import}/failures",
+        imports::failures::show_related::<U, I>,
     );
     access_tokens::record_routes::<U, I>(route);
     ai_clients::record_routes::<U, I>(route);

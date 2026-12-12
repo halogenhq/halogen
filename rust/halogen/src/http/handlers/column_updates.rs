@@ -3,11 +3,13 @@ use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use super::resources::ROW;
 use crate::PanelId;
 use crate::form::save_alone;
 use crate::http::PanelUser;
 use crate::resource::Update;
 use crate::schema::{self, BuiltinColumn, Status};
+use crate::table::columns::write_cell;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 
@@ -17,13 +19,16 @@ use crate::{Notification, Panel, Resource};
 ///
 /// The write is the edit page's update of that field alone, through the resource's form field of
 /// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
-/// `editable_for`, the hooks and events of a save, and the row's version, so that a write over a
-/// change made since the list loaded writes nothing. A select column's value must be one of its
-/// options but the disabled ones.
+/// `editable_for`, the column's `disabled_with` on the record, the hooks and events of a save, and
+/// the row's version, so that a write over a change made since the list loaded writes nothing. A
+/// select column's value must be one of its options but the disabled ones.
 ///
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
-/// changed. A policy that denies the write is a `403`, a column that the user's table doesn't edit
-/// is a `404`, and an invalid value is a `422` with the field's error, so that the cell rolls back.
+/// changed. Back on a list that scrolls infinitely, the query string's `row` names the record, so
+/// that the visit's partial reload reads its row alone. A policy that denies the write, or a cell
+/// that `disabled_with` makes read-only for the record, is a `403`, a column that the user's table
+/// doesn't edit is a `404`, and an invalid value is a `422` with the field's error, so that the
+/// cell rolls back.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -31,7 +36,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Json(mut update): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let schema = editable_column(&**resource, &user, &column).await?;
+    let (schema, infinite) = editable_column(&**resource, &user, &column).await?;
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
@@ -53,6 +58,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if let Some(version) = update.remove("version").filter(|version| !version.is_null()) {
         input.insert("version".into(), version);
     }
+    write_cell(&column);
     save_alone(vec![column]);
     let related = panel.related_resources(&**resource);
     let updated = resource
@@ -78,17 +84,23 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         Err(error) => return Err(error),
     };
     toast.send()?;
-    Ok(Redirect::back().into_response())
+    Ok(match infinite {
+        true => Redirect::back().with_query([(ROW, key)]),
+        false => Redirect::back(),
+    }
+    .into_response())
 }
 
-/// The editable column `name` of the resource's table as `user` sees it, or a `404`.
+/// The editable column `name` of the resource's table as `user` sees it, with whether the table
+/// scrolls infinitely, or a `404`.
 async fn editable_column<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     name: &str,
-) -> laravel::Result<BuiltinColumn> {
+) -> laravel::Result<(BuiltinColumn, bool)> {
     let schema = resource.schema().index_schema(Some(user), &[]).await?;
-    schema
+    let infinite = schema.table.infinite_scroll;
+    let column = schema
         .table
         .columns
         .iter()
@@ -103,7 +115,8 @@ async fn editable_column<U: PanelUser>(
                 _ => None,
             }
         })
-        .ok_or_else(|| laravel::abort(404))
+        .ok_or_else(|| laravel::abort(404))?;
+    Ok((column, infinite))
 }
 
 /// Whether `value` is one of the select column's options but the disabled ones, or `null` on a

@@ -16,7 +16,7 @@ use crate::schema::{
     self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
     ValueLabel,
 };
-use crate::table::{Collation, Column, TableColumn, column};
+use crate::table::{Collation, Column, IntoSummarizers, Summary, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -32,7 +32,9 @@ use crate::table::{Collation, Column, TableColumn, column};
 /// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
 /// - [`Aggregated`]: whether a relation relates any record, or the sum or average of a column of
 ///   those it relates, as in [`exists`](TextColumn::exists), [`sum`](TextColumn::sum) and
-///   [`avg`](TextColumn::avg), which the table can neither sort nor search.
+///   [`avg`](TextColumn::avg), which the table can neither sort nor search;
+/// - [`Joined`]: a column of the join row that links each record to a relation manager's owner, as
+///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
 /// ```ignore
 /// TextColumn::new(Post::status).badge().labels(Status::options()).colors([(Status::Published, Color::Success)])
@@ -43,6 +45,7 @@ use crate::table::{Collation, Column, TableColumn, column};
 /// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
 /// TextColumn::count(Post::comments).sortable()
 /// TextColumn::sum(Post::comments, Comment::votes)
+/// TextColumn::join_row(Beat::since).date()
 /// ```
 ///
 /// A relation column's relation is a relation method of the model, written as a path in the
@@ -55,6 +58,7 @@ pub struct TextColumn<M, V, S = Stored> {
     state: Option<State<M>>,
     cells: CellStates<M>,
     rendering: Option<Rendering>,
+    summaries: Vec<Summary>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
 }
@@ -93,6 +97,11 @@ pub enum Counted {}
 #[derive(Debug)]
 pub enum Aggregated {}
 
+/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a column of the join row that
+/// links each record to a relation manager's owner.
+#[derive(Debug)]
+pub enum Joined {}
+
 /// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
@@ -100,6 +109,30 @@ impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()), None)
+    }
+
+    /// Summarizes the column's values in the table's footer, over the page's records and over all
+    /// the records that the list's search, filters and tab match, and in each group's row: one
+    /// summary, or a tuple of up to four of different kinds, as `(Sum::new(), Average::new())`.
+    /// Call it again to add more.
+    ///
+    /// # Panics
+    ///
+    /// When the column summarizes its values twice the same way, as with two `Sum`s, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
+        for summary in summaries.into_summaries() {
+            if self.summaries.iter().any(|known| known.kind() == summary.kind()) {
+                panic!(
+                    "the `{}` column summarizes its values with two {} summaries",
+                    self.column.name(),
+                    summary.kind().as_str()
+                );
+            }
+            self.summaries.push(summary);
+        }
+        self
     }
 
     /// Lets users sort the table by this column.
@@ -203,6 +236,25 @@ impl<M, V> TextColumn<M, V, Computed> {
     pub fn without_global_search(mut self) -> Self {
         self.column.set_without_global_search();
         self
+    }
+
+    /// Computes the value once the list's table shows, for the rows of its page, rather than with the
+    /// rows, as for a value that is slow to compute. The cell shows a placeholder until then. A
+    /// relation manager's and a table widget's rows carry the value.
+    pub fn lazy(mut self) -> Self {
+        self.builtin.lazy = true;
+        self
+    }
+}
+
+impl<M, V> TextColumn<M, V, Joined> {
+    /// Shows `column` of the join row that links each record to the owner of the relation manager
+    /// whose table holds the column, as in `TextColumn::join_row(Beat::since)`, for a
+    /// `#[belongs_to_many]` relation whose join row is `J`, as `BelongsToMany<Category, Beat>`'s is.
+    /// The manager reads each page's join rows with one more query, and the record carries the
+    /// column under its name, which no column of the related model may share.
+    pub fn join_row<J: 'static>(column: laravel::model::Column<J, V>) -> Self {
+        Self::of(Column::join_row::<J>(column.name()), None)
     }
 }
 
@@ -347,6 +399,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             state,
             cells: CellStates::default(),
             rendering: None,
+            summaries: Vec::new(),
             model: PhantomData,
             value: PhantomData,
         }
@@ -836,6 +889,7 @@ impl<M, V, S> TextColumn<M, V, S> {
         }
         schema::TextColumn {
             column: column.base(),
+            summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
             ..self.builtin.clone()
         }
     }
@@ -862,6 +916,14 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
 
     fn cell_state(&self, record: &M) -> Option<CellState> {
         self.cells.of(record)
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        &self.summaries
+    }
+
+    fn is_lazy(&self) -> bool {
+        self.builtin.lazy
     }
 
     fn render_value(&self, value: &mut Value) {
@@ -894,6 +956,39 @@ mod tests {
         let title = schema(TextColumn::new(Post::TITLE).limit(40).copyable());
         assert_eq!(title["component"], json!("TextColumn"));
         assert_eq!((&title["limit"], &title["copyable"]), (&json!(40), &json!(true)));
+    }
+
+    #[test]
+    fn summaries_are_listed_in_the_order_the_column_adds_them() {
+        use crate::table::{Average, Count, Range, Sum};
+
+        let price = schema(
+            TextColumn::new(Post::PRICE)
+                .money("EUR")
+                .summarize((Sum::new().label("Revenue"), Average::new()))
+                .summarize(Count::new()),
+        );
+        assert_eq!(
+            price["summarizers"],
+            json!([{ "kind": "sum", "label": "Revenue" }, { "kind": "average" }, { "kind": "count" }])
+        );
+        let created = schema(
+            TextColumn::new(Post::CREATED_AT)
+                .date()
+                .summarize(Range::new().locale("vi-VN")),
+        );
+        assert_eq!(created["summarizers"], json!([{ "kind": "range", "locale": "vi-VN" }]));
+        assert_eq!(schema(TextColumn::new(Post::TITLE)).get("summarizers"), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `views` column summarizes its values with two sum summaries")]
+    fn a_column_refuses_two_summaries_of_one_kind() {
+        use crate::table::Sum;
+
+        let _ = TextColumn::new(Post::VIEWS)
+            .summarize(Sum::new())
+            .summarize(Sum::new().label("Total"));
     }
 
     #[test]
@@ -1142,6 +1237,16 @@ mod tests {
         assert!(TextColumn::computed("headline", |_: &Post| 1).column().is_computed());
         assert!(!TextColumn::new(Post::TITLE).column().is_computed());
         assert!(!TextColumn::count(Post::comments).column().is_computed());
+    }
+
+    #[test]
+    fn a_join_rows_column_names_its_join_row_and_reads_no_attribute() {
+        struct Reading;
+        let column = Column::join_row::<Reading>("since");
+        assert_eq!(column.join_row_type(), Some(std::any::TypeId::of::<Reading>()));
+        assert_eq!(column.name(), "since");
+        assert!(!column.is_computed() && !column.is_sortable() && !column.is_searchable());
+        assert_eq!(TextColumn::new(Post::TITLE).column().join_row_type(), None);
     }
 
     #[test]

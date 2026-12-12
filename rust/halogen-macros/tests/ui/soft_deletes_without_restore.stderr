@@ -11,6 +11,7 @@ help: the trait `halogen::macro_support::ResourcePolicy` is not implemented for 
    | ^^^^^^^^^^^^^^^^^^^^^
    = note: a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with `view = true`, `pub fn view(user: &User, record: &Post)`
    = note: a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and `pub fn force_delete(user: &User, record: &Post)`
+   = note: a resource whose table is `reorderable` also has `pub fn reorder(user: &User)`
    = note: each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`
 note: required by a bound in `PolicyFallback::restore`
   --> tests/ui/soft_deletes_without_restore.rs:30:1

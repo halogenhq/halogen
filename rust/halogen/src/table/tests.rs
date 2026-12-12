@@ -397,6 +397,31 @@ fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
 }
 
 #[test]
+fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its_columns() {
+    let mut table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::TITLE).searchable(),
+            TextColumn::new(Post::BODY).searchable().visible_for(view_rating),
+        ))
+        .searchable((Post::ID,))
+        .search_mode(SearchMode::FullText);
+    crate::macro_support::index_full_text(&mut table, |name| name != "id");
+
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(admin.full_text_columns(), Some(&["title", "body"][..]));
+    assert!(admin.orders_by_relevance(Some("rust")));
+    assert_eq!(admin.to_schema().search_mode, SearchMode::FullText);
+
+    // MySQL has no index over the title alone, and a match in the body would tell what it holds.
+    let writer = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    assert_eq!(writer.searchable_columns(), ["title", "id"]);
+    assert_eq!(writer.full_text_columns(), None);
+    assert!(!writer.orders_by_relevance(Some("rust")));
+    assert_eq!(writer.to_schema().search_mode, SearchMode::Contains);
+    assert_eq!(crate::macro_support::search_mode(&writer), SearchMode::Contains);
+}
+
+#[test]
 fn a_column_shows_only_to_the_users_its_ability_allows() {
     let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
     for table in [
@@ -454,14 +479,51 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
         TextColumn::computed("score", |_: &Post| 3).visible_for(view_rating),
     ));
     assert_eq!(
-        table.computed_states(&Post),
+        table.computed_states(&Post, LazyStates::Inline),
         Map::from_iter([("headline".to_owned(), json!("Hello"))])
     );
     assert_eq!(table.sortable_columns(), ["headline"]);
     assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
     assert_eq!(table.sort_columns("title"), None);
     let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
-    assert_eq!(admin.computed_states(&Post)["score"], json!(3));
+    assert_eq!(admin.computed_states(&Post, LazyStates::Inline)["score"], json!(3));
+}
+
+#[test]
+fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it() {
+    let table = Table::<Post>::new().columns((
+        TextColumn::computed("headline", |_: &Post| "Hello"),
+        TextColumn::computed("views", |_: &Post| 1280).lazy(),
+    ));
+    let headline = Map::from_iter([("headline".to_owned(), json!("Hello"))]);
+    let views = Map::from_iter([("views".to_owned(), json!(1280))]);
+    assert!(table.has_lazy_columns());
+    assert_eq!(table.computed_states(&Post, LazyStates::Deferred), headline);
+    assert_eq!(table.computed_states(&Post, LazyStates::Loaded), headline);
+    assert_eq!(table.lazy_states(&Post), views);
+    let mut inline = headline;
+    inline.extend(views);
+    assert_eq!(table.computed_states(&Post, LazyStates::Inline), inline);
+    let schema = table.to_schema();
+    assert_eq!(schema.columns[1].props["lazy"], json!(true));
+    assert!(schema.columns[0].props.get("lazy").is_none());
+}
+
+#[test]
+fn a_lazy_columns_value_comes_rendered_as_its_rows_would() {
+    let table = Table::<Post>::new().columns((
+        TextColumn::computed("summary", |_: &Post| "**Bold** <script>alert(1)</script>".to_owned())
+            .markdown()
+            .lazy(),
+        TextColumn::computed("note", |_: &Post| {
+            "<p onclick=\"steal()\">Hi</p><script>alert(1)</script>".to_owned()
+        })
+        .html()
+        .lazy(),
+    ));
+    let states = table.lazy_states(&Post);
+    assert_eq!(states["summary"], json!("<strong>Bold</strong> "));
+    assert_eq!(states["note"], json!("<p>Hi</p>"));
 }
 
 #[test]
@@ -474,7 +536,7 @@ fn rows_carry_their_cells_states_and_rendered_values() {
         ))
         .record_actions_position(RecordActionsPosition::BeforeCells);
     assert_eq!(
-        table.computed_states(&Post),
+        table.computed_states(&Post, LazyStates::Inline),
         Map::from_iter([(
             schema::CELL_STATES.to_owned(),
             json!({ "title": { "tooltip": "Pinned" } })
@@ -787,7 +849,10 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         .description("Every post")
         .without_stacked_on_mobile();
     assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled);
-    assert_eq!(table.computed_states(&Post)[schema::RECORD_COLOR], json!("danger"));
+    assert_eq!(
+        table.computed_states(&Post, LazyStates::Inline)[schema::RECORD_COLOR],
+        json!("danger")
+    );
     let schema = serde_json::to_value(table.to_schema()).unwrap();
     for (key, value) in [
         ("recordClick", json!("select")),

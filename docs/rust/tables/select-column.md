@@ -13,7 +13,7 @@ filament: SelectColumn
 roadmap: [P26]
 ---
 
-`SelectColumn` saves a selected option from a table cell through the resource’s form.
+`SelectColumn` saves a selected option from a table cell through the resource's form.
 
 ## Usage
 
@@ -54,7 +54,7 @@ impl OrderResource {
 
 **Binds to:** Selectable text, numbers, enums and nullable equivalents. `enum_options` requires `HasOptions`; a same-named form field must participate in edit writes.
 
-**Compiles only on:** the form’s `FormValue` types; `enum_options` additionally requires an enum with `HasOptions`.
+**Compiles only on:** the form's `FormValue` types; `enum_options` additionally requires an enum with `HasOptions`.
 
 <details>
 <summary><code>enum_options()</code> on a text column</summary>
@@ -88,6 +88,7 @@ OrderResource's SelectColumn `status` writes through the form's field of its nam
 | [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | The text while nothing is chosen. |
 | [Clearing opt-out](#without_selectable_placeholder) | `without_selectable_placeholder` | — | Keeps a choice from being cleared. |
 | [Save before display](#without_optimistic) | `without_optimistic` | — | Shows the value only once the server saved. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Order) -> bool` | Disables the select of the records it holds for, and refuses their writes. |
 | [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 | [Search](#searchable) | `searchable` | — | Adds the column to the table's search. |
 
@@ -97,7 +98,7 @@ Also use the shared [column options](column-basics.md).
 
 ### Choices [#options-1]
 
-Set `(value, label)` choices in display order. Each value must serialize to a string or number and decode as the column’s type. Duplicate values panic while building the table. Writes accept only enabled options.
+Set `(value, label)` choices in display order. Each value must serialize to a string or number and decode as the column's type. Duplicate values panic while building the table. Writes accept only enabled options.
 
 ```rust,standalone_crate {preview="A Status column of selects with the sample's own labels: On its way, Packing and Waiting for payment."}
 # use app::models::{Order, OrderStatus};
@@ -115,7 +116,7 @@ SelectColumn::new(Order::status).options([
 
 ### Enum choices [#enum_options]
 
-Call `enum_options()` when the column’s enum implements `HasOptions`. Its variants and labels supply the choices in declaration order.
+Call `enum_options()` when the column's enum implements `HasOptions`. Its variants and labels supply the choices in declaration order.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.enum_options)
 
@@ -138,7 +139,7 @@ SelectColumn::new(Order::status)
 
 ## Relationship choices [#selectcolumnrelationship]
 
-Bind a foreign key and related title column to offer related records as cell choices. This follows the form select’s relationship contract. Choices use the related resource’s scope and title ordering; the stored key remains acceptable alongside offered keys.
+Bind a foreign key and related title column to offer related records as cell choices. This follows the form select's relationship contract. Choices use the related resource's scope and title ordering; the stored key remains acceptable alongside offered keys.
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 SelectColumn::relationship(Product::category_id, Category::name)
@@ -150,7 +151,7 @@ SelectColumn::relationship(Product::category_id, Category::name)
 
 ### Choice search [#searchable_options]
 
-Call `searchable_options()` to let users narrow a long set of cell choices by typing. It does not enable table search.
+Call `searchable_options()` to let users narrow a long set of cell choices by typing. It doesn't enable table search.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.searchable_options)
 
@@ -170,9 +171,27 @@ Call `without_selectable_placeholder()` to prevent clearing a choice after one i
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.without_optimistic)
+
+### Disabled cells [#disabled_with]
+
+Call `disabled_with` to disable the select of each record that the closure holds for, where [disabled choices](#disabled_options_with) disable some options in every row. The cell shows the record's choice in a disabled select, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here a shipped order's status stays as it is:
+
+```rust,standalone_crate
+# use app::models::Order;
+# use halogen::table::SelectColumn;
+# fn main() {
+SelectColumn::new(Order::status)
+    .enum_options()
+    .disabled_with(|order: &Order| order.shipped_at.is_some());
+# }
+```
+
+[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disabled_with)
 
 ## Sorting and search
 
@@ -184,7 +203,7 @@ Calling `sortable()` exposes the stored value in the header and **Sort by** menu
 
 ### Search [#searchable]
 
-Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists do not become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
+Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists don't become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.searchable)
 

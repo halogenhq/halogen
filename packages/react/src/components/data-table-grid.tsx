@@ -2,11 +2,13 @@ import type {
     Alignment,
     Column,
     ColumnGroup,
+    ColumnSummaries,
     ContainerSize,
     RecordGroup,
     Resource,
     ResourceRecord,
     TableLayout,
+    TableSummaries,
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
@@ -15,6 +17,7 @@ import { cn } from 'cn';
 import {
     Fragment,
     lazy,
+    useId,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -30,9 +33,11 @@ import {
     SortIcon,
     type RowsContextValue,
 } from '@/components/data-table-cells';
+import { DataTableReorder, ReorderHead } from '@/components/data-table-reorder';
+import { RecordRow, RecordRows } from '@/components/data-table-row';
+import { SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RecordRow, RecordRows } from '@/components/data-table-row';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
@@ -46,6 +51,17 @@ const HeaderTooltip = lazy(() =>
 const DataTableGroupRow = lazy(() =>
     import('@/components/data-table-group-row').then((module) => ({
         default: module.DataTableGroupRow,
+    })),
+);
+// The rows of summaries load with the first list whose columns summarize their values.
+const DataTableSummary = lazy(() =>
+    import('@/components/data-table-summary').then((module) => ({
+        default: module.DataTableSummary,
+    })),
+);
+const DataTableSummaryRow = lazy(() =>
+    import('@/components/data-table-summary').then((module) => ({
+        default: module.DataTableSummaryRow,
     })),
 );
 
@@ -126,6 +142,10 @@ type Props = {
     isCollapsed: (group: RecordGroup | null) => boolean;
     /** What the table shows without records. */
     empty: ReactNode;
+    /** The summaries of the columns that summarize their values, which the table's footer shows. */
+    summaries?: TableSummaries | null;
+    /** While the user reorders the rows: `{panel}/{resource}`, where the rows send their order as they move. */
+    reordering?: { base: string };
 };
 
 /**
@@ -149,8 +169,11 @@ export function DataTableGrid({
     groupProps,
     isCollapsed,
     empty,
+    summaries,
+    reordering,
 }: Props) {
     const t = useTranslator();
+    const instructions = useId();
     const heading = resource.table.heading;
     const visibleColumns = table.getVisibleLeafColumns().length;
     /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
@@ -196,6 +219,43 @@ export function DataTableGrid({
                 ? 'w-10 pe-0'
                 : cn(columnClassName(schemaColumns.get(column.id)), verticalAlignment(schemaColumns.get(column.id)));
 
+    // A row of summaries keeps each column's alignment and pinned place, on the footer's surface.
+    const summaryCells = table.getVisibleLeafColumns().map((column) => ({
+        id: column.id,
+        props: {
+            ...pinnedProps(column),
+            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-muted')),
+            style: cellStyle(column),
+        },
+    }));
+    const groupSummaries = (group: RecordGroup | null) =>
+        group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+            <Suspense>
+                <DataTableSummaryRow
+                    cells={summaryCells}
+                    schemaColumns={schemaColumns}
+                    heading={groupProps(group).title}
+                    values={group.summaries as ColumnSummaries}
+                />
+            </Suspense>
+        ) : null;
+
+    const rowCells = (row: Row<ListFeatures, ResourceRecord>, tint: string | undefined) =>
+        row.getVisibleCells().map((cell) => (
+            <TableCell
+                key={cell.id}
+                data-column={schemaColumns.has(cell.column.id) ? cell.column.id : undefined}
+                data-halogen-table-cell={schemaColumns.has(cell.column.id) ? cell.column.id : ''}
+                {...pinnedProps(cell.column)}
+                className={cn(cellClassName(cell.column), pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)))}
+                style={cellStyle(cell.column)}
+            >
+                <Fixed width={schemaColumns.has(cell.column.id) ? fixedWidth(cell.column) : undefined}>
+                    <table.FlexRender cell={cell} />
+                </Fixed>
+            </TableCell>
+        ));
+
     // The heading over each group of columns, which spans its columns that show side by side, and a cell over each
     // column outside a group, which keeps its place among the pinned ones.
     const columnGroups = new Map(
@@ -231,6 +291,7 @@ export function DataTableGrid({
                 <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-muted">
                     {groupSpans.length > 0 && (
                         <TableRow className="hover:bg-transparent">
+                            {reordering && <td aria-hidden />}
                             {groupSpans.map((span) =>
                                 span.group ? (
                                     <TableHead
@@ -259,6 +320,7 @@ export function DataTableGrid({
                     )}
                     {table.getHeaderGroups().map((group) => (
                         <TableRow key={group.id}>
+                            {reordering && <ReorderHead />}
                             {group.headers.map((header) => {
                                 const column = schemaColumns.get(header.column.id);
                                 const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
@@ -321,132 +383,123 @@ export function DataTableGrid({
                         </TableRow>
                     ))}
                 </TableHeader>
-                {/* While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders. */}
-                <RecordRows
-                    className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                    onRowToggle={onRowToggle}
-                >
+                {reordering ? (
                     <RowsContext value={rowsContext}>
-                        {table.getRowModel().rows.length ? (
-                            runs.map((run, runIndex) => (
-                                <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
-                                    {run.group && (
-                                        <Suspense
-                                            fallback={
-                                                <TableRow className="hover:bg-transparent">
-                                                    <TableCell colSpan={visibleColumns} className="h-10 bg-inset">
-                                                        {groupProps(run.group).title}
-                                                    </TableCell>
-                                                </TableRow>
-                                            }
-                                        >
-                                            <DataTableGroupRow columns={visibleColumns} {...groupProps(run.group)} />
-                                        </Suspense>
-                                    )}
-                                    {!isCollapsed(run.group) &&
-                                        run.rows.map((row) => {
-                                            const index = rowIndexes.get(row.id) ?? 0;
-                                            const tint = rowsContext.tint(row.original, index);
-                                            const shown = rowsContext.expansion(row.original, row.id);
-                                            const click = (event: ReactMouseEvent<HTMLElement>) =>
-                                                rowsContext.click(event, row.original, () => row.toggleSelected());
-                                            return (
-                                                <Fragment key={row.id}>
-                                                    {/*
-                                                     * The row whose link was followed shows as chosen while its
-                                                     * page loads. The row takes the focus, which the arrow keys move
-                                                     * along the rows.
-                                                     */}
-                                                    <RecordRow
-                                                        value={row.id}
-                                                        index={index}
-                                                        data-record-row=""
-                                                        data-state={row.getIsSelected() ? 'selected' : undefined}
-                                                        data-halogen-table-row=""
-                                                        data-halogen-state={
-                                                            row.getIsSelected() ? 'selected' : 'unselected'
-                                                        }
-                                                        aria-selected={
-                                                            row.getCanSelect() ? row.getIsSelected() : undefined
-                                                        }
-                                                        onMouseDown={click}
-                                                        onMouseUp={click}
-                                                        onClick={click}
-                                                        // At least the density's row height.
-                                                        className={cn(
-                                                            'group/row h-row has-[[data-row-link]]:cursor-pointer',
-                                                            ROW_STATES,
-                                                            tint,
-                                                            rowsContext.clicks(row.original, row.getCanSelect()) &&
-                                                                'cursor-pointer',
-                                                        )}
-                                                    >
-                                                        {row.getVisibleCells().map((cell) => (
-                                                            <TableCell
-                                                                key={cell.id}
-                                                                data-column={
-                                                                    schemaColumns.has(cell.column.id)
-                                                                        ? cell.column.id
-                                                                        : undefined
-                                                                }
-                                                                data-halogen-table-cell={
-                                                                    schemaColumns.has(cell.column.id)
-                                                                        ? cell.column.id
-                                                                        : ''
-                                                                }
-                                                                {...pinnedProps(cell.column)}
-                                                                className={cn(
-                                                                    cellClassName(cell.column),
-                                                                    pinnedClassName(
-                                                                        cell.column,
-                                                                        'z-1',
-                                                                        cn(PINNED_CELL, tint),
-                                                                    ),
-                                                                )}
-                                                                style={cellStyle(cell.column)}
-                                                            >
-                                                                <Fixed
-                                                                    width={
-                                                                        schemaColumns.has(cell.column.id)
-                                                                            ? fixedWidth(cell.column)
-                                                                            : undefined
-                                                                    }
-                                                                >
-                                                                    <table.FlexRender cell={cell} />
-                                                                </Fixed>
-                                                            </TableCell>
-                                                        ))}
-                                                    </RecordRow>
-                                                    {shown && (
-                                                        <TableRow className="hover:bg-transparent">
-                                                            <TableCell colSpan={visibleColumns} className="p-0">
-                                                                {shown}
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    )}
-                                                </Fragment>
-                                            );
-                                        })}
-                                </Fragment>
-                            ))
-                        ) : loading ? (
-                            <SkeletonRows
-                                rows={SKELETON_ROWS}
-                                columns={visibleColumns}
-                                label={t('table.loading', {
-                                    label: resource.pluralModelLabel,
-                                })}
-                            />
-                        ) : (
-                            <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={visibleColumns} className="whitespace-normal">
-                                    {empty}
-                                </TableCell>
-                            </TableRow>
-                        )}
+                        <DataTableReorder
+                            resource={resource}
+                            base={reordering.base}
+                            rows={table.getRowModel().rows}
+                            cells={(row) => rowCells(row, rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0))}
+                            instructions={instructions}
+                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        />
                     </RowsContext>
-                </RecordRows>
+                ) : (
+                    // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
+                    <RecordRows
+                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        onRowToggle={onRowToggle}
+                    >
+                        <RowsContext value={rowsContext}>
+                            {table.getRowModel().rows.length ? (
+                                runs.map((run, runIndex) => (
+                                    <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
+                                        {run.group && (
+                                            <Suspense
+                                                fallback={
+                                                    <TableRow className="hover:bg-transparent">
+                                                        <TableCell colSpan={visibleColumns} className="h-10 bg-inset">
+                                                            {groupProps(run.group).title}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                }
+                                            >
+                                                <DataTableGroupRow columns={visibleColumns} {...groupProps(run.group)} />
+                                            </Suspense>
+                                        )}
+                                        {!isCollapsed(run.group) &&
+                                            run.rows.map((row) => {
+                                                const index = rowIndexes.get(row.id) ?? 0;
+                                                const tint = rowsContext.tint(row.original, index);
+                                                const shown = rowsContext.expansion(row.original, row.id);
+                                                const click = (event: ReactMouseEvent<HTMLElement>) =>
+                                                    rowsContext.click(event, row.original, () => row.toggleSelected());
+                                                return (
+                                                    <Fragment key={row.id}>
+                                                        {/*
+                                                         * The row whose link was followed shows as chosen while its
+                                                         * page loads. The row takes the focus, which the arrow keys move
+                                                         * along the rows.
+                                                         */}
+                                                        <RecordRow
+                                                            value={row.id}
+                                                            index={index}
+                                                            data-record-row=""
+                                                            data-state={row.getIsSelected() ? 'selected' : undefined}
+                                                            data-halogen-table-row=""
+                                                            data-halogen-state={
+                                                                row.getIsSelected() ? 'selected' : 'unselected'
+                                                            }
+                                                            aria-selected={
+                                                                row.getCanSelect() ? row.getIsSelected() : undefined
+                                                            }
+                                                            onMouseDown={click}
+                                                            onMouseUp={click}
+                                                            onClick={click}
+                                                            // At least the density's row height.
+                                                            className={cn(
+                                                                'group/row h-row has-[[data-row-link]]:cursor-pointer',
+                                                                ROW_STATES,
+                                                                tint,
+                                                                rowsContext.clicks(row.original, row.getCanSelect()) &&
+                                                                    'cursor-pointer',
+                                                            )}
+                                                        >
+                                                            {rowCells(row, tint)}
+                                                        </RecordRow>
+                                                        {shown && (
+                                                            <TableRow className="hover:bg-transparent">
+                                                                <TableCell colSpan={visibleColumns} className="p-0">
+                                                                    {shown}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        )}
+                                                    </Fragment>
+                                                );
+                                            })}
+                                        {groupSummaries(run.group)}
+                                    </Fragment>
+                                ))
+                            ) : loading ? (
+                                <SkeletonRows
+                                    rows={SKELETON_ROWS}
+                                    columns={visibleColumns}
+                                    label={t('table.loading', {
+                                        label: resource.pluralModelLabel,
+                                    })}
+                                />
+                            ) : (
+                                <TableRow className="hover:bg-transparent">
+                                    <TableCell colSpan={visibleColumns} className="whitespace-normal">
+                                        {empty}
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </RowsContext>
+                    </RecordRows>
+                )}
+                {summaries && table.getRowModel().rows.length > 0 && (
+                    <Suspense>
+                        <DataTableSummary
+                            cells={summaryCells}
+                            schemaColumns={schemaColumns}
+                            summaries={summaries}
+                            label={resource.pluralModelLabel}
+                        />
+                    </Suspense>
+                )}
             </Table>
+            {reordering && <SortableInstructions id={instructions} />}
         </div>
     );
 }

@@ -21,8 +21,9 @@ use crate::tenancy::Segments;
 ///   reads, so that the list labels the chosen ones before any search.
 ///
 /// The user must be allowed to `view_any` the resource's records, as on its list page, and the
-/// related model's records by its resource in the panel, whose query scope the options keep to.
-/// A filter that the table withholds from the user, or any other filter, is a `404`.
+/// related model's records by its resource in the panel, whose query scope the options keep to, as
+/// the filter's `query_with` narrows them and its `option_label_with` labels them. A filter that the
+/// table withholds from the user, or any other filter, is a `404`.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -60,7 +61,10 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
             _ => {}
         }
     }
-    let mut options = RecordOptions::new(title, OPTIONS_LIMIT);
+    let mut options = resource
+        .reads()
+        .relationship_filter_options(key)
+        .unwrap_or_else(|| RecordOptions::new(title, OPTIONS_LIMIT));
     if values.is_empty() {
         options.set_search(search.as_deref());
         return Ok(Json(related.reads().record_options(&user, &options).await?));

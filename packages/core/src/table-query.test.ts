@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Filter, Table, TableQuery } from './contract.gen';
-import { listParams, namespaced, querySearches, sameSearches, searchParams, withoutNamespace } from './table-query';
+import {
+    listParams,
+    listsTableOrder,
+    namespaced,
+    querySearches,
+    sameSearches,
+    searchParams,
+    withoutNamespace,
+} from './table-query';
 
 const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;
 
@@ -68,5 +76,23 @@ describe('table query', () => {
         expect(withoutNamespace('https://example.com/admin/users/1/edit?posts[page]=2', 'posts')).toBe(
             '/admin/users/1/edit',
         );
+    });
+});
+
+describe('listsTableOrder', () => {
+    it("holds for a list without a search, filter, tab, group or sort of the user's", () => {
+        expect(listsTableOrder(query)).toBe(true);
+        expect(listsTableOrder({ ...query, search: '', filters: { status: '', tags: [] } })).toBe(true);
+        const changes: Partial<TableQuery>[] = [
+            { search: 'news' },
+            { searchColumns: { name: 'news' } },
+            { filters: { status: 'draft' } },
+            { filters: { tab: 'drafts' } },
+            { group: { name: 'parent_id', descending: false } },
+            { sort: [{ name: 'name', descending: false }] },
+        ];
+        for (const changed of changes) {
+            expect(listsTableOrder({ ...query, ...changed })).toBe(false);
+        }
     });
 });

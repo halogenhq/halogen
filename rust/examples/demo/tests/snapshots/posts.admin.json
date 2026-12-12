@@ -905,7 +905,13 @@
         "numeric": {
           "currency": "VND"
         },
-        "default": 0
+        "default": 0,
+        "summarizers": [
+          {
+            "kind": "sum",
+            "label": "Fees"
+          }
+        ]
       },
       {
         "component": "TextColumn",
@@ -1213,6 +1219,11 @@
       {
         "name": "stage",
         "label": "Stage",
+        "collapsible": true
+      },
+      {
+        "name": "category__name",
+        "label": "Section",
         "collapsible": true
       }
     ],

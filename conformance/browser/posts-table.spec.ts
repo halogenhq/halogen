@@ -191,14 +191,17 @@ test('the posts table', async ({ page, browser, run }) => {
     await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
     await visit(page, /\/admin\/forge\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
 
-    // The select filter, with the staff as options.
-    // The page carries the staff while they are few, and else the filter searches them as the user types.
+    // The select filter, with the writers as options, the freelancers marked.
+    // The page carries the writers while they are few, and else the filter searches them as the user types.
     await page.getByRole('button', { name: /^Filters/ }).click();
     await filtersModal(page).getByLabel(/^Author/).click();
     await page.getByRole('option', { name: 'An Pham', exact: true }).waitFor();
     const authors = await page.getByRole('option').allInnerTexts();
-    expect(authors, 'the author filter offers the staff').toEqual(
-        expect.arrayContaining(['An Pham', 'Bao Le', 'Minh Nguyen', 'Linh Tran']),
+    expect(authors, 'the author filter offers the writers').toEqual(
+        expect.arrayContaining(['An Pham', 'Bao Le (freelance)']),
+    );
+    expect(authors, 'the author filter leaves out the editors').not.toEqual(
+        expect.arrayContaining(['Minh Nguyen']),
     );
     await page.getByRole('option', { name: 'An Pham', exact: true }).click();
     await visit(page, /filter\[user\]=\d+/, () => filtersModal(page).getByRole('button', { name: 'Apply' }).click());

@@ -441,7 +441,7 @@ pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[Has
         }
 
         /// An item's position, as the type of the order column.
-        fn position<N, T: ::halogen::form::Position>(
+        fn position<N, T: ::halogen::Position>(
             _: ::laravel::model::Column<N, T>,
             item: &::halogen::form::Child,
         ) -> ::laravel::Result<T> {
