@@ -107,8 +107,8 @@ func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 // rendering.
 func (p *Panel[U]) renderHookProblems() []error {
 	var problems []error
-	for _, hook := range p.renderHooks {
-		owner := fmt.Sprintf("halogen: the %s panel's render hook %s", p.id, hook.item.Hook)
+	for i, hook := range p.renderHooks {
+		owner := "halogen: " + p.owner("render hook "+string(hook.item.Hook), p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i))
 		if strings.TrimSpace(hook.item.Component) == "" {
 			problems = append(problems, fmt.Errorf("%s has no component: name the one that the asset module registers", owner))
 		}

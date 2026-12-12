@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"embed"
-	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -45,6 +44,8 @@ type Panel[U auth.Authenticatable] struct {
 	maxPendingUploadBytes int64
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
+	csp                   ContentSecurityPolicy
+	checks                bootChecks
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -215,12 +216,8 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // fails when it starts rather than on a request. Laravel may call it more
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
-	problems := p.problems()
-	for _, problem := range p.languages.boot() {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
-	}
-	if len(problems) > 0 {
-		return errors.Join(problems...)
+	if err := p.Check(); err != nil {
+		return err
 	}
 
 	version, err := bundleVersion(p.renderer)
@@ -273,33 +270,38 @@ func (p *Panel[U]) problems() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
 		}
 	}
+	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.shell.problems(p.resources)...)
 	problems = append(problems, p.renderHookProblems()...)
 	slugs := map[string]bool{}
+	var owned [][2]string
 	booted := map[AnyResource]bool{}
-	for _, resource := range p.resources {
+	for i, resource := range p.resources {
 		slug := resource.Labels().Slug
+		owner := p.owner(slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
 		if err := resource.Boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			continue
 		}
 		booted[resource] = true
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
+				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			}
 		}
 		if slugs[slug] {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
 		}
 		slugs[slug] = true
+		owned = append(owned, [2]string{slug, owner})
 		if p.tenancy == nil {
 			continue
 		}
 		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", p.id, slug))
+			problems = append(problems, fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner))
 		}
 	}
+	problems = append(problems, p.slugProblems(owned)...)
 
 	return append(problems, p.managerProblems(booted)...)
 }

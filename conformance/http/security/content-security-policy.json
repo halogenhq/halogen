@@ -1,0 +1,22 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Every panel response enforces the Content Security Policy, whose nonce differs on each response and so matches any value here: the guest's login page and an editor's Inertia visit to the posts carry the header, and neither sends a policy that only reports.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "headers": { "Content-Security-Policy": "$any", "Content-Security-Policy-Report-Only": null },
+                "component": "Halogen/Auth/Login"
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "editor", "inertia": true },
+            "response": {
+                "status": 200,
+                "headers": { "Content-Security-Policy": "$any", "Content-Security-Policy-Report-Only": null },
+                "component": "Halogen/Resources/Index"
+            }
+        }
+    ]
+}
