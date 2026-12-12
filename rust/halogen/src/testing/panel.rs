@@ -11,6 +11,7 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use super::form_state::Target;
 use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
@@ -23,7 +24,9 @@ use crate::http::handlers::dashboard;
 use crate::origin::Origin;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
-use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
+use crate::relation_manager::{
+    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name,
+};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
@@ -485,7 +488,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
+        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input, Target::Record)
     }
 
     /// Runs the form action `A` of the create form, whose state is `input`:
@@ -989,6 +992,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.page_url::<P>()).json(input.into_values())
     }
 
+    /// Changes a live field of the schema page `P`'s form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`: `page_form_state::<SettingsPage>(FormData::new())`,
+    /// then [`set`](TestFormState::set) with the field's new value.
+    #[track_caller]
+    pub fn page_form_state<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestFormState<P::Data> {
+        let url = format!("{}/form-state", self.page_url::<P>());
+        TestFormState::new(self.app.post(url), input, Target::Page)
+    }
+
     /// Runs the action `A` in the header of the page `P`, schema or custom, with the `input` its modal
     /// collects: `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
@@ -1271,6 +1283,14 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app.post(self.url("")).json(input.into_values())
     }
 
+    /// Changes a live field of the create modal's form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`, as [`TestPanel::form_state`] does for a
+    /// resource's: [`record`](TestFormState::record) for the edit modal's.
+    #[track_caller]
+    pub fn form_state(&self, input: FormData<M::Model>) -> TestFormState<M::Model> {
+        TestFormState::new(self.app.post(self.url("/form-state")), input, Target::Record)
+    }
+
     /// Fetches the edit modal's record, whose route key is `key`.
     #[track_caller]
     pub fn edit(&self, key: impl Display) -> TestRequest {
@@ -1322,6 +1342,19 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app
             .post(self.url(&format!("/actions/{}", A::ACTION.name())))
             .json(json!({ "records": keys }))
+    }
+
+    /// Runs `AttachAction` on the records whose keys are `keys`, with `join_row`, the values of the
+    /// manager's `join_row_form`, for each join row it writes, as in
+    /// `attach([news.id], FormData::new().set(Beat::lead_editor, true))`.
+    #[track_caller]
+    pub fn attach<J>(&self, keys: impl IntoIterator<Item = impl Display>, join_row: FormData<J>) -> TestRequest {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        let mut input = join_row.into_values();
+        input.insert(LINKED.to_owned(), json!(keys));
+        self.app
+            .post(self.url(&format!("/actions/{}", ManagerAction::Attach.name())))
+            .json(Value::Object(input))
     }
 
     /// Fetches the records that the header action `A` may link, whose title contains `search`.

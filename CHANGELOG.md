@@ -30,6 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `navigation_parent_item` and `navigation_active_icon` on resources and pages, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` on custom pages and dashboards.
 - Cluster members show their navigation badges in the sub-navigation (`subNavigationBadges`); `NavigationItem::cluster::<C>()` places a cluster's item.
 - `CustomField`, `CustomColumn` and `CustomEntry` declare `type Value`; the component's `.schema.json` types it as `<Name>Value`, and the props take it as `V`.
+- A relation manager's `join_row_form` adds fields to `AttachAction`'s modal and writes them into each attached join row; `TestRelationManager::attach` posts them.
+- `TestFormState::set_item` and `set_block_item` change a field in a repeater's item or a builder's block; `TestPanel::page_form_state` and `TestRelationManager::form_state` test a schema page's and a relation manager's live fields.
+- `PrecognitiveRequests::precognitive` and `precognitive_only` send a test request as Precognition; `assert_precognition_valid` and `assert_precognition_invalid` check its answer.
+- `queued_relation_manager_run` returns the jobs and callback of a relation manager's last queued action run.
+- `assert_render_hook_props` validates a render hook's computed props against its `.schema.json` when `contract-checks` is enabled.
+- `make:halogen-relation-manager --generate` and `make:halogen-resource --generate` read the related model's table for a manager's fields.
 
 ### Changed
 
@@ -135,6 +141,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Key-value row deletion preserves following rows' text and focus; query-builder rules retain focus when preceding rules are removed.
 - List tabs identify the list as their panel through UI SDK; right-to-left icons mirror from first paint.
 - A `NavigationItem`'s `badge_with` runs only for users who see its item; an item naming a cluster member fails the boot; route checks read clustered and `custom_page_with` paths as served.
+- Collaboration channels, `assert_schema_snapshot` and record and bulk action write events find a nested resource by its bound slug.
+- Docs previews and the renderer's corpus test draw an infolist's suffix and header actions.
 
 ## [0.2.0] - 2026-12-10
 

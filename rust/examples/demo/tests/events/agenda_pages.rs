@@ -9,6 +9,7 @@ use app::admin::widgets::AgendaOverview;
 use app::models::{AgendaItem, Meetup, Role};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::events::{BulkActionRan, RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
@@ -359,5 +360,53 @@ async fn the_printed_programme_is_its_meetups_slots_in_order(app: Application) -
         .expect("the Title column");
     let titles: Vec<&str> = file[1..].iter().map(|row| row[title].as_str()).collect();
     assert_eq!(titles, ["Doors open", "Talks", "Social"]);
+    Ok(())
+}
+
+/// The Agenda page's list listens on the meetup's own path, `meetups/{meetup}/agenda-items`, so each
+/// write of a slot under it names that path: a save, a cell, a delete and a bulk delete.
+#[laravel::test]
+async fn each_write_under_a_meetup_is_heard_on_its_agenda_list(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, slots) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
+    let under_hanoi = || app.halogen().tenant(&forge).under::<MeetupResource>(hanoi.id);
+    let agenda = format!("meetups/{}/agenda-items", hanoi.id);
+    let events = laravel::event::fake();
+
+    under_hanoi()
+        .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Doors", "starts_at": "18:30" }))
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    under_hanoi()
+        .update_column::<AgendaItemResource, _>(slots[1].id, AgendaItem::confirmed, true)
+        .acting_as_staff(&editor)
+        .from(&format!("/admin/forge/{agenda}"))
+        .await
+        .assert_redirect();
+    under_hanoi()
+        .call_action::<AgendaItemResource, DeleteAction>(slots[0].id, ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    under_hanoi()
+        .call_bulk_action::<AgendaItemResource, DeleteBulkAction>([slots[2].id], ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.resource == agenda && event.change("title").is_some()
+    });
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.resource == agenda && event.change("confirmed").is_some()
+    });
+    assert_write_event::<RecordDeleted>(&events, |event| {
+        event.resource == agenda && event.key == json!(slots[0].id)
+    });
+    assert_write_event::<BulkActionRan>(&events, |event| {
+        event.resource == agenda && event.key == json!(slots[2].id)
+    });
     Ok(())
 }
