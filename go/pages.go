@@ -114,6 +114,17 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			read, err := rows()
 			return read.listing.FilterIndicators, err
 		}),
+		"summaries": inertia.Lazy(func(context.Context) (*schema.TableSummaries, error) {
+			summarizing, ok := resource.(summarizing)
+			if !ok {
+				return nil, nil
+			}
+			read, err := rows()
+			if err != nil {
+				return nil, err
+			}
+			return summarizing.summaries(r, query, read.listing)
+		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
 	declared, err := resource.Declared(r)

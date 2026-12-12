@@ -271,6 +271,9 @@ type Table struct {
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
+	// Summaries is what the list computes of each column's values that
+	// summarizes them, by column name.
+	Summaries map[string][]Summary
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
@@ -343,8 +346,10 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
+	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
 		delete(narrowed.Editable, name)
+		delete(narrowed.Summaries, name)
 	}
 
 	return &narrowed, withheld, nil
@@ -464,4 +469,13 @@ func (t *Table) Relations() []string {
 	slices.Sort(relations)
 
 	return relations
+}
+
+// Summary is a summary of a column's values: what it computes, and the
+// type of the column's values, without a pointer, and whether that's an
+// integer, which a sum reads exactly.
+type Summary struct {
+	Kind    schema.SummaryKind
+	Type    reflect.Type
+	Integer bool
 }

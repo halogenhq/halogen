@@ -314,6 +314,11 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		BulkActions:   schema.BulkActionNames{},
 		Query:         query,
 	}
+	if summarizing, ok := resource.(summarizing); ok {
+		if table.Summaries, err = summarizing.summaries(r, query, listing); err != nil {
+			return schema.RelationManagerTable{}, err
+		}
+	}
 	for _, row := range listing.Rows {
 		key, err := resource.RouteKey(row)
 		if err != nil {

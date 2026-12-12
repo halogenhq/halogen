@@ -878,6 +878,12 @@
         },
         "searchable": false,
         "sortable": false,
+        "summarizers": [
+          {
+            "kind": "sum",
+            "label": "Fees"
+          }
+        ],
         "toggleable": false
       },
       {

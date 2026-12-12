@@ -348,6 +348,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.action != "" {
 			table.ClickActions = append(table.ClickActions, column.action)
 		}
+		if len(column.summaries) > 0 {
+			if table.Summaries == nil {
+				table.Summaries = map[string][]bind.Summary{}
+			}
+			table.Summaries[column.base.Name] = column.summaries
+		}
 		if column.editable != nil {
 			if table.Editable == nil {
 				table.Editable = map[string]bind.Editable{}

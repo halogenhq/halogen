@@ -229,8 +229,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				// A writer corrects the counted reading time in the row, under
 				// the form's rules.
 				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
-				// Staff writers' posts carry no fee, and show 0 ₫.
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
+				// Staff writers' posts carry no fee, and show 0 ₫. Admins budget
+				// the freelance fees of the posts a filter keeps.
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				// A post that draws abuse closes its comments from the list.
 				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
