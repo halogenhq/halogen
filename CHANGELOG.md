@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A cluster's and a record's sub-navigation badges reload as their records change in a panel that broadcasts, as the navigation's badges do.
 - A member of a cluster that takes a navigation group fails the boot, since the cluster's item holds the group.
 - The Redirects plugin's `post_id` is a `foreign_id`, which the application's migration constrains, and its listener that forgot a deleted post's links is gone.
 - `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.

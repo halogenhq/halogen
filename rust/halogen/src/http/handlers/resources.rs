@@ -115,7 +115,7 @@ pub(super) async fn list<U: PanelUser>(
         false => inertia::null(),
     };
     let heading = heading_prop(&user, &resource, HeadingPage::Index);
-    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty());
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let route_key = schema.record_route_key_name.clone();
@@ -566,14 +566,18 @@ fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: H
 
 /// The sub-navigation of the cluster that `resource` joins, with its badges, on its page, when the
 /// page shows no sub-navigation of its own (`free`): none for a resource outside a cluster.
-fn cluster_navigation_props<U: PanelUser>(
+async fn cluster_navigation_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
-) -> Option<Props> {
-    let cluster = resource.identity().cluster().filter(|_| free)?;
-    Some(member_props(panel, user, cluster, resource.identity().slug()))
+) -> laravel::Result<Option<Props>> {
+    let Some(cluster) = resource.identity().cluster().filter(|_| free) else {
+        return Ok(None);
+    };
+    Ok(Some(
+        member_props(panel, user, cluster, resource.identity().slug()).await?,
+    ))
 }
 
 /// What the modal of a simple resource's list starts from: the record that the query string's `edit`
@@ -685,7 +689,7 @@ async fn create_page<U: PanelUser>(
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, HeadingPage::Create);
-    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true);
+    let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     let mut props = props! {
@@ -955,7 +959,7 @@ async fn record_page<U: PanelUser>(
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
-        if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+        if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
             props = props.with("subNavigationBadges", badges);
         }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
@@ -964,7 +968,7 @@ async fn record_page<U: PanelUser>(
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
-    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true) {
+    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
         props.extend(cluster_navigation);
     }
     if resource.navigation().has_record_headings() {

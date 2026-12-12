@@ -219,7 +219,7 @@ pub fn panel() -> Panel<User> {
 
 ## Show counts in the cluster
 
-A member's [navigation badge](navigation.md#show-a-count-beside-an-item), such as a resource's `navigation_badge`, shows beside its item in the cluster's sub-navigation. The badges load after the page shows, so a slow count never holds up the visit, and a user sees the badges of the members they may open alone.
+A member's [navigation badge](navigation.md#show-a-count-beside-an-item), such as a resource's `navigation_badge`, shows beside its item in the cluster's sub-navigation. The badges load after the page shows, so a slow count never holds up the visit, and a user sees the badges of the members they may open alone. In a panel that [broadcasts](../realtime/live-data.md), a write of a member resource's records reloads them on every page of the cluster, as it reloads the sidebar's badges.
 
 The cluster's own item takes a badge of its own when the panel places it with `NavigationItem::cluster`:
 
@@ -280,5 +280,6 @@ A cluster doesn't combine its members' policies: access to Products grants no ac
 - How-to: [Organize the navigation](navigation.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
 - How-to: [Register a configured resource](../resources/labels-and-urls.md#register-a-configured-resource)
+- How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Reference: [Resource definition](../resources/definition.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

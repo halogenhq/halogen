@@ -53,9 +53,10 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
     let title = page.heading(&user, mounted.as_ref());
-    let cluster = page
-        .cluster()
-        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
+    let cluster = match page.cluster() {
+        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        None => None,
+    };
     let places_ai_access = crate::form::places_ai_access(&form);
     let page_header = page.actions().header_for(&user).await?;
     let schema = schema::Page {

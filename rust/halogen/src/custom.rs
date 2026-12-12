@@ -1028,9 +1028,10 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
-    let cluster = page
-        .cluster()
-        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
+    let cluster = match page.cluster() {
+        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        None => None,
+    };
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     let mut props = props! {

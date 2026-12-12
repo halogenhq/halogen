@@ -1776,15 +1776,17 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 /// The badges of `resource`'s sub-navigation on the record whose route key is `key`, by the items'
 /// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
 /// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
-/// has one, bound to the record, for a user who may list its records. None when no item has a badge.
-pub(crate) fn sub_navigation_badges<U: PanelUser>(
+/// has one, bound to the record, for a user who may list its records. In a panel that broadcasts, a
+/// write of those records reloads them, as it reloads the navigation's badges. None when no item
+/// has a badge.
+pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
-) -> Option<inertia::Prop> {
+) -> laravel::Result<Option<inertia::Prop>> {
     // A nested resource that has a badge offers one before a parent record binds it, which counts nothing.
-    let badged: Vec<String> = resource
+    let nested: Vec<&Arc<dyn Resource<U>>> = resource
         .navigation()
         .sub_navigation()
         .iter()
@@ -1793,13 +1795,32 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             _ => None,
         })
         .filter(|nested| nested.navigation().navigation_badge(user).is_some())
+        .collect();
+    if nested.is_empty() {
+        return Ok(None);
+    }
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(panel) {
+        let tenant = crate::tenancy::current_segment();
+        for nested in &nested {
+            // The bound resource's channel is the one that its writes under this record are heard on.
+            let path = record_page_path(resource.identity().slug(), key, nested.identity().slug());
+            let bound = panel.resource_at(user, &path).await?;
+            if bound.authorization().can_view_any(Some(user)).await? {
+                listeners.extend(crate::broadcast::resource_listeners(
+                    &panel.channel_path(),
+                    tenant.as_deref(),
+                    &*bound,
+                )?);
+            }
+        }
+    }
+    let badged: Vec<String> = nested
+        .iter()
         .map(|nested| nested.identity().slug().to_owned())
         .collect();
-    if badged.is_empty() {
-        return None;
-    }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
-    Some(inertia::defer(async move || {
+    let badges = inertia::defer(async move || {
         let mut badges = std::collections::BTreeMap::new();
         for slug in badged {
             let path = record_page_path(resource.identity().slug(), &key, &slug);
@@ -1815,6 +1836,10 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             }
         }
         Ok::<_, laravel::Error>(badges)
+    });
+    Ok(Some(match listeners.is_empty() {
+        true => badges,
+        false => crate::broadcast::live(badges, &listeners),
     }))
 }
 

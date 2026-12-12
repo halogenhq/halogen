@@ -104,6 +104,30 @@ describe('SubNavigation', () => {
         expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects4']);
     });
 
+    it('redraws the badges that a write reloads, and drops one whose count is gone', () => {
+        const records: SubNavigationItem[] = [
+            { label: 'View', icon: 'eye', url: 'http://localhost/admin/posts/4', isActive: true },
+            { label: 'Comments', icon: 'message-square', url: 'http://localhost/admin/posts/4/comments' },
+        ];
+        const page = (
+            <SubNavigation items={records}>
+                <p>The post</p>
+            </SubNavigation>
+        );
+        layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '2', color: 'warning' } };
+        const { rerender } = render(page);
+        const nav = screen.getByRole('navigation', { name: 'Pages' });
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments2']);
+
+        layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '3', color: 'warning' } };
+        rerender(page);
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments3']);
+
+        layout.badges = {};
+        rerender(page);
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments']);
+    });
+
     it('shows the content alone on a page outside a record', () => {
         render(
             <SubNavigation items={undefined}>
