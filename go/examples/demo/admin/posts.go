@@ -259,7 +259,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// An editor publishes a post from its row, and opens the original
 		// of a syndicated one.
 		RecordActions(
-			action.NewRecordAction(Publish{}),
+			publish(),
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
 		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
@@ -268,8 +268,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
-		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
-		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction()).
+		EditHeaderActions(publish(), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(publish(), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
 }
 
@@ -363,8 +363,9 @@ type PublishInput struct {
 }
 
 // Publish publishes a post, at once or at the time its modal sets, from the
-// posts list and from the post's pages. An editor publishes the post they
-// reviewed: the run carries the post's version as the page showed it, and
+// posts list and from the post's pages, where its modal offers to schedule
+// the post instead (SchedulePost), and from a writer's posts on their staff
+// record. An editor publishes the post they reviewed: the run carries the post's version as the page showed it, and
 // a post that its writer changed since is refused with "The post changed
 // since you opened it", publishing nothing.
 type Publish struct{}
@@ -410,6 +411,61 @@ func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, in
 	}
 
 	return action.Notify(halogen.NewNotification("Published.").Body(post.Title).Persistent()), nil
+}
+
+// publish returns Publish on the posts resource, whose modal offers to
+// schedule the post instead.
+func publish() *action.RecordAction[models.Post, models.User, PublishInput] {
+	return action.NewRecordAction(Publish{}).ExtraFooterAction(SchedulePost{})
+}
+
+// SchedulePostInput is when a post that SchedulePost schedules goes out.
+type SchedulePostInput struct {
+	// PublishOn is to come.
+	PublishOn *time.Time `json:"publish_on"`
+}
+
+// SchedulePost plans a post into the editorial calendar at a time to come,
+// ready to go out, without publishing it yet: "Schedule instead" in
+// Publish's modal, which opens on the time that Publish's modal holds.
+type SchedulePost struct{}
+
+// Definition asks for a time to come.
+func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
+	return d.Label("Schedule instead").
+		Icon("calendar-clock").
+		Schema(func(in *SchedulePostInput) []form.Component {
+			return []form.Component{
+				form.NewDateTimePicker(&in.PublishOn).
+					Label("Publish on").
+					Required().
+					AfterDate(form.RelativeDateNow).
+					HelperText("The post waits in the editorial calendar until then."),
+			}
+		}).
+		ModalHeading("Schedule the post").
+		ModalSubmitActionLabel("Schedule").
+		ModalIcon("calendar-clock")
+}
+
+// Authorize lets an editor schedule any post, and an author their own.
+func (SchedulePost) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
+	return policies.PublishPost(post)(ctx, user)
+}
+
+// Handle makes post ready to go out at the time the modal set.
+func (SchedulePost) Handle(ctx context.Context, post *models.Post, _ *models.User, input SchedulePostInput) (*action.Result, error) {
+	values := db.Values{"stage": models.StageReady, "published_at": *input.PublishOn, "lock_version": nextVersion}
+	if err := model.Update(ctx, post, values); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Scheduled."), nil
+}
+
+// Fill starts the modal from the time that Publish's modal holds.
+func (SchedulePost) Fill(_ *models.Post, _ *models.User, publish PublishInput) SchedulePostInput {
+	return SchedulePostInput{PublishOn: publish.PublishedAt}
 }
 
 // PublishSelected publishes the selected posts at once, at most ten times a

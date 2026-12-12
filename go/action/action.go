@@ -56,7 +56,8 @@ type RecordAction[M, U, I any] struct {
 	trigger[*RecordAction[M, U, I]]
 	modal[*RecordAction[M, U, I]]
 
-	action Record[M, U, I]
+	action  Record[M, U, I]
+	footers []func(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // NewRecordAction returns the record action that action declares.
@@ -91,6 +92,9 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, record.(*M), auth.User[U](ctx), input.(I))
 		return result.bound(), err
+	}
+	if err := a.bindFooters(bound, target); err != nil {
+		return bind.ActionItem{}, err
 	}
 
 	return bind.ActionItem{Action: bound}, nil
