@@ -144,7 +144,10 @@ describe('AiAccess', () => {
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CI' } });
         fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
         await waitFor(() =>
-            expect(toast).toHaveBeenCalledWith({ status: 'danger', title: "The token couldn't be created. Try again." }),
+            expect(toast).toHaveBeenCalledWith({
+                status: 'danger',
+                title: "The token couldn't be created. Try again.",
+            }),
         );
         expect(request).toHaveBeenCalledOnce();
         expect(router.visit).not.toHaveBeenCalled();

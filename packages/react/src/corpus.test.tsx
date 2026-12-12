@@ -42,8 +42,10 @@ afterEach(() => {
 async function mount(scene: Scene, container: HTMLElement) {
     Object.assign(page, scenePage(scene));
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size: without
-    // one, Recharts draws at its container's initial size, axis labels included.
-    if ('data' in scene) vi.stubGlobal('ResizeObserver', undefined);
+    // one, Recharts draws at its container's initial size, axis labels included. A table widget keeps it, which its
+    // scroll edges observe.
+    const widgets = 'widgets' in scene ? scene.widgets : 'dashboard' in scene ? scene.dashboard.widgets : [];
+    if (widgets.some((widget) => widget.component === 'ChartWidget')) vi.stubGlobal('ResizeObserver', undefined);
     let unmount = () => {};
     await act(async () => {
         ({ unmount } = render(<SceneView scene={scene} />, { container }));

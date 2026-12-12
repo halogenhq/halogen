@@ -168,6 +168,25 @@ describe('FormRenderer', () => {
         expect(document.activeElement).toBe(screen.getByLabelText('Code'));
     });
 
+    it("keeps the focus on the field it is told to focus through the page's initial navigate", () => {
+        const schema = [
+            { component: 'TextInput', name: 'email', label: 'Email', required: false, autofocus: true },
+            { component: 'TextInput', name: 'password', label: 'Password', required: false },
+        ] as AnyComponent[];
+        function Form() {
+            const store = useFormStore(schema, 'create');
+            return <FormRenderer store={store} resourceUrl="/admin/login" autofocus="password" />;
+        }
+        render(<Form />);
+        expect(document.activeElement).toBe(screen.getByLabelText('Password'));
+        act(() => {
+            document.dispatchEvent(
+                new CustomEvent('inertia:navigate', { detail: { page: {}, type: 'initial', visitId: 'v' } }),
+            );
+        });
+        expect(document.activeElement).toBe(screen.getByLabelText('Password'));
+    });
+
     it('derives a slug from the title until the user edits the slug', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },

@@ -1164,7 +1164,11 @@ describe('editable cells', () => {
 
     it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        renderTable(undefined, { columns: [column('title', 'Title'), featured], infiniteScroll: true }, { records: rows });
+        renderTable(
+            undefined,
+            { columns: [column('title', 'Title'), featured], infiniteScroll: true },
+            { records: rows },
+        );
         const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
         fireEvent.click(first);
         await waitFor(() => expect(patch).toHaveBeenCalledOnce());
@@ -1216,11 +1220,35 @@ describe('a reorderable table', () => {
 
         rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
 
         rerender(<DataTable {...props} query={query} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled'),
+        ).toBeNull();
+    });
+
+    it("reorders a client-side table in its default sort, which the server sends as the query's sort", async () => {
+        const sections = {
+            reorderable: true,
+            clientSide: true,
+            defaultSort: { column: 'position', descending: false },
+        } as Partial<Resource['table']>;
+        const sorted = { ...query, sort: [{ name: 'position', descending: false }] };
+        const table = renderTable(undefined, sections, { query: sorted });
+        const toggle = screen.getByRole('button', { name: t('table.reorder.enable') });
+        expect(toggle.getAttribute('aria-disabled')).toBeNull();
+        fireEvent.click(toggle);
+        expect(await within(table).findByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+
+        cleanup();
+        renderTable(undefined, sections, { query: { ...query, sort: [{ name: 'title', descending: false }] } });
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
     });
 
     it('offers no reordering to a user whom the policy denies it', () => {

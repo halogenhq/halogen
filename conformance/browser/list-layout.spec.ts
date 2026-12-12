@@ -151,7 +151,11 @@ test('the query builder and the import', async ({ page }) => {
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/at most 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
-    await dialog.getByLabel('File').setInputFiles({
+    // The label names the drop zone's browse button (54f6a94fb), which opens the picker.
+    const choosing = page.waitForEvent('filechooser');
+    await dialog.getByLabel('File', { exact: true }).click();
+    const chooser = await choosing;
+    await chooser.setFiles({
         name: 'posts.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from('title,slug,published_at\nHello,hello,2026-12-01\n'),

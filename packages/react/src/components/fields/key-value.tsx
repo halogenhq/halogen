@@ -43,10 +43,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-2">
                 {rows.length > 0 && (
-                    <div
-                        aria-hidden="true"
-                        className="grid grid-cols-key-value gap-2 text-sm text-muted-foreground"
-                    >
+                    <div aria-hidden="true" className="grid grid-cols-key-value gap-2 text-sm text-muted-foreground">
                         <span>{keyLabel}</span>
                         <span>{valueLabel}</span>
                     </div>

@@ -201,7 +201,12 @@ export function recordActionRun(
         const options = {
             ...wording(action, resource, record, t),
             version: states[action.name]?.version,
-            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic ?? action.optimistic, tableProp),
+            optimistic: optimisticRow(
+                resource,
+                record,
+                states[action.name]?.optimistic ?? action.optimistic,
+                tableProp,
+            ),
         };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };

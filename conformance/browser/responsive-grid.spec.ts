@@ -82,6 +82,8 @@ test("a speaker's two columns on the meetup's page are one in the 448 px slide-o
     await page.goto('/admin/forge/meetups');
     await page.getByRole('button', { name: 'Add speakers' }).first().click();
     const slideOver = page.getByRole('dialog', { name: 'Add speakers' });
+    // Measured once it slides in: mid-slide, its translate's fractions leave its box 447.9999 px wide.
+    await slideOver.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     expect((await slideOver.boundingBox())!.width, 'the slide-over is 448 px wide').toBe(TWO_COLUMNS);
     await slideOver.getByRole('button', { name: 'Add speaker', exact: true }).click();
     const inModal = await sideBySide(slideOver, 'Name', 'Topic');

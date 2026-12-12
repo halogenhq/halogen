@@ -200,6 +200,7 @@ describe('RepeaterField', () => {
         const parent = {
             operation: 'create',
             errors: {},
+            patches: {},
             validate,
         } as unknown as FormStore;
         const t = ((key: string) => key) as Translator;

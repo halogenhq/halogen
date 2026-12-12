@@ -437,7 +437,7 @@ function EditorField({
  */
 const editingClass = [
     '[&_[data-type=details]]:my-2 [&_[data-type=details]]:flex [&_[data-type=details]]:gap-1 [&_[data-type=details]]:rounded-md [&_[data-type=details]]:border [&_[data-type=details]]:p-2',
-    "[&_[data-type=details]>button]:size-6 [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:disclosure-marker [&_[data-type=details].is-open>button]:rotate-90",
+    '[&_[data-type=details]>button]:size-6 [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:disclosure-marker [&_[data-type=details].is-open>button]:rotate-90',
     '[&_[data-type=details]>div]:min-w-0 [&_[data-type=details]>div]:flex-1 [&_[data-type=details]_summary]:font-medium [&_[data-type=detailsContent][hidden]]:hidden',
     '[&_[data-type=gridColumn]]:min-w-0 [&_[data-type=gridColumn]]:rounded [&_[data-type=gridColumn]]:border [&_[data-type=gridColumn]]:border-dashed [&_[data-type=gridColumn]]:p-2',
     '[&_.collaboration-caret]:pointer-events-none [&_.collaboration-caret]:relative [&_.collaboration-caret]:-mx-px [&_.collaboration-caret]:border-x [&_.collaboration-caret]:break-normal',

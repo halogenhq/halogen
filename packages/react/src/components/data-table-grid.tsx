@@ -414,7 +414,10 @@ export function DataTableGrid({
                                                     </TableRow>
                                                 }
                                             >
-                                                <DataTableGroupRow columns={visibleColumns} {...groupProps(run.group)} />
+                                                <DataTableGroupRow
+                                                    columns={visibleColumns}
+                                                    {...groupProps(run.group)}
+                                                />
                                             </Suspense>
                                         )}
                                         {!isCollapsed(run.group) &&
