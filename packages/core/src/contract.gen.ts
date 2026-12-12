@@ -6,7 +6,7 @@
  */
 export type BroadcastChannel = string;
 /**
- * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`.
+ * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "BroadcastEvent".

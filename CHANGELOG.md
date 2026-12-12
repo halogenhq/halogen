@@ -102,6 +102,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Queued exports plan record keys in a job, avoiding request timeouts on million-record MariaDB lists before dispatching the writing batch.
 - Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
 - Queue-fake tests run `BatchAssertions::queued_export_plan` with `app.job` before `assert_export_queued` or `queued_export` can find the batch.
+- A live list doesn't poll while a Reverb connection reaches its panel, as a live widget doesn't.
+- `subNavigationBadges` reload as the nested resources' records change, in a panel that broadcasts.
 
 ### Removed
 

@@ -955,7 +955,7 @@ async fn record_page<U: PanelUser>(
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
-        if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+        if let Some(badges) = sub_navigation_badges(panel, user, resource, key)? {
             props = props.with("subNavigationBadges", badges);
         }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
@@ -1137,7 +1137,8 @@ pub(super) async fn page_schema<U: PanelUser>(
 /// browser keeps from page to page, under a key that tells apart what each user may see in each
 /// locale with no query: a hash of the visible schema. The list, the create and the record pages
 /// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
-/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live.
+/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live, with no
+/// poll while a Reverb connection reaches the browser.
 fn once_schema<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
@@ -1150,6 +1151,11 @@ fn once_schema<U: PanelUser>(
         true => Some(schema.table.live.unwrap_or_default()),
         false => None,
     };
+    // A live list reloads on the writes it follows rather than on an interval, as a live widget does.
+    if schema.table.live.is_some() && crate::broadcast::is_connected(panel) {
+        schema.table.polling_interval = None;
+        schema.table.polling_toggle = false;
+    }
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
