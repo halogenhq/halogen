@@ -5,9 +5,9 @@ description: Verify Halogen's Rust and Go packages and applications, the shared 
 
 # Verifying Halogen
 
-Start with the behavior that a user can observe. A shared HTTP rule belongs in a case that both editions run on the same seed. Put a language-specific feature test beside the magazine feature that uses it. Use a package fixture when the magazine has no place for the behavior. Follow the coverage rules in `AGENTS.md`.
+Start with the behavior that a user can observe. A shared HTTP rule belongs in a case that both editions run on the same seed. Put a language-specific feature test beside the magazine feature that uses it. Use a package fixture when the magazine has no place for the behavior. `AGENTS.md` defines where coverage belongs and when a test is warranted. For a change that affects the files a backend embeds, prepare the [build output](#build-output) before testing and keep it until the browser suite finishes.
 
-Choose tests by the behavior's owner and the magazine record that uses it. `AGENTS.md` defines where coverage belongs and when a test is warranted. Read the implementation and `docs/rust/testing/index.md` for Halogen's typed test kit, and `docs/rust/testing/reference.md` for every helper. For Rust framework APIs, load the installed `testing-laravel-rust-apps` skill: it covers `#[laravel::test]`, acting_as, factories, fakes, app.job and app.callback, and freeze_time. For Go, Laravel for Go's own testing guide (`docs/testing.md` in the `go.laravel.com` module) covers `laraveltest.New`, `RefreshDatabase`, `SeedOnce`, `ActingAs` and `webtest`, and `writing-halogen-go-packages` covers the module's test kit beside its code.
+Read the implementation and `docs/rust/testing/index.md` for Halogen's typed test kit, and `docs/rust/testing/reference.md` for every helper. For Rust framework APIs, load the installed `testing-laravel-rust-apps` skill: it covers `#[laravel::test]`, acting_as, factories, fakes, app.job and app.callback, and freeze_time. For Go, Laravel for Go's own testing guide (`docs/testing.md` in the `go.laravel.com` module) covers `laraveltest.New`, `RefreshDatabase`, `SeedOnce`, `ActingAs` and `webtest`, and `writing-halogen-go-packages` covers the module's test kit beside its code.
 
 ## Find the workspace
 
@@ -65,9 +65,18 @@ Bless trybuild's stderr with `TRYBUILD=overwrite` only on the toolchain of the m
 
 ### Build output
 
-The repository's build output is the renderer's bundle in each backend (`rust/halogen-react/dist` and `go/react/dist`), the catalog's copy in each backend (`rust/halogen/resources/lang/en.json` and `go/lang/en.json`) and The Forge's `rust/examples/demo/public/build`, and CI alone commits it. Each `dist` is CI's copy of `packages/react/dist/panel`, the bundle that halogen-react and go/react embed and ship, and each `en.json` is CI's copy of core's catalog, `packages/core/lang/en.json`, which halogen and go/lang embed. `rust/examples/demo/public/build` holds only The Forge's theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. Agent branches and pull requests contain no build output.
+Test with the bundle and catalog that match the source under test. The `halogen-react` crate and `go/react` embed the bundle, and `halogen` and `go/lang` embed the catalog.
 
-Build locally to test a core, renderer or demo frontend change, and to compile go/react and go/lang at all, at the repository's root:
+| Source | Rust copy | Go copy |
+|---|---|---|
+| `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+
+The Forge's `rust/examples/demo/public/build` holds only its theme, `halogen/theme.css` from `build:theme`, and its asset module, `halogen-extensions.js` and `halogen/*.js` from `build:halogen`. CI alone commits the five outputs. Agent branches and pull requests leave them out.
+
+#### Local tests
+
+For a change to core, the renderer or the demo frontend, run the following at the repository root after `npm ci`. Compiling `go/react` and `go/lang` also requires the Go copies.
 
 ```shell
 npm run build
@@ -76,27 +85,39 @@ cp -R packages/react/dist/panel rust/halogen-react/dist
 cp -R packages/react/dist/panel go/react/dist
 cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
 cp packages/core/lang/en.json go/lang/en.json
+rm -rf rust/examples/demo/public/build
 npm --prefix rust/examples/demo run build:theme
 npm --prefix rust/examples/demo run build:halogen
 npm run check
 ```
 
-A Go change that touches no frontend source can copy the committed Rust copies instead of building: `cp -R rust/halogen-react/dist go/react/dist` and `cp rust/halogen/resources/lang/en.json go/lang/en.json`.
-
-Rebuild the demo's binary to embed the fresh bundle, or set `APP_DEBUG=true` to read it from disk; `npm run watch --workspace @halogenhq/react` builds straight into `rust/halogen-react/dist`. Keep the build through the feature tests and the browser suite. The integrator in `.claude/workflows/halogen-phase.js` follows the same order: it keeps the local output for the browser suite and restores it just before committing, after the suite finishes.
-
-After every test that needs the build, restore the output just before committing. Cleaning also removes added hashed chunks:
+For a Go change with unchanged frontend sources, you can also use the committed Rust copies. Start with an empty destination for the bundle so that the copy goes directly into `dist`.
 
 ```shell
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json go/react/dist go/lang/en.json rust/examples/demo/public/build
-git clean -fdq -- rust/halogen-react/dist go/react/dist go/lang/en.json rust/examples/demo/public/build
+rm -rf go/react/dist
+cp -R rust/halogen-react/dist go/react/dist
+cp rust/halogen/resources/lang/en.json go/lang/en.json
 ```
 
-## How CI verifies a change
+Rebuild the demo binary to embed the bundle or use `APP_DEBUG=true` to read it from disk. The renderer's `npm run watch --workspace @halogenhq/react` writes directly to `rust/halogen-react/dist`. Keep the local build through feature tests and the browser suite, as the integrator in `.claude/workflows/halogen-phase.js` does. Just before committing, restore the output and clean up added hashed chunks.
+
+```shell
+git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
+git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
+```
+
+#### What CI tests
 
 D8 requires every job of `tests`, `assets` and `bench` to pass on the pull request's latest commit. Keep job names unique across workflows, including the bench's `bench frontend` and matrix names such as `demo on MySQL 8.4` and `e2e on SQLite`. A workflow skipped by a path filter leaves a required check pending.
 
-Both `tests.yml` and `bench.yml` run `npm ci` and `npm run build`. They copy the renderer and catalog into both backends and clear the demo's `public/build` before running `build:theme` and `build:halogen`. Vite preserves that directory, so stale chunks would survive a build. The Rust jobs download `frontend-build` and the Go jobs download `go-copies`, replacing committed output. The tests workflow also compares the copies with their sources, including both embedded contracts.
+Both `.github/workflows/tests.yml` and `.github/workflows/bench.yml` build from the commit under test. Their `frontend` jobs run `npm ci` and `npm run build`, copy the bundle and catalog into both backends, then clear `rust/examples/demo/public/build` before running `build:theme` and `build:halogen`. The demo's Vite config preserves the output directory so the theme survives the asset build. Starting with an empty directory keeps obsolete chunks out.
+
+| Artifact | Contents | Jobs that replace the committed output |
+|---|---|---|
+| `frontend-build` | Rust bundle and catalog copies and The Forge's theme and asset module | `tests` runs `rust`, `databases`, `plugin-template`, `skeleton`, `e2e` and `mcp-authorization-server`. The Rust benchmark runs in `bench`. |
+| `go-copies` | Go bundle and catalog copies | `tests` runs `go` and `go-databases`. The Go benchmark runs in `go-bench`. |
+
+The `frontend` job in `tests.yml` compares every copy with its source, including both copies of `contract/v1`.
 
 tests.yml builds Rust with `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, set for the whole workflow: backtraces keep their files and lines, while the workspace's test binaries leave out the full debug info that otherwise exhausts the runner's memory and disk at link time. The `rust` job runs on three legs, laravel-rust's minimum, its latest release and its `0.x` branch. The `databases` job runs The Forge's feature tests on each engine's oldest and newest supported release, PostgreSQL 15 and 19, MySQL 8.4 and 9.7 and MariaDB 10.11 and 12.3, and on SQLite. Each `cargo test` there passes `--no-fail-fast`, so one failing test binary leaves the others' results in the log; read the summary of failed targets at its end.
 
@@ -106,11 +127,22 @@ The `go` job runs with no Node. On each of three legs, Laravel for Go's minimum 
 
 The `go-databases` matrix covers the other PostgreSQL, MySQL and MariaDB releases on each framework leg. The `plugin-template` job generates a crate with a migration and an element from Shop, builds and tests it on SQLite outside the workspace and inspects its package contents.
 
-The `assets` workflow runs `npm audit` and builds before running `check`, `types:check`, tests and size-limit. It checks the build from the current sources. The Go benchmark writes PostgreSQL and SQLite results to the job summary at both scales. The Rust benchmark also compares reports.
+The `assets` workflow runs `npm audit`, then `npm run build` before `npm run check`, `npm run types:check`, `npm test` and size-limit. It doesn't compare committed output with its sources.
 
 The bench runs for every pull request, every push to `main` and on dispatch, at 10,000 and 1,000,000 rows on PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and SQLite, and keeps each engine's JSON report as the artifact `bench-<engine>`. A pull request's leg reads main's newest report on its engine from a push or a dispatch whose bench on that engine passed, so a run that failed, or that a newer push cancelled, never stands as the baseline, and passes it to the bench as `BENCH_BASELINE`. When none of main's last 50 runs has one, the leg fails, unless the pull request carries the label `bench-without-baseline`, which a change that adds an engine needs. The label `accept-bench-regression` lets a change that means to cost more pass its regressions, and main's next report becomes the baseline.
 
-After a push to `main` that changes an output's sources, `.github/workflows/build.yml` builds from main's latest commit, copies the bundle and the catalog into both backends, checks every copy against its source, clears the demo's public/build before the demo builds, and commits the copies and the demo's build as `github-actions[bot]`. Its source paths are `contract/**`, `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, the root `package.json`, `package-lock.json` and `.node-version`, and its own workflow. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
+#### What CI commits
+
+The `build` workflow runs on pushes to `main` that touch the following paths. A change to the Rust binary's inputs can require a deployment with identical frontend output.
+
+- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
+- The root files are `package.json`, `package-lock.json` and `.node-version`.
+- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
+- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
+
+The workflow checks out the latest commit on `main` with the `halogen-bot` GitHub App token. It builds and copies the bundle and catalog into both backends, checks each bundle, catalog and contract copy against its source, and builds the theme and asset module in a cleared `public/build`. If the output differs, it commits as `halogen-bot[bot]` and pushes with the same token. The message includes `[skip ci]`, so the push starts no workflow.
+
+When `build` completes on `main`, `.github/workflows/demo.yml` runs `demo`. It deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev) on success, including a build with no commit, and skips deployment on any other result. Both workflows can also run manually on `main`. The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand outside this repository.
 
 ### Design tokens
 

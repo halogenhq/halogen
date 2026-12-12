@@ -18,6 +18,8 @@ export default defineConfig({
 		compatibilityDate: "2026-12-07",
 		domains: ["demo.halogenhq.dev"],
 		workersDev: false,
+		// Workers Logs keep the Worker's and the container's output, the app's stderr among it, for seven days.
+		observability: { enabled: true },
 		env: {
 			APP_KEY: bindings.secret(),
 			FORGE: bindings.durableObject({ worker: "halogen-demo", exportName: "Forge" }),

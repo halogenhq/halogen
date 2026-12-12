@@ -1,6 +1,7 @@
 {
   "title": "Tables",
   "pages": [
+    "index",
     "---Guides---",
     "pagination",
     "tabs",
@@ -8,6 +9,7 @@
     "summaries",
     "editable-cells",
     "saved-views",
+    "custom-data",
     "client-side",
     "filter-layout",
     "---Columns---",
