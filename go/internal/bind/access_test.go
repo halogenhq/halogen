@@ -44,6 +44,58 @@ func TestAFormLeavesOutTheFieldsThatAccessHidesAndLocksTheReadOnlyOnes(t *testin
 	}
 }
 
+func TestAListsItemsLeaveOutTheFieldsAndValuesThatAccessHides(t *testing.T) {
+	deny := func(context.Context) (bool, error) { return false, nil }
+	speakers := []bind.Input{{Field: bind.Field{Column: "name"}}, {Field: bind.Field{Column: "email"}, VisibleFor: deny}}
+	sponsor := []bind.Input{{Field: bind.Field{Column: "name"}}, {Field: bind.Field{Column: "fee"}, VisibleFor: deny}}
+	access, err := bind.ResolveAccess(t.Context(), []bind.Input{
+		{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: speakers}}}},
+		{Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true, Kinds: []bind.ItemKind{
+			{Block: "heading", Inputs: []bind.Input{{Field: bind.Field{Column: "name"}}}},
+			{Block: "sponsor", Inputs: sponsor},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var form schema.Form
+	if err := json.Unmarshal([]byte(`{"components":[
+		{"component":"Repeater","name":"speakers","children":[{"component":"TextInput","name":"name"},{"component":"TextInput","name":"email"}]},
+		{"component":"Builder","name":"sections","blocks":[
+			{"name":"heading","children":[{"component":"TextInput","name":"name"}]},
+			{"name":"sponsor","children":[{"component":"TextInput","name":"name"},{"component":"TextInput","name":"fee"}]}
+		]}
+	]}`), &form); err != nil {
+		t.Fatal(err)
+	}
+	record := schema.ResourceRecord{
+		"speakers": jsontext.Value(`[{"name":"Ann","email":"ann@forge.test"}]`),
+		"sections": jsontext.Value(`[{"type":"heading","data":{"name":"News"}},{"type":"sponsor","data":{"name":"Acme","fee":900}}]`),
+	}
+
+	got, err := json.Marshal(access.Form(form).Components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	access.Hide(record)
+
+	want := `[{"component":"Repeater","name":"speakers","children":[{"component":"TextInput","name":"name"}]},` +
+		`{"component":"Builder","name":"sections","blocks":[{"name":"heading","children":[{"component":"TextInput","name":"name"}]},` +
+		`{"name":"sponsor","children":[{"component":"TextInput","name":"name"}]}]}]`
+	var a, b any
+	if json.Unmarshal(got, &a) != nil || json.Unmarshal([]byte(want), &b) != nil || !equal(a, b) {
+		t.Errorf("the form is\n%s\nnot\n%s", got, want)
+	}
+	for column, want := range map[string]string{
+		"speakers": `[{"name":"Ann"}]`,
+		"sections": `[{"data":{"name":"News"},"type":"heading"},{"data":{"name":"Acme"},"type":"sponsor"}]`,
+	} {
+		if string(record[column]) != want {
+			t.Errorf("the record's %s are %s, not %s", column, record[column], want)
+		}
+	}
+}
+
 func TestAColumnThatOneInputWritesOnAPageIsntLockedByAnotherThatDoesnt(t *testing.T) {
 	inputs := []bind.Input{
 		{Field: bind.Field{Column: "summary"}, Unwritten: []schema.Operation{schema.OperationEdit}},
