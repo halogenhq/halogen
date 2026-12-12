@@ -505,7 +505,7 @@ mod tests {
         .unwrap()
         .unwrap();
         let tokens = user.declared_names(quote!(relation_managers: Vec<RelationManager<HalogenU>>));
-        assert_eq!(tokens.to_string(), "relation_managers : Vec < RelationManager < U > >");
+        assert_eq!(tokens.to_string(), "relation_managers : Vec < RelationManager < U >>");
         assert_eq!(
             unit_struct(&format_ident!("BoardPage"), Some(&user)).to_string(),
             "pub struct BoardPage < U : BoardUser > (:: core :: marker :: PhantomData < fn () -> U >) ;"

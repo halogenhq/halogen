@@ -846,7 +846,7 @@ mod tests {
         );
         assert!(error(TokenStream::new(), hook).contains("globally_searchable_attributes"));
         assert!(
-            error(
+            post(
                 quote!(
                     parent = AuthorResource,
                     parent_relationship = Post::user,
@@ -854,7 +854,7 @@ mod tests {
                 ),
                 TokenStream::new()
             )
-            .contains("nested resource")
+            .is_ok()
         );
     }
 

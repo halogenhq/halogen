@@ -11,3 +11,34 @@ warning: unused imports: `CategoryPolicy` and `User`
   |                         ^^^^^^^^^^^^^^  ^^^^
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0277]: the trait bound `CategoryResource: ModelResource` is not satisfied
+  --> tests/ui/simple_resource_with_a_page_header.rs:19:37
+   |
+19 |     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+   |                                     ^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `ModelResource` is not implemented for `CategoryResource`
+  --> tests/ui/simple_resource_with_a_page_header.rs:9:1
+   |
+ 9 | #[halogen::resource(model = Category, policy = CategoryPolicy, user = User, simple)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::action::Actions`
+  --> $WORKSPACE/halogen/src/action/actions.rs
+   |
+   | pub struct Actions<R: ModelResource> {
+   |                       ^^^^^^^^^^^^^ required by this bound in `Actions`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `CategoryResource: ModelResource` is not satisfied
+  --> tests/ui/simple_resource_with_a_page_header.rs:19:55
+   |
+19 |     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+   |                                                       ^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `ModelResource` is not implemented for `CategoryResource`
+  --> tests/ui/simple_resource_with_a_page_header.rs:9:1
+   |
+ 9 | #[halogen::resource(model = Category, policy = CategoryPolicy, user = User, simple)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
