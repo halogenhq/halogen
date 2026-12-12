@@ -87,7 +87,7 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.33) and discussions (T70.37)"
+      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.24), activity log (T70.33) and discussions (T70.37)"
     },
     {
       "page": "deployment/files",
