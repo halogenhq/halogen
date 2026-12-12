@@ -1,7 +1,7 @@
 //! `Panel::resources_with`, which no resource of the reference app uses until P66's Translatable
-//! does: a plugin adds header, record and bulk actions and a column to every resource of the panel,
-//! and each resource's policy decides who sees and runs each action, through the ability that the
-//! action names alone.
+//! does: a plugin adds header, record, record page header and bulk actions and a column to every
+//! resource of the panel, and each resource's policy decides who sees and runs each action, through
+//! the ability that the action names alone.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -305,6 +305,32 @@ impl PanelBulkAction<User> for Star {
     }
 }
 
+/// The records that `Proofread` ran on, as `slug/key`.
+static PROOFREAD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Proofreads a record of any resource from the header of its edit and View pages, for a user whom
+/// its policy lets update it.
+#[derive(Action)]
+pub struct Proofread;
+
+impl PanelRecordAction<User> for Proofread {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::SpellCheck)
+    }
+
+    async fn handle(
+        _user: &User,
+        resource: &dyn ResourceIdentity<User>,
+        key: &str,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        PROOFREAD.lock().unwrap().push(format!("{}/{key}", resource.slug()));
+        Ok(ActionResult::success("Proofread."))
+    }
+}
+
 /// The records that `Discard` and `DiscardSelected` ran on, as `user:slug/key`.
 static DISCARDED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -415,6 +441,7 @@ impl Plugin<User> for NotesPlugin {
                 .add_header_action::<Import>()
                 .add_record_action::<Pin>()
                 .add_record_action::<Discard>()
+                .add_record_header_action::<Proofread>()
                 .add_bulk_action::<Star>()
                 .add_bulk_action::<DiscardSelected>()
                 .add_bulk_action::<ShredSelected>()
@@ -564,6 +591,47 @@ async fn a_plugins_record_action_shows_on_each_record_whose_policy_allows_it(app
         .await
         .assert_forbidden();
     assert_eq!(*PINNED.lock().unwrap(), ["drafts/first"]);
+}
+
+#[laravel::test(app = create)]
+async fn a_plugins_record_page_header_action_shows_on_each_record_page_whose_policy_allows_it(app: Application) {
+    let draft = app
+        .halogen()
+        .edit::<DraftResource>("first")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    assert!(names(draft.prop("headerActions")).contains(&"proofread"));
+    draft.has("actionStates.proofread");
+    let drafts = app
+        .halogen()
+        .index::<DraftResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    assert!(!names(drafts.prop("resource.table.recordActions")).contains(&"proofread"));
+    let archived = app
+        .halogen()
+        .show::<ArchiveResource>("first")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    assert!(!names(archived.prop("headerActions")).contains(&"proofread"));
+
+    app.post("/admin/drafts/first/actions/proofread")
+        .json(json!({}))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    app.post("/admin/archive/first/actions/proofread")
+        .json(json!({}))
+        .acting_as(&EDITOR)
+        .await
+        .assert_forbidden();
+    assert_eq!(*PROOFREAD.lock().unwrap(), ["drafts/first"]);
 }
 
 #[laravel::test(app = create)]

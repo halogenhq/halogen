@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `ResourceAdditions::add_record_header_action` puts a plugin's record action in the header of every resource's edit and View pages, under the resource's policy.
 - `ResourceConfiguration` files a registration in a cluster or a navigation group with its icon and sort, and `PageOptions::cluster` files a page in a cluster, so a plugin's resource and page join the application's clusters; `TestPanel::in_cluster` reaches them.
 - A resource's `page_heading` may take a `RecordLessPage`, which words the list and the create page alone and loads no record on the edit and View pages.
 - `make:halogen-plugin --crate --migration` writes a plugin's migration, `build.rs` and its registration, with CI on SQLite, PostgreSQL, MySQL and MariaDB.

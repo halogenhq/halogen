@@ -196,6 +196,13 @@ impl<U: Send + Sync + 'static> ResourceAdditions<U> {
         self
     }
 
+    /// Adds the action `A` to the header of each record's edit and View pages, where the resource's
+    /// policy decides it on the whole record, as it decides the resource's own header actions.
+    pub fn add_record_header_action<A: PanelRecordAction<U>>(mut self) -> Self {
+        self.actions.push(Arc::new(AddedAction::record_header::<A>()));
+        self
+    }
+
     /// Adds the bulk action `A` to the table's toolbar.
     pub fn add_bulk_action<A: PanelBulkAction<U>>(mut self) -> Self {
         self.actions.push(Arc::new(AddedAction::bulk::<A>()));
@@ -435,6 +442,22 @@ impl<U: Send + Sync + 'static> Added<U> {
         .await
     }
 
+    /// `record` with the added record header actions that the policy shows `user` on it after the
+    /// page's own, each with its state.
+    async fn with_record_header(&self, user: &U, key: &str, mut record: FormRecord) -> laravel::Result<FormRecord> {
+        for action in self.placed(is_record_header) {
+            let Placement::RecordHeader(ability) = action.placement else {
+                continue;
+            };
+            let access = self.record_access(user, key, ability, false).await?;
+            if let Some(state) = action.page_state(access) {
+                record.header_actions.push(action.schema_for(user).await?.into());
+                record.action_states.insert(action.name().to_owned(), state);
+            }
+        }
+        Ok(record)
+    }
+
     fn adds_columns(&self, table: &mut schema::Table) {
         table.columns.extend(self.columns.iter().map(PanelColumn::to_schema));
     }
@@ -444,8 +467,17 @@ fn is_header(placement: Placement) -> bool {
     matches!(placement, Placement::Header(_))
 }
 
-fn is_record(placement: Placement) -> bool {
+fn is_row(placement: Placement) -> bool {
     matches!(placement, Placement::Record(_))
+}
+
+/// An action that runs on one record: a row's, or the record pages' header's.
+fn is_record(placement: Placement) -> bool {
+    matches!(placement, Placement::Record(_) | Placement::RecordHeader(_))
+}
+
+fn is_record_header(placement: Placement) -> bool {
+    matches!(placement, Placement::RecordHeader(_))
 }
 
 fn is_bulk(placement: Placement) -> bool {
@@ -525,7 +557,7 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
             match action.placement {
                 Placement::Record(_) => declared.table.record_actions.push(schema),
                 Placement::Bulk(_) => declared.table.toolbar_actions.push(schema),
-                Placement::Header(_) => {}
+                Placement::Header(_) | Placement::RecordHeader(_) => {}
             }
         }
         declared
@@ -540,7 +572,7 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
             let mut schema = self.inner.schema().index_schema(user, related).await?;
             self.adds_columns(&mut schema.table);
             if user.is_some() {
-                schema.table.record_actions.extend(self.schemas(user, is_record).await?);
+                schema.table.record_actions.extend(self.schemas(user, is_row).await?);
                 schema.table.toolbar_actions.extend(self.schemas(user, is_bulk).await?);
             }
             Ok(schema)
@@ -582,9 +614,7 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions> {
         Box::pin(async move {
             let mut actions = self.inner.schema().table_actions_for(user).await?;
-            actions
-                .record_actions
-                .extend(self.schemas(Some(user), is_record).await?);
+            actions.record_actions.extend(self.schemas(Some(user), is_row).await?);
             actions.toolbar_actions.extend(self.schemas(Some(user), is_bulk).await?);
             Ok(actions)
         })
@@ -615,6 +645,12 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         headers
             .index
             .extend(self.placed(is_header).map(|action| action.localized_schema().into()));
+        for page in [&mut headers.edit, &mut headers.view] {
+            page.extend(
+                self.placed(is_record_header)
+                    .map(|action| action.localized_schema().into()),
+            );
+        }
         headers
     }
 
@@ -716,11 +752,20 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, FormRecord> {
-        self.inner.reads().view_record(user, key, related)
+        Box::pin(async move {
+            let record = self.inner.reads().view_record(user, key, related).await?;
+            match user {
+                Some(user) => self.with_record_header(user, key, record).await,
+                None => Ok(record),
+            }
+        })
     }
 
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
-        self.inner.reads().edit_record(user, key)
+        Box::pin(async move {
+            let record = self.inner.reads().edit_record(user, key).await?;
+            self.with_record_header(user, key, record).await
+        })
     }
 
     fn lazy_entries<'a>(
@@ -830,7 +875,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
                 .run_action(user, key, action, input, version, related, database_transactions);
         };
         Box::pin(async move {
-            let Placement::Record(ability) = added.placement else {
+            let (Placement::Record(ability) | Placement::RecordHeader(ability)) = added.placement else {
                 return Err(laravel::abort(404));
             };
             let relationships = Relationships::new(self, related).for_action(action);
