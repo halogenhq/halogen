@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -96,6 +97,7 @@ type panelShell[U auth.Authenticatable] struct {
 	groups       []*navigation.Group
 	items        []*navigation.Item[U]
 	menu         [][]*navigation.MenuItem[U]
+	menuActions  map[*navigation.MenuItem[U]]*bind.Action
 	menuPosition schema.UserMenuPosition
 	pages        []navigationPage
 }
@@ -110,13 +112,7 @@ func (s *panelShell[U]) problems(resources []AnyResource) []error {
 			problems = append(problems, fmt.Errorf("halogen: %w", err))
 		}
 	}
-	for _, group := range s.menu {
-		for _, item := range group {
-			if err := item.Problem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: %w", err))
-			}
-		}
-	}
+	problems = append(problems, s.bindMenu()...)
 	for _, resource := range resources {
 		place := placeOf(resource)
 		if place.Parent == nil {
@@ -313,14 +309,14 @@ func nest(entries []navigationEntry) []navigationEntry {
 	return nested
 }
 
-// userMenu gives panel the user menu's links that the member may see, led
+// userMenu gives panel the user menu's items that the member may see, led
 // by profile's when they may open it.
 func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem, panel *schema.Panel) error {
 	var groups [][]schema.MenuItem
 	for _, declared := range s.menu {
 		var group []schema.MenuItem
 		for _, item := range declared {
-			shown, ok, err := item.Resolve(r)
+			shown, ok, err := s.menuItem(r, item)
 			if err != nil {
 				return err
 			}

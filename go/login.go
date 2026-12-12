@@ -218,13 +218,17 @@ func dispatch(r *web.Request, e any) {
 // /database-notifications/{id} as equally specific, so a panel with tenants
 // keeps its notifications under its tenants alone.
 func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
+	p.userMenuRoute(member).Name("user-menu.actions")
 	if p.tenancy == nil {
 		p.ownRoutes(member)
 		return
 	}
 	p.passwordRoutes(member)
 	p.broadcastingRoutes(member)
-	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(p.ownRoutes)
+	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
+		p.userMenuRoute(route)
+		p.ownRoutes(route)
+	})
 }
 
 // ownRoutes registers the user's password and notifications under route.

@@ -1,6 +1,7 @@
 // Package navigation builds what a panel adds to its sidebar and its user
 // menu beside its resources: the groups that gather the sidebar's items, its
-// own items, such as a link to another site, and the user menu's links.
+// own items, such as a link to another site, and the user menu's links and
+// actions.
 //
 //	panel.NavigationGroups(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible()).
 //		NavigationItems(navigation.NewItem[models.User]("Analytics").URL("https://analytics.example").Group("Administration"))
@@ -12,6 +13,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -220,7 +222,8 @@ func (i *Item[U]) Badge(ctx context.Context, user *U) (string, *schema.Navigatio
 	return url, badge, err
 }
 
-// MenuItem is a link of the user menu.
+// MenuItem is an item of the user menu: a link, or an action that runs
+// for the user.
 type MenuItem[U any] struct {
 	label   string
 	url     string
@@ -229,12 +232,29 @@ type MenuItem[U any] struct {
 	color   schema.Color
 	newTab  bool
 	visible func() auth.Ability[U]
+	action  MenuAction
+}
+
+// MenuAction is an action of the user menu, as action.NewUserMenuAction
+// returns it.
+type MenuAction interface {
+	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // NewMenuItem returns the user menu's link labeled label, which leads
 // nowhere until URL or URLFunc sets where.
 func NewMenuItem[U any](label string) *MenuItem[U] {
 	return &MenuItem[U]{label: label}
+}
+
+// NewActionMenuItem returns the user menu's item that runs action for the
+// user, after its modal when it has one. The action's definition labels
+// it, and its Authorize, beside the item's VisibleFor, decides who sees
+// it:
+//
+//	navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{}))
+func NewActionMenuItem[U any](action MenuAction) *MenuItem[U] {
+	return &MenuItem[U]{action: action}
 }
 
 // URL sets where the link leads.
@@ -252,14 +272,14 @@ func (m *MenuItem[U]) URLFunc(url func(ctx context.Context, user *U) (string, er
 	return m
 }
 
-// Icon sets the icon beside the link's label.
+// Icon sets the icon beside the item's label, in place of its action's.
 func (m *MenuItem[U]) Icon(icon schema.Icon) *MenuItem[U] {
 	m.icon = icon
 
 	return m
 }
 
-// Color sets the link's color.
+// Color sets the item's color, in place of its action's.
 func (m *MenuItem[U]) Color(color schema.Color) *MenuItem[U] {
 	m.color = color
 
@@ -273,15 +293,26 @@ func (m *MenuItem[U]) OpenURLInNewTab() *MenuItem[U] {
 	return m
 }
 
-// VisibleFor shows the link to the users whom the ability allows.
+// VisibleFor shows the item to the users whom the ability allows.
 func (m *MenuItem[U]) VisibleFor(ability func() auth.Ability[U]) *MenuItem[U] {
 	m.visible = ability
 
 	return m
 }
 
-// Problem returns what keeps the link from showing, or nil.
+// Action returns the action that the item runs, or nil for a link.
+func (m *MenuItem[U]) Action() MenuAction {
+	return m.action
+}
+
+// Problem returns what keeps the item from showing, or nil.
 func (m *MenuItem[U]) Problem() error {
+	if m.action != nil {
+		if m.url != "" || m.urlFunc != nil {
+			return errors.New("a user menu item runs an action and leads to a URL: give it one of them")
+		}
+		return nil
+	}
 	if m.label == "" {
 		return errors.New("a user menu item has no label: name it in NewMenuItem")
 	}
@@ -292,12 +323,16 @@ func (m *MenuItem[U]) Problem() error {
 	return nil
 }
 
-// Resolve returns the link for the user on ctx, and false when its
-// VisibleFor hides it from them.
+// Resolve returns the item for the user on ctx, and false when its
+// VisibleFor hides it from them. An action's item holds its own icon and
+// color alone, which the panel completes with its action.
 func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error) {
 	visible, err := allows(ctx, m.visible)
 	if err != nil || !visible {
 		return schema.MenuItem{}, false, err
+	}
+	if m.action != nil {
+		return schema.MenuItem{Icon: m.icon, Color: m.color}, true, nil
 	}
 	url, err := leadsTo(ctx, m.url, m.urlFunc)
 	if err != nil {
