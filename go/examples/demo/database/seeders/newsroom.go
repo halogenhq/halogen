@@ -579,9 +579,9 @@ func reviewThread(ctx context.Context, editor, admin *models.User) error {
 }
 
 // message writes a message by author to the discussion of a record of the
-// admin panel, which mentions mentioned, and returns its key. Halogen's Go
-// edition has no discussions yet, so the seed writes the table's row itself,
-// as The Forge's Rust edition does through its model.
+// admin panel, which mentions mentioned, and returns its key: the table's row
+// itself, with the moment it was posted and the ULID of that moment, as The
+// Forge's Rust edition writes it through its model.
 func message(
 	ctx context.Context,
 	contextType, contextKey string,
