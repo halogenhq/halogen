@@ -44,6 +44,7 @@ type Panel[U auth.Authenticatable] struct {
 	filesDisk             string
 	maxPendingUploadBytes int64
 	loginRateLimit        *rate.Limit
+	sessionLock           sessionLock
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
 	dashboards            []DashboardPage[U]

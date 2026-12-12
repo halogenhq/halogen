@@ -1,14 +1,22 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"reflect"
+	"slices"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/urls"
@@ -75,11 +83,24 @@ func (p *Panel[U]) panelPath() string {
 
 // stack returns the panel's middleware stack, around every route of the
 // panel: the Content Security Policy with the request's nonce, the
-// application's session, the user's guard, the request's locale and time
+// application's session, which the session's lock holds from before
+// StartSession reads it, the user's guard, the request's locale and time
 // zone, Inertia, the root view's data, the request's toasts and the CSRF
 // check.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
+	if !p.sessionLock.without {
+		at := slices.IndexFunc(session, func(part web.Middleware) bool {
+			switch part.(type) {
+			case middleware.StartSession, *middleware.StartSession:
+				return true
+			}
+			return false
+		})
+		if at >= 0 {
+			session = slices.Insert(session, at, web.Middleware(web.MiddlewareFunc(p.sessionLock.block)))
+		}
+	}
 	stack := append(web.Stack{web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
@@ -217,4 +238,90 @@ func noteDenial(ctx context.Context) {
 	if noted, ok := ctx.Value(denialKey{}).(*bool); ok {
 		*noted = true
 	}
+}
+
+// sessionLock runs one request of a session at a time, as Laravel's
+// Route::block() and its session.block option do (D38): StartSession reads
+// the whole session before a request and writes it back after, so of two
+// requests of one session that overlap, such as a save and a list's poll,
+// the one that ends last would undo what the other wrote, such as a toast or
+// a logout. The lock, named after the session's ID, lives in the default
+// cache store, which every process of the application must share.
+type sessionLock struct {
+	without bool
+	// lock is how long a request holds the lock at most, and wait how long
+	// the next waits for it, each 10 seconds unless set.
+	lock, wait *time.Duration
+}
+
+// sessionLockDefault is how long a session's lock lasts, and how long a
+// request waits for it, as Laravel's Route::block().
+const sessionLockDefault = 10 * time.Second
+
+// SessionLock holds the lock that runs one request of a session at a time
+// for at most lock, rather than 10 seconds: a request that runs longer lets
+// the next request of its session in. A lock shorter than a second stops
+// the boot.
+func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
+	if lock < time.Second {
+		p.checks.problem(fmt.Errorf("its SessionLock(%s) is shorter than a second, the least that a cache lock lasts: give it one or more", lock))
+	}
+	p.sessionLock.lock = &lock
+
+	return p
+}
+
+// SessionLockWait lets a request wait at most wait for the lock that
+// another request of its session holds, rather than 10 seconds. A request
+// that doesn't get it in time answers 423 Locked with Retry-After: 1, after
+// which the renderer sends a visit once more. A wait of zero answers at
+// once, and a negative one stops the boot.
+func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
+	if wait < 0 {
+		p.checks.problem(fmt.Errorf("its SessionLockWait(%s) is negative: wait zero or more", wait))
+	}
+	p.sessionLock.wait = &wait
+
+	return p
+}
+
+// WithoutSessionLock lets the requests of one session overlap, as they do
+// outside the panel: each writes back the whole session it read, so of two
+// that overlap, the one that ends last undoes what the other wrote.
+func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
+	p.sessionLock.without = true
+
+	return p
+}
+
+// block holds the lock of the request's session around next, which starts
+// the session: a request without a session cookie has nothing to overlap,
+// and the cookie driver keeps the session in the cookie itself, so neither
+// takes one. A request that doesn't get the lock within the wait answers
+// 423 with Retry-After, before its session starts, so it writes none.
+func (l sessionLock) block(r *web.Request, next web.Next) *web.Response {
+	settings := config.From(r).Session
+	id, err := r.Cookie(settings.Cookie)
+	if settings.Driver == "cookie" || err != nil || id.Value == "" {
+		return next(r)
+	}
+	sum := sha256.Sum256([]byte(id.Value))
+	// The ID is hashed, so that the cache never holds it.
+	lock := cache.Lock("halogen.session:"+hex.EncodeToString(sum[:]), *cmp.Or(l.lock, new(sessionLockDefault)))
+	var res *web.Response
+	err = lock.BlockRun(r, *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
+		res = next(r)
+		return nil
+	})
+	if timeout, ok := errors.AsType[*cache.LockTimeoutError](err); ok {
+		return web.Fail(timeout).WithHeader("Retry-After", "1")
+	}
+	if err != nil && res == nil {
+		return web.Fail(err)
+	}
+	if err != nil {
+		r.Report(err)
+	}
+
+	return res
 }
