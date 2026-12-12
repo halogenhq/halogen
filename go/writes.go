@@ -477,15 +477,16 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 // choose one of the options of their values. A precognitive request
 // validates the fields that it names alone.
 func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record *M) (written, error) {
-	validate.Clean(req, r.inputs, operation, "")
+	fields := imported(req, r.inputs)
+	validate.Clean(req, fields, operation, "")
 	input, err := req.Bind[map[string]any]()
 	if err != nil {
 		return written{}, err
 	}
-	if err := validate.ItemsForProcessing(r.inputs, input); err != nil {
+	if err := validate.ItemsForProcessing(fields, input); err != nil {
 		return written{}, err
 	}
-	access, err := bind.ResolveAccess(req, r.inputs)
+	access, err := bind.ResolveAccess(req, fields)
 	if err != nil {
 		return written{}, err
 	}
@@ -501,11 +502,11 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			return written{}, err
 		}
 		if locked {
-			access = access.LockAll(r.inputs)
+			access = access.LockAll(fields)
 		}
 		// A section's save writes the fields it sends alone.
 		if savesSection(req) {
-			access = access.LockAll(slices.DeleteFunc(slices.Clone(r.inputs), func(field bind.Input) bool {
+			access = access.LockAll(slices.DeleteFunc(slices.Clone(fields), func(field bind.Input) bool {
 				_, sent := input[field.Field.Column]
 				return sent
 			}))
@@ -522,7 +523,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		return written{}, err
 	}
 	precognition, precognitive := precognitionOf(req)
-	states, unsettled, settled := bind.ResolveStates(r.inputs, values, operation, access)
+	states, unsettled, settled := bind.ResolveStates(fields, values, operation, access)
 	if !settled {
 		var invalid validation.Errors
 		for _, column := range unsettled {
@@ -533,11 +534,11 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		return written{}, &web.InputError{Fields: invalid}
 	}
 
-	wire := validate.Wire(r.inputs, operation)
+	wire := validate.Wire(fields, operation)
 	var rules []validation.FieldRules
 	var inputs, defaulted, listed []int
 	var validated []bind.Input
-	for i, field := range r.inputs {
+	for i, field := range fields {
 		column := field.Field.Column
 		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
 			continue
@@ -575,7 +576,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			inputs = append(inputs, i)
 		}
 	}
-	if err := validate.Items(req, r.inputs, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
+	if err := validate.Items(req, fields, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.
@@ -594,13 +595,13 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	}
 	for _, i := range defaulted {
 		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
-			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, r.inputs[i].Field.Column, err)
+			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, fields[i].Field.Column, err)
 		}
 		inputs = append(inputs, i)
 	}
 	result := written{scratch: reflect.ValueOf(new(M))}
 	for _, i := range inputs {
-		field, value := r.inputs[i], wire.Elem().Field(i)
+		field, value := fields[i], wire.Elem().Field(i)
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
 		switch {
 		case field.CurrentPassword:

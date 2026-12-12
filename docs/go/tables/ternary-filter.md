@@ -30,7 +30,7 @@ Ask whether an order has a shipment time, and label the answers for that workflo
 `laravel.New` returns, for Shop with a ternary filter over a product's SKU:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the sku ternary filter keeps a string column, which is neither a bool nor nullable
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the sku ternary filter keeps a column whose type string is neither a bool nor nullable
 ```
 
 </details>

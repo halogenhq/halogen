@@ -22,7 +22,7 @@ filament: FileUpload
 
 **Binds to:** a `string` field, or a `*string` for a nullable column, which holds one file's path, and a list field, such as a `db.JSON[[]string]` or a pointer to one, which holds the paths of several files.
 
-**Checked at boot:** the column's type, and the setters of a list on a field that holds one file. The drop zone takes files that the user browses for, drops or pastes, shows each file's progress and holds the save until every upload ends. A stored path names a file; submitting it doesn't let a user claim another record's file.
+**Checked at boot:** the column's type, the setters of a list on a field that holds one file, and the field that keeps the files' names. The drop zone takes files that the user browses for, drops or pastes, shows each file's progress and holds the save until every upload ends. A stored path names a file; submitting it doesn't let a user claim another record's file.
 
 <details>
 <summary>Boot error</summary>
@@ -30,7 +30,7 @@ filament: FileUpload
 `laravel.New` returns, for Shop with a file upload on a product's stock:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 2: the stock file upload writes a file's path, which its column, a int, can't hold: use a string column, or a list column for several files
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 2: the stock file upload writes a file's path, which its column, whose type is int, can't hold: use a string column, or a list column for several files
 ```
 
 </details>
@@ -73,7 +73,7 @@ The setters that every field shares, such as `Label`, `HiddenLabel`, `Required` 
 
 ## How uploads work
 
-Each file uploads on its own to `POST {panel}/uploads`, under the tenant's path in a panel with tenants, as the user picks it. The route checks that the user may create a record, or update the record they edit, runs the field's rules over the file, with the field's label in their messages, keeps the file on the panel's files disk for a day and answers a token, which the form submits in the file's place. A user uploads 60 files a minute, and the panel's `MaxPendingUploadBytes` caps the bytes that each user keeps waiting for a save.
+Each file uploads on its own to `POST {panel}/uploads`, under the tenant's path in a panel with tenants, as the user picks it. The route takes a request as large as the largest `MaxSize` of the panel's file fields, with a mebibyte for its other fields. It checks that the user may create a record, or update the record they edit, runs the field's rules over the file, with the field's label in their messages, keeps the file on the panel's files disk for a day and answers a token, which the form submits in the file's place. A user uploads 60 files a minute, and the panel's `MaxPendingUploadBytes` caps the bytes that each user keeps waiting for a save.
 
 The token binds to the session, the resource's form and the field. A save takes only the tokens that the session uploaded for that field within their day, and the paths that the record being edited holds already. Any other value, such as another record's path, fails with a `422` and "The selected manual is invalid." The save checks each upload against the field's rules again and copies it to the field's disk and directory under a name of its own. Once the save commits, it deletes the uploads it took and the stored files that it replaced or removed; a save that fails deletes its copies, and the uploads wait for the user to save again.
 
@@ -167,7 +167,7 @@ These rules check each file apart from how many there are. The drop zone states 
 
 ### Maximum file size [#max_size_kb]
 
-`MaxSize` caps each file at that many kilobytes of 1,024 bytes. An upload request also stays under Laravel for Go's 16 MiB limit of a request with files, which answers a larger one with a `413` before the field's rules run.
+`MaxSize` caps each file at that many kilobytes of 1,024 bytes. The upload route takes a request as large as the largest `MaxSize` of the panel's file fields and their actions' modals, with a mebibyte for the request's other fields, or Laravel for Go's 16 MiB for a request with files when that is more, as it is for a field without a `MaxSize`. A larger request is a `413` before the field's rules run.
 
 [`FileUpload.MaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.MaxSize)
 
@@ -271,7 +271,11 @@ The edit and View pages show the stored files. Taking a control away doesn't mak
 
 ### Original file names [#store_file_names_in]
 
-`StoreFileNamesIn` keeps the names that the files had on the user's computer in another field of the same form, such as a `form.NewHidden`: one file's name in a nullable string column, or a list's names by path in a JSON object. The save writes the names from the uploads it takes, whatever the input holds for that column.
+`StoreFileNamesIn` keeps the names that the files had on the user's computer in another field of the same form, such as a `form.NewHidden`: one file's name in a `string` or `*string` column, or a list's names by path in a `map[string]string`, a pointer to one or a `db.JSON` of one. The save writes the names from the uploads it takes, whatever the input holds for that column. A names column of another type, or one that no field of the form writes, stops the boot:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the manual file upload keeps its files' names in manual_name, which no field of the form writes
+```
 
 [`FileUpload.StoreFileNamesIn` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.StoreFileNamesIn)
 

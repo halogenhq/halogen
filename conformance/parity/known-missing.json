@@ -23,11 +23,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/tables",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/table-layout",
             "phase": "P70"
         },

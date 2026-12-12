@@ -444,7 +444,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	}
 	name := relation.Name + "__" + c.relatedColumn
 	if (c.sortable || c.searchable) && relation.Kind != "belongs_to" {
-		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, a %s, which the list sorts and searches by through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
+		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, whose kind is %s, but the list sorts and searches through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
 	}
 
 	return source{

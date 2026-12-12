@@ -1,0 +1,185 @@
+// Package imports reads a CSV file into a resource's records: each row
+// creates a record, or updates the one that its ResolveRecord column finds,
+// through the resource's form, its policy, its validation and its hooks, in
+// chunks on a queue. The dialog maps the file's columns to the import's.
+//
+//	resource.Import(func(p *models.Subscriber) *imports.Importer {
+//		return imports.New(
+//			imports.NewColumn(&p.Email).RequiredMapping().Guess("E-mail"),
+//			imports.NewColumn(&p.FirstName).RequiredMapping(),
+//		).ResolveRecord(&p.Email)
+//	})
+package imports
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// MaxRows is how many rows a file holds at most, unless the import sets its
+// own.
+const MaxRows = 10_000
+
+// ChunkSize is how many rows each queued job of an import writes, unless
+// the import sets its own.
+const ChunkSize = 100
+
+// MaxBytes is how large a file the import reads, unless it sets its own.
+const MaxBytes = 20 << 20
+
+// MaxColumns is how many cells a row of a file holds at most.
+const MaxColumns = 200
+
+// MaxCellBytes is how many bytes a cell of a file holds at most.
+const MaxCellBytes = 32 << 10
+
+// Importer is a resource's import: the columns that it writes, and how it
+// reads a file.
+type Importer struct {
+	columns      []*Column
+	maxRows      int
+	maxBytes     int64
+	headerOffset int
+	chunkSize    int
+	resolve      any
+	updateOnly   bool
+	fills        []fill
+	disk         string
+}
+
+type fill struct {
+	field any
+	value any
+}
+
+// New returns an import that writes columns, in the dialog's order.
+func New(columns ...*Column) *Importer {
+	return &Importer{columns: columns, maxRows: MaxRows, maxBytes: MaxBytes, chunkSize: ChunkSize}
+}
+
+// MaxRows sets how many rows a file holds at most.
+func (i *Importer) MaxRows(rows int) *Importer {
+	i.maxRows = rows
+
+	return i
+}
+
+// MaxBytes sets how large a file the import reads.
+func (i *Importer) MaxBytes(bytes int64) *Importer {
+	i.maxBytes = bytes
+
+	return i
+}
+
+// HeaderOffset skips the rows above the header, such as a sheet's title.
+// Blank rows count for nothing.
+func (i *Importer) HeaderOffset(rows int) *Importer {
+	i.headerOffset = rows
+
+	return i
+}
+
+// ChunkSize sets how many rows each queued job writes.
+func (i *Importer) ChunkSize(rows int) *Importer {
+	i.chunkSize = rows
+
+	return i
+}
+
+// ResolveRecord updates the record whose field, a pointer to the probe's
+// field of a column that the import writes, holds a row's value, as the
+// form's field writes it, rather than creating one.
+func (i *Importer) ResolveRecord[V any](field *V) *Importer {
+	i.resolve = field
+
+	return i
+}
+
+// UpdateOnly writes only the rows that ResolveRecord finds a record for, and
+// counts the others as failed.
+func (i *Importer) UpdateOnly() *Importer {
+	i.updateOnly = true
+
+	return i
+}
+
+// FillOnCreate writes value to field, a pointer to the probe's field of a
+// column, when a row creates a record, as "import" to a subscriber's
+// source.
+func (i *Importer) FillOnCreate[V any](field *V, value V) *Importer {
+	i.fills = append(i.fills, fill{field: field, value: value})
+
+	return i
+}
+
+// FileDisk keeps the file and its failed rows on the disk named disk,
+// rather than the panel's files disk.
+func (i *Importer) FileDisk(disk string) *Importer {
+	i.disk = disk
+
+	return i
+}
+
+// BindImport resolves the import's columns over probe, a probe of the
+// resource's model.
+func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
+	bound := bind.Importer{
+		MaxRows:      i.maxRows,
+		ChunkSize:    i.chunkSize,
+		MaxBytes:     i.maxBytes,
+		HeaderOffset: i.headerOffset,
+		UpdateOnly:   i.updateOnly,
+		Fill:         map[string]any{},
+		Disk:         i.disk,
+		Line:         export.Line,
+	}
+	bound.Read = func(data []byte) ([][]string, error) {
+		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: MaxColumns, cellBytes: MaxCellBytes}, bound.MaxBytes)
+	}
+	var problems []error
+	if len(i.columns) == 0 {
+		problems = append(problems, errors.New("the import has no columns: give them to imports.New"))
+	}
+	if i.maxRows < 1 || i.chunkSize < 1 {
+		problems = append(problems, fmt.Errorf("the import holds %d rows in chunks of %d: give MaxRows and ChunkSize one row or more", i.maxRows, i.chunkSize))
+	}
+	for _, column := range i.columns {
+		own, err := column.bind(probe)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		if slices.ContainsFunc(bound.Columns, func(other bind.ImportColumn) bool { return other.Name == own.Name }) {
+			problems = append(problems, fmt.Errorf("the import has two %s columns: keep one", own.Name))
+			continue
+		}
+		bound.Columns = append(bound.Columns, own)
+	}
+	if i.resolve != nil {
+		field, err := probe.Resolve(i.resolve)
+		switch {
+		case err != nil:
+			problems = append(problems, fmt.Errorf("the import's ResolveRecord: %w", err))
+		case !slices.ContainsFunc(bound.Columns, func(column bind.ImportColumn) bool { return column.Name == field.Column }):
+			problems = append(problems, fmt.Errorf("the import resolves records by %s, which it doesn't import: add an imports.NewColumn for it", field.Column))
+		default:
+			bound.Resolve = field.Column
+		}
+	} else if i.updateOnly {
+		problems = append(problems, errors.New("the import only updates records, which it finds by ResolveRecord: add it"))
+	}
+	for _, fill := range i.fills {
+		field, err := probe.Resolve(fill.field)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the import's FillOnCreate: %w", err))
+			continue
+		}
+		bound.Fill[field.Column] = fill.value
+	}
+
+	return bound, errors.Join(problems...)
+}

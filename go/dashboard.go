@@ -599,7 +599,7 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 		return pg.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return panel.respond(r, result)
 }
 
 // navigationEntry returns the dashboard's sidebar item for the user, and

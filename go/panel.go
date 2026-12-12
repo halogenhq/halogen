@@ -255,6 +255,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
 	p.pruneUploads(app)
+	p.registerTransfers(app)
 
 	return nil
 }

@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An export whose file doesn't stream is queued: an admin exports the mailing list as a workbook, the subscribers' first format, and goes back to the list, which tells them the file will come as a notification.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/exports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "json": { "columns": ["email", "first_name"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "info",
+                            "title": "Export started",
+                            "body": "You'll get a notification with the file once it's ready."
+                        }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        }
+    ]
+}

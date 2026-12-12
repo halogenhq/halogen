@@ -12,7 +12,8 @@ import (
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
-// that runs a record's action, bulk-actions for the one that runs a toolbar
+// that runs a record's action, action-downloads for the one-time link where
+// a record's download action runs, bulk-actions for the one that runs a toolbar
 // action on the selected records, resource-actions for the one that runs an
 // action on no record, form-actions for the one that runs a
 // form's action on the server, form-state for the one that runs a live
@@ -36,7 +37,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
-			member.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(member.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(member)
 			p.pageRoutes(member)
 			return
@@ -44,7 +45,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
-			route.Post("/uploads", p.upload).Name("uploads")
+			p.uploadRoute(route.Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(route)
 			p.pageRoutes(route)
 		})
@@ -59,6 +60,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		slug := resource.Labels().Slug
 		route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
 			route.Get("/", pages.index).Name("index")
+			p.transferRoutes(route, resource)
 			route.Get("/create", pages.create).Name("create")
 			route.Post("/", pages.store).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/form-state", pages.formState).Name("form-state").Middleware(precognitionThrottle)
@@ -85,6 +87,9 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Get("/{record}/edit", pages.edit).Name("edit")
 			route.Patch("/{record}", pages.update).Name("update").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Post("/{record}/actions/{action}", pages.action).Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+			// A fixed segment would make the link's route as specific as
+			// /fields/{field}/options, so In keeps a parameter to it.
+			route.Get("/{record}/{downloads}/{token}", pages.actionDownload).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
 			route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
 				route.Post("/", pages.relationStore).Name("store").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 				route.Get("/{related}", pages.relationEdit).Name("edit")

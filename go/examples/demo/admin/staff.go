@@ -2,9 +2,13 @@ package admin
 
 import (
 	"context"
+	"encoding/csv"
+	"io"
 	"net/http"
 	"strconv"
+	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -91,6 +95,14 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 			)
 		}).
+		// An admin sends a freelancer a statement of what the magazine
+		// owes them from their row.
+		RecordActions(action.NewActionGroup(
+			action.NewViewAction(),
+			action.NewEditAction(),
+			action.NewRecordAction(DownloadFeeStatement{}),
+			action.NewDeleteAction(),
+		)).
 		RelationManagers(StaffPosts(posts), Reviews())
 }
 
@@ -105,6 +117,54 @@ func roleLabels() []schema.ValueLabel {
 	}
 
 	return labels
+}
+
+// DownloadFeeStatement downloads what the magazine owes a freelance writer:
+// a CSV file of their posts that carry a fee, newest first, which accounts
+// reconciles with the writer's invoice. The rows stream as they are read,
+// so a long-standing writer's statement never has to fit in memory. Only
+// admins, who see the fees, download one.
+type DownloadFeeStatement struct{}
+
+// Definition labels the action and lets it answer with the file.
+func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
+	return d.Label("Download fee statement").Icon("download").Downloads()
+}
+
+// Authorize lets the admins, who see the fees, download a statement.
+func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
+	if err := policies.ViewFee()(ctx, user); err != nil {
+		return auth.Deny("Only admins see what the magazine pays.")
+	}
+
+	return nil
+}
+
+// Handle streams the statement of member's posts that carry a fee.
+func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *models.User, _ struct{}) (*action.Result, error) {
+	posts := model.Query[models.Post]().Where("user_id", "=", member.ID).WhereNotNull("fee").Latest("created_at")
+
+	return action.Download(member.Name+" fee statement.csv", func(w io.Writer) error {
+		rows := csv.NewWriter(w)
+		if err := rows.Write([]string{"Title", "Published at", "Fee (VND)"}); err != nil {
+			return err
+		}
+		for post, err := range posts.Cursor(ctx) {
+			if err != nil {
+				return err
+			}
+			published := ""
+			if post.PublishedAt != nil {
+				published = post.PublishedAt.Format(time.RFC3339)
+			}
+			if err := rows.Write([]string{post.Title, published, strconv.FormatInt(*post.Fee, 10)}); err != nil {
+				return err
+			}
+		}
+		rows.Flush()
+
+		return rows.Error()
+	}), nil
 }
 
 // handedOver refuses to delete a staff member who still writes posts, which

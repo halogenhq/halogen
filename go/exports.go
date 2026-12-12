@@ -1,0 +1,678 @@
+package halogen
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"iter"
+	"net/http"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/cache"
+	"go.laravel.com/inertia"
+	"go.laravel.com/queue"
+	"go.laravel.com/rate"
+	"go.laravel.com/str"
+	"go.laravel.com/urls"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
+)
+
+// filesDirectory is the directory of the files disk that holds the queued
+// exports' and imports' files, by user.
+const filesDirectory = "halogen-files"
+
+// exportStreamLifetime is how long the link of a streamed export works.
+const exportStreamLifetime = 5 * time.Minute
+
+// ExportRangeRows is how many records each job of a queued export writes:
+// the plan freezes the list's keys in ranges of at most this many.
+const ExportRangeRows = 10_000
+
+// ExportPlanTimeout is how long the plan of a queued export may read the
+// list's keys for.
+const ExportPlanTimeout = 30 * time.Minute
+
+// exportChunk is how many records an export reads at a time.
+const exportChunk = 500
+
+// exportLimit is how many exports a user starts a minute.
+var exportLimit = rate.PerMinute(10)
+
+// exportRequest is the body of POST {resource}/exports, as the export's
+// dialog sends it: the list's query string, the chosen columns and format,
+// and the route keys of the selected records, or, with every matching
+// record selected, of those deselected since.
+type exportRequest struct {
+	Query   string   `json:"query,omitzero"`
+	Columns []string `json:"columns,omitzero"`
+	Format  string   `json:"format,omitzero"`
+	Keys    []string `json:"keys,omitzero"`
+	Except  []string `json:"except,omitzero"`
+}
+
+// pendingStream is a streamed export that waits for its link's visit.
+type pendingStream struct {
+	Owner    string        `json:"owner"`
+	Resource string        `json:"resource"`
+	Request  exportRequest `json:"request"`
+}
+
+// queuedExport is an export that a queue writes.
+type queuedExport struct {
+	ID      string        `json:"id"`
+	Origin  origin        `json:"origin"`
+	Request exportRequest `json:"request"`
+	Ranges  int           `json:"ranges"`
+	Rows    int           `json:"rows"`
+}
+
+// work is the directory of the export's frozen keys and written parts.
+func (e *queuedExport) work() string {
+	return filesDirectory + "/" + files.Owner(e.Origin.Owner) + "/" + e.Origin.Resource + "/" + e.ID
+}
+
+// file is the path of the export's file, of format.
+func (e *queuedExport) file(format bind.ExportFormat) string {
+	return exportFile(e.Origin.Owner, e.Origin.Resource, e.ID+"."+format.Extension())
+}
+
+func exportFile(owner, slug, name string) string {
+	return filesDirectory + "/" + files.Owner(owner) + "/" + slug + "/" + name
+}
+
+// storeExport answers POST {resource}/exports: a user whom the policy
+// doesn't let export gets a 403 before anything else is read, and starts
+// ten exports a minute. A list within the export's row cap streams its CSV
+// file from a signed link that works once, within five minutes, for the
+// user who started it; a larger list, an export that is always queued and
+// a file that doesn't stream run over a queue batch, and the list opens
+// again with a toast.
+func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Response {
+	if err := r.authorizeExport(req); err != nil {
+		return web.Fail(err)
+	}
+	if r.export == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	body, err := req.Bind[exportRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
+		return web.Fail(err)
+	}
+	_, format, err := r.chooseExport(req, p, body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	keys, err := r.exportKeys(req, body, r.export.MaxRows+1)
+	if err != nil {
+		return web.Fail(err)
+	}
+	slug := r.labels.Slug
+	if !r.export.Queued && format.IsStreamed() && len(keys) <= r.export.MaxRows {
+		token := str.Random(40)
+		pending := pendingStream{Owner: auth.ID(req), Resource: slug, Request: body}
+		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
+			return web.Fail(err)
+		}
+		location, err := urls.TemporarySignedRoute(req, p.routeName(slug, exportsRoute+".stream"), exportStreamLifetime, routeParams(req, "token", token)...)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return inertia.Location(location)
+	}
+	run := queuedExport{ID: str.ULID(), Origin: originOf(req, p, slug), Request: body}
+	if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
+		return web.Fail(err)
+	}
+	NewNotification(p.trans(req, "exports.queued.title", nil)).
+		Body(p.trans(req, "exports.queued.body", nil)).
+		Status(StatusInfo).
+		send(req)
+
+	return r.backToList(req, body.Query)
+}
+
+// backToList goes to the list with query, its query string.
+func (r *Resource[M, U]) backToList(ctx context.Context, query string) *web.Response {
+	list, err := r.IndexURL(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if query != "" {
+		list += "?" + query
+	}
+
+	return web.Redirect(list)
+}
+
+func exportStreamKey(token string) string { return "halogen.exports.stream:" + token }
+
+// chooseExport returns the columns that body chooses of the table that the
+// user sees, and its format: a column that the sheet doesn't have, a
+// choice of none, and a format that the export doesn't offer are a 422.
+func (r *Resource[M, U]) chooseExport(ctx context.Context, p *Panel[U], body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
+	format, ok := r.export.Format(body.Format)
+	if !ok {
+		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
+	}
+	sheet, err := r.userSheet(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	chosen, unknown, ok := sheet.Select(body.Columns)
+	switch {
+	case unknown != "":
+		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.unknown", map[string]string{"column": unknown}))
+	case !ok:
+		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.required", nil))
+	}
+
+	return chosen, format, nil
+}
+
+func exportInvalid(field, message string) error {
+	var invalid validation.Errors
+	invalid.Add(field, message)
+
+	return &web.InputError{Fields: invalid}
+}
+
+// userSheet returns the columns that the export may write for the user on
+// ctx, of the table as they see it.
+func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
+	table, err := bind.AdjustTable(ctx, r.list.Adjustments, r.declared.Table)
+	if err != nil {
+		return nil, err
+	}
+	list, withheld, err := r.list.For(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return r.sheet(bind.Withhold(table, withheld, list.Filters), withheld), nil
+}
+
+// exportKeys returns the keys of the records that body exports, in the
+// list's order: those that its query matches, with the table's defaults,
+// of the selected ones, at most limit of them unless it is 0.
+func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
+	list, withheld, err := r.list.For(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := bind.ParseQuery(body.Query, &r.list)
+	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	builder, err := bind.List(ctx, r.scoped(ctx), list, query, r.keyColumn)
+	if err != nil {
+		return nil, err
+	}
+	if body.Keys != nil {
+		builder = builder.WhereIn(r.routeKey, body.Keys)
+	}
+	if len(body.Except) > 0 {
+		builder = builder.WhereNotIn(r.routeKey, body.Except)
+	}
+	if limit > 0 {
+		builder = builder.Limit(limit)
+	}
+	keys, err := builder.Pluck[any](ctx, r.keyColumn)
+	for i, key := range keys {
+		if text, ok := key.([]byte); ok {
+			keys[i] = string(text)
+		}
+	}
+
+	return keys, err
+}
+
+// exportRows returns the rows of sheet's columns of the records whose keys
+// are keys, in their order, read exportChunk records at a time.
+func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
+	return func(yield func([]bind.ExportCell, error) bool) {
+		list, _, err := r.list.For(ctx)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		names := make([]string, len(sheet))
+		for i, column := range sheet {
+			names[i] = column.Name
+		}
+		zone := i18n.Timezone(ctx)
+		for chunk := range slices.Chunk(keys, exportChunk) {
+			builder := r.scoped(ctx).WhereIn(r.keyColumn, chunk)
+			if relations := slices.Compact(slices.Sorted(slices.Values(append(list.Relations(), r.export.Relations...)))); len(relations) > 0 {
+				builder = builder.With(relations...)
+			}
+			counts := slices.Concat(slices.Collect(mapValues(list.Counts)), slices.Collect(mapValues(r.export.Counts)))
+			if len(counts) > 0 {
+				builder = builder.WithCount(slices.Compact(slices.Sorted(slices.Values(counts)))...)
+			}
+			for _, aggregate := range slices.Concat(list.Aggregates, r.export.Aggregates) {
+				switch aggregate.Fn {
+				case "exists":
+					builder = builder.WithExists(aggregate.Relation)
+				case "sum":
+					builder = builder.WithSum(aggregate.Relation, aggregate.Column)
+				case "avg":
+					builder = builder.WithAvg(aggregate.Relation, aggregate.Column)
+				}
+			}
+			records, err := builder.Get(ctx)
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			byKey := map[string]int{}
+			attributes := make([]map[string]jsontext.Value, len(records))
+			for i := range records {
+				encoded, err := json.Marshal(&records[i])
+				if err == nil {
+					err = json.Unmarshal(encoded, &attributes[i])
+				}
+				if err != nil {
+					yield(nil, err)
+					return
+				}
+				byKey[keyOf(attributes[i][r.keyColumn])] = i
+			}
+			for _, key := range chunk {
+				i, ok := byKey[fmt.Sprint(key)]
+				if !ok {
+					continue
+				}
+				row := list.Row(&records[i], attributes[i], names)
+				for _, column := range r.export.Columns {
+					if column.Relation != "" {
+						row[column.Name] = bind.RelatedValues(attributes[i], column.Relation, column.Column)
+					} else if _, ok := row[column.Name]; !ok {
+						row[column.Name] = attributes[i][column.Name]
+					}
+				}
+				if !yield(sheet.Cells(&records[i], row, zone), nil) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func mapValues(values map[string]string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, value := range values {
+			if !yield(value) {
+				return
+			}
+		}
+	}
+}
+
+// keyOf returns a key's JSON as the text that fmt.Sprint writes of the key
+// that a query plucks.
+func keyOf(value jsontext.Value) string {
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+
+	return string(value)
+}
+
+// streamExport answers the signed link of a streamed export, once, for the
+// user who started it, with the file, which it writes while it reads the
+// records, within the export's timeout.
+func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Response {
+	if !req.HasValidSignature() {
+		return web.Abort(http.StatusForbidden)
+	}
+	if r.export == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	pending, ok, err := cache.Pull[pendingStream](req, exportStreamKey(req.PathValue("token")))
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case !ok || pending.Owner != auth.ID(req) || pending.Resource != r.labels.Slug:
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := r.authorizeExport(req); err != nil {
+		return web.Fail(err)
+	}
+	sheet, format, err := r.chooseExport(req, p, pending.Request)
+	if err != nil {
+		return web.Fail(err)
+	}
+	keys, err := r.exportKeys(req, pending.Request, r.export.MaxRows)
+	if err != nil {
+		return web.Fail(err)
+	}
+	headers, protected := sheet.Headers()
+
+	return web.StreamDownload(r.labels.Slug+"."+format.Extension(), func(w io.Writer) error {
+		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
+		defer cancel()
+		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, keys))
+	}).WithHeader("Content-Type", format.ContentType())
+}
+
+// downloadExport answers a queued export's link: the file of the user who
+// started it, while they may export the list.
+func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Response {
+	if r.export == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	name := req.PathValue("file")
+	id, extension, ok := strings.Cut(name, ".")
+	format := slices.IndexFunc(r.export.Formats, func(format bind.ExportFormat) bool { return format.Extension() == extension })
+	if !ok || len(id) != 26 || !isAlphanumeric(id) || format < 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := r.authorizeExport(req); err != nil {
+		return web.Fail(err)
+	}
+	disk := r.exportFiles(p).Use(req)
+	file, err := disk.ReadStream(req, exportFile(auth.ID(req), r.labels.Slug, name))
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.Attachment(r.labels.Slug+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+}
+
+func isAlphanumeric(text string) bool {
+	for _, char := range text {
+		if (char < '0' || char > '9') && (char < 'A' || char > 'Z') && (char < 'a' || char > 'z') {
+			return false
+		}
+	}
+
+	return true
+}
+
+// exportFiles returns where the export keeps its files: its own disk, or
+// the panel's files disk.
+func (r *Resource[M, U]) exportFiles(p *Panel[U]) files.Storage {
+	if r.export != nil && r.export.Disk != "" {
+		return files.Storage{Disk: r.export.Disk}
+	}
+
+	return p.files()
+}
+
+// planExport freezes the keys of the records that export writes, in the
+// list's order, in ranges of at most ExportRangeRows on the files disk,
+// once the user may still export the list.
+func (r *Resource[M, U]) planExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
+	if err := r.authorizeExport(ctx); err != nil {
+		return err
+	}
+	if _, _, err := r.chooseExport(ctx, p, export.Request); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, ExportPlanTimeout)
+	defer cancel()
+	keys, err := r.exportKeys(ctx, export.Request, 0)
+	if err != nil {
+		return err
+	}
+	disk := r.exportFiles(p).Use(ctx)
+	ranges := slices.Collect(slices.Chunk(keys, ExportRangeRows))
+	if len(ranges) == 0 {
+		ranges = [][]any{{}}
+	}
+	for i, keys := range ranges {
+		encoded, err := json.Marshal(keys)
+		if err != nil {
+			return err
+		}
+		if err := disk.Put(ctx, fmt.Sprintf("%s/%06d.keys", export.work(), i), encoded); err != nil {
+			return err
+		}
+	}
+	export.Ranges, export.Rows = len(ranges), len(keys)
+
+	return nil
+}
+
+// writeExportRange writes the rows of the export's range index as a part
+// of its file, once the user may still see the export's columns.
+func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *Panel[U], export *queuedExport, index int) error {
+	if err := r.authorizeExport(ctx); err != nil {
+		return err
+	}
+	sheet, _, err := r.chooseExport(ctx, p, export.Request)
+	if err != nil {
+		return web.Errorf(http.StatusForbidden, "the columns that the user may see changed during the export")
+	}
+	disk := r.exportFiles(p).Use(ctx)
+	frozen, err := disk.Get(ctx, fmt.Sprintf("%s/%06d.keys", export.work(), index))
+	if err != nil {
+		return err
+	}
+	var keys []jsontext.Value
+	if err := json.Unmarshal(frozen, &keys); err != nil {
+		return err
+	}
+	plain := make([]any, len(keys))
+	for i, key := range keys {
+		plain[i] = keyOf(key)
+	}
+	var part bytes.Buffer
+	for cells, err := range r.exportRows(ctx, sheet, plain) {
+		if err != nil {
+			return err
+		}
+		encoded, err := json.Marshal(cells)
+		if err != nil {
+			return err
+		}
+		part.Write(encoded)
+		part.WriteByte('\n')
+	}
+
+	return disk.Put(ctx, fmt.Sprintf("%s/%06d.part", export.work(), index), part.Bytes())
+}
+
+// finishExport writes the export's file from its parts, in order, and
+// tells the user who started it that it is ready, with its link.
+func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
+	sheet, format, err := r.chooseExport(ctx, p, export.Request)
+	if err != nil {
+		return err
+	}
+	disk := r.exportFiles(p).Use(ctx)
+	rows := func(yield func([]bind.ExportCell, error) bool) {
+		for i := range export.Ranges {
+			part, err := disk.Get(ctx, fmt.Sprintf("%s/%06d.part", export.work(), i))
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			lines := bufio.NewScanner(bytes.NewReader(part))
+			lines.Buffer(nil, 64<<20)
+			for lines.Scan() {
+				var cells []bind.ExportCell
+				if err := json.Unmarshal(lines.Bytes(), &cells); err != nil {
+					yield(nil, err)
+					return
+				}
+				if !yield(cells, nil) {
+					return
+				}
+			}
+		}
+	}
+	headers, protected := sheet.Headers()
+	var file bytes.Buffer
+	if err := format.Write(&file, headers, protected, rows); err != nil {
+		return err
+	}
+	if err := disk.Put(ctx, export.file(format), file.Bytes()); err != nil {
+		return err
+	}
+	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
+		return err
+	}
+	link, err := urls.Route(ctx, p.routeName(r.labels.Slug, exportsRoute+".show"), routeParams(ctx, "exports", "exports", "file", export.ID+"."+format.Extension())...)
+	if err != nil {
+		return err
+	}
+	notification := NewNotification(p.trans(ctx, "exports.completed.title", nil)).
+		Body(p.transChoice(ctx, "exports.completed.body", export.Rows)).
+		Status(StatusSuccess).
+		Actions(NewNotificationAction(p.trans(ctx, "exports.completed.download", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
+
+	return p.notifyQueued(ctx, notification)
+}
+
+// failExport deletes what the export froze and wrote, and tells the user
+// who started it that it failed.
+func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resource transfers[U], export *queuedExport) error {
+	disk := p.files().Use(ctx)
+	if storage, ok := resource.(interface{ exportFiles(*Panel[U]) files.Storage }); ok {
+		disk = storage.exportFiles(p).Use(ctx)
+	}
+	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
+		return err
+	}
+	notification := NewNotification(p.trans(ctx, "exports.failed.title", nil)).
+		Body(p.trans(ctx, "exports.failed.body", nil)).
+		Status(StatusDanger)
+
+	return p.notifyQueued(ctx, notification)
+}
+
+// notifyQueued tells the user on ctx what became of their queued export or
+// import, through the panel's database notifications.
+func (p *Panel[U]) notifyQueued(ctx context.Context, notification *Notification) error {
+	user := auth.User[U](ctx)
+	if p.notifications.store == nil || user == nil {
+		return nil
+	}
+
+	return notification.SendToDatabase(ctx, *user)
+}
+
+// exportPlan is the job that plans a queued export, then queues a batch of
+// one job per range of its keys.
+type exportPlan[U auth.Authenticatable] struct {
+	Export queuedExport `json:"export"`
+	User   *U           `json:"user" queue:"model"`
+}
+
+// Resource returns the slug of the resource that the job exports.
+func (j exportPlan[U]) Resource() string { return j.Export.Origin.Resource }
+
+// JobName names the job for the panel's user type.
+func (exportPlan[U]) JobName() string { return "halogen.exports.plan:" + userTypeName[U]() }
+
+// JobOptions gives the plan its timeout.
+func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: ExportPlanTimeout} }
+
+// Handle plans the export and queues its batch.
+func (j exportPlan[U]) Handle(ctx context.Context) error {
+	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
+	if err != nil {
+		return jobError(err)
+	}
+	if err := resource.planExport(ctx, p, &j.Export); err != nil {
+		return jobError(err)
+	}
+	jobs := make([]any, j.Export.Ranges)
+	for i := range jobs {
+		jobs[i] = exportRange[U]{Export: j.Export, Range: i, User: j.User}
+	}
+	done := exportDone[U](j)
+	_, err = queue.NewBatch(jobs...).Name("halogen.export." + j.Export.Origin.Resource).Then(done).Catch(done).Dispatch(ctx)
+
+	return err
+}
+
+// Failed deletes the frozen ranges and tells the user that the export
+// failed.
+func (j exportPlan[U]) Failed(ctx context.Context, _ error) error {
+	p, resource, resumed, err := resume(ctx, j.Export.Origin, j.User)
+	if err != nil {
+		return nil
+	}
+
+	return failExport(resumed, p, resource, &j.Export)
+}
+
+// exportRange is the job that writes one range of a queued export.
+type exportRange[U auth.Authenticatable] struct {
+	Export queuedExport `json:"export"`
+	Range  int          `json:"range"`
+	User   *U           `json:"user" queue:"model"`
+}
+
+// Resource returns the slug of the resource that the job exports.
+func (j exportRange[U]) Resource() string { return j.Export.Origin.Resource }
+
+// JobName names the job for the panel's user type.
+func (exportRange[U]) JobName() string { return "halogen.exports.range:" + userTypeName[U]() }
+
+// Handle writes the range's part of the file.
+func (j exportRange[U]) Handle(ctx context.Context) error {
+	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
+	if err != nil {
+		return jobError(err)
+	}
+
+	return jobError(resource.writeExportRange(ctx, p, &j.Export, j.Range))
+}
+
+// exportDone is the callback of a queued export's batch: it writes the file
+// once every range is written, or tells the user that the export failed.
+type exportDone[U auth.Authenticatable] struct {
+	Export queuedExport `json:"export"`
+	User   *U           `json:"user" queue:"model"`
+}
+
+// Resource returns the slug of the resource that the job exports.
+func (j exportDone[U]) Resource() string { return j.Export.Origin.Resource }
+
+// JobName names the callback for the panel's user type.
+func (exportDone[U]) JobName() string { return "halogen.exports.done:" + userTypeName[U]() }
+
+// Then writes the file and sends its link.
+func (j exportDone[U]) Then(ctx context.Context) error {
+	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
+	if err != nil {
+		return err
+	}
+
+	return resource.finishExport(ctx, p, &j.Export)
+}
+
+// Catch deletes what the export wrote and tells the user that it failed.
+func (j exportDone[U]) Catch(ctx context.Context, _ error) error {
+	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
+	if err != nil {
+		return err
+	}
+
+	return failExport(ctx, p, resource, &j.Export)
+}
+
+// userTypeName names U in the jobs' names, so that panels of different
+// users' types have jobs of their own.
+func userTypeName[U any]() string {
+	return reflect.TypeFor[U]().String()
+}

@@ -128,6 +128,9 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	if definition.requiresVersion {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no record's version to require", bound.Schema.Name)
 	}
+	if definition.downloads {
+		return nil, nil, fmt.Errorf("the %s action runs on no record: only a record action downloads", bound.Schema.Name)
+	}
 	if bound.Modal != nil {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so its modal has no record to start from: set ModalHeading, ModalDescription and the fields' defaults instead", bound.Schema.Name)
 	}

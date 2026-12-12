@@ -4,7 +4,11 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/export/xlsx"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -27,6 +31,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 			View:    policies.ViewSubscriber,
 			Update:  policies.ManageSubscriber,
 			Delete:  policies.ManageSubscriber,
+			Export:  policies.ExportSubscribers,
 		}).
 		CreatePageRedirectFunc(func(*models.Subscriber) halogen.RedirectPage { return halogen.RedirectPageIndex }).
 		Form(func(s *models.Subscriber) *form.Form {
@@ -60,7 +65,31 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 				),
 				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
 			)
-		})
+		}).
+		// The mailing list as a workbook, for the newsletter's mailing
+		// service and its sponsors' reports, or as a CSV file. A workbook
+		// can't stream, so the list opens again and the file arrives as a
+		// notification.
+		Export(func(*models.Subscriber) *export.Exporter {
+			return export.New().Formats(xlsx.Workbook{}, export.CSV{})
+		}).
+		// The sign-up sheets of the meetups and the lists of partner
+		// newsletters. A reader already on the list keeps their address and
+		// gets their name and editions updated, and a sheet without their
+		// last name keeps the one on the list; a new one starts the double
+		// opt-in, as one the team adds does.
+		Import(func(s *models.Subscriber) *imports.Importer {
+			return imports.New(
+				imports.NewColumn(&s.Email).RequiredMapping().Guess("E-mail", "Email address").Example("ann@example.com"),
+				imports.NewColumn(&s.FirstName).RequiredMapping().Example("Ann"),
+				imports.NewColumn(&s.LastName).IgnoreBlankState().Example("Lee"),
+				imports.NewColumn(&s.Interests).Example("weekly, events"),
+				imports.NewColumn(&s.Locale).Example("en"),
+			).ResolveRecord(&s.Email).FillOnCreate(&s.Source, "import")
+		}).
+		// A sponsor's report holds the readers who opted into its edition,
+		// which the team selects and exports.
+		ToolbarActions(action.NewExportBulkAction(), action.NewDeleteBulkAction())
 }
 
 // subscriberStatuses are the places of a reader in the double opt-in.

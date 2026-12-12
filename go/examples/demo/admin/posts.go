@@ -21,7 +21,9 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -262,15 +264,52 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			action.NewRecordAction(Publish{posts: posts}),
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
-		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
-		// An editor pulls the syndication partners' articles in from the
-		// list's header.
-		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
+		// The list as a spreadsheet, for the editors' weekly planning and
+		// the syndication partners, who pick its columns in the export's
+		// dialog, with each syndicated post's original URL and its tags.
+		Export(func(p *models.Post) *export.Exporter {
+			return export.New(
+				export.NewColumn(&p.CanonicalURL).Label("Original URL"),
+				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+			)
+		}).
+		// The partners' syndicated articles, from the spreadsheet their feeds
+		// export: each is filed by its original URL, so that importing the
+		// same feed again updates the articles rather than filing them
+		// twice. A partner's section that the magazine lacks files the
+		// article under News, and the partners write the day their licence
+		// ends day first.
+		Import(func(p *models.Post) *imports.Importer {
+			return imports.New(
+				imports.NewColumn(&p.Title).RequiredMapping().Example("Async traits land"),
+				imports.NewColumn(&p.CanonicalURL).Label("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
+				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
+				imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Fallback("News").Example("Rust"),
+				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
+			).ResolveRecord(&p.CanonicalURL)
+		}).
+		// The export sits with the selection's actions, as it exports what
+		// the list above it selects.
+		ToolbarActions(action.NewExportAction(), action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
+		// The partners' articles come in from above the list, by their feed
+		// or by their spreadsheet.
+		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
 		ViewHeaderActions(action.NewRecordAction(Publish{posts: posts}), openOriginal(), action.NewEditAction()).
 		RelationManagers(PostTags())
+}
+
+// dayFirst reads a day written day first, as 31/12/2026, as the date
+// field reads it.
+func dayFirst(cell string) string {
+	parts := strings.Split(cell, "/")
+	if len(parts) != 3 {
+		return cell
+	}
+
+	return fmt.Sprintf("%s-%02s-%02s", parts[2], parts[1], parts[0])
 }
 
 // savedPost returns the toast of a post's save, which tells whoever saved a

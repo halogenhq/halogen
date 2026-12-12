@@ -104,6 +104,8 @@ cases! {
     protected_state_forged_values => "protected-state/forged-values",
     protected_state_hidden_by_expression => "protected-state/hidden-by-expression",
     protected_state_relationship_scope => "protected-state/relationship-scope",
+    exports_forbidden => "exports/forbidden",
+    exports_queued => "exports/queued",
     imports_example => "imports/example",
     imports_import => "imports/import",
     actions_record_action => "actions/record-action",
