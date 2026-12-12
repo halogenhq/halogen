@@ -356,6 +356,23 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
+    /// The values that the table's [`loaded`](super::TextColumn::loaded) columns read for
+    /// `records`, by column name for each record in their order, rendered as
+    /// [`lazy_states`](Self::lazy_states) renders them: one call of each column's loader.
+    pub async fn loaded_states(&self, records: &[&M]) -> laravel::Result<Vec<Map<String, Value>>> {
+        let mut states = vec![Map::new(); records.len()];
+        for column in self.shown_columns() {
+            let Some(loading) = column.load(records) else {
+                continue;
+            };
+            for (state, mut value) in states.iter_mut().zip(loading.await?) {
+                column.render_value(&mut value);
+                state.insert(column.column().name().to_owned(), value);
+            }
+        }
+        Ok(states)
+    }
+
     /// Whether a column that the table shows is [`lazy`](super::TextColumn::lazy).
     pub fn has_lazy_columns(&self) -> bool {
         self.shown_columns().any(|column| column.is_lazy())

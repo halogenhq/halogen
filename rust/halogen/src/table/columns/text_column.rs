@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::marker::PhantomData;
 
 use serde::Serialize;
@@ -12,6 +14,7 @@ use crate::form::{self, List};
 use crate::model_column::{
     DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
 };
+use crate::resource::BoxFuture;
 use crate::schema::{
     self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
     ValueLabel,
@@ -56,6 +59,7 @@ pub struct TextColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::TextColumn,
     state: Option<State<M>>,
+    loader: Option<Loader<M>>,
     cells: CellStates<M>,
     rendering: Option<Rendering>,
     summaries: Vec<Summary>,
@@ -84,6 +88,10 @@ pub enum Stored {}
 #[derive(Debug)]
 pub enum Computed {}
 
+/// A [`TextColumn`] of values that one call reads for a page's records, from another service.
+#[derive(Debug)]
+pub enum Loaded {}
+
 /// A [`TextColumn`] of a column of a related record.
 #[derive(Debug)]
 pub enum Related {}
@@ -104,6 +112,9 @@ pub enum Joined {}
 
 /// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
+
+/// What a loaded column reads for a page's records, as JSON, in their order.
+type Loader<M> = Box<dyn Fn(&[&M]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
@@ -244,6 +255,46 @@ impl<M, V> TextColumn<M, V, Computed> {
     pub fn lazy(mut self) -> Self {
         self.builtin.lazy = true;
         self
+    }
+}
+
+impl<M, V> TextColumn<M, V, Loaded> {
+    /// Shows what `load` reads at once for the records of a page, under `name`, which also gives the
+    /// default label: values that another service holds, such as a post's page views in an analytics
+    /// API, as in `TextColumn::loaded("page_views", |post: &Post| post.id, analytics::page_views)`.
+    /// `load` takes the keys that `key` gives the page's records and answers a map from each key to
+    /// its value, and a record whose key the map lacks shows nothing.
+    ///
+    /// The column is [`lazy`](TextColumn::lazy): the cell shows a placeholder until the table shows
+    /// and asks for its page's values, so the rows don't wait for the service. A relation manager's
+    /// and a table widget's rows, which carry their lazy values with them, show none.
+    pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
+    where
+        M: 'static,
+        V: Serialize + Send + 'static,
+        K: Eq + Hash + Clone + Send + Sync + 'static,
+        F: Fn(&M) -> K + Send + Sync + 'static,
+        L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
+    {
+        let mut column = Self::of(Column::computed(name), None);
+        column.builtin.lazy = true;
+        column.loader = Some(Box::new(move |records: &[&M]| {
+            let keys: Vec<K> = records.iter().map(|record| key(record)).collect();
+            let loading = load(keys.clone());
+            Box::pin(async move {
+                let values = loading.await?;
+                Ok(keys
+                    .iter()
+                    .map(|key| {
+                        values
+                            .get(key)
+                            .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null))
+                    })
+                    .collect())
+            })
+        }));
+        column
     }
 }
 
@@ -397,6 +448,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             column,
             builtin: schema::TextColumn::default(),
             state,
+            loader: None,
             cells: CellStates::default(),
             rendering: None,
             summaries: Vec::new(),
@@ -941,6 +993,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
         self.builtin.lazy
     }
 
+    fn load(&self, records: &[&M]) -> Option<BoxFuture<'static, Vec<Value>>> {
+        self.loader.as_ref().map(|load| load(records))
+    }
+
     fn render_value(&self, value: &mut Value) {
         let Value::String(text) = value else { return };
         match self.rendering {
@@ -1381,6 +1437,45 @@ mod tests {
                 .icon_with(|_: &Post| None)
                 .cell_state(&Post)
                 .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_loaded_column_reads_a_pages_values_in_one_call() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let next = AtomicI64::new(0);
+        let table = Table::<Post>::new().columns((
+            TextColumn::computed("headline", |_: &Post| "Hello"),
+            TextColumn::loaded(
+                "views",
+                move |_: &Post| next.fetch_add(1, Ordering::SeqCst) + 1,
+                move |ids: Vec<i64>| {
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    async move {
+                        Ok(ids
+                            .into_iter()
+                            .filter(|id| *id == 1)
+                            .map(|id| (id, 120))
+                            .collect::<HashMap<_, _>>())
+                    }
+                },
+            ),
+        ));
+        assert!(table.has_lazy_columns());
+        let states = table.loaded_states(&[&Post, &Post]).await.expect("the values");
+        assert_eq!(
+            states.into_iter().map(Value::Object).collect::<Vec<_>>(),
+            [json!({ "views": 120 }), json!({ "views": null })]
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "one call reads the page");
+        assert_eq!(
+            table.lazy_states(&Post),
+            serde_json::Map::new(),
+            "no record computes its own"
         );
     }
 }

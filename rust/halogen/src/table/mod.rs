@@ -29,7 +29,7 @@ pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::select_column::SelectColumn;
-pub use columns::text_column::{Aggregated, Computed, Counted, Joined, Related, Stored, TextColumn};
+pub use columns::text_column::{Aggregated, Computed, Counted, Joined, Loaded, Related, Stored, TextColumn};
 pub use columns::text_input_column::TextInputColumn;
 pub use columns::toggle_column::ToggleColumn;
 pub use count::{limited_total, reversed_window};
@@ -148,6 +148,12 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn relationship(&self) -> Option<&crate::resource::RecordOptions> {
         None
     }
+
+    /// The values of a [`loaded`](TextColumn::loaded) column for `records`, in their order, which
+    /// one call reads for them all; none for any other column.
+    fn load(&self, _records: &[&M]) -> Option<crate::resource::BoxFuture<'static, Vec<Value>>> {
+        None
+    }
 }
 
 /// A filter of a `Table<M>`.
@@ -229,6 +235,14 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn is_lazy(&self) -> bool {
         (**self).is_lazy()
+    }
+
+    fn relationship(&self) -> Option<&crate::resource::RecordOptions> {
+        (**self).relationship()
+    }
+
+    fn load(&self, records: &[&M]) -> Option<crate::resource::BoxFuture<'static, Vec<Value>>> {
+        (**self).load(records)
     }
 }
 
