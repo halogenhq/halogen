@@ -50,13 +50,13 @@ pub fn panel() -> Panel<User> {
 | [Neutral color](#gray) | `gray` | `&str` | Neutral badges and controls |
 | [Registered colors](#register) | `register` | `&'static str` name and `&str` color | A color beside the six, which components select with `Color::custom` |
 
-Setting the same role or registered name twice keeps the last value. [Custom themes](../extending/themes.md) configure surfaces beyond the palette, and a theme's own `Colors` sets and registers colors the same way.
+Setting the same role or registered name twice keeps the last value. [Custom themes](../extending/themes.md) configure the surfaces beyond the palette, and a theme's own `Colors` sets and registers colors the same way.
 
 ## Semantic roles
 
 ### Primary accent [#primary]
 
-Primary colors mark the main action, links, selection, focus rings, active navigation and the first chart series:
+The primary color marks the main action, links, selection, focus rings, active navigation and the first chart series:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -86,11 +86,11 @@ Use `Color::Info` for informational badges, callouts and notices. [Information A
 
 ### Danger status [#danger]
 
-Use `Color::Danger` for destructive controls and failures. Keep the operation's label explicit as well. [Danger API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger).
+Use `Color::Danger` for destructive controls and failures, and keep the operation's label explicit as well. [Danger API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger).
 
 ### Neutral color [#gray]
 
-`Color::Gray` supplies a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray).
+`Color::Gray` gives a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray).
 
 ### Registered colors [#register]
 
@@ -110,7 +110,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A component selects it with `Color::custom`, wherever it takes a `Color`: a column's or an entry's color, a badge's value colors, an action or a notification. Declare it once as a constant:
+A component selects it with `Color::custom` wherever it takes a `Color`: a column's or an entry's color, a badge's value colors, an action or a notification. Declare it once as a constant:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::models::Product;
@@ -124,7 +124,7 @@ IconColumn::new(Product::featured).true_color(TEAL);
 # }
 ```
 
-`Color::custom` is a `const fn`, so a constant whose name isn't kebab-case fails to compile; a call outside a constant panics. The schema carries the color as `custom:teal`, and the renderer draws it from the shades that the panel derives for it.
+`Color::custom` is a `const fn`, so a constant whose name isn't kebab-case fails to compile, and a call outside a constant panics. The schema carries the color as `custom:teal`, and the renderer draws it from the shades that the panel derives for it.
 
 `register` panics for one of the six names, which their own methods set:
 
@@ -144,9 +144,11 @@ Use a semantic role when it already says what the color means; a registered colo
 
 Each role and each registered color produces solid, foreground, hover, subtle and text tokens in both modes. A registered color's tokens are `--custom-{name}`, `--custom-{name}-foreground`, `--custom-{name}-hover`, `--custom-{name}-subtle` and `--custom-{name}-text`, so a name never replaces one of the theme's tokens.
 
-Solid and hover foregrounds meet 4.5:1; colored text meets 4.5:1 against the theme surfaces and the subtle background. The primary ring and chart shade meet 3:1 against surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
+The foreground on the solid and on its hover meets 4.5:1, and colored text meets 4.5:1 against the theme's surfaces and the subtle background. The primary color's focus ring and chart shade meet 3:1 against the surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
 
-Derivation preserves hue in OKLCH while adjusting lightness and, for out-of-gamut colors, chroma. A custom theme changing the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
+Every shade keeps the color's hue in OKLCH. Each starts at the lightness of the default theme's own shade and moves lighter or darker until its contrast holds. The solid and its hover keep the color's whole chroma in light mode and 85 % of it in dark mode, so a large fill doesn't glare on the dark surfaces: `#3654d5` stays `#3654d5` in light mode and becomes `#4c6cd9` in dark mode. The subtle background, the text, the ring and the chart shade each cap the chroma at their own limit, and a color outside sRGB loses chroma until it fits.
+
+The shades are measured against the default theme's surfaces, so a custom theme that changes the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
 
 ## Testing
 
