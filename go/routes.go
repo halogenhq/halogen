@@ -29,8 +29,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
-			route.Get("/login", p.showLogin).Name("login")
-			route.Post("/login", p.login)
+			route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
+			route.Post("/"+p.loginSlug(), p.login)
 			p.passwordResetRoutes(route)
 		})
 		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))

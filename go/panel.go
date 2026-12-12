@@ -51,6 +51,7 @@ type Panel[U auth.Authenticatable] struct {
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	passwordReset         bool
+	account               accountOptions
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
 	checks                bootChecks

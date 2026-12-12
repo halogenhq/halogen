@@ -72,7 +72,7 @@ func (c *bootChecks) pluginOf(kind func(plugin installedPlugin) [2]int, index in
 func (p *Panel[U]) Check() error {
 	problems := append(p.problems(), p.notifications.problems(p.id)...)
 	problems = append(problems, p.pageProblems()...)
-	problems = append(problems, p.passwordResetProblems()...)
+	problems = append(problems, p.accountProblems()...)
 	for _, problem := range p.languages.boot() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
@@ -128,7 +128,7 @@ func (p *Panel[U]) slugProblems(resources [][2]string) []error {
 		taken = append(taken, [2]string{slug, owner})
 	}
 	for _, entry := range taken {
-		if first := firstSegment(entry[0]); first == "login" || slices.Contains(reservedSlugs, first) {
+		if first := firstSegment(entry[0]); slices.Contains(p.accountSlugs(), first) || slices.Contains(reservedSlugs, first) {
 			problems = append(problems, fmt.Errorf("halogen: %s has the slug %s, one of the panel's own paths, whose routes would answer in its place: give it another", entry[1], entry[0]))
 		}
 	}

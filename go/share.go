@@ -58,7 +58,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if logged == nil {
-		panel.LoginURL = new(urls.To(r, p.path+"/login"))
+		panel.LoginURL = new(urls.To(r, p.path+"/"+p.loginSlug()))
 	}
 	catalog := p.languages.catalog(r)
 
@@ -415,6 +415,9 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
+	if p.account.withoutRevealablePasswords {
+		panel.WithoutRevealablePasswords = new(true)
+	}
 	if !member {
 		return panel, nil
 	}

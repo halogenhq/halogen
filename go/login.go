@@ -21,11 +21,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The panel's login page, at {path}/login, logs a user in with their login,
-// such as their email address, and their password, when the panel's access
-// ability lets them in: a user whom it refuses fails as a wrong password
-// does. Each failure counts
-// against two limits, the login's at five a minute from one address, and
+// The panel's login page, at {path}/login unless LoginRouteSlug sets
+// another segment, logs a user in with their login, such as their email
+// address, and their password, when the panel's access ability lets them
+// in: a user whom it refuses fails as a wrong password does. Each failure
+// counts against two limits, the login's at five a minute from one address, and
 // the address's at five a minute whatever the login, and an attempt over
 // either is refused on the login field with the seconds to wait, whatever
 // its password, so that the form stays.
@@ -43,7 +43,7 @@ var loginLimit = rate.PerMinute(5)
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
 		Form:                    p.loginForm(r),
-		URL:                     urls.To(r, p.path+"/login"),
+		URL:                     urls.To(r, p.path+"/"+p.loginSlug()),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         schema.Null[string](),
 		SocialProviders:         []schema.SocialLoginProvider{},
@@ -57,19 +57,18 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 		return schema.Null[string]()
 	}
 
-	return schema.NewNullable(urls.To(ctx, p.path+"/forgot-password"))
+	return schema.NewNullable(urls.To(ctx, p.path+"/"+p.requestPasswordResetSlug()))
 }
 
 // loginForm returns the login form: the login, as an email address when the
-// panel's users log in with one, the password, revealable, and "Remember
-// me".
+// panel's users log in with one, the password, and "Remember me".
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	login := p.loginInputSchema(ctx)
 	login.Autofocus = new(true)
 	password := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,
-		Revealable:   new(true),
+		Revealable:   p.revealable(),
 		Type:         schema.TextInputTypePassword,
 	}
 	remember := &schema.Checkbox{FieldBase: schema.FieldBase{Name: "remember", Label: p.trans(ctx, "auth.login.fields.remember", nil)}}
@@ -113,8 +112,11 @@ func (p *Panel[U]) loginInput() (input any, login, password *string, remember *b
 
 // login logs the user in from the login page's form, throttled, and sends
 // them to the page they asked for before they logged in, or else to the
-// panel.
+// panel. An attempt that the throttle lets through answers once the
+// panel's timebox has passed since it came in, whether the account exists,
+// the password matches or the panel denies the user.
 func (p *Panel[U]) login(r *web.Request) *web.Response {
+	started := time.Now()
 	input, login, password, remember := p.loginInput()
 	loginRules := []validation.Rule{rule.Required}
 	if p.loginField == "email" {
@@ -156,6 +158,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 			user = nil
 		}
 	}
+	p.waitOut(r, started)
 	if user == nil {
 		for _, key := range keys {
 			if err := rate.Hit(r, key, loginLimit); err != nil {
@@ -199,7 +202,7 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	dispatch(r, LoggedOut{Panel: p.path, Actor: actor})
 	inertia.ClearHistory(r)
 
-	return web.Redirect(urls.To(r, p.path+"/login"))
+	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
 }
 
 // dispatch dispatches a security event, whose listeners' failure, such as
