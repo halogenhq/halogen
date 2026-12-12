@@ -4,16 +4,13 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"net/http"
 	"reflect"
-	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -169,8 +166,8 @@ type discussionContext struct {
 	// key is the record's primary key, as text, or for a page the current
 	// tenant's key, empty without one.
 	key string
-	// tenant is the segment of the tenant that the discussion is under, in
-	// a panel with tenants.
+	// tenant is the key, as text, of the tenant that the discussion is
+	// under, in a panel with tenants.
 	tenant string
 	// title is the record's title, or the page's.
 	title string
@@ -216,12 +213,12 @@ func (p *Panel[U]) recordDiscussion(ctx context.Context, resource AnyResource, k
 		return nil, err
 	}
 	tenant, _ := tenantOf(ctx)
-	channel, _ := recordChannel(p.path, tenant.segment, slug, record.Key)
+	channel, _ := recordChannel(p.path, tenant.Segment, slug, record.Key)
 
 	return &discussionContext{
 		contextType: slug,
 		key:         record.Key,
-		tenant:      tenant.segment,
+		tenant:      discussionTenant(ctx),
 		title:       record.Title,
 		link:        link,
 		url:         discussion,
@@ -256,16 +253,19 @@ func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key s
 	}
 	tenant, _ := tenantOf(ctx)
 	slug := page.pageSlug()
-	link := urls.To(ctx, p.under(ctx)+"/"+slug)
+	link, err := panelURL(ctx, slug, "show")
+	if err != nil {
+		return nil, err
+	}
 
 	return &discussionContext{
 		contextType: slug,
 		key:         key,
-		tenant:      tenant.segment,
+		tenant:      discussionTenant(ctx),
 		title:       page.pageTitle(),
 		link:        link,
 		url:         link + "/discussion",
-		channel:     resourceChannel(p.path, tenant.segment, slug),
+		channel:     resourceChannel(p.path, tenant.Segment, slug),
 		canPost:     true,
 		canModerate: canModerate,
 	}, nil
@@ -274,22 +274,17 @@ func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key s
 // currentPageDiscussion returns the discussion of page under the request's
 // tenant.
 func (p *Panel[U]) currentPageDiscussion(ctx context.Context, page discussedPage) (*discussionContext, error) {
-	key := ""
-	if tenant, ok := tenantOf(ctx); ok {
-		key = plainKey(tenant.key)
-	}
-
-	return p.pageDiscussion(ctx, page, key)
+	return p.pageDiscussion(ctx, page, discussionTenant(ctx))
 }
 
-// under returns the panel's path under the tenant of ctx's request.
-func (p *Panel[U]) under(ctx context.Context) string {
-	base := strings.TrimSuffix(p.path, "/")
+// discussionTenant returns the key, as text, of the tenant of ctx's
+// request, or "" outside one.
+func discussionTenant(ctx context.Context) string {
 	if tenant, ok := tenantOf(ctx); ok {
-		return base + "/" + tenant.segment
+		return plainKey(tenant.Key)
 	}
 
-	return base
+	return ""
 }
 
 // storedDiscussion returns the discussion that the table keys as
@@ -311,11 +306,11 @@ func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string
 }
 
 // reach returns the discussion that the table keys as contextType and key
-// under the tenant whose segment is tenant, as user reaches it now: when
-// they may open the panel, belong to the tenant in a panel with tenants, and
-// may read the discussion. A panel with tenants reaches nobody with a
-// discussion under no tenant. ctx carries the panel, and may carry another
-// user, whose request asks.
+// under the tenant whose key, as text, is tenant, as user reaches it now:
+// when they may open the panel, belong to the tenant in a panel with
+// tenants, and may read the discussion. A panel with tenants reaches nobody
+// with a discussion under no tenant. ctx carries the panel, and may carry
+// another user, whose request asks.
 func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant string) (*discussionContext, error) {
 	ctx = auth.WithUser(ctx, user)
 	if allowed, err := isAllowed(auth.Authorize(ctx, p.access)); !allowed || err != nil {
@@ -325,20 +320,11 @@ func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant 
 		if tenant == "" {
 			return nil, nil
 		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
-		if err != nil {
+		current, member, err := p.tenancy.membership(ctx, user, tenant)
+		if !member || err != nil {
 			return nil, err
 		}
-		req := builtRequest(request)
-		req.SetPathValue("tenant", tenant)
-		current, err := p.tenancy.identify(req, user)
-		if isPermanent(err) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		ctx = context.WithValue(ctx, tenantKey{}, current)
+		ctx = p.withTenant(ctx, current)
 	}
 	found, err := p.storedDiscussion(ctx, contextType, key)
 	if isPermanent(err) {

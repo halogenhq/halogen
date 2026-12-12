@@ -289,7 +289,7 @@ func (t *tenants[U, T]) membership(ctx context.Context, user *U, key string) (te
 		if err != nil {
 			return tenant.Current{}, false, err
 		}
-		if fmt.Sprint(current.Key) != key {
+		if plainKey(current.Key) != key {
 			continue
 		}
 		allowed, err := member.CanAccessTenant(ctx, &all[i])

@@ -309,8 +309,8 @@ func (e DiscussionChanged) BroadcastOn() []broadcast.Channel {
 
 // DiscussionDelivery is a discussion's notification to one user, which the
 // queue keeps until it is delivered: the panel that delivers it, by its ID,
-// the discussion as the table keys it, the segment of the tenant that the
-// message was posted under, why the message notifies the user, and the
+// the discussion as the table keys it, the key, as text, of the tenant that
+// the message was posted under, why the message notifies the user, and the
 // notification, whose action the delivery points at the page that the user
 // reaches the discussion through.
 type DiscussionDelivery struct {
@@ -395,15 +395,11 @@ func (p *Panel[U]) reached(ctx context.Context, key string, d DiscussionDelivery
 		return nil, schema.Notification{}, err
 	}
 	recipient := &users[0]
-	at := origin{Panel: p.id}
-	if d.Tenant != nil {
-		at.Tenant = *d.Tenant
-	}
-	_, req, err := restoreRequest(ctx, at, recipient)
+	_, req, err := restoreRequest(ctx, origin{Panel: p.id}, recipient)
 	if err != nil {
 		return nil, schema.Notification{}, err
 	}
-	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, at.Tenant)
+	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, deref(d.Tenant))
 	if err != nil || reached == nil {
 		return nil, schema.Notification{}, err
 	}
