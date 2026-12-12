@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -57,6 +58,7 @@ type Panel[U auth.Authenticatable] struct {
 	boundWidgets          []bind.Widget
 	home                  *homeURL[U]
 	notifications         panelNotifications
+	savedViews            *savedviews.Views
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	passwordReset         bool
