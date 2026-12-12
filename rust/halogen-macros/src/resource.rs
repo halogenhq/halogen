@@ -806,4 +806,47 @@ mod tests {
             .contains("nested resource")
         );
     }
+
+    #[test]
+    fn a_simple_resource_has_no_create_or_edit_page_header() {
+        let simple = |extra: TokenStream| {
+            expand(
+                quote!(model = Tag, policy = TagPolicy, simple),
+                quote!(
+                    impl TagResource {
+                        fn form(form: Form<Tag>) -> Form<Tag> {
+                            form
+                        }
+
+                        fn table(table: Table<Tag>) -> Table<Tag> {
+                            table
+                        }
+
+                        #extra
+                    }
+                ),
+            )
+        };
+        let tokens = simple(TokenStream::new()).unwrap().to_string();
+        assert!(
+            !tokens.contains("add :: < :: halogen :: action :: ViewAction >"),
+            "{tokens}"
+        );
+        for hook in ["create_header_actions", "edit_header_actions"] {
+            let name = quote::format_ident!("{hook}");
+            let error = simple(quote!(
+                fn #name(actions: Actions<Self>) -> Actions<Self> {
+                    actions
+                }
+            ))
+            .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "a simple resource creates and edits its records in its list's modals, which have no header, so \
+                     it has no `{hook}`: remove it, or remove `simple` to give the records their own pages"
+                )
+            );
+        }
+    }
 }

@@ -4,8 +4,8 @@
 
 use app::admin::resources::TagResource;
 use app::models::{Role, Tag};
-use halogen::Status;
 use halogen::testing::prelude::*;
+use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -234,5 +234,16 @@ async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
         .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+/// The modals that create and edit a tag have no header, so the tags offer no actions there: a simple
+/// resource's `create_header_actions` and `edit_header_actions` don't compile, and its edit page's
+/// default View and Delete aren't offered.
+#[laravel::test]
+async fn the_modals_have_no_header_actions(_app: Application) -> laravel::Result<()> {
+    let headers = TagResource::default().schema().page_headers();
+    assert!(headers.create.is_empty(), "{:?}", headers.create);
+    assert!(headers.edit.is_empty(), "{:?}", headers.edit);
     Ok(())
 }
