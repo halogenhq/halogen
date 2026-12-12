@@ -96,17 +96,17 @@ impl CommentResource {
     }
 
     /// The queue, newest first, which picks up new comments while a moderator works through it: a
-    /// reader's comment as the website announces it, the other moderators' work as they save it,
-    /// and a poll every 30 seconds behind both, which a moderator pauses. Moderators paste an exact
-    /// spam phrase into the search, and moderate from the row's actions, which lead each row, on
-    /// comfortable rows that read the comment's two lines, as the reader formatted them, and take a
-    /// tap on a phone, where each comment is a card. A click on a row selects it for the bulk
-    /// actions, its chevron opens the whole comment under it, and its status changes right in the
-    /// row, at once, as the moderator picks another. Spam reads in danger. The reader's email under
-    /// their name tells a regular from a spammer who changes names, and the exact time of a comment
-    /// shows on hover. The comment takes the room that the other columns leave. A phone's card
-    /// leads with the reader, the comment under them, and the status, which the moderator changes
-    /// there too, beside the time it arrived.
+    /// reader's comment as the website announces it, the other moderators' work as they save it, or
+    /// where no Reverb server reaches the panel, a poll every 30 seconds, which a moderator pauses.
+    /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
+    /// which lead each row, on comfortable rows that read the comment's two lines, as the reader
+    /// formatted them, and take a tap on a phone, where each comment is a card. A click on a row
+    /// selects it for the bulk actions, its chevron opens the whole comment under it, and its status
+    /// changes right in the row, at once, as the moderator picks another. Spam reads in danger. The
+    /// reader's email under their name tells a regular from a spammer who changes names, and the exact
+    /// time of a comment shows on hover. The comment takes the room that the other columns leave. A
+    /// phone's card leads with the reader, the comment under them, and the status, which the moderator
+    /// changes there too, beside the time it arrived.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
