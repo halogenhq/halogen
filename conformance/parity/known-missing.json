@@ -83,11 +83,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/table-counts",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/editable-columns",
             "phase": "P70"
         },

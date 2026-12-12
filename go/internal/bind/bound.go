@@ -217,6 +217,8 @@ type Table struct {
 	// Simple is whether the list pages by number without counting its
 	// records.
 	Simple bool
+	// CountLimit is the most records that the list counts, or 0 for all.
+	CountLimit int
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.

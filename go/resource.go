@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -1246,7 +1247,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
 	}
-	paginator, err := builder.Paginate(req, page)
+	paginator, err := r.paginate(req, builder, page)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1254,6 +1255,34 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
+}
+
+// paginate reads page of builder's records with their total. A table with a
+// CountLimit counts at most limit+1 records: past the limit, the total is
+// the records known to exist, the page's and one more when another follows,
+// and never less than limit+1.
+func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M], page pagination.Page) (*pagination.Paginator[M], error) {
+	limit := r.list.CountLimit
+	if limit == 0 {
+		return builder.Paginate(ctx, page)
+	}
+	counted, err := builder.Limit(limit + 1).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	size := max(page.Size, 1)
+	offset := page.Offset()
+	items, err := builder.Offset(offset).Limit(size + 1).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	total := counted
+	if counted > limit {
+		total = max(limit+1, offset+len(items))
+	}
+	items = items[:min(len(items), size)]
+
+	return pagination.New(items, total, page), nil
 }
 
 // filterIndicators returns the chips that say what query's filters keep, by
@@ -1279,7 +1308,7 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 
 // TabCounts returns how many records each tab that counts them keeps within
 // the resource's scope, by tab, each counted with the tab's constraints
-// alone.
+// alone, up to one past the table's CountLimit.
 func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error) {
 	counts := map[string]int64{}
 	for _, tab := range r.list.Tabs {
@@ -1289,6 +1318,9 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 		builder, err := bind.Constrain(ctx, r.scoped(ctx), tab.Constraints)
 		if err != nil {
 			return nil, err
+		}
+		if limit := r.list.CountLimit; limit > 0 {
+			builder = builder.Limit(limit + 1)
 		}
 		count, err := builder.Count(ctx)
 		if err != nil {

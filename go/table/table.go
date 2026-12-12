@@ -81,6 +81,7 @@ type Table struct {
 	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
+	countLimit            int
 	problems              []error
 }
 
@@ -423,6 +424,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	if t.searchPlaceholder != "" {
 		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
+	}
+	if t.countLimit > 0 {
+		table.CountLimit, table.Schema.CountLimit = t.countLimit, new(int64(t.countLimit))
+		problems = append(problems, t.countProblem())
 	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
