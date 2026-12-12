@@ -281,9 +281,10 @@ func (c *RegisteredPage[U]) boot() []error {
 	return append(problems, actionProblems...)
 }
 
-// bindHeaderActions binds items, a page's header actions, for the user type
-// user, and refuses an action that isn't a page's, that uploads files, or
-// that the header holds twice, and a key binding that the panel takes.
+// bindHeaderActions binds items, the header actions of a custom page, a
+// schema page or a dashboard, for the user type user, and refuses an action
+// that isn't a page's or that the header holds twice, and key bindings that
+// clash.
 func bindHeaderActions(items []ActionItem, user reflect.Type) ([]bind.ActionItem, []error) {
 	var bound []bind.ActionItem
 	var problems []error

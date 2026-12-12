@@ -53,6 +53,7 @@ type Panel[U auth.Authenticatable] struct {
 	dashboards            []DashboardPage[U]
 	widgets               []WidgetItem
 	boundWidgets          []bind.Widget
+	home                  *homeURL[U]
 	notifications         panelNotifications
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
