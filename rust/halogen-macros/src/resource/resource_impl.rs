@@ -97,6 +97,8 @@ const CAPABILITIES: [Capability; 13] = [
             "navigation_sort",
             "should_register_navigation",
             "navigation_badge",
+            "navigation_parent_item",
+            "navigation_active_icon",
             "sub_navigation",
             "page_heading",
             "has_record_headings",
@@ -362,6 +364,8 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
         icon: navigation_icon,
         group: navigation_group,
         sort: navigation_sort,
+        parent: navigation_parent_item,
+        active_icon: navigation_active_icon,
         should_register: should_register_navigation,
         badge: navigation_badge,
     } = navigation;
@@ -393,6 +397,14 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
             user: &'a #user,
         ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::Badge>>> {
             #navigation_badge
+        }
+
+        fn navigation_parent_item(&self) -> ::core::option::Option<::halogen::NavigationParent> {
+            #navigation_parent_item
+        }
+
+        fn navigation_active_icon(&self) -> ::core::option::Option<::halogen::Icon> {
+            #navigation_active_icon
         }
     }
 }
@@ -1053,6 +1065,8 @@ mod tests {
             icon: value.clone(),
             group: value.clone(),
             sort: value.clone(),
+            parent: value.clone(),
+            active_icon: value.clone(),
             should_register: true,
             badge: value.clone(),
         };

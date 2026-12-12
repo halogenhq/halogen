@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
-use crate::{Breadcrumb, Dashboard, Page, RecordActionState, SubNavigationItem, TableWidgetData, Widget};
+use crate::{
+    Breadcrumb, Dashboard, NavigationBadge, Page, RecordActionState, SubNavigationItem, TableWidgetData, Widget,
+};
 
 /// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
 /// sends the shared ones alone.
@@ -48,6 +50,17 @@ pub struct DashboardProps {
         with = "serde_with::rust::double_option"
     )]
     pub option_labels: Option<Option<OptionLabels>>,
+    /// A dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breadcrumbs: Vec<Breadcrumb>,
+    /// The sub-navigation of the cluster that the dashboard joins: the cluster's members that the
+    /// user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
+    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+    /// none when no member of the cluster has a badge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,
@@ -154,6 +167,10 @@ pub struct PagesShowProps {
     /// page's, the cluster's members that the user may open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
+    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
+    /// none when no member of the cluster has a badge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The page's discussion, when it has one.
     #[serde(
         default,

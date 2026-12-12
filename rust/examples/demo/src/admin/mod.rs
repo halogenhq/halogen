@@ -116,8 +116,6 @@ pub fn panel() -> Panel<User> {
                 .sort(1)
                 .visible_for(PostPolicy::create),
         )
-        // Categories file the posts, so the newsroom finds them under Posts.
-        .navigation_item(NavigationItem::resource::<resources::CategoryResource>().parent_item::<PostResource>())
         .navigation_item(
             NavigationItem::new("Analytics")
                 .url("https://analytics.theforge.example")

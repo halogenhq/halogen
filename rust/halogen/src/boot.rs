@@ -189,7 +189,7 @@ impl BootChecks {
     /// labels and key bindings.
     pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
-        self.slugs.push((self.owner(name), P::SLUG.to_owned()));
+        self.slugs.push((self.owner(name), AnyPage::slug(page).to_owned()));
         self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
         if is_blank(&P::title().text()) {
             self.problems
@@ -223,7 +223,7 @@ impl BootChecks {
             true => self
                 .slugs
                 .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
-            false => self.slugs.push((owner, D::SLUG.to_owned())),
+            false => self.slugs.push((owner, AnyPage::slug(dashboard).to_owned())),
         }
         self.custom_widgets(name, dashboard.widgets());
         let schema = dashboard.schema();

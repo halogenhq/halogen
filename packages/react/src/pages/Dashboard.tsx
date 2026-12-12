@@ -1,4 +1,5 @@
 import {
+    breadcrumbItems,
     linkCacheTags,
     readStorage,
     removeStorage,
@@ -11,6 +12,7 @@ import {
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { lazy, useEffect, useRef, type ReactNode } from 'react';
+import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
@@ -26,25 +28,28 @@ const PageHeaderActions = lazy(() =>
 
 /**
  * A dashboard: its filters, above its widgets or behind a Filters button in its header, and its widgets in a container
- * grid. The panel's home page without a dashboard shows a card for each page of its navigation instead.
+ * grid, beside the sub-navigation of the cluster that it joins. The panel's home page without a dashboard shows a card
+ * for each page of its navigation instead.
  */
-export default function Dashboard({ dashboard, filters, filterErrors, optionLabels }: Props) {
+export default function Dashboard({ dashboard, filters, filterErrors, optionLabels, subNavigation }: Props) {
     useRememberedFilters(dashboard, filterErrors);
     if (!dashboard) return <NavigationCards />;
     return (
-        <div className="flex flex-col gap-region">
-            {dashboard.filters && !dashboard.filtersInModal && (
-                // The form starts again from the values that the server read once a visit changes them.
-                <DashboardFilters
-                    key={JSON.stringify(filters ?? {})}
-                    dashboard={dashboard}
-                    values={(filters ?? {}) as FormStoreValues}
-                    errors={filterErrors ?? {}}
-                    optionLabels={optionLabels ?? undefined}
-                />
-            )}
-            <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
-        </div>
+        <SubNavigation items={subNavigation}>
+            <div className="flex flex-col gap-region">
+                {dashboard.filters && !dashboard.filtersInModal && (
+                    // The form starts again from the values that the server read once a visit changes them.
+                    <DashboardFilters
+                        key={JSON.stringify(filters ?? {})}
+                        dashboard={dashboard}
+                        values={(filters ?? {}) as FormStoreValues}
+                        errors={filterErrors ?? {}}
+                        optionLabels={optionLabels ?? undefined}
+                    />
+                )}
+                <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
+            </div>
+        </SubNavigation>
     );
 }
 
@@ -121,6 +126,7 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     ) : undefined;
     return {
         title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
+        breadcrumbs: breadcrumbItems(props.breadcrumbs),
         actions: filters || actions ? <DashboardHeader filters={filters} actions={actions} /> : undefined,
     };
 };

@@ -32,7 +32,7 @@ use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager};
 use crate::schema::{self, Icon};
@@ -230,6 +230,18 @@ pub trait ResourceNavigation<U>: Send + Sync {
     fn should_register_navigation(&self) -> bool;
     /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+
+    /// The resource or the page whose item the resource's item nests under, as
+    /// `navigation_parent_item = PostResource` sets it. None by default.
+    fn navigation_parent_item(&self) -> Option<NavigationParent> {
+        None
+    }
+
+    /// The icon in place of the resource's item's icon while one of its pages is open, as
+    /// `navigation_active_icon = Icon::FolderOpen` sets it. None by default.
+    fn navigation_active_icon(&self) -> Option<Icon> {
+        None
+    }
 
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {

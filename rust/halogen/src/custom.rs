@@ -27,6 +27,7 @@ use serde_json::Value;
 
 use crate::Panel;
 use crate::action::{Input, PageActions};
+use crate::cluster::ClusterInfo;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, field};
 use crate::http::PanelUser;
@@ -34,7 +35,7 @@ use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Searchable};
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
 /// The boxed future of a write that a page's [`transaction`](CustomPage::transaction) runs, as
@@ -546,8 +547,21 @@ pub trait CustomPage: Send + Sync + 'static {
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
 
+    /// The resource or the page whose item its item nests under, such as
+    /// `Some(NavigationParent::of::<PostResource>())`.
+    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
+
+    /// The icon in place of its item's icon while the page is open.
+    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
+
     /// Whether the sidebar has an item for the page.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
+
+    /// The [`Cluster`](crate::Cluster) that the page joins, such as
+    /// `Some(ClusterInfo::of::<WebsiteCluster>())`: the page lives under the cluster's path, as
+    /// `{panel}/website/reports`, starts its breadcrumbs with the cluster's and shows the cluster's
+    /// sub-navigation in place of an item in the panel's navigation.
+    const CLUSTER: Option<ClusterInfo> = None;
 
     /// How wide the page's content is at most, or the panel's
     /// [`max_content_width`](crate::Panel::max_content_width).
@@ -639,6 +653,8 @@ impl<P: CustomPage> PanelPage for P {
     type User = <P as CustomPage>::User;
 
     const SLUG: &'static str = <P as CustomPage>::SLUG;
+
+    const CLUSTER: Option<ClusterInfo> = <P as CustomPage>::CLUSTER;
 
     fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
         <P as CustomPage>::transaction(enabled, write)
@@ -871,7 +887,7 @@ impl<P: CustomPage> RegisteredPage<P> {
     /// The page for the panel `I`, which shows it as `options` say.
     pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
-            path: options.path(P::SLUG, None),
+            path: options.path(P::SLUG, P::CLUSTER),
             options,
             routes: Self::add_routes::<I>,
             actions: P::header_actions(PageActions::new()),
@@ -922,6 +938,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
+                parent: P::NAVIGATION_PARENT_ITEM,
+                active_icon: P::NAVIGATION_ACTIVE_ICON,
             })
         })
     }
@@ -962,6 +980,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         })
     }
 
+    fn cluster(&self) -> Option<ClusterInfo> {
+        P::CLUSTER
+    }
+
     fn routes(&self, route: &mut Router) {
         (self.routes)(self, route);
     }
@@ -970,7 +992,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 /// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
 /// content's width, the actions in its header that the user may see, as `headerActions`, and the
 /// props that the page gives the user for the query string's parameters, which a partial reload of
-/// `props` asks for alone.
+/// `props` asks for alone. A page of a cluster starts its breadcrumbs with the cluster's and shows
+/// the cluster's sub-navigation.
 pub async fn show<P: CustomPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -983,19 +1006,20 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
+    let cluster = page
+        .cluster()
+        .map(|cluster| crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title));
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
-    Ok(inertia::render(
-        P::COMPONENT,
-        props! {
-            title => title,
-            maxContentWidth => P::MAX_CONTENT_WIDTH,
-            headerActions => header.actions,
-            actionStates => header.states,
-            props => inertia::lazy(async move || P::props(&user, query).await),
-        },
-    )
-    .without_ssr())
+    let mut props = props! {
+        title => title,
+        maxContentWidth => P::MAX_CONTENT_WIDTH,
+        headerActions => header.actions,
+        actionStates => header.states,
+        props => inertia::lazy(async move || P::props(&user, query).await),
+    };
+    props.extend(cluster.into_iter().flatten());
+    Ok(inertia::render(P::COMPONENT, props).without_ssr())
 }
 
 /// `component`, which names a registered component.

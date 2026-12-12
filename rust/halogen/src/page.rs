@@ -25,7 +25,7 @@ use crate::http::handlers::field_options::{form_options, related_models, related
 use crate::http::handlers::{form_action_runs, form_states, page_action_runs, pages};
 use crate::http::precognition::{self, HandlePrecognitiveRequests, Precognition};
 use crate::i18n::Label;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
@@ -106,6 +106,14 @@ pub trait Page: PanelPage {
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
+
+    /// The resource or the page whose item its item nests under, as in
+    /// `navigation_parent_item = PostResource` on `#[halogen::page]`.
+    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
+
+    /// The icon in place of its item's icon while the page is open, as in
+    /// `navigation_active_icon = Icon::Settings2` on `#[halogen::page]`.
+    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
 
     /// Whether the sidebar has an item for the page.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
@@ -275,9 +283,9 @@ pub trait PanelPage: Send + Sync + 'static {
     const SLUG: &'static str;
 
     /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
-    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
-    /// and shows in the cluster's sub-navigation rather than the panel's navigation. Custom pages
-    /// and dashboards join none.
+    /// `#[halogen::page]`, a custom page's [`CLUSTER`](crate::custom::CustomPage::CLUSTER), or a
+    /// dashboard's own: the page lives under the cluster's path, as `{panel}/website/settings`, and
+    /// shows in the cluster's sub-navigation rather than the panel's navigation.
     const CLUSTER: Option<ClusterInfo> = None;
 
     /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
@@ -536,6 +544,8 @@ pub(crate) struct Navigation {
     pub icon: Option<Icon>,
     pub group: Option<&'static (dyn HasLabel + Sync)>,
     pub sort: Option<i32>,
+    pub parent: Option<NavigationParent>,
+    pub active_icon: Option<Icon>,
 }
 
 /// The badge of a page's sidebar item for a user, which [`PageOptions::navigation_badge`] sets.
@@ -657,6 +667,7 @@ impl<U> PageOptions<U> {
             icon: navigation.icon,
             group: self.group.unwrap_or(navigation.group),
             sort: self.sort.or(navigation.sort),
+            ..navigation
         }
     }
 
@@ -868,6 +879,8 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
+                parent: P::NAVIGATION_PARENT_ITEM,
+                active_icon: P::NAVIGATION_ACTIVE_ICON,
             })
         })
     }
@@ -1790,6 +1803,8 @@ mod tests {
             icon: None,
             group: page,
             sort: None,
+            parent: None,
+            active_icon: None,
         };
         options.navigation(navigation).group.map(HasLabel::label)
     }

@@ -161,7 +161,8 @@ pub struct Panel {
     /// Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_topbar: bool,
-    /// Where a record's sub-navigation shows, at the start of the page's content unless set.
+    /// Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless
+    /// set.
     #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
     pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.

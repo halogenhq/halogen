@@ -7,15 +7,19 @@ use std::sync::Arc;
 use laravel::inertia;
 
 use super::NavigationBuilder;
-use super::build::{Found, can_open_activity, find, is_visible, own_item, page_url, resource_type, resource_url};
+use super::build::{
+    Found, can_open, can_open_activity, find, is_visible, own_item, page_url, resource_type, resource_url,
+};
 use super::items::{Badge, NavigationItem};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 
 /// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
-/// page that it stands for. An item hidden from the user has none, and so has the Activity item of a
-/// user whom the page's ability turns away.
+/// page that it stands for. An item that the user doesn't see has none: one that its `visible`
+/// hides, one of a resource that they may not list, of a page that they may not open or that has no
+/// item, of a cluster none of whose members they may open, and the Activity item of a user whom the
+/// page's ability turns away.
 async fn item_badge<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -26,29 +30,25 @@ async fn item_badge<U: PanelUser>(
     {
         return Ok(None);
     }
-    let badge = match (
-        &item.badge,
-        item.registered().and_then(|registered| find(panel, registered.id)),
-    ) {
+    let target = item.registered().and_then(|registered| find(panel, registered.id));
+    let shown = match &target {
+        Some(Found::Resource(resource)) => resource.authorization().can_view_any(Some(user)).await?,
+        Some(Found::Page(page)) => page.navigation().is_some() && can_open(panel, user, *page).await?,
+        None => item.registered().is_none(),
+    };
+    if !shown {
+        return Ok(None);
+    }
+    let badge = match (&item.badge, target) {
         (Some(badge), _) => badge(user.clone()).await?,
-        (None, Some(Found::Resource(resource))) => {
-            let Some(badge) = resource.navigation().navigation_badge(user) else {
-                return Ok(None);
-            };
-            if !resource.authorization().can_view_any(Some(user)).await? {
-                return Ok(None);
-            }
-            badge.await?
-        }
-        (None, Some(Found::Page(page))) => {
-            let Some(badge) = page.navigation_badge(user) else {
-                return Ok(None);
-            };
-            if !page.can_access(user).await? {
-                return Ok(None);
-            }
-            badge.await?
-        }
+        (None, Some(Found::Resource(resource))) => match resource.navigation().navigation_badge(user) {
+            Some(badge) => badge.await?,
+            None => None,
+        },
+        (None, Some(Found::Page(page))) => match page.navigation_badge(user) {
+            Some(badge) => badge.await?,
+            None => None,
+        },
         (None, None) => None,
     };
     match badge {
