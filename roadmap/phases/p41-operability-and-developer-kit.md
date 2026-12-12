@@ -1,6 +1,6 @@
 # P41: Operability and developer kit
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** 9.5 d (+6 d for the v1 audit additions)
 - **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
 

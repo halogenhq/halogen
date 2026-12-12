@@ -1,6 +1,6 @@
 # P39: Durable background work
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** 6.5 d (+2 d for the v1 audit additions)
 - **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
 
