@@ -285,29 +285,9 @@ func (d *Dashboard[U, F]) boot() error {
 		}
 	}
 	d.boundWidgets = widgets
-	actionTarget := bind.ActionTarget{User: reflect.TypeFor[U]()}
-	var header []schema.Action
-	seen := map[string]bool{}
-	for _, item := range d.actions {
-		bound, err := item.BindAction(actionTarget)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("its header actions: %w", err))
-			continue
-		}
-		for _, action := range bind.Actions([]bind.ActionItem{bound}) {
-			name := action.Schema.Name
-			switch {
-			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
-				problems = append(problems, fmt.Errorf("its header action %s runs on a record, but a dashboard has none: use action.NewPageAction", name))
-			case seen[name]:
-				problems = append(problems, fmt.Errorf("its header actions hold the %s action twice: show it once", name))
-			}
-			seen[name] = true
-			header = append(header, action.Schema)
-		}
-		d.boundActions = append(d.boundActions, bound)
-	}
-	problems = append(problems, keyBindingClashes("header", header, nil)...)
+	actions, actionProblems := bindHeaderActions(d.actions, reflect.TypeFor[U]())
+	d.boundActions = actions
+	problems = append(problems, actionProblems...)
 	d.bootErr = errors.Join(problems...)
 
 	return d.bootErr
