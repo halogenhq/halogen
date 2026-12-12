@@ -1366,6 +1366,10 @@ mod tests {
         );
         assert!(expanded.contains("fn queue_run"), "{expanded}");
         assert!(
+            expanded.contains("impl :: halogen :: action :: QueuedActions for PostsRelationManager"),
+            "`halogen::testing` finds the manager's jobs through it: {expanded}"
+        );
+        assert!(
             expanded.contains("fn queued_actions (& self)"),
             "the boot asks the manager for its queued actions: {expanded}"
         );

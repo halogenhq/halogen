@@ -2,10 +2,11 @@ use laravel::Application;
 use laravel::queue::{PushedBatch, QueueFake};
 use laravel::testing::{RunsWorkflows, TestWorkflow};
 
-use crate::Resource;
 use crate::action::queued::BATCH_PREFIX;
 use crate::action::{ActionName, QueuedActions};
 use crate::import::{DurableImport, QueuedImport};
+use crate::relation_manager::{ManagesRelation, OwnedBy};
+use crate::{ModelResource, Resource};
 
 /// Assertions on the queued actions' runs that laravel-rust's queue fake recorded, which it holds
 /// without running their jobs, and the jobs themselves, for a test to run one at a time (D35):
@@ -51,12 +52,24 @@ pub trait QueueAssertions {
     /// The jobs and the callback of the run of one of `R`'s own actions that was queued last, which
     /// laravel-rust's `app.job(..)` and `app.callback(..)` run, as workers would, with the records
     /// or the user's access changing between them. A run of a relation manager's action on one of
-    /// `R`'s records is the manager's, whose jobs are of its own type.
+    /// `R`'s records is the manager's, which [`queued_relation_manager_run`](Self::queued_relation_manager_run)
+    /// finds.
     ///
     /// # Panics
     ///
     /// Panics when no run of `R`'s actions was queued.
     fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished);
+
+    /// The jobs and the callback of the run of an action of the relation manager `M`, on a record of
+    /// `R`, that was queued last, as [`queued_run`](Self::queued_run) finds a resource's.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no run of `M`'s actions was queued.
+    fn queued_relation_manager_run<R, M, U>(&self) -> (Vec<M::Job>, M::Finished)
+    where
+        R: Resource<U> + ModelResource + Default,
+        M: ManagesRelation<U> + OwnedBy<R::Model> + QueuedActions + Default;
 }
 
 impl QueueAssertions for QueueFake {
@@ -84,32 +97,43 @@ impl QueueAssertions for QueueFake {
 
     #[track_caller]
     fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished) {
-        let prefix = format!("{BATCH_PREFIX}{}.", R::default().identity().slug());
-        let batch = self
-            .batches()
-            .into_iter()
-            .rfind(|batch| {
-                batch.name().is_some_and(|name| name.starts_with(&prefix)) && batch.jobs().get::<R::Job>(0).is_some()
-            })
-            .unwrap_or_else(|| {
-                panic!(
-                    "expected a queued run of an action of `{}`",
-                    R::default().identity().slug()
-                )
-            });
-        let jobs = batch.jobs();
-        let runs = (0..jobs.len())
-            .map(|index| {
-                let job = jobs.get::<R::Job>(index).expect("each job of the batch runs a chunk");
-                R::Job::clone(&job)
-            })
-            .collect();
-        let finished = batch
-            .finally()
-            .get::<R::Finished>(0)
-            .expect("the batch has its callback");
-        (runs, R::Finished::clone(&finished))
+        let slug = R::default().identity().slug().to_owned();
+        queued_batch::<R>(self, &format!("{BATCH_PREFIX}{slug}."), &slug)
     }
+
+    #[track_caller]
+    fn queued_relation_manager_run<R, M, U>(&self) -> (Vec<M::Job>, M::Finished)
+    where
+        R: Resource<U> + ModelResource + Default,
+        M: ManagesRelation<U> + OwnedBy<R::Model> + QueuedActions + Default,
+    {
+        let run = format!("{}.{}", R::default().identity().slug(), M::default().relationship());
+        queued_batch::<M>(self, &format!("{BATCH_PREFIX}{run}."), &run)
+    }
+}
+
+/// The jobs and the callback of the last batch named under `prefix` whose jobs are `Q`'s.
+#[track_caller]
+fn queued_batch<Q: QueuedActions>(queue: &QueueFake, prefix: &str, of: &str) -> (Vec<Q::Job>, Q::Finished) {
+    let batch = queue
+        .batches()
+        .into_iter()
+        .rfind(|batch| {
+            batch.name().is_some_and(|name| name.starts_with(prefix)) && batch.jobs().get::<Q::Job>(0).is_some()
+        })
+        .unwrap_or_else(|| panic!("expected a queued run of an action of `{of}`"));
+    let jobs = batch.jobs();
+    let runs = (0..jobs.len())
+        .map(|index| {
+            let job = jobs.get::<Q::Job>(index).expect("each job of the batch runs a chunk");
+            Q::Job::clone(&job)
+        })
+        .collect();
+    let finished = batch
+        .finally()
+        .get::<Q::Finished>(0)
+        .expect("the batch has its callback");
+    (runs, Q::Finished::clone(&finished))
 }
 
 /// The name and the number of jobs of each queued action's batch that `queue` recorded.
