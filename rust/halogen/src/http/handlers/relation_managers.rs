@@ -60,8 +60,11 @@ async fn bind_on<'a, U: PanelUser>(
     relation: &str,
     page: RecordPage,
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
-    let resource = panel.find(slug)?;
-    let registered = resource
+    // A nested resource bound to its parent record finds the owner under that record, and shares
+    // the managers of the resource as the panel registered it.
+    let resource = panel.resource_at(user, slug).await?;
+    let registered = panel
+        .registered(slug)?
         .schema()
         .relation_managers()
         .iter()

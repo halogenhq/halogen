@@ -35,35 +35,26 @@ pub(crate) struct NestedImpl {
     pub methods: TokenStream,
 }
 
-/// The check that a nested resource has none of the parts whose routes name the resource by its slug
-/// alone, which reach no parent record: its pages live under a parent record.
+/// The check that a nested resource's `navigation_badge` counts under one parent record: its badge
+/// shows on the item of its list in the parent record's sub-navigation, so it takes the user and the
+/// parent record, as `fn navigation_badge(user: &User, meetup: &Meetup) -> Option<Badge>`.
 pub(super) fn check_nested_hooks(declaration: &Declaration) -> syn::Result<()> {
-    if declaration.args.parent.is_none() {
+    let (Some(parent), Some(badge)) = (&declaration.args.parent, declaration.function("navigation_badge")) else {
+        return Ok(());
+    };
+    if badge.sig.inputs.len() == 2 {
         return Ok(());
     }
-    for (hook, what) in [
-        ("export", "an export"),
-        ("import", "an import"),
-        ("toolbar_actions", "bulk actions"),
-        ("index_header_actions", "the list's header actions"),
-        ("relation_managers", "relation managers"),
-        ("record_sub_navigation", "a sub-navigation of its own"),
-        ("header_widgets", "widgets"),
-        ("footer_widgets", "widgets"),
-        ("navigation_badge", "a navigation badge"),
-        ("badge", "a navigation badge"),
-    ] {
-        if let Some(function) = declaration.function(hook) {
-            return Err(syn::Error::new_spanned(
-                &function.sig.ident,
-                format!(
-                    "a nested resource can't have {what}: its pages live under its parent record, whose \
-                     sub-navigation leads to them"
-                ),
-            ));
-        }
-    }
-    Ok(())
+    let parent = quote!(#parent).to_string().replace(' ', "");
+    Err(syn::Error::new_spanned(
+        &badge.sig.ident,
+        format!(
+            "a nested resource's badge shows on its parent record's sub-navigation, so its `navigation_badge` takes \
+             the parent record too: `fn navigation_badge(user: &{}, parent: &<{parent} as ModelResource>::Model) -> \
+             Option<Badge>`",
+            declaration.user_name,
+        ),
+    ))
 }
 
 pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
@@ -303,9 +294,16 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             problems.extend(::halogen::macro_support::nested_problems(
                 ::core::stringify!(#resource),
                 &(#labels).slug,
-                &form,
-                &table,
             ));
+            // The panel binds a parent from a resource of its own, so a nested resource nests one level deep.
+            let parent = <#parent as ::core::default::Default>::default();
+            if ::halogen::ResourceIdentity::<#user>::parent_model(&parent).is_some() {
+                problems.push(::std::format!(
+                    "{} nests under {}, which is nested itself: nest it under a resource of its own",
+                    ::core::stringify!(#resource),
+                    ::core::stringify!(#parent),
+                ));
+            }
         },
         bound: Some(NestedImpl {
             target: quote!(Nested),
@@ -319,5 +317,97 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             write_target: quote!(Nested),
             methods: parent_model_method,
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resource::declared;
+
+    fn agenda_item(extra: TokenStream, test: impl FnOnce(&Declaration)) {
+        declared(
+            quote!(
+                model = AgendaItem,
+                policy = AgendaItemPolicy,
+                parent = MeetupResource,
+                parent_relationship = AgendaItem::meetup
+            ),
+            quote!(impl AgendaItemResource { #extra }),
+            test,
+        );
+    }
+
+    #[test]
+    fn a_nested_resource_takes_every_hook() {
+        let hooks = quote!(
+            fn export(export: ExportAction<AgendaItem>) -> ExportAction<AgendaItem> {
+                export
+            }
+
+            fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+                actions
+            }
+
+            fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+                widgets
+            }
+
+            fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+                pages
+            }
+        );
+        agenda_item(hooks, |declaration| assert!(check_nested_hooks(declaration).is_ok()));
+    }
+
+    #[test]
+    fn a_nested_resources_badge_takes_its_parent_record() {
+        let two = quote!(
+            async fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+                Ok(None)
+            }
+        );
+        agenda_item(two, |declaration| assert!(check_nested_hooks(declaration).is_ok()));
+        let one = quote!(
+            fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+                Ok(None)
+            }
+        );
+        agenda_item(one, |declaration| {
+            let error = check_nested_hooks(declaration).unwrap_err().to_string();
+            assert!(
+                error.ends_with(
+                    "`fn navigation_badge(user: &User, parent: &<MeetupResource as ModelResource>::Model) -> \
+                     Option<Badge>`"
+                ),
+                "{error}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_nested_resource_refuses_a_parent_that_is_nested_itself() {
+        let expanded = crate::resource::expand(
+            quote!(
+                model = AgendaItem,
+                policy = AgendaItemPolicy,
+                parent = MeetupResource,
+                parent_relationship = AgendaItem::meetup
+            ),
+            quote!(
+                impl AgendaItemResource {
+                    fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
+                        form
+                    }
+
+                    fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
+                        table
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(expanded.contains("which is nested itself"), "{expanded}");
     }
 }

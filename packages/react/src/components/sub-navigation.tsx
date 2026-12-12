@@ -21,8 +21,8 @@ type Props = {
  * a column of links beside the content on wide screens; above the content, `top`, it is a row of links. On narrow
  * screens it is always a row above the content, which scrolls sideways and fades at an edge where links scroll out of
  * view. Its links are navigation items' height, which a coarse pointer grows to 44 px, and the open page's link is the
- * current page for assistive technology. A cluster's links carry the badges of its members, which the page loads after
- * it shows. A page without items shows its content alone.
+ * current page for assistive technology. A cluster's links carry the badges of its members, and a record's those of the
+ * resources nested under it, which the page loads after it shows. A page without items shows its content alone.
  */
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();

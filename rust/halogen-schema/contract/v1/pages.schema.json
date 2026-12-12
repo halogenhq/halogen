@@ -2179,7 +2179,7 @@
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"
                             },
-                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: a record\npage's are those of the resources nested under its record, and a cluster's page's those of the\ncluster's members. None when no item has a badge.",
                             "type": "object"
                         },
                         "table": {
@@ -2627,7 +2627,7 @@
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"
                             },
-                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's\nare those of the resources nested under it, and the cluster's those of its members. None when no\nitem has a badge.",
                             "type": "object"
                         }
                     },
@@ -2884,7 +2884,7 @@
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"
                             },
-                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested\nresource's parent record's are those of the resources nested under that record, and the cluster's\nthose of its members. None when no item has a badge.",
                             "type": "object"
                         },
                         "summaries": {
@@ -2987,6 +2987,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the owner record's sub-navigation, by item URL, which the page loads after it\nshows: those of the resources nested under the record. None when none of them has a badge.",
+                            "type": "object"
                         },
                         "title": {
                             "description": "The page's title, the manager's label.",
@@ -3202,7 +3209,7 @@
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"
                             },
-                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's\nare those of the resources nested under it, and the cluster's those of its members. None when no\nitem has a badge.",
                             "type": "object"
                         }
                     },

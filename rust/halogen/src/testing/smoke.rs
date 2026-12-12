@@ -1,4 +1,5 @@
 use std::any::type_name;
+use std::fmt::Display;
 
 use laravel::Application;
 use laravel::http::StatusCode;
@@ -13,7 +14,7 @@ use crate::http::handlers::resources::visible_schema;
 use crate::panel::Panels;
 use crate::schema::{Filter, Operation};
 use crate::table::TAB;
-use crate::{Admin, ModelResource, RecordAbility, Resource, tenancy};
+use crate::{Admin, ModelResource, NestedResource, RecordAbility, Resource, tenancy};
 
 /// The password that a create's password fields take, longer than any panel's minimum.
 const PASSWORD: &str = "smoke-Test-password-2026";
@@ -68,7 +69,8 @@ const DATES: &str = "1970-01-01..2999-12-31";
 ///
 /// Panics, naming the step, when `user` is denied an ability, a page or a write fails, or a denied
 /// user is allowed what the policy denies them or is denied nothing, and in a panel with tenants when
-/// `user` belongs to none.
+/// `user` belongs to none. A nested resource's pages live under a parent record, which
+/// [`assert_nested_resource_smoke`] names: this one panics on it.
 pub async fn assert_resource_smoke<'a, R>(
     app: &Application,
     user: &R::User,
@@ -80,100 +82,169 @@ where
     R::User: PanelUser + 'a,
     R::Model: Serialize,
 {
+    let resource = R::default();
+    assert!(
+        resource.identity().parent_model().is_none(),
+        "`{}` is nested under a parent record, whose key its smoke test takes: \
+         `assert_nested_resource_smoke::<{}>(&app, &user, parent.id, denied, factory)`",
+        resource.identity().slug(),
+        type_name::<R>().rsplit("::").next().unwrap_or_default(),
+    );
     let smoke = Smoke::<R> {
         panel: home(app, user).await?,
-        resource: R::default(),
+        resource,
     };
-    let record = factory().await?;
-    let abilities = smoke.denied_abilities(user, &record).await?;
-    assert!(
-        abilities.is_empty(),
-        "the `{}` smoke test runs as a user whom the policy allows everything, but it denies them {}",
-        smoke.slug(),
-        abilities.join(", ")
-    );
-    let key = smoke.route_key(&record)?;
-    smoke.lists(user).await?;
-    smoke
-        .visit(
-            smoke.panel().create::<R>(),
-            user,
-            smoke.page("Create"),
-            "the create page",
-        )
-        .await;
-    let edit = smoke
-        .visit(smoke.panel().edit::<R>(&key), user, smoke.page("Edit"), "the edit page")
-        .await;
-    let input = edit_input(&edit);
+    smoke.run(user, denied, factory).await
+}
 
-    let (index_url, create_url, edit_url, show_url) = (
-        smoke.panel().index_url::<R>(),
-        smoke.panel().create_url::<R>(),
-        smoke.panel().edit_url::<R>(&key),
-        smoke.panel().show_url::<R>(&key),
-    );
-    let updated = smoke
-        .panel()
-        .update_raw::<R>(&key, &input)
-        .acting_as(user)
-        .with_multi_factor_challenge_passed(user)
-        .from(&index_url)
-        .await;
-    smoke.saved(&updated, "an update with the edit page's input", |to| {
-        [edit_url.as_str(), show_url.as_str(), index_url.as_str()].contains(&to)
-    });
+/// Asserts that the nested resource `N` works end to end under the record of its parent resource
+/// whose route key is `parent`, as [`assert_resource_smoke`] does for a resource of its own: every
+/// page and write goes under that record, as `/admin/meetups/1/agenda-items`, and `factory` creates
+/// the records of the parent record's, as
+/// `async || AgendaItem::factory().for_(AgendaItem::meetup, &meetup).create().await` does.
+///
+/// ```ignore
+/// #[laravel::test]
+/// async fn editors_set_a_meetups_programme(app: Application) -> laravel::Result<()> {
+///     let (editor, moderator) = (staff(Role::Editor).await?, staff(Role::Moderator).await?);
+///     let meetup = Meetup::factory().create().await?;
+///     let item = async || AgendaItem::factory().for_(AgendaItem::meetup, &meetup).create().await;
+///     assert_nested_resource_smoke::<AgendaItemResource>(&app, &editor, meetup.id, [&moderator], item).await
+/// }
+/// ```
+///
+/// # Panics
+///
+/// Panics as [`assert_resource_smoke`] does, and when `factory` creates a record under another
+/// parent record, whose pages are a `404` under this one.
+pub async fn assert_nested_resource_smoke<'a, N>(
+    app: &Application,
+    user: &N::User,
+    parent: impl Display,
+    denied: impl IntoIterator<Item = &'a N::User>,
+    factory: impl AsyncFn() -> laravel::Result<N::Model>,
+) -> laravel::Result<()>
+where
+    N: NestedResource + Resource<N::User> + Default,
+    N::Parent: Resource<N::User> + Default,
+    N::User: PanelUser + 'a,
+    N::Model: Serialize,
+{
+    let smoke = Smoke::<N> {
+        panel: home(app, user).await?.under::<N::Parent>(parent),
+        resource: N::default(),
+    };
+    smoke.run(user, denied, factory).await
+}
 
-    let deleted = smoke
-        .panel()
-        .call_action::<R, DeleteAction>(&key, ())
-        .acting_as(user)
-        .with_multi_factor_challenge_passed(user)
-        .from(&edit_url)
-        .await;
-    smoke.saved(&deleted, "a delete", |to| to == index_url);
-    if R::SOFT_DELETES {
-        // The record is in the trash, where its pages still reach it for a restore.
-        let list = smoke
+impl<'a, R> Smoke<'a, R>
+where
+    R: ModelResource + Resource<R::User> + Default,
+    R::User: PanelUser,
+    R::Model: Serialize,
+{
+    /// The smoke test, as [`assert_resource_smoke`] describes it.
+    async fn run<'u>(
+        &self,
+        user: &R::User,
+        denied: impl IntoIterator<Item = &'u R::User>,
+        factory: impl AsyncFn() -> laravel::Result<R::Model>,
+    ) -> laravel::Result<()>
+    where
+        R::User: 'u,
+    {
+        let smoke = self;
+        let record = factory().await?;
+        let abilities = smoke.denied_abilities(user, &record).await?;
+        assert!(
+            abilities.is_empty(),
+            "the `{}` smoke test runs as a user whom the policy allows everything, but it denies them {}",
+            smoke.slug(),
+            abilities.join(", ")
+        );
+        let key = smoke.route_key(&record)?;
+        smoke.lists(user).await?;
+        smoke
+            .visit(
+                smoke.panel().create::<R>(),
+                user,
+                smoke.page("Create"),
+                "the create page",
+            )
+            .await;
+        let edit = smoke
+            .visit(smoke.panel().edit::<R>(&key), user, smoke.page("Edit"), "the edit page")
+            .await;
+        let input = edit_input(&edit);
+
+        let (index_url, create_url, edit_url, show_url) = (
+            smoke.panel().index_url::<R>(),
+            smoke.panel().create_url::<R>(),
+            smoke.panel().edit_url::<R>(&key),
+            smoke.panel().show_url::<R>(&key),
+        );
+        let updated = smoke
             .panel()
-            .index::<R>()
+            .update_raw::<R>(&key, &input)
             .acting_as(user)
             .with_multi_factor_challenge_passed(user)
+            .from(&index_url)
             .await;
-        smoke.expect(&list, "the list after a delete into the trash", |status| {
-            status == StatusCode::OK
+        smoke.saved(&updated, "an update with the edit page's input", |to| {
+            [edit_url.as_str(), show_url.as_str(), index_url.as_str()].contains(&to)
         });
-        list.assert_halogen().assert_can_not_see_table_records([&key]);
-    } else {
-        let gone = smoke
+
+        let deleted = smoke
             .panel()
-            .edit::<R>(&key)
+            .call_action::<R, DeleteAction>(&key, ())
             .acting_as(user)
             .with_multi_factor_challenge_passed(user)
+            .from(&edit_url)
             .await;
-        smoke.expect(&gone, "the deleted record's edit page", |status| {
-            status == StatusCode::NOT_FOUND
-        });
-    }
-
-    let created = smoke
-        .panel()
-        .store_raw::<R>(create_input(&edit))
-        .acting_as(user)
-        .with_multi_factor_challenge_passed(user)
-        .from(&create_url)
-        .await;
-    smoke.saved(&created, "a create of the deleted record's values", |to| {
-        match smoke.resource.identity().is_simple() {
-            true => to == create_url,
-            false => (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url,
+        smoke.saved(&deleted, "a delete", |to| to == index_url);
+        if R::SOFT_DELETES {
+            // The record is in the trash, where its pages still reach it for a restore.
+            let list = smoke
+                .panel()
+                .index::<R>()
+                .acting_as(user)
+                .with_multi_factor_challenge_passed(user)
+                .await;
+            smoke.expect(&list, "the list after a delete into the trash", |status| {
+                status == StatusCode::OK
+            });
+            list.assert_halogen().assert_can_not_see_table_records([&key]);
+        } else {
+            let gone = smoke
+                .panel()
+                .edit::<R>(&key)
+                .acting_as(user)
+                .with_multi_factor_challenge_passed(user)
+                .await;
+            smoke.expect(&gone, "the deleted record's edit page", |status| {
+                status == StatusCode::NOT_FOUND
+            });
         }
-    });
 
-    for denied in denied {
-        smoke.refuses(user, denied, &factory().await?).await?;
+        let created = smoke
+            .panel()
+            .store_raw::<R>(create_input(&edit))
+            .acting_as(user)
+            .with_multi_factor_challenge_passed(user)
+            .from(&create_url)
+            .await;
+        smoke.saved(&created, "a create of the deleted record's values", |to| {
+            match smoke.resource.identity().is_simple() {
+                true => to == create_url,
+                false => (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url,
+            }
+        });
+
+        for denied in denied {
+            smoke.refuses(user, denied, &factory().await?).await?;
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// The requests to the panel [`Admin`](crate::Admin) of `user`, under their default tenant in a panel

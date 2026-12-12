@@ -87,7 +87,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         &user,
         page.header_widgets(),
         Arc::clone(&filters),
-        Location::Dashboard,
+        (Location::Dashboard, None),
         &query_string,
     )
     .await?;
@@ -96,7 +96,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         &user,
         page.footer_widgets(),
         filters,
-        Location::Dashboard,
+        (Location::Dashboard, None),
         &query_string,
     )
     .await?;
@@ -340,6 +340,9 @@ pub(crate) mod record {
             .with("subNavigation", frame.sub_navigation);
         if let Some(labels) = option_labels {
             props.insert("optionLabels", labels);
+        }
+        if let Some(badges) = frame.sub_navigation_badges {
+            props.insert("subNavigationBadges", badges);
         }
         Ok(inertia::render(PageComponent::PagesShow, props).without_ssr())
     }

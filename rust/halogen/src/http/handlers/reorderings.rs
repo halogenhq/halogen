@@ -29,7 +29,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     Json(input): Json<ReorderingInput>,
 ) -> laravel::Result<Redirect> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let writes = resource.writes().ok_or_else(|| laravel::abort(404))?;
     match writes.reorder(&user, input.keys).await? {
         Reordering::Reordered => {}

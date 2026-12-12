@@ -16,7 +16,7 @@ use crate::tenancy::Segments;
 /// use: a `403` when the field is hidden from them or the resource's policy allows them neither to
 /// `view_any` nor to `create` its records, and a `404` without such an editor.
 async fn editor<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, field: &str) -> laravel::Result<Content> {
-    let resource = panel.find(slug)?;
+    let resource = panel.resource_at(user, slug).await?;
     let (_, access) = resource.schema().form_for(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));

@@ -167,8 +167,9 @@ pub struct PagesShowProps {
     /// page's, the cluster's members that the user may open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
-    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-    /// none when no member of the cluster has a badge.
+    /// The badges of the sub-navigation, by item URL, which the page loads after it shows: a record
+    /// page's are those of the resources nested under its record, and a cluster's page's those of the
+    /// cluster's members. None when no item has a badge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The page's discussion, when it has one.

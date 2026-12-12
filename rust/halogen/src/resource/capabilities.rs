@@ -229,7 +229,9 @@ pub trait ResourceNavigation<U>: Send + Sync {
     fn navigation_sort(&self) -> Option<i32>;
     /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
     fn should_register_navigation(&self) -> bool;
-    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
+    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`. A
+    /// nested resource's counts under the parent record that binds it, and shows on its list's item
+    /// in that record's sub-navigation; while no record binds it, it shows nothing.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
 
     /// The resource or the page whose item the resource's item nests under, as

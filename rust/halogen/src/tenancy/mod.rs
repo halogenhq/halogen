@@ -413,7 +413,7 @@ pub(crate) fn switch_path(uri: &str, path: &str, panel_path: Option<&str>) -> St
     };
     let mut kept = String::new();
     for (part, segment) in pattern.iter().zip(&segments).skip(start) {
-        if part.is_empty() || (part.starts_with('{') && *part != "{resource}") {
+        if part.is_empty() || (part.starts_with('{') && !["{resource}", "{parent}"].contains(part)) {
             break;
         }
         kept.push('/');
@@ -424,11 +424,19 @@ pub(crate) fn switch_path(uri: &str, path: &str, panel_path: Option<&str>) -> St
 
 /// A handler's route parameters, read past the tenant's: `Params<Segments<(String, String)>>` reads
 /// `/{resource}/{key}` alike under a panel's path and under `{panel}/{tenant}`, where the route's
-/// parameters start with the tenant's segment, which [`IdentifyTenant`] identified.
+/// parameters start with the tenant's segment, which [`IdentifyTenant`] identified. Under a parent
+/// record, `/{parent}/{parent_key}/{resource}`, the three read as one, the nested resource's whole
+/// slug `meetups/12/agenda-items`, which [`AnyPanel::resource_at`](crate::panel::AnyPanel::resource_at) binds.
 ///
 /// [`IdentifyTenant`]: crate::http::middleware::IdentifyTenant
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Segments<T>(pub(crate) T);
+
+/// The route parameter of the resource of a nested resource's parent record.
+pub(crate) const PARENT: &str = "parent";
+
+/// The route parameter of a nested resource's parent record's route key.
+pub(crate) const PARENT_KEY: &str = "parent_key";
 
 /// The five segments of the deepest routes, as `/{resource}/{key}/{page}/{record}/actions/{action}`.
 pub(crate) type FiveSegments = (String, String, String, String, String);
@@ -450,9 +458,17 @@ impl<'de, T: DeserializeOwned> Visitor<'de> for SegmentsVisitor<T> {
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut values = Vec::new();
+        let mut parent: Option<(String, Option<String>)> = None;
         while let Some((name, value)) = map.next_entry::<String, String>()? {
-            if name != "tenant" {
-                values.push(Value::String(value));
+            match (name.as_str(), &mut parent) {
+                ("tenant", _) => {}
+                (PARENT, None) => parent = Some((value, None)),
+                (PARENT_KEY, Some((_, key @ None))) => *key = Some(value),
+                ("resource", Some((parent, Some(key)))) => values.push(Value::String(format!(
+                    "{parent}/{}/{value}",
+                    crate::resource::key_segment(key)
+                ))),
+                _ => values.push(Value::String(value)),
             }
         }
         let value = match values.len() {
@@ -810,6 +826,54 @@ mod tests {
         let Segments(slug): Segments<String> =
             serde_json::from_value(Value::Object(params(&[("resource", "posts")]))).unwrap();
         assert_eq!(slug, "posts", "a route without a tenant");
+    }
+
+    #[test]
+    fn segments_read_a_parent_record_and_its_nested_resource_as_one_slug() {
+        let params = |pairs: &[(&str, &str)]| -> Value {
+            Value::Object(
+                pairs
+                    .iter()
+                    .map(|(name, value)| ((*name).to_owned(), Value::from(*value)))
+                    .collect(),
+            )
+        };
+        let Segments((slug, key)): Segments<(String, String)> = serde_json::from_value(params(&[
+            ("tenant", "forge"),
+            (PARENT, "meetups"),
+            (PARENT_KEY, "a/b"),
+            ("resource", "agenda-items"),
+            ("key", "3"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            (slug.as_str(), key.as_str()),
+            ("meetups/a%2Fb/agenda-items", "3"),
+            "the parent's key stays one segment"
+        );
+        let Segments(slug): Segments<String> = serde_json::from_value(params(&[
+            (PARENT, "meetups"),
+            (PARENT_KEY, "12"),
+            ("resource", "agenda-items"),
+        ]))
+        .unwrap();
+        assert_eq!(slug, "meetups/12/agenda-items");
+        assert_eq!(
+            crate::page::parse_record_page_path(&slug),
+            Some(("meetups", "12".to_owned(), "agenda-items"))
+        );
+    }
+
+    #[test]
+    fn the_switcher_keeps_a_nested_list_up_to_its_parent_record() {
+        assert_eq!(
+            switch_path(
+                "/admin/{tenant}/{parent}/{parent_key}/{resource}/{key}/edit",
+                "/admin/forge/meetups/12/agenda-items/3/edit",
+                None
+            ),
+            "/meetups"
+        );
     }
 
     #[test]

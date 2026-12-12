@@ -67,14 +67,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, action))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     run(&panel, &user, resource, key, action, request).await
 }
 
 /// Runs the record action `action` of `resource` on the record whose route key is `key`, as
-/// [`store`] describes it. A nested resource's action that downloads a file or offers an undo is
-/// refused, since its link would name the resource without its parent record.
-pub(super) async fn run<U: PanelUser, I: PanelId>(
+/// [`store`] describes it. A nested resource's links, to a download or an undo, name it by its whole
+/// slug under its parent record.
+async fn run<U: PanelUser, I: PanelId>(
     panel: &Panel<U, I>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
@@ -83,7 +83,6 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     let slug = resource.identity().slug().to_owned();
-    let nested = resource.identity().parent_model().is_some();
     let input: Map<String, Value> = request.json()?;
     super::resources::refuse_read_only(&**resource, user, &action, super::resources::Run::Record).await?;
     let related = panel.related_resources(&**resource);
@@ -111,10 +110,6 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
             super::bulk_action_runs::queued_response(panel, &label, request.header("referer"))
         }
         Ok(mut result) => match result.take_pending_download() {
-            Some(_) if nested => Err(laravel::Error::msg(
-                "a nested resource's action can't download a file: its link would name the resource without its \
-                 parent record",
-            )),
             Some(input) => {
                 let token = laravel::str::ulid().to_string();
                 let pending = PendingDownload {
@@ -132,10 +127,7 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
-                let undo = match nested {
-                    true => None,
-                    false => undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?,
-                };
+                let undo = undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?;
                 let undo_run = match result.take_undo() {
                     Some(name) => resource.actions().undo_offer(user, &key, name).await?.map(|action| {
                         match builtin_label(panel, name) {
@@ -262,7 +254,7 @@ pub(crate) mod downloads {
         if !cache::forget(&key).await? {
             return Err(laravel::abort(404));
         }
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         let related = panel.related_resources(&**resource);
         start_download();
         let mut result = resource

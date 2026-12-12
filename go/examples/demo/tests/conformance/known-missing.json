@@ -6,6 +6,9 @@
         { "case": "lists/cell-write-row", "phase": "P70" },
         { "case": "lists/reorderings", "phase": "P70" },
         { "case": "lists/summaries", "phase": "P70" },
+        { "case": "nested/bulk-action", "phase": "P70" },
+        { "case": "nested/cell-write", "phase": "P70" },
+        { "case": "nested/other-parent", "phase": "P70" },
         { "case": "uploads/cover", "phase": "P70" }
     ]
 }

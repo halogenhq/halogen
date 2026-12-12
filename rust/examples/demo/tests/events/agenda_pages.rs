@@ -1,11 +1,14 @@
 //! A meetup's agenda as pages of its own: `AgendaItemResource` is nested under `MeetupResource`, so
 //! the meetup's Agenda page lists its slots at `/meetups/{meetup}/agenda-items`, and each slot's
-//! pages and writes reach the slots of that meetup alone.
+//! pages and writes reach the slots of that meetup alone. The page counts the slots that no speaker
+//! has agreed to on the meetup's sub-navigation, sums the programme up above the list, confirms and
+//! clears slots from the list, and exports the programme the venue prints.
 
 use app::admin::resources::{AgendaItemResource, MeetupResource};
+use app::admin::widgets::AgendaOverview;
 use app::models::{AgendaItem, Meetup, Role};
 use halogen::Status;
-use halogen::action::DeleteAction;
+use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
@@ -197,5 +200,164 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .await
         .assert_redirect();
     assert_eq!(hanoi.agenda_items().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, mut slots) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
+    slots[0].update().confirmed(true).await?;
+    let (saigon, _) = programme("Rust Saigon", &["Keynote"]).await?;
+    let agenda = format!("http://localhost/admin/forge/meetups/{}/agenda-items", hanoi.id);
+
+    // The badge loads after the meetup's page, and counts that meetup's slots alone.
+    app.halogen()
+        .tenant(&forge)
+        .show::<MeetupResource>(hanoi.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .missing("subNavigationBadges")
+        .reload_only(&["subNavigationBadges"])
+        .await
+        .equals(
+            "subNavigationBadges",
+            json!({ agenda.as_str(): { "label": "2", "color": "warning" } }),
+        );
+
+    // The Agenda page shows the same sub-navigation, so it carries the same badge.
+    app.halogen()
+        .tenant(&forge)
+        .under::<MeetupResource>(hanoi.id)
+        .index::<AgendaItemResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .reload_only(&["subNavigationBadges"])
+        .await
+        .equals(
+            "subNavigationBadges",
+            json!({ agenda.as_str(): { "label": "2", "color": "warning" } }),
+        );
+
+    // A programme whose every slot is agreed has no badge.
+    for mut slot in hanoi.agenda_items().get().await? {
+        slot.update().confirmed(true).await?;
+    }
+    app.halogen()
+        .tenant(&forge)
+        .edit::<MeetupResource>(hanoi.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .reload_only(&["subNavigationBadges"])
+        .await
+        .equals("subNavigationBadges", json!({}));
+    assert_eq!(saigon.agenda_items().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_agenda_page_sums_up_its_meetups_programme(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, mut slots) = programme("Rust Hanoi", &["Doors open", "Talks"]).await?;
+    slots[1]
+        .update()
+        .starts_at(civil::time(19, 0, 0, 0))
+        .confirmed(true)
+        .await?;
+    programme("Rust Saigon", &["Keynote", "Panel", "Social"]).await?;
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .under::<MeetupResource>(hanoi.id)
+        .index::<AgendaItemResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    let overview = page.widget_data::<AgendaOverview>().await;
+    let stats: Vec<(&str, &Value)> = overview
+        .stats
+        .iter()
+        .map(|stat| (stat.label.as_str(), &stat.value))
+        .collect();
+    assert_eq!(
+        stats,
+        [
+            ("Slots", &json!(2)),
+            ("Confirmed", &json!(1)),
+            ("Ends at", &json!("19:30")),
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn editors_confirm_and_clear_slots_from_the_agenda_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, slots) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
+    let (saigon, others) = programme("Rust Saigon", &["Keynote"]).await?;
+    let under_hanoi = || app.halogen().tenant(&forge).under::<MeetupResource>(hanoi.id);
+    let agenda = format!("/admin/forge/meetups/{}/agenda-items", hanoi.id);
+
+    // A speaker agrees, and the editor confirms their slot from the list.
+    under_hanoi()
+        .update_column::<AgendaItemResource, _>(slots[1].id, AgendaItem::confirmed, true)
+        .acting_as_staff(&editor)
+        .from(&agenda)
+        .await
+        .assert_redirect();
+    assert!(AgendaItem::find_or_fail(slots[1].id).await?.confirmed);
+
+    // Another meetup's slot is not on this list, so its cell is not found here.
+    under_hanoi()
+        .update_column::<AgendaItemResource, _>(others[0].id, AgendaItem::confirmed, true)
+        .acting_as_staff(&editor)
+        .from(&agenda)
+        .await
+        .assert_not_found();
+    assert!(!AgendaItem::find_or_fail(others[0].id).await?.confirmed);
+
+    // The bulk delete clears the slots that fell through, keeps the confirmed one, and never reaches
+    // another meetup's.
+    under_hanoi()
+        .call_bulk_action::<AgendaItemResource, DeleteBulkAction>(
+            [slots[0].id, slots[1].id, slots[2].id, others[0].id],
+            (),
+        )
+        .acting_as_staff(&editor)
+        .from(&agenda)
+        .await
+        .assert_redirect();
+    let kept: Vec<i64> = hanoi.agenda_items().get().await?.iter().map(|slot| slot.id).collect();
+    assert_eq!(kept, [slots[1].id]);
+    assert_eq!(saigon.agenda_items().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_printed_programme_is_its_meetups_slots_in_order(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let (hanoi, _) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
+    programme("Rust Saigon", &["Keynote"]).await?;
+
+    let file = app
+        .halogen()
+        .tenant(&forge)
+        .under::<MeetupResource>(hanoi.id)
+        .export_rows::<AgendaItemResource>(&editor)
+        .await?;
+    let title = file[0]
+        .iter()
+        .position(|cell| cell == "Title")
+        .expect("the Title column");
+    let titles: Vec<&str> = file[1..].iter().map(|row| row[title].as_str()).collect();
+    assert_eq!(titles, ["Doors open", "Talks", "Social"]);
     Ok(())
 }

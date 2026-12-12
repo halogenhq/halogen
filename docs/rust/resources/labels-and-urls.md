@@ -158,7 +158,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The badges load after the page, so a slow count never holds the page back. A cluster's members show their badges in the cluster's sub-navigation.
+The badges load after the page, so a slow count never holds the page back. A cluster's members show their badges in the cluster's sub-navigation. A [nested resource's](nested-resources.md#count-records-on-the-parents-sub-navigation) badge takes the parent record as well as the user, and shows on its item of the parent record's sub-navigation.
 
 ## Name individual records
 
@@ -205,7 +205,7 @@ These first segments belong to the panel:
 
 The login, registration and password reset pages take the slugs that the panel sets for them, `login`, `register`, `forgot-password` and `reset-password` unless configured otherwise. The activity log and billing take the segments of their pages once the panel turns them on, and a home dashboard's endpoints take `actions` and `fields`. A tenant's own slug sits at the same root, so a page that registers tenants checks it with [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md), which also holds `new` and `manifest.webmanifest`.
 
-Under a record, `edit`, `actions`, `columns`, `relations` and `discussion` belong to built-in routes, so record pages and nested resources take other segments.
+Under a record, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` belong to built-in routes, so record pages and nested resources take other segments, and a nested resource's slug isn't `create` either.
 
 A slug that configuration supplies at run time fails the boot when it breaks the naming rule:
 

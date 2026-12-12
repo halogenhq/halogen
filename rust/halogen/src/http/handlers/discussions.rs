@@ -191,7 +191,7 @@ pub(crate) async fn page_destroy<P: Page, I: PanelId>(
 /// The discussion of the record of the resource at `slug` whose route key is `key`: a `404` when
 /// the user may not read it.
 async fn record<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, key: &str) -> laravel::Result<Context> {
-    let resource = panel.find(slug)?;
+    let resource = &panel.resource_at(user, slug).await?;
     context::record(panel, user, resource, DiscussionKey::Route(key))
         .await?
         .ok_or_else(|| laravel::abort(404))

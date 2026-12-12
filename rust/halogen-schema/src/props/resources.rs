@@ -170,8 +170,9 @@ pub struct ResourcesIndexProps {
     /// or the cluster's that the resource joins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
-    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-    /// none when no member of the cluster has a badge.
+    /// The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested
+    /// resource's parent record's are those of the resources nested under that record, and the cluster's
+    /// those of its members. None when no item has a badge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
@@ -283,8 +284,9 @@ pub struct ResourcesEditProps {
     /// sub-navigation of the cluster that the resource joins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
-    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-    /// none when no member of the cluster has a badge.
+    /// The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+    /// are those of the resources nested under it, and the cluster's those of its members. None when no
+    /// item has a badge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The name of the record's presence channel without its `presence-` prefix, in a panel that
@@ -391,8 +393,9 @@ pub struct ResourcesViewProps {
     /// sub-navigation of the cluster that the resource joins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
-    /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-    /// none when no member of the cluster has a badge.
+    /// The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+    /// are those of the resources nested under it, and the cluster's those of its members. None when no
+    /// item has a badge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// Whether the page shows the record's timeline of the panel's activity log, which the user may
@@ -488,6 +491,10 @@ pub struct ResourcesRelatedProps {
     /// The owner record's sub-navigation: the pages of the record that the user may open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
+    /// The badges of the owner record's sub-navigation, by item URL, which the page loads after it
+    /// shows: those of the resources nested under the record. None when none of them has a badge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// What the modal of the manager's row action that the URL names shows, which the page asks for
     /// when the modal opens.
     #[serde(

@@ -674,7 +674,7 @@ mod tests {
     }
 
     #[test]
-    fn a_nested_resource_has_none_of_the_parts_that_only_its_slug_routes() {
+    fn a_nested_resource_has_every_part_and_counts_its_badge_under_its_parent() {
         let nested = |extra: TokenStream| {
             expand(
                 quote!(
@@ -705,16 +705,29 @@ mod tests {
         );
         assert!(tokens.contains("nested_problems"), "{tokens}");
 
+        assert!(
+            nested(quote!(
+                fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+                    actions
+                }
+
+                fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+                    Ok(None)
+                }
+            ))
+            .is_ok()
+        );
+
         let error = nested(quote!(
-            fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-                actions
+            fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+                Ok(None)
             }
         ))
-        .unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "a nested resource can't have bulk actions: its pages live under its parent record, whose \
-             sub-navigation leads to them"
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("its `navigation_badge` takes the parent record too: `fn navigation_badge(user: &User, parent: &<MeetupResource as ModelResource>::Model)"),
+            "{error}"
         );
     }
 

@@ -319,7 +319,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 user,
                 &self.widgets,
                 Arc::new(filters.filters),
-                Location::Dashboard,
+                (Location::Dashboard, None),
                 query_string,
             )
             .await?;
@@ -330,8 +330,15 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                     .filter(|widget| self.shows_panel_widget(widget))
                     .cloned()
                     .collect();
-                let (schemas, data) =
-                    crate::widgets::props(panel, user, &added, Arc::new(()), Location::Dashboard, query_string).await?;
+                let (schemas, data) = crate::widgets::props(
+                    panel,
+                    user,
+                    &added,
+                    Arc::new(()),
+                    (Location::Dashboard, None),
+                    query_string,
+                )
+                .await?;
                 widgets.extend(schemas);
                 props = props.into_iter().chain(data).collect();
             }

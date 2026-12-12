@@ -3144,8 +3144,9 @@ export type PagesShowProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
-     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-     * none when no member of the cluster has a badge.
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: a record
+     * page's are those of the resources nested under its record, and a cluster's page's those of the
+     * cluster's members. None when no item has a badge.
      */
     subNavigationBadges?: {
         [k: string]: NavigationBadge;
@@ -3291,8 +3292,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
-     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-     * none when no member of the cluster has a badge.
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested
+     * resource's parent record's are those of the resources nested under that record, and the cluster's
+     * those of its members. None when no item has a badge.
      */
     subNavigationBadges?: {
         [k: string]: NavigationBadge;
@@ -3458,8 +3460,9 @@ export type ResourcesEditProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
-     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-     * none when no member of the cluster has a badge.
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+     * are those of the resources nested under it, and the cluster's those of its members. None when no
+     * item has a badge.
      */
     subNavigationBadges?: {
         [k: string]: NavigationBadge;
@@ -3579,8 +3582,9 @@ export type ResourcesViewProps = SharedProps & {
      */
     subNavigation?: SubNavigationItem[];
     /**
-     * The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
-     * none when no member of the cluster has a badge.
+     * The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
+     * are those of the resources nested under it, and the cluster's those of its members. None when no
+     * item has a badge.
      */
     subNavigationBadges?: {
         [k: string]: NavigationBadge;
@@ -3621,6 +3625,13 @@ export type ResourcesRelatedProps = SharedProps & {
      * The owner record's sub-navigation: the pages of the record that the user may open.
      */
     subNavigation?: SubNavigationItem[];
+    /**
+     * The badges of the owner record's sub-navigation, by item URL, which the page loads after it
+     * shows: those of the resources nested under the record. None when none of them has a badge.
+     */
+    subNavigationBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * The page's title, the manager's label.
      */

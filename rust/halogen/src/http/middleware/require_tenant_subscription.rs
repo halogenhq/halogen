@@ -5,6 +5,7 @@ use crate::http::PanelUser;
 use crate::page::{SubPage, relation_slug};
 use crate::panel::AnyPanel;
 use crate::schema::Status;
+use crate::tenancy::PARENT;
 use crate::{Admin, Notification, Panel, PanelId, Resource};
 
 /// Keeps a tenant whose subscription the panel's
@@ -91,14 +92,24 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
 }
 
 /// The resources whose records a resource's route reaches, of which any that needs the tenant's
-/// subscription keeps an unsubscribed tenant out: the route's `{resource}`, then under one of its
-/// records the resource nested as `{page}`, or the related resource of the relation page `{page}` or
-/// of the relation manager `{relation}`, and on the routes of its form's fields, `{field}`, the related
+/// subscription keeps an unsubscribed tenant out: the route's `{resource}`, or under a parent record,
+/// `{parent}` and the resource nested under it as `{resource}`, then under one of its records the
+/// resource nested as `{page}`, or the related resource of the relation page `{page}` or of the
+/// relation manager `{relation}`, and on the routes of its form's fields, `{field}`, the related
 /// resources of its relationships, whose records their options and option forms read and write. None
 /// when the panel has no resource at `{resource}`, whose route the panel's own requirement then gates.
 fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<String>) -> Option<Vec<&dyn Resource<U>>> {
-    let resource = panel.find(&param("resource")?).ok()?;
-    let mut reached = vec![&**resource];
+    let (resource, mut reached) = match param(PARENT) {
+        Some(parent) => {
+            let parent = panel.find(&parent).ok()?;
+            let nested = panel.find_nested(&**parent, &param("resource")?)?;
+            (nested, vec![&**parent, &**nested])
+        }
+        None => {
+            let resource = panel.find(&param("resource")?).ok()?;
+            (resource, vec![&**resource])
+        }
+    };
     let related = |relationship: &str| {
         resource
             .schema()

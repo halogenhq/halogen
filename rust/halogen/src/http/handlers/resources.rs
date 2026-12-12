@@ -17,7 +17,7 @@ use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, sav
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::page::{ActivePage, sub_navigation};
+use crate::page::{ActivePage, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::{
@@ -27,7 +27,7 @@ use crate::resource::{
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, LazyStates, TAB};
-use crate::tenancy::{FiveSegments, Segments};
+use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
@@ -52,20 +52,20 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
-        Some(user) => list(&panel, user, resource, &request, Vec::new()).await,
+        Some(user) => list(&panel, user, resource, &request, Props::new()).await,
         None if panel.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
 }
 
-/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the
+/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the props of the
 /// sub-navigation of the parent record that a nested resource's list is a page of.
-async fn list<U: PanelUser>(
+pub(super) async fn list<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
-    sub_navigation: Vec<schema::SubNavigationItem>,
+    sub_navigation: Props,
 ) -> laravel::Result<Response> {
     let (schema, _, schema_prop) = page_schema(panel, &user, &resource).await?;
     if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &schema.table, request).await? {
@@ -100,7 +100,7 @@ async fn list<U: PanelUser>(
             inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
         }
     };
-    let widgets = resource_props(panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
+    let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
     let action_modal = action_runs::modal_prop(panel, &user, &resource, query_string);
     let expansion = expansion_prop(Some(&user), &resource, query_string);
@@ -180,11 +180,7 @@ async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
-    if let Some(cluster_navigation) = cluster_navigation {
-        props.extend(cluster_navigation);
-    } else if !sub_navigation.is_empty() {
-        props.insert("subNavigation", sub_navigation);
-    }
+    props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props)
         .without_ssr()
         .into_response())
@@ -647,7 +643,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let resource = Arc::clone(panel.find(&slug)?);
+    let resource = panel.resource_at(&user, &slug).await?;
     create_page(&panel, user, resource, &request).await
 }
 
@@ -704,8 +700,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
-    store_record(&panel, &user, &**resource, query, input).await
+    let resource = panel.resource_at(&user, &slug).await?;
+    store_record(&panel, &user, &*resource, query, input).await
 }
 
 /// Creates a record of `resource` from `input`, as [`store`] describes it, then goes to its page
@@ -750,12 +746,12 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
     let user = match request.user::<U>().await? {
         Some(user) => user,
-        None if panel.guest_access => return guest_record_page(&panel, resource, &key, &request).await,
+        None if panel.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
         None => return Err(laravel::abort(401)),
     };
+    let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
@@ -827,7 +823,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource.reads().edit_record(&user, &key).await?;
     record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
 }
@@ -920,12 +916,15 @@ async fn record_page<U: PanelUser>(
         RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
         RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
-    let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
+    let widgets = resource_props(panel, user, resource, location, query_string).await?;
     if !resource.navigation().sub_navigation().is_empty() {
         let active = match page {
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
+        if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+            props = props.with("subNavigationBadges", badges);
+        }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
         let items = inertia::lazy(async move || {
             let owner = resource.authorization().owner(&user, &key, page).await?;
@@ -1286,8 +1285,8 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Query(query): Query<UpdateQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
-    update_record(&panel, &user, &**resource, &key, query, input).await
+    let resource = panel.resource_at(&user, &slug).await?;
+    update_record(&panel, &user, &*resource, &key, query, input).await
 }
 
 /// Updates the record of `resource` whose route key is `key` from `input`, as [`update`] describes
@@ -1473,151 +1472,6 @@ pub(super) fn respond_with<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
-}
-
-/// The pages of a nested resource, under a parent record: `{panel}/{resource}/{key}/{page}`, its list,
-/// which [`relation_pages::show`](super::relation_pages::show) routes to, and the create, edit and
-/// View pages and the writes below it.
-///
-/// Each request finds the parent record as its View page does, in the user's query scope of the
-/// parent's resource and under its policy's `view`, then binds the nested resource to it, whose
-/// reads and writes reach the parent record's related records alone: a record of another parent is a
-/// `404`, as an unknown one is.
-pub(crate) mod nested {
-    use super::*;
-    use crate::relation_manager::Owner;
-    use crate::resource::ParentRecord;
-
-    /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is
-    /// `key`, which its resource found and authorized.
-    pub(crate) fn nest<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        parent: &dyn Resource<U>,
-        key: &str,
-        nested: &Arc<dyn Resource<U>>,
-        owner: Owner,
-    ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        crate::resource::bind_parent(nested.identity().slug(), key);
-        let path = format!("{}/{}", parent.identity().slug(), key_segment(key));
-        let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(panel));
-        let breadcrumbs = cluster.into_iter().chain([
-            schema::Breadcrumb {
-                title: parent.navigation().navigation_label(),
-                url: Some(panel.url(&format!("/{}", parent.identity().slug()))),
-            },
-            schema::Breadcrumb {
-                title: parent.identity().record_title(owner.record())?,
-                url: Some(panel.url(&format!("/{path}"))),
-            },
-        ]);
-        Arc::clone(nested).nest(ParentRecord {
-            record: owner,
-            path,
-            breadcrumbs: breadcrumbs.collect(),
-        })
-    }
-
-    /// The resource at `page` nested under the record of the resource at `slug` whose route key is
-    /// `key`, bound to that record.
-    async fn bound<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        user: &U,
-        slug: &str,
-        key: &str,
-        page: &str,
-    ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        let parent = panel.find(slug)?;
-        let nested = panel.find_nested(&**parent, page).ok_or_else(|| laravel::abort(404))?;
-        let owner = parent.authorization().owner(user, key, RecordPage::View).await?;
-        nest(panel, &**parent, key, nested, owner)
-    }
-
-    /// The nested resource's list under its parent record, with the parent record's sub-navigation.
-    pub(crate) async fn index<U: PanelUser>(
-        panel: &AnyPanel<U>,
-        user: U,
-        nested: Arc<dyn Resource<U>>,
-        request: &Request,
-        sub_navigation: Vec<schema::SubNavigationItem>,
-    ) -> laravel::Result<Response> {
-        list(panel, user, nested, request, sub_navigation).await
-    }
-
-    /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
-    pub(crate) async fn create<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        create_page(&panel, user, nested, &request).await
-    }
-
-    /// Creates a record of the nested resource under its parent record, `POST
-    /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
-    pub(crate) async fn store<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
-        Query(query): Query<StoreQuery>,
-        Json(input): Json<Map<String, Value>>,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        store_record(&panel, &user, &*nested, query, input).await
-    }
-
-    /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
-    pub(crate) async fn show<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        let shown = nested
-            .reads()
-            .view_record(Some(&user), &record, &panel.entry_resources(&*nested))
-            .await?;
-        record_page(&panel, &user, &nested, &record, &request, shown, Operation::View).await
-    }
-
-    /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
-    pub(crate) async fn edit<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Page> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        let edited = nested.reads().edit_record(&user, &record).await?;
-        record_page(&panel, &user, &nested, &record, &request, edited, Operation::Edit).await
-    }
-
-    /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
-    pub(crate) async fn update<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
-        Query(query): Query<UpdateQuery>,
-        Json(input): Json<Map<String, Value>>,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        update_record(&panel, &user, &*nested, &record, query, input).await
-    }
-
-    /// Runs a record action on a record of the nested resource,
-    /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
-    /// [`action_runs::store`](super::action_runs::store) runs one.
-    pub(crate) async fn run_action<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, page, record, action))): Params<Segments<FiveSegments>>,
-        request: Request,
-    ) -> laravel::Result<Response> {
-        let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        action_runs::run(&panel, &user, &nested, record, action, request).await
-    }
 }
 
 #[cfg(test)]
