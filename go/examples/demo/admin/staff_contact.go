@@ -31,7 +31,9 @@ func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
 		NavigationIcon("mail").
 		Form(func(c *Contact) *form.Form {
 			return form.New(
-				form.NewTextInput(&c.Email).Email().Required().MaxLength(255),
+				form.NewTextInput(&c.Email).Email().Required().MaxLength(255).
+					UniqueIn(func(u *models.User) *string { return &u.Email }).
+					ValidationMessage(form.RuleKindUnique, "A colleague already has this address."),
 				form.NewTextInput(&c.Timezone).
 					Label("Time zone").
 					Rules(rule.Timezone).
