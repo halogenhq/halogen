@@ -18,6 +18,7 @@
     "filter-basics",
     "ternary-filter",
     "date-filter",
+    "trashed-filter",
     "query-filter",
     "query-builder"
   ]

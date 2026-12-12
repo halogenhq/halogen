@@ -1,6 +1,7 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/v2"
 	"reflect"
 	"strings"
@@ -10,6 +11,31 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 )
+
+func TestAFieldFilledOnCreateLeavesItsLayoutAndSiblingsInTheForm(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewSection("Story").Schema(
+			form.NewHidden(&s.AuthorID).FillOnCreateFunc(func(context.Context) (int64, error) { return 3, nil }),
+			form.NewTextInput(&s.Title),
+		))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.Inputs) != 2 || bound.Inputs[0].FillOnCreate == nil {
+		t.Fatal("the server must still fill the author")
+	}
+	if len(bound.Schema.Components) != 1 || bound.Schema.Components[0].Component != "Section" {
+		t.Fatalf("expected the Story section, got %v", bound.Schema.Components)
+	}
+	var children []schema.Component
+	if err := json.Unmarshal(bound.Schema.Components[0].Props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if len(children) != 1 || string(children[0].Props["name"]) != `"title"` {
+		t.Errorf("the section should send only the title, got %v", children)
+	}
+}
 
 func TestALayoutHidesItsFieldsWhereItHides(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
