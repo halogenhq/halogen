@@ -10,6 +10,7 @@ import (
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
 	access "shop/docs/forms/field-authorization/admin"
 	hidden "shop/docs/forms/hidden/admin"
+	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
 	textarea "shop/docs/forms/textarea/admin"
 	timepicker "shop/docs/forms/time-picker/admin"
@@ -40,6 +41,7 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/hidden/1":              func() resource { return hidden.Orders() },
 		"forms/hidden/2":              product(hidden.ManualForm),
 		"forms/hidden/3":              order(hidden.CounterForm),
+		"forms/one-time-code-input/3": inputForm(phone.SubmitCode),
 		"forms/radio/6":               order(radio.Counter),
 		"forms/textarea/4":            order(textarea.GrowingNotes),
 		"forms/textarea/6":            order(textarea.PackingNotes),

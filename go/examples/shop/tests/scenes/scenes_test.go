@@ -43,6 +43,7 @@ import (
 	formsindex "shop/docs/forms/index/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
+	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
@@ -251,7 +252,9 @@ var scenes = map[string]func() resource{
 // inputScenes builds the fields of each previewed Go sample over an input
 // struct, by its ID, as the modal of an action on orders holds them.
 var inputScenes = map[string]func() resource{
-	"forms/text-input/7": inputForm(textinput.RevealableFields),
+	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
+	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
+	"forms/text-input/7":          inputForm(textinput.RevealableFields),
 }
 
 // pageScenes holds each previewed Go sample of a whole page, by its ID.

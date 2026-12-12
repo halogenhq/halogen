@@ -171,10 +171,6 @@
       "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
     },
     {
-      "page": "forms/one-time-code-input",
-      "phase": "P70"
-    },
-    {
       "page": "forms/relationship-select",
       "phase": "P70",
       "reason": "Select has no CreateOptionFormWith and there is no TableSelect, which the halogen crate lacks too"

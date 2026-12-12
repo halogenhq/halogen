@@ -16,6 +16,7 @@
     "---Fields---",
     "text-input",
     "textarea",
+    "one-time-code-input",
     "checkbox-list",
     "radio",
     "toggle-buttons",
