@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/validation"
@@ -330,7 +331,7 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	var problems []error
 	multiple := isList(column.Type)
 	if !multiple && valueType(column.Type).Kind() != reflect.String {
-		problems = append(problems, fmt.Errorf("the %s file upload writes a file's path, which its column, a %s, can't hold: use a string column, or a list column for several files", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s file upload writes a file's path, which its column, whose type is %s, can't hold: use a string column, or a list column for several files", column.Column, column.Type))
 	}
 	if !multiple && (f.minFiles > 0 || f.maxFiles > 0 || f.reorderable || f.appendFiles) {
 		problems = append(problems, fmt.Errorf("the %s file upload holds one file, which takes no MinFiles, MaxFiles, Reorderable or AppendFiles", column.Column))
@@ -346,9 +347,14 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	upload.Multiple = multiple
 	if f.namesPtr != nil {
 		names, err := probe.Resolve(f.namesPtr)
-		if err != nil {
+		switch {
+		case err != nil:
 			problems = append(problems, fmt.Errorf("the %s file upload's names: %w", column.Column, err))
-		} else {
+		case !multiple && valueType(names.Type).Kind() != reflect.String:
+			problems = append(problems, fmt.Errorf("the %s file upload keeps its file's name in %s, whose type %s isn't a string: use a string or *string column", column.Column, names.Column, names.Type))
+		case multiple && !isNameMap(names.Type):
+			problems = append(problems, fmt.Errorf("the %s file upload keeps its files' names by path in %s, whose type %s isn't a map of strings: use a map[string]string column, or a db.JSON of one", column.Column, names.Column, names.Type))
+		default:
 			upload.Names = names.Column
 		}
 	}
@@ -415,4 +421,35 @@ func positive(n int64) *int64 {
 	}
 
 	return &n
+}
+
+// isNameMap reports whether t holds a list's names by path: a
+// map[string]string, a pointer to one, or a db.JSON of one.
+func isNameMap(t reflect.Type) bool {
+	t = valueType(t)
+	if inner, ok := jsonInner(t); ok {
+		t = inner
+	}
+
+	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String && t.Elem().Kind() == reflect.String
+}
+
+// namesProblems returns a problem for each file upload among inputs, the
+// fields of what, that keeps its files' names in a column that no field of
+// what writes, where the names would go nowhere.
+func namesProblems(inputs []bind.Input, what string) []error {
+	var problems []error
+	for _, input := range inputs {
+		if input.Upload == nil || input.Upload.Names == "" {
+			continue
+		}
+		names := input.Upload.Names
+		if !slices.ContainsFunc(inputs, func(other bind.Input) bool {
+			return other.Field.Column == names && slices.ContainsFunc(saves, other.Writes)
+		}) {
+			problems = append(problems, fmt.Errorf("the %s file upload keeps its files' names in %s, which no field of %s writes", input.Field.Column, names, what))
+		}
+	}
+
+	return problems
 }

@@ -44,7 +44,7 @@ func (f itemForm) bind(what string) ([]schema.Component, []bind.Input, error) {
 	// An item's components take no props for each request: they keep the
 	// schema's own, such as a label in the panel's default words.
 	adjustments, components, placeErr := adjusting.placed(components)
-	problems := []error{err, placeErr}
+	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
 	if slices.ContainsFunc(adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
 		problems = append(problems, fmt.Errorf("%s can't hold a layout with a VisibleFor, which only a form's own components take", what))
 	}
