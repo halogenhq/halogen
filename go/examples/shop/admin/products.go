@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -23,10 +24,14 @@ const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M
 // alone saves. A product is written in a wide column, with its photos, its
 // manual, its specifications and what search engines read of it, beside a
 // narrow one that keeps its status and its place in the catalog in view.
+// The whole team reads it on its View page: what the store shows, what it
+// costs the shop, which only the admins receive, and what search engines
+// read of it, which loads once its section shows.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return halogen.NewResource[models.Product, models.User]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
+			View:    policies.ViewProduct,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,
 			Delete:  policies.DeleteProduct,
@@ -119,6 +124,60 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					),
 				),
 			))
+		}).
+		Infolist(func(p *models.Product) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&p.Name).
+					HiddenLabel().
+					Size(schema.TextSizeLG).
+					Weight(schema.FontWeightSemibold).
+					ColumnSpanFull(),
+				entries.NewImageEntry(&p.Images).
+					Alt("Photo of the product").
+					Disk("public").
+					Stacked().
+					Limit(4).
+					Size(96).
+					Placeholder("No photos").
+					ColumnSpanFull(),
+				entries.NewTextEntry(&p.Status).
+					Badge().
+					Labels(statusLabels(models.ProductStatuses)...).
+					Colors(statusColors(models.ProductStatuses)...),
+				entries.NewIconEntry(&p.Featured).
+					Boolean().
+					Labels(table.ValueLabel(true, "On the home page"), table.ValueLabel(false, "Not featured")),
+				entries.NewRelationshipTextEntry(&p.Category, "name").Label("Category"),
+				entries.NewTextEntry(&p.SKU).Label("SKU").FontFamily(schema.FontFamilyMono).Copyable(),
+				entries.NewTextEntry(&p.Price).Money("USD"),
+				entries.NewTextEntry(&p.Cost).
+					Money("USD").
+					Placeholder("Not set").
+					VisibleFor(policies.ViewProductCost),
+				entries.NewTextEntry(&p.Stock).Numeric(0).Suffix(" units"),
+				entries.NewColorEntry(&p.Colors).Placeholder("One color only").Wrap(),
+				entries.NewTextEntry(&p.Description).
+					HTML().
+					Placeholder("Not written yet").
+					ColumnSpanFull(),
+				entries.NewKeyValueEntry(&p.Specifications).
+					KeyLabel("Specification").
+					Placeholder("No specifications").
+					ColumnSpanFull(),
+				form.NewSection("Search engines").Lazy().Collapsible().Schema(
+					entries.NewTextEntry(&p.Keywords).
+						Separator(",").
+						Badge().
+						Placeholder("No keywords").
+						ColumnSpanFull(),
+					entries.NewCodeEntry(&p.StructuredData).
+						Label("Structured data").
+						Language(schema.LanguageJSON).
+						Copyable().
+						Placeholder("None").
+						ColumnSpanFull(),
+				),
+			)
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
