@@ -126,6 +126,8 @@ const CAPABILITIES: [Capability; 13] = [
             "header_widgets",
             "footer_widgets",
             "live_events",
+            "mcp_access",
+            "api_access",
         ],
     ),
     Capability::of(

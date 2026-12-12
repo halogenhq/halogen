@@ -32,8 +32,8 @@ use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, ori
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, Owner, RelationManager};
 use crate::resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions, RecordPage,
-    SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
+    Abilities, BoxFuture, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions,
+    RecordPage, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -886,6 +886,12 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
 
     fn relation_managers(&self) -> &[RelationManager<R::User>] {
         &[]
+    }
+
+    // D49: an AI client reads what the user may read, unless the resource closes it.
+    fn mcp_access(&self) -> &Exposure {
+        static READ: Exposure = Exposure::read();
+        &READ
     }
 }
 

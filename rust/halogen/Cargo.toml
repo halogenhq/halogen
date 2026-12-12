@@ -101,6 +101,8 @@ jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
 # timebox.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "time"] }
+# The JSON Schema 2020-12 of a host type that a resource's HTTP API answers with (`ApiAccess::representation`).
+schemars = { version = "1.2.3", default-features = false, features = ["std"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]

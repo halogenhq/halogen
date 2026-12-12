@@ -12,6 +12,7 @@
 pub mod action;
 pub mod activity_log;
 pub mod ai;
+pub mod api;
 pub mod auth;
 mod boot;
 mod branding;
@@ -37,6 +38,7 @@ pub mod import;
 #[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
+pub mod mcp;
 mod model_column;
 mod model_database;
 mod navigation;
@@ -102,11 +104,11 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ColumnValues, CreateWrite, DeleteWrite, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility,
-    RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions,
-    ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceConfiguration, ResourceDiscussions,
-    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
+    ColumnValues, CreateWrite, DeleteWrite, Exposure, HeadingPage, ModelResource, PanelColumn, ParentRecord,
+    RecordAbility, RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility,
+    ResourceActions, ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceConfiguration,
+    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};

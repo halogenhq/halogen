@@ -4,6 +4,7 @@
 mod additions;
 mod capabilities;
 mod configuration;
+mod exposure;
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
@@ -28,6 +29,8 @@ pub use self::capabilities::{
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
+pub use self::exposure::Exposure;
+pub(crate) use self::exposure::{InputMapping, Representation};
 use crate::Notification;
 use crate::form::{FieldAccess, FormData};
 use crate::i18n::Label;

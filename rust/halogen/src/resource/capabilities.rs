@@ -17,9 +17,9 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, FormRecord, HeadingPage, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, ParentRecord,
-    RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourceAbility, SavedRecord, TableActions,
-    TableQuery, Update,
+    BoxFuture, Exposure, FormRecord, HeadingPage, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders,
+    ParentRecord, RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourceAbility, SavedRecord,
+    TableActions, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -384,6 +384,21 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// [`Table::live_on_channel`](crate::table::Table::live_on_channel)). None by default.
     fn live_events(&self) -> &[LiveEvent] {
         &[]
+    }
+
+    /// What the resource opens to AI clients through the panel's MCP server, which a resource's
+    /// `fn mcp` declares with [`McpAccess`](crate::mcp::McpAccess), and which is its reads unless it
+    /// does. Nothing by default, as a relation manager's records are reached through its owner's.
+    fn mcp_access(&self) -> &Exposure {
+        static CLOSED: Exposure = Exposure::none();
+        &CLOSED
+    }
+
+    /// What the resource opens to scripts through the panel's HTTP API, which a resource's `fn api`
+    /// declares with [`ApiAccess`](crate::api::ApiAccess). Nothing by default.
+    fn api_access(&self) -> &Exposure {
+        static CLOSED: Exposure = Exposure::none();
+        &CLOSED
     }
 }
 
