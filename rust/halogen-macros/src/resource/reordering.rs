@@ -160,7 +160,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                             .collect::<::laravel::Result<::std::vec::Vec<ResourceModel>>>()?;
                         #before
                         let count = records.len();
-                        let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                        let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = <ResourceModel as ::laravel::model::Model>::META.key;
                         for (index, record) in records.iter_mut().enumerate() {
                             let position = reorder_position(ResourceModel::#column, &order, index, count)?;
@@ -181,6 +181,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                                 resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key: key_value(record)?,
                                 actor: ::core::clone::Clone::clone(&actor),
+                                origin: ::core::clone::Clone::clone(&origin),
                                 changes: ::std::vec![::halogen::events::FieldChange {
                                     field: ::std::string::String::from(#column_name),
                                     old,

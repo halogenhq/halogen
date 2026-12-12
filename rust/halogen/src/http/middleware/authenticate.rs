@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use crate::events::{ACTOR, AuthorizationDenied, PANEL, dispatch_security};
+use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::{PanelUser, memo};
 use crate::panel::AnyPanel;
 use crate::{Admin, Panel, PanelId};
@@ -58,6 +58,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
             Ok(AuthorizationDenied {
                 panel: self.0.path.to_string(),
                 actor: serde_json::to_value(user.auth_id())?,
+                origin: Origin::current(),
                 method: method.to_string(),
                 path: path.to_owned(),
             })

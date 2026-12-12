@@ -5,7 +5,7 @@ use syn::parse::Parser;
 use syn::{Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
 /// The columns of the activity log's table, as `halogen:install --activity-log` writes its model.
-const COLUMNS: [&str; 10] = [
+const COLUMNS: [&str; 11] = [
     "id",
     "user_id",
     "panel",
@@ -14,6 +14,7 @@ const COLUMNS: [&str; 10] = [
     "event",
     "batch",
     "tenant",
+    "origin",
     "changes",
     "created_at",
 ];
@@ -21,6 +22,7 @@ const COLUMNS: [&str; 10] = [
 const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, `panel: String`, \
                       `resource: Option<String>`, `record_key: Option<String>`, `event: String`, \
                       `batch: Option<String>`, `tenant: Option<String>`, \
+                      `origin: Option<Json<halogen::events::Origin>>`, \
                       `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
 
 /// `#[halogen::activity_log(user = User)]` on the model of the activity log's table.
@@ -38,10 +40,12 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
 
         impl #store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
-                let #store::NewActivity { user, panel, resource, record_key, event, batch, tenant, changes } = activity;
+                let #store::NewActivity { user, origin, panel, resource, record_key, event, batch, tenant, changes } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
+                // The panel's own writes, most of them, leave the column empty.
+                let origin = (origin != ::halogen::events::Origin::Panel).then_some(::laravel::db::Json(origin));
                 let changes = ::laravel::db::Json(changes);
-                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, changes }).await?;
+                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, origin, changes }).await?;
                 ::core::result::Result::Ok(())
             }
 
@@ -157,6 +161,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                             .find(|user| ::core::option::Option::Some(#user_meta.key.get(user)) == entry.user_id.as_ref())
                             .cloned(),
                         batch_size: entry.batch.as_ref().and_then(|batch| sizes.get(batch).copied()),
+                        origin: entry.origin.map(|origin| origin.0).unwrap_or_default(),
                         resource: entry.resource,
                         record_key: entry.record_key,
                         event: entry.event,
@@ -387,6 +392,7 @@ mod tests {
                 pub event: String,
                 pub batch: Option<String>,
                 pub tenant: Option<String>,
+                pub origin: Option<Json<halogen::events::Origin>>,
                 pub changes: Json<Vec<halogen::events::FieldChange>>,
                 pub created_at: Timestamp,
             }

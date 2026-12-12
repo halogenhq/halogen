@@ -57,6 +57,9 @@ type ActivityEntry struct {
 	Kind ActivityKind `json:"kind"`
 	// Label is what happened, in the panel's words: "Created", or an action's label.
 	Label string `json:"label"`
+	// Origin is where the entry comes from, when it isn't the panel's own pages: a client that acted
+	// as the actor.
+	Origin *ActivityOrigin `json:"origin,omitzero"`
 	// RecordKey is the record's key, when the entry has a record.
 	RecordKey *string `json:"recordKey,omitzero"`
 	// RecordURL is the record's View page, when the record still exists and the viewer may view it.
@@ -85,6 +88,28 @@ const (
 	// A user logged in or out, reset their password, was denied a request, or exported or imported
 	// records: an entry with an actor and no record.
 	ActivityKindSecurity ActivityKind = "security"
+)
+
+// ActivityOrigin is where an entry of the activity log comes from, when it isn't the panel's own
+// pages.
+type ActivityOrigin struct {
+	// Client is the client's name, such as `Claude`, for an MCP or an API client.
+	Client *string `json:"client,omitzero"`
+	// Kind is what the client is.
+	Kind ActivityOriginKind `json:"kind"`
+}
+
+// ActivityOriginKind is what acted as the actor of an entry of the activity log.
+type ActivityOriginKind string
+
+// The values of ActivityOriginKind.
+const (
+	// An AI client, through the panel's MCP server.
+	ActivityOriginKindMCP ActivityOriginKind = "mcp"
+	// A client of the panel's HTTP API.
+	ActivityOriginKindAPI ActivityOriginKind = "api"
+	// The panel's assistant.
+	ActivityOriginKindAssistant ActivityOriginKind = "assistant"
 )
 
 // ActivityPage is a page of a record's timeline, newest first: an infinite scroll prop, whose

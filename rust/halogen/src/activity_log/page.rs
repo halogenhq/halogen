@@ -408,7 +408,7 @@ fn row<U: PanelUser>(
     Ok(ActivityRow {
         id: entry.id.clone(),
         created_at: entry.created_at.clone(),
-        actor: entry.actor.as_ref().map(|actor| actor.name.clone()),
+        actor: timeline::actor_name(panel, &entry),
         user_id: entry.actor.as_ref().map(|actor| super::key_text(&actor.id)),
         resource: entry.resource.clone(),
         resource_label: entry.resource_label.clone(),
@@ -434,6 +434,7 @@ mod tests {
         StoredActivity {
             id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             actor: None,
+            origin: crate::events::Origin::Panel,
             resource: Some("posts".into()),
             record_key: Some("7".into()),
             event: "deleted".into(),

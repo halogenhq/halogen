@@ -6,7 +6,7 @@ use super::TestPanel;
 use crate::Resource;
 use crate::action::ActionName;
 use crate::activity_log::{ActivityQuery, StoredActivity, key_text};
-use crate::events::FieldChange;
+use crate::events::{FieldChange, Origin};
 use crate::http::PanelUser;
 use crate::panel::Panels;
 
@@ -85,6 +85,8 @@ pub struct LoggedActivity<U> {
     pub event: ActivityEvent,
     /// The user who did it, while their account exists.
     pub actor: Option<U>,
+    /// Where it comes from: the panel's pages, or a client that acted as the user.
+    pub origin: Origin,
     /// The bulk run that the entry belongs to, which the entries of its other records share.
     pub batch: Option<String>,
     /// The key of the tenant that the write ran under, as text, in a panel with tenancy.
@@ -190,6 +192,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
         entries.extend(chunk.into_iter().map(|stored| LoggedActivity {
             event: ActivityEvent::of(&stored),
             actor: stored.actor,
+            origin: stored.origin,
             batch: stored.batch,
             tenant: stored.tenant,
             changes: stored.changes,

@@ -39,10 +39,10 @@ use serde_json::{Map, Value, json};
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
 use crate::http::PanelUser;
 use crate::i18n::Label;
-use crate::origin::Origin;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::{self, Status};
+use crate::workplace::Workplace;
 use crate::{Notification, Resource};
 
 /// How long an in-request bulk run goes on before it stops between two records, well within the
@@ -106,7 +106,7 @@ pub struct QueuedRun {
     /// The panel and the tenant of the request that ran the action, which the run's jobs and its
     /// callback enter.
     #[serde(default)]
-    origin: Origin,
+    workplace: Workplace,
     /// The relation manager whose action it is, of a record of `resource`, for a run of a manager's.
     #[serde(default)]
     manager: Option<Managed>,
@@ -164,7 +164,7 @@ impl QueuedRun {
             chunk: usize::MAX,
             success_title: None,
             failure_title: None,
-            origin: Origin::current(),
+            workplace: Workplace::current(),
             manager: None,
         }
     }
@@ -338,7 +338,7 @@ struct Outcomes {
 /// Fails when the user lost access to the panel, the tenant or the manager's owner, the resource,
 /// the manager or the action is gone, or the cache can't keep the outcomes.
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
-    let panel = run.origin.authorize(user).await?;
+    let panel = run.workplace.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
     let resource = reach(&panel, user, &run.resource, run.manager.as_ref()).await?;
@@ -415,7 +415,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 ///
 /// Fails when the panel isn't registered or the cache can't be read.
 pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) -> laravel::Result<Notification> {
-    run.origin.enter();
+    run.workplace.enter();
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
     let mut toast = None;
@@ -694,7 +694,7 @@ mod tests {
             chunk: usize::MAX,
             success_title: None,
             failure_title: None,
-            origin: Origin::default(),
+            workplace: Workplace::default(),
             manager: None,
         }
     }

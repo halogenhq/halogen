@@ -189,12 +189,13 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                     trace.write(#delete_record_write).await?;
                 }
             }
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
             ::laravel::event::dispatch(::halogen::events::RecordDeleted {
                 panel,
                 resource: slug.into(),
                 key,
                 actor,
+                origin,
                 changes,
             })
             .await?;

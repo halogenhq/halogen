@@ -2640,6 +2640,13 @@ export type ActivityIndexProps = SharedProps & {
  */
 export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkAction' | 'security';
 /**
+ * What acted as the actor of an entry of the activity log.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityOriginKind".
+ */
+export type ActivityOriginKind = 'mcp' | 'api' | 'assistant';
+/**
  * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
  * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
  * resource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.
@@ -3853,6 +3860,11 @@ export interface ActivityEntry {
      */
     label: string;
     /**
+     * Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
+     * actor.
+     */
+    origin?: ActivityOrigin;
+    /**
      * The record's key, when the entry has a record.
      */
     recordKey?: string;
@@ -3868,6 +3880,22 @@ export interface ActivityEntry {
      * What one record of the resource is called, such as "post".
      */
     resourceLabel?: string;
+}
+/**
+ * Where an entry of the activity log comes from, when it isn't the panel's own pages.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityOrigin".
+ */
+export interface ActivityOrigin {
+    /**
+     * The client's name, such as `Claude`, for an MCP or an API client.
+     */
+    client?: string;
+    /**
+     * What the client is.
+     */
+    kind: ActivityOriginKind;
 }
 /**
  * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart

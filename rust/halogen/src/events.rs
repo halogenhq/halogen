@@ -23,6 +23,9 @@
 //! resource. Only the panel's own writes dispatch them, and those always write one record at a time:
 //! a bulk action, such as the bulk delete, writes each record on its own.
 //!
+//! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
+//! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
+//!
 //! # Security events
 //!
 //! The panel also dispatches a [`SecurityEvent`] at each edge that a security trail records, and
@@ -56,6 +59,7 @@
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
 
+use laravel::context::Context;
 use laravel::event::Event;
 use laravel::queue::Queueable;
 use laravel::time::Timestamp;
@@ -71,6 +75,58 @@ pub const ACTOR: &str = "halogen.actor";
 
 /// The hidden context value that holds the path of the panel a request is for, such as `/admin`.
 pub const PANEL: &str = "halogen.panel";
+
+/// The hidden context value that holds the [`Origin`] of a request's writes, as JSON, which the
+/// panel's MCP server, its HTTP API and its assistant keep for their calls, so the jobs and
+/// workflows that a write starts read it too. Without one, the writes are the panel's own.
+pub const ORIGIN: &str = "halogen.origin";
+
+/// Where a write comes from (D25, D49): the panel's own pages, an AI client through the panel's MCP
+/// server, a client of its HTTP API, or the panel's assistant. The write events and
+/// [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via Claude". It
+/// names a credential by its ID, never by its secret.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum Origin {
+    /// The panel's own pages, and work that no call of another origin started.
+    #[default]
+    Panel,
+    /// An AI client, through the panel's MCP server.
+    Mcp {
+        /// The client's name, such as `Claude`: its OAuth registration's, or its personal access
+        /// token's.
+        client: String,
+        /// The ID of the access token that the call carried.
+        token: String,
+    },
+    /// A client of the panel's HTTP API.
+    Api {
+        /// The client's name: its OAuth registration's, or its personal access token's.
+        client: String,
+        /// The ID of the access token that the call carried.
+        token: String,
+    },
+    /// The panel's assistant, for the user who is signed in.
+    Assistant,
+}
+
+impl Origin {
+    /// The origin of the current request's writes, or of the work that one queued, as [`ORIGIN`]
+    /// holds it: [`Origin::Panel`] when it holds none, and outside a request.
+    pub fn current() -> Self {
+        if Context::current().is_none() {
+            return Self::Panel;
+        }
+        laravel::context::get_hidden(ORIGIN).unwrap_or_default()
+    }
+
+    /// Keeps the origin in the current context's hidden values, so that the writes that follow
+    /// carry it, as a call of the MCP server, the HTTP API or the assistant does first.
+    pub(crate) fn enter(&self) {
+        laravel::context::add_hidden(ORIGIN, self);
+    }
+}
 
 /// What a [`FieldChange`] shows instead of a value that the model keeps secret: a
 /// `laravel::hash::PasswordHash` or `laravel::crypt::Encrypted` column, or one the model doesn't
@@ -103,6 +159,8 @@ macro_rules! write_event {
             pub key: Value,
             /// The key of the user who wrote the record.
             pub actor: Value,
+            /// Where the write comes from.
+            pub origin: Origin,
             /// The columns of the form's fields that the write changed.
             pub changes: Vec<FieldChange>,
         }
@@ -146,6 +204,8 @@ macro_rules! action_event {
             pub key: Value,
             /// The key of the user who ran the action.
             pub actor: Value,
+            /// Where the run comes from.
+            pub origin: Origin,
             /// The action's wire name, such as `publish`.
             pub action: String,
             /// The columns of the form's fields that the action changed.
@@ -301,6 +361,8 @@ pub struct AuthorizationDenied {
     pub panel: String,
     /// The user's key.
     pub actor: Value,
+    /// Where the request comes from.
+    pub origin: Origin,
     /// The request's method, such as `PATCH`.
     pub method: String,
     /// The request's path, such as `/admin/posts/42`, without its query string.
@@ -309,9 +371,17 @@ pub struct AuthorizationDenied {
 
 impl SecurityEvent for AuthorizationDenied {
     fn log(&self) {
+        let (origin, client) = match &self.origin {
+            Origin::Panel => ("panel", None),
+            Origin::Mcp { client, .. } => ("mcp", Some(client.as_str())),
+            Origin::Api { client, .. } => ("api", Some(client.as_str())),
+            Origin::Assistant => ("assistant", None),
+        };
         tracing::warn!(
             panel = %self.panel,
             actor = %self.actor,
+            origin,
+            client,
             method = %self.method,
             path = %self.path,
             "Panel authorization denied"
@@ -696,5 +766,33 @@ pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
     if let Err(error) = laravel::event::dispatch(event).await {
         laravel::report(error);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn an_origin_names_its_kind_and_is_the_panel_outside_a_request() {
+        assert_eq!(Origin::current(), Origin::Panel);
+        let mcp = Origin::Mcp {
+            client: "Claude".into(),
+            token: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&mcp).unwrap(),
+            json!({ "kind": "mcp", "client": "Claude", "token": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
+        );
+        assert_eq!(
+            serde_json::to_value(Origin::Assistant).unwrap(),
+            json!({ "kind": "assistant" })
+        );
+        assert_eq!(
+            serde_json::from_value::<Origin>(json!({ "kind": "panel" })).unwrap(),
+            Origin::Panel
+        );
     }
 }

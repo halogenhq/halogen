@@ -365,7 +365,7 @@ pub(super) async fn throttle<U: PanelUser>(
     let (Some(rate_limit), None) = (rate_limit, Precognition::current()) else {
         return Ok(());
     };
-    let (path, actor) = crate::macro_support::origin(user)?;
+    let (path, actor, _) = crate::macro_support::written_by(user)?;
     let key = format!("halogen.action:{path}|{scope}|{actor}");
     let Some(notification) = &rate_limit.notification else {
         let panel = crate::panel::current::<U>().await?;

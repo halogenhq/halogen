@@ -694,6 +694,7 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
 ///     pub event: String,
 ///     pub batch: Option<String>,
 ///     pub tenant: Option<String>,
+///     pub origin: Option<Json<halogen::events::Origin>>,
 ///     pub changes: Json<Vec<halogen::events::FieldChange>>,
 ///     pub created_at: Timestamp,
 /// }

@@ -42,7 +42,6 @@ mod model_database;
 mod navigation;
 mod notification;
 mod options;
-mod origin;
 mod page;
 mod panel;
 mod panel_id;
@@ -63,6 +62,7 @@ mod theme;
 mod trace;
 mod url;
 pub mod widgets;
+mod workplace;
 
 pub use action::{
     Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
