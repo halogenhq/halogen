@@ -11,7 +11,7 @@ use crate::action::{ActionName, UrlAction};
 use crate::form::field::FieldAbility;
 use crate::form::{OPERATIONS, hide_within};
 use crate::i18n::Label;
-use crate::model_column::label_for;
+use crate::model_column::{RelationValue, label_for};
 use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
 use crate::schema::{self, ColumnSpan, Operation, Responsive, Visibility};
@@ -92,6 +92,12 @@ pub trait Entry<M>: Send + Sync {
     /// The relation that the entry shows, which the View page loads with the record: a relationship
     /// entry's relation method, by its type.
     fn relation(&self) -> Option<TypeId> {
+        None
+    }
+
+    /// The aggregate of a relation's records that the entry shows, which the View page's query
+    /// computes with the record: the relation method, by its type, and what it computes.
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
         None
     }
 }
@@ -523,6 +529,10 @@ pub(crate) trait EntryKind<M> {
     fn relation(&self) -> Option<TypeId> {
         None
     }
+
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
+        None
+    }
 }
 
 /// Gives an entry type the modifiers every entry has. It takes the type's parameters other than the
@@ -733,6 +743,12 @@ macro_rules! entry_component {
 
             fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {
                 $crate::entries::EntryKind::relation(self)
+            }
+
+            fn aggregate(
+                &self,
+            ) -> ::core::option::Option<(::std::any::TypeId, $crate::table::RelationValue)> {
+                $crate::entries::EntryKind::aggregate(self)
             }
         }
 

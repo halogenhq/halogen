@@ -8,6 +8,7 @@ use crate::ModelResource;
 use crate::action::Actions;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, tuples};
+use crate::model_column::RelationValue;
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -423,6 +424,15 @@ impl<M: 'static> Infolist<M> {
         let relation = Some(TypeId::of::<R>());
         self.all_entries()
             .any(|shown| shown.lazy == section && shown.entry.relation() == relation)
+    }
+
+    /// Whether an entry shows `value` of `relation`, such as the count of its records, among those
+    /// that the View page receives with the record, or with `section` when it is the key of a lazy
+    /// section. The page's query computes it with the record.
+    pub fn shows_aggregate<R: 'static>(&self, _relation: R, value: RelationValue, section: Option<&str>) -> bool {
+        let aggregate = Some((TypeId::of::<R>(), value));
+        self.all_entries()
+            .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
     }
 
     fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_, M>> {

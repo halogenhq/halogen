@@ -24,8 +24,8 @@ use laravel::url;
 use serde_json::{Value, json};
 
 use crate::error_names;
-use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
+use crate::support::{Queries, names, staff};
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
 fn venue_input(name: &str, fields: Value) -> Value {
@@ -411,7 +411,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&entries[5]["component"], &entries[5]["keyLabel"]),
         (&json!("KeyValueEntry"), &json!("Detail"))
     );
-    let meetups = &entries[7];
+    let meetups = &entries[8];
     assert_eq!(
         (&meetups["component"], &meetups["grid"]),
         (&json!("RepeatableEntry"), &json!({ "default": 1, "md": 2 }))
@@ -428,6 +428,28 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .assert_halogen()
         .missing("record.details")
         .equals("record.meetups.0.values.title", "Rust night");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_venues_own_query_counts_the_meetups_booked_there(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
+    create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
+    create!(Meetup::factory() { title: "Go night", venue: &loft }).await?;
+    let counted =
+        Queries::matching(|sql| sql.contains("from venues") && sql.contains("count(") && names(sql, "meetups"));
+
+    app.halogen()
+        .tenant(&forge)
+        .show::<VenueResource>(loft.id)
+        .acting_as_staff(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals("resource.infolist.components.7.name", "meetups_count")
+        .equals("resource.infolist.components.7.label", "Meetups booked")
+        .equals("record.meetups_count", 2);
+    assert_eq!(counted.count(), 1, "the select that finds the venue counts its meetups");
     Ok(())
 }
 
