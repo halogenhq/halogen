@@ -79,19 +79,24 @@ impl<'a> Aggregate<'a> {
 
 /// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
 /// into the record of the View page, one query each, when the page shows them, and `entry_relations`,
-/// which names them with their related models. A relation whose related model has a resource in the
-/// panel loads through it, as a relationship column or select does: only the records of its `query`
-/// scope, and none for a user whom its policy doesn't allow to `view_any`.
+/// which names them, and those of its aggregate entries, with their related models. A relation whose
+/// related model has a resource in the panel loads through it, as a relationship column or select
+/// does: only the records of its `query` scope, and none for a user whom its policy doesn't allow to
+/// `view_any`.
 pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
-    let mut relations: Vec<&Ident> = Vec::new();
-    for entry in entries.iter().filter(|entry| !entry.is_aggregate()) {
-        if !relations.contains(&&entry.relation) {
-            relations.push(&entry.relation);
+    fn distinct<'a>(entries: impl Iterator<Item = &'a EntryRelation>) -> Vec<&'a Ident> {
+        let mut relations: Vec<&Ident> = Vec::new();
+        for entry in entries {
+            if !relations.contains(&&entry.relation) {
+                relations.push(&entry.relation);
+            }
         }
+        relations
     }
-    let name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
+    let relations = distinct(entries.iter().filter(|entry| !entry.is_aggregate()));
+    let named = distinct(entries.iter());
     let loads = relations.iter().map(|relation| {
-        let name = name(relation);
+        let name = relation_name(relation);
         quote_spanned!(relation.span()=>
             if infolist.shows_relation(ResourceModel::#relation, section) {
                 match related.iter().find(|(relation, _)| *relation == #name) {
@@ -114,11 +119,11 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
             }
         )
     });
-    let types = relations.iter().map(|relation| {
-        let name = name(relation);
+    let types = named.iter().map(|relation| {
+        let name = relation_name(relation);
         quote_spanned!(relation.span()=> (#name, related_model(ResourceModel::#relation)))
     });
-    let related_model = (!relations.is_empty()).then(|| {
+    let related_model = (!named.is_empty()).then(|| {
         quote! {
             fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
                 ::core::any::TypeId::of::<R::Related>()
@@ -141,12 +146,18 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
             ::core::result::Result::Ok(())
         }
 
-        /// The relations of the infolist's relationship entries, with their related models.
+        /// The relations of the infolist's relationship and aggregate entries, with their related
+        /// models.
         fn entry_relations() -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
             #related_model
             ::std::vec![#(#types),*]
         }
     }
+}
+
+/// The name of `relation` as the resources of the related models are found by it.
+pub(super) fn relation_name(relation: &Ident) -> LitStr {
+    LitStr::new(&relation.unraw().to_string(), relation.span())
 }
 
 /// The code of a table's relation columns.

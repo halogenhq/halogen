@@ -5,7 +5,7 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 
 use super::Declaration;
-use super::relations::{Aggregate, entry_relation, load_entry_relations};
+use super::relations::{Aggregate, entry_relation, load_entry_relations, relation_name};
 use crate::columns::{EntryRelation, RelatedColumn, entry_relations};
 
 /// The infolist's code.
@@ -67,8 +67,10 @@ impl Infolist {
 
 /// `find_viewed`, which finds the record that the View page shows as `find` does, with the
 /// aggregates that the infolist's entries show with the record, or with the lazy section whose key is
-/// `section`, computed by the same query, as a table's aggregate columns are: without the related
-/// records in the trash when the panel's resource of the related model soft-deletes them.
+/// `section`, computed by the same query. A relation whose related model has a resource in the panel,
+/// in `related`, aggregates the records of that resource's `query` scope, outside its trash, as its
+/// relationship entries load them, and none for a user whom its policy doesn't allow to `view_any`,
+/// whose entry shows no value. Any other aggregates every related record.
 fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let aggregates: Vec<TokenStream> = entries
         .iter()
@@ -76,29 +78,35 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             let span = entry.relation.span();
             let Aggregate { method, column, value } = Aggregate::of(entry.value.as_ref()?, span)?;
             let relation = &entry.relation;
+            let name = relation_name(relation);
             let column = column.map(|RelatedColumn { model, column }| quote_spanned!(span=> , #model::#column));
             Some(quote_spanned!(span=>
                 if infolist.shows_aggregate(ResourceModel::#relation, #value, section) {
-                    let related = related_model(ResourceModel::#relation);
-                    builder = match ::halogen::macro_support::untrashed_condition::<#user>(related).await? {
-                        ::core::option::Option::Some(untrashed) => builder.#method(
-                            ::laravel::model::Relation::query(ResourceModel::#relation, |query| query.filter(untrashed)) #column
-                        ),
-                        ::core::option::Option::None => builder.#method(ResourceModel::#relation #column),
-                    };
+                    match related.iter().find(|(relation, _)| *relation == #name) {
+                        ::core::option::Option::Some((_, resource)) => {
+                            if resource.authorization().can_view_any(user).await? {
+                                builder = builder.#method(
+                                    ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                                        resource
+                                            .authorization()
+                                            .scope(user, ::halogen::relation_manager::ModelQuery::new(query))
+                                            .downcast()
+                                    }) #column
+                                );
+                            }
+                        }
+                        ::core::option::Option::None => builder = builder.#method(ResourceModel::#relation #column),
+                    }
                 }
             ))
         })
         .collect();
     let body = match aggregates.is_empty() {
         true => quote! {
-            let _ = (infolist, section);
+            let _ = (infolist, section, related);
             find(user, key, scope).await
         },
         false => quote! {
-            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
-                ::core::any::TypeId::of::<R::Related>()
-            }
             let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
             let mut builder = by_route_key(user, key, scope);
             if let ::core::option::Option::Some(infolist) = infolist {
@@ -109,13 +117,15 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     };
     quote! {
         /// The record that the View page shows, found as `find` finds it, with the aggregates that the
-        /// infolist's entries show with the record, or with the lazy section whose key is `section`.
+        /// infolist's entries show with the record, or with the lazy section whose key is `section`,
+        /// over the related records that the resources in `related` let the user reach.
         async fn find_viewed<'u>(
             user: ::core::option::Option<&'u #user>,
             key: &str,
             scope: Scope<'_>,
             infolist: ::core::option::Option<&::halogen::entries::Infolist<ResourceModel>>,
             section: ::core::option::Option<&str>,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<ResourceModel> {
             #body
         }
@@ -188,7 +198,19 @@ mod tests {
                 fns.contains("infolist . shows_aggregate (ResourceModel :: meetups"),
                 "{fns}"
             );
-            assert!(fns.contains("untrashed_condition :: < User > (related)"), "{fns}");
+            // The related resource's scope and policy bound what it counts.
+            assert!(
+                fns.contains("resource . authorization () . can_view_any (user)"),
+                "{fns}"
+            );
+            assert!(
+                fns.contains(". scope (user , :: halogen :: relation_manager :: ModelQuery :: new (query))"),
+                "{fns}"
+            );
+            assert!(
+                fns.contains("(\"meetups\" , related_model (ResourceModel :: meetups))"),
+                "{fns}"
+            );
             // An aggregate loads none of the related records.
             assert!(!fns.contains("ModelList :: load"), "{fns}");
         });

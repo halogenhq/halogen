@@ -843,7 +843,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let infolist = self.infolist.as_ref();
-                let mut model = trace.query(find_viewed(user, key, scope, infolist, ::core::option::Option::None)).await?;
+                let mut model = trace.query(find_viewed(user, key, scope, infolist, ::core::option::Option::None, related)).await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                 if let ::core::option::Option::Some(infolist) = infolist {
                     load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
@@ -897,7 +897,9 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let section_key = ::core::option::Option::Some(section);
-                let mut model = trace.query(find_viewed(user, key, scope, self.infolist.as_ref(), section_key)).await?;
+                let mut model = trace
+                    .query(find_viewed(user, key, scope, self.infolist.as_ref(), section_key, related))
+                    .await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                 let ::core::option::Option::Some(infolist) = &self.infolist else {
                     return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
