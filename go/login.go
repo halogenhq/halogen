@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -24,20 +26,38 @@ import (
 // The panel's login page, at {path}/login, logs a user in with their login,
 // such as their email address, and their password, when the panel's access
 // ability lets them in: a user whom it refuses fails as a wrong password
-// does. Each failure counts
-// against two limits, the login's at five a minute from one address, and
-// the address's at five a minute whatever the login, and an attempt over
-// either is refused on the login field with the seconds to wait, whatever
-// its password, so that the form stays.
+// does. Each failure counts against two limits, the login's at five a
+// minute from one address, and the address's whatever the login, at the
+// panel's LoginRateLimit, and an attempt over either is refused on the login
+// field with the seconds to wait, whatever its password, so that the form
+// stays.
 
 const (
 	pageLogin     = "Halogen/Auth/Login"
 	pageDashboard = "Halogen/Dashboard"
 )
 
-// loginLimit is how many failed logins a login and an address may each
-// make, as Laravel's login throttle allows.
+// loginLimit is how many failed logins a login may make from an address,
+// as Laravel's login throttle allows, and an address whatever the login,
+// unless the panel's LoginRateLimit says otherwise.
 var loginLimit = rate.PerMinute(5)
+
+// loginTurn is how long one login from an address holds the address's turn
+// at most, and how long the next waits for it.
+const loginTurn = 10 * time.Second
+
+// LoginRateLimit throttles the failed logins from one IP address, whatever
+// login they try, to limit rather than five a minute, such as
+// rate.PerMinute(10). Above it, every attempt from the address, a right
+// password's too, is refused until the limit lets one through. A success
+// doesn't count, so staff who share an office's address don't lock each
+// other out. The address is the request's IP: behind a load balancer, the
+// application trusts it as a proxy, or every user shares its address.
+func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
+	p.loginRateLimit = &limit
+
+	return p
+}
 
 // showLogin answers the login page.
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
@@ -127,45 +147,61 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	keys := []string{
-		"halogen.login:" + strings.ToLower(*login) + "|" + r.IP(),
-		"halogen.login.ip:" + r.IP(),
+	// One bucket for the login from the address, and one for the address
+	// whatever the login, so that an address can't try one password on many
+	// accounts. The address's logins take turns through the check, the
+	// password and the count, so that several at once can't all pass the
+	// check before the first failure counts.
+	buckets := []struct {
+		key   string
+		limit rate.Limit
+	}{
+		{"halogen.login:" + strings.ToLower(*login) + "|" + r.IP(), loginLimit},
+		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
-	for _, key := range keys {
-		if _, err := rate.Check(r, key, loginLimit); err != nil {
-			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-				dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
-				return web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
+	var user *U
+	var refused *web.Response
+	err := cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
+		for _, bucket := range buckets {
+			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
+				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+					dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
+					refused = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
+					return nil
+				}
+				return err
 			}
-			return web.Fail(err)
 		}
-	}
-
-	user, err := auth.Validate[U](r, *login, *password)
-	if err != nil {
-		return web.Fail(err)
-	}
-	// A user whom the panel's access ability refuses fails as a wrong
-	// password does, so the login page tells no one who has an account.
-	if user != nil {
-		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access))
+		found, err := auth.Validate[U](r, *login, *password)
 		if err != nil {
-			return web.Fail(err)
+			return err
 		}
-		if !allowed {
-			user = nil
+		// A user whom the panel's access ability refuses fails as a wrong
+		// password does, so the login page tells no one who has an account.
+		if found != nil {
+			allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, found), p.access))
+			if err != nil || allowed {
+				user = found
+				return err
+			}
 		}
-	}
-	if user == nil {
-		for _, key := range keys {
-			if err := rate.Hit(r, key, loginLimit); err != nil {
-				return web.Fail(err)
+		for _, bucket := range buckets {
+			if err := rate.Hit(r, bucket.key, bucket.limit); err != nil {
+				return err
 			}
 		}
 		dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
-		return web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
+		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
+
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
 	}
-	if err := rate.Clear(r, keys[0]); err != nil {
+	if refused != nil {
+		return refused
+	}
+	if err := rate.Clear(r, buckets[0].key); err != nil {
 		return web.Fail(err)
 	}
 	if err := auth.Login(r, user, *remember); err != nil {

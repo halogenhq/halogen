@@ -5,6 +5,7 @@ package security
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 	"testing"
 
@@ -85,4 +86,28 @@ func TestAnExportsDownloadAndAnImportsStartAreOnTheTrail(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.ImportStarted) bool {
 		return e.Panel == "/admin" && e.Resource == "posts" && e.Actor == actor && e.Rows == 2
 	})
+}
+
+func TestFailedLoginsFromOneAddressAreThrottledWhateverTheirLogin(t *testing.T) {
+	client := tests.New(t)
+	events := eventtest.New(client)
+	guest := client.Client.NewBrowser()
+
+	for i := range 5 {
+		guest.PostJSON("/admin/login", map[string]any{"email": fmt.Sprintf("reader%d@example.com", i), "password": "guess"}).
+			AssertStatus(http.StatusUnprocessableEntity)
+	}
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginFailed) bool {
+		return e.Panel == "/admin" && e.Login == "reader0@example.com" && e.IP != ""
+	})
+	// The sixth waits out the minute, even at an account with its right
+	// password, since the address sprayed five others.
+	guest.PostJSON("/admin/login", map[string]any{"email": "author@example.com", "password": "password"}).
+		AssertStatus(http.StatusUnprocessableEntity)
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.Lockout) bool {
+		return e.Login == "author@example.com"
+	})
+	if logged := events.Dispatched[halogen.LoggedIn](); len(logged) != 0 {
+		t.Errorf("the throttled login logged in: %+v", logged)
+	}
 }

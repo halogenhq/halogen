@@ -11,6 +11,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -42,6 +43,7 @@ type Panel[U auth.Authenticatable] struct {
 	formDefaults          bind.FormDefaults
 	filesDisk             string
 	maxPendingUploadBytes int64
+	loginRateLimit        *rate.Limit
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
 	dashboards            []DashboardPage[U]
