@@ -412,9 +412,8 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	return &narrowed, withheld, nil
 }
 
-// Withhold returns declared, the table's schema, without the columns and
-// the filters that withheld names.
-func Withhold(declared schema.Table, withheld []string, filters []Filter) schema.Table {
+// Withhold limits the localized schema to the columns, filters and groups the user may see.
+func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table {
 	if len(withheld) == 0 {
 		return declared
 	}
@@ -422,21 +421,21 @@ func Withhold(declared schema.Table, withheld []string, filters []Filter) schema
 		return slices.Contains(withheld, nameOf(schema.Component{Props: column.Props}))
 	})
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
-		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
+		return !slices.ContainsFunc(t.Filters, func(kept Filter) bool { return kept.Name == filter.Name })
 	})
 	for i, filter := range declared.Filters {
-		if filters[i].Constraints != nil {
+		if t.Filters[i].Constraints != nil {
 			declared.Filters[i].Props = maps.Clone(filter.Props)
-			declared.Filters[i].Props["constraints"] = filters[i].Constraints
+			declared.Filters[i].Props["constraints"] = t.Filters[i].Constraints
 		}
 	}
 	shown := func(name string) bool { return !slices.Contains(withheld, name) }
 	declared.ColumnsLayout = ShownLayout(declared.ColumnsLayout, shown)
 	declared.ColumnGroups = ShownColumnGroups(declared.ColumnGroups, shown)
-	declared.Groups = slices.DeleteFunc(slices.Clone(declared.Groups), func(group schema.TableGroup) bool { return !shown(group.Name) })
-	if declared.DefaultGroup != nil && !shown(declared.DefaultGroup.Column) {
-		declared.DefaultGroup = nil
-	}
+	declared.Groups = slices.DeleteFunc(slices.Clone(declared.Groups), func(group schema.TableGroup) bool {
+		return !slices.ContainsFunc(t.Groups, func(kept Group) bool { return kept.Name == group.Name })
+	})
+	declared.DefaultGroup = t.Schema.DefaultGroup
 
 	return declared
 }

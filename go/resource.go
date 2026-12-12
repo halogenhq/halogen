@@ -1072,7 +1072,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
+	declared.Table = list.Withhold(declared.Table, withheld)
 	if r.list.Reorder != nil {
 		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
 		if err != nil {
