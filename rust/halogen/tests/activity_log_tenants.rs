@@ -183,6 +183,7 @@ impl ImagePolicy {
     policy = ImagePolicy,
     user = User,
     slug = "media",
+    view = true,
     without_create_page,
     without_edit_page
 )]
@@ -202,6 +203,7 @@ impl ImageResource {
     policy = ImagePolicy,
     user = User,
     slug = "archive",
+    view = true,
     without_create_page,
     without_edit_page,
     without_activity_log
