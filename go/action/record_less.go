@@ -125,6 +125,9 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	if err != nil {
 		return nil, nil, err
 	}
+	if definition.undoable {
+		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no changes to undo", name)
+	}
 	if definition.requiresVersion {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no record's version to require", bound.Schema.Name)
 	}

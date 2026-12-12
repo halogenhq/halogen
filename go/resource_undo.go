@@ -1,0 +1,325 @@
+package halogen
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net/http"
+	"reflect"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/cache"
+	"go.laravel.com/str"
+	"go.laravel.com/urls"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+const undoLifetime = 10 * time.Minute
+
+type pendingUndo struct {
+	Owner    string
+	Resource string
+	Records  []inverse
+}
+
+type inverse struct {
+	Key      string
+	Previous schema.ResourceRecord
+}
+
+type collectingUndo struct {
+	resource AnyResource
+	changes  map[string]schema.ResourceRecord
+}
+
+type undoKey struct{}
+
+func (pg *resourcePages[U]) collectUndo(r *web.Request, a *bind.Action) *web.Request {
+	if !a.Undoable {
+		return r
+	}
+	return r.WithContext(context.WithValue(r.Context(), undoKey{}, collectingUndo{pg.resource, map[string]schema.ResourceRecord{}}))
+}
+
+// Read the committed values of the run before its transaction releases the record.
+func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
+	run, ok := ctx.Value(undoKey{}).(collectingUndo)
+	if !ok {
+		return nil
+	}
+	previous := schema.ResourceRecord{}
+	for _, change := range changes {
+		if !bytes.Equal(change.Old, masked) && !bytes.Equal(change.New, masked) {
+			previous[change.Field] = change.Old
+		}
+	}
+	if len(previous) == 0 {
+		return nil
+	}
+	record, err := run.resource.Find(ctx, key)
+	if err != nil {
+		if web.StatusOf(err) == http.StatusNotFound {
+			return nil
+		}
+		return err
+	}
+	if versioned, ok := run.resource.(interface{ checksVersion() bool }); ok && versioned.checksVersion() {
+		v, err := run.resource.(recordLocks).recordVersion(ctx, record)
+		if err != nil {
+			return err
+		}
+		if previous["version"], err = json.Marshal(v); err != nil {
+			return err
+		}
+	}
+	run.changes[key] = previous
+	return nil
+}
+
+func (r *Resource[M, U]) checksVersion() bool { return !r.withoutVersionCheck }
+
+func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
+	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess)
+	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
+}
+
+func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcome schema.BulkOutcome) error {
+	toast := pg.bulkSummary(r, a, outcome)
+	var keys []string
+	if a.Undoable || a.Builtin == bind.BuiltinDelete {
+		for _, result := range outcome.Records {
+			if result.Outcome == schema.OutcomeSucceeded {
+				keys = append(keys, result.Key)
+			}
+		}
+	}
+	return pg.offerUndo(r, toast, keys, a.Builtin == bind.BuiltinDelete, false)
+}
+
+func (pg *resourcePages[U]) respondWithUndo(r *web.Request, a *bind.Action, result *bind.Result, key string) *web.Response {
+	if result == nil {
+		result = &bind.Result{}
+	}
+	if a.Undoable || result.Undo != nil {
+		toast := pg.panel.toastOf(r, result)
+		if toast != nil {
+			result.Partial = nil
+		} else if result.Notification != nil {
+			toast = &Notification{toast: *result.Notification}
+		}
+		result.Send = func(context.Context) error {
+			if result.Undo != nil {
+				return pg.offerReversal(r, toast, key, result.Undo)
+			}
+			return pg.offerUndo(r, toast, []string{key}, false, false)
+		}
+	}
+	return pg.panel.respond(r, result)
+}
+
+func (pg *resourcePages[U]) offerReversal(r *web.Request, toast *Notification, key string, target reflect.Type) error {
+	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+		a, ok := findActionOf(pg.placed(place), target)
+		if !ok {
+			continue
+		}
+		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 {
+			return fmt.Errorf("the %s action cannot run from a toast", a.Schema.Name)
+		}
+		record, err := pg.resource.Find(r, key)
+		if err != nil {
+			return err
+		}
+		allowed, err := isAllowed(pg.offers(r, a, record))
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return sendOriginal(r, toast)
+		}
+		location, err := urls.Route(r, pg.routeName("actions"), pg.routeParams(r, "record", key, "action", a.Schema.Name)...)
+		if err != nil {
+			return err
+		}
+		return pg.sendUndo(r, toast, a.Schema.Name, a.Schema.Label, location)
+	}
+	return fmt.Errorf("the %s resource has no record action %s to undo the run", pg.resource.Labels().Slug, target.Name())
+}
+
+func sendOriginal(ctx context.Context, toast *Notification) error {
+	if toast == nil {
+		return nil
+	}
+	return toast.Send(ctx)
+}
+
+func (pg *resourcePages[U]) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
+	if toast == nil {
+		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(StatusSuccess)
+	}
+	return toast.Persistent().Actions(NewNotificationAction(name).Label(label).RunURL(location).Close()).Send(r)
+}
+
+func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys []string, restore, direct bool) error {
+	if pg.manager != nil {
+		related, ok := pg.panel.resourceOf(pg.manager.relatedModel())
+		if !ok || parentOf(related) != nil {
+			return sendOriginal(r, toast)
+		}
+		pg = &resourcePages[U]{panel: pg.panel, resource: related}
+	}
+	soft, ok := pg.resource.(SoftDeletes)
+	if restore && (!ok || !soft.HasSoftDeletes()) {
+		return sendOriginal(r, toast)
+	}
+	run, _ := r.Value(undoKey{}).(collectingUndo)
+	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.panel.base(r) + "/" + pg.resource.Labels().Slug}
+	for _, key := range keys {
+		previous := run.changes[key]
+		if !restore && len(previous) == 0 {
+			continue
+		}
+		record, err := pg.resource.Find(r, key)
+		if err != nil {
+			if web.StatusOf(err) == http.StatusNotFound {
+				continue
+			}
+			return err
+		}
+		if restore {
+			err = soft.AuthorizeRestore(r, record)
+		} else {
+			err = pg.resource.Authorize(r, schema.RecordAbilityUpdate, record)
+		}
+		allowed, err := isAllowed(err)
+		if err != nil {
+			return err
+		}
+		if allowed {
+			pending.Records = append(pending.Records, inverse{key, previous})
+		}
+	}
+	if len(pending.Records) == 0 {
+		return sendOriginal(r, toast)
+	}
+	label := "actions.undo.label"
+	if restore {
+		label = "actions.restore"
+	}
+	name := "undo"
+	var location string
+	var err error
+	if direct {
+		name = "restore"
+		location, err = urls.Route(r, pg.routeName("actions"), pg.routeParams(r, "record", keys[0], "action", name)...)
+	} else {
+		token := str.Random(40)
+		location, err = urls.Route(r, pg.routeName("undo"), pg.routeParams(r, "token", token)...)
+		if err == nil {
+			err = cache.Put(r, "halogen.undo:"+token, pending, undoLifetime)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return pg.sendUndo(r, toast, name, pg.panel.trans(r, label, nil), location)
+}
+
+func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
+	key := "halogen.undo:" + r.PathValue("token")
+	pending, ok, err := cache.Get[pendingUndo](r, key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.panel.base(r)+"/"+pg.resource.Labels().Slug {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := claimOnce(r, key, undoLifetime); err != nil {
+		return web.Fail(err)
+	}
+	if r.Method == http.MethodDelete {
+		return web.NoContent()
+	}
+	var restored, kept, refused int
+	err = inWriteTransaction(r, func(ctx context.Context) error {
+		for _, patch := range pending.Records {
+			err := inWriteTransaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
+			switch {
+			case err == nil:
+				restored++
+			case errors.As(err, new(*ConflictError)):
+				kept++
+			case web.StatusOf(err) >= 400 && web.StatusOf(err) < 500:
+				refused++
+			default:
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	title, status := "actions.undo.undone", StatusSuccess
+	if restored == 0 {
+		title, status = "actions.undo.nothing", StatusDanger
+	} else if kept+refused > 0 {
+		status = StatusWarning
+	}
+	toast := NewNotification(pg.panel.trans(r, title, nil)).Status(status)
+	var lines []string
+	for i, count := range []int{kept, refused} {
+		if count == 0 {
+			continue
+		}
+		label := pg.resource.Labels().PluralModelLabel
+		if count == 1 {
+			label = pg.resource.Labels().ModelLabel
+		}
+		text := pg.panel.transChoice(r, []string{"actions.undo.kept", "actions.undo.refused"}[i], count)
+		lines = append(lines, strings.ReplaceAll(text, ":label", label))
+	}
+	if len(lines) > 0 {
+		toast.Body(strings.Join(lines, " "))
+	}
+	toast.send(r)
+	return web.Back()
+}
+
+func (pg *resourcePages[U]) putBack(ctx context.Context, patch inverse) error {
+	record, err := pg.resource.Find(ctx, patch.Key)
+	if err != nil {
+		return err
+	}
+	if len(patch.Previous) == 0 {
+		soft, ok := pg.resource.(SoftDeletes)
+		if !ok {
+			return auth.DenyAsNotFound()
+		}
+		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
+		if err != nil {
+			return err
+		}
+		return soft.Restore(ctx, current)
+	}
+	if err := pg.resource.Authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
+		return err
+	}
+	body, err := json.Marshal(patch.Previous)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(context.WithValue(ctx, sectionKey{}, true), http.MethodPatch, "/", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return pg.resource.(ResourceWrites).Update(builtRequest(req), record)
+}

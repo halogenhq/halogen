@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
+	"reflect"
 
 	"go.laravel.com/web"
 
@@ -22,6 +23,7 @@ type Result struct {
 	partial      *bind.Partial
 	data         jsontext.Value
 	dataErr      error
+	undo         reflect.Type
 }
 
 // Success returns a run's result whose toast is a success titled title, as
@@ -138,12 +140,21 @@ func (r *Result) Data(value any) *Result {
 	return r
 }
 
+// Undo offers the record action A on the result toast when the record still permits it.
+func (r *Result) Undo[A any]() *Result {
+	r.undo = reflect.TypeFor[A]()
+	for r.undo.Kind() == reflect.Pointer {
+		r.undo = r.undo.Elem()
+	}
+	return r
+}
+
 // bound returns the result as the panel reads it.
 func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	result := &bind.Result{Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
+	result := &bind.Result{Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 	if r.notification != nil {
 		toast := r.notification.Toast()
 		result.Notification = &toast

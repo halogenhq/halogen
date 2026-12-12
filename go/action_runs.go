@@ -61,7 +61,7 @@ func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	current, err := r.scoped(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+	current, err := r.includingTrash(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +113,9 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 		}
 	}
 
+	if soft, ok := pg.resource.(SoftDeletes); ok && soft.HasSoftDeletes() && name == "restore" {
+		return bind.NewBuiltinAction(bind.BuiltinRestore, bind.ActionRecord), true
+	}
 	return nil, false
 }
 
@@ -157,6 +160,18 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 // as any other action does beside its own Authorize, since each changes the
 // record.
 func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
+	if soft, ok := pg.resource.(SoftDeletes); ok {
+		switch action.Builtin {
+		case bind.BuiltinRestore:
+			return soft.AuthorizeRestore(r, record)
+		case bind.BuiltinForceDelete:
+			return soft.AuthorizeForceDelete(r, record)
+		case bind.BuiltinDelete:
+			if soft.IsTrashed(record) {
+				return auth.Allow(false)
+			}
+		}
+	}
 	ability := map[bind.Builtin]schema.RecordAbility{
 		bind.BuiltinView:       schema.RecordAbilityView,
 		bind.BuiltinEdit:       schema.RecordAbilityUpdate,
@@ -357,6 +372,8 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		return web.Redirect(location)
+	case bind.BuiltinRestore, bind.BuiltinForceDelete:
+		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
 		return pg.delete(r, trace, record)
 	}
@@ -367,6 +384,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if action.Downloads {
 		return pg.pendDownload(r, action, key)
 	}
+	r = pg.collectUndo(r, action)
 	running, span := trace.start(r, "write")
 	result, failed := pg.run(running, action, key, record, input)
 	span.End()
@@ -374,7 +392,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return failed
 	}
 
-	return pg.panel.respond(r, result)
+	return pg.respondWithUndo(r, action, result, key)
 }
 
 // run runs action on record with input, once the user may: it counts the
@@ -417,7 +435,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 			err = handle(r, current)
 		}
 	} else {
-		err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+		err = pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
 			current, err := pg.current(r, action, record, r.URL.Query())
 			if err != nil {
 				return err
@@ -606,12 +624,14 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 		return web.Fail(err)
 	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
+		return pg.deleteLocked(r, writes, record)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
+	if err := pg.deletedToast(r, r.PathValue("record")); err != nil {
+		return web.Fail(err)
+	}
 
 	return pg.redirect(r, "index", "")
 }
@@ -643,12 +663,15 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 // offers the action. A record that changed since is a 409.
 func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
 	locks, ok := pg.resource.(recordLocks)
-	if !requiresVersion(action) || !query.Has("version") || !ok {
+	if !ok || !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
 		return record, nil
 	}
 	current, err := locks.lockRecord(ctx, record)
 	if err != nil {
 		return nil, err
+	}
+	if !requiresVersion(action) || !query.Has("version") {
+		return current, pg.offers(ctx, action, current)
 	}
 	version, err := locks.recordVersion(ctx, current)
 	if err != nil {
@@ -832,6 +855,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
 	}
+	r = pg.collectUndo(r, action)
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.Atomic {
@@ -842,14 +866,16 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 			break
 		}
 		err := trace.write(r, func(r *web.Request) error {
-			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+			return pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
 				return pg.runOn(r, action, key, run.Versions, input)
 			})
 		})
 		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
 	}
 	inertia.Flash(r, "bulkOutcome", outcome)
-	pg.bulkSummary(r, action, outcome).send(r)
+	if err := pg.bulkToast(r, action, outcome); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Back()
 }
@@ -965,7 +991,17 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	if err != nil {
 		return err
 	}
-	if sent, ok := versions[key]; ok && requiresVersion(action) {
+	sent, check := versions[key]
+	check = check && requiresVersion(action)
+	if !check && pg.lockForRun(action) {
+		if locks, ok := pg.resource.(recordLocks); ok {
+			record, err = locks.lockRecord(r, record)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if check {
 		if locks, ok := pg.resource.(recordLocks); ok {
 			if record, err = locks.lockRecord(r, record); err != nil {
 				return err
@@ -994,6 +1030,8 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	batch, _ := r.Value(batchKey{}).(string)
 	before := snapshotOf(pg.resource, record)
 	switch action.Builtin {
+	case bind.BuiltinRestore, bind.BuiltinForceDelete:
+		return pg.runRecovery(r, action, record, batch)
 	case bind.BuiltinDelete:
 		writes, ok := pg.resource.(ResourceWrites)
 		if !ok {

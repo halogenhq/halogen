@@ -112,3 +112,65 @@ func NewDeleteBulkAction() *DeleteBulkAction {
 func (a *DeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
+
+// RestoreAction takes records out of the trash.
+type RestoreAction struct{ builtin[*RestoreAction] }
+
+// NewRestoreAction returns the built-in record action.
+func NewRestoreAction() *RestoreAction {
+	a := &RestoreAction{builtin[*RestoreAction]{kind: bind.BuiltinRestore}}
+	a.trigger.self, a.modal.self = a, a
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *RestoreAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+}
+
+// RestoreBulkAction takes records out of the trash.
+type RestoreBulkAction struct{ builtin[*RestoreBulkAction] }
+
+// NewRestoreBulkAction returns the built-in bulk action.
+func NewRestoreBulkAction() *RestoreBulkAction {
+	a := &RestoreBulkAction{builtin[*RestoreBulkAction]{kind: bind.BuiltinRestore}}
+	a.trigger.self, a.modal.self = a, a
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *RestoreBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+}
+
+// ForceDeleteAction permanently deletes records in the trash.
+type ForceDeleteAction struct{ builtin[*ForceDeleteAction] }
+
+// NewForceDeleteAction returns the built-in record action.
+func NewForceDeleteAction() *ForceDeleteAction {
+	a := &ForceDeleteAction{builtin[*ForceDeleteAction]{kind: bind.BuiltinForceDelete}}
+	a.trigger.self, a.modal.self = a, a
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *ForceDeleteAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+}
+
+// ForceDeleteBulkAction permanently deletes records in the trash.
+type ForceDeleteBulkAction struct {
+	builtin[*ForceDeleteBulkAction]
+}
+
+// NewForceDeleteBulkAction returns the built-in bulk action.
+func NewForceDeleteBulkAction() *ForceDeleteBulkAction {
+	a := &ForceDeleteBulkAction{builtin[*ForceDeleteBulkAction]{kind: bind.BuiltinForceDelete}}
+	a.trigger.self, a.modal.self = a, a
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *ForceDeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+}

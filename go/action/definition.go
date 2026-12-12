@@ -51,6 +51,7 @@ type Definition[M, I any] struct {
 	optimistic           func(p *M) *RowPatch
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
+	undoable             bool
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -228,6 +229,8 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 // page shows it, with its trigger and a confirmation at most.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
+	case d.undoable:
+		return "cannot be undone because it runs on form state"
 	case d.schema != nil || d.fill != nil || d.requiresVersion:
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
@@ -316,6 +319,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Denied:    d.denied,
 		Downloads: d.downloads,
 		Atomic:    d.atomic,
+		Undoable:  d.undoable,
 	}
 	var problems []error
 	if d.rateLimit != nil {
@@ -401,4 +405,10 @@ func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	}
 
 	return nil
+}
+
+// Undoable offers to put back the form fields changed by the run.
+func (d *Definition[M, I]) Undoable() *Definition[M, I] {
+	d.undoable = true
+	return d
 }
