@@ -90,12 +90,13 @@ describe('SubNavigation', () => {
             { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
             { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
         ];
-        const page = (
+        // A new element each time, as the page's new props render it: the mocked `usePage` subscribes to nothing.
+        const page = () => (
             <SubNavigation items={members}>
                 <p>The settings</p>
             </SubNavigation>
         );
-        const { rerender } = render(page);
+        const { rerender } = render(page());
         const nav = screen.getByRole('navigation', { name: 'Pages' });
         expect(
             within(nav)
@@ -104,7 +105,7 @@ describe('SubNavigation', () => {
         ).toEqual(['Settings', 'Redirects']);
 
         layout.badges = { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } };
-        rerender(page);
+        rerender(page());
         expect(
             within(nav)
                 .getAllByRole('link')
