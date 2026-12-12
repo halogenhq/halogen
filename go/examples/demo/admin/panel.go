@@ -166,6 +166,7 @@ func avatar(u *models.User) *string {
 func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
+		Comments().NavigationIcon("message-square").NavigationGroup(deskNewsroom).NavigationSort(2),
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags").WithoutNavigation(),
 		meetups,

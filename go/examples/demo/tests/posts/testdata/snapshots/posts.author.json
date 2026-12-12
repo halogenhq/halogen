@@ -814,11 +814,16 @@
         "toggleable": false
       },
       {
-        "component": "TextColumn",
+        "component": "SelectColumn",
         "label": "Category",
-        "name": "category__name",
+        "name": "category_id",
+        "nullable": true,
         "placeholder": "Uncategorized",
+        "relationship": {
+          "titleAttribute": "name"
+        },
         "searchable": false,
+        "searchableOptions": true,
         "sortable": false,
         "toggleable": false
       },
@@ -947,7 +952,7 @@
         {
           "isSelected": true,
           "label": "Category",
-          "name": "category__name"
+          "name": "category_id"
         },
         {
           "isSelected": true,
@@ -1258,6 +1263,16 @@
                     "required": true
                   }
                 ]
+              },
+              {
+                "icon": "folder-input",
+                "label": "Copy category to selected",
+                "modalDescription": "The selected posts take this post's category and subcategory.",
+                "modalSubmitActionLabel": "Copy category",
+                "modalWidth": "md",
+                "name": "copy-category-to-selected",
+                "requiresConfirmation": true,
+                "selectedRecordsField": "posts"
               }
             ],
             "label": "Editorial"

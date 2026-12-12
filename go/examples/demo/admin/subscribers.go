@@ -148,7 +148,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 		}).
 		// A sponsor's report holds the readers who opted into its edition,
 		// which the team selects and exports.
-		ToolbarActions(action.NewExportBulkAction(), action.NewDeleteBulkAction())
+		ToolbarActions(action.NewExportBulkAction(), action.NewBulkCollectionAction(EmailSelectedSubscribers{}), action.NewDeleteBulkAction())
 }
 
 // subscriberStatuses are the places of a reader in the double opt-in.

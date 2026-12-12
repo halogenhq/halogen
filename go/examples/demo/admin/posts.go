@@ -224,7 +224,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
@@ -316,7 +316,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		RecordActions(
 			publish(posts),
 			action.NewActionGroup(
-				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts})).Label("Editorial"),
+				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),

@@ -99,9 +99,9 @@ func TestTheBellCountsOnlyTheUnreadNotifications(t *testing.T) {
 
 func TestTheBadgesCountOnlyWhatTheyShow(t *testing.T) {
 	log, list := postsList(t)
-	list.ReloadOnly("navigationBadges").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("navigationBadges").Etc() })
-	// The Calendar's badge counts this week's meetups.
-	log.assertRead(t, "meetups")
+	list.ReloadOnly("navigationBadges").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("navigationBadges").Etc() }).
+		AssertProp("navigationBadges./admin/forge/comments.label", "40")
+	log.assertRead(t, "meetups", "comments")
 }
 
 func TestTheWeeklyChartCountsOnlyItsPosts(t *testing.T) {
