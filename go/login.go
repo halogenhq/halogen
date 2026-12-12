@@ -62,7 +62,7 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 // showLogin answers the login page.
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
-		Form:                    p.loginForm(r),
+		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     urls.To(r, p.path+"/"+p.loginSlug()),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         schema.Null[string](),
@@ -148,6 +148,10 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	); err != nil {
 		return web.Fail(err)
 	}
+	authenticate, err := accountCheck(r, p.account.login)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	// One bucket for the login from the address, and one for the address
 	// whatever the login, so that an address can't try one password on many
@@ -163,7 +167,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	}
 	var user *U
 	var lockedOut, refused *web.Response
-	err := cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
+	err = cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -173,6 +177,18 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 				}
 				return err
 			}
+		}
+		// The page's own check runs before the password, and its refusal
+		// counts as a failed attempt.
+		if err := authenticate(r); err != nil {
+			for _, bucket := range buckets {
+				if err := rate.Hit(r, bucket.key, bucket.limit); err != nil {
+					return err
+				}
+			}
+			dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
+			refused = web.Fail(err)
+			return nil
 		}
 		found, err := auth.Validate[U](r, *login, *password)
 		if err != nil {

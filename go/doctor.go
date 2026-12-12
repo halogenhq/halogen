@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 )
 
 // readinessThrottle bounds the readiness route, each request of which
@@ -92,14 +94,16 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 }
 
 // doctorFindings returns the panel's defaults that are unsafe outside
-// development, local and testing, and the table of notifications that the
-// database lacks.
+// development, local and testing, missing notification or saved view tables and an unwritable files disk.
 func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
 	findings := []string{}
 	isDevelopment := cfg.App.Env == config.Local || cfg.App.Env == config.Testing
 	if !p.encryptHistory {
 		findings = append(findings, "WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out.")
+	}
+	if p.allowsPublicFilesDisk {
+		findings = append(findings, "AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows.")
 	}
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
 		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued exports, imports and notifications run inside the request.", cfg.Queue.Default))
@@ -113,8 +117,24 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 			findings = append(findings, "The database has no table of notifications, which the bell reads: run its migration.")
 		}
 	}
+	if p.savedViews != nil {
+		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
+	}
+	if err := probeFilesDisk(ctx, p.files()); err != nil {
+		findings = append(findings, fmt.Sprintf("The panel's files disk `%s` can't be written to: %v", cmp.Or(p.filesDisk, cfg.Filesystems.Default), err))
+	}
 
 	return findings, nil
+}
+
+// probeFilesDisk writes a file where uploads wait on disk, then deletes it.
+func probeFilesDisk(ctx context.Context, disk files.Storage) error {
+	path := files.TemporaryDirectory + "/doctor-probe"
+	if err := disk.Use(ctx).Put(ctx, path, nil); err != nil {
+		return err
+	}
+
+	return disk.Use(ctx).Delete(ctx, path)
 }
 
 // scannerType is database/sql's Scanner, which a field implements to read
@@ -140,6 +160,10 @@ func (r *Resource[M, U]) inspect(ctx context.Context) (doctor.Inspection, []doct
 	inspection.RelationKeys = slices.DeleteFunc(bind.BelongsToKeys(t), func(column string) bool { return !own(column) })
 	if r.ownerField != nil {
 		inspection.TenantKey = r.ownerField.Column
+	} else if r.nested != nil {
+		// A nested resource's list keeps to its parent record's, as a
+		// tenant-owned one's to its tenant's.
+		inspection.TenantKey = r.nested.foreignKey
 	}
 	for _, input := range r.inputs {
 		if own(input.Field.Column) && !slices.Contains(inspection.Written, input.Field.Column) {
@@ -160,6 +184,7 @@ func (r *Resource[M, U]) inspect(ctx context.Context) (doctor.Inspection, []doct
 	}
 	inspection.Searched = slices.DeleteFunc(slices.Clone(r.list.Searchable), func(column string) bool { return !own(column) })
 	inspection.Counted = !r.list.Cursor && !r.list.Simple
+	inspection.WholeRecords = r.wholeRecords
 	if err := inspection.Read(ctx, bind.TableOf(t)); err != nil {
 		return doctor.Inspection{}, nil, err
 	}

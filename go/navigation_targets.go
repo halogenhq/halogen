@@ -50,10 +50,24 @@ type navigationTarget struct {
 
 // targets returns the resources and the pages whose items lead under base,
 // in the panel's order: the resources, the dashboards, the pages and the
-// custom pages.
+// custom pages, each cluster's in place of its first member's, and no
+// nested resource's, which its parent record's pages lead to.
 func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []PanelPage[U], customPages []*RegisteredPage[U]) []navigationTarget {
 	var targets []navigationTarget
+	var clusters []*Cluster
+	// clustered adds, in place of a member's item, its cluster's, once.
+	clustered := func(member any) bool {
+		c := clusterOf(member)
+		if c != nil && !slices.Contains(clusters, c) {
+			clusters = append(clusters, c)
+			targets = append(targets, s.clusterTarget(c, base))
+		}
+		return c != nil
+	}
 	for _, resource := range resources {
+		if clustered(resource) || parentOf(resource) != nil {
+			continue
+		}
 		place := placeOf(resource)
 		var parent any
 		if place.Parent != nil {
@@ -93,9 +107,14 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 		targets = append(targets, page(dashboard, nil))
 	}
 	for _, schemaPage := range pages {
-		targets = append(targets, page(schemaPage, nil))
+		if !clustered(schemaPage) {
+			targets = append(targets, page(schemaPage, nil))
+		}
 	}
 	for _, customPage := range customPages {
+		if clustered(customPage) {
+			continue
+		}
 		var badge func(ctx context.Context) (*schema.NavigationBadge, error)
 		if customPage.badge != nil {
 			badge = func(ctx context.Context) (*schema.NavigationBadge, error) {

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -47,7 +48,7 @@ func shellOf(component string, props map[string]any) shell {
 	if direction := translations["layout.direction"]; direction != "" {
 		painted.Direction = direction
 	}
-	panel, ok := props["panel"].(schema.Panel)
+	panel, ok := sharedPanel(props["panel"])
 	if ok {
 		painted.Locale = panel.Locale
 	}
@@ -193,4 +194,19 @@ func (p *Panel[U]) Sidebar(sidebar *Sidebar) *Panel[U] {
 	}
 
 	return p
+}
+
+// sharedPanel returns the shared panel prop, which the page holds as props
+// that its once props join.
+func sharedPanel(prop any) (schema.Panel, bool) {
+	var panel schema.Panel
+	if prop == nil {
+		return panel, false
+	}
+	encoded, err := json.Marshal(prop)
+	if err != nil {
+		return panel, false
+	}
+
+	return panel, json.Unmarshal(encoded, &panel) == nil
 }

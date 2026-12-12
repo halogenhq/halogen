@@ -35,11 +35,11 @@ type Settings struct {
 // page reads in its mount and writes in its submit, with the tools that keep
 // the website working in its header, and a test of the mail beside the
 // address it goes out from. The staff who read the settings open it, and
-// only the editors save it.
+// only the editors save it. It sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).
 		NavigationIcon("settings").
-		NavigationGroup(deskAdministration).
+		Cluster(Website).
 		Form(func(s *Settings) *form.Form {
 			return form.New(
 				// A settings page reads down its headings, each beside the

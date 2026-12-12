@@ -225,3 +225,19 @@ func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
 	author.PostJSON("/admin/verify-email", map[string]any{}).AssertRedirect("/admin")
 	mail.AssertQueuedTimes[auth.VerificationEmail](2)
 }
+
+func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) {
+	form := tests.New(t).Get("/admin/login").AssertOK().Prop[struct {
+		Components []struct {
+			Name    string `json:"name"`
+			Heading string `json:"heading"`
+		} `json:"components"`
+	}]("form")
+	var shown []string
+	for _, component := range form.Components {
+		shown = append(shown, component.Name+component.Heading)
+	}
+	if got := strings.Join(shown, ","); got != "For The Forge's staff,email,password,remember" {
+		t.Errorf("the login's form is %s", got)
+	}
+}

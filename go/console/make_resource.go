@@ -4,21 +4,25 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"go/ast"
+	"go/parser"
 	"go/token"
 	"path/filepath"
-	"strings"
+	"slices"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen"
 )
 
 // MakeResource is make:halogen-resource, which writes a resource over a
 // model of the application's models package: with --generate, its form's
 // fields and its table's columns from the model's fields and its table's
 // columns in the database, and otherwise an empty form and the key's
-// column.
+// column. Beside it, it writes the resource's smoke and snapshot tests.
 type MakeResource struct {
 	dir      string
 	generate bool
@@ -56,12 +60,15 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	function := str.Plural(modelName)
+	labels := halogen.NewLabels(modelName)
 	data := map[string]any{
 		"Package":  m.dir,
 		"Module":   module,
 		"Model":    modelName,
 		"Function": function,
-		"Label":    strings.ToLower(str.Headline(modelName)),
+		"Label":    labels.ModelLabel,
+		"Plural":   labels.PluralModelLabel,
+		"Slug":     labels.Slug,
 		"Fields":   []string{},
 		"Columns":  []string{`table.NewTextColumn(&p.ID).Label("ID").Sortable()`},
 	}
@@ -90,7 +97,49 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 	}
 	c.Successf("Resource created at `%s`.", display)
 	c.Warnf("Its policy lets every panel user view, create, edit and delete every %s: narrow it to the application's rules before you deploy.", data["Label"])
+	test := filepath.Join(m.dir, str.Snake(function)+"_test.go")
+	err = write(base, test, "resource_test.go.stub", data)
+	switch {
+	case err == nil:
+		c.Successf("Created `%s`, whose first run writes the schema's snapshot for you to review and commit.", filepath.ToSlash(test))
+		for _, factory := range slices.Compact([]string{"User", modelName}) {
+			if !declares(filepath.Join(base, "database", "factories"), factory) {
+				c.Warnf("`%s` creates its %s records with `factories.%s`: give %s a factory before you run it.", filepath.ToSlash(test), factory, factory, factory)
+			}
+		}
+	case exists(err):
+		c.Infof("`%s` is there already.", filepath.ToSlash(test))
+	default:
+		return err
+	}
 	c.Infof("List it with `.Resources(%s())` on the panel.", function)
 
 	return nil
+}
+
+// declares reports whether a Go file of the package in dir declares name at
+// its top level, as a factory's variable.
+func declares(dir, name string) bool {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	for _, path := range files {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			continue
+		}
+		for _, decl := range file.Decls {
+			general, ok := decl.(*ast.GenDecl)
+			if !ok || general.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range general.Specs {
+				for _, ident := range spec.(*ast.ValueSpec).Names {
+					if ident.Name == name {
+						return true
+					}
+				}
+			}
+		}
+	}
+
+	return false
 }

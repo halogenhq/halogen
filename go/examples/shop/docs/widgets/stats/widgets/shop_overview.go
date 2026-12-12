@@ -34,11 +34,11 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 		revenue[i] = day.Aggregate
 	}
 
-	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Stat(ctx, "Revenue")
+	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Label("Revenue").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Stat(ctx, "New orders")
+	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Label("New orders").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

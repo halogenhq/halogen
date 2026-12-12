@@ -43,7 +43,7 @@ type {{.Widget}} struct{}
 
 // Content returns the widget's stats.
 func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-	count, err := widgets.Count(c.Scope(model.Query[models.{{.Model}}]())).Stat(ctx, "{{.Headline}}")
+	count, err := widgets.Count(c.Scope(model.Query[models.{{.Model}}]())).Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

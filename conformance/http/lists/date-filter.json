@@ -7,12 +7,42 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/comments",
-                "query": { "tab": "approved", "filter[created_at]": "2000-01-01T00:00.." }
+                "query": { "tab": "approved", "per_page": "100", "filter[created_at]": "2000-01-01T00:00.." }
             },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "total": 100, "$etc": true }, "$etc": true }
+                "props": {
+                    "records": {
+                        "data": [
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true },
+                            { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }, { "status": "approved", "$etc": true }
+                        ],
+                        "per_page": 100,
+                        "next_cursor": null,
+                        "prev_cursor": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         },
         {
@@ -20,12 +50,12 @@
                 "method": "GET",
                 "path": "/admin/forge/comments",
                 "inertia": true,
-                "query": { "tab": "approved", "filter[created_at]": "..2000-01-01T00:00" }
+                "query": { "tab": "approved", "per_page": "100", "filter[created_at]": "..2000-01-01T00:00" }
             },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+                "props": { "records": { "data": [], "next_cursor": null, "prev_cursor": null, "$etc": true }, "$etc": true }
             }
         }
     ]

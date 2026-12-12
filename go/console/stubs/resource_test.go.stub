@@ -1,0 +1,34 @@
+package {{.Package}}_test
+
+import (
+	"context"
+	"testing"
+
+	"halogenhq.dev/halogen/halogentest"
+
+	"{{.Module}}/{{.Package}}"
+	"{{.Module}}/database/factories"
+	"{{.Module}}/models"
+	"{{.Module}}/tests"
+)
+
+// Test{{.Function}}PassTheSmokeTest lists, creates, edits and deletes
+// {{.Plural}} as a user whom the policy allows everything.
+func Test{{.Function}}PassTheSmokeTest(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	// Pass the users whom the policy denies after the create function, such
+	// as a member of the staff, once it denies anyone.
+	halogentest.AssertResourceSmoke(t, client, "{{.Package}}", {{.Package}}.{{.Function}}(), &user, func(ctx context.Context) (*models.{{.Model}}, error) {
+		record, err := factories.{{.Model}}.Create(ctx)
+		return &record, err
+	})
+}
+
+// Test{{.Function}}KeepTheirSchema keeps what a user sees of the {{.Plural}}'
+// form and table in testdata/snapshots/{{.Slug}}.user.json.
+func Test{{.Function}}KeepTheirSchema(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	halogentest.AssertSchemaSnapshot(t, client, "{{.Package}}", {{.Package}}.{{.Function}}(), &user, "user")
+}

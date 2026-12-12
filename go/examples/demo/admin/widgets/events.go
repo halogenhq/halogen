@@ -45,11 +45,11 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 		}
 		return widgets.NewStatsOverview().EmptyState(empty), nil
 	}
-	meetups, err := widgets.Count(held()).Stat(ctx, "Meetups held")
+	meetups, err := widgets.Count(held()).Label("Meetups held").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}
-	seats, err := widgets.Sum(held(), func(m *models.Meetup) *int32 { return &m.ReservedSeats }).Stat(ctx, "Seats reserved")
+	seats, err := widgets.Sum(held(), func(m *models.Meetup) *int32 { return &m.ReservedSeats }).Label("Seats reserved").Stat(ctx)
 	if err != nil {
 		return nil, err
 	}

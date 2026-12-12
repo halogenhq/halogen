@@ -2,6 +2,7 @@ package bind
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"slices"
@@ -10,13 +11,19 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	laravelsearch "go.laravel.com/search"
 
 	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/fulltext"
 	"halogenhq.dev/halogen/schema"
 )
 
 // Filter is a table's filter, which ?filter[name]= sets.
 type Filter struct {
+	// WithoutColumns narrows a query builder and its schema together for this request.
+	WithoutColumns func(filter *Filter, withheld []string) error
+	Constraints    jsontext.Value
+	Choices        []string
 	// Name is the filter's key in the query string.
 	Name string
 	// Column is the model's column that the filter keeps, or "" for a
@@ -95,6 +102,9 @@ type Constraint struct {
 	// *model.Builder of the resource's model, for the request on ctx, and
 	// returns the narrowed query.
 	Scope func(ctx context.Context, query any) (any, error)
+	// Groups, for ConstraintAny, are the groups of constraints of which a
+	// record passes every one of any.
+	Groups [][]Constraint
 }
 
 // ConstraintOp is how a [Constraint] tests its column.
@@ -122,6 +132,22 @@ const (
 	ConstraintBetween
 	// A function of the builder's narrows the query.
 	ConstraintScope
+	// The column differs from the value.
+	ConstraintNe
+	// The column equals none of the values.
+	ConstraintNotIn
+	// The column matches the like pattern, whatever the case.
+	ConstraintLike
+	// The column doesn't match the like pattern.
+	ConstraintNotLike
+	// The column is outside the two values.
+	ConstraintNotBetween
+	// The relationship that Column names relates a record.
+	ConstraintHas
+	// The relationship that Column names relates none.
+	ConstraintDoesntHave
+	// The record passes every constraint of one of the Groups.
+	ConstraintAny
 )
 
 // Constrain keeps b's records to those that pass every one of constraints,
@@ -147,6 +173,38 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 			b = b.WhereLe(constraint.Column, constraint.Values[0])
 		case ConstraintBetween:
 			b = b.WhereBetween(constraint.Column, constraint.Values[0], constraint.Values[1])
+		case ConstraintNe:
+			b = b.WhereNe(constraint.Column, constraint.Values[0])
+		case ConstraintNotIn:
+			b = b.WhereNotIn(constraint.Column, constraint.Values)
+		case ConstraintLike, ConstraintNotLike:
+			b = b.WhereRaw(dialect.Like(db.From(ctx).Dialect(), constraint.Column, constraint.Values[0].(string), constraint.Op == ConstraintNotLike))
+		case ConstraintNotBetween:
+			b = b.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+				return g.WhereLt(constraint.Column, constraint.Values[0]).OrWhereGt(constraint.Column, constraint.Values[1])
+			})
+		case ConstraintHas:
+			b = b.Has(constraint.Column)
+		case ConstraintDoesntHave:
+			b = b.DoesntHave(constraint.Column)
+		case ConstraintAny:
+			var err error
+			b = b.WhereGroup(func(either *model.Builder[M]) *model.Builder[M] {
+				for _, group := range constraint.Groups {
+					either = either.OrWhereGroup(func(all *model.Builder[M]) *model.Builder[M] {
+						constrained, failed := Constrain(ctx, all, group)
+						if failed != nil {
+							err = failed
+							return all
+						}
+						return constrained
+					})
+				}
+				return either
+			})
+			if err != nil {
+				return nil, err
+			}
 		case ConstraintScope:
 			narrowed, err := constraint.Scope(ctx, b)
 			if err != nil {
@@ -208,7 +266,7 @@ func (c RelatedColumn) held() *db.Query {
 		WhereNotNull(relatedAlias + "." + c.Column)
 }
 
-// Searched are the columns that a search looks in.
+// Searched are the columns that a search looks in, and how it matches them.
 type Searched struct {
 	// Columns are the model's columns.
 	Columns []string
@@ -218,6 +276,18 @@ type Searched struct {
 	// Related are the columns of the records that a belongs-to relationship
 	// relates.
 	Related []RelatedColumn
+	// Mode is how the search matches Columns, as Contains does when empty.
+	Mode schema.SearchMode
+	// Language is PostgreSQL's text search configuration of a full-text
+	// search, or "" for english.
+	Language string
+	// FullText are those of Columns that a full-text search finds its words
+	// in: the text columns that the search folds, which the model's
+	// full-text index covers.
+	FullText []string
+	// Table and Key are the model's table and its key's column, by which a
+	// full-text search on SQLite and an engine's search keep the records.
+	Table, Key string
 }
 
 // maxSearchLength and maxSearchTerms bound what one search asks of the
@@ -227,19 +297,43 @@ const (
 	maxSearchTerms  = 50
 )
 
-// Search keeps b's records to those that contain each term of search in one
-// of searched's columns, ignoring case and accents but in its exact columns
-// (D41). The user's text matches literally.
-func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) *model.Builder[M] {
+// Search keeps b's records to those that search finds in searched's
+// columns, in its mode (D41), and reports whether a search engine found
+// more of them than the list reads. By default each term of search is
+// contained in one of the columns, ignoring case and accents but in its
+// exact columns, and the user's text matches literally.
+func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) (*model.Builder[M], bool, error) {
 	words := searchTerms(search)
-	if len(words) == 0 || len(searched.Columns)+len(searched.Related) == 0 {
+	if len(words) == 0 {
+		return b, false, nil
+	}
+	switch searched.Mode {
+	case schema.SearchModeEngine:
+		return engineSearch(ctx, b, searched, search)
+	case schema.SearchModeFullText:
+		if len(searched.FullText) > 0 {
+			return fullTextSearch(ctx, b, searched, words), false, nil
+		}
+	}
+
+	return containsSearch(ctx, b, searched, words), false, nil
+}
+
+// containsSearch keeps b's records that contain each of words in one of
+// searched's columns, through a trigram index in Trigram mode.
+func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) *model.Builder[M] {
+	if len(searched.Columns)+len(searched.Related) == 0 {
 		return b
 	}
 	d := db.From(ctx).Dialect()
+	contains := dialect.Contains
+	if searched.Mode == schema.SearchModeTrigram {
+		contains = dialect.Trigram
+	}
 	for _, word := range words {
 		b = b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
 			for _, column := range searched.Columns {
-				group = group.OrWhereRaw(dialect.Contains(d, column, word, !slices.Contains(searched.Exact, column)))
+				group = group.OrWhereRaw(contains(d, column, word, !slices.Contains(searched.Exact, column)))
 			}
 			for _, column := range searched.Related {
 				// The relationship's own scope applies to its options, not to
@@ -254,6 +348,105 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 	}
 
 	return b
+}
+
+// fullTextSearch keeps b's records whose full-text columns hold every one
+// of words in the model's full-text index, or that match each word in
+// another of searched's columns: a relationship's, a value's such as the
+// key's, or a text column that the search doesn't fold. MySQL's and
+// MariaDB's index may hold none of the words, as with stop words alone,
+// which then match in those other columns alone.
+func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) *model.Builder[M] {
+	others := searched
+	others.Mode = schema.SearchModeContains
+	others.Columns = slices.DeleteFunc(slices.Clone(searched.Columns), func(column string) bool { return slices.Contains(searched.FullText, column) })
+	branches := 0
+	return b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+		if clause, value, ok := fullTextMatch(ctx, searched, words); ok {
+			group = group.OrWhereRaw(clause, value)
+			branches++
+		} else if search, ok := fullText(ctx, searched, words); ok {
+			group = group.WhereFullText(search)
+			branches++
+		}
+		if len(others.Columns)+len(others.Related) > 0 {
+			group = group.OrWhereGroup(func(each *model.Builder[M]) *model.Builder[M] {
+				return containsSearch(ctx, each, others, words)
+			})
+			branches++
+		}
+		if branches == 0 {
+			group = group.WhereRaw("1 = 0")
+		}
+		return group
+	})
+}
+
+// fullText returns the db.FullText search of words in searched's full-text
+// columns on PostgreSQL, MySQL and MariaDB, in the table's text search
+// configuration on PostgreSQL, and false on SQLite, and when MySQL's index
+// holds none of the words.
+func fullText(ctx context.Context, searched Searched, words []string) (db.FullText, bool) {
+	search := db.FullText{Columns: searched.FullText, Language: searched.Language}
+	switch db.From(ctx).Dialect() {
+	case db.Postgres:
+		search.Terms, search.Mode = fulltext.Postgres(words), db.WebSearch
+	case db.MySQL, db.MariaDB:
+		search.Terms, search.Mode = fulltext.MySQL(words), db.Boolean
+	default:
+		return db.FullText{}, false
+	}
+
+	return search, search.Terms != ""
+}
+
+// fullTextMatch returns the condition that the model's FTS5 table on SQLite
+// holds every one of words in searched's full-text columns alone, with the
+// query that it binds, and false on another engine.
+func fullTextMatch(ctx context.Context, searched Searched, words []string) (string, any, bool) {
+	d := db.From(ctx).Dialect()
+	if d != db.SQLite {
+		return "", nil, false
+	}
+	fts := d.Quote(fulltext.Table(searched.Table))
+
+	return d.Quote(searched.Table+"."+searched.Key) + " in (select rowid from " + fts + " where " + fts + " match ?)",
+		fulltext.FTS5(searched.FullText, words), true
+}
+
+// Relevance orders b's records by how relevant they are to a full-text
+// search of search in searched's full-text columns, the most relevant
+// first: Laravel for Go's relevance, or FTS5's rank on SQLite. It leaves b
+// as it is when the search has nothing to find.
+func Relevance[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) *model.Builder[M] {
+	words := searchTerms(search)
+	if searched.Mode != schema.SearchModeFullText || len(searched.FullText) == 0 || len(words) == 0 {
+		return b
+	}
+	if search, ok := fullText(ctx, searched, words); ok {
+		return b.OrderByRelevance(search)
+	}
+	d := db.From(ctx).Dialect()
+	if d != db.SQLite {
+		return b
+	}
+	fts := d.Quote(fulltext.Table(searched.Table))
+
+	return b.OrderByRaw("(select rank from "+fts+" where "+fts+" match ? and rowid = "+d.Quote(searched.Table+"."+searched.Key)+")",
+		fulltext.FTS5(searched.FullText, words))
+}
+
+// engineSearch keeps b's records whose keys the model's search engine finds
+// for search, up to fulltext.MaxEngineResults of them, and reports whether
+// it found more.
+func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, text string) (*model.Builder[M], bool, error) {
+	keys, err := laravelsearch.Query[M](strings.TrimSpace(text)).Limit(fulltext.MaxEngineResults + 1).Keys(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	capped := len(keys) > fulltext.MaxEngineResults
+
+	return b.WhereIn(searched.Table+"."+searched.Key, keys[:min(len(keys), fulltext.MaxEngineResults)]), capped, nil
 }
 
 // searchTerms returns the terms of search that a record must each match:

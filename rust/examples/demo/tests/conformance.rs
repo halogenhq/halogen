@@ -89,6 +89,9 @@ cases! {
     lists_tab_counts => "lists/tab-counts",
     lists_cursor => "lists/cursor",
     lists_date_filter => "lists/date-filter",
+    lists_group => "lists/group",
+    lists_query_builder => "lists/query-builder",
+    lists_saved_view_of_another_owner => "lists/saved-view-of-another-owner",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",
@@ -128,4 +131,6 @@ cases! {
     nested_other_parent => "nested/other-parent",
     lists_cell_write_row => "lists/cell-write-row",
     lists_reorderings => "lists/reorderings",
+    editable_columns_cell_write => "editable-columns/cell-write",
+    editable_columns_cell_refused => "editable-columns/cell-refused",
 }

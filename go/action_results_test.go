@@ -2,7 +2,12 @@ package halogen
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -34,5 +39,19 @@ func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
 
 	if panel.toastOf(ctx, &bind.Result{Notification: &schema.Notification{Title: "Published."}}) != nil {
 		t.Error("a run that did all its work shows the panel's toast")
+	}
+}
+
+func TestARunThatLeadsWhereThePanelDoesntLinkFails(t *testing.T) {
+	panel := &Panel[storyUser]{}
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/admin/posts/5/actions/pay", nil))
+	for _, result := range []*bind.Result{
+		{Redirect: "javascript:alert(1)", Leads: bind.LeadsExternal},
+		{Redirect: " javascript:alert(1)", Leads: bind.LeadsNewTab},
+		{DataErr: errors.New("json: unsupported type: func()")},
+	} {
+		if res := panel.respond(r, result); res.Status != http.StatusInternalServerError {
+			t.Errorf("a run that leads to %q answers %d", result.Redirect, res.Status)
+		}
 	}
 }

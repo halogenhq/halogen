@@ -624,7 +624,7 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if err := inner.Boot(); err != nil {
 		return err
 	}
-	problems := []error{inner.managedProblems()}
+	problems := []error{inner.managedProblems(), inner.managedLazyProblem()}
 	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
 		// A download's one-time link is a route of the resource's own rows.
 		if action.Downloads {

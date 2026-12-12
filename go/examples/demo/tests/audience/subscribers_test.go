@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -60,8 +61,13 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Confirmed readers, whom the list shows by default.
+	confirmed := time.Now()
 	reader := func(first, last, email string) models.Subscriber {
-		subscriber := models.Subscriber{PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}}}
+		subscriber := models.Subscriber{
+			PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}},
+			Status: models.SubscriberStatusSubscribed, ConfirmedAt: &confirmed,
+		}
 		if err := model.Create(ctx, &subscriber); err != nil {
 			t.Fatal(err)
 		}
@@ -81,8 +87,27 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 		"duc luu":   duc,
 		"ĐỨC":       duc,
 	} {
-		list := moderator.Get("/admin/forge/subscribers?search=" + url.QueryEscape(search)).AssertOK()
+		list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search="+url.QueryEscape(search)).AssertOK())
 		halogentest.AssertCountTableRecords(t, list, 1)
 		halogentest.AssertCanSeeTableRecords(t, list, found.ID)
 	}
+}
+
+func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
+	client := tests.New(t)
+	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+
+	// The list's first response holds its frame and widgets, and defers its
+	// readers and what goes with them, which the page asks for at once.
+	list := moderator.Get("/admin/forge/subscribers").AssertOK().
+		AssertProp("resource.table.isLazyLoaded", true).
+		AssertPropMissing("records").
+		AssertPropMissing("query").
+		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")
+	loaded := halogentest.LoadTable(t, list)
+	// Of each twenty readers, fifteen subscribed and confirmed.
+	halogentest.AssertCountTableRecords(t, loaded, 375)
+	all := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
+	halogentest.AssertCountTableRecords(t, all, 500)
+	loaded.AssertProp("query.page", 1)
 }

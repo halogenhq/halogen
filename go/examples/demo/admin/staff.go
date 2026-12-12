@@ -104,7 +104,11 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewDeleteAction(),
 		)).
-		RelationManagers(StaffPosts(posts), Reviews())
+		RelationManagers(StaffPosts(posts), Reviews()).
+		// A staff member's pages: their profile, its editing, and their
+		// contact details, which the newsroom keeps current on a page of
+		// their own.
+		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()))
 }
 
 // roles are the magazine's roles, in the order the role's select lists them.

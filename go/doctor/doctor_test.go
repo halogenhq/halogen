@@ -76,3 +76,11 @@ func TestEachMismatchIsFound(t *testing.T) {
 		t.Fatalf("the findings are\n%q", findings)
 	}
 }
+
+func TestAResourceWithoutProjectionIsFound(t *testing.T) {
+	inspection := posts()
+	inspection.WholeRecords = true
+	if got := inspection.Findings(); !slices.Equal(got, []string{"WithoutProjection sends the pages whole records, every column a user may not see included."}) {
+		t.Errorf("the findings are %q", got)
+	}
+}

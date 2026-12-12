@@ -31,9 +31,10 @@ func (pg *resourcePages[U]) footerStates(r *web.Request, action *bind.Action, re
 
 // footerModal returns what the modal of footer, a footer action, shows of
 // record, filled from its parent's input that the query string's input
-// sends as JSON, which its parent's modal validates first: invalid input is
-// a 422 with its fields' errors, and input that isn't JSON a 400.
-func footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
+// sends as JSON, which its parent's modal validates first, its relationship
+// selects within their related resources' scope: invalid input is a 422
+// with its fields' errors, and input that isn't JSON a 400.
+func (pg *resourcePages[U]) footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
 	body := r.URL.Query().Get("input")
 	if body == "" {
 		body = "{}"
@@ -46,7 +47,7 @@ func footerModal(r *web.Request, footer *bind.Action, record any) (schema.Action
 	submitted.Method, submitted.URL.RawQuery = http.MethodPost, ""
 	submitted.Body, submitted.ContentLength = io.NopCloser(strings.NewReader(body)), int64(len(body))
 	submitted.Header.Set("Content-Type", "application/json")
-	parent, err := footer.Parent.Prepare(builtRequest(submitted))
+	parent, err := pg.prepare(builtRequest(submitted), footer.Parent)
 	if err != nil {
 		return schema.ActionModal{}, err
 	}

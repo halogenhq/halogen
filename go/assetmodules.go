@@ -635,6 +635,7 @@ func (p *Panel[U]) renderedComponents(booted map[AnyResource]bool) []renderedCom
 			}
 		}
 	}
+	rendered = append(rendered, p.renderedByManagersAndWidgets(booted)...)
 
 	return rendered
 }

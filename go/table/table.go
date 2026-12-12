@@ -14,7 +14,6 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -71,6 +70,8 @@ type Table struct {
 	poll                  time.Duration
 	pageSizes             []int
 	pages                 paging
+	withoutPagination     bool
+	searchDebounce        *int64
 	allPageOption         bool
 	defaultPageSize       int
 	extremeLinks          bool
@@ -81,7 +82,16 @@ type Table struct {
 	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
-	problems              []error
+	presentation
+	filtersForm    filtersForm
+	groups         []*Group
+	defaultGroup   *Group
+	problems       []error
+	reorder        reorder
+	countLimit     int
+	searchMode     schema.SearchMode
+	searchLanguage string
+	lazyLoaded     bool
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -104,6 +114,13 @@ type Column interface {
 // New returns a table of columns.
 func New(columns ...Column) *Table {
 	return &Table{columns: columns}
+}
+
+// Columns adds columns after the ones the table already has.
+func (t *Table) Columns(columns ...Column) *Table {
+	t.columns = append(t.columns, columns...)
+
+	return t
 }
 
 // Filters adds filters above the list.
@@ -268,6 +285,22 @@ func (t *Table) WithoutCreateAnother() *Table {
 	return t
 }
 
+// WithoutPagination shows up to MaxSelectableRecords at once, with no page size menu.
+func (t *Table) WithoutPagination() *Table {
+	t.withoutPagination = true
+	t.pages = pagingSimple
+	return t
+}
+
+// SearchDebounce sets how long to wait after typing before searching.
+func (t *Table) SearchDebounce(delay time.Duration) *Table {
+	if delay < 0 {
+		t.problems = append(t.problems, errors.New("the search delay cannot be negative"))
+	}
+	t.searchDebounce = new(delay.Milliseconds())
+	return t
+}
+
 // SearchPlaceholder sets the search input's placeholder, in place of the
 // one that names the searched columns, as in "Search title or slug".
 func (t *Table) SearchPlaceholder(placeholder string) *Table {
@@ -310,6 +343,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	problems := slices.Clone(t.problems)
 	var columns []bound
 	var hidden []string
+	names := map[Column]string{}
 	for i, declared := range t.columns {
 		column, err := declared.bind(probe)
 		if err != nil {
@@ -325,6 +359,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name))
 			continue
 		}
+		names[declared] = column.base.Name
 		problems = append(problems, matching(&table, column, options), list(&table, column))
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
@@ -347,6 +382,20 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.action != "" {
 			table.ClickActions = append(table.ClickActions, column.action)
 		}
+		if len(column.summaries) > 0 {
+			if table.Summaries == nil {
+				table.Summaries = map[string][]bind.Summary{}
+			}
+			table.Summaries[column.base.Name] = column.summaries
+		}
+		if column.editable != nil {
+			if table.Editable == nil {
+				table.Editable = map[string]bind.Editable{}
+			}
+			editable := *column.editable
+			editable.Label, editable.Message = column.base.Label, messageOf(column.label)
+			table.Editable[column.base.Name] = editable
+		}
 		columns = append(columns, column)
 	}
 	for _, ptr := range t.searchable {
@@ -355,7 +404,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table's search: %w", err))
 			continue
 		}
-		if !slices.Contains(table.Searchable, field.Column) {
+		if !slices.Contains(hidden, field.Column) && !slices.Contains(table.Searchable, field.Column) {
 			table.Searchable = append(table.Searchable, field.Column)
 		}
 	}
@@ -370,6 +419,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		defaultSize = t.defaultPageSize
 	}
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
+	if t.withoutPagination {
+		if cursor {
+			problems = append(problems, errors.New("a table without pagination cannot use CursorPaginate"))
+		}
+		table.PageSizes = []int{maxSelectable}
+	}
 	table.Schema = schema.Table{
 		Columns:                     []schema.Column{},
 		Filters:                     []schema.Filter{},
@@ -380,8 +435,6 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		DefaultPaginationPageOption: int64(defaultSize),
 		MaxSelectableRecords:        int64(maxSelectable),
 		FiltersLayout:               cmp.Or(t.filtersLayout, schema.FiltersLayoutDropdown),
-		FiltersFormColumns:          grid.Columns(filtersFormColumns),
-		FiltersFormWidth:            schema.WidthSM,
 	}
 	for flag, set := range map[**bool]bool{
 		&table.Schema.CreateAnother:           !t.withoutCreateAnother,
@@ -389,6 +442,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
+		&table.Schema.WithoutPagination:       t.withoutPagination,
+		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
 	} {
 		if set {
 			*flag = new(true)
@@ -421,8 +476,13 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
 	}
+	table.Schema.SearchDebounce = t.searchDebounce
 	if t.searchPlaceholder != "" {
 		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
+	}
+	if t.countLimit > 0 {
+		table.CountLimit, table.Schema.CountLimit = t.countLimit, new(int64(t.countLimit))
+		problems = append(problems, t.countProblem())
 	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
@@ -460,6 +520,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if bound.Column != "" && slices.Contains(hidden, bound.Column) {
 			continue
 		}
+		if len(hidden) > 0 && bound.WithoutColumns != nil {
+			problems = append(problems, bound.WithoutColumns(&bound, hidden))
+			filter.Props["constraints"] = bound.Constraints
+		}
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
 		}
@@ -473,9 +537,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		adjustment.Index = len(table.Schema.Filters) - 1
 		adjust(&table, adjustment)
 	}
+	problems = append(problems, t.filtersForm.layOutFilters(&table.Schema), t.bindGroups(probe, &table, hidden), t.bindExpansion(probe, &table))
+	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
+	t.present(&table.Schema, names)
 	for _, column := range columns {
 		label := column.label
-		column, err := schema.ColumnOf(column.builtin)
+		column, err := column.schema()
 		if err != nil {
 			problems = append(problems, err)
 			continue
@@ -483,7 +550,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Columns = append(table.Schema.Columns, column)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
-	problems = append(problems, settled(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem())
+	t.searching(&table)
 
 	return table, errors.Join(problems...)
 }
@@ -524,6 +592,19 @@ func list(table *bind.Table, column bound) error {
 	}
 	if column.base.Searchable && shown.related == nil && shown.computed == nil {
 		table.Searchable = append(table.Searchable, name)
+	}
+	if individually := column.base.SearchableIndividually; individually != nil && *individually {
+		if table.Individual == nil {
+			table.Individual = map[string]bind.Searched{}
+		}
+		switch {
+		case shown.related != nil:
+			table.Individual[name] = bind.Searched{Related: []bind.RelatedColumn{*shown.related}}
+		case shown.computed != nil:
+			table.Individual[name] = bind.Searched{Columns: shown.searchBy}
+		default:
+			table.Individual[name] = bind.Searched{Columns: []string{name}}
+		}
 	}
 	switch {
 	case shown.count != "":

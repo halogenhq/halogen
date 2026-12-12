@@ -299,6 +299,8 @@ func newsroom(ctx context.Context) error {
 			IsDefault: true,
 		},
 		{
+			// The HTTP cases name the shared view by its key.
+			ID:       "01JFG7Q6TTWEEKSTVT0R1A1S00",
 			UserID:   editor.ID,
 			Panel:    panel,
 			Resource: "posts",
@@ -324,12 +326,13 @@ func newsroom(ctx context.Context) error {
 // their keys by name.
 func createSections(ctx context.Context, publication int64, sections []section) (map[string]int64, error) {
 	ids := make(map[string]int64, len(sections))
-	for _, s := range sections {
+	for i, s := range sections {
 		category := models.Category{
 			PublicationID: publication,
 			Name:          s.name,
 			Slug:          models.Slug(s.name),
 			Color:         &s.color,
+			Position:      int32(i + 1),
 		}
 		if parent, ok := ids[s.parent]; ok {
 			category.ParentID = &parent

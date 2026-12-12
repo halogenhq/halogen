@@ -20,7 +20,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			Size(schema.TextSizeLG).
 			Weight(schema.FontWeightSemibold).
 			ColumnSpanFull(),
-		entries.NewRelationshipTextEntry(&p.User, "name").Label("Author"),
+		entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").SuffixAction[ChangeAuthor](),
 		entries.NewTextEntry(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
 		entries.NewRelationshipTextEntry(&p.Tags, "handle").
 			Label("Tags").

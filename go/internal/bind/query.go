@@ -23,9 +23,11 @@ const (
 
 // ParseQuery returns the list's query that rawQuery, a query string without
 // its ?, asks of table, as contract/v1/query.schema.json reads it: search,
-// which the table's searchable columns take; sort, a comma-separated list of
-// its sortable columns, each -column from the highest value down, or else
-// the table's default sort; filter[name], filter[name][] and
+// which the table's searchable columns take; search_columns[name], the
+// search of a column that searches on its own; sort, a comma-separated list
+// of its sortable columns, each -column from the highest value down, or
+// else the table's default sort, but for a full-text search, which orders
+// what it finds by relevance; filter[name], filter[name][] and
 // filter[name][field], its filters' values, or else their defaults while
 // the query string sets none of them, which an empty filter[] does; tab or
 // filter[tab], one of its tabs, or else its default tab or its first; page, or cursor for a
@@ -37,7 +39,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		SearchColumns: map[string]string{},
 		Sort:          []schema.SortLevel{},
 	}
-	setsFilters := false
+	setsFilters, setsGroup := false, false
 	var tab, page, perPage string
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
@@ -48,6 +50,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		if strings.HasPrefix(key, "filter[") && key != "filter["+TabKey+"]" {
 			setsFilters = true
 		}
+		// An empty group= opens the list ungrouped, past its default group.
+		setsGroup = setsGroup || key == "group"
 		value, err := url.QueryUnescape(escapedValue)
 		if value = strings.TrimSpace(value); err != nil || value == "" {
 			continue
@@ -58,12 +62,11 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 				query.Search = &value
 			}
 		case "sort":
-			query.Sort = query.Sort[:0]
-			for name := range strings.SplitSeq(value, ",") {
-				column, descending := strings.CutPrefix(strings.TrimSpace(name), "-")
-				if slices.Contains(table.Sortable, column) {
-					query.Sort = append(query.Sort, schema.SortLevel{Name: column, Descending: descending})
-				}
+			query.Sort = sortLevels(value, table)
+		case "group":
+			column, descending := parseLevel(value)
+			if slices.ContainsFunc(table.Groups, func(group Group) bool { return group.Name == column }) {
+				query.Group = &schema.SortLevel{Name: column, Descending: descending}
 			}
 		case "cursor":
 			if table.Cursor {
@@ -78,21 +81,43 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		default:
 			if brackets, ok := strings.CutPrefix(key, "filter"); ok {
 				readFilterKey(query.Filters, brackets, value)
+			} else if name, ok := strings.CutPrefix(key, "search_columns["); ok {
+				name = strings.TrimSuffix(name, "]")
+				if _, individual := table.Individual[name]; individual {
+					query.SearchColumns[name] = value
+				}
 			}
 		}
 	}
-	for name := range query.Filters {
-		if !slices.ContainsFunc(table.Filters, func(filter Filter) bool { return filter.Name == name }) {
+	for name, value := range query.Filters {
+		index := slices.IndexFunc(table.Filters, func(filter Filter) bool { return filter.Name == name })
+		if index < 0 {
 			delete(query.Filters, name)
+			continue
+		}
+		filter := table.Filters[index]
+		if len(filter.Choices) > 0 && filter.Related == nil {
+			if !slices.Contains(filter.Choices, value.Value) {
+				value.Value = ""
+			}
+			value.Values = slices.DeleteFunc(value.Values, func(v string) bool { return !slices.Contains(filter.Choices, v) })
+			if value.Value == "" && len(value.Values) == 0 {
+				delete(query.Filters, name)
+				continue
+			}
+			query.Filters[name] = value
 		}
 	}
-	if len(query.Sort) == 0 {
+	if len(query.Sort) == 0 && !table.OrdersByRelevance(query) {
 		if level := table.Schema.DefaultSort; level != nil {
 			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
 		}
 		for _, level := range table.Schema.DefaultSortThen {
 			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
 		}
+	}
+	if level := table.Schema.DefaultGroup; level != nil && !setsGroup {
+		query.Group = &schema.SortLevel{Name: level.Column, Descending: level.Descending}
 	}
 	if !setsFilters {
 		for _, filter := range table.Filters {
@@ -115,6 +140,37 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query.PerPage = new(int64(size))
 
 	return query
+}
+
+// maxSortLevels is how many levels a list sorts by at most.
+const maxSortLevels = 5
+
+// sortLevels returns the levels of value, a sort's comma-separated column
+// names, each led by - when it descends: the first maxSortLevels names,
+// each once, that the table sorts by.
+func sortLevels(value string, table *Table) []schema.SortLevel {
+	var named []string
+	levels := []schema.SortLevel{}
+	for name := range strings.SplitSeq(value, ",") {
+		column, descending := parseLevel(strings.TrimSpace(name))
+		if column == "" || slices.Contains(named, column) {
+			continue
+		}
+		if named = append(named, column); len(named) > maxSortLevels {
+			break
+		}
+		if slices.Contains(table.Sortable, column) {
+			levels = append(levels, schema.SortLevel{Name: column, Descending: descending})
+		}
+	}
+
+	return levels
+}
+
+// parseLevel returns the column that value names, and whether a - before
+// it sorts from the highest value down.
+func parseLevel(value string) (string, bool) {
+	return strings.TrimLeft(value, "-"), strings.HasPrefix(value, "-")
 }
 
 // OpenTab returns the tab named name, or else the table's default tab or

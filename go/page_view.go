@@ -443,8 +443,8 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 	}
 	maps.Copy(kept, shown.values)
 	props.Record = kept
-	props.OptionLabels = schema.Nullable[schema.OptionLabels]{}
-	// Only the form reads its file fields' URLs.
+	// Only the form reads its selects' labels and its file fields' URLs.
+	delete(lazy, "optionLabels")
 	delete(lazy, "fileUrls")
 	for _, section := range shown.lazy {
 		lazy["lazyEntries."+section] = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {

@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"strconv"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -54,13 +57,24 @@ func (*StatsOverview) columnSpan() schema.Responsive[schema.ColumnSpan] {
 }
 
 func (s *StatsOverview) data(context.Context, bind.WidgetRun) (any, error) {
+	var problems []error
+	for _, stat := range s.stats {
+		problems = append(problems, stat.problems...)
+	}
+	if err := errors.Join(problems...); err != nil {
+		return nil, err
+	}
+
 	return s.Schema(), nil
 }
 
 // Stat is a figure with its label, and what tells more of it: an icon, a
-// description, a link to the records it counts, colors and a sparkline.
+// description, a link to the records it counts, colors and a sparkline. A
+// setter that takes what isn't valid, such as a currency that isn't a code,
+// fails the widget's data.
 type Stat struct {
-	stat schema.Stat
+	stat     schema.Stat
+	problems []error
 }
 
 // NewStat returns the stat labelled label, whose value is a number, which
@@ -100,7 +114,8 @@ func (s *Stat) Icon(icon schema.Icon) *Stat {
 	return s
 }
 
-// URL links the stat to url, as the list of the records it counts.
+// URL links the stat to url, such as the list of the records it counts,
+// which a ListURL gives typed by its resource.
 func (s *Stat) URL(url string) *Stat {
 	s.stat.URL = &url
 
@@ -122,17 +137,23 @@ func (s *Stat) DescriptionIcon(icon schema.Icon) *Stat {
 }
 
 // Money formats the value as an amount of currency, an ISO 4217 code such
-// as "EUR".
+// as "EUR", in the page's formatting locale.
 func (s *Stat) Money(currency string) *Stat {
+	if len(currency) != 3 || strings.ContainsFunc(currency, func(r rune) bool { return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') }) {
+		s.problems = append(s.problems, fmt.Errorf("the currency of the %s stat is an ISO 4217 code, such as \"EUR\", not %q", s.stat.Label, currency))
+	}
 	code := strings.ToUpper(currency)
 	s.numeric().Currency = &code
 
 	return s
 }
 
-// Locale formats the value in locale, a BCP 47 tag such as "vi", rather
-// than the user's.
+// Locale formats the value in locale, a BCP 47 tag such as "vi-VN", rather
+// than in the page's formatting locale.
 func (s *Stat) Locale(locale string) *Stat {
+	if err := i18n.CheckTag(locale); err != nil {
+		s.problems = append(s.problems, fmt.Errorf("the locale of the %s stat: %w", s.stat.Label, err))
+	}
 	s.numeric().Locale = &locale
 
 	return s

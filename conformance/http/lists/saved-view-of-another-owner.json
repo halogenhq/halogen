@@ -1,0 +1,82 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An author's Views menu of the posts holds the view of the week's tutorials that an editor shares, which the author applies but may not share their own, and which is the editor's alone to change: the author's rename and delete of it answer 404 and leave it as it is, and its owner renames it.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["savedViews"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "savedViews": {
+                        "canShare": false,
+                        "views": [
+                            {
+                                "id": "01JFG7Q6TTWEEKSTVT0R1A1S00",
+                                "isDefault": false,
+                                "isOwn": false,
+                                "name": "This week's tutorials",
+                                "shared": true,
+                                "state": { "layout": null, "query": "group=stage&filter%5Bcategory%5D=4" }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "from": "/admin/forge/posts",
+                "json": { "name": "My tutorials" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "from": "/admin/forge/posts"
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "name": "The desk's tutorials" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["savedViews"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "savedViews": {
+                        "canShare": false,
+                        "views": [{ "id": "01JFG7Q6TTWEEKSTVT0R1A1S00", "isOwn": false, "name": "The desk's tutorials", "$etc": true }]
+                    }
+                }
+            }
+        }
+    ]
+}

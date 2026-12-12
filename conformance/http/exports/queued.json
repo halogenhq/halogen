@@ -13,7 +13,7 @@
                 "path": "/admin/forge/subscribers/exports",
                 "inertia": true,
                 "from": "/admin/forge/subscribers",
-                "json": { "columns": ["email", "first_name"] }
+                "json": { "columns": ["email", "status"] }
             },
             "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
         },
