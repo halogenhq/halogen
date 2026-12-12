@@ -299,7 +299,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		if err != nil {
 			return b, err
 		}
-		b.relation, b.entry.Relations = &relation, []string{relation.Name}
+		b.relation, b.entry.Relations = &relation, []bind.Relation{relation}
 		// A repeatable entry repeats the related records themselves.
 		if e.column == "" {
 			b.entry.Name = relation.Name

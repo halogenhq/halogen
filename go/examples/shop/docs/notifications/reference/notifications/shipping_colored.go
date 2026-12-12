@@ -1,0 +1,16 @@
+package notifications
+
+//#region notifications/reference/8
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
+)
+
+// ColoredShippingNotification shows the truck in the panel's primary color.
+func ColoredShippingNotification() *halogen.Notification {
+	return halogen.NewNotification("Order #10263 shipped").
+		Icon("truck").
+		IconColor(schema.ColorPrimary)
+}
+
+//#endregion notifications/reference/8

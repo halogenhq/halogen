@@ -636,6 +636,14 @@ func (r Resource) Update(t testing.TB, browser *webtest.Client, key any, input m
 	return r.send(t, browser, http.MethodPatch, r.url+"/"+url.PathEscape(fmt.Sprint(key)), input)
 }
 
+// Autosave saves the record whose route key is key from input, as the edit page of a resource
+// that autosaves does on its own, from browser: with no toast, back to the edit page.
+func (r Resource) Autosave(t testing.TB, browser *webtest.Client, key any, input map[string]any) *webtest.Response {
+	t.Helper()
+
+	return r.send(t, browser, http.MethodPatch, r.url+"/"+url.PathEscape(fmt.Sprint(key))+"?_autosave=1", input)
+}
+
 // FormState returns a change of a live field of the create form, whose state before the change
 // is state, which runs the field's AfterStateUpdated once [FormState.Set] names the field:
 //

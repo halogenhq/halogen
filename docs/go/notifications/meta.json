@@ -1,8 +1,12 @@
 {
   "title": "Notifications",
   "pages": [
+    "index",
     "---Guides---",
+    "toasts",
     "database",
-    "broadcast"
+    "broadcast",
+    "---Reference---",
+    "reference"
   ]
 }

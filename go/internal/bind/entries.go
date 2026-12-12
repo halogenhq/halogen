@@ -24,8 +24,9 @@ type Entry struct {
 	// VisibleOn, when set, reports whether it shows on record.
 	VisibleOn func(record any) bool
 	// Relations is the relationships whose records its state reads, which
-	// the page loads with the record.
-	Relations []string
+	// the page loads with the record through their related models'
+	// resources.
+	Relations []Relation
 	// State returns its state on record, whose attributes, as the browser
 	// receives them, are attributes.
 	State func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error)

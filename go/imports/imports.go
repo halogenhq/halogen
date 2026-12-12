@@ -1,7 +1,8 @@
-// Package imports reads a CSV file into a resource's records: each row
-// creates a record, or updates the one that its ResolveRecord column finds,
-// through the resource's form, its policy, its validation and its hooks, in
-// chunks on a queue. The dialog maps the file's columns to the import's.
+// Package imports reads a CSV file or the first sheet of an Excel workbook
+// into a resource's records: each row creates a record, or updates the one
+// that its ResolveRecord column finds, through the resource's form, its
+// policy, its validation and its hooks, in chunks on a queue. The dialog
+// maps the file's columns to the import's.
 //
 //	resource.Import(func(p *models.Subscriber) *imports.Importer {
 //		return imports.New(
@@ -30,6 +31,10 @@ const ChunkSize = 100
 
 // MaxBytes is how large a file the import reads, unless it sets its own.
 const MaxBytes = 20 << 20
+
+// MaxUnpackedRatio is how many times its MaxBytes a workbook's files may
+// unpack to.
+const MaxUnpackedRatio = 10
 
 // MaxColumns is how many cells a row of a file holds at most.
 const MaxColumns = 200
@@ -128,14 +133,15 @@ func (i *Importer) FileDisk(disk string) *Importer {
 // resource's model.
 func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 	bound := bind.Importer{
-		MaxRows:      i.maxRows,
-		ChunkSize:    i.chunkSize,
-		MaxBytes:     i.maxBytes,
-		HeaderOffset: i.headerOffset,
-		UpdateOnly:   i.updateOnly,
-		Fill:         map[string]any{},
-		Disk:         i.disk,
-		Line:         export.Line,
+		MaxRows:          i.maxRows,
+		ChunkSize:        i.chunkSize,
+		MaxBytes:         i.maxBytes,
+		MaxUnpackedBytes: unpackedLimit(i.maxBytes),
+		HeaderOffset:     i.headerOffset,
+		UpdateOnly:       i.updateOnly,
+		Fill:             map[string]any{},
+		Disk:             i.disk,
+		Line:             export.Line,
 	}
 	bound.Read = func(data []byte) ([][]string, error) {
 		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: MaxColumns, cellBytes: MaxCellBytes}, bound.MaxBytes)

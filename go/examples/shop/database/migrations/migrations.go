@@ -3,7 +3,8 @@
 // on, the customers, the catalog's categories, products and tags, the orders
 // and their items, and the store's settings, under the names and in the order
 // of Rust Shop's migrations of those tables, and the queue's under the name
-// that Laravel for Go gives them.
+// that Laravel for Go gives them. On PostgreSQL, it installs unaccent, which
+// the panel's search folds accents with.
 package migrations
 
 import (
@@ -19,6 +20,7 @@ import (
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
 	{Name: "0001_01_01_000001_create_sessions_table", Run: session.CreateTable},
+	{Name: "0001_01_01_000002_create_unaccent_extension", Run: createUnaccentExtension},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 	{Name: "0001_01_01_000003_create_customers_table", Run: createCustomersTable},
 	{Name: "0001_01_01_000004_create_categories_table", Run: createCategoriesTable},
@@ -42,6 +44,18 @@ var All = []db.Migration{
 	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
+}
+
+// createUnaccentExtension lets the panel's search ignore accents on
+// PostgreSQL through unaccent. MySQL, MariaDB and SQLite need no extension
+// for it.
+func createUnaccentExtension(ctx context.Context) error {
+	if db.From(ctx).Dialect() != db.Postgres {
+		return nil
+	}
+	_, err := db.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS unaccent")
+
+	return err
 }
 
 func createUsersTable(ctx context.Context) error {

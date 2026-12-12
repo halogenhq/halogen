@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -31,6 +32,39 @@ func TestARunsFilesSitUnderThePanelAndTheTenantItStartedIn(t *testing.T) {
 	if forge.directory() != renamed.directory() {
 		t.Errorf("a renamed tenant's files moved from %s to %s", forge.directory(), renamed.directory())
 	}
+}
+
+func TestAPanelsPruneKeepsTheFilesOfAnotherPanelOnTheSameDisk(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{}, laraveltest.FakeDisk("local"))
+	ctx := client.Context()
+	disk := client.Disk("local")
+	allow := func(context.Context, *storyUser) error { return nil }
+	daily := NewPanel("admin", allow).FilesDisk("local").ExportsRetention(24 * time.Hour)
+	weekly := NewPanel("admin-archive", allow).FilesDisk("local")
+	write := func(panel string) string {
+		at := origin{Panel: panel, Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "7"}
+		path := at.directory() + "/01KCB4Q4ZQ0000000000000000.csv"
+		if err := disk.Put(ctx, path, []byte("email")); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	daysOld, archived := write("admin"), write("admin-archive")
+	prune := func() {
+		for _, panel := range []*Panel[storyUser]{daily, weekly} {
+			if _, err := panel.Prune(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	client.Travel(2 * 24 * time.Hour)
+	prune()
+	disk.AssertMissing(daysOld).AssertExists(archived)
+
+	client.Travel(6 * 24 * time.Hour)
+	prune()
+	disk.AssertMissing(archived)
 }
 
 func TestOfVisitsToAOneTimeLinkAtTheSameTimeOneGoesOn(t *testing.T) {

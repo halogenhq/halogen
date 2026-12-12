@@ -148,6 +148,46 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 	}
 }
 
+// receipt is a record action that downloads a book's receipt, which only
+// the resource's own rows run.
+type receipt struct{}
+
+func (receipt) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
+	return d.Downloads()
+}
+
+func (receipt) Authorize(context.Context, *user, *book) error { return nil }
+
+func (receipt) Handle(context.Context, *book, *user, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
+		RecordActions(action.NewRecordAction(receipt{}))
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its receipt action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesAManagersExportOrImportThatItHasNot(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		HeaderActions(action.NewExportAction(), action.NewImportAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	for _, want := range []string{
+		"its header holds the export action, but the manager has no export: give it one with Export",
+		"its header holds the import action, but the manager has no import: give it one with Import",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
 // retitle is a form action of a book's form, which only a resource's own
 // create and edit forms run.
 type retitle struct{}
@@ -193,7 +233,7 @@ func (caption) Handle(context.Context, *book, *user, photo) (*action.Result, err
 
 func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
 	err := books().RecordActions(action.NewRecordAction(caption{})).Boot()
-	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms run them"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms and the form of a schema page that submits run them"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a modal with a form action boots with %v", err)
 	}
 }
@@ -206,7 +246,7 @@ func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
-	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms run them"; !strings.Contains(message, want) {
+	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms and the form of a schema page that submits run them"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

@@ -1,0 +1,160 @@
+package halogen
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+)
+
+// defaultTimebox is the timebox unless the panel's Timebox sets one: above
+// the slowest path that a guest without the password takes, one bcrypt
+// check at the default cost with the user's queries, and far above the
+// reset link's cache and queue writes.
+const defaultTimebox = 500 * time.Millisecond
+
+// accountOptions are how the panel's account pages answer: their paths,
+// their timebox, their password inputs and the email verification gate.
+type accountOptions struct {
+	loginSlug                  string
+	requestPasswordResetSlug   string
+	resetPasswordSlug          string
+	timebox                    time.Duration
+	withoutRevealablePasswords bool
+	emailVerification          bool
+}
+
+// LoginRouteSlug sets the login page's path segment, login unless set, as
+// LoginRouteSlug("sign-in") serves it at {panel}/sign-in.
+func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
+	p.account.loginSlug = p.accountSlug(slug)
+
+	return p
+}
+
+// RequestPasswordResetRouteSlug sets the path segment of the page that asks
+// for a reset link, forgot-password unless set.
+func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
+	p.account.requestPasswordResetSlug = p.accountSlug(slug)
+
+	return p
+}
+
+// ResetPasswordRouteSlug sets the path segment of the page that sets a new
+// password, reset-password unless set: the link opens {panel}/{slug}/{token}.
+func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
+	p.account.resetPasswordSlug = p.accountSlug(slug)
+
+	return p
+}
+
+// Timebox sets how long the login and a request for a reset link take at
+// least, from the request's start, so that an existing account and an
+// unknown login answer after the same time, as Laravel's Timebox does:
+// 500ms unless set, as Timebox(800 * time.Millisecond).
+//
+// Set it above the slowest path on the panel's hardware, a password check
+// at the application's bcrypt cost with the user's queries. A request that
+// takes longer answers at once and logs a warning with its budget and the
+// time it took. A throttled attempt answers at once, since the throttle
+// counts by address and login whether or not the account exists.
+func (p *Panel[U]) Timebox(budget time.Duration) *Panel[U] {
+	if budget < time.Millisecond {
+		p.checks.problem(fmt.Errorf("the timebox %s isn't positive: give Timebox a millisecond or more", budget))
+	}
+	p.account.timebox = budget
+
+	return p
+}
+
+// WithoutRevealablePasswords leaves out the button that shows a typed
+// password, which the password inputs of the panel's own forms have: the
+// login, the new password of a reset and the profile's password update.
+func (p *Panel[U]) WithoutRevealablePasswords() *Panel[U] {
+	p.account.withoutRevealablePasswords = true
+
+	return p
+}
+
+// accountSlug returns slug, noting a problem when it isn't one path segment
+// of letters, digits, - and _.
+func (p *Panel[U]) accountSlug(slug string) string {
+	segment := slug != "" && strings.Trim(slug, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == ""
+	if !segment {
+		p.checks.problem(fmt.Errorf("the login page's slug %q isn't one path segment of letters, digits, - and _", slug))
+	}
+
+	return slug
+}
+
+// loginSlug returns the login page's path segment.
+func (p *Panel[U]) loginSlug() string {
+	if p.account.loginSlug == "" {
+		return "login"
+	}
+
+	return p.account.loginSlug
+}
+
+// requestPasswordResetSlug returns the path segment of the page that asks
+// for a reset link.
+func (p *Panel[U]) requestPasswordResetSlug() string {
+	if p.account.requestPasswordResetSlug == "" {
+		return "forgot-password"
+	}
+
+	return p.account.requestPasswordResetSlug
+}
+
+// resetPasswordSlug returns the path segment of the page that sets a new
+// password.
+func (p *Panel[U]) resetPasswordSlug() string {
+	if p.account.resetPasswordSlug == "" {
+		return "reset-password"
+	}
+
+	return p.account.resetPasswordSlug
+}
+
+// accountSlugs returns the path segments of the panel's account pages,
+// which no resource or page may take.
+func (p *Panel[U]) accountSlugs() []string {
+	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug()}
+}
+
+// accountProblems returns what keeps the account pages from working.
+func (p *Panel[U]) accountProblems() []error {
+	return append(p.passwordResetProblems(), p.emailVerificationProblems()...)
+}
+
+// revealable returns whether the password inputs of the panel's own forms
+// show what the user typed on request.
+func (p *Panel[U]) revealable() *bool {
+	if p.account.withoutRevealablePasswords {
+		return nil
+	}
+
+	return new(true)
+}
+
+// waitOut waits until the panel's timebox has passed since started, or ctx
+// ends. A request that took longer answers at once, with a warning that
+// names the budget to raise.
+func (p *Panel[U]) waitOut(ctx context.Context, started time.Time) {
+	budget := p.account.timebox
+	if budget == 0 {
+		budget = defaultTimebox
+	}
+	elapsed := time.Since(started)
+	if elapsed >= budget {
+		slog.WarnContext(ctx, "Panel request overran its timebox", "budget_ms", budget.Milliseconds(), "elapsed_ms", elapsed.Milliseconds())
+		return
+	}
+	timer := time.NewTimer(budget - elapsed)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+}

@@ -2,11 +2,19 @@ package admin
 
 import (
 	"context"
+	"time"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -24,8 +32,10 @@ type Settings struct {
 }
 
 // SettingsPage is the publication's settings: a singular record, which the
-// page reads in its mount and writes in its submit. The staff who read the
-// settings open it, and only the editors save it.
+// page reads in its mount and writes in its submit, with the tools that keep
+// the website working in its header, and a test of the mail beside the
+// address it goes out from. The staff who read the settings open it, and
+// only the editors save it.
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).
 		NavigationIcon("settings").
@@ -44,7 +54,8 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 						form.NewTextInput(&s.ContactEmail).
 							Email().
 							Required().
-							HelperText("Where readers write to, and the sender of the magazine's mail."),
+							HelperText("Where readers write to, and the sender of the magazine's mail.").
+							HintAction(action.NewFormAction(SendTestEmail{})),
 						form.NewToggle(&s.CommentsEnabledByDefault).Label("Open new posts for comments"),
 					),
 				form.NewSection("Search engines").
@@ -53,6 +64,13 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 					Schema(form.NewCodeEditor(&s.StructuredData).Label("Structured data").Language(schema.LanguageJSON)),
 			)
 		}).
+		// The upkeep of the website, which the settings' editors reach for
+		// less often than the form.
+		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{})).
+			Label("Tools").
+			Icon("wrench").
+			Button().
+			Outlined()).
 		MountFunc(func(ctx context.Context, _ *models.User) (*Settings, error) {
 			setting, err := currentSetting(ctx)
 			if err != nil {
@@ -82,6 +100,84 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				"structured_data":             settings.StructuredData,
 			})
 		})
+}
+
+// PageCacheGeneration is the generation of the website's page cache: the
+// website keys each cached page by it, so a new generation makes every page
+// render afresh.
+const PageCacheGeneration = "website:pages:generation"
+
+// PurgeCache starts a new generation of the website's page cache, so that
+// readers get fresh pages, such as after a correction.
+type PurgeCache struct{}
+
+func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Purge the website's cache").
+		Icon("refresh-cw").
+		RequiresConfirmation().
+		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
+		AuthorizationTooltip()
+}
+
+func (PurgeCache) Authorize(ctx context.Context, user *models.User) error {
+	return policies.UpdateSettings()(ctx, user)
+}
+
+func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
+	if _, err := cache.IncrementOrAdd(ctx, PageCacheGeneration, 1, 365*24*time.Hour); err != nil {
+		return nil, err
+	}
+
+	return action.Success("The website's cache was purged."), nil
+}
+
+// SendTestEmail sends the editor an email from the contact address as the
+// form holds it, before they save it, to check that the publication's mail
+// goes out from there, five times an hour at most, so that a mail provider
+// never takes the publication for a spammer.
+type SendTestEmail struct{}
+
+func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
+	return d.Label("Send a test email").Icon("mail-check").RateLimit(rate.PerHour(5))
+}
+
+func (SendTestEmail) Authorize(ctx context.Context, user *models.User, _ *Settings) error {
+	return policies.UpdateSettings()(ctx, user)
+}
+
+func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings, user *models.User) (*action.Result, error) {
+	from, _ := state.Get(&s.ContactEmail)
+	sender := struct {
+		ContactEmail string `json:"contact_email"`
+	}{from}
+	invalid, err := validation.Validate(ctx, &sender, rule.Field(&sender.ContactEmail, rule.Required, rule.Email).Label("contact address"))
+	if err != nil {
+		return nil, err
+	}
+	if len(invalid) > 0 {
+		return nil, &web.InputError{Fields: invalid}
+	}
+	siteName, _ := state.Get(&s.SiteName)
+	if err := mail.To(user).Send(ctx, TestEmail{From: from, SiteName: siteName}); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Test email sent to " + user.Email + "."), nil
+}
+
+// TestEmail is the email that SendTestEmail sends from the contact address.
+type TestEmail struct {
+	From     string
+	SiteName string
+}
+
+// Build returns the test email's message.
+func (m TestEmail) Build() mail.Message {
+	return mail.Message{
+		From:    mail.Addr(m.From),
+		Subject: "A test email from " + m.SiteName,
+		Text:    "The publication's mail settings work.",
+	}
 }
 
 // currentSetting returns the publication's settings, the seed's one row.

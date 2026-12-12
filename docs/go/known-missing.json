@@ -17,11 +17,7 @@
     {
       "page": "actions/index",
       "phase": "P70",
-      "reason": "it describes user-menu actions (T70.18), downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
-    },
-    {
-      "page": "actions/key-bindings",
-      "phase": "P70"
+      "reason": "it describes downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
     },
     {
       "page": "actions/modals",
@@ -36,16 +32,11 @@
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "actions have no place in the user menu (T70.18) or in other panels (T70.38), a schema page has no header actions (T70.20), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
+      "reason": "actions have no place in other panels (T70.38), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
       "page": "actions/queued-actions",
       "phase": "P70"
-    },
-    {
-      "page": "actions/rate-limits",
-      "phase": "P70",
-      "reason": "definitions have no notification of their own for a throttled run (T70.23), and there are no user-menu actions (T70.18), downloads (T70.19) or password confirmation (T70.36)"
     },
     {
       "page": "actions/reference",
@@ -54,7 +45,7 @@
     {
       "page": "actions/results",
       "phase": "P70",
-      "reason": "a toast's button can't run an action (T70.18), and results have no download or partial work (T70.19) and no application data (T70.9)"
+      "reason": "results have no download or partial work (T70.19) and no application data (T70.9)"
     },
     {
       "page": "actions/undo",
@@ -76,15 +67,13 @@
     },
     {
       "page": "concepts/performance",
-      "phase": "P70"
-    },
-    {
-      "page": "concepts/schema-and-renderers",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no CountLimit or search mode (T70.28) and no lazy computed column (T70.24)"
     },
     {
       "page": "concepts/security",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no opt-out of the projection, whose wider records the page weighs (T70.24)"
     },
     {
       "page": "concepts/three-doors",
@@ -96,35 +85,38 @@
     },
     {
       "page": "deployment/checklist",
-      "phase": "P70"
-    },
-    {
-      "page": "deployment/csp",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on (T70.24)"
     },
     {
       "page": "deployment/deployment",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no domain of their own (T70.38)"
     },
     {
       "page": "deployment/doctor",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogen:doctor lists no plugins with their versions and config (T70.40), has no WithoutProjection, doesn't probe the files disk or report AllowPublicFilesDisk and the imported rows (T70.24), and checks no workflow tables (T70.32), saved views (T70.27), activity log (T70.33) or discussions (T70.37)"
     },
     {
       "page": "deployment/files",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogen:doctor doesn't probe the files disk (T70.24)"
     },
     {
       "page": "deployment/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "it leads to the deployment checklist, whose Go page waits too"
     },
     {
       "page": "deployment/observability",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the security events of registration, email change, password confirmation and impersonation, which its catalogue lists, wait on accounts (T70.36)"
     },
     {
       "page": "deployment/performance",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no CountLimit or SearchMode (T70.28) and no opt-out of the projection"
     },
     {
       "page": "deployment/realtime",
@@ -136,38 +128,38 @@
     },
     {
       "page": "extending/asset-modules",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no AssertPluginConforms or Stock alerts plugin (T70.40), no panel stylesheet and no module stylesheet on another origin"
     },
     {
       "page": "extending/custom-components",
       "phase": "P70",
-      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), no asset modules or their manifest (T70.25), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
+      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
     },
     {
       "page": "extending/custom-elements",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the generators don't read the renderer's stubs (T70.25)"
     },
     {
       "page": "extending/generators",
       "phase": "P70",
-      "reason": "Go has no asset modules, their manifest or the extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
+      "reason": "Go has no extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
     },
     {
       "page": "extending/index",
-      "phase": "P70"
-    },
-    {
-      "page": "extending/render-hooks",
       "phase": "P70",
-      "reason": "render hooks have no asset modules, and the boot doesn't check a hook's component against a module's manifest (T70.25)"
+      "reason": "its table names custom fields and columns, custom elements, record stores, themes and generators (T70.25, T70.38, T70.40)"
     },
     {
       "page": "extending/renderer-integration",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the generators don't read the renderer's stubs (T70.25)"
     },
     {
       "page": "extending/themes",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no make:halogen-theme (T70.40)"
     },
     {
       "page": "forms/builder",
@@ -190,10 +182,6 @@
       "page": "forms/dependent-options",
       "phase": "P70",
       "reason": "action inputs (T70.9), and OptionsFunc runs for an empty parent, where Rust skips it"
-    },
-    {
-      "page": "forms/drafts-and-autosave",
-      "phase": "P70"
     },
     {
       "page": "forms/extra-inputs",
@@ -234,7 +222,7 @@
     {
       "page": "forms/rich-editor",
       "phase": "P70",
-      "reason": "the editor's extensions (Rust's plugin) need asset modules (T70.25), and its shared editing waits on T70.37"
+      "reason": "the editor takes no extensions of its own (Rust's plugin), which an asset module would register (T70.25), and its shared editing waits on T70.37"
     },
     {
       "page": "forms/select",
@@ -274,21 +262,8 @@
       "phase": "P70"
     },
     {
-      "page": "getting-started/development",
-      "phase": "P70"
-    },
-    {
       "page": "getting-started/example-apps",
       "phase": "P70"
-    },
-    {
-      "page": "getting-started/index",
-      "phase": "P70"
-    },
-    {
-      "page": "getting-started/quickstart",
-      "phase": "P70",
-      "reason": "the test kit has no schema snapshot (T70.24)"
     },
     {
       "page": "infolists/entry-basics",
@@ -299,16 +274,6 @@
       "page": "infolists/image-entry",
       "phase": "P70",
       "reason": "the missing file check (Rust's check_file_existence) waits on P33, which the Rust page ignores and T70.41 ports"
-    },
-    {
-      "page": "infolists/index",
-      "phase": "P70",
-      "reason": "an action's modal takes no infolist above its fields (Rust's content), which T70.15's notes name but its build left out, and no later task owns yet"
-    },
-    {
-      "page": "infolists/repeatable-entry",
-      "phase": "P70",
-      "reason": "a relationship entry's items load with no related resource's scope, view_any or soft-delete exclusion, and with their own relations, which Rust refuses; no task owns it yet"
     },
     {
       "page": "infolists/text-entry",
@@ -378,39 +343,19 @@
       "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
-      "page": "notifications/index",
-      "phase": "P70",
-      "reason": "its Guides and Reference list the toasts guide and the notification options, whose Go pages wait on their own missing pieces"
-    },
-    {
-      "page": "notifications/reference",
-      "phase": "P70",
-      "reason": "a notification's action can't run a record action, as Rust's NotificationAction::run does, and has none of the trigger options Label, Size, Outlined, Badge, IconPosition, LabeledFrom and CountBadge (T70.18)"
-    },
-    {
-      "page": "notifications/toasts",
-      "phase": "P70",
-      "reason": "panels have no ErrorNotification or WithoutErrorNotifications for a failed request's toast (T70.15), and a notification's action can't run a record action (T70.18)"
-    },
-    {
       "page": "pages/custom-pages",
       "phase": "P70",
-      "reason": "the panel loads no asset module that registers a page's component (T70.25), and a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
+      "reason": "a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
     },
     {
       "page": "pages/index",
       "phase": "P70",
-      "reason": "resources have no record pages (T70.29), and schema pages no table or widgets beside the form (T70.17)"
+      "reason": "resources have no record pages (T70.29), and schema pages no table beside the form (T70.17)"
     },
     {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "schema pages have no table or widgets beside the form (T70.17), no header actions (T70.20), no heading, subheading or submit label for each user (T70.15), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
-    },
-    {
-      "page": "panels/branding",
-      "phase": "P70",
-      "reason": "panels have no favicon, touch icon, theme color, manifest, colors, fonts or theme modes (T70.25)"
+      "reason": "schema pages have no table beside the form (T70.17), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
     },
     {
       "page": "panels/breadcrumbs",
@@ -423,27 +368,27 @@
     },
     {
       "page": "panels/colors",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel doesn't refuse an unregistered custom color at boot and has no custom Color helper, which no task owns yet"
     },
     {
       "page": "panels/command-palette",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the panel has no global search settings (T70.33)"
     },
     {
       "page": "panels/configuration",
       "phase": "P70"
     },
     {
-      "page": "panels/errors",
-      "phase": "P70"
-    },
-    {
       "page": "panels/icons",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no boot check of a Lucide icon's name, no LucideVersion and no constructor of a custom icon, which no task owns yet"
     },
     {
       "page": "panels/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its Reference group lists the configuration, colors and icons pages, which Go has none of yet"
     },
     {
       "page": "panels/languages",
@@ -453,11 +398,12 @@
     {
       "page": "panels/layout",
       "phase": "P70",
-      "reason": "panels have no sidebar settings (T70.25), and resources no record pages to give their own width (T70.29)"
+      "reason": "resources have no record pages to give their own width (T70.29)"
     },
     {
       "page": "panels/middleware",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "panels have no middleware or routes of their own (T70.38)"
     },
     {
       "page": "panels/multiple-panels",
@@ -466,12 +412,12 @@
     {
       "page": "panels/navigation",
       "phase": "P70",
-      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, no navigation item stands for a resource or a page, as NavigationItem::resource does, and a resource's item has no active icon (T70.15)"
+      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, no navigation item stands for a resource or a page, as NavigationItem::resource does, and a resource's item has no active icon (T70.15); its items' and groups' labels take text, not a catalog key (T70.38); and the panel doesn't refuse TopNavigation beside WithoutTopbar or WithoutNavigation, or WithoutNavigation beside WithoutTopbar, at boot, which no task owns yet"
     },
     {
       "page": "panels/user-menu",
       "phase": "P70",
-      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
+      "reason": "the user menu has no language switcher (T70.38)"
     },
     {
       "page": "plugins/build",
@@ -527,7 +473,8 @@
     },
     {
       "page": "reference/boot-errors",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the boot errors' catalogue pages aren't written (T70.43)"
     },
     {
       "page": "reference/boot-forms",
@@ -556,7 +503,8 @@
     },
     {
       "page": "reference/databases",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "search has no Trigram, FullText or Engine mode (T70.28)"
     },
     {
       "page": "reference/events",
@@ -589,7 +537,7 @@
     {
       "page": "resources/authorization",
       "phase": "P70",
-      "reason": "policies have no Restore or ForceDelete (T70.29) and no Export or Import (T70.19), and panels no abilities inventory or grant hook (T70.40)"
+      "reason": "policies have no Restore or ForceDelete (T70.29), and panels no abilities inventory or grant hook (T70.40)"
     },
     {
       "page": "resources/create-a-resource",
@@ -602,7 +550,7 @@
     {
       "page": "resources/exports",
       "phase": "P70",
-      "reason": "a relation manager has no export (T70.19); a format of your own can't name the cell type that export.Format's Write takes, since package export has no alias of it (T70.19); a queued export's file has no retention, no 410 past it and no boot check of the panel's database notifications or a missing or public files disk (T70.19); and typed export options aren't built in either edition (T17.5, then T70.19)"
+      "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
     },
     {
       "page": "resources/global-search",
@@ -611,7 +559,7 @@
     {
       "page": "resources/imports",
       "phase": "P70",
-      "reason": "an import reads no workbook (T70.19) and has no relation manager's import (T70.19); imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and typed import options aren't built in either edition (T17.7, then T70.19)"
+      "reason": "imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
       "page": "resources/index",
@@ -633,7 +581,7 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources have no action URL (T70.20) and no URL in another panel (T70.38), and there are no clusters or nested resources (T70.29)"
+      "reason": "there are no clusters or nested resources (T70.29), and resources have no URL in another panel (T70.38)"
     },
     {
       "page": "resources/list-page",
@@ -676,7 +624,8 @@
     },
     {
       "page": "resources/stale-saves",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page versions record pages (T70.29) and store-backed resources' tokens (T70.38)"
     },
     {
       "page": "tables/checkbox-column",
@@ -774,7 +723,7 @@
     {
       "page": "tables/text-column",
       "phase": "P70",
-      "reason": "TextColumn has no SortCollation or WithoutSearchFolding (T70.22), and no SearchableIndividually or WithoutGlobalSearch (T70.27)"
+      "reason": "TextColumn has no SearchableIndividually or WithoutGlobalSearch (T70.27)"
     },
     {
       "page": "tables/text-formatting",
@@ -832,7 +781,7 @@
     {
       "page": "testing/authorization",
       "phase": "P70",
-      "reason": "the test kit has no schema snapshot per role (T70.24)"
+      "reason": "the page checks the restore and force-delete controls (T70.29) and a guest-access panel's reads (T70.36)"
     },
     {
       "page": "testing/browser-tests",
@@ -845,7 +794,7 @@
     {
       "page": "testing/exports-and-imports",
       "phase": "P70",
-      "reason": "halogentest has no ImportRow (T70.19), a queued export's download has no retention or 410 and a refused export emits no security event (T70.19, T70.23), and imports have no workflow that RunImportWorkflow steps through (T70.32)"
+      "reason": "imports run on a queue batch, with no durable workflow that a test steps through or fakes (T70.32)"
     },
     {
       "page": "testing/extensions",
@@ -866,7 +815,7 @@
     {
       "page": "testing/pages-and-widgets",
       "phase": "P70",
-      "reason": "schema pages have no header actions (T70.20), and there are no record pages (T70.29) and no second panel (T70.38)"
+      "reason": "there are no record pages (T70.29) and no second panel (T70.38)"
     },
     {
       "page": "testing/reference",
@@ -878,11 +827,13 @@
     },
     {
       "page": "testing/set-up",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page passes the second factor (T70.34) and selects another panel (T70.38)"
     },
     {
       "page": "testing/smoke-tests",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the page smoke-tests a nested resource (T70.29) and selects another panel (T70.38)"
     },
     {
       "page": "testing/tables",
@@ -950,11 +901,6 @@
       "phase": "P70"
     },
     {
-      "page": "users-and-access/email-verification",
-      "phase": "P70",
-      "reason": "the panel has no EmailVerification gate over Laravel for Go's auth.MustVerifyEmail and verification routes, with its prompt, its resend and its redirect to the intended page (T70.18)"
-    },
-    {
       "page": "users-and-access/guest-access",
       "phase": "P70"
     },
@@ -969,7 +915,7 @@
     {
       "page": "users-and-access/login",
       "phase": "P70",
-      "reason": "the panel has no LoginRateLimit (T70.23), no Timebox with its overrun warning, LoginRouteSlug or WithoutRevealablePasswords (T70.18), and no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
+      "reason": "the panel has no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
     },
     {
       "page": "users-and-access/mfa",
@@ -982,7 +928,7 @@
     {
       "page": "users-and-access/password-reset",
       "phase": "P70",
-      "reason": "the reset pages have no RequestPasswordResetRouteSlug or ResetPasswordRouteSlug and no replacements of the application's own, and the panel no Timebox with its overrun warning (T70.18)"
+      "reason": "the reset pages have no replacements of the application's own, the RequestPasswordReset and ResetPassword page types (T70.18)"
     },
     {
       "page": "users-and-access/policies",
@@ -1002,24 +948,9 @@
       "phase": "P70"
     },
     {
-      "page": "widgets/dashboards",
-      "phase": "P70",
-      "reason": "a dashboard's Columns takes one count rather than a count per container size, and the panel has no home URL in place of a home dashboard, as Rust's home_url and home_url_with give (T70.17)"
-    },
-    {
-      "page": "widgets/index",
-      "phase": "P70",
-      "reason": "a widget can't show a resource's table (TableWidget, T70.17), and a schema page has no widgets (T70.17)"
-    },
-    {
-      "page": "widgets/table-widgets",
-      "phase": "P70",
-      "reason": "there is no table widget (TableWidget, T70.17)"
-    },
-    {
       "page": "widgets/write-a-widget",
       "phase": "P70",
-      "reason": "a widget takes its name from its type alone, with no name of its own (T70.17), has no live refresh (T70.31) and no custom component (T70.25)"
+      "reason": "a widget has no live refresh (T70.31) and no custom component (T70.25)"
     }
   ]
 }

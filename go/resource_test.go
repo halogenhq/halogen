@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/validation"
@@ -277,6 +278,32 @@ func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) }).
 		Boot()
 	if want := "its table's column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+}
+
+func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *testing.T) {
+	ledger := func(delay time.Duration) *halogen.Resource[entry, user] {
+		return halogen.NewResource[entry, user]().
+			Policy(open[entry]()).
+			Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
+			Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+			Autosave(delay)
+	}
+	resource := ledger(5 * time.Second)
+	if err := resource.Boot(); err != nil {
+		t.Fatal(err)
+	}
+	declared, err := resource.Declared(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if declared.Autosave == nil || *declared.Autosave != 5000 {
+		t.Errorf("the edit page saves on its own after %v milliseconds, not 5000", declared.Autosave)
+	}
+
+	err = ledger(-time.Second).Boot()
+	if want := "its autosave delay -1s is negative"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
 }

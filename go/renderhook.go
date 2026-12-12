@@ -161,6 +161,18 @@ func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.Rend
 	return shown, nil
 }
 
+// hookPage returns the page at path under the panel's base for the hooks'
+// PropsFunc: a resource's by the path's first segment, and none for a schema
+// or custom page, whose slug is no resource's.
+func (p *Panel[U]) hookPage(path, base string) HookPage {
+	slug, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(path, base), "/"), "/")
+	if p.resourceBySlug(slug) == nil {
+		return HookPage{}
+	}
+
+	return HookPage{Resource: slug}
+}
+
 // renderHookProps returns the props of the hooks with a PropsFunc that the
 // user on ctx sees on page, by their keys.
 func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {

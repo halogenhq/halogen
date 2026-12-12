@@ -18,7 +18,9 @@ type WriteEvent interface {
 // SecurityEvent is the event of a moment of a panel's security, such as a
 // failed login.
 type SecurityEvent interface {
-	halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut
+	halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut |
+		halogen.PasswordResetRequested | halogen.PasswordReset |
+		halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted
 }
 
 // AssertWriteEvent fails t unless the panel dispatched a write event of type

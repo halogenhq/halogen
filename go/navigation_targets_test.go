@@ -1,0 +1,208 @@
+package halogen_test
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+)
+
+// lister returns the resource of tags at slug, which the staffers whom
+// lists allows may list.
+func lister(slug string, lists func(*staffer) bool) *halogen.Resource[tag, staffer] {
+	allowed := func(context.Context, *staffer) error { return nil }
+	all := func() auth.Ability[staffer] { return allowed }
+	each := func(*tag) auth.Ability[staffer] { return allowed }
+	viewAny := func() auth.Ability[staffer] {
+		return func(_ context.Context, u *staffer) error {
+			if lists(u) {
+				return nil
+			}
+			return auth.Deny("")
+		}
+	}
+
+	return halogen.NewResource[tag, staffer]().Slug(slug).
+		Policy(halogen.Policy[tag, staffer]{ViewAny: viewAny, Create: all, Update: each, Delete: each}).
+		Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+}
+
+func anyone(*staffer) bool { return true }
+
+func admin(u *staffer) bool { return u.ID == 1 }
+
+// sidebar returns a browser for each staffer of a panel, which configure
+// sets, with the Preferences page that every staffer opens.
+func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer]) func(id int64) *webtest.Client {
+	t.Helper()
+	renderer := halogentest.NewFixtureRenderer()
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	panel := configure(halogen.NewPanel("admin", allowed()).Renderer(renderer), page)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	return func(id int64) *webtest.Client {
+		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) })
+	}
+}
+
+// outline returns each group of the sidebar as its label and its items, by
+// their slugs, or their labels outside the panel, a child after its parent
+// and a ">".
+func outline(groups []schema.NavigationGroup) string {
+	var lines []string
+	for _, group := range groups {
+		line := ""
+		if group.Label != nil {
+			line = *group.Label
+		}
+		line += ":"
+		name := func(item schema.NavigationItem) string {
+			if slug, ok := strings.CutPrefix(item.URL, "/admin/"); ok {
+				return slug
+			}
+			return item.Label
+		}
+		for _, item := range group.Items {
+			line += " " + name(item)
+			for _, child := range item.Children {
+				line += " >" + name(child)
+			}
+		}
+		lines = append(lines, line)
+	}
+
+	return strings.Join(lines, " | ")
+}
+
+func TestTheNavigationFuncBuildsEachMembersSidebar(t *testing.T) {
+	articles := lister("articles", anyone).NavigationIcon("file").NavigationActiveIcon("file-text").
+		NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+			return &schema.NavigationBadge{Label: "3"}, nil
+		})
+	staff := lister("staff", admin)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(articles, staff).Pages(preferences).
+			NavigationFunc(func(u *staffer) *navigation.Builder[staffer] {
+				builder := navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](articles))
+				if u.ID == 3 {
+					return builder
+				}
+
+				return builder.
+					Group(navigation.NewGroup("Administration").Icon("settings"),
+						navigation.NewResourceItem[staffer](staff),
+						navigation.NewPageItem[staffer](preferences).ParentItem(staff)).
+					Group(navigation.NewGroup("Administration").Collapsible(),
+						navigation.NewItem[staffer]("Docs").URL("https://docs.example").VisibleFor(func() auth.Ability[staffer] {
+							return func(_ context.Context, u *staffer) error {
+								if admin(u) {
+									return nil
+								}
+								return auth.Deny("")
+							}
+						}))
+			})
+	})
+
+	for id, want := range map[int64]string{
+		1: ": articles | Administration: staff >preferences Docs",
+		// Staff is hidden from them, so its child stands in its place.
+		2: ": articles | Administration: preferences",
+		3: ": articles",
+	} {
+		page := as(id).Get("/admin/preferences").AssertOK()
+		groups := page.Prop[[]schema.NavigationGroup]("panel.navigation")
+		if got := outline(groups); got != want {
+			t.Errorf("staffer %d's sidebar is %q", id, got)
+		}
+		if id == 1 {
+			if groups[0].Items[0].ActiveIcon != "file-text" || groups[1].Icon != "settings" || groups[1].Collapsible == nil {
+				t.Errorf("the sidebar is %+v", groups)
+			}
+			page.ReloadOnly("navigationBadges").AssertOK().AssertProp("navigationBadges", map[string]any{"/admin/articles": map[string]any{"label": "3"}})
+		}
+	}
+}
+
+func TestABuiltItemOfAResourceThatThePanelDoesntRegisterFailsTheRequest(t *testing.T) {
+	outside := lister("outside", anyone)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Pages(preferences).NavigationFunc(func(*staffer) *navigation.Builder[staffer] {
+			return navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](outside))
+		})
+	})
+
+	as(1).Get("/admin/preferences").AssertStatus(http.StatusInternalServerError)
+}
+
+func TestThePanelsItemOfAResourceShowsInItsPlaceWithItsOwnSettings(t *testing.T) {
+	articles := lister("articles", anyone)
+	tags := lister("tags", anyone)
+	staff := lister("staff", admin).WithoutNavigation()
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(articles, staff, tags).Pages(preferences).
+			NavigationItems(
+				navigation.NewItem[staffer]("Docs").URL("https://docs.example"),
+				navigation.NewResourceItem[staffer](tags).ParentItem(articles),
+				navigation.NewResourceItem[staffer](staff).Group("Administration"),
+			)
+	})
+
+	for id, want := range map[int64]string{
+		1: ": articles >tags preferences Docs | Administration: staff",
+		2: ": articles >tags preferences Docs",
+	} {
+		if got := outline(as(id).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")); got != want {
+			t.Errorf("staffer %d's sidebar is %q", id, got)
+		}
+	}
+}
+
+func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *testing.T) {
+	resource := func(slug string) *halogen.Resource[tag, user] {
+		return halogen.NewResource[tag, user]().Slug(slug).
+			Policy(open[tag]()).
+			Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+	top := resource("top")
+	middle := resource("middle").NavigationParentItem(top)
+	outside := resource("outside")
+	page := halogen.NewPage[preferences, user]("Preferences", func() auth.Ability[user] { return everyone() }).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).
+		Resources(top, middle).
+		Pages(page).
+		NavigationItems(
+			navigation.NewResourceItem[user](outside),
+			navigation.NewResourceItem[user](top).Group("Newsroom"),
+			navigation.NewResourceItem[user](top),
+			navigation.NewPageItem[user](page).ParentItem(page),
+			navigation.NewItem[user]("Reports").URL("/reports").ParentItem(middle),
+		))
+	for _, want := range []string{
+		"a navigation item names the outside resource, which the panel doesn't register",
+		"two navigation items name the top resource: keep one",
+		"the preferences page's item is under itself",
+		"the middle resource's item is under the top resource's, which is in another group",
+		"the Reports navigation item is under the middle resource's, which is itself under another",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}

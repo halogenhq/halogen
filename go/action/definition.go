@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"time"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -38,12 +39,14 @@ type Definition[M, I any] struct {
 	deselect             bool
 	inModal              bool
 	rateLimit            *rate.Limit
+	rateLimited          func(wait time.Duration) *halogen.Notification
 	requiresVersion      bool
 	downloads            bool
 	keyBindings          []KeyBinding
 	modalHeading         func(record *M) string
 	modalDescription     func(record *M) string
 	fill                 func(ctx context.Context, record *M) (I, error)
+	content              func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	inputs               []bind.Input
 }
 
@@ -138,6 +141,21 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 	return d
 }
 
+// RateLimitedNotificationFunc answers a run over the action's RateLimit with
+// the toast that notification returns, from how long the user waits before
+// the next run, in place of the panel's "Too many attempts":
+//
+//	d.RateLimit(rate.PerDay(3)).RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
+//		return halogen.NewNotification("Three test emails a day").
+//			Body(fmt.Sprintf("Send the next one in %d hours.", int(math.Ceil(wait.Hours())))).
+//			Status(halogen.StatusWarning)
+//	})
+func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait time.Duration) *halogen.Notification) *Definition[M, I] {
+	d.rateLimited = notification
+
+	return d
+}
+
 // Downloads lets the action's Handle answer with a file through Download,
 // such as a statement that it writes as it streams. The run's request
 // checks and validates the input as any run does, then sends the browser to
@@ -213,8 +231,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.downloads:
 		return "downloads no file: only a record action downloads"
-	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
-		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
+	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil || d.content != nil:
+		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc, ModalDescriptionFunc and Content are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
 
 	return ""
@@ -293,10 +311,17 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			RequiresVersion:                flagOn(d.requiresVersion),
 		},
 		Denied:    d.denied,
-		RateLimit: d.rateLimit,
 		Downloads: d.downloads,
 	}
 	var problems []error
+	if d.rateLimit != nil {
+		action.RateLimit = &bind.RateLimit{Limit: *d.rateLimit}
+		if notification := d.rateLimited; notification != nil {
+			action.RateLimit.Notification = func(ctx context.Context, wait time.Duration) error { return notification(wait).Send(ctx) }
+		}
+	} else if d.rateLimited != nil {
+		problems = append(problems, fmt.Errorf("the %s action has a RateLimitedNotificationFunc but no rate limit to go over: set its RateLimit", name))
+	}
 	var inputs []bind.Input
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
@@ -310,6 +335,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	if err := d.bindContent(action); err != nil {
+		problems = append(problems, err)
+	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"weak"
 
@@ -182,6 +183,16 @@ func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	return r.AuthorizeCreate(ctx)
 }
 
+// authorizeTransfer returns nil when the user may run builtin, the export
+// or the import.
+func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Builtin) error {
+	if builtin == bind.BuiltinImport {
+		return r.authorizeImport(ctx)
+	}
+
+	return r.authorizeExport(ctx)
+}
+
 // transfers is a resource that exports and imports its records, whose
 // routes the panel registers.
 type transfers[U auth.Authenticatable] interface {
@@ -195,6 +206,7 @@ type transfers[U auth.Authenticatable] interface {
 	storeImport(p *Panel[U], req *web.Request) *web.Response
 	importFailures(p *Panel[U], req *web.Request) *web.Response
 	importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error
+	importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
 	finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error
 }
 
@@ -251,8 +263,11 @@ func (r *Resource[M, U]) notifiedTransfers() []string {
 	return transfers
 }
 
+// hasTransfers reports whether the resource, or one of its relation
+// managers, exports or imports records.
 func (r *Resource[M, U]) hasTransfers() bool {
-	return r.exporter != nil || r.importer != nil
+	return r.exporter != nil || r.importer != nil ||
+		slices.ContainsFunc(r.managers, func(entry registeredManager) bool { return entry.manager.hasTransfers() })
 }
 
 func (r *Resource[M, U]) importBytes() int64 {
@@ -309,13 +324,16 @@ func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U]
 	return p, nil
 }
 
-// origin is where a queued export or import started: the panel, the
-// tenant's segment and key, the resource and the user who started it.
+// origin is where an export or an import started: the panel, the tenant's
+// segment and key, the resource and the user who started it, and for a
+// relation manager's, the owner record's route key and the relation.
 type origin struct {
 	Panel     string `json:"panel"`
 	Tenant    string `json:"tenant,omitzero"`
 	TenantKey string `json:"tenantKey,omitzero"`
 	Resource  string `json:"resource"`
+	Record    string `json:"record,omitzero"`
+	Relation  string `json:"relation,omitzero"`
 	Owner     string `json:"owner"`
 }
 
@@ -329,12 +347,77 @@ func originOf(req *web.Request, p interface{ panelID() string }, slug string) or
 	return at
 }
 
+// originAt returns the origin of a run that req starts through r: its own
+// list, or the relation manager that r's records are bound to.
+func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
+	if r.relation == nil || r.relation.at.Relation == "" {
+		return originOf(req, p, r.labels.Slug)
+	}
+	at := originOf(req, p, r.relation.at.Resource)
+	at.Record, at.Relation = r.relation.at.Record, r.relation.at.Relation
+
+	return at
+}
+
 // directory is where the files that the run's user exports or imports
 // through its resource are kept: their own directory, then one of the
 // panel and the tenant, so that a download through another panel, or under
-// another tenant that the user may still reach, finds nothing.
+// another tenant that the user may still reach, finds nothing, and a
+// relation manager's under its owner record.
 func (o origin) directory() string {
-	return filesDirectory + "/" + files.Owner(o.Owner) + "/" + hex.EncodeToString([]byte(o.Panel+" "+o.TenantKey)) + "/" + o.Resource
+	directory := filesDirectory + "/" + files.Owner(o.Owner) + "/" + panelDirectory(o.Panel, o.TenantKey) + "/" + o.Resource
+	if o.Relation != "" {
+		directory += "/relations/" + hex.EncodeToString([]byte(o.Record)) + "/" + o.Relation
+	}
+
+	return directory
+}
+
+// panelDirectory names the directory, under a user's, of their runs in the
+// panel id under the tenant whose key is key.
+func panelDirectory(id, key string) string {
+	return hex.EncodeToString([]byte(id + " " + key))
+}
+
+// isPanelDirectory reports whether name, a directory under a user's, holds
+// their runs in the panel id, under any tenant. A panel's ID has no space.
+func isPanelDirectory(name, id string) bool {
+	decoded, err := hex.DecodeString(name)
+
+	return err == nil && strings.HasPrefix(string(decoded), id+" ")
+}
+
+// fileName returns the name that the run's files download under, before
+// their extension: the resource's slug, or the relation manager's
+// relation.
+func (o origin) fileName(slug string) string {
+	if o.Relation != "" {
+		return o.Relation
+	}
+
+	return slug
+}
+
+// transferRoute returns the name of the route of verb, such as
+// exports.show, of the list or the relation manager that the run started
+// from.
+func (p *Panel[U]) transferRoute(at origin, verb string) string {
+	if at.Relation != "" {
+		verb = "relations." + verb
+	}
+
+	return p.routeName(at.Resource, verb)
+}
+
+// routeParams returns params, the parameters of a route of the run's list
+// or relation manager, after the tenant's, and the owner record's and the
+// relation's.
+func (o origin) routeParams(ctx context.Context, params ...any) []any {
+	if o.Relation != "" {
+		params = append([]any{"record", o.Record, "relation", o.Relation}, params...)
+	}
+
+	return routeParams(ctx, params...)
 }
 
 func (p *Panel[U]) panelID() string { return p.id }
@@ -352,6 +435,9 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 		return nil, nil, nil, err
 	}
 	resource, ok := p.resourceBySlug(at.Resource).(transfers[U])
+	if at.Relation != "" {
+		resource, ok = p.managerTransfers(at)
+	}
 	if !ok {
 		return nil, nil, nil, fmt.Errorf("halogen: the %s panel has no %s resource that exports or imports", at.Panel, at.Resource)
 	}
@@ -361,6 +447,7 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 	}
 	req := builtRequest(request)
 	req.SetPathValue("tenant", at.Tenant)
+	req.SetPathValue("record", at.Record)
 	resolved, err := p.languages.resolve(req, user)
 	if err != nil {
 		return nil, nil, nil, err
@@ -371,7 +458,9 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 
 // resume returns the panel, the resource and a context as the request that
 // started a run had them, as restore does, with the tenant, once the panel
-// admits the user still and they may still access the tenant.
+// admits the user still and they may still access the tenant, and a
+// relation manager's bound to its owner record again, as the owner's edit
+// page binds it.
 func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], context.Context, error) {
 	p, resource, req, err := restore(ctx, at, user)
 	if err != nil {
@@ -388,8 +477,98 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 		}
 		ctx = context.WithValue(ctx, tenantKey{}, tenant)
 	}
+	if at.Relation != "" {
+		pages := &resourcePages[U]{panel: p, resource: p.resourceBySlug(at.Resource)}
+		if resource, err = pages.managedTransfers(req.WithContext(ctx), at.Relation); err != nil {
+			return nil, nil, nil, err
+		}
+	}
 
 	return p, resource, ctx, nil
+}
+
+// managerTransfers returns the records' resource of the relation manager
+// that at names, before it is bound to its owner record, which tells where
+// the manager's export and import keep their files.
+func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
+	pages := &resourcePages[U]{panel: p, resource: p.resourceBySlug(at.Resource)}
+	if pages.resource == nil {
+		return nil, false
+	}
+	found := slices.IndexFunc(pages.registeredManagers(), func(entry registeredManager) bool { return entry.manager.name() == at.Relation })
+	if found < 0 {
+		return nil, false
+	}
+	manager := pages.registeredManagers()[found].manager
+	related, ok := p.resourceOf(manager.relatedModel())
+	if !ok {
+		return nil, false
+	}
+	resource, ok := manager.unbound(related).(transfers[U])
+
+	return resource, ok
+}
+
+// managedTransfers returns the records' resource of the owner's relation
+// manager named relation, bound to the owner record of the request's
+// record as the owner's edit page binds it, for its export and import.
+func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (transfers[U], error) {
+	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
+	if err != nil {
+		return nil, err
+	}
+	resource, ok := mp.resource.(interface {
+		transfers[U]
+		placeTransfers(at origin)
+	})
+	if !ok {
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	resource.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: relation})
+
+	return resource, nil
+}
+
+// placeTransfers records where the relation manager that r's records are
+// bound to sits, which its export's and import's routes and files name.
+func (r *Resource[M, U]) placeTransfers(at origin) {
+	r.relation.at = at
+}
+
+// relationTransferRoutes registers the routes of the export and the import
+// of each relation manager of pages' resource under
+// {record}/relations/{relation}, as transferRoutes does a resource's.
+func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resourcePages[U]) {
+	handle := func(handler func(transfers[U], *Panel[U], *web.Request) *web.Response) web.Handler {
+		return func(r *web.Request) *web.Response {
+			resource, err := pages.managedTransfers(r, r.PathValue("relation"))
+			if err != nil {
+				return web.Fail(err)
+			}
+			return handler(resource, p, r)
+		}
+	}
+	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
+		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
+		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
+		route.Get("/{exports}/{file}", handle(transfers[U].downloadExport)).Name("show").Where("exports", routing.In("exports"))
+	})
+	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
+		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
+		store := route.Post("/imports", handle(transfers[U].storeImport)).Name("store")
+		var largest int64
+		for _, entry := range pages.registeredManagers() {
+			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
+				if limited, ok := entry.manager.unbound(related).(interface{ importBytes() int64 }); ok {
+					largest = max(largest, limited.importBytes())
+				}
+			}
+		}
+		if largest > 0 {
+			store.Limits(web.Limits{Uploads: largest + 1<<20})
+		}
+		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
+	})
 }
 
 // builtRequest wraps request, which Halogen builds on a context of the
