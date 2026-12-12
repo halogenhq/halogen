@@ -299,7 +299,7 @@ Forms, fields and editing:
 
 | Scenario | Covers |
 |---|---|
-| `first-paint.spec.ts` | A cold load of the posts list, which paints the panel's frame before the script arrives, and New post, whose empty form paints before the create page's response. |
+| `first-paint.spec.ts` | A cold load of the posts list, which paints the panel's frame before the script arrives and fetches the list's chunk beside the bundle; New post, whose empty form paints before the create page's response; a slow visit to Categories, which shows a skeleton in the place of the posts list until it lands; and the Subscribers list, which paints its table's frame before its readers arrive. |
 | `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions; a meetup's capacity, which the server fills from the venue; a post's subcategory, which follows its category; and layout by a region's own width: the post form's stage and tags side by side once their grid has 28 rem, at five window widths, and a speaker's two columns on the meetup's page, which are one in the 448 px Add speakers slide-over. |
 | `form-width.spec.ts` | The post form at 1440 px, whose `Flex` row puts the Content section beside the Publishing and Search engines aside at its fixed 320 px once the form has 48 rem; at 1024 px, where the form is narrower and the sections stack; and a writer's Posts and Reviews tabs, which share their form's left and right edges. |
 | `meetup-seats.spec.ts` | The meetup's seats callout, a condition between two fields that the browser decides without a request. |
