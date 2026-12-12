@@ -240,7 +240,18 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
 					TrueLabel("With a cover").FalseLabel("Without a cover"),
 				table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
-				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author"),
+				// Only writers sign posts, and the desk tells the freelancers
+				// from the staff writers.
+				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
+					QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
+					}).
+					OptionLabelFunc(func(writer *models.User) string {
+						if writer.Role == models.RoleContributor {
+							return writer.Name + " (freelance)"
+						}
+						return writer.Name
+					}),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
