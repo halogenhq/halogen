@@ -1,10 +1,8 @@
 import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
-import type { SelectOption } from '@halogenhq/core';
-import type { Scene } from '@halogenhq/conformance';
-import { HttpNetworkError } from '@inertiajs/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
+import { previewClient, type PreviewScene } from './client';
 import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 
@@ -23,9 +21,6 @@ import { scenePage, SceneView } from './scene';
  * to change. It takes `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme. Inertia's router owns the
  * history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
  */
-
-/** A scene with the options of its selects that load theirs, by field. */
-type PreviewScene = Scene & { options?: Record<string, SelectOption[]> };
 
 const scenes = import.meta.glob<PreviewScene>('../../../rust/examples/shop/previews/**/*.json', { import: 'default' });
 
@@ -46,19 +41,8 @@ window.addEventListener('message', ({ source, data }: MessageEvent<Message>) => 
 
 const scene = await load();
 
-// A preview has no server: a sort, a filter or an action's visit stays on the page, a select's options come from the
-// scene, and any other request fails as it does without a network.
 router.on('before', () => false);
-http.setClient({
-    async request({ url, params }) {
-        const field = /\/fields\/([^/]+)\/options$/.exec(url)?.[1];
-        const options = field ? scene.options?.[decodeURIComponent(field)] : undefined;
-        if (!options) throw new HttpNetworkError('A preview has no server', url);
-        const search = String(params?.search ?? '').toLowerCase();
-        const found = options.filter((option) => option.label.toLowerCase().includes(search));
-        return { status: 200, headers: {}, data: JSON.stringify(found) };
-    },
-});
+http.setClient(previewClient(scene));
 const { url, props } = scenePage(scene);
 
 let markRendered = () => {};
