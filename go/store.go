@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
@@ -105,7 +106,8 @@ type recordStore[M any, U auth.Authenticatable] struct {
 // The store scopes its records itself, to the request's tenant too, as a
 // TableSource does. A store's records take no bulk actions, and none of
 // the features that read a model's table, such as global search, exports
-// and imports, soft deletes and relation managers.
+// and imports, soft deletes, relation managers, and a record action that
+// RequiresVersion or is Undoable, which locks the record's row.
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *Resource[R, U] {
 	r := NewResource[R, U]()
 	r.records = &recordStore[R, U]{source: store, key: func(probe *bind.Probe, p *R) (bind.Field, error) {
@@ -131,6 +133,7 @@ func (r *Resource[M, U]) storeProblems() []error {
 	_, updates := store.source.(StoreUpdater[M, U])
 	_, deletes := store.source.(StoreDeleter[U])
 	deleting, acting := false, false
+	var locking []string
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
 			switch action.Builtin {
@@ -139,6 +142,9 @@ func (r *Resource[M, U]) storeProblems() []error {
 			case bind.BuiltinEdit, bind.BuiltinView:
 			default:
 				acting = true
+			}
+			if (action.Undoable || requiresVersion(action)) && !slices.Contains(locking, action.Schema.Name) {
+				locking = append(locking, action.Schema.Name)
 			}
 		}
 	}
@@ -172,6 +178,9 @@ func (r *Resource[M, U]) storeProblems() []error {
 	}
 	if len(r.actions.bound[placeToolbar]) > 0 {
 		problems = append(problems, errors.New("its store's records take no bulk actions, which select records by a query of a model's table: remove its ToolbarActions"))
+	}
+	for _, name := range locking {
+		problems = append(problems, fmt.Errorf("its store's records have no model's table, whose row its %s action locks to compare the record's version or to undo its run: remove its RequiresVersion and Undoable", name))
 	}
 	for _, feature := range []struct {
 		used bool
@@ -230,8 +239,10 @@ func (r *Resource[M, U]) storedKey(record *M) (string, error) {
 
 // createStored validates the request's input against the create page's
 // fields, and creates a record of them through the store, between the
-// resource's create hooks.
-func (r *Resource[M, U]) createStored(req *web.Request) (any, error) {
+// resource's create hooks. The store takes the paths of the files that the
+// form's uploads are stored as, never their tokens, and a store that fails
+// leaves the uploads for another try.
+func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	creator, ok := r.records.source.(StoreCreator[M, U])
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -240,6 +251,11 @@ func (r *Resource[M, U]) createStored(req *web.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	uploads, err := r.storeFiles(req, &written, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = uploads.settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -264,6 +280,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (any, error) {
 	if record == nil {
 		return nil, fmt.Errorf("halogen: the %s resource's store created no record", r.labels.Slug)
 	}
+	uploads.hold(req)
 	if r.afterCreate != nil {
 		if err := r.afterCreate(req, record); err != nil {
 			return nil, err
@@ -287,7 +304,9 @@ func (r *Resource[M, U]) createStored(req *web.Request) (any, error) {
 // record's, which a store without versions hashes from the record as the
 // edit page shows it, or that the store finds stale, writes nothing and
 // fails with a *ConflictError that holds the current record and version.
-func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) error {
+// The store takes the paths of the files that the form's uploads are stored
+// as, as a create does.
+func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	updater, ok := r.records.source.(StoreUpdater[M, U])
 	if !ok {
 		return web.Errorf(http.StatusNotFound, "Not Found")
@@ -310,6 +329,11 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) error {
 	if err != nil {
 		return err
 	}
+	uploads, err := r.storeFiles(req, &written, stored)
+	if err != nil {
+		return err
+	}
+	defer func() { err = uploads.settle(req, err) }()
 	data := r.formData(&written, OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
@@ -342,6 +366,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) error {
 	if saved.Stale {
 		return r.storedConflict(req, saved.Record)
 	}
+	uploads.hold(req)
 	*stored = *saved.Record
 	if r.afterSave != nil {
 		if err := r.afterSave(req, stored); err != nil {

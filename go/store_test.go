@@ -2,12 +2,16 @@ package halogen_test
 
 import (
 	"context"
+	"encoding/json/v2"
+	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -106,6 +110,43 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 	}
 }
 
+// star is a record action that runs on a clipping as the page showed it.
+type star struct{}
+
+func (star) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.RequiresVersion()
+}
+
+func (star) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (star) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+// unstar is a record action whose run its user may undo.
+type unstar struct{ star }
+
+func (unstar) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Undoable()
+}
+
+func TestAStoreResourceRefusesAnActionThatLocksItsRecordsRow(t *testing.T) {
+	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
+	err := clippingResource(store).WithoutViewPage().WithoutCreatePage().
+		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
+		EditHeaderActions().
+		Boot()
+	if err == nil {
+		t.Fatal("the resource booted")
+	}
+	for _, name := range []string{"star", "unstar"} {
+		want := "whose row its " + name + " action locks to compare the record's version or to undo its run: remove its RequiresVersion and Undoable"
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, err)
+		}
+	}
+}
+
 // listedClippings lists no clippings, and does nothing else.
 type listedClippings struct{}
 
@@ -148,4 +189,100 @@ func TestAStoreResourceSavesThroughItsStoreAndRefusesAStaleSave(t *testing.T) {
 	if store.rows[0].Note != "Hoàn Kiếm" {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
 	}
+}
+
+type scan struct {
+	Name string  `json:"name"`
+	Path *string `json:"path"`
+}
+
+// scans keeps the scans that it creates in memory.
+type scans struct{ rows *[]scan }
+
+func (scans) Capabilities() halogen.SourceCapabilities {
+	return halogen.SourceCapabilities{Sortable: []string{"name"}}
+}
+
+func (s scans) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[scan], error) {
+	total := len(*s.rows)
+
+	return halogen.SourcePage[scan]{Rows: *s.rows, Total: &total}, nil
+}
+
+func (s scans) Find(_ context.Context, key string, _ *staffer) (*scan, error) {
+	for i := range *s.rows {
+		if (*s.rows)[i].Name == key {
+			return &(*s.rows)[i], nil
+		}
+	}
+
+	return nil, nil
+}
+
+func (s scans) Create(_ context.Context, data *halogen.FormData[scan], _ *staffer) (*scan, error) {
+	created := scan{}
+	created.Name, _ = data.Get(&data.Record().Name)
+	created.Path, _ = data.Get(&data.Record().Path)
+	*s.rows = append(*s.rows, created)
+
+	return &created, nil
+}
+
+func (s scans) Update(ctx context.Context, key, _ string, data *halogen.FormData[scan], user *staffer) (halogen.Stored[scan], error) {
+	found, err := s.Find(ctx, key, user)
+	if found != nil {
+		found.Path, _ = data.Get(&data.Record().Path)
+	}
+
+	return halogen.Stored[scan]{Record: found}, err
+}
+
+func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
+	var rows []scan
+	renderer := halogentest.NewFixtureRenderer()
+	allowed := func(context.Context, *staffer) error { return nil }
+	all := func() auth.Ability[staffer] { return allowed }
+	each := func(*scan) auth.Ability[staffer] { return allowed }
+	panel := halogen.NewPanel("admin", allowed).Renderer(renderer).
+		Resources(halogen.NewStoreResource(scans{&rows}, func(s *scan) *string { return &s.Name }).
+			Policy(halogen.Policy[scan, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			WithoutViewPage().
+			Form(func(s *scan) *form.Form {
+				return form.New(form.NewTextInput(&s.Name).Required(), form.NewFileUpload(&s.Path).Disk("public").Directory("scans"))
+			}).
+			Table(func(s *scan) *table.Table { return table.New(table.NewTextColumn(&s.Name).Sortable()) }))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local", "public"))
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).
+		WithHeader("Accept", "application/json")
+	token := func(record string) string {
+		values := url.Values{"resource": {"scans"}, "field": {"path"}}
+		if record != "" {
+			values.Set("record", record)
+		}
+		response := editor.Upload("/admin/uploads", values, webtest.FakeImage("file", "receipt.png", 16, 16)).AssertOK()
+		var body struct {
+			Token string `json:"token"`
+		}
+		if err := json.Unmarshal([]byte(response.Body), &body); err != nil || body.Token == "" {
+			t.Fatalf("the upload answered %s", response.Body)
+		}
+		return body.Token
+	}
+
+	editor.Get("/admin/scans/create").AssertOK()
+	created := token("")
+	editor.WithoutRedirects().PostJSON("/admin/scans", map[string]any{"name": "receipt", "path": created}).AssertStatus(http.StatusFound)
+	if len(rows) != 1 || rows[0].Path == nil || *rows[0].Path == created {
+		t.Fatalf("the store created %+v from the upload %s", rows, created)
+	}
+	client.Disk("public").AssertExists(*rows[0].Path)
+
+	first := *rows[0].Path
+	replaced := token("receipt")
+	editor.WithoutRedirects().PatchJSON("/admin/scans/receipt", map[string]any{"name": "receipt", "path": replaced}).AssertStatus(http.StatusFound)
+	if rows[0].Path == nil || *rows[0].Path == replaced || *rows[0].Path == first {
+		t.Fatalf("the store saved %v from the upload %s", rows[0].Path, replaced)
+	}
+	client.Disk("public").AssertExists(*rows[0].Path)
+	client.Disk("public").AssertMissing(first)
 }
