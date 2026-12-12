@@ -38,6 +38,8 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
 	visible  func(owner *O) bool
 	header   []ActionItem
+	// headerDeclared says that HeaderActions replaced the header's default.
+	headerDeclared bool
 
 	// What the panel resolves, once for each resource of R it binds to.
 	booted    bool
@@ -264,7 +266,31 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 // belongs_to_many relation and action.NewAssociateAction() for a has_many
 // one.
 func (m *RelationManager[O, R, U]) HeaderActions(items ...ActionItem) *RelationManager[O, R, U] {
-	m.header = items
+	m.header, m.headerDeclared = items, true
+
+	return m
+}
+
+// Export sets the export of the owner's related records, which build
+// returns over p, a probe of the related model, as a resource's Export does
+// of its list: the default header shows it after Create, and it exports the
+// records that the manager's table lists, under the related resource's
+// policy. action.NewExportAction() places it in a header of the manager's
+// own.
+func (m *RelationManager[O, R, U]) Export[E ExportSchema](build func(p *R) E) *RelationManager[O, R, U] {
+	m.declared.Export(build)
+
+	return m
+}
+
+// Import sets the import of records related to the owner, which build
+// returns over p, a probe of the related model, as a resource's Import
+// does: each row writes through the manager's form, related to the owner,
+// under the related resource's policy. The default header shows it after
+// Create, and action.NewImportAction() places it in a header of the
+// manager's own.
+func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *RelationManager[O, R, U] {
+	m.declared.Import(build)
 
 	return m
 }
@@ -379,7 +405,11 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 	target := bind.ActionTarget{Probe: recordProbe, Model: reflect.TypeFor[R](), User: reflect.TypeFor[U]()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
 	seen := map[string]bool{}
-	for i, item := range m.header {
+	header := m.header
+	if !m.headerDeclared {
+		header = append(slices.Clone(header), m.defaultTransfers()...)
+	}
+	for i, item := range header {
 		bound, err := item.BindAction(target)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its header action %d: %w", i+1, err))
@@ -400,6 +430,16 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 			if write, ok := action.Create.(func(context.Context, *R) (*R, error)); ok {
 				m.declared.createRecord = write
 			}
+		case bind.BuiltinExport:
+			if m.declared.exporter == nil {
+				problems = append(problems, fmt.Errorf("its header holds the %s action, but the manager has no export: give it one with Export", name))
+				continue
+			}
+		case bind.BuiltinImport:
+			if m.declared.importer == nil {
+				problems = append(problems, fmt.Errorf("its header holds the %s action, but the manager has no import: give it one with Import", name))
+				continue
+			}
 		case bind.BuiltinAttach, bind.BuiltinAssociate:
 			if problem := m.linkProblem(action.Builtin); problem != nil {
 				problems = append(problems, problem)
@@ -412,7 +452,7 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 			}
 			m.pickers[name] = records
 		default:
-			problems = append(problems, fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction and action.NewAssociateAction", name))
+			problems = append(problems, fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction and action.NewImportAction", name))
 			continue
 		}
 		m.headerSet = append(m.headerSet, bound)
@@ -426,6 +466,64 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 	}
 
 	return problems
+}
+
+// defaultTransfers returns the built-in Export and Import that the default
+// header shows after Create, for the export and the import that the
+// manager has.
+func (m *RelationManager[O, R, U]) defaultTransfers() []ActionItem {
+	var items []ActionItem
+	if m.declared.exporter != nil {
+		items = append(items, builtinItem(bind.BuiltinExport))
+	}
+	if m.declared.importer != nil {
+		items = append(items, builtinItem(bind.BuiltinImport))
+	}
+
+	return items
+}
+
+// builtinItem is a header's built-in action that names nothing more.
+type builtinItem bind.Builtin
+
+func (b builtinItem) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.Builtin(b), bind.ActionPage)}, nil
+}
+
+// unbound returns the records' resource that the manager booted with
+// related, before it is bound to an owner record, or nil.
+func (m *RelationManager[O, R, U]) unbound(related AnyResource) AnyResource {
+	resource, ok := related.(*Resource[R, U])
+	if !ok {
+		return nil
+	}
+	if inner, ok := m.bound[resource]; ok {
+		return inner
+	}
+
+	return nil
+}
+
+// hasTransfers reports whether the manager exports or imports records.
+func (m *RelationManager[O, R, U]) hasTransfers() bool {
+	return m.declared.exporter != nil || m.declared.importer != nil
+}
+
+// transferDisks returns the disks that the manager's export and import
+// name, each after what names it, once the manager is booted.
+func (m *RelationManager[O, R, U]) transferDisks() [][2]string {
+	var disks [][2]string
+	for _, inner := range m.bound {
+		if inner.export != nil && inner.export.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's export file disk", inner.export.Disk})
+		}
+		if inner.imports != nil && inner.imports.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's import file disk", inner.imports.Disk})
+		}
+		break
+	}
+
+	return disks
 }
 
 // rowActions returns the actions of the manager's rows and toolbar, bound
@@ -526,7 +624,14 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if err := inner.Boot(); err != nil {
 		return err
 	}
-	if err := inner.managedProblems(); err != nil {
+	problems := []error{inner.managedProblems()}
+	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
+		// A download's one-time link is a route of the resource's own rows.
+		if action.Downloads {
+			problems = append(problems, fmt.Errorf("its %s action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages", action.Schema.Name))
+		}
+	}
+	if err := errors.Join(problems...); err != nil {
 		return err
 	}
 	m.bound[resource] = &inner
@@ -597,6 +702,10 @@ type relationBinding[M any] struct {
 	associate, dissociate func(ctx context.Context, record *M) error
 	// pickers are the records that each linking header action picks from.
 	pickers map[string]bind.Records
+	// at is where the manager sits, which its export's and import's routes
+	// and files name: its owner's resource, the owner record's route key
+	// and the relation.
+	at origin
 }
 
 // RelationGroup is a tab of a record's page that holds several relation
@@ -663,7 +772,10 @@ type relationManaging interface {
 	headerActions() []bind.ActionItem
 	resolve() error
 	boot(related AnyResource) error
+	unbound(related AnyResource) AnyResource
 	bind(related AnyResource, owner any) (AnyResource, error)
+	hasTransfers() bool
+	transferDisks() [][2]string
 }
 
 // RelationManagers sets the relation managers under the resource's edit and

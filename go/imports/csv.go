@@ -17,21 +17,12 @@ import (
 // that breaks a tie.
 var separators = []rune{',', ';', '\t', '|'}
 
-// caps are the most rows, the most cells in a row and the most bytes in a
-// cell that a file may hold.
-type caps struct {
-	rows, columns, cellBytes int
-}
-
-// read returns the rows of a CSV file, past headerOffset rows and without
-// blank rows, the header's first: in UTF-8, or UTF-16 after its byte order
-// mark, or Windows-1252 when it isn't UTF-8; its cells separated by the
-// separator that its header holds the most of; a quoted cell holding
-// separators, line breaks and its quotes doubled.
-func read(data []byte, headerOffset int, limits caps, maxBytes int64) ([][]string, error) {
-	if int64(len(data)) > maxBytes {
-		return nil, &bind.ImportRefusal{Reason: "too_large"}
-	}
+// readCSV returns the rows of a CSV file without its blank rows: in UTF-8,
+// or UTF-16 after its byte order mark, or Windows-1252 when it isn't UTF-8;
+// its cells separated by the separator that its header, past headerOffset
+// rows, holds the most of; a quoted cell holding separators, line breaks
+// and its quotes doubled.
+func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 	text, err := decode(data)
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
@@ -101,13 +92,6 @@ func read(data []byte, headerOffset int, limits caps, maxBytes int64) ([][]strin
 		if err := end(); err != nil {
 			return nil, err
 		}
-	}
-	if headerOffset >= len(rows) {
-		return nil, &bind.ImportRefusal{Reason: "empty"}
-	}
-	rows = rows[headerOffset:]
-	if len(rows) < 2 {
-		return nil, &bind.ImportRefusal{Reason: "empty"}
 	}
 
 	return rows, nil

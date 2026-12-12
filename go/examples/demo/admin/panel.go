@@ -8,6 +8,7 @@ package admin
 
 import (
 	_ "embed"
+	"time"
 
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
@@ -85,6 +86,10 @@ func Panel() *halogen.Panel[models.User] {
 		// and abandoned drafts can't fill the newsroom's disk.
 		FilesDisk("local").
 		MaxPendingUploadBytes(64*1024*1024).
+		// The mailing service picks a workbook of readers' addresses up the
+		// day it's exported, so the addresses leave the disk two days later
+		// rather than after a week.
+		ExportsRetention(48*time.Hour).
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().

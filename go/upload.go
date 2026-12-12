@@ -22,7 +22,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
-	"go.laravel.com/schedule"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -103,8 +102,8 @@ func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
 	return problems
 }
 
-// transferDisks returns the disks that the resource's export and import
-// name, each after what names it.
+// transferDisks returns the disks that the resource's export and import,
+// and its relation managers', name, each after what names it.
 func (r *Resource[M, U]) transferDisks() [][2]string {
 	var disks [][2]string
 	if r.export != nil && r.export.Disk != "" {
@@ -112,6 +111,9 @@ func (r *Resource[M, U]) transferDisks() [][2]string {
 	}
 	if r.imports != nil && r.imports.Disk != "" {
 		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.imports.Disk})
+	}
+	for _, entry := range r.managers {
+		disks = append(disks, entry.manager.transferDisks()...)
 	}
 
 	return disks
@@ -151,17 +153,6 @@ func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
 // files returns where the panel's uploads wait.
 func (p *Panel[U]) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
-}
-
-// pruneUploads schedules the hourly prune of the uploads that no save took
-// within their day.
-func (p *Panel[U]) pruneUploads(app *laravel.Registrar) {
-	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
-		s.Call("halogen:"+p.id+":prune-uploads", func(ctx context.Context) error {
-			_, err := files.Prune(ctx, p.files())
-			return err
-		}).Hourly().WithoutOverlapping()
-	})
 }
 
 // uploadRequest is the body of POST {panel}/uploads, as the contract's

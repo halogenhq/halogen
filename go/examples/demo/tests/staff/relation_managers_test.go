@@ -304,3 +304,66 @@ func TestTheTabsCountWhatAwaitsAfterThePageShows(t *testing.T) {
 		t.Fatalf("the Posts tab's badge is %+v", badge)
 	}
 }
+
+func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin, editor := member(t, client, models.RoleAdmin), member(t, client, models.RoleEditor)
+	writer, other := member(t, client, models.RoleAuthor), member(t, client, models.RoleContributor)
+	paid := draft(t, ctx, writer, nil, "Paid feature")
+	paid.Fee = new(int64(1_500_000))
+	if err := model.Save(ctx, &paid); err != nil {
+		t.Fatal(err)
+	}
+	draft(t, ctx, writer, nil, "Short note")
+	draft(t, ctx, other, nil, "Someone else's")
+	posts := staffURL(writer) + "/relations/posts"
+
+	// The header offers the export beside Create.
+	tab := halogentest.NewRelationManager(staffURL(writer), "posts")
+	halogentest.ReadRelationManager(t, tab.Page(as(client, admin)).AssertOK(), "posts").
+		AssertHeaderActionVisible("create").
+		AssertHeaderActionVisible("export")
+
+	// cells returns each row's cells under header, by the row's title.
+	cells := func(rows [][]string, header string) map[string]string {
+		column := slices.Index(rows[0], header)
+		byTitle := map[string]string{}
+		for _, row := range rows[1:] {
+			if column >= 0 {
+				byTitle[row[0]] = row[column]
+			} else {
+				byTitle[row[0]] = ""
+			}
+		}
+		return byTitle
+	}
+
+	// The file holds the writer's posts alone, searched as the table is,
+	// with the fee of each.
+	rows := halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{})
+	if fees := cells(rows, "Fee"); len(fees) != 2 || fees["Paid feature"] != "1500000" || fees["Short note"] != "0" {
+		t.Errorf("the admin's file holds %q", rows)
+	}
+	rows = halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{Query: "posts[search]=Paid"})
+	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Paid feature"] == "" {
+		t.Errorf("the search's file holds %q", rows)
+	}
+
+	// An editor's file leaves the fees out, which the table doesn't show
+	// them.
+	rows = halogentest.ExportRows(t, as(client, editor), posts, halogentest.ExportChoice{})
+	if slices.Contains(rows[0], "Fee") || len(rows) != 3 {
+		t.Errorf("the editor's file holds %q", rows)
+	}
+
+	// Another writer's record exports their posts, never this one's.
+	rows = halogentest.ExportRows(t, as(client, admin), staffURL(other)+"/relations/posts", halogentest.ExportChoice{})
+	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Someone else's"] == "" {
+		t.Errorf("the other writer's file holds %q", rows)
+	}
+
+	// A writer exports nothing from a colleague's record, which they can't
+	// edit.
+	halogentest.Export(as(client, other), posts, halogentest.ExportChoice{}).AssertForbidden()
+}
