@@ -11,7 +11,9 @@
         transform-origin: top;
         --offset-y: calc(var(--toast-offset, 0px) + var(--toast-index) * var(--gap) + var(--toast-swipe-y, 0px));
         transform: translateX(var(--toast-swipe-x, 0px))
-            translateY(calc(var(--toast-swipe-y, 0px) + var(--toast-index) * var(--peek) + var(--shrink) * var(--height)))
+            translateY(
+                calc(var(--toast-swipe-y, 0px) + var(--toast-index) * var(--peek) + var(--shrink) * var(--height))
+            )
             scale(var(--scale));
 
         &[data-expanded] {

@@ -1164,7 +1164,11 @@ describe('editable cells', () => {
 
     it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        renderTable(undefined, { columns: [column('title', 'Title'), featured], infiniteScroll: true }, { records: rows });
+        renderTable(
+            undefined,
+            { columns: [column('title', 'Title'), featured], infiniteScroll: true },
+            { records: rows },
+        );
         const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
         fireEvent.click(first);
         await waitFor(() => expect(patch).toHaveBeenCalledOnce());
@@ -1216,11 +1220,15 @@ describe('a reorderable table', () => {
 
         rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
 
         rerender(<DataTable {...props} query={query} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled'),
+        ).toBeNull();
     });
 
     it('offers no reordering to a user whom the policy denies it', () => {

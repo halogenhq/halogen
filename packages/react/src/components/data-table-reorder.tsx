@@ -92,7 +92,9 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                     preserveState: true,
                     invalidateCacheTags: resourceCacheTag(resource.slug),
                     optimistic: (props) =>
-                        props.records ? { records: withRecordOrder(props.records as Records, keyName, keys) } : undefined,
+                        props.records
+                            ? { records: withRecordOrder(props.records as Records, keyName, keys) }
+                            : undefined,
                     onHttpException: (response) => {
                         refusedWriteToasts(response).forEach((notification) => void toast(notification));
                         return false;

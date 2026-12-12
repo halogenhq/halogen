@@ -74,7 +74,9 @@ export function DataTableSummary({
     const t = useTranslator();
     return (
         <TableFooter className="bg-muted">
-            {summaries.page && <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />}
+            {summaries.page && (
+                <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />
+            )}
             <DataTableSummaryRow {...row} heading={t('table.summary.all', { label })} values={summaries.all} />
         </TableFooter>
     );

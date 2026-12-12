@@ -97,11 +97,19 @@ describe('SubNavigation', () => {
         );
         const { rerender } = render(page);
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects']);
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Settings', 'Redirects']);
 
         layout.badges = { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } };
         rerender(page);
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects4']);
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Settings', 'Redirects4']);
     });
 
     it('shows the content alone on a page outside a record', () => {
