@@ -31,7 +31,7 @@ func TestAStatsOverviewSpansTheGridUnlessItsItemSaysOtherwise(t *testing.T) {
 		want *schema.Responsive[schema.ColumnSpan]
 	}{
 		{"a stats overview", New(overview{}), &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}},
-		{"a stats overview given a span", New(overview{}).ColumnSpan(half), &half},
+		{"a stats overview given a span", New(overview{}).ColumnSpan(1), &half},
 		{"a chart", New(trend{}), nil},
 	} {
 		bound, err := test.item.BindWidget(target)

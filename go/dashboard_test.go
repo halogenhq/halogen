@@ -2,10 +2,12 @@ package halogen_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -73,5 +75,23 @@ func TestAPanelRefusesTwoWidgetsOfOneNameAndAWidgetPlacedTwice(t *testing.T) {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)
 		}
+	}
+}
+
+func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
+	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").
+		ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSize2XL, 3))
+
+	declared, err := desk.Declared(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSize2XL, 3); !reflect.DeepEqual(declared.Columns, want) {
+		t.Errorf("the dashboard lays out in %v columns, not %v", declared.Columns, want)
+	}
+
+	none := halogen.NewDashboard[user, struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
+	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns one or more at each size") {
+		t.Errorf("the boot error doesn't refuse a size without columns:\n%s", message)
 	}
 }

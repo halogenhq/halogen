@@ -262,17 +262,25 @@ func (i *Item) Cache(fresh, stale time.Duration) *Item {
 	return i
 }
 
-// ColumnSpan sets how many of the grid's columns the widget takes, by
-// container size: one, or every one for a stats overview, unless set.
-func (i *Item) ColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
-	i.bound.ColumnSpan = &span
-
-	return i
+// ColumnSpan sets how many of the grid's columns the widget takes: one, or
+// every one for a stats overview, unless set.
+func (i *Item) ColumnSpan(columns int) *Item {
+	return i.ResponsiveColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))})
 }
 
 // ColumnSpanFull makes the widget take the grid's whole width.
 func (i *Item) ColumnSpanFull() *Item {
-	return i.ColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)})
+	return i.ResponsiveColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)})
+}
+
+// ResponsiveColumnSpan sets how many of the grid's columns the widget takes
+// by the container's size, as ColumnSpan does at every size:
+//
+//	widgets.New(PostsPerWeek{}).ResponsiveColumnSpan(schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeXL, schema.NewColumnSpan(2)))
+func (i *Item) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
+	i.bound.ColumnSpan = &span
+
+	return i
 }
 
 // BindWidget binds the widget to its page, which refuses a widget for
