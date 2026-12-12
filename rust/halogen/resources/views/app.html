@@ -104,7 +104,8 @@
         {% set login = components|selectattr("name", "eq", login_field)|first %}
         {% set password = components|selectattr("name", "eq", "password")|first %}
         {% set remember = components|selectattr("name", "eq", "remember")|first %}
-        {% set login_error = error(login_field) %}
+        {# The page's shared errors: the view's own data holds none for error() to read. #}
+        {% set login_error = page.props.errors[login_field] if page.props.errors else none %}
         <div data-halogen-shell="auth">
             <form class="card" method="post" action="{{ page.props.url }}" data-halogen-login>
                 {{ csrf_field() }}
