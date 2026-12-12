@@ -140,7 +140,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                             field.name(),
                         ));
                     }
-                    if field.is_unique() && unique_rule(field.name()).is_none() {
+                    if field.is_unique() && !field.has_unique_in() && unique_rule(field.name()).is_none() {
                         problems.push(::std::format!(
                             "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
                             ::core::stringify!(#resource),

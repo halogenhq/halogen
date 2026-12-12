@@ -723,6 +723,11 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route
         .patch("/{resource}/{key}/{page}", relation_pages::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
+    // A fixed `fields` beats a nested record's key, so a record page's options sit beside its routes.
+    route.get(
+        "/{resource}/{key}/{page}/fields/{field}/options",
+        relation_pages::options::<U, I>,
+    );
     route
         .post("/{resource}/{key}/{page}", resources::nested::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);

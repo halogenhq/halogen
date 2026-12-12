@@ -13,17 +13,17 @@ prerequisites:
 filament: Validation
 ---
 
-Field validation methods declare server constraints, with browser hints where the control can express the same requirement.
+Field validation methods declare the server's constraints, with browser hints where the control can express the same requirement.
 
 ## Reading the rule tables
 
-The tables name the field method, its arguments, the underlying rule and its default English message. `:attribute` uses the field label unless `validation_attribute` overrides it. Other placeholders carry rule parameters. Application translations and field message overrides can change this wording.
+The tables name the field method, its arguments, the underlying rule and its default English message. `:attribute` is the field's label unless `validation_attribute` overrides it. Other placeholders carry the rule's parameters. Your application's translations and a field's message overrides can change the wording.
 
-Most value rules skip missing or empty values. Add a requirement where a value must be present. Hidden, disabled, read-only and unauthorized fields are excluded before their rules run; resource rules cannot bypass that exclusion.
+Most value rules skip missing or empty values, so add a requirement where a value must be present. Hidden, disabled, read-only and unauthorized fields are left out before their rules run, and a resource's rules can't bypass that.
 
 ## Requirements
 
-Halogen expresses conditional requirements as shared expressions. They all use the `required` message and `RuleKind::Required`, even where a standalone Laravel conditional rule has a more specific message. Requirements accumulate rather than replacing one another.
+Halogen expresses conditional requirements as shared expressions. They all use the `required` message and `RuleKind::Required`, even where a standalone Laravel conditional rule has a more specific message. Requirements accumulate rather than replace one another.
 
 | Method | Arguments | Requires a value when | Message |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Halogen expresses conditional requirements as shared expressions. They all use t
 | `required_if_accepted` | Boolean column | The other field is true | The :attribute field is required. |
 | `required_when` | `Expression<M>` | The expression holds | The :attribute field is required. |
 
-Use [field expressions](expressions.md) for compound predicates. Blank includes `null`, blank text and empty collections; `0` and `false` are filled.
+Use [field expressions](expressions.md) for compound predicates. Blank covers `null`, blank text and empty collections; `0` and `false` are filled.
 
 ## Text rules
 
@@ -67,11 +67,11 @@ Use [field expressions](expressions.md) for compound predicates. Blank includes 
 | `email` | None; TextInput kind | `email` | The :attribute field must be a valid email address. |
 | `url` | None; TextInput kind | `url` | The :attribute field must be a valid URL. |
 
-`length(usize)` combines the minimum and maximum character counts; it can produce either length message. Text lengths count characters, not bytes. Letters and numbers in the alpha rules include Unicode scripts.
+`length(usize)` combines the minimum and maximum character counts and can report either length message. Text lengths count characters, not bytes. The letters and numbers of the alpha rules include every Unicode script.
 
-`tel()` selects telephone entry and adds a regex rule, using the regex message. An invalid Rust pattern stops boot. Browser patterns match the whole input with JavaScript’s `v` flag; anchor the server pattern and use compatible syntax.
+`tel()` selects telephone entry and adds a regex rule, which reports the regex message. An invalid Rust pattern stops the boot. The browser matches a pattern against the whole input with JavaScript's `v` flag, so anchor the server's pattern and use syntax that both accept.
 
-`OneTimeCodeInput::length(u8)` instead requires exactly that many ASCII digits and uses `RuleKind::Digits`: “The :attribute field must be 6 digits.” for the default six. Zero digits stops boot.
+`OneTimeCodeInput::length(u8)` instead requires exactly that many ASCII digits and reports `RuleKind::Digits`: “The :attribute field must be 6 digits.” for the default six. Zero digits stops the boot.
 
 ## Numbers
 
@@ -87,9 +87,9 @@ Use [field expressions](expressions.md) for compound predicates. Blank includes 
 | `lt` | Typed numeric column | `lt` | The :attribute field must be less than :value. |
 | `lte` | Typed numeric column | `lte` | The :attribute field must be less than or equal to :value. |
 
-Integer bounds use the column’s number type; decimal bounds use `f64`. Decimal values retain their decimal representation. `step` only guides browser movement and does not add a server multiple rule.
+Integer bounds take the column's number type, and decimal bounds an `f64`. Decimal values keep their decimal representation. `step` only guides the browser's control and adds no multiple rule on the server.
 
-Slider bounds use `RuleKind::SliderBounds`. A scalar outside its bounds reports “The :attribute field must be between :min and :max.” A range reports “The :attribute field must be a range within :min and :max.” Reversed ends report “The :attribute field’s low end must not be above its high end.”
+Slider bounds report `RuleKind::SliderBounds`. A single value outside its bounds reports “The :attribute field must be between :min and :max.” A range reports “The :attribute field must be a range within :min and :max.” Reversed ends report “The :attribute field’s low end must not be above its high end.”
 
 ## Other fields and prohibited values
 
@@ -105,18 +105,22 @@ Slider bounds use `RuleKind::SliderBounds`. A scalar outside its bounds reports 
 | `prohibited_unless` | Typed column and its value | `prohibited_unless` | The :attribute field is prohibited unless :other is in :values. |
 | `prohibits` | Typed column | `prohibits` | The :attribute field prohibits :other from being present. |
 
-Confirmation values can be [extra inputs](extra-inputs.md). Boolean controls accept JSON booleans; the accepted and declined rules cannot both apply to one control. A prohibited field must be empty, rather than merely absent from the visible page.
+A confirmation value can be an [extra input](extra-inputs.md). Boolean controls take JSON booleans, and one control can't have both the accepted and the declined rule. A prohibited field must be empty, not only absent from the visible page.
 
 ## Database checks
 
 | Field method | Arguments | Rule name | Default message |
 |---|---|---|---|
-| `unique` | None; model table and connection | `unique` | The :attribute has already been taken. |
+| `unique` | None; the form's model's table and connection | `unique` | The :attribute has already been taken. |
 | `unique_where` | `Fn(Unique) -> Unique` | `unique` | The :attribute has already been taken. |
+| `unique_in` | Typed column of any model | `unique` | The :attribute has already been taken. |
+| `unique_in_where` | Column and `Fn(Unique) -> Unique` | `unique` | The :attribute has already been taken. |
 | `exists_in` | Compatible typed column | `exists` | The selected :attribute is invalid. |
 | `exists_in_where` | Column and `FnOnce(Exists) -> Exists` | `exists` | The selected :attribute is invalid. |
 
-Uniqueness excludes the edited record, including after query customization. These checks do not replace database constraints against concurrent writes. A relationship select adds its own related-resource scope and policy checks rather than using an unrestricted existence query.
+`unique` checks the table of the resource's model and leaves out the edited record, also after `unique_where` narrows the query. `unique_in(Product::sku)` checks the named column's table and connection instead. It serves a form whose data is no model, a [schema page's](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or a [record page's](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), and a value that must be unique in another table. It leaves out the edited record when the column belongs to the record's model. In a panel with tenants, it keeps to the current tenant's records when a tenant-owned resource owns the column's model.
+
+A page whose field calls `unique()` fails the boot and asks for `unique_in`. The forms with no table to check, such as an action's modal, a dashboard's filters and a repeater's items, refuse every unique rule at boot. These checks don't replace database constraints against concurrent writes. A relationship select adds its related resource's scope and policy checks rather than an unrestricted existence query.
 
 ## Lists and choices
 
@@ -126,9 +130,9 @@ Uniqueness excludes the edited record, including after query customization. Thes
 | `min_items` | `u32` | `min_items` | The :attribute field must have at least :min items. |
 | `max_items` | `u32` | `max_items` | The :attribute field must not have more than :max items. |
 
-Static options reject undeclared and disabled values with “The selected :attribute is invalid.” Their message kind is `RuleKind::OneOf`. Relationship keys use existence validation. `distinct()` reports the later duplicate item; blank values do not count. Multiple-choice duplicates are checked across sibling items too.
+Static options refuse undeclared and disabled values with “The selected :attribute is invalid.”, whose message kind is `RuleKind::OneOf`. Relationship keys get an existence check. `distinct()` reports the later of two equal items, and blank values don't count. Duplicates of a multiple choice count across sibling items too.
 
-`TagsInput::tag_rules` accepts an iterable of Laravel rules and reports indexed paths such as `tags.2`. Repeater and Builder child rules report their own indexed field paths. Processing caps run before per-item work: ordinary multiple choices and tags return `422`, while repeaters and builders return `413` for oversized submitted or stored lists. Caps are separate from count rules.
+`TagsInput::tag_rules` takes an iterable of Laravel rules and reports indexed paths such as `tags.2`. The child rules of a Repeater and a Builder report their own indexed field paths. Processing caps run before any per-item work: a multiple choice or tags answer `422`, and a repeater or builder answers `413` for an oversized submitted or stored list. The caps are separate from the count rules.
 
 ## Date comparisons
 
@@ -139,7 +143,7 @@ Static options reject undeclared and disabled values with “The selected :attri
 | `before` | Typed date column | `before` | The :attribute field must be a date before :date. |
 | `before_or_equal` | Typed date column | `before_or_equal` | The :attribute field must be a date before or equal to :date. |
 
-Date pickers also enforce their column’s date format. Instants, wall times and calendar days keep distinct semantics; [date pickers](date-time-picker.md) defines the stored representations.
+Date pickers also enforce their column's date format. Instants, wall times and calendar days keep their own meaning, and [date pickers](date-time-picker.md) defines how each is stored.
 
 | Field method | Arguments | Message kind | Failure message |
 |---|---|---|---|
@@ -152,27 +156,27 @@ Date pickers also enforce their column’s date format. Instants, wall times and
 | `min_time` | `civil::Time` | `MinTime` | The :attribute field must be a time after or equal to :time. |
 | `max_time` | `civil::Time` | `MaxTime` | The :attribute field must be a time before or equal to :time. |
 
-Date bounds use the picker’s zone for instants and the column’s own day for civil values. Relative comparisons read the server clock at validation time. Hour steps accept 1–23 and minute or second steps accept 1–59; other steps stop boot. Hour and minute steps without a seconds step require whole minutes, reporting “The :attribute field must be a time in whole minutes.”
+Date bounds use the picker's zone for instants and the column's own day for civil values. Relative comparisons read the server's clock as they validate. Hour steps take 1–23 and minute or second steps 1–59; any other step stops the boot. Hour and minute steps without a seconds step require whole minutes and report “The :attribute field must be a time in whole minutes.”
 
 ## Files and specialized fields
 
 | Field option | Arguments | Check and error |
 |---|---|---|
-| `accepted_file_types` | MIME types, wildcards or extensions | Content must match; The :attribute field must be a file of type: :values. |
+| `accepted_file_types` | MIME types, wildcards or extensions | The content must match; The :attribute field must be a file of type: :values. |
 | `min_size_kb` | `u32`, in 1,024-byte units | The :attribute field must be at least :min kilobytes. |
 | `max_size_kb` | `u32`, in 1,024-byte units | The :attribute field must not be greater than :max kilobytes. |
-| `image` | None | File content must be a supported image. |
-| `image_dimensions` | `ImageDimensions` | Pixel bounds; errors name the offending bound. |
-| `image_aspect_ratio` | `AspectRatio` | Ratio within one pixel of rounding; errors name that ratio. |
-| `min_files`, `max_files` | `u32` | Bound the file list’s count. |
-| `ColorPicker::format` | `ColorFormat` | Hex uses the hex-color message; other formats report The :attribute field must be a valid color. |
+| `image` | None | The file's content must be a supported image. |
+| `image_dimensions` | `ImageDimensions` | Pixel bounds; each error names the bound it breaks. |
+| `image_aspect_ratio` | `AspectRatio` | A ratio within one pixel of rounding; the error names the ratio. |
+| `min_files`, `max_files` | `u32` | Bound the number of files. |
+| `ColorPicker::format` | `ColorFormat` | Hex reports the hex-color message; other formats report The :attribute field must be a valid color. |
 | `current_password` | None; password input | The password is incorrect. |
 
-[FileUpload](file-upload.md) covers ownership checks, upload request limits and file-count behaviour. Current-password verification runs on submit and spends the user’s five-per-minute guess budget; it is skipped for Precognition validation.
+[FileUpload](file-upload.md) covers whose files a save may hold, the upload request's limits and the file count. The current password is checked on submit and spends the user's budget of five guesses a minute; a Precognition request skips it.
 
 ## Messages and additional rules
 
-Replace a known rule’s message with `validation_message(RuleKind, text)`. For example, `MaxLength`, `Unique`, `Required`, `Regex`, `Exists` and `Confirmed` identify the corresponding checks. `length` can use both `MinLength` and `MaxLength`. Field labels provide the attribute name unless `validation_attribute` overrides it.
+Replace a known rule's message with `validation_message(RuleKind, text)`. `MaxLength`, `Unique`, `Required`, `Regex`, `Exists` and `Confirmed` are among the kinds, and `length` can take both `MinLength` and `MaxLength`. The field's label names it in messages unless `validation_attribute` overrides it.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -191,7 +195,7 @@ fn main() {
 }
 ```
 
-`rule(laravel::validation::Rule)` accepts additional built-in or custom Laravel rules. Configure that rule’s own `message`; it has no Halogen message kind and emits no browser constraint. The [framework validation reference](https://laravel.com/rust/docs/0.x/validation) lists its constructors. Resource `Rules<Model>` can add typed rules based on the user or record; [Validate input](validation.md) shows the complete declaration.
+`rule(laravel::validation::Rule)` adds any other built-in or custom Laravel rule. Set that rule's own `message`: it has no Halogen message kind and adds no browser constraint. The [framework's validation reference](https://laravel.com/rust/docs/0.x/validation) lists its constructors. A resource's `Rules<Model>` adds typed rules that depend on the user or the record, and [Validate input](validation.md) shows the whole declaration.
 
 ## See also
 

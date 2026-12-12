@@ -77,14 +77,59 @@ async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()
         .submitted_from(&format!("/admin/forge/staff/{}/contact-details", author.id))
         .await
         .assert_redirect_back_with_errors(&["email"]);
+    app.halogen()
+        .tenant(&forge)
+        .submit_record_page::<ContactDetailsPage>(author.id, contact(&colleague.email, None))
+        .acting_as_staff(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.email.0", "A colleague already has this address.");
     // Their own address, unchanged, is no colleague's.
     app.halogen()
         .tenant(&forge)
-        .submit_record_page::<ContactDetailsPage>(author.id, contact(&author.email, None))
+        .submit_record_page::<ContactDetailsPage>(author.id, contact(&author.email, Some("Asia/Tokyo")))
         .acting_as_staff(&editor)
         .await
         .assert_redirect();
-    assert_eq!(User::find_or_fail(author.id).await?.email, author.email);
+    let kept = User::find_or_fail(author.id).await?;
+    assert_eq!(
+        (kept.email.as_str(), kept.timezone.as_deref()),
+        (author.email.as_str(), Some("Asia/Tokyo"))
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_colleagues_address_shows_its_error_before_the_save(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let colleague = staff(Role::Viewer).await?;
+
+    let validate = |email: &str| {
+        app.halogen()
+            .tenant(&forge)
+            .submit_record_page::<ContactDetailsPage>(author.id, contact(email, None))
+            .acting_as_staff(&editor)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+            .header("precognition-validate-only", "email")
+    };
+    validate(&colleague.email)
+        .await
+        .assert_status(422)
+        .assert_header("precognition", "true")
+        .assert_json_path("errors.email.0", "A colleague already has this address.");
+    validate(&author.email)
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    assert_eq!(
+        User::find_or_fail(author.id).await?.timezone,
+        author.timezone,
+        "a Precognition request writes nothing"
+    );
     Ok(())
 }
 

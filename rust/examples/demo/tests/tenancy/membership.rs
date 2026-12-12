@@ -2,8 +2,9 @@
 //! answers them as a title that doesn't exist would, while the section editor who serves both titles switches
 //! between them, and the admins run every title without being listed.
 
+use app::admin::pages::{NewPublication, RegisterPublicationPage};
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, User};
+use app::models::{Post, Publication, Role, User};
 use halogen::testing::prelude::*;
 use laravel::http::Method;
 use laravel::model::create;
@@ -124,6 +125,35 @@ async fn an_admin_runs_every_title_without_being_listed(app: Application) -> lar
             .assert_ok();
     }
     app.get("/admin/press").acting_as_staff(&admin).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_title_takes_no_other_titles_slug(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let before = Publication::query().count().await?;
+    let title = |slug: &str| {
+        FormData::new()
+            .set(NewPublication::name, "The Forge Weekly")
+            .set(NewPublication::slug, slug)
+    };
+
+    app.halogen()
+        .submit::<RegisterPublicationPage>(title(&forge.slug))
+        .acting_as_staff(&admin)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["slug"]);
+    assert_eq!(Publication::query().count().await?, before);
+
+    app.halogen()
+        .submit::<RegisterPublicationPage>(title("forge-weekly"))
+        .acting_as_staff(&admin)
+        .await
+        .assert_redirect();
+    assert_eq!(Publication::query().count().await?, before + 1);
     Ok(())
 }
 

@@ -13051,7 +13051,7 @@ export interface HalogenContractV1Uploads {
     [k: string]: unknown;
 }
 /**
- * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
+ * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions; a record page names `page`, its path on the record, and `field`. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadRequest".
@@ -13062,7 +13062,7 @@ export interface UploadRequest {
      */
     resource?: string;
     /**
-     * The schema page's slug.
+     * The page's path under the panel, as `Page.slug` gives it: a schema page's slug, or a record page's path on its record, as `posts/12/seo-preview`.
      */
     page?: string;
     /**

@@ -5,10 +5,13 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 use serde::Serialize;
 
+use super::relation_pages::find_record_page;
 use crate::PanelId;
 use crate::export::owner;
 use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
 use crate::http::PanelUser;
+use crate::page::{parse_record_page_path, record_page_path};
+use crate::panel::AnyPanel;
 use crate::resource::RecordPage;
 use crate::{Panel, collaboration};
 
@@ -24,12 +27,14 @@ const QUOTA_LOCK_SECONDS: i64 = 30;
 
 /// What an upload is for: the file field at `field`, such as `cover`, a repeater item's
 /// `speakers.headshot` or a builder block's `sections.sponsor.logo`, of a resource's form, of a schema
-/// page's form, or of the modal of one of their actions.
+/// page's or a record page's form, or of the modal of one of their actions.
 #[laravel::input]
 pub(crate) struct UploadFor {
     /// The resource's slug, for a resource's form or one of its actions.
     resource: Option<String>,
-    /// The page's slug, for a schema page's form or one of its header actions.
+    /// The page's path under the panel, as its schema's slug gives it: a schema page's, for its form
+    /// or one of its header actions, or a record page's on one record, as `posts/12/seo-preview`, for
+    /// its form.
     page: Option<String>,
     /// The action's name, such as `upload-slides` or a footer's `publish.schedule-post`, for its modal.
     action: Option<String>,
@@ -63,6 +68,29 @@ impl ValidatesRequest for StoreUpload {
     }
 }
 
+/// What an upload for the file field at `field` of the record page at `path`, as
+/// `posts/12/seo-preview`, is for, with the field's rules: the page of the record of the resource at
+/// that slug, other than a nested resource, which the record's sub-navigation lists, on a record of
+/// the user's query scope that the policy lets them view. Any other path is a `404`.
+async fn record_page_upload<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    path: &str,
+    field: &str,
+) -> laravel::Result<(UploadTarget, FileRules)> {
+    let (slug, key, page) = parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
+    let resource = panel
+        .resources
+        .iter()
+        .find(|resource| resource.identity().slug() == slug && resource.identity().parent_model().is_none())
+        .ok_or_else(|| laravel::abort(404))?;
+    let record_page = find_record_page(&**resource, page)?;
+    let owner = resource.authorization().owner(user, &key, RecordPage::View).await?;
+    let rules = record_page.upload_rules(user, owner.record(), field).await?;
+    let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
+    Ok((target, rules))
+}
+
 /// The token of an upload, which the form submits in the file's place.
 #[derive(Serialize)]
 pub(crate) struct UploadToken {
@@ -82,6 +110,9 @@ pub(crate) struct UploadToken {
 ///   for its run.
 /// - **A schema page**, with `page` and `field`, and with `action`, one of its header actions: the
 ///   page's policy, and the action's `authorize`, must allow the user.
+/// - **A record page**, with `page`, its path on the record, and `field`: the record must be in the
+///   user's query scope and one that the policy lets them view (a `404` otherwise), and the page's
+///   `authorize` and `authorize_submit` must allow them. The token binds to that record's page.
 ///
 /// The user must also be allowed to change the field: a field hidden from them, or one they may not
 /// change, is a `403`. Any other field is a `404`. The token binds to what the upload is for and to
@@ -142,21 +173,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             };
             (target, rules)
         }
-        (None, Some(slug)) => {
-            let page = panel
-                .pages
-                .iter()
-                .find(|page| page.slug() == slug)
-                .ok_or_else(|| laravel::abort(404))?;
-            let rules = page
-                .upload_rules(&user, upload.action.as_deref(), &upload.field)
-                .await?;
-            let target = match upload.action {
-                Some(action) => UploadTarget::PageAction(slug.clone(), action),
-                None => UploadTarget::Page(slug.clone()),
-            };
-            (target, rules)
-        }
+        (None, Some(slug)) => match panel.pages.iter().find(|page| page.slug() == slug) {
+            Some(page) => {
+                let rules = page
+                    .upload_rules(&user, upload.action.as_deref(), &upload.field)
+                    .await?;
+                let target = match upload.action {
+                    Some(action) => UploadTarget::PageAction(slug.clone(), action),
+                    None => UploadTarget::Page(slug.clone()),
+                };
+                (target, rules)
+            }
+            None if upload.action.is_none() => record_page_upload(&panel, &user, slug, &upload.field).await?,
+            None => return Err(laravel::abort(404)),
+        },
         _ => return Err(laravel::abort(404)),
     };
     laravel::context::add_hidden(FILE_RULES, rules);

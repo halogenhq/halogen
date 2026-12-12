@@ -697,10 +697,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             return Ok(false);
         }
         match self.model {
-            Some(model) => match panel.resource_of(model) {
-                Some(resource) => resource.authorization().can_view_any(Some(user)).await,
-                None => Ok(false),
-            },
+            Some(model) => super::table::can_list(panel, user, model).await,
             None => Ok(true),
         }
     }

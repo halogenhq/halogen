@@ -21,7 +21,7 @@ use crate::form::relation_name;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::origin::Origin;
-use crate::page::relation_slug;
+use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
@@ -912,6 +912,58 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input.into_values())
     }
 
+    /// Fetches the options of the select on `field` of the record page `P`'s form on the record whose
+    /// route key is `key`, filtered by the [`search`](Self::search), as the select loads them.
+    #[track_caller]
+    pub fn record_page_options<P>(&self, key: impl Display, field: &str) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        let mut url = format!(
+            "{}/fields/{field}/options",
+            self.record_page_url::<P::Resource>(key, P::SLUG)
+        );
+        if !self.query.is_empty() {
+            url.push('?');
+            url.push_str(&self.query);
+        }
+        self.app.get(url)
+    }
+
+    /// Uploads `file` for the file field at `field` of the record page `P`'s form on the record whose
+    /// route key is `key`, as the field does before the submit, `POST {panel}/uploads`, whose token
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    #[track_caller]
+    pub fn record_page_upload<P>(&self, key: impl Display, field: &str, file: Attachment) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        let page = record_page_path(P::Resource::default().identity().slug(), &key.to_string(), P::SLUG);
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([("page", page.as_str()), ("field", field)])
+            .attach("file", file)
+    }
+
+    /// Uploads `file` for the file field at `field` of the schema page `P`'s form, as the field does
+    /// before the submit, `POST {panel}/uploads`, whose token
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    #[track_caller]
+    pub fn page_upload<P: Page<User = U>>(&self, field: &str, file: Attachment) -> TestRequest {
+        let page = match P::CLUSTER {
+            Some(cluster) => cluster.path(P::SLUG),
+            None => P::SLUG.to_owned(),
+        };
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([("page", page.as_str()), ("field", field)])
+            .attach("file", file)
+    }
+
     /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
     /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
     /// home dashboard.
@@ -923,8 +975,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// Fetches the options of the relationship select on `field` of the page `P`, such as a
-    /// dashboard's filter, filtered by the [`search`](Self::search).
+    /// Fetches the options of the select on `field` of the page `P`, a schema page's form or a
+    /// dashboard's filters, filtered by the [`search`](Self::search).
     #[track_caller]
     pub fn page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
         let mut url = format!("{}/fields/{field}/options", self.page_url::<P>());

@@ -25,7 +25,7 @@ use super::state::StateHook;
 use super::text::{Slot, Text};
 use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, label_for};
+use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
 
@@ -88,6 +88,7 @@ pub struct Field {
     extra_input: bool,
     value_type: Option<&'static str>,
     unique_where: Option<UniqueWhere>,
+    unique_in: Option<UniqueIn>,
     live: Option<LiveField>,
     live_validation: Option<bool>,
     after_state_updated: Option<StateHook>,
@@ -166,6 +167,7 @@ impl Field {
             extra_input: false,
             value_type: None,
             unique_where: None,
+            unique_in: None,
             live: None,
             live_validation: None,
             after_state_updated: None,
@@ -227,6 +229,19 @@ impl Field {
     /// or a composite unique index enforces it, rather than a unique index on the column alone.
     pub(crate) fn is_unique_where(&self) -> bool {
         self.unique_where.is_some()
+    }
+
+    /// Whether the field's `unique` rule checks a column that `unique_in` names, rather than the
+    /// form's own model's column of the field's name.
+    pub fn has_unique_in(&self) -> bool {
+        self.unique_in.is_some()
+    }
+
+    /// The `unique` rule of the column that the field's `unique_in` names, as its `unique_in_where`
+    /// changes it, which ignores `record`, the record that the form edits, when it is a record of the
+    /// column's model. None for a field without `unique_in`.
+    pub fn unique_in_rule(&self, record: Option<&(dyn Any + Send + Sync)>) -> Option<Rule> {
+        self.unique_in.as_ref().map(|rule| (rule.0)(record))
     }
 
     /// Whether the field writes one of the resource's extra inputs rather than a column, which the
@@ -775,6 +790,18 @@ impl Field {
         self.required_when = Some(any_of(self.required_when.take().into_iter().chain([expr])));
     }
 
+    pub(crate) fn set_unique_in<N, C>(
+        &mut self,
+        column: C,
+        modify: impl Fn(C::Unique) -> C::Unique + Send + Sync + 'static,
+    ) where
+        C: HasUniqueInRule<N> + Send + Sync + 'static,
+    {
+        self.unique_in = Some(UniqueIn(Arc::new(move |record| {
+            modify(column.unique_in_rule(record)).into()
+        })));
+    }
+
     pub(crate) fn set_unique_where<U: 'static>(&mut self, modify: impl Fn(U) -> U + Send + Sync + 'static) {
         let modify: ModifyUnique<U> = Box::new(modify);
         self.unique_where = Some(UniqueWhere(Arc::new(modify)));
@@ -977,6 +1004,18 @@ type ModifyUnique<U> = Box<dyn Fn(U) -> U + Send + Sync>;
 impl fmt::Debug for UniqueWhere {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("UniqueWhere")
+    }
+}
+
+/// The rule of `unique_in`, for the record that the form edits, if any.
+#[derive(Clone)]
+struct UniqueIn(Arc<UniqueInRule>);
+
+type UniqueInRule = dyn Fn(Option<&(dyn Any + Send + Sync)>) -> Rule + Send + Sync;
+
+impl fmt::Debug for UniqueIn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UniqueIn")
     }
 }
 

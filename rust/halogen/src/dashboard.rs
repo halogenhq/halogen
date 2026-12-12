@@ -14,14 +14,14 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
+use crate::http::handlers::field_options::{form_option_labels, form_options, related_models, related_resources};
 use crate::http::handlers::{dashboard as handlers, page_action_runs};
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, RecordOptions, Resource};
-use crate::schema::props::{OptionLabel, OptionLabels};
+use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Icon, SelectOption, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
@@ -273,66 +273,6 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     fn shows_panel_widget(&self, widget: &WidgetConfiguration<D::User>) -> bool {
         !self.without.contains(&widget.name()) && self.widgets.iter().all(|own| own.name() != widget.name())
     }
-
-    /// The panel's resources of the related models of the filters' relationship selects, by field.
-    fn related<'a>(&self, panel: &'a AnyPanel<D::User>) -> Vec<(&'static str, &'a dyn Resource<D::User>)> {
-        self.filters
-            .fields()
-            .filter_map(|field| {
-                let model = field.relationship()?.model()?;
-                Some((field.name(), &**panel.resource_of(model)?))
-            })
-            .collect()
-    }
-
-    /// The labels of the records that the filters' relationship selects hold in `values`, among those
-    /// that each offers `user`.
-    async fn option_labels(
-        &self,
-        panel: &AnyPanel<D::User>,
-        user: &D::User,
-        values: &serde_json::Map<String, Value>,
-    ) -> laravel::Result<OptionLabels> {
-        let mut labels = OptionLabels::default();
-        for (name, related) in self.related(panel) {
-            let (Some(options), Some(value)) = (
-                self.filters
-                    .fields()
-                    .find(|field| field.name() == name)
-                    .and_then(|field| field.relationship()),
-                values.get(name).filter(|value| !value.is_null()),
-            ) else {
-                continue;
-            };
-            if !related.authorization().can_view_any(Some(user)).await? {
-                continue;
-            }
-            let label = match value {
-                Value::Array(keys) => OptionLabel::Options(
-                    related
-                        .reads()
-                        .record_options_for(user, options, keys)
-                        .await?
-                        .into_iter()
-                        .flatten()
-                        .collect(),
-                ),
-                key => match related
-                    .reads()
-                    .record_options_for(user, options, std::slice::from_ref(key))
-                    .await?
-                    .into_iter()
-                    .flatten()
-                    .next()
-                {
-                    Some(option) => OptionLabel::Label(option.label),
-                    None => continue,
-                },
-            };
-            labels.0.insert(name.to_owned(), label);
-        }
-        Ok(labels)
-    }
 }
 
 impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
@@ -347,7 +287,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
         query_string: &'a str,
     ) -> BoxFuture<'a, Props> {
         Box::pin(async move {
-            let related = self.related(panel);
+            let related = related_resources(panel, &self.filters);
             let filters = filters::validate(&self.filters, user, &related, query_string).await?;
             let (mut widgets, mut props) = props(
                 panel,
@@ -377,7 +317,10 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             }
             if schema.filters.is_some() {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
-                props.insert("optionLabels", self.option_labels(panel, user, &filters.values).await?);
+                props.insert(
+                    "optionLabels",
+                    form_option_labels(panel, user, &self.filters, &filters.values).await?,
+                );
             }
             let header = self.actions.header_for(user).await?;
             schema.header_actions = header.actions;
@@ -428,29 +371,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
     ) -> BoxFuture<'a, Vec<SelectOption>> {
         Box::pin(async move {
             let (_, access) = self.filters.schema_for(user).await?;
-            if access.is_hidden(field) || access.is_read_only(field) {
-                return Err(laravel::abort(403));
-            }
-            let relationship = self
-                .filters
-                .fields()
-                .find(|candidate| candidate.name() == field)
-                .and_then(|field| field.relationship());
-            if let Some(options) = relationship {
-                let Some((_, related)) = self.related(panel).into_iter().find(|(name, _)| *name == field) else {
-                    return Err(laravel::abort(404));
-                };
-                if !related.authorization().can_view_any(Some(user)).await? {
-                    return Err(laravel::abort(403));
-                }
-                let mut options: RecordOptions = options.clone();
-                options.set_search(search);
-                return related.reads().record_options(user, &options).await;
-            }
-            match self.filters.dependent_options(field, parent).await? {
-                Some(options) => Ok(options),
-                None => Err(laravel::abort(404)),
-            }
+            form_options(panel, user, &self.filters, &access, field, search, parent).await
         })
     }
 }
@@ -510,10 +431,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
-        self.filters
-            .fields()
-            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
-            .collect()
+        related_models(&self.filters)
     }
 
     fn routes(&self, route: &mut Router) {

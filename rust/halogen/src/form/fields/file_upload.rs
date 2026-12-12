@@ -101,6 +101,9 @@ pub(crate) enum UploadTarget {
     ResourceAction(String, String),
     /// A schema page's form, by the page's slug.
     Page(String),
+    /// A record page's form on one record, by the page's path under the panel, as
+    /// `posts/12/seo-preview`.
+    RecordPage(String),
     /// The modal of one of a page's header actions, by the page's slug and the action's name.
     PageAction(String, String),
 }
@@ -113,6 +116,7 @@ impl UploadTarget {
             Self::Resource(slug) => format!("resource:{slug}"),
             Self::ResourceAction(slug, action) => format!("resource:{slug}:action:{action}"),
             Self::Page(slug) => format!("page:{slug}"),
+            Self::RecordPage(path) => format!("record-page:{path}"),
             Self::PageAction(slug, action) => format!("page:{slug}:action:{action}"),
         };
         format!("{target}:field:{path}")
@@ -1629,6 +1633,8 @@ mod tests {
             UploadTarget::ResourceAction("meetups".into(), "upload-slides".into()).binding("slides"),
             UploadTarget::Page("profile".into()).binding("slides"),
             UploadTarget::PageAction("profile".into(), "upload-slides".into()).binding("slides"),
+            UploadTarget::RecordPage("meetups/12/slides".into()).binding("slides"),
+            UploadTarget::RecordPage("meetups/13/slides".into()).binding("slides"),
             UploadTarget::Resource("meetups".into()).binding("speakers.slides"),
         ];
         let distinct: BTreeSet<&String> = bindings.iter().collect();
