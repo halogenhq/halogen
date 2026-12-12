@@ -376,7 +376,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
-      DATABASE_URL: sqlite::memory:
+      DATABASE_URL: 'sqlite::memory:'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

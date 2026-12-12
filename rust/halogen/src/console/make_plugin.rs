@@ -1015,7 +1015,7 @@ mod tests {
         let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
         for line in [
             "name: test (${{ matrix.name }})",
-            "          - name: SQLite\n            url: sqlite::memory:",
+            "          - name: SQLite\n            url: 'sqlite::memory:'",
             "            postgres: postgres:18",
             "            mysql: mysql:9.7",
             "            mysql: mariadb:12.3",

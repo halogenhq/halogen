@@ -9,7 +9,7 @@
       matrix:
         include:
           - name: SQLite
-            url: sqlite::memory:
+            url: 'sqlite::memory:'
           - name: PostgreSQL 18
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/plugin
