@@ -21,6 +21,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,
 			Delete:  policies.DeleteCategory,
+			Reorder: policies.ReorderCategories,
 		}).
 		NavigationIcon("folder-tree").
 		NavigationGroup(catalog).
@@ -46,6 +47,8 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					Label("Parent").
 					Placeholder("Top level"),
 				table.NewCountTextColumn(&c.Products).Label("Products").Sortable(),
-			)
+			).WithoutPagination().
+				DefaultSort(&c.Position, table.SortDirectionAsc).
+				Reorderable(&c.Position)
 		})
 }

@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/savedviews"
 
 	"shop/models"
 	"shop/policies"
@@ -38,7 +39,8 @@ func Panel() *halogen.Panel[models.User] {
 		Profile(ProfilePage()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		DatabaseNotifications(Notifications).
+		SavedViews(savedviews.New("saved_views")).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
-		Pages(SettingsPage())
+		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings")))
 }

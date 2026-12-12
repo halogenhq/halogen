@@ -1,38 +1,10 @@
 # Go Shop
 
-Go Shop is the Go edition of Shop, the small store that Halogen's guide is built on, written with Laravel for Go and Halogen's Go module. It has the same team, catalog, customers and orders as Rust Shop, seeded in the same order, and an admin panel at `/admin` in the shop's logo and blue, with a dashboard, six resources (orders, customers, products, categories, order items and tags), a settings page, a profile for each member of the team, the reset of a forgotten password and a bell for the notifications that wait for them.
+Shop is the store in Halogen's Go guide. Its team, catalog, customers and orders match Rust Shop's seed so you can try the examples in either edition with the same records. This directory is a separate Go module. Its `replace halogenhq.dev/halogen => ../..` points at the local framework and keeps Shop out of the published module.
 
-It is a nested module that uses the module in this repository (`replace halogenhq.dev/halogen => ../..`), so it never ships in the module's zip.
+## Run the store
 
-## What it holds
-
-| Path | Contents |
-|---|---|
-| `bootstrap/app.go` | The application: PostgreSQL, MySQL, MariaDB or SQLite, the migrations, the seed, the packages (the React renderer, the team's notifications in the `notifications` table and the admin panel) and Halogen's console commands for its users, which take the same panel value, so that `halogen:doctor` checks it and `halogen:prune` cleans its files |
-| `admin/panel.go` | The admin panel, as Rust Shop's: the shop's logo, with a version for dark mode, at 1.75rem, its favicon and its blue, `#3654d5`, from which the panel derives its primary shades. Its date and time pickers leave out the seconds, and it holds its account pages, its bell, its dashboard, its resources and its settings page. The sidebar holds the dashboard and the settings, then two groups, Sales with a shopping cart (orders, then customers) and Catalog with a storefront (products, categories, then tags), each resource with its own icon; order items have their pages but no item in the navigation. The login page offers **Forgot password?**, which mails a member a link to reset their password, and the bell in the header counts the member's unread notifications and opens them, such as the end of a customers' import or of a queued export |
-| `public` | The shop's logo for light and dark mode (`logo.svg`, `logo-dark.svg`) and its favicon (`favicon.svg`), Rust Shop's files, which Laravel for Go serves from the application's public directory |
-| `admin/profile.go` | The profile, first in the user menu, where a member changes their name, reads the email address they sign in with, and updates their password |
-| `admin/dashboard.go`, `admin/widgets` | The panel's home page at `/admin`, as Rust Shop's: the shop's overview, loaded with the page and across the grid, of the last 30 days' revenue, new orders, new customers and average order, each against the 30 days before with a sparkline of its days, cancelled orders left out; the revenue per week, an area chart of the last 16 weeks in dollars; and the orders by status, a doughnut of the last 30 days' orders |
-| `admin/settings.go` | The store's settings, a schema page at `/admin/settings` as the Go edition's `pages/schema-pages` sample writes it: the store's name and its support email in a **Store** section, and the order total from which shipping is free in a **Shipping** section, each section beside its heading. The whole team reads the settings, and an admin alone saves them. Rust Shop's settings page is a sample of its docs that its panel doesn't register; Go Shop's panel registers it, so its test runs against Shop |
-| `admin/exports.go`, `admin/imports.go` | The orders' export, which writes the orders that the list matches, in its order, as a CSV file of the columns that the team sees, and the customers' import, as Rust Shop's: the name, the email, which also reads a column headed "E-mail" or "Email address", and the country are required, a row updates the customer of its email and adds the others, a blank phone keeps the one on file, and the failed rows' file leaves the phone numbers out |
-| `admin` (the resources) | Orders have a list of the number, the customer with the shipping country under it, the status as a badge with its icon, the count of items, the total and the day placed, newest first, searched by number or customer as its placeholder says, filtered by the day placed, with a tab for each status, the pending and processing tabs counting their orders, and the export in its header. A row ships its order with **Mark as shipped**, which the order policy allows on a pending or processing order alone, and views, edits or deletes it from its menu; the toolbar ships or deletes the selected orders. The order's form holds the number, the customer, the total, the shipping country with a button that fills in the customer's country, the moment placed, never in the future, the courier's slot from 8 am to 8 pm on the half hour and the notes, beside the status as buttons and the moment shipped. Its View page reads the same order beside its status and the time since it shipped, with its items below, which the items' relation manager lists by product, quantity and unit price, and which the team adds, changes or removes on the edit page. Customers have a list that searches them by name, with each one's email under it, sorts them by name, country, count of orders and the day they joined, filters them by whether they have ordered, and imports a CSV sheet of them from its header, and a form that writes the name, email, phone and country, the discount on a slider from 0 to 30 percent, the newsletters as a checkbox list, and up to five tags of one word each, suggesting wholesale, vip and press. A customer's View page reads their name, their email, which opens a new mail and copies, their phone, their country and the day they joined, then their orders as the rows of a table of the number, the status, the total and the day placed, and the addresses they ship to as cards, two to a row, the primary one marked. Products have a list of up to three of each one's photos as a square stack, then the name with the SKU under it, the price, the stock, the colors each comes in, headed **Comes in**, and the status, searched by name, sorted, and filtered by status, by category and to the low stock, below 10 units. Their form is a wide column beside a narrow one: the name, the slug derived from it, the description in a rich editor with headings, lists and links, and the specifications as rows of keys and values; the price with its money mask, the SKU and the stock; up to eight photos in the order the team drags them into, and the manual, one PDF on the public disk that keeps its original name for its download link; the sale's price and the days it runs, picked to the quarter hour; and the JSON-LD for search engines in a code editor; and beside them the status as buttons, the home page's featured flag, the category from the category tree and the tags. A product's View page reads its photos, its status, whether the home page features it, its category, SKU and price, what it costs the shop, which only the admins see, its stock and colors, its description and specifications, and a **Search engines** section of its keywords and structured data, which loads once the section shows. Order items have a list of the order, the product, the quantity and the unit price, and a form that picks the order and the product. Categories are a tree: a simple resource, created and edited in the list's modal, with a name, a slug derived from it and a parent from the tree, which leaves out the category and the ones under it, and a list of each category's parent, "Top level" for none, and its count of products. Tags are a simple resource with a name and a slug derived from it |
-| `models` | The team (`User` with its `Role`, the language and time zone each member may set, the address that the panel mails a reset or verification link to, and when they verified it), `Customer` with its `Newsletter`s, its tags, the `Address`es it ships to, the `ContactChannel`s it agreed to, each with its label and icon, its count of orders and what it has spent over them in all and on average, `Category`, which belongs to its parent, has its products and their count, and keeps a color and a banner for the store's pages, `Product`, which belongs to a category, links its tags, has its photos, its description, its cost, the colors it comes in, a sale's price and the days the sale runs, a manual with its original name, and the order lines that hold it, whether any does, and which its URLs name by slug, `Tag`, `Order`, which belongs to a customer, has its items, their count and the units they hold, its `OrderStatus`, open while pending or processing, and its `ShippingMethod`, and which its URLs name by number, `OrderItem`, and `Setting`, the store's one row of settings, which `CurrentSetting` reads and creates on its first read |
-| `policies` | The whole team enters the panel, reads the catalog and the settings, looks after and imports the customers, and takes, ships and exports the orders; an admin alone sees what a product costs the shop, creates, changes and deletes the catalog's products, categories and tags, changes the settings, and deletes a customer or an order |
-| `database` | The migrations, named as Rust Shop's migrations of the same tables and columns, the `notifications` table among them, with PostgreSQL's `unaccent` extension, which the panel's search folds accents with, and the queue's jobs and batches tables, which the import runs on, under the name that Laravel for Go gives their migration; the seed: Olivia Martin (`admin@example.com`, an admin) and Sam Rivera (`staff@example.com`, staff), both with the password `password`, eight categories, eighteen products with their descriptions and no photos, sixty customers who joined over the last thirteen months, and 320 orders over the last six, each with one to three items and a status that follows its age; and the factories of the tests: a member of the team, an admin unless the `Staff` state makes them staff, a customer, a pending order placed in the last 30 days for a customer of its own, numbered from 20000 up, above the seed's numbers, a category at the top of the catalog, and a draft product with none in stock, on a category of its own |
-| `docs` | The docs' samples that aren't Shop's own code, one package per sample under the page's path, and their tests |
-| `tests` | The test client on the seed, the smoke runner over `conformance/http/smoke/`, and the scene test, which holds what each previewed Go sample builds to that part of the Rust scene of the same ID |
-
-## The docs' samples
-
-The Go edition's samples are code of this module, which `go build`, `go vet` and `go test` check, rather than code in the Markdown. Each sits between `//#region <id>` and `//#endregion <id>` markers, where `<id>` is the scene name of the Rust sample it translates: the Rust page's path in its edition and the sample's place among that page's fenced code blocks, from 1. A Go page includes the region with Fumadocs' `include`.
-
-A sample that is Shop's own code is a region of the file that holds it, such as `bootstrap/app.go`'s `getting-started/installation/2`, the options that list the panel and Halogen's commands, `admin/widgets/revenue_per_week.go`'s `widgets/charts/1`, or the migration of the `notifications` table, `notifications/database/2`. A sample that shows a variant Shop doesn't run, such as a form of one field, a panel on another time zone, in other colors or with another Content Security Policy, a stat on its own, an action that Shop's orders don't list, a render hook or a notification that a product sold out, is a package of its own under `docs/<section>/<page>/`, in the directory that the reader's application would hold it in, such as `docs/forms/slider/admin/customers.go` or `docs/widgets/stats/widgets/customer_spend.go`, or under a word for the variant when a page shows several of one file, such as `docs/resources/view-page/header/orders.go` or `docs/panels/branding/fonts/panel.go`. A sample over an input struct, which an action's modal writes, declares the struct beside its fields. A variant that needs one of Shop's own values, such as its notifications or its products resource, reaches it through a `shop.go` beside it, which no region holds, and a declaration that a sample names without showing, such as a render hook's props, sits in a file of its package that no region holds either. A variant that a page builds on a model of its own, as the quickstart's products are, keeps that model in the variant's `models` package, beside an alias of Shop's `User`.
-
-A sample's test runs against Shop's own panel, so Shop's resources hold every field, column, filter, entry and transfer that a test writes or reads, where Rust Shop shows it on a View page or not at all: the customer's discount, newsletters and tags and the filter of those who have ordered, the product's specifications, structured data and sale, its low stock filter, its photos and colors in the list and its manual in the form, the orders' filter by the day placed, and the orders' export. A test of a variant resource, such as the products whose list shows their stock levels, registers the variant alone in Shop's panel on the seed. A variant that no test serves, such as the quickstart's products resource or the Content Security Policy page's panels, has a test beside it that boots it, so that the checks of the panel's `Register` hold it as they hold Shop's.
-
-The Rust edition's previewed samples have a scene in `rust/examples/shop/previews`, which stands for the Go sample of the same ID. `tests/scenes` builds each previewed Go sample with Go's builders: the form of a sample of the forms and the layouts, the table of a sample of the tables, the infolist of a sample of the infolists and the row's actions of an orders resource for a sample of the actions, each on a resource of its model under Shop's policies; the fields of a record action's modal for a sample over an input struct; the content of a stats overview, a stat or a chart for a sample of the widgets; and the toast of a sample of the notifications. The last three need no database. A sample of a whole page, such as the View page's, is registered alone in Shop's panel on the seed, and the test reads the resource and the header actions of the page that it serves for the scene's record. The test compares what it builds with that part of the scene, and fails on a region whose Rust sample has a scene that it doesn't build.
-
-## Running it
+From this directory, choose an empty database for Shop. The following commands recreate the tables, load the seed and start the application.
 
 ```sh
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -40,40 +12,63 @@ laravel migrate:fresh --seed
 laravel serve
 ```
 
-`DATABASE_URL` names the database, in the environment or in `.env`: a SQLite file as above, or a server's URL, such as `postgres://postgres@127.0.0.1/shop`, `mysql://root@127.0.0.1/shop` or `mariadb://root@127.0.0.1/shop`. Sign in at `/admin/login` as either member of the team.
+You can also set `DATABASE_URL` in `.env`. The drivers registered in `bootstrap/app.go` support SQLite, PostgreSQL, MySQL and MariaDB. On PostgreSQL the migrations install `unaccent` for searches that fold accents.
 
-With a database, Laravel for Go's queue keeps its jobs in the `jobs` table. The password reset's email, the customers' import and an export past its cap of 50,000 orders run on it, so run a worker beside the server:
+Sign in at `/admin/login`. Both accounts use the password `password`.
+
+| Team member | Email | Role |
+|---|---|---|
+| Olivia Martin | `admin@example.com` | Admin |
+| Sam Rivera | `staff@example.com` | Staff |
+
+The seed gives the team eight categories, eighteen products, sixty customers and 320 orders. Each order has one to three items. The orders span six months, so the dashboard has sales to compare across weeks and months.
+
+Run `laravel queue:work` alongside the server for password reset emails, customer imports and exports above 50,000 orders. The database queue keeps jobs in the `jobs` table. The default `log` mailer writes the reset link to the application log.
+
+Use `laravel halogen:doctor` to check the models, indexes, policies and panel settings. Pass `--strict` to fail the command on findings. Run `laravel schedule:work` for hourly cleanup or `laravel halogen:prune` for a single pass. The panel removes abandoned uploads and clears export and import files older than a week.
+
+## Explore the panel
+
+`admin/panel.go` registers the dashboard, resources, account pages, notifications and Store cluster. The logos for the two color schemes and the favicon live in `public`. The profile in the user menu lets team members change their name and password and read their sign-in address.
+
+At `/admin`, the overview compares revenue, orders, customers and average order value over the last 30 days with the preceding 30. The charts show weekly revenue and orders by status. The dashboard and its widgets live in `admin/dashboard.go` and `admin/widgets`.
+
+### Sales
+
+- **Orders** opens with the most recent orders first. Search by number or customer, choose a status tab, or build a segment from shipping details, dates and items. Group by status or day placed to see how many orders each group holds. Save a view for your own use or sign in as Olivia to share it with Sam. The list exports matching orders as CSV in list order. Use **Mark as shipped** on an order to ship it.
+- **Order items** appear under their order. The quantity column shows the sum and average units per line. The resource stays out of the sidebar.
+- **Customers** keeps addresses, tags and contact preferences. Import customers by email with a name and country. A matching email updates the customer and a blank phone keeps the number on file.
+
+### Catalog
+
+- **Products** can be grouped by category. Filter to low stock to find products with fewer than ten units. An admin can change stock, select a status and toggle a product's place on the home page directly in the list. The form validates those writes. Only admins see the shop's cost.
+- **Categories** displays each category's parent and product count. An admin can reorder the list by position. Moving a category keeps its parent. Use the tree select in the form to change the parent.
+- **Tags** lets the team browse the labels used to organize the catalog.
+
+Both roles can read the catalog, manage customers and handle orders. The policies in `policies` reserve catalog writes, shared order views and deletion of customers and orders for admins.
+
+### Store
+
+Open **Store** to reach **Settings** at `/admin/store/settings`. The schema page in `admin/settings.go` shows the store name, support email and threshold for free shipping. Both team members can read the settings. Only Olivia can save them.
+
+## Test Shop and the guide
 
 ```sh
-laravel queue:work
-```
-
-The `log` mailer, Laravel for Go's default, writes each reset link's email to the application's log.
-
-`laravel halogen:doctor` checks the admin panel against the database: each resource's model against its table and its indexes, and the panel's settings that are unsafe outside local development. It prints the policy function behind each resource's abilities and what it finds, and fails only with `--strict`.
-
-`laravel halogen:prune` deletes the panel's stale files at once: the uploads that no save took, and the files of the exports and imports older than a week, the panel's default retention. The panel's hourly task deletes the same under `laravel schedule:work`.
-
-## Testing it
-
-```sh
+export DATABASE_URL='sqlite::memory:'
 go vet ./...
 go test ./...
 ```
 
-The tests run on SQLite in memory, or on PostgreSQL, MySQL or MariaDB when `DATABASE_URL` names a database, each in a database of its own on Shop's seed. Laravel for Go runs a test's queued jobs and batches on its synchronous queue, so an import finishes within the request that starts it. The smoke runner sends every case of `conformance/http/smoke/` as the seeded member who first took the case's persona, and compares each response with the case's: each resource's list, its create and edit pages and the writes that its policy allows or refuses, such as the staff's refused product and the admin's deleted order. Go Shop passes every smoke case, and the runner fails on any case it doesn't pass.
+For a server database, set `DATABASE_URL` to a dedicated test database. Laravel for Go runs the tests in isolated databases on Shop's seed and processes queued work synchronously. The factories in `database/factories` supply extra records. A user factory creates an admin unless the test selects the staff state.
 
-The samples' tests cover the rest of the panel: the dashboard's test counts the orders of the last 30 days by status, the settings page's test reads the page as staff, who may not save it, and saves it as an admin, the export's test exports the pending orders alone, the import's test imports a sign-up sheet of customers, and the quickstart's tests run the smoke test of the products resource as an admin and keep the schema that an admin sees of it in a reviewed snapshot.
+The guide includes Go source between `//#region <id>` and `//#endregion <id>` markers. Look in the application for examples that Shop uses directly and in `docs/<section>/<page>` for variations. The examples compile as part of this module. Their tests exercise the declarations and the requests the guide describes.
 
-## What it leaves out
+- `tests/scenes` builds the previewed examples and compares each with the corresponding part of the scene under `rust/examples/shop/previews`. Both editions use that preview.
+- The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role. It checks the responses against the shared cases.
+- The list tests in `admin` check permissions, saved views, group counts, totals, cell validation and category positions. The settings test follows the Store cluster to its page and checks both roles.
 
-Go Shop holds what Halogen's Go edition can draw, and leaves the rest of Rust Shop to the phases that bring it to Go:
+## Limits of this example
 
-- The option form that creates a tag from the product's select, and the products list's category column.
-- The tags' counts of products.
-- The customers' soft deletes and restore, and the customer's region. Without soft deletes, deleting a customer who has placed orders fails on the orders' foreign key.
-- The shipping action's optimistic patch of the row.
-- The order's items as a repeater in its form, which needs a repeater over a relation's records.
-- On the profile, the change of the email address with its verification, and the second factors that each member turns on.
-- The Stock alerts plugin, which tells the team under the bell when a product runs low.
-- The AI clients' access tokens, OAuth server and MCP server, which come after 1.0.
+The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. Products and customers have no trash or restore action. Foreign keys prevent deletion of records that orders or order items still reference. Customers also lack a region.
+
+The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification and second factors. Shop also omits the stock alerts plugin, AI client tokens, OAuth server and MCP server.

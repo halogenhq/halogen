@@ -3,13 +3,21 @@
   "pages": [
     "---Guides---",
     "tabs",
+    "grouping",
+    "summaries",
+    "saved-views",
+    "client-side",
+    "filter-layout",
     "---Columns---",
     "image-column",
     "color-column",
+    "toggle-column",
+    "checkbox-column",
     "---Filters---",
     "filter-basics",
     "ternary-filter",
     "date-filter",
-    "query-filter"
+    "query-filter",
+    "query-builder"
   ]
 }

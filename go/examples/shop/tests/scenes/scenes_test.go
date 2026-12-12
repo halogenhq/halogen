@@ -59,11 +59,14 @@ import (
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
+	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
 	colorcolumn "shop/docs/tables/color-column/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
+	grouping "shop/docs/tables/grouping/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/tabs/admin"
+	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
 	"shop/models"
@@ -174,8 +177,11 @@ var scenes = map[string]func() resource{
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
 	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
+	"tables/checkbox-column/1":      func() resource { return checkboxcolumn.Products() },
 	"tables/color-column/1":         func() resource { return colorcolumn.Products() },
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
+	"tables/grouping/1":             orderTable(grouping.OrdersTable),
+	"tables/grouping/3":             orderTable(grouping.ByDay),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
 	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
@@ -185,6 +191,10 @@ var scenes = map[string]func() resource{
 	"tables/relationship-columns/6": customerTable(relationshipcolumns.AverageOrderTable),
 	"tables/tabs/1":                 func() resource { return tabs.Orders() },
 	"tables/tabs/4":                 orderTable(tabs.AllFirstTable),
+	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
+	"tables/toggle-column/4": func() resource {
+		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
+	},
 }
 
 // inputScenes builds the fields of each previewed Go sample over an input

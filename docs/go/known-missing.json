@@ -3,7 +3,8 @@
   "missing": [
     {
       "page": "actions/built-in-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the built-in restore and force-delete actions need soft deletes (T70.29)"
     },
     {
       "page": "actions/bulk-actions",
@@ -46,7 +47,8 @@
     },
     {
       "page": "actions/undo",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "inverse patches, the Undo endpoint and restore remain open (T70.29)"
     },
     {
       "page": "actions/url-actions",
@@ -359,7 +361,8 @@
     },
     {
       "page": "panels/clusters",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "schema and custom pages can join a cluster, but resources and dashboards lack a public cluster setter (T70.29)"
     },
     {
       "page": "panels/command-palette",
@@ -471,7 +474,8 @@
     },
     {
       "page": "reference/boot-tables",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the checks for TableSource, infinite scrolling and the trash filter need T70.27, T70.28 and T70.29"
     },
     {
       "page": "reference/commands",
@@ -554,7 +558,8 @@
     },
     {
       "page": "resources/lenses",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the resource has no lens declaration or lens query (T70.27)"
     },
     {
       "page": "resources/lifecycle-hooks",
@@ -573,11 +578,13 @@
     },
     {
       "page": "resources/nested-resources",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "parent badges, nested exports, imports and relation managers remain open (T70.29)"
     },
     {
       "page": "resources/record-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "record page uploads and relation pages remain open (T70.29)"
     },
     {
       "page": "resources/record-stores",
@@ -603,20 +610,13 @@
     },
     {
       "page": "resources/soft-deletes",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the trash, restore and force delete need soft deletes (T70.29)"
     },
     {
       "page": "resources/stale-saves",
       "phase": "P70",
       "reason": "store-backed resources need version tokens (T70.38)"
-    },
-    {
-      "page": "tables/checkbox-column",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/client-side",
-      "phase": "P70"
     },
     {
       "page": "tables/column-basics",
@@ -625,24 +625,18 @@
     },
     {
       "page": "tables/custom-data",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TableSource and its source page and query types remain open (T70.27)"
     },
     {
       "page": "tables/editable-cells",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the write on a scrolling list needs infinite scrolling and a single-row reload (T70.28)"
     },
     {
       "page": "tables/empty-state",
       "phase": "P70",
       "reason": "Table has no EmptyStateAction for a list header action or EmptyState for a render hook's component (T70.10)"
-    },
-    {
-      "page": "tables/filter-layout",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/grouping",
-      "phase": "P70"
     },
     {
       "page": "tables/icon-column",
@@ -655,19 +649,18 @@
     },
     {
       "page": "tables/large-tables",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the index checks in the doctor, streamed keyset exports, infinite scrolling and single-row reloads need T70.24 and T70.28"
     },
     {
       "page": "tables/layout",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the row color function and the ability that makes a table read-only remain open (T70.27)"
     },
     {
       "page": "tables/pagination",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/query-builder",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "reverse keyset reads and infinite scrolling remain open (T70.28)"
     },
     {
       "page": "tables/relationship-columns",
@@ -676,19 +669,18 @@
     },
     {
       "page": "tables/reordering",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/saved-views",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the position write has no before or after reorder hook (T70.28)"
     },
     {
       "page": "tables/search",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "custom search functions and whole-input search remain open (T70.27, T70.28)"
     },
     {
       "page": "tables/select-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the editable select has no relationship choices or options endpoint (T70.28)"
     },
     {
       "page": "tables/select-filter",
@@ -696,11 +688,8 @@
     },
     {
       "page": "tables/sort",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/summaries",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the default sort accepts stored columns but no named sort function (T70.27)"
     },
     {
       "page": "tables/text-column",
@@ -713,15 +702,13 @@
     },
     {
       "page": "tables/text-input-column",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/toggle-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the price preview needs a numeric.Decimal input column, which the table rejects at boot (T70.28)"
     },
     {
       "page": "tables/trashed-filter",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the filter needs soft deletes, restore and force delete (T70.29)"
     },
     {
       "page": "tenancy/billing",
@@ -804,7 +791,8 @@
     },
     {
       "page": "testing/resources",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the trash tests need restore and force delete (T70.29)"
     },
     {
       "page": "testing/set-up",
@@ -818,7 +806,8 @@
     },
     {
       "page": "testing/tables",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.33)"
     },
     {
       "page": "testing/tenancy",
