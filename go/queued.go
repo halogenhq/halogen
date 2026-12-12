@@ -97,7 +97,7 @@ func (run *queuedRun) batchName() string {
 
 // chunks returns how many jobs the run takes.
 func (run *queuedRun) chunks() int {
-	return (len(run.Keys) + run.Chunk - 1) / run.Chunk
+	return max(1, (len(run.Keys)+run.Chunk-1)/run.Chunk)
 }
 
 // chunkKeys returns the keys of the job chunk.
@@ -152,7 +152,7 @@ func queuedProblem(action *bind.Action) string {
 
 // queue runs a queued action, once the user may run it and its input is
 // valid: it freezes the run, queues a batch of a job per 100 of its records,
-// or of one job for an atomic action's, which runs them all in one
+// or one job for a collection or an atomic action, in one
 // transaction, follows the run among the user's, and goes back at once with
 // a toast that says so.
 func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
@@ -221,11 +221,9 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	return web.Back()
 }
 
-// chunkOf returns how many of a queued run's records each of its jobs runs
-// on: queuedChunk, or for an atomic action every one of them, so that a
-// failure on any record rolls them all back.
+// Collections and atomic actions need the entire selection in one transaction.
 func chunkOf(action *bind.Action, records int) int {
-	if action.Atomic {
+	if action.Atomic || action.HandleCollection != nil {
 		return max(records, 1)
 	}
 
@@ -262,6 +260,12 @@ func (j queuedRunChunk[U]) Resource() string { return j.Run.Origin.Resource }
 
 // JobName names the job for the panel's user type.
 func (queuedRunChunk[U]) JobName() string { return "halogen.actions.queued:" + userTypeName[U]() }
+
+// Outcomes reads this job's results before the finishing job clears them.
+func (j queuedRunChunk[U]) Outcomes(ctx context.Context) ([]schema.RecordOutcome, error) {
+	outcomes, _, err := cache.Get[queuedOutcomes](ctx, j.Run.outcomeKey(j.Chunk))
+	return outcomes.Records, err
+}
 
 // Handle runs the action on the chunk's records, as the user, under the
 // panel and the tenant of the request that queued it, once the panel still
@@ -366,6 +370,13 @@ func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOut
 		return queuedOutcomes{}, err
 	}
 	trace := newTrace(pg.resource, action.Schema.Name)
+	if action.HandleCollection != nil {
+		outcome, result, err := pg.collect(posted, trace, action, run.Keys, run.Versions, input)
+		if err != nil {
+			return queuedOutcomes{}, err
+		}
+		return queuedOutcomes{Records: outcome.Records, Toast: pg.queuedToast(posted, result)}, nil
+	}
 	if action.Atomic {
 		return queuedOutcomes{Records: pg.runAtomic(posted, trace, action, run.Keys, run.Versions, input)}, nil
 	}
@@ -422,13 +433,7 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 	var toast *schema.Notification
 	switch status := web.StatusOf(err); {
 	case err == nil:
-		if result != nil {
-			if partial := pg.panel.toastOf(r, result); partial != nil {
-				toast = &partial.toast
-			} else {
-				toast = result.Notification
-			}
-		}
+		toast = pg.queuedToast(r, result)
 	case status >= 400 && status < 500, isDenial(err):
 		reason := web.PublicMessage(r, err)
 		if denial, _ := denialOf(err); denial != nil {
@@ -443,6 +448,16 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 	}
 
 	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast}, nil
+}
+
+func (pg *resourcePages[U]) queuedToast(ctx context.Context, result *bind.Result) *schema.Notification {
+	if result == nil {
+		return nil
+	}
+	if partial := pg.panel.toastOf(ctx, result); partial != nil {
+		return &partial.toast
+	}
+	return result.Notification
 }
 
 // isDenial reports whether err is a policy's denial.
