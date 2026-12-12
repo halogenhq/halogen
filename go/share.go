@@ -61,6 +61,13 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if logged == nil {
 		panel.LoginURL = new(urls.To(r, p.path+"/"+p.loginSlug()))
 	}
+	var admitted *U
+	if member {
+		admitted = logged
+	}
+	if panel.HomeURL, err = p.homeURLFor(r, admitted); err != nil {
+		return nil, err
+	}
 	catalog := p.languages.catalog(r)
 
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {

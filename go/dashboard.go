@@ -351,13 +351,79 @@ func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 	return d.visible(ctx)
 }
 
-// dashboard answers the panel's home: its home dashboard, or a page without
-// widgets when it has none.
+// HomeURL sends the user who opens the panel's own path to url, such as
+// another site's address, and has the panel's logo lead there, as Filament's
+// homeUrl, for a panel without a home dashboard: the sidebar has no
+// Dashboard item then. A page of the panel's own is a URL that a request
+// builds, which HomeURLFunc takes. The panel fails to boot when a dashboard
+// is its home.
+func (p *Panel[U]) HomeURL(url string) *Panel[U] {
+	p.home = &homeURL[U]{url: url, setter: "HomeURL"}
+
+	return p
+}
+
+// HomeURLFunc sends the user who opens the panel's own path, or the home of
+// their tenant in a panel with tenants, to the URL that url gives for them,
+// and has the panel's logo lead there, as HomeURL does. The URL is one of
+// the panel's own pages, such as a resource's list, which follows the
+// request's tenant:
+//
+//	panel.HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+//		return admin.Orders().IndexURL(ctx)
+//	})
+func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
+	p.home = &homeURL[U]{build: url, setter: "HomeURLFunc"}
+
+	return p
+}
+
+// homeURL is where the panel's own path and its logo lead in place of a
+// home dashboard: url, or the URL that build gives for the user. setter
+// names the setter that set it, which a boot problem quotes.
+type homeURL[U any] struct {
+	url    string
+	build  func(ctx context.Context, user *U) (string, error)
+	setter string
+}
+
+// homeURLFor returns where the panel's own path and its logo lead user, nil
+// for a guest or a user whom the panel doesn't let in: absent without a
+// home URL, and null outside a tenant in a panel with tenants, whose home is
+// a tenant's, and for a nil user when HomeURLFunc builds the URL.
+func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string], error) {
+	switch {
+	case p.home == nil:
+		return schema.Nullable[string]{}, nil
+	case p.tenancy != nil && r.PathValue("tenant") == "":
+		return schema.Null[string](), nil
+	case p.home.build == nil:
+		return schema.NewNullable(p.home.url), nil
+	case user == nil:
+		return schema.Null[string](), nil
+	}
+	url, err := p.home.build(r, user)
+	if err != nil {
+		return schema.Nullable[string]{}, err
+	}
+
+	return schema.NewNullable(url), nil
+}
+
+// dashboard answers the panel's home: its home dashboard, or else a
+// redirect to its home URL, or a page without widgets when it has neither.
 func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 	for _, dashboard := range p.dashboards {
 		if dashboard.isHome() {
 			return dashboard.show(r, p)
 		}
+	}
+	home, err := p.homeURLFor(r, auth.User[U](r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if url, ok := home.Value(); ok {
+		return web.Redirect(url)
 	}
 
 	return inertia.Render(pageDashboard, inertia.Props{})
@@ -685,6 +751,9 @@ func (p *Panel[U]) dashboardProblems() []error {
 	}
 	if homes > 1 {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has %d dashboards at its home: give each but one a slug", p.id, homes))
+	}
+	if homes > 0 && p.home != nil {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has a home dashboard and a %s, which both claim the panel's own path: give the dashboard a slug, or drop the %s", p.id, p.home.setter, p.home.setter))
 	}
 	if len(p.widgets) > 0 && homes == 0 {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's widgets show on its home dashboard, which it has none of: add one with Dashboards", p.id))

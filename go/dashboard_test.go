@@ -6,8 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -128,5 +134,58 @@ func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
 	none := halogen.NewDashboard[user, struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
 	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns one or more at each size") {
 		t.Errorf("the boot error doesn't refuse a size without columns:\n%s", message)
+	}
+}
+
+// figures is a widget of the staffers' panel, on its reports.
+type figures struct{}
+
+func (figures) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
+	return widgets.NewStatsOverview(widgets.NewStat("Posts", 3)), nil
+}
+
+// homeClient returns a client of the staffers' panel, and the browser of a
+// member.
+func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogentest.FixtureRenderer) (*laraveltest.Client, *webtest.Client) {
+	t.Helper()
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer), renderer}})
+
+	return client, client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+}
+
+func TestAPanelWhoseHomeIsAnotherPageLeadsThereAndItsLogoToo(t *testing.T) {
+	reports := halogen.NewDashboard[staffer, struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{}))
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Dashboards(reports).HomeURL("/admin/reports")
+	client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
+
+	member.Get("/admin").AssertRedirect("/admin/reports")
+	member.Get("/admin/reports").AssertOK().AssertInertia("Halogen/Dashboard").
+		AssertProp("panel.homeUrl", "/admin/reports").
+		AssertProp("dashboard.title", "Reports").
+		AssertProp("dashboard.url", "/admin/reports").
+		AssertProp("dashboard.widgets.0.name", "figures")
+	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.homeUrl", "/admin/reports")
+}
+
+func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*post) auth.Ability[staffer] { return all() }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	panel := halogen.NewPanel("admin", all()).Resources(posts).
+		HomeURLFunc(func(ctx context.Context, _ *staffer) (string, error) { return posts.IndexURL(ctx) })
+	client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
+
+	member.Get("/admin").AssertRedirect("http://example.com/admin/posts")
+	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.homeUrl", nil)
+}
+
+func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
+	home := halogen.NewDashboard[user, struct{}]("").Widgets(widgets.New(tally{}))
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(home).HomeURL("/admin/reports"))
+	if want := "halogen: the admin panel has a home dashboard and a HomeURL, which both claim the panel's own path: give the dashboard a slug, or drop the HomeURL"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
