@@ -315,6 +315,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// one.
 		RecordActions(
 			publish(posts),
+			action.NewRecordAction(SubmitForReview{}),
 			action.NewActionGroup(
 				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
 				openOriginal(),

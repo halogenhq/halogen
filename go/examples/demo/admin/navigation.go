@@ -57,7 +57,8 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 }
 
 // userMenuLinks returns the user menu's links: the magazine's style guide,
-// for the staff who write and edit.
+// for the staff who write and edit, and the contributors' portal, where
+// writers pitch and draft, which their session opens as it is.
 func userMenuLinks() []*navigation.MenuItem[models.User] {
 	return []*navigation.MenuItem[models.User]{
 		navigation.NewMenuItem[models.User]("Style guide").
@@ -65,5 +66,9 @@ func userMenuLinks() []*navigation.MenuItem[models.User] {
 			OpenURLInNewTab().
 			Icon("book-open").
 			VisibleFor(policies.ViewStyleGuide),
+		navigation.NewMenuItem[models.User]("Contributor portal").
+			URL("/write").
+			Icon("pen-line").
+			VisibleFor(policies.ViewPortal),
 	}
 }

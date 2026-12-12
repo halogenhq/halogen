@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -94,4 +95,24 @@ func TestAnEditorKeepsNoDraftsToClear(t *testing.T) {
 	}
 	editor.PostJSON("/admin/forge/user-menu/actions/clear-my-drafts", map[string]any{}).AssertForbidden()
 	editor.PostJSON("/admin/forge/user-menu/actions/nope", map[string]any{}).AssertNotFound()
+}
+
+func TestTheUserMenuLinksWritersToTheContributorPortal(t *testing.T) {
+	client := tests.New(t)
+	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+
+	for role, linked := range map[string]bool{"author": true, "contributor": true, "editor": false, "moderator": false, "viewer": false} {
+		menu := as(client.Client.NewBrowser(), role).Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
+		url, shown := "", false
+		for _, group := range menu.Groups {
+			for _, item := range group {
+				if item.Label == "Contributor portal" && item.URL != nil {
+					url, shown = *item.URL, true
+				}
+			}
+		}
+		if shown != linked || shown && !strings.HasSuffix(url, "/write") {
+			t.Errorf("the %s's user menu links the portal at %q: %t", role, url, shown)
+		}
+	}
 }
