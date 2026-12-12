@@ -862,10 +862,6 @@
       "phase": "P70"
     },
     {
-      "page": "testing/forms",
-      "phase": "P70"
-    },
-    {
       "page": "testing/http-api",
       "phase": "P59"
     },
