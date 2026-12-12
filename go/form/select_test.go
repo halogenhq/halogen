@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // capped reports whether one of input's rules refuses count channels before
@@ -82,6 +83,34 @@ func TestARelationshipSelectOffersItsOptionForms(t *testing.T) {
 	} {
 		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the error doesn't say %q: %v", want, err)
+		}
+	}
+}
+
+func TestAListOfChoicesTakesNoChoice(t *testing.T) {
+	options := []schema.SelectOption{form.Option("email", "Email"), form.Option("sms", "SMS")}
+	for name, build := range map[string]func(i *issue) form.Component{
+		"a multiple select": func(i *issue) form.Component { return form.NewSelect(&i.Channels).Multiple().Options(options...) },
+		"a checkbox list":   func(i *issue) form.Component { return form.NewCheckboxList(&i.Channels).Options(options...) },
+		"multiple toggle buttons": func(i *issue) form.Component {
+			return form.NewToggleButtons(&i.Channels).Multiple().Options(options...)
+		},
+	} {
+		bound := mustBindIssue(t, func(i *issue) *form.Form { return form.New(build(i)) })
+		for value, want := range map[string]bool{"[]": true, "[sms]": true, "[fax]": false} {
+			channels := []string{}
+			if value != "[]" {
+				channels = append(channels, strings.Trim(value, "[]"))
+			}
+			passes := true
+			for _, rule := range bound.Inputs[0].Rules {
+				if rule.Validate(context.Background(), validation.Field{Value: channels, Present: true}) != nil {
+					passes = false
+				}
+			}
+			if passes != want {
+				t.Errorf("%s takes %s: %v", name, value, passes)
+			}
 		}
 	}
 }
