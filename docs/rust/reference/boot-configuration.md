@@ -92,6 +92,8 @@ Allow the stylesheet origin with `Directive::StyleSrc`, or serve the stylesheet 
 
 ## Navigation and clusters
 
+A navigation item that the panel adds with `navigation_item` is named by its resource's or page's type, as `ProductResource`, or by its label. A resource or a page that declares its own parent with `navigation_parent_item` is named by its slug, as `categories`.
+
 ### Shell options that leave no place for navigation
 
 ```text
@@ -106,7 +108,7 @@ it has `top_navigation` and `without_navigation`: drop one of them
 it has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of the sidebar and the topbar
 ```
 
-Keep the top bar when selecting top navigation, and retain either sidebar or top bar for the user menu.
+Keep the topbar when selecting top navigation, and retain either the sidebar or the topbar for the user menu.
 
 ### A navigation item without a URL
 
@@ -114,7 +116,7 @@ Keep the top bar when selecting top navigation, and retain either sidebar or top
 a navigation item has no URL: give it one, as in `NavigationItem::new("Reports").url("/reports")`
 ```
 
-Give the item `.url("/reports")` or a typed resource/page destination.
+Give the item `.url("/reports")` or a typed resource or page destination.
 
 ### A navigation item names an unregistered resource
 
@@ -130,7 +132,23 @@ Register the destination type on this panel before linking to it.
 two navigation items name `ProductResource`: keep one
 ```
 
-Remove the duplicate explicit item so the resource has one navigation entry.
+Remove the duplicate item so the resource has one navigation entry.
+
+### A navigation item names a cluster's member
+
+```text
+a navigation item names `ProductResource`, which joins the cluster `CatalogCluster` and shows in its sub-navigation: name the cluster with `NavigationItem::cluster::<CatalogCluster>()`
+```
+
+A member of a cluster shows in the cluster's sub-navigation rather than the sidebar. Place the cluster's item, or remove the item.
+
+### A cluster's item without a member
+
+```text
+a navigation item names the cluster `CatalogCluster`, which none of the panel's resources and pages joins: add one with `cluster = CatalogCluster`
+```
+
+Register a resource, page or dashboard that joins the cluster, or remove `NavigationItem::cluster::<CatalogCluster>()`.
 
 ### An Activity item without the Activity page
 
@@ -154,7 +172,7 @@ Keep one `NavigationItem::activity()`, with the group and sort the page belongs 
 the navigation item `ProductResource` is its own parent
 ```
 
-Choose a different parent or remove `parent_item`; an item cannot contain itself.
+Choose another parent, or remove `parent_item` or `navigation_parent_item`; an item can't contain itself.
 
 ### An item's parent is absent
 
@@ -167,10 +185,10 @@ Register the parent resource or page on this panel.
 ### An item and its parent have different groups
 
 ```text
-the navigation item `ProductResource` is in another group than its parent `CategoryResource`: put it in its parent's group
+the navigation item `categories` is in another group than its parent `ProductResource`: put it in its parent's group
 ```
 
-Assign the child to the same navigation group as its parent.
+Assign the child to its parent's navigation group, on the resource or on the panel's item.
 
 ### Navigation nested more than one level
 
@@ -178,7 +196,23 @@ Assign the child to the same navigation group as its parent.
 the parent of the navigation item `ProductResource`, `CategoryResource`, is itself under another item: the navigation nests one level
 ```
 
-Attach children only to top-level items; the navigation supports one nested level.
+Attach children to top-level items alone; the navigation nests one level.
+
+### A cluster's member under a parent
+
+```text
+the navigation item `catalog/stock-count` joins the cluster `CatalogCluster`, whose sub-navigation doesn't nest: leave out its parent `OrderResource`
+```
+
+Remove the page's `NAVIGATION_PARENT_ITEM`, or take it out of the cluster.
+
+### A parent in a cluster
+
+```text
+the parent of the navigation item `categories`, `ProductResource`, joins the cluster `CatalogCluster` and shows in its sub-navigation: nest the item under another
+```
+
+Choose a parent that shows in the sidebar, or let the child join the cluster too.
 
 ### A cluster has an empty label
 
@@ -186,7 +220,7 @@ Attach children only to top-level items; the navigation supports one nested leve
 the cluster `CatalogCluster` has an empty label: give it a title
 ```
 
-Supply nonempty cluster navigation and breadcrumb labels.
+Supply a nonempty navigation label and breadcrumb for the cluster.
 
 ### Two clusters share a slug
 
@@ -194,7 +228,7 @@ Supply nonempty cluster navigation and breadcrumb labels.
 the clusters `CatalogCluster` and `SalesCluster` share the slug `catalog`: give one another
 ```
 
-Declare a distinct cluster slug for each prefix.
+Declare a distinct slug for each cluster.
 
 ### A nested resource joins a cluster
 
@@ -202,7 +236,7 @@ Declare a distinct cluster slug for each prefix.
 the resource `order-items` is nested under a parent's records and joins the cluster `SalesCluster`: its pages live under its parent record, so let its parent join the cluster instead
 ```
 
-Put the cluster on the parent resource, whose record path contains the nested resource.
+Put the cluster on the parent resource, whose record path holds the nested resource.
 
 ### A clustered resource lacks its prefix
 
@@ -210,7 +244,15 @@ Put the cluster on the parent resource, whose record path contains the nested re
 the resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`
 ```
 
-Include the cluster prefix in a hand-written resource slug. The resource macro supplies it automatically.
+Include the cluster's prefix in a hand-written resource slug. The resource macro supplies it.
+
+### The home dashboard in a cluster
+
+```text
+ShopDashboard is the home dashboard and joins the cluster `CatalogCluster`, but the home dashboard lives at the panel's own path: give it a slug or leave the cluster
+```
+
+Give the dashboard a `SLUG` of its own to keep it in the cluster, or remove its `CLUSTER`.
 
 ## Features that need another
 

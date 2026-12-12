@@ -1,6 +1,6 @@
 ---
 title: "Organize the navigation"
-description: Arrange authorized resource and page links using groups, nested items, badges and per-user navigation.
+description: Arrange authorized resource and page links using groups, nested items, active icons, badges and per-user navigation.
 type: how-to
 related:
   - panels/clusters
@@ -11,7 +11,6 @@ related:
 prerequisites:
   - panels
 filament: Navigation
-roadmap: [P50]
 ---
 
 Help staff reach the store's catalog and sales work through grouped navigation. Register the [panel](index.md) and its destinations before arranging their items.
@@ -53,11 +52,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Ungrouped items lead, including the home dashboard. Declared groups follow in order; used groups omitted from the list come last. Empty groups disappear. Items sort by `navigation_sort`, then registration order. Resource `view_any` and page policies decide which automatic items are visible.
+Ungrouped items lead, the home dashboard among them. The declared groups follow in their order, and groups that items use without a declaration come last. A group without an item that the user may see is left out. Items sort by their navigation sort, then in the panel's order. A resource's `view_any` and a page's policy decide who sees its item.
 
-A group's `icon` replaces its children's icons with one identifying shape. In the collapsed rail the group becomes a menu. `collapsible()` enables folding; `collapsed()` starts it folded. The browser remembers the choice until logout.
+A group's `icon` replaces its items' icons with one shape, and in the sidebar collapsed to its rail the group becomes a menu. `collapsible()` lets the user fold the group, and `collapsed()` starts it folded. The browser keeps each choice until the user logs out.
 
-`navigation = false` removes a resource or schema-page item while preserving its routes. Custom pages use `SHOULD_REGISTER_NAVIGATION`. Account and tenant lifecycle pages belong in their menus.
+`navigation = false` leaves out a resource's or a schema page's item and keeps its routes; a custom page or a dashboard sets `SHOULD_REGISTER_NAVIGATION = false`. The account and tenant pages live in their menus rather than the sidebar.
 
 ## Add application links
 
@@ -96,20 +95,23 @@ pub fn panel() -> Panel<User> {
 | Method | Takes | Result |
 |---|---|---|
 | `url` | URL | Fixed link |
-| `url_with` | `Fn(&User) -> laravel::Result<String>` | User-dependent destination |
-| `open_url_in_new_tab` | Flag | Another browser tab |
-| `icon`, `active_icon` | `Icon` | Resting and active shapes |
+| `url_with` | `Fn(&User) -> laravel::Result<String>` | A destination that depends on the user |
+| `open_url_in_new_tab` | Flag | Opens in another browser tab |
+| `icon` | `Icon` | The item's icon |
+| `active_icon` | `Icon` | The icon while the item's page is open |
 | `group` | Typed group | Group membership |
 | `sort` | `i32` | Position within the group |
-| `visible_for` | User ability | Item visibility |
-| `badge` | Asynchronous user callback | Deferred badge |
-| `parent_item::<T>()` | Resource or page type | One-level parent |
+| `visible_for` | User ability | Who sees the item |
+| `badge_with` | `Fn(User) -> impl Future<Output = laravel::Result<Option<Badge>>>` | A badge that loads after the page |
+| `parent_item::<T>()` | Resource or page type | The item that it nests under |
 
-`NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. Literal URLs stay literal. Use typed URL callbacks for panel destinations so panel paths, clusters and tenants remain part of the generated URL. Guests cannot resolve a callback requiring a user and don't see that item. Missing destinations fail boot. Visibility governs the item; the destination still authorizes its request.
+`NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a typed URL callback, so its URL follows the panel's path, a cluster and a tenant. A guest can't resolve a callback that takes a user, so a guest doesn't see that item. Visibility governs the item; the destination still authorizes its own requests.
+
+`NavigationItem::resource::<R>()`, `NavigationItem::page::<P>()` and `NavigationItem::cluster::<C>()` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster): the item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot.
 
 ## Show a count beside an item
 
-Compute badges with a scoped query:
+Compute a badge with a scoped query:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -152,11 +154,50 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`navigation_badge` resolves after the page. `Badge::color` defaults to `Primary`; a tooltip explains the number, in words or from a catalog's key. The icon rail displays a dot. Guests receive no badges. Scope counts through the resource so a tenant or query restriction also narrows the count.
+`navigation_badge` runs after the page shows, so a slow count never holds it up. `Badge::color` defaults to `Primary`, and a tooltip says what the number counts, in words or from a catalog's key. The sidebar collapsed to its rail shows a dot in place of the badge. A guest receives no badges. Count through the resource's `scoped_query`, so a tenant or the resource's query scope narrows the count as it narrows the list.
+
+A `NavigationItem`'s `badge_with` replaces the badge of the resource or page that it stands for. Halogen runs it only for a user who sees the item: a user whom the destination's policy turns away gets neither the item nor its badge. A member of a cluster shows its badge in the cluster's sub-navigation.
 
 ## Nest an item under another
 
-Typed items retain their destination's label, authorization and badge unless overridden:
+Declare the item that a resource's item nests under with `navigation_parent_item`:
+
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
+# use app::*;
+use halogen::Icon;
+# use halogen::form::{Form, TextInput};
+# use halogen::table::{Table, TextColumn};
+
+use crate::admin::Department;
+use crate::admin::resources::ProductResource;
+use crate::models::{Category, CategoryPolicy};
+
+#[halogen::resource(
+    model = Category,
+    policy = CategoryPolicy,
+    simple,
+    navigation_group = Department::Catalog,
+    navigation_parent_item = ProductResource,
+    navigation_icon = Icon::FolderTree,
+    navigation_active_icon = Icon::FolderOpen,
+    record_title_attribute = Category::name
+)]
+impl CategoryResource {
+#     fn form(form: Form<Category>) -> Form<Category> {
+#         form.components((TextInput::new(Category::name).required(),))
+#     }
+#
+#     fn table(table: Table<Category>) -> Table<Category> {
+#         table.columns((TextColumn::new(Category::name),))
+#     }
+    // …
+}
+# fn main() {}
+```
+
+Categories show under Products in the Catalog group. `#[halogen::page]` takes the same argument, and a custom page or a dashboard declares `const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<ProductResource>());`. The parent is a resource's or a page's type, so a misspelt parent doesn't compile.
+
+A panel's item for the same resource or page sets its own parent instead:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -178,35 +219,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The macro can declare the parent and active icon too:
+Children stay one level deep and share their parent's group. A user who doesn't see the parent sees the child in its place in the group. A member of a [cluster](clusters.md) shows in the cluster's sub-navigation, which doesn't nest, so the macros refuse `navigation_parent_item` beside `cluster`, and beside `navigation = false`, which leaves out the item. The boot refuses a parent that the panel doesn't register, an item that is its own parent, a parent under another item, a parent in another group, a parent in a cluster and two items that name one type.
 
-```rust,ignore {title="src/admin/resources/categories.rs"}
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    simple,
-    navigation_group = Department::Catalog,
-    navigation_parent_item = ProductResource,
-    navigation_icon = Icon::FolderTree,
-    navigation_active_icon = Icon::FolderOpen,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    // …
-}
-```
+## Mark the open page with another icon
 
-Children stay one level deep and share their parent's group. A hidden parent leaves an authorized child in the group. Boot rejects missing parents, self-parenting, nested parents, group mismatches and duplicate items naming one type.
+`navigation_active_icon = Icon::FolderOpen` replaces the item's icon while one of the resource's pages is open, as the Categories sample above shows. `#[halogen::page]` takes the argument too, a custom page or a dashboard declares `const NAVIGATION_ACTIVE_ICON: Option<Icon>`, and a `NavigationItem`'s `active_icon` replaces the declared one. A cluster's sub-navigation keeps each member's icon, so the macros refuse the argument beside `cluster`.
 
 ## Choose a navigation position
 
-`top_navigation()` puts links and group menus beside the brand. `without_navigation()` removes the sidebar; `without_topbar()` keeps the sidebar and places the user menu and bell at its foot. Breadcrumbs move above content when necessary.
+`top_navigation()` puts the links and the group menus in the topbar, beside the brand. `without_navigation()` removes the sidebar; `without_topbar()` keeps the sidebar and puts the user menu and the bell at its foot, and the breadcrumbs move above the content.
 
-Boot rejects each pair that removes a location required by the other: top navigation without a top bar, top navigation without navigation, and both navigation and top bar removed. [Content widths and layout](layout.md) covers the sidebar's collapse threshold.
+The boot refuses each pair that removes a place the other needs: top navigation without a topbar, top navigation without navigation, and neither a sidebar nor a topbar. [Content widths and layout](layout.md) covers the width at which the sidebar collapses.
 
 ## Build the navigation for each user
 
-Use `navigation_with` when the audience needs a different grouping:
+Use `navigation_with` when an audience needs a different grouping:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -256,13 +283,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`items` adds ungrouped links; `group` adds a group and its items. Typed items keep their policies. An unregistered type fails the request building navigation. Guests use automatic navigation because this closure takes a user.
+`items` adds ungrouped links and `group` adds a group with its items. Typed items keep their policies, and a cluster joins as `NavigationItem::cluster::<C>()`. A type that the panel doesn't register fails the request that builds the navigation. A guest gets the panel's own navigation, since the closure takes a user.
 
-Omitting Categories from staff navigation doesn't forbid its URL. Enforce that restriction in `CategoryPolicy::view_any` if staff must not open it.
-
+Leaving Categories out of the staff's navigation doesn't forbid its URL. Enforce that restriction in `CategoryPolicy::view_any` when the staff must not open it.
 
 ## See also
 
 - How-to: [Group resources in a cluster](clusters.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Reference: [Panel and integration boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - Testing: [Test authorization](../testing/authorization.md)
