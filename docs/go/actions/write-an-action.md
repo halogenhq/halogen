@@ -56,7 +56,7 @@ Pass the action to the resource's `RecordActions`, beside Shop's shipping action
 `laravel.New` returns, for Shop with `CancelOrder` listed on the customers:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its record action 1: the cancel-order action runs on a models.Order, not the resource's models.Customer
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its record action 1: the cancel-order action runs on the records of models.Order, not the resource's models.Customer
 ```
 
 </details>

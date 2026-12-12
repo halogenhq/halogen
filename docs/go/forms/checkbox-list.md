@@ -30,7 +30,7 @@ filament: CheckboxList
 `laravel.New` returns, for Shop with a checkbox list of the newsletters over a customer's country:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country checkbox list chooses several values, which its column, a string, can't hold: use a list column, such as a db.JSON[[]string]
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country checkbox list chooses several values, which its column, of type string, can't hold: use a list column, such as a db.JSON[[]string]
 ```
 
 </details>
