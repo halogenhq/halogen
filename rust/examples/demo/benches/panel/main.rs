@@ -9,8 +9,10 @@
 //! The bench empties the database `DATABASE_URL` names with `migrate:fresh --seed`, so the name must contain `bench`.
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
-//! takes. It also measures the initial JavaScript of each page of the renderer's embedded bundle. Build it with the
-//! engine's feature, as `--no-default-features --features mysql` for MySQL and MariaDB.
+//! takes, with the plans of its queries on PostgreSQL and SQLite (`plans.rs`), and fails a case whose page or count
+//! plans without an index it counts on. It also measures the initial JavaScript of each page of the renderer's
+//! embedded bundle. Build it with the engine's feature, as `--no-default-features --features mysql` for MySQL and
+//! MariaDB.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -18,7 +20,7 @@
 //! | `BENCH_SAMPLES` | `30` | The most samples of a case |
 //! | `BENCH_MIN_SAMPLES` | `5` | The fewest samples of a case, which `BENCH_CASE_SECONDS` can't cut |
 //! | `BENCH_CASE_SECONDS` | `10` | How long a case samples for, past its fewest samples |
-//! | `BENCH_REUSE` | | `1` keeps the database as an earlier run left it, rather than `migrate:fresh --seed` |
+//! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
 //! | `BENCH_BASELINE` | | An earlier run's JSON report on the same engine: the run fails where it regressed |
 //! | `BENCH_TOLERANCE` | `0.3` | How much slower a case's median may be than the baseline's |
@@ -28,6 +30,7 @@
 mod bundle;
 mod cases;
 mod heap;
+mod plans;
 mod report;
 mod seed;
 
@@ -98,8 +101,9 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
         ])
         .create();
     app.scope(async || {
-        laravel::db::listen(|_| {
+        laravel::db::listen(|query| {
             QUERIES.fetch_add(1, Ordering::Relaxed);
+            plans::record(query);
         });
         if settings.is_fresh {
             app.command("migrate:fresh --seed --force").await.assert_successful();
