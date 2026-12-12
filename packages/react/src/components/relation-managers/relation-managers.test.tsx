@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
@@ -60,12 +60,16 @@ describe('RelationManagers', () => {
         expect(headings).toEqual(['Posts12', 'Reviews3 Awaiting review']);
     });
 
-    it('loads the table of a tab that opens at once, wherever the page is scrolled', async () => {
+    it('loads the table of a tab that opens at once, wherever the page is scrolled, once the URL names it', async () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        const written: (() => void)[] = [];
+        vi.spyOn(router, 'replace').mockImplementation((visit) => void written.push(() => visit.onFinish?.(visit)));
         render(<RelationManagers tabs={[posts, reviews]} resource={resource} record={record} />);
         expect(reload).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('tab', { name: /^Reviews/ }));
+        expect(written).toHaveLength(1);
+        expect(reload, 'no reload starts from the URL without the tab').not.toHaveBeenCalled();
+        act(() => written[0]());
         await waitFor(() =>
             expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relationManager:reviewed_posts'] })),
         );

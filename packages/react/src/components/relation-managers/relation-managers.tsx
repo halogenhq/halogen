@@ -51,9 +51,11 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
     const t = useTranslator();
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
     const keys = [...(content ? [CONTENT] : []), ...tabs.map((tab) => tab.name)];
-    const [open, setOpen] = useQueryKey(RELATION, keys);
-    // Whether the user has opened a tab, whose managers then load at once.
+    const [open, setOpen, landed] = useQueryKey(RELATION, keys);
+    // Whether the user has opened a tab, whose managers then load at once, from the URL that names it: a reload sent
+    // before the tab's write lands can answer with the URL it was sent from, which Inertia then puts back.
     const [opened, setOpened] = useState(false);
+    const loadsAtOnce = (name: string) => opened && open === name && landed === name;
     const manager = (tab: RelationManagerTab, heading?: boolean, eager = false) => (
         <ManagerSection
             key={tab.name}
@@ -110,8 +112,8 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                 {tabs.map((tab) => (
                     <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-region pt-2">
                         {tab.managers?.length
-                            ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
-                            : manager(tab, false, opened && open === tab.name)}
+                            ? tab.managers.map((member) => manager(member, true, loadsAtOnce(tab.name)))
+                            : manager(tab, false, loadsAtOnce(tab.name))}
                     </TabsContent>
                 ))}
             </Tabs>

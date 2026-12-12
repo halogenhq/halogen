@@ -13,16 +13,17 @@ type Options = {
 };
 
 /**
- * Which of `keys` is open, such as a tab or a wizard step, and a function that opens another: the one that the page
- * URL's query string parameter `name` names, or else the remembered one, or else the `fallback`, or else the first.
- * Opening one writes it to the URL, which a reload or a shared link then opens, by replacing the history entry without
- * a request or a move of the focus. The state changes at once, so that a caller may `flushSync` it.
+ * Which of `keys` is open, such as a tab or a wizard step, a function that opens another, and the key whose write to
+ * the URL has landed: the open one is the one that the page URL's query string parameter `name` names, or else the
+ * remembered one, or else the `fallback`, or else the first. Opening one writes it to the URL, which a reload or a
+ * shared link then opens, by replacing the history entry without a request or a move of the focus. The state changes at
+ * once, so that a caller may `flushSync` it, and the write lands later, once the history entry is replaced.
  */
 export function useQueryKey(
     name: string,
     keys: string[],
     { fallback, remember }: Options = {},
-): [string, (key: string) => void] {
+): [string, (key: string) => void, string] {
     const storageKey = useRememberedKey(remember);
     const { url } = usePage();
     const first = fallback && keys.includes(fallback) ? fallback : keys[0];
@@ -34,6 +35,7 @@ export function useQueryKey(
     // A key that is gone, such as a tab whose fields a condition now hides, falls back to the first.
     const current = keys.includes(open) ? open : first;
     const written = useRef(current);
+    const [landed, setLanded] = useState(current);
 
     useEffect(() => {
         if (written.current === current) return;
@@ -46,10 +48,11 @@ export function useQueryKey(
             preserveScroll: true,
             preserveState: true,
             preserveFlash: true,
+            onFinish: () => setLanded(current),
         });
     }, [name, current, storageKey]);
 
-    return [current, setOpen];
+    return [current, setOpen, landed];
 }
 
 /**
