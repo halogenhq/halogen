@@ -124,7 +124,7 @@ func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
 
 	admin := halogentest.ReadInfolist(t, actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts/2").AssertOK()).
 		AssertInfolistEntryState("fee", 2000000)
-	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND"}`) {
+	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND", "locale": "vi-VN"}`) {
 		t.Errorf("the admin's fee is %v", fee)
 	}
 

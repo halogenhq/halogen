@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/schema"
@@ -229,6 +230,22 @@ func (e *TextEntry) Money(currency string) *TextEntry {
 		e.text.Numeric = &schema.NumberFormat{}
 	}
 	e.text.Numeric.Currency = &currency
+
+	return e
+}
+
+// Locale writes the number in the BCP 47 locale locale, such as vi-VN,
+// rather than in the page's, as for an amount that its readers know in one
+// country's form. The panel fails to boot when locale isn't a BCP 47
+// language tag.
+func (e *TextEntry) Locale(locale string) *TextEntry {
+	if err := i18n.CheckTag(locale); err != nil {
+		e.problems = append(e.problems, fmt.Errorf("the entry's locale: %w", err))
+	}
+	if e.text.Numeric == nil {
+		e.text.Numeric = &schema.NumberFormat{}
+	}
+	e.text.Numeric.Locale = &locale
 
 	return e
 }

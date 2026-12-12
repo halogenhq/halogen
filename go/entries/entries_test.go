@@ -325,3 +325,11 @@ func TestARepeatableEntryLoadsTheRelationshipsThatItsItemsRead(t *testing.T) {
 	})
 	wantProblem(t, err, "which relate to no records")
 }
+
+func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.ID).Money("VND").Locale("vi_VN"))
+	})
+
+	wantProblem(t, err, "locale")
+}

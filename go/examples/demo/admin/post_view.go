@@ -56,8 +56,10 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			Copyable().
 			SuffixURLAction(openOriginal()),
 		// Only the admins who pay the writers see what a post earns, and the
-		// others never receive it.
-		entries.NewTextEntry(&p.Fee).Money("VND").Placeholder("No fee").VisibleFor(policies.ViewFee),
+		// others never receive it. The fee reads as the writers' contracts
+		// write it, in đồng as Vietnam writes them, whatever the admin's
+		// language.
+		entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
 		form.NewSection("Publishing").Schema(
 			entries.NewTextEntry(&p.PublishedAt).
 				Since().
