@@ -37,7 +37,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		SearchColumns: map[string]string{},
 		Sort:          []schema.SortLevel{},
 	}
-	setsFilters := false
+	setsFilters, setsGroup := false, false
 	var tab, page, perPage string
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
@@ -48,6 +48,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		if strings.HasPrefix(key, "filter[") && key != "filter["+TabKey+"]" {
 			setsFilters = true
 		}
+		// An empty group= opens the list ungrouped, past its default group.
+		setsGroup = setsGroup || key == "group"
 		value, err := url.QueryUnescape(escapedValue)
 		if value = strings.TrimSpace(value); err != nil || value == "" {
 			continue
@@ -58,12 +60,11 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 				query.Search = &value
 			}
 		case "sort":
-			query.Sort = query.Sort[:0]
-			for name := range strings.SplitSeq(value, ",") {
-				column, descending := strings.CutPrefix(strings.TrimSpace(name), "-")
-				if slices.Contains(table.Sortable, column) {
-					query.Sort = append(query.Sort, schema.SortLevel{Name: column, Descending: descending})
-				}
+			query.Sort = sortLevels(value, table)
+		case "group":
+			column, descending := parseLevel(value)
+			if slices.ContainsFunc(table.Groups, func(group Group) bool { return group.Name == column }) {
+				query.Group = &schema.SortLevel{Name: column, Descending: descending}
 			}
 		case "cursor":
 			if table.Cursor {
@@ -94,6 +95,9 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
 		}
 	}
+	if level := table.Schema.DefaultGroup; level != nil && !setsGroup {
+		query.Group = &schema.SortLevel{Name: level.Column, Descending: level.Descending}
+	}
 	if !setsFilters {
 		for _, filter := range table.Filters {
 			if filter.Default != nil {
@@ -115,6 +119,37 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query.PerPage = new(int64(size))
 
 	return query
+}
+
+// maxSortLevels is how many levels a list sorts by at most.
+const maxSortLevels = 5
+
+// sortLevels returns the levels of value, a sort's comma-separated column
+// names, each led by - when it descends: the first maxSortLevels names,
+// each once, that the table sorts by.
+func sortLevels(value string, table *Table) []schema.SortLevel {
+	var named []string
+	levels := []schema.SortLevel{}
+	for name := range strings.SplitSeq(value, ",") {
+		column, descending := parseLevel(strings.TrimSpace(name))
+		if column == "" || slices.Contains(named, column) {
+			continue
+		}
+		if named = append(named, column); len(named) > maxSortLevels {
+			break
+		}
+		if slices.Contains(table.Sortable, column) {
+			levels = append(levels, schema.SortLevel{Name: column, Descending: descending})
+		}
+	}
+
+	return levels
+}
+
+// parseLevel returns the column that value names, and whether a - before
+// it sorts from the highest value down.
+func parseLevel(value string) (string, bool) {
+	return strings.TrimLeft(value, "-"), strings.HasPrefix(value, "-")
 }
 
 // OpenTab returns the tab named name, or else the table's default tab or

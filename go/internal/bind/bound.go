@@ -211,6 +211,10 @@ type Table struct {
 	PageSizes []int
 	// Filters are the filters that ?filter[name]= sets.
 	Filters []Filter
+	// Groups are the groups that ?group= opens.
+	Groups []Group
+	// Expansion is what a row expands to, or nil for rows that don't.
+	Expansion *Infolist
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
@@ -353,6 +357,13 @@ func Withhold(declared schema.Table, withheld []string, filters []Filter) schema
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
 		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
 	})
+	shown := func(name string) bool { return !slices.Contains(withheld, name) }
+	declared.ColumnsLayout = ShownLayout(declared.ColumnsLayout, shown)
+	declared.ColumnGroups = ShownColumnGroups(declared.ColumnGroups, shown)
+	declared.Groups = slices.DeleteFunc(slices.Clone(declared.Groups), func(group schema.TableGroup) bool { return !shown(group.Name) })
+	if declared.DefaultGroup != nil && !shown(declared.DefaultGroup.Column) {
+		declared.DefaultGroup = nil
+	}
 
 	return declared
 }

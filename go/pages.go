@@ -116,6 +116,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
+	pg.listProps(r, query, rows, lazy)
 	declared, err := resource.Declared(r)
 	if err != nil {
 		return web.Fail(err)

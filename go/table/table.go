@@ -14,7 +14,6 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -81,7 +80,11 @@ type Table struct {
 	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
-	problems              []error
+	presentation
+	filtersForm  filtersForm
+	groups       []*Group
+	defaultGroup *Group
+	problems     []error
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -104,6 +107,13 @@ type Column interface {
 // New returns a table of columns.
 func New(columns ...Column) *Table {
 	return &Table{columns: columns}
+}
+
+// Columns adds columns after the ones the table already has.
+func (t *Table) Columns(columns ...Column) *Table {
+	t.columns = append(t.columns, columns...)
+
+	return t
 }
 
 // Filters adds filters above the list.
@@ -305,11 +315,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
-	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
+	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple || t.presentation.clientSide}
 	table.Nullable, table.Text = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
 	var hidden []string
+	names := map[Column]string{}
 	for i, declared := range t.columns {
 		column, err := declared.bind(probe)
 		if err != nil {
@@ -325,6 +336,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name))
 			continue
 		}
+		names[declared] = column.base.Name
 		problems = append(problems, matching(&table, column, options), list(&table, column))
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
@@ -370,6 +382,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		defaultSize = t.defaultPageSize
 	}
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
+	if t.presentation.clientSide {
+		// The browser sorts and searches one page of every record.
+		table.PageSizes = []int{maxSelectable}
+	}
 	table.Schema = schema.Table{
 		Columns:                     []schema.Column{},
 		Filters:                     []schema.Filter{},
@@ -380,8 +396,6 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		DefaultPaginationPageOption: int64(defaultSize),
 		MaxSelectableRecords:        int64(maxSelectable),
 		FiltersLayout:               cmp.Or(t.filtersLayout, schema.FiltersLayoutDropdown),
-		FiltersFormColumns:          grid.Columns(filtersFormColumns),
-		FiltersFormWidth:            schema.WidthSM,
 	}
 	for flag, set := range map[**bool]bool{
 		&table.Schema.CreateAnother:           !t.withoutCreateAnother,
@@ -389,6 +403,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
+		&table.Schema.WithoutPagination:       t.presentation.clientSide,
 	} {
 		if set {
 			*flag = new(true)
@@ -473,6 +488,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		adjustment.Index = len(table.Schema.Filters) - 1
 		adjust(&table, adjustment)
 	}
+	problems = append(problems, t.filtersForm.layOutFilters(&table.Schema), t.bindGroups(probe, &table), t.bindExpansion(probe, &table))
+	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
+	t.present(&table.Schema, names)
 	for _, column := range columns {
 		label := column.label
 		column, err := schema.ColumnOf(column.builtin)

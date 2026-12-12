@@ -19,7 +19,12 @@ import (
 // then key's, in the direction of the sort's last level, so that a page
 // holds the same records each time.
 func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string) (*model.Builder[M], error) {
-	if relations := table.Relations(); len(relations) > 0 {
+	relations := table.Relations()
+	group, grouped := table.OpenGroup(query)
+	if grouped && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
+		relations = append(relations, group.Related.Relation)
+	}
+	if len(relations) > 0 {
 		b = b.With(relations...)
 	}
 	if len(table.Counts) > 0 {
@@ -41,6 +46,9 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 	b, err := Narrow(ctx, b, table, query)
 	if err != nil {
 		return nil, err
+	}
+	if grouped {
+		b = orderByGroup(ctx, b, table, group, query.Group.Descending)
 	}
 	var sorted []string
 	descending := false

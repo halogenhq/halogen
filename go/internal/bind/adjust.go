@@ -90,9 +90,10 @@ const (
 	TableColumn TablePart = iota
 	TableFilter
 	TableTab
+	TableGroup
 )
 
-// TableAdjustment is what one of a table's columns, filters or tabs, the
+// TableAdjustment is what one of a table's columns, filters, tabs or groups, the
 // one at Index among the table's of its Part, changes for each request: its
 // label from a catalog in the request's locale, and a filter's form's
 // adjustments, as a resource's form takes its own.
@@ -115,6 +116,7 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	table.Columns = slices.Clone(table.Columns)
 	table.Filters = slices.Clone(table.Filters)
 	table.Tabs = slices.Clone(table.Tabs)
+	table.Groups = slices.Clone(table.Groups)
 	for _, adjustment := range adjustments {
 		switch adjustment.Part {
 		case TableColumn:
@@ -153,6 +155,10 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 		case TableTab:
 			if adjustment.Label != nil {
 				table.Tabs[adjustment.Index].Label = adjustment.Label(ctx)
+			}
+		case TableGroup:
+			if adjustment.Label != nil {
+				table.Groups[adjustment.Index].Label = adjustment.Label(ctx)
 			}
 		}
 	}

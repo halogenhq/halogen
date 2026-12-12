@@ -22,9 +22,29 @@ const likeEscape = "!"
 // term's wildcards escaped so that they match only themselves, until
 // Laravel for Go's WhereLike escapes them (LG9).
 func Pattern(term string) string {
-	escaped := strings.NewReplacer(likeEscape, likeEscape+likeEscape, "%", likeEscape+"%", "_", likeEscape+"_").Replace(term)
+	return "%" + Escaped(term) + "%"
+}
 
-	return "%" + escaped + "%"
+// Escaped returns term with its like wildcards escaped, so that they match
+// only themselves in a pattern.
+func Escaped(term string) string {
+	return strings.NewReplacer(likeEscape, likeEscape+likeEscape, "%", likeEscape+"%", "_", likeEscape+"_").Replace(term)
+}
+
+// Like returns the condition that column matches pattern, whose wildcards
+// [Escaped] escaped, whatever the case of its letters, or with negated that
+// it doesn't: ilike on PostgreSQL, and like on the engines whose collations
+// fold case already, ASCII letters alone on SQLite. A NULL matches neither.
+func Like(d db.Dialect, column, pattern string, negated bool) (string, any) {
+	not := ""
+	if negated {
+		not = "not "
+	}
+	if d == db.Postgres {
+		return "cast(" + d.Quote(column) + " as text) " + not + "ilike ? escape '" + likeEscape + "'", pattern
+	}
+
+	return d.Quote(column) + " " + not + "like ? escape '" + likeEscape + "'", pattern
 }
 
 // Contains returns the condition that column contains term, with the value

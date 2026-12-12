@@ -97,3 +97,85 @@ type TableState struct {
 	// the sort, the group, the tab and the page size, without the page.
 	Query string `json:"query"`
 }
+
+// QueryBuilderProps is the props of a QueryBuilder filter: what its rules may constrain, and how many
+// rules its tree holds and how deep it nests.
+type QueryBuilderProps struct {
+	// Constraints is what the rules may constrain, in the order the builder offers them.
+	Constraints []QueryConstraint `json:"constraints"`
+	// MaxDepth is how deep the tree nests: the builder's own rules are at depth 1, and each "or"
+	// block's groups one deeper.
+	MaxDepth int `json:"maxDepth"`
+	// MaxRules is the most rules that the tree holds, counting each constraint's rule but not the
+	// blocks.
+	MaxRules int `json:"maxRules"`
+}
+
+// QueryConstraint is what a query builder's rule may constrain: a column, or a relation.
+type QueryConstraint struct {
+	// Kind is what kind of value the constraint compares, which picks its input.
+	Kind QueryConstraintKind `json:"kind"`
+	// Label is what the builder calls it.
+	Label string `json:"label"`
+	// Name is the constraint's name in a rule's `constraint`.
+	Name string `json:"name"`
+	// Operators is the operators that a rule may apply, in the order the builder offers them.
+	Operators []QueryOperator `json:"operators"`
+	// Options is the choices of a select constraint, in order.
+	Options []SelectOption `json:"options,omitzero"`
+}
+
+// QueryConstraintKind is what kind of value a query builder's constraint compares.
+type QueryConstraintKind string
+
+// The values of QueryConstraintKind.
+const (
+	// Text, compared ignoring case.
+	QueryConstraintKindText QueryConstraintKind = "text"
+	// A number.
+	QueryConstraintKindNumber QueryConstraintKind = "number"
+	// A date, or a date and time, compared by days.
+	QueryConstraintKindDate QueryConstraintKind = "date"
+	// A boolean.
+	QueryConstraintKindBoolean QueryConstraintKind = "boolean"
+	// One of a list of choices.
+	QueryConstraintKindSelect QueryConstraintKind = "select"
+	// The records that a relation relates.
+	QueryConstraintKindRelationship QueryConstraintKind = "relationship"
+)
+
+// QueryOperator is how a query builder's rule compares its constraint's value. A rule's operator
+// followed by `.inverse` keeps the records that the operator doesn't.
+type QueryOperator string
+
+// The values of QueryOperator.
+const (
+	// The text contains the rule's text.
+	QueryOperatorContains QueryOperator = "contains"
+	// The text starts with the rule's text.
+	QueryOperatorStartsWith QueryOperator = "starts_with"
+	// The text ends with the rule's text.
+	QueryOperatorEndsWith QueryOperator = "ends_with"
+	// The value equals the rule's.
+	QueryOperatorEquals QueryOperator = "equals"
+	// The number is at least the rule's.
+	QueryOperatorIsMin QueryOperator = "is_min"
+	// The number is at most the rule's.
+	QueryOperatorIsMax QueryOperator = "is_max"
+	// The date is after the rule's day.
+	QueryOperatorIsAfter QueryOperator = "is_after"
+	// The date is before the rule's day.
+	QueryOperatorIsBefore QueryOperator = "is_before"
+	// The date is on the rule's day.
+	QueryOperatorIsDate QueryOperator = "is_date"
+	// The date is in the rule's month, `YYYY-MM`.
+	QueryOperatorIsMonth QueryOperator = "is_month"
+	// The date is in the rule's year.
+	QueryOperatorIsYear QueryOperator = "is_year"
+	// The boolean is true.
+	QueryOperatorIsTrue QueryOperator = "is_true"
+	// The value is one of the rule's choices.
+	QueryOperatorIs QueryOperator = "is"
+	// The column holds a value, or the relation relates a record.
+	QueryOperatorIsFilled QueryOperator = "is_filled"
+)
