@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -80,9 +79,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
 	}
 	if member && p.hasLazyHookProps() {
-		resource, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, panel.Path), "/"), "/")
+		page := p.hookPage(r.URL.Path, panel.Path)
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
-			return p.renderHookProps(ctx, HookPage{Resource: resource})
+			return p.renderHookProps(ctx, page)
 		})
 	}
 	if member {
