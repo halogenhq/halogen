@@ -294,3 +294,24 @@ func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
 		view.ReloadOnly("lazyEntries.contact").AssertProp("lazyEntries.contact.values.user__email", want[1])
 	}
 }
+
+func TestARecordPageReadsWhatItsReloadsDontAskFor(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+
+	// The edit page's record reloads without its selects' labels, its
+	// files' URLs or what its actions are, which it reads only when asked.
+	edit := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+	edit.ReloadOnly("record").AssertPropMissing("optionLabels").AssertPropMissing("fileUrls").
+		AssertPropMissing("actionStates").AssertPropMissing("formActions").AssertPropMissing("canView")
+	if labels := edit.ReloadOnly("optionLabels").Prop[map[string]any]("optionLabels"); labels["category_id"] == nil {
+		t.Errorf("the edit page's labels are %v", labels)
+	}
+	edit.ReloadOnly("canView").AssertProp("canView", true)
+
+	view := editor.Get("/admin/forge/posts/5").AssertOK()
+	view.ReloadOnly("record").AssertPropMissing("actionStates").AssertPropMissing("headerActions")
+	if actions := view.ReloadOnly("headerActions").Prop[[]any]("headerActions"); len(actions) == 0 {
+		t.Error("the View page has no header actions")
+	}
+}

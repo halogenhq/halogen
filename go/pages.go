@@ -459,7 +459,10 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	return pg.savedRedirect(r, record, true, false)
 }
 
-// show answers a record's View page, which shows its form read-only.
+// show answers a record's View page, which shows its form read-only. What
+// the header's actions are on the record and the labels of its selects'
+// records are lazy props, which a partial reload that asks for neither, such
+// as a widget's or a relation manager's, leaves unread.
 func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "view")
 	record, err := pg.find(r, trace)
@@ -476,18 +479,6 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	actionStates, err := pg.actionStates(r, pg.placed(placeViewHeader), record)
-	if err != nil {
-		return web.Fail(err)
-	}
-	optionLabels, err := pg.optionLabels(r, record)
-	if err != nil {
-		return web.Fail(err)
-	}
-	headerActions, err := actionSchema(r, pg.placed(placeViewHeader))
-	if err != nil {
-		return web.Fail(err)
-	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
@@ -497,6 +488,13 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	lazy["resource"] = resourceProp
+	lazy["actionStates"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+		return pg.actionStates(r, pg.placed(placeViewHeader), record)
+	})
+	lazy["headerActions"] = inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
+		return actionSchema(ctx, pg.placed(placeViewHeader))
+	})
+	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 	lazy["actionModal"] = pg.actionModal(r, recordView)
 	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageView, nil)
@@ -506,11 +504,8 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	maps.Copy(lazy, widgetProps)
 	props := schema.ResourcesViewProps{
 		Record:                   attributes,
-		OptionLabels:             schema.NewNullable(optionLabels),
 		CanView:                  true,
-		ActionStates:             actionStates,
 		EntryURLs:                map[string]string{},
-		HeaderActions:            headerActions,
 		HeaderWidgets:            headerWidgets,
 		FooterWidgets:            footerWidgets,
 		RelationManagers:         tabs,
@@ -524,6 +519,10 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 }
 
 // edit answers a record's edit page, which a simple resource has none of.
+// What the header's and the form's actions are on the record, whether the
+// user may view it, the labels of its selects' records and its files' URLs
+// are lazy props, which a partial reload that asks for none of them leaves
+// unread.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if pg.resource.IsSimple() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -546,30 +545,6 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	actionStates, err := pg.actionStates(r, pg.placed(placeEditHeader), record)
-	if err != nil {
-		return web.Fail(err)
-	}
-	formActions, err := pg.formActionStates(r, schema.OperationEdit, record)
-	if err != nil {
-		return web.Fail(err)
-	}
-	canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
-	if err != nil {
-		return web.Fail(err)
-	}
-	optionLabels, err := pg.optionLabels(r, record)
-	if err != nil {
-		return web.Fail(err)
-	}
-	headerActions, err := actionSchema(r, pg.placed(placeEditHeader))
-	if err != nil {
-		return web.Fail(err)
-	}
-	fileURLs, err := pg.fileURLs(r, attributes, canView)
-	if err != nil {
-		return web.Fail(err)
-	}
 	resourceProp, err := pg.recordSchemaProp(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -578,7 +553,28 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	canView := sync.OnceValues(func() (bool, error) {
+		return isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+	})
 	lazy["resource"] = resourceProp
+	lazy["actionStates"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+		return pg.actionStates(r, pg.placed(placeEditHeader), record)
+	})
+	lazy["formActions"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+		return pg.formActionStates(r, schema.OperationEdit, record)
+	})
+	lazy["headerActions"] = inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
+		return actionSchema(ctx, pg.placed(placeEditHeader))
+	})
+	lazy["canView"] = inertia.Lazy(func(context.Context) (bool, error) { return canView() })
+	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
+	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+		viewer, err := canView()
+		if err != nil {
+			return nil, err
+		}
+		return pg.fileURLs(ctx, attributes, viewer)
+	})
 	lazy["actionModal"] = pg.actionModal(r, recordEdit)
 	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageEdit, nil)
 	if err != nil {
@@ -592,15 +588,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 
 	return render(pageEdit, schema.ResourcesEditProps{
 		Record:                   attributes,
-		CanView:                  canView,
-		ActionStates:             actionStates,
-		FormActions:              formActions,
-		HeaderActions:            headerActions,
 		HeaderWidgets:            headerWidgets,
 		FooterWidgets:            footerWidgets,
 		EntryURLs:                entryURLs,
-		FileURLs:                 fileURLs,
-		OptionLabels:             optionLabels,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}, lazy)
