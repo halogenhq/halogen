@@ -11,7 +11,6 @@ use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
-use super::file_upload::uploads;
 use super::repeater_relationship::{HasMany, Relation};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
@@ -64,7 +63,8 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// [`max_items`](Self::max_items), which validates the list.
 ///
 /// A repeater of a model's related records is [`has_many`](Self::has_many). Its items are records of
-/// their own, which upload no files.
+/// their own, whose fields upload files as any item's do, and which may repeat their own related
+/// records in turn.
 ///
 /// The items show as cards, one under another or in a [`grid`](Self::grid), as the rows of a
 /// [`table`](Self::table), or as their one field each with [`simple`](Self::simple). The user drags
@@ -189,18 +189,19 @@ impl<M, I: 'static> Repeater<M, I> {
     /// # Panics
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, or shows a
-    /// form action, which runs on a form's own state, when it is a has-many repeater or a select
-    /// with option forms, which only a form's own fields can be, when a step of its wizard has an
+    /// form action, which runs on a form's own state, when it is a select with option forms, which
+    /// only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
+    /// one itself, when a step of its wizard has an
     /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
-    /// runs, when its expressions read one another in a cycle, or when it uploads files in the items
-    /// of a has-many repeater, which are records of their own, so that the panel fails to boot. Also
-    /// when the repeater's [`table`](Self::table) has another number of columns than the form has
-    /// components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
+    /// runs, or when its expressions read one another in a cycle, so that the panel fails to boot.
+    /// Also when the repeater's [`table`](Self::table) has another number of columns than the form
+    /// has components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
     /// that the form doesn't hold.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()));
+        let items = format!("`{}` repeater's items", self.field.name());
+        check_item_form(&form, &items, self.relation.is_some());
         self.form = Arc::new(form);
         self.check_table();
         self.check_item_actions();
@@ -417,29 +418,23 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Gives the field the items that the write path resolves and validates, and a has-many
     /// repeater's field what the resource writes them with.
-    #[track_caller]
     pub(super) fn with_items(mut self) -> Self {
-        if self.relation.is_some()
-            && let Some(upload) = self.form.fields().find(|field| uploads(field))
-        {
-            panic!(
-                "the `{}` field of the `{}` repeater's items can't upload files: its items are related records",
-                upload.name(),
-                self.field.name(),
-            );
-        }
-        let has_many = self.relation.map(|relation| HasMany {
+        let columns = || self.form.fields().filter(|field| !is_has_many(field));
+        let has_many = self.relation.clone().map(|relation| HasMany {
             relation,
-            fields: self.form.fields().map(Field::name).collect(),
-            shown: self
-                .form
-                .fields()
+            fields: columns().map(Field::name).collect(),
+            shown: columns()
                 .filter(|field| !field.is_password())
                 .map(Field::name)
                 .chain(self.form.entry_names())
                 .collect(),
             is_deletable: self.deletable,
             max_items_for_processing: self.max_items_for_processing,
+            nested: self
+                .form
+                .fields()
+                .filter_map(|field| Some((field.name(), field.items()?.has_many()?.clone())))
+                .collect(),
         });
         self.field.set_items(Items {
             form: Arc::new(ItemsOf(self.form.clone())),
@@ -600,18 +595,18 @@ fn is_has_many(field: &Field) -> bool {
 }
 
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
-/// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`,
-/// a has-many repeater or a select with option forms, when it shows a form action, which runs on
-/// the form's own state, when a step of its wizard has an `after_validation`, which only a form's
-/// own steps run, or when its expressions read one another in a cycle, so that the panel fails to
-/// boot.
+/// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`
+/// or a select with option forms, or a has-many repeater, unless the items are related records
+/// themselves, which `has_many_items` says, when it shows a form action, which runs on the form's
+/// own state, when a step of its wizard has an `after_validation`, which only a form's own steps
+/// run, or when its expressions read one another in a cycle, so that the panel fails to boot.
 #[track_caller]
-pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
+pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str, has_many_items: bool) {
     for item in form.fields() {
         let unsupported = if item.is_unique() {
             Some("`unique`, which only a model's column can be")
-        } else if is_has_many(item) {
-            Some("a has-many repeater: only a form's own fields can")
+        } else if is_has_many(item) && !has_many_items {
+            Some("a has-many repeater: only a form's own fields or a has-many repeater's items can")
         } else if item
             .relationship()
             .is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
@@ -636,7 +631,7 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
             step.label()
         );
     }
-    if let Err(error) = form.check(&[]) {
+    if let Err(error) = form.check_item_form() {
         panic!("the {items}: {error}");
     }
 }
@@ -1161,15 +1156,10 @@ impl<M: 'static> Form<M> {
         Ok(item)
     }
 
-    /// Fails with a `413` when the input of one of the form's lists of items holds more items than
-    /// it processes.
+    /// Fails with a `413` when the input of one of the form's lists of items, or of a list inside
+    /// their items, holds more items than it processes.
     pub(crate) fn check_items_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
-        for field in self.fields() {
-            if let Some(items) = field.items() {
-                items.check_count(field.name(), input.get(field.name()))?;
-            }
-        }
-        Ok(())
+        check_counts(self.fields(), input, "")
     }
 
     /// Resolves and validates the items of each list of items that `input`, a resolved input, writes,
@@ -1189,6 +1179,30 @@ impl<M: 'static> Form<M> {
         }
         Ok(())
     }
+}
+
+/// Fails with a `413` when `values` holds more items in one of the lists among `fields`, whose paths
+/// start with `path`, or in a list inside their items, than the list processes, before any item is
+/// read.
+fn check_counts<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &Map<String, Value>,
+    path: &str,
+) -> laravel::Result<()> {
+    for field in fields {
+        let Some(items) = field.items() else {
+            continue;
+        };
+        let list = format!("{path}{}", field.name());
+        let value = values.get(field.name());
+        items.check_count(&list, value)?;
+        for (index, item) in value.and_then(Value::as_array).into_iter().flatten().enumerate() {
+            if let Some((kind, item)) = items.kind_of(item) {
+                check_counts(kind.form.fields(), item, &format!("{}.", items.item_path(&list, index)))?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The rules of an item's fields over their `states`. `Repeater::schema` rejects a `unique` field,

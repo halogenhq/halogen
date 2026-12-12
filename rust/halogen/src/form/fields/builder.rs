@@ -171,7 +171,7 @@ impl<M, E: Blocks> Builder<M, E> {
             block.name
         );
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name));
+        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
         let schema = form.to_schema();
         self.schemas.push(schema::BuilderBlock {
             name: block.name.into(),
@@ -1050,5 +1050,27 @@ mod tests {
         let _ = Builder::<Post, ContentBlock>::new(Content).block(ContentBlock::HEADING, |block| {
             block.components((TextInput::new(Heading::CONTENT).unique(),))
         });
+    }
+
+    impl Heading {
+        fn posts(&self) -> Vec<Post> {
+            Vec::new()
+        }
+    }
+
+    impl<R: Fn(&Heading) -> Vec<Post>> crate::HasRelation<R> for Heading {
+        type Related = Post;
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `posts` field of the `content` builder's `heading` blocks can't be a has-many repeater: only a \
+                    form's own fields or a has-many repeater's items can"
+    )]
+    fn a_block_repeats_no_related_records() {
+        let posts = crate::form::Repeater::has_many(Heading::posts)
+            .schema(|post| post.components((TextInput::new(Post::TITLE),)));
+        let _ = Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING, |block| block.components((posts,)));
     }
 }

@@ -87,7 +87,8 @@ macro_rules! field {
             /// Requires a value that no other item of the repeater or builder holding the field has,
             /// such as a speaker's GitHub handle. The error marks the later of two items alike. A
             /// toggle or checkbox may be on in one item at most, and each option of a multiple
-            /// choice may be chosen in one item at most. Blank values don't count.
+            /// choice may be chosen in one item at most. Blank values don't count. A form's own field,
+            /// outside any list, holds one value, so the panel fails to boot when one is distinct.
             pub fn distinct(mut self) -> Self {
                 self.field.rules_mut().distinct();
                 self

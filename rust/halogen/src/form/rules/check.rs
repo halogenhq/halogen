@@ -21,7 +21,21 @@ impl<M: 'static> Form<M> {
     ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that an expression or a policy method can hide or lock, so its `default` only
     ///   states that a `creating` hook gives the column a value.
+    /// - No field is [`distinct`](crate::form::TextInput::distinct), which only a list checks across
+    ///   its items.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
+        if let Some(field) = self.fields().find(|field| field.is_distinct()) {
+            return Err(SchemaError::DistinctOutsideList { field: [field.name()] });
+        }
+        self.check_fields(required)
+    }
+
+    /// [`check`](Self::check) for the form that a list's items fill, whose fields may be distinct.
+    pub(crate) fn check_item_form(&self) -> Result<(), SchemaError> {
+        self.check_fields(&[])
+    }
+
+    fn check_fields(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = expression_cycle(&fields) {
             return Err(SchemaError::ExpressionCycle(cycle));
@@ -95,6 +109,11 @@ pub enum SchemaError {
         /// The column of the names.
         names: &'static str,
     },
+    /// The field is distinct, which only a list's items can be.
+    DistinctOutsideList {
+        /// The field.
+        field: [&'static str; 1],
+    },
 }
 
 impl SchemaError {
@@ -104,7 +123,8 @@ impl SchemaError {
             Self::RequiredColumns(fields) | Self::ExpressionCycle(fields) => fields,
             Self::InvalidRegex { field, .. }
             | Self::MissingFileNames { field, .. }
-            | Self::UnlabelledSearchResults(field) => field,
+            | Self::UnlabelledSearchResults(field)
+            | Self::DistinctOutsideList { field } => field,
         }
     }
 }
@@ -149,6 +169,12 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` keeps its files' names in `{names}`, which no field of the form writes: add \
                  `Hidden::new(..)` of that column beside it",
+                field[0]
+            ),
+            Self::DistinctOutsideList { field } => write!(
+                f,
+                "`{}` is `distinct()`, which only a list checks across its items: a field outside any repeater or \
+                 builder holds one value, so drop the setter, or use `unique` for a column",
                 field[0]
             ),
         }

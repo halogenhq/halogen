@@ -26,7 +26,7 @@ use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::Infolist;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, Form, FormData, Operation, StoredFiles};
+use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::http::PanelUser;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, origin, to_wire};
 use crate::navigation::{Badge, NavigationParent};
@@ -662,7 +662,13 @@ impl<R: StoreResource> StoreParts<R> {
         let record = stored.map(Value::Object);
         let key = except.map(Value::String);
         let files = input
-            .store_files(form, &self.labels.slug, record.as_ref(), key.as_ref())
+            .store_files(
+                form,
+                &self.labels.slug,
+                record.as_ref(),
+                key.as_ref(),
+                &ItemKeys::default(),
+            )
             .await?;
         let data = input.take_data();
         input.finish()?;
