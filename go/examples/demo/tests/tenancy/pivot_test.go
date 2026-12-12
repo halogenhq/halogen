@@ -1,0 +1,76 @@
+package tenancy
+
+import (
+	"context"
+	"strconv"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+	"demo/tests"
+)
+
+// Records owned through a join table, with a fixture panel, the press desk
+// at /press, and its roster of the staff, whom the join table of their
+// titles links to each title they work for: no two of a title's staff share
+// a name, while two titles may each have someone of the same name. The
+// publisher shares every venue between its titles, so the reference app
+// places no record owned through a join table.
+
+func anyone() auth.Ability[models.User] {
+	return func(context.Context, *models.User) error { return nil }
+}
+
+func anyoneOf(*models.User) auth.Ability[models.User] {
+	return anyone()
+}
+
+// rosterDesk returns the fixture panel, whose roster is owned through the
+// staff's titles.
+func rosterDesk() *halogen.Panel[models.User] {
+	roster := halogen.NewResource[models.User, models.User]().
+		Slug("roster").
+		TenantOwnershipRelationship(func(u *models.User) *[]models.Publication { return &u.Publications }).
+		WithoutCreatePage().
+		Policy(halogen.Policy[models.User, models.User]{ViewAny: anyone, Create: anyone, Update: anyoneOf, Delete: anyoneOf}).
+		Form(func(u *models.User) *form.Form {
+			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255).Unique())
+		}).
+		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
+
+	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
+		Tenant[models.Publication]().
+		Resources(roster)
+}
+
+func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk()))
+	ctx := client.Context()
+	member := func(name, email string, publication *models.Publication) *models.User {
+		user := create(t, ctx, &models.User{Name: name, Email: email, Password: "unused", Role: models.RoleAuthor})
+		if err := model.Attach(ctx, publication, "users", user.ID); err != nil {
+			t.Fatal(err)
+		}
+		return user
+	}
+	member("Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
+	first := member("Lan Pham", "lan.pham@forge.example.test", title(t, ctx, "forge"))
+	second := member("Hoa Le", "hoa.le@forge.example.test", title(t, ctx, "forge"))
+	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin").WithoutRedirects()
+	rename := func(user *models.User) string { return "/press/forge/roster/" + strconv.FormatInt(user.ID, 10) }
+
+	// The Anvil's Mai Tran leaves the name free at The Forge.
+	admin.PatchJSON(rename(first), map[string]any{"name": "Mai Tran"}).AssertFound()
+	admin.PatchJSON(rename(second), map[string]any{"name": "Mai Tran"}).
+		AssertUnprocessable().
+		AssertInvalid("name")
+}

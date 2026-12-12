@@ -786,13 +786,21 @@ func optionText(value any) string {
 }
 
 // unique returns the rule that no other record of the resource's holds the
-// value of field's column: of the request's tenant's records, under a
+// value of field's column: of the request's tenant's records, by the column
+// that holds the tenant or the join table that links its records, under a
 // tenant, as two titles may each have a tag of the same name, and of those
 // that the field's UniqueWhere keeps.
 func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M) model.UniqueRule[M] {
 	unique := model.Unique[M](field.Field.Column).Ignore(record)
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		unique = unique.Where(r.ownerField.Column, tenant.Key)
+	if tenant, ok := tenantOf(ctx); ok {
+		switch {
+		case r.ownerField != nil:
+			unique = unique.Where(r.ownerField.Column, tenant.Key)
+		case r.ownedBy != nil && r.ownedBy.by == ownedByPivot:
+			unique = unique.WhereGroup(func(builder *model.Builder[M]) *model.Builder[M] {
+				return r.tenantScope(builder, tenant.Key)
+			})
+		}
 	}
 	if scope, ok := field.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); ok {
 		unique = unique.WhereGroup(scope)
