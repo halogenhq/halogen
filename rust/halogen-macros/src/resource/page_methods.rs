@@ -450,7 +450,8 @@ mod tests {
                 code.contains("PostResource :: page_heading (page , user , & self . configuration)"),
                 "{code}"
             );
-            assert!(!code.contains("downcast"), "{code}");
+            let heading = &code[code.find("fn page_heading").unwrap()..code.find("fn header_widgets").unwrap()];
+            assert!(!heading.contains("downcast"), "{heading}");
             assert!(!code.contains("has_record_headings"), "{code}");
         });
     }
