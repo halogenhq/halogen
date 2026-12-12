@@ -233,7 +233,12 @@ test('the posts table', async ({ page, browser, run }) => {
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/forge/posts');
     await rows(viewer).first().waitFor();
-    await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
+    const count = await rows(viewer).count();
+    await expect(
+        rows(viewer).getByRole('checkbox', { name: 'Comments open', exact: true, disabled: true }),
+        'each viewer row shows whether comments are open without allowing a change',
+    ).toHaveCount(count);
+    await expect(viewer.getByRole('checkbox'), 'a viewer has no selection checkboxes').toHaveCount(count);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Open actions' }), 'and no row actions').toHaveCount(0);
     await viewer.context().close();
