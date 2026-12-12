@@ -12,7 +12,7 @@ prerequisites:
 filament: BulkAction
 ---
 
-Move a long action to the queue while the team keeps using the panel. Register [database notifications](../notifications/database.md) first, since the run tells its user how it went in one.
+A queued action goes back at once with a toast that says it's running, and the team keeps using the panel while workers run it. Register [database notifications](../notifications/database.md) first, since the run tells its user how it went in one.
 
 ## Queue the action
 
@@ -20,7 +20,9 @@ Call `Queued` on the definition of a record or bulk action:
 
 ::include[../../../go/examples/shop/docs/actions/queued-actions/admin/archive_selected.go#actions/queued-actions/1]{meta='title="admin/archive_selected.go"'}
 
-List it as any bulk action, with `action.NewBulkAction(ArchiveSelected{})` in the table's `ToolbarActions`. The request checks the input and the user's access before it dispatches a queue batch, then goes back at once with a toast that says the action is running. A record action queues one job. A bulk action freezes the selected route keys in jobs of 100 records each, up to 100,000 records.
+List it as any bulk action, with `action.NewBulkAction(ArchiveSelected{})` in the table's `ToolbarActions`. The request checks the input and the user's access, dispatches a queue batch and goes back with its toast. A record action queues one job. A bulk action freezes the selected route keys, up to 100,000 records, and runs them in jobs of 100 records each.
+
+An `Atomic` bulk action runs on every selected record or on none, so its run is one job that writes the whole selection in one transaction: a failure on any record rolls back the others, and the notification counts them as not attempted.
 
 The same action queues from a relation manager's rows or toolbar, whose jobs are the manager's own. A form action, which runs beside a field as the form changes, and an action on no record don't queue, and the panel refuses either at boot.
 
@@ -29,6 +31,8 @@ The same action queues from a relation manager's rows or toolbar, whose jobs are
 Each job reloads the user and the records, checks the panel's access ability and the user's membership of the tenant, then runs `Authorize` on each record again. A record that was deleted, left the resource's scope or became forbidden while it waited is skipped, with the denial's message as its reason. A relation manager's job binds the manager to its owner record again, as the owner's edit page does, and reads each record among the owner's related records.
 
 A denial that holds for the whole run, such as a user who left the tenant, fails the job for good instead of retrying it. The batch keeps the panel, the tenant, the locale and the time zone of the request that queued it, so the job's messages and dates read as the request's would. Queued work runs without the 20-second budget that a bulk run inside a request has.
+
+A job dispatches the events that the same run inside a request dispatches: `ActionRan` for a record action's record, and `BulkActionRan` for each record of a bulk run, with the run's ID as its `Batch`.
 
 ## Follow and cancel a run
 

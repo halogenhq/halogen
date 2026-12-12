@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the processes that finish the panel's queued work and remove expired working data. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers, and its scheduled pruning removes the working data that outlives it. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 
@@ -23,10 +23,10 @@ laravel queue:work
 | Panel work | What the worker runs |
 |---|---|
 | Account mail | Password reset and email verification messages. |
-| [Queued actions](../actions/queued-actions.md) | A queue batch of jobs of 100 records, then a job that sends the database notification that sums the run up. |
+| [Queued actions](../actions/queued-actions.md) | A queue batch of jobs of 100 records, or of one job for an atomic action's whole selection, then a job that sends the database notification that sums the run up. |
 | Queued and Excel exports | A job that plans the export by freezing the keys of its records, then a queue batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
-| Imports | A durable workflow that dispatches queue batches of jobs, each writing a chunk of rows, then notifies the user. |
-| [Broadcasting](realtime.md) | The delivery of events after committed writes, and of the progress of each user's queued runs. |
+| Imports | A durable workflow that dispatches queue batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
+| [Broadcasting](realtime.md) | The delivery of events after committed writes, and of the progress of each user's queued runs, an import's end included. |
 
 A relation manager's export and import run the same jobs as a resource's, over its owner's related records.
 
@@ -54,6 +54,8 @@ The `imported_rows` table holds each row that a running import has written, by t
 
 Each row commits with its receipt, so a chunk that runs again skips the rows it wrote. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. The user follows an import among their queued runs and can cancel it there. A retry resumes at the failed step and keeps the input and the receipts. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
 
+A batch's callback resumes the run once the batch finishes. The queue runs that callback once and logs its error, so the run also reads the batch from the job batch tables after every ten minutes without a resume, and goes on once the batch finished or was pruned. An import whose callback failed finishes at most ten minutes late.
+
 ```shell
 laravel workflow:list --name halogen.import:models.User --attribute resource=customers
 laravel workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
@@ -71,7 +73,7 @@ Run `schedule:run` every minute, or `schedule:work` as a process. Each panel sch
 | Data | Removal rule |
 |---|---|
 | Unclaimed uploads | Older than one day. |
-| Export and import files, abandoned work files included | Older than the panel's `ExportsRetention`, seven days by default. Old imports' row receipts go with them. |
+| Export and import files, abandoned work files included | Older than the panel's `ExportsRetention`, seven days by default. The row receipts of the panel's imports that started as long ago go with them, and another panel's stay for as long as its own retention says. |
 | Activity log entries | Older than the panel's `ActivityLogRetention`, when it is set; otherwise they stay. |
 
 ## See also
