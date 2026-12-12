@@ -33,10 +33,11 @@ pub(crate) struct Manager {
     pub join_row: Option<JoinRowForm>,
 }
 
-/// A manager's `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: the join row and the columns that
-/// its body names, whose setters write the attached rows.
+/// A manager's `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: the join row, its model's name and
+/// the columns that its body names, whose setters write the attached rows.
 pub(crate) struct JoinRowForm {
     pub row: Type,
+    pub name: Ident,
     pub columns: Vec<Ident>,
 }
 
@@ -355,11 +356,11 @@ fn join_row_form(function: &syn::ImplItemFn) -> syn::Result<JoinRowForm> {
     let Type::Path(path) = &row else {
         return Err(syn::Error::new_spanned(&row, usage));
     };
-    let ident = &path.path.segments.last().expect("a path has a segment").ident;
-    let mut finder = Columns(ident, Vec::new());
+    let name = path.path.segments.last().expect("a path has a segment").ident.clone();
+    let mut finder = Columns(&name, Vec::new());
     finder.visit_block(&function.block);
     let columns = finder.1;
-    Ok(JoinRowForm { row, columns })
+    Ok(JoinRowForm { row, name, columns })
 }
 
 /// Where `header_actions`, `record_actions` and `toolbar_actions` name the actions that depend on the
@@ -434,49 +435,52 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     relation(owner).attach(record).await
                 }
             },
-            Some(JoinRowForm { row, columns }) => quote! {
-                /// Attaches `record` to `owner`, through the relation's join table, with the join row's
-                /// defaults.
-                async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
-                    attach_joined(owner, record, ::core::convert::From::from(<#row>::values())).await
-                }
-
-                /// Attaches `record` to `owner`, through the relation's join table, with `values` in
-                /// its join row.
-                async fn attach_joined(
-                    owner: &OwnerModel,
-                    record: &ResourceModel,
-                    values: ::laravel::model::JoinValues<#row>,
-                ) -> ::laravel::Result<()> {
-                    #relation
-                    relation(owner).attach((record, values)).await
-                }
-
-                /// The join row's values that the fields of `form`, the manager's `join_row_form`,
-                /// take from `input`, the attach modal's, once they pass the fields' rules.
-                async fn join_values(
-                    form: &::halogen::form::Form<#row>,
-                    user: &#user,
-                    input: &::halogen::json::Map<::std::string::String, Value>,
-                ) -> ::laravel::Result<::laravel::model::JoinValues<#row>> {
-                    fn decode<T: ::halogen::form::FormValue>(
-                        _: ::laravel::model::Column<#row, T>,
-                        value: Value,
-                    ) -> ::laravel::Result<T::Input> {
-                        T::decode(value).ok_or_else(|| ::laravel::abort(422))
+            Some(JoinRowForm { row, columns, .. }) => {
+                let mutable = (!columns.is_empty()).then(|| quote!(mut));
+                quote! {
+                    /// Attaches `record` to `owner`, through the relation's join table, with the join row's
+                    /// defaults.
+                    async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
+                        attach_joined(owner, record, ::core::convert::From::from(<#row>::values())).await
                     }
-                    let mut values = ::halogen::relation_manager::validate_join_row(form, user, input).await?;
-                    let mut row = <#row>::values();
-                    #(
-                        if let ::core::option::Option::Some(value) =
-                            values.remove(::halogen::ModelColumn::name(&<#row>::#columns))
-                        {
-                            row = row.#columns(decode(<#row>::#columns, value)?);
+
+                    /// Attaches `record` to `owner`, through the relation's join table, with `values` in
+                    /// its join row.
+                    async fn attach_joined(
+                        owner: &OwnerModel,
+                        record: &ResourceModel,
+                        values: ::laravel::model::JoinValues<#row>,
+                    ) -> ::laravel::Result<()> {
+                        #relation
+                        relation(owner).attach((record, values)).await
+                    }
+
+                    /// The join row's values that the fields of `form`, the manager's `join_row_form`,
+                    /// take from `input`, the attach modal's, once they pass the fields' rules. A value
+                    /// that doesn't decode into its column's type is its field's error.
+                    async fn join_values(
+                        form: &::halogen::form::Form<#row>,
+                        user: &#user,
+                        input: &::halogen::json::Map<::std::string::String, Value>,
+                    ) -> ::laravel::Result<::laravel::model::JoinValues<#row>> {
+                        fn take<T: ::halogen::form::FormValue>(
+                            values: &mut ::halogen::macro_support::FormInput,
+                            column: ::laravel::model::Column<#row, T>,
+                        ) -> ::core::option::Option<T::Input> {
+                            values.take::<T>(column.name())
                         }
-                    )*
-                    ::core::result::Result::Ok(::core::convert::From::from(row))
+                        let #mutable values = ::halogen::relation_manager::validate_join_row(form, user, input).await?;
+                        let #mutable row = <#row>::values();
+                        #(
+                            if let ::core::option::Option::Some(value) = take(&mut values, <#row>::#columns) {
+                                row = row.#columns(value);
+                            }
+                        )*
+                        values.finish()?;
+                        ::core::result::Result::Ok(::core::convert::From::from(row))
+                    }
                 }
-            },
+            }
         }
     });
     let detach_fn = uses.detach.map(|span| {
@@ -582,12 +586,17 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     });
     let (join_row_field, join_row_construct) = match join_row {
-        Some(JoinRowForm { row, .. }) => (
+        Some(JoinRowForm { row, name, columns }) => (
             quote!(join_row_form: ::halogen::form::Form<#row>,),
             quote! {
                 join_row_form: {
                     let form = Self::join_row_form(::halogen::form::Form::new());
-                    problems.extend(::halogen::relation_manager::join_row_problems(::core::stringify!(#resource), &form));
+                    problems.extend(::halogen::relation_manager::join_row_problems(
+                        ::core::stringify!(#resource),
+                        ::core::stringify!(#name),
+                        &form,
+                        &[#(<#row>::#columns.name()),*],
+                    ));
                     form
                 },
             },
@@ -1560,12 +1569,17 @@ mod tests {
             "{expanded}"
         );
         assert!(
-            expanded.contains("row = row . lead_editor (decode (< Beat > :: lead_editor , value) ?)"),
+            expanded.contains("take (& mut values , < Beat > :: lead_editor)"),
             "{expanded}"
         );
+        assert!(expanded.contains("row = row . since (value)"), "{expanded}");
         assert!(
-            expanded.contains("row = row . since (decode (< Beat > :: since , value) ?)"),
-            "{expanded}"
+            expanded.contains("values . finish () ?"),
+            "a value that doesn't decode is its field's error: {expanded}"
+        );
+        assert!(
+            expanded.contains("< Beat > :: lead_editor . name ()"),
+            "the boot check refuses a field of a column that the body doesn't name: {expanded}"
         );
         assert!(
             expanded.contains("join_row_form : :: halogen :: form :: Form < Beat >"),

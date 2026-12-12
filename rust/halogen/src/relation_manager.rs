@@ -46,7 +46,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::RecordLessAction;
-use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads};
+use crate::action::form_action::form_actions_problem;
+use crate::form::state::{after_validation_problem, live_fields_problem};
+use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
@@ -892,15 +894,15 @@ impl HeaderAction {
 /// link.
 pub const LINKED: &str = "records";
 
-/// The values that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
-/// attach modal's, once they pass the fields' rules, as the fields write them.
+/// The input that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
+/// attach modal's, once it passes the fields' rules, for the attach to take column by column.
 pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
     form: &Form<J>,
     user: &U,
     input: &Map<String, Value>,
-) -> laravel::Result<Map<String, Value>> {
+) -> laravel::Result<FormInput> {
     let unique = |_| -> Rule { unreachable!("the boot check refuses a join-row form's unique field") };
-    let validated = FormInput::validate(
+    FormInput::validate(
         form,
         Operation::Create,
         user,
@@ -911,27 +913,52 @@ pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
         &[],
         unique,
     )
-    .await?;
-    Ok(validated.into_values())
+    .await
 }
 
-/// What `manager`'s `join_row_form` holds that a join row can't take: a `unique` field, since the
-/// join table's own unique index decides, a relationship select, whose choices no resource of the
-/// join row scopes, and a file field, which a manager's modal doesn't upload.
-pub fn join_row_problems<J: 'static>(manager: &str, form: &Form<J>) -> Vec<String> {
+/// What keeps `form`, `manager`'s `join_row_form`, from filling the rows of the join row `row` that
+/// the attach writes through `columns`, those that the form's body names: what [`Form::check`] and
+/// an action's modal refuse, a field of another column, a `unique` field, which the join table's
+/// index decides, a relationship select, whose records no resource of the join row scopes, and a
+/// select that loads its options or a file field, which the attach modal doesn't serve.
+pub fn join_row_problems<J: 'static>(manager: &str, row: &str, form: &Form<J>, columns: &[&str]) -> Vec<String> {
     let mut problems = Vec::new();
+    if let Err(error) = form.check(&[]) {
+        problems.push(format!("{manager}'s `join_row_form`: {error}"));
+    }
+    let modal = format!("{manager}'s attach modal");
+    problems.extend(live_fields_problem(form, &modal));
+    problems.extend(after_validation_problem(form, &modal));
+    problems.extend(form_actions_problem(form, &modal));
     for field in form.fields() {
         let name = field.name();
+        if !columns.contains(&name) {
+            problems.push(format!(
+                "{manager} can't save the join-row field `{name}`: write its column as `{row}::{name}` in \
+                 `join_row_form()`"
+            ));
+        }
         if field.is_unique() || field.has_unique_in() {
             problems.push(format!(
                 "{manager}'s `join_row_form` checks `{name}` with `unique`, which a join row can't take: \
                  give the join table a unique index"
             ));
         }
+    }
+    let fields = form
+        .fields()
+        .map(|field| (field.name().to_owned(), field))
+        .chain(item_form_fields(form.fields()));
+    for (path, field) in fields {
         if field.relationship().is_some() {
             problems.push(format!(
-                "{manager}'s `join_row_form` has `{name}` as a relationship select, whose records no resource \
+                "{manager}'s `join_row_form` has `{path}` as a relationship select, whose records no resource \
                  of the join row scopes: give it `options`"
+            ));
+        } else if field.options_from().is_some() || field.search_options().is_some() {
+            problems.push(format!(
+                "{manager}'s `join_row_form` has `{path}` load its options from the server, which the attach \
+                 modal doesn't serve: give it `options`"
             ));
         }
     }
@@ -1449,6 +1476,44 @@ mod tests {
                 { "slug": "news", "name": "News", "lead_editor": true },
                 { "slug": "tutorials", "name": "Tutorials", "lead_editor": null },
             ])
+        );
+    }
+
+    #[test]
+    fn a_join_row_form_holds_only_what_the_attach_writes() {
+        use crate::form::{Select, TextInput, Toggle};
+        use crate::model_column::fixtures::Post;
+
+        let problems =
+            |form: &Form<Post>, columns: &[&str]| join_row_problems("BeatsRelationManager", "Beat", form, columns);
+        let form = || Form::<Post>::new().components((Toggle::new(Post::PUBLISHED), TextInput::new(Post::TITLE)));
+        assert!(problems(&form(), &["published", "title"]).is_empty());
+        // A field that a helper adds is no column of the body's, whose value the attach would drop.
+        assert_eq!(
+            problems(&form(), &["published"]),
+            [
+                "BeatsRelationManager can't save the join-row field `title`: write its column as `Beat::title` in \
+              `join_row_form()`"
+            ]
+        );
+
+        let invalid = Form::<Post>::new().components((TextInput::new(Post::TITLE).regex("("),));
+        let found = problems(&invalid, &["title"]);
+        assert!(
+            found[0].starts_with("BeatsRelationManager's `join_row_form`: `title` has an invalid regex `(`: "),
+            "{found:?}"
+        );
+
+        let loaded = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            Select::new(Post::TITLE).options_with(Post::PUBLISHED, |_: bool| async { Ok([("a", "A")]) }),
+        ));
+        assert_eq!(
+            problems(&loaded, &["published", "title"]),
+            [
+                "BeatsRelationManager's `join_row_form` has `title` load its options from the server, which the \
+              attach modal doesn't serve: give it `options`"
+            ]
         );
     }
 }
