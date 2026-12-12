@@ -103,7 +103,7 @@ help: `Responsive<ColumnSpan>` implements trait `From<T>`
 note: required by a bound in `halogen::form::Section::<C>::column_span`
   --> src/form/layouts/section.rs
    |
-   | impl<C: ?Sized> Section<C> {
+   | impl<C: LayoutChild + ?Sized> Section<C> {
 ...
    |     pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
    |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::column_span`
