@@ -8,10 +8,14 @@ import (
 
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
+	"go.laravel.com/workflowtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -29,7 +33,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := queuetest.New(client)
+	queue, workflows := queuetest.New(client), workflowtest.New(client)
 
 	// The organizer's sheet names the address "E-mail", which the import
 	// guesses, and leaves a known reader's last name blank, which keeps the
@@ -42,12 +46,13 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 		AssertRedirect("/admin/forge/subscribers").
 		AssertFlash("toasts.0.title", "Import started").
 		AssertFlash("toasts.0.body", "2 rows are being imported. You'll get a notification once they're done.")
-	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
 	}
-	halogentest.RunBatchThen(t, ctx, batch)
-	client.Attempt(halogentest.QueuedImportFinish(t, fake, "subscribers")).AssertSucceeded()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	run.Advance().AssertCompleted()
 
 	updated, err := model.Query[models.Subscriber]().Find(ctx, known.ID)
 	if err != nil {
@@ -110,7 +115,7 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := queuetest.New(client)
+	queue, workflows := queuetest.New(client), workflowtest.New(client)
 
 	// The organizer's workbook keeps the sign-ups on its first sheet and
 	// the venue's notes on another, which is no list.
@@ -144,12 +149,13 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	moderator := actAs(client.Client.NewBrowser(), "moderator")
 	halogentest.Import(moderator.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.xlsx", file.Bytes(), nil).
 		AssertRedirect("/admin/forge/subscribers")
-	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
 	}
-	halogentest.RunBatchThen(t, ctx, batch)
-	client.Attempt(halogentest.QueuedImportFinish(t, fake, "subscribers")).AssertSucceeded()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	run.Advance().AssertCompleted()
 
 	mai, err := model.Query[models.Subscriber]().WhereEq("email", "mai@example.com").First(ctx)
 	if err != nil {
@@ -200,4 +206,65 @@ func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
 	if count, err := model.Query[models.Subscriber]().WhereIn("email", []any{"carl@example.com", "dan@example.com", "not an address"}).Count(ctx); err != nil || count != 1 {
 		t.Errorf("the rows added %d readers, %v, want Carl alone", count, err)
 	}
+}
+
+// A worker that stops before it writes a chunk of a meetup's sheet leaves
+// its batch to finish without it: the import's run writes the chunk itself
+// once the batch is done, and tells the admin how it went.
+func TestAnImportWritesTheChunkThatItsWorkerLeft(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+
+	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\nbao.ngo@example.com,Bao\r\n"
+	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
+		AssertRedirect("/admin/forge/subscribers")
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	// The batch's one job never ran, as on a worker that stopped, and the
+	// queue failed it, which finishes the batch.
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	run.Advance().AssertCompleted()
+
+	if count, err := model.Query[models.Subscriber]().WhereIn("email", []any{"mai.tran@example.com", "bao.ngo@example.com"}).Count(ctx); err != nil || count != 2 {
+		t.Errorf("the import added %d of its 2 readers, %v", count, err)
+	}
+	admin, err := model.Query[models.User]().WhereEq("role", models.RoleAdmin).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &admin, func(n schema.Notification) bool {
+		return n.Title == "Import finished" && n.Body != nil && *n.Body == "2 rows imported."
+	})
+}
+
+// An admin who imports a sheet into the list while their last import there
+// still runs is asked to wait for it, which the pages show them with its
+// progress; a colleague's import runs beside it, and once the admin cancels
+// theirs, the sheet imports.
+func TestASecondImportWaitsForTheFirst(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queuetest.New(client)
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	linh := actAs(client.Client.NewBrowser(), "admin")
+	list := "/admin/forge/subscribers"
+	sheet := []byte("Email,First name\r\nmai.tran@example.com,Mai\r\n")
+
+	halogentest.Import(linh.From(list), list, "meetup.csv", sheet, nil).AssertRedirect(list)
+	page := linh.Get(list).
+		AssertProp("queuedRuns.0.label", "Import Subscribers").
+		AssertProp("queuedRuns.0.records", 1).
+		AssertProp("queuedRuns.0.progress", 0).
+		AssertProp("queuedRuns.0.isFinished", false)
+	halogentest.Import(linh.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
+		AssertUnprocessable().
+		AssertJSONPath("errors.file.0", "Your last import here is still running. Import this file once it has finished.")
+	halogentest.Import(actAs(client.Client.NewBrowser(), "moderator").From(list), list, "meetup.csv", sheet, nil).
+		AssertRedirect(list)
+
+	linh.From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
+	linh.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
+	halogentest.Import(linh.From(list), list, "meetup.csv", sheet, nil).AssertRedirect(list)
 }
