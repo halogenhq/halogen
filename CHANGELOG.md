@@ -118,6 +118,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The Columns manager applies its draft once Apply has closed it, so a slow device doesn't keep it on the page.
 - A client-side table builds once, with its features, and keeps a selection made on its first paint.
 - Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
 - Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
