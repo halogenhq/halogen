@@ -131,11 +131,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	}
 	positions, missing := r.imports.Map(rows[0], body.Mapping)
 	if len(missing) > 0 {
-		var invalid validation.Errors
-		for _, column := range missing {
-			invalid.Add("mapping."+column.Name, p.trans(req, "imports.mapping.required", map[string]string{"column": column.Label}))
-		}
-		return web.Fail(&web.InputError{Fields: invalid})
+		return web.Fail(unmapped(req, p, missing))
 	}
 	slug := r.labels.Slug
 	run := queuedImport{ID: str.ULID(), Origin: originOf(req, p, slug), Header: rows[0], Positions: positions, Rows: len(rows) - 1}
@@ -167,6 +163,65 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 		send(req)
 
 	return web.Back()
+}
+
+// unmapped returns the 422 of a mapping that leaves the required columns
+// missing without a column of the file.
+func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing []bind.ImportColumn) error {
+	var invalid validation.Errors
+	for _, column := range missing {
+		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Label}))
+	}
+
+	return &web.InputError{Fields: invalid}
+}
+
+// ImportRow writes one row of the import of the resource whose slug is
+// resource, in the panel whose ID is panel and under the tenant whose route
+// key is tenant, "" in a panel without tenants, as user, as a job of the
+// import's batch writes it, with no file, queue or notification: headers
+// are the file's headers, cells the row's, and mapping the header of the
+// file's column that each of the import's columns reads, by column, the
+// import guessing those that it leaves out. It reports whether it wrote the
+// row, and else why not, as the file of failed rows says it. It fails as
+// the import's request does: with a 404 for a resource without an import, a
+// 403 for a user whom the panel or the policy refuses, a 422 for a row
+// without a column that the import requires, and on a server's error of
+// the write. halogentest.ImportRow runs it in a test.
+func ImportRow[U auth.Authenticatable](ctx context.Context, panel, tenant, resource string, user *U, headers, cells []string, mapping map[string]string) (bool, string, error) {
+	at := origin{Panel: panel, Tenant: tenant, Resource: resource}
+	p, moves, ctx, err := resume(ctx, at, user)
+	if err != nil {
+		return false, "", err
+	}
+	at.Owner = auth.ID(ctx)
+	if tenant, ok := tenantOf(ctx); ok {
+		at.TenantKey = fmt.Sprint(tenant.key)
+	}
+	chosen := make(map[string]*string, len(mapping))
+	for column, header := range mapping {
+		chosen[column] = &header
+	}
+
+	return moves.importOne(ctx, p, at, headers, cells, chosen)
+}
+
+// importOne writes cells, a row of a file whose header is headers, as a job
+// of the import writes it, once the user on ctx may import: with the file's
+// columns that mapping and the import's guesses choose.
+func (r *Resource[M, U]) importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
+	if r.imports == nil {
+		return false, "", web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	if err := r.authorizeImport(ctx); err != nil {
+		return false, "", err
+	}
+	positions, missing := r.imports.Map(headers, mapping)
+	if len(missing) > 0 {
+		return false, "", unmapped(ctx, p, missing)
+	}
+
+	return r.importRow(ctx, p, &queuedImport{Origin: at, Header: headers, Positions: positions}, cells)
 }
 
 // readImport returns the rows of upload, the header's first, or the 422

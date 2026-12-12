@@ -1,6 +1,7 @@
 package audience
 
 import (
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/halogentest"
 
@@ -158,5 +160,44 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	}
 	if after, err := model.Query[models.Subscriber]().Count(ctx); err != nil || after != before+1 {
 		t.Errorf("the list holds %d readers, %v, want %d: the other sheet is no list", after, err, before+1)
+	}
+}
+
+func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	staff := func(role models.Role) *models.User {
+		member, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &member
+	}
+	moderator, author := staff(models.RoleModerator), staff(models.RoleAuthor)
+	importRow := func(user *models.User, email string) (halogentest.ImportOutcome, error) {
+		return halogentest.ImportRow(t, ctx, "admin", "forge", "subscribers", user, [][2]string{{"Email", email}, {"First name", "Carl"}}, nil)
+	}
+
+	if outcome, err := importRow(moderator, "Carl@Example.com"); err != nil || outcome != halogentest.ImportOutcomeImported() {
+		t.Fatalf("Carl's row is %v, %v", outcome, err)
+	}
+	carl, err := model.Query[models.Subscriber]().WhereEq("email", "carl@example.com").First(ctx)
+	if err != nil {
+		t.Fatalf("Carl isn't on the list: %v", err)
+	}
+	if carl.Source != "import" || carl.Status != models.SubscriberStatusPending {
+		t.Errorf("Carl is %+v", carl)
+	}
+	want := halogentest.ImportOutcomeFailed("The email field must be a valid email address.")
+	if outcome, err := importRow(moderator, "not an address"); err != nil || outcome != want {
+		t.Errorf("the row without an address is %v, %v, want %v", outcome, err, want)
+	}
+
+	// A writer never sees the readers, so imports none.
+	if _, err := importRow(author, "dan@example.com"); web.StatusOf(err) != http.StatusForbidden {
+		t.Errorf("a writer's row fails with %v, want a 403", err)
+	}
+	if count, err := model.Query[models.Subscriber]().WhereIn("email", []any{"carl@example.com", "dan@example.com", "not an address"}).Count(ctx); err != nil || count != 1 {
+		t.Errorf("the rows added %d readers, %v, want Carl alone", count, err)
 	}
 }

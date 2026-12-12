@@ -195,6 +195,7 @@ type transfers[U auth.Authenticatable] interface {
 	storeImport(p *Panel[U], req *web.Request) *web.Response
 	importFailures(p *Panel[U], req *web.Request) *web.Response
 	importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error
+	importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
 	finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error
 }
 
