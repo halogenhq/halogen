@@ -184,7 +184,7 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				allowed, err = isAllowed(sub.nested.AuthorizeViewAny(r))
 			}
-			item = schema.SubNavigationItem{Label: sub.nested.Labels().NavigationLabel, Icon: sub.nested.NavigationItem("").Icon, URL: base + "/" + sub.key}
+			item = schema.SubNavigationItem{Label: sub.nested.Labels().In(r).NavigationLabel, Icon: sub.nested.NavigationItem(r, "").Icon, URL: base + "/" + sub.key}
 		}
 		if err != nil {
 			return nil, err

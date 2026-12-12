@@ -174,7 +174,7 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (AnyRe
 			return setField(reflect.ValueOf(record).Elem().FieldByIndex(field), owner)
 		},
 	}
-	labels := parent.Labels()
+	labels := parent.Labels().In(ctx)
 	path := labels.Slug + "/" + url.PathEscape(key)
 	bound.labels.Slug = path + "/" + r.labels.Slug
 	bound.declared.Slug = bound.labels.Slug

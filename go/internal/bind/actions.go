@@ -161,8 +161,11 @@ type Action struct {
 	LabelKey string
 	// LabelReplace is the values of the label's :placeholders.
 	LabelReplace map[string]string
-	Builtin      Builtin
-	Kind         ActionKind
+	// LabelFunc, when set, returns the label that an application's catalog
+	// gives, in the locale of ctx.
+	LabelFunc func(ctx context.Context) string
+	Builtin   Builtin
+	Kind      ActionKind
 	// Visible, when set, says whether the action shows on record.
 	Visible func(ctx context.Context, record any) bool
 	// Disabled, when set, says whether the action shows disabled on record.

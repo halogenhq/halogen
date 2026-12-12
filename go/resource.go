@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -141,7 +142,12 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// withoutCreate keeps a registration that creates nothing from offering
 	// a create.
 	withoutCreate bool
-	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	// withoutView keeps a registration from showing its records' View page.
+	withoutView bool
+	// store, when set, keeps the resource's records in place of a model's
+	// table.
+	records *recordStore[M, U]
+	heading func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
 
 	// What Boot resolves, once.
 	booted       bool
@@ -213,24 +219,36 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 	return r
 }
 
-// ModelLabel sets the name of one record, such as "product".
-func (r *Resource[M, U]) ModelLabel(label string) *Resource[M, U] {
-	r.labels.ModelLabel = label
+// WithoutViewPage leaves out the records' View page: its route answers a
+// 404, and the list and the edit page link to no View page.
+func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
+	r.withoutView = true
 
 	return r
 }
 
-// PluralModelLabel sets the name of several records, such as "products".
-func (r *Resource[M, U]) PluralModelLabel(label string) *Resource[M, U] {
-	r.labels.PluralModelLabel = label
+// ModelLabel sets the name of one record, such as "product": words, or a
+// catalog's label, which reads in the request's locale:
+//
+//	drafts.ModelLabel(portal.Label(PortalPost))
+func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.ModelLabel, r.labels.catalog.model = wordsOf(label)
+
+	return r
+}
+
+// PluralModelLabel sets the name of several records, such as "products":
+// words, or a catalog's label.
+func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
 
 	return r
 }
 
 // NavigationLabel sets the label of the resource's item in the panel's
-// navigation, such as "Products".
-func (r *Resource[M, U]) NavigationLabel(label string) *Resource[M, U] {
-	r.labels.NavigationLabel = label
+// navigation, such as "Products": words, or a catalog's label.
+func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
 
 	return r
 }
@@ -314,6 +332,9 @@ func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 // databaseTransactions reports whether the resource's writes run in a
 // transaction of their own, given panel, whether the panel's do.
 func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
+	if r.records != nil {
+		return false
+	}
 	return panel && !r.withoutTransactions
 }
 
@@ -809,17 +830,27 @@ func (r *Resource[M, U]) Boot() error {
 
 func (r *Resource[M, U]) boot() []error {
 	modelType := reflect.TypeFor[M]()
-	key, err := bind.KeyColumn(modelType)
-	if err != nil {
-		return []error{err}
+	if r.records == nil {
+		key, err := bind.KeyColumn(modelType)
+		if err != nil {
+			return []error{err}
+		}
+		r.keyColumn, r.routeKey = key, key
+		if named, ok := any(new(M)).(interface{ RouteKeyName() string }); ok {
+			r.routeKey = named.RouteKeyName()
+		}
 	}
-	r.keyColumn, r.routeKey = key, key
-	if named, ok := any(new(M)).(interface{ RouteKeyName() string }); ok {
-		r.routeKey = named.RouteKeyName()
-	}
+	var err error
 
 	problems := r.policyProblems()
 	probe, p := bind.NewProbe[M]()
+	if r.records != nil {
+		key, err := r.records.key(probe, p)
+		if err != nil {
+			return append(problems, fmt.Errorf("its store's key: %w", err))
+		}
+		r.keyColumn, r.routeKey = key.Column, key.Column
+	}
 	if r.title != nil {
 		field, err := r.title(probe, p)
 		if err != nil {
@@ -935,6 +966,9 @@ func (r *Resource[M, U]) boot() []error {
 	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
+	if r.records != nil {
+		problems = append(problems, r.bootStore(table)...)
+	}
 
 	return problems
 }
@@ -1024,6 +1058,9 @@ func (r *Resource[M, U]) RouteKeyName() string {
 
 // RouteKey returns the record's segment in the resource's URLs.
 func (r *Resource[M, U]) RouteKey(record any) (string, error) {
+	if r.records != nil {
+		return r.storedKey(record.(*M))
+	}
 	key, err := model.RouteKey(record, r.routeKey)
 	if err != nil {
 		return "", err
@@ -1034,6 +1071,10 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 
 // RecordKey returns the record's key, as the write events carry it.
 func (r *Resource[M, U]) RecordKey(record any) (any, error) {
+	if r.records != nil {
+		return columnValue(record, r.keyColumn)
+	}
+
 	return model.RouteKey(record, r.keyColumn)
 }
 
@@ -1054,6 +1095,8 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
+	labels := r.labels.In(ctx)
+	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = labels.ModelLabel, labels.PluralModelLabel, labels.NavigationLabel
 	if err := r.declareActions(ctx, &declared); err != nil {
 		return schema.Resource{}, err
 	}
@@ -1214,6 +1257,10 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
+	if r.records != nil {
+		return r.storedListing(req, query)
+	}
+
 	return r.index(req, r.trashScope(req, query), query, 0)
 }
 
@@ -1330,6 +1377,9 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 // alone, up to one past the table's CountLimit.
 func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error) {
 	counts := map[string]int64{}
+	if r.records != nil {
+		return counts, nil
+	}
 	for _, tab := range r.list.Tabs {
 		if !tab.BadgeCount {
 			continue
@@ -1411,6 +1461,9 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 // Find returns the record whose route key is key, within the resource's
 // scope.
 func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
+	if r.records != nil {
+		return r.findStored(ctx, key)
+	}
 	record, err := r.includingTrash(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
 	if err != nil {
 		return nil, err
@@ -1547,6 +1600,9 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 // the policy's denial, with the status and message that the policy gives it.
 // A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
+	if ability == schema.RecordAbilityView && r.withoutView {
+		return auth.DenyAsNotFound()
+	}
 	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
 		return auth.Deny("Forbidden")
 	}

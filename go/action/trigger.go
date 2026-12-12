@@ -1,10 +1,13 @@
 package action
 
 import (
+	"context"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -13,6 +16,7 @@ import (
 type trigger[T any] struct {
 	self         T
 	label        string
+	catalogLabel *i18n.Label
 	icon         schema.Icon
 	color        schema.Color
 	view         schema.ActionView
@@ -24,9 +28,16 @@ type trigger[T any] struct {
 	badge        *schema.NavigationBadge
 }
 
-// Label sets the trigger's label in place of the one its name gives.
-func (t *trigger[T]) Label(label string) T {
-	t.label = label
+// Label sets the trigger's label in place of the one its name gives: words,
+// or a catalog's label, which reads in the request's locale:
+//
+//	action.NewRecordAction(SubmitForReview{}).Label(portal.Label(PortalSubmitForReview))
+func (t *trigger[T]) Label[L i18n.Words](label L) T {
+	if catalog, ok := any(label).(i18n.Label); ok {
+		t.label, t.catalogLabel = catalog.Message(context.Background()), &catalog
+	} else {
+		t.label, t.catalogLabel = any(label).(string), nil
+	}
 
 	return t.self
 }
@@ -138,6 +149,14 @@ func (t *trigger[T]) apply(action *schema.Action, label string) {
 	flag(&action.Outlined, t.outlined)
 	if t.badge != nil {
 		action.Badge = t.badge
+	}
+}
+
+// bindLabel gives action the catalog's label that the trigger sets, which a
+// page reads in its request's locale.
+func (t *trigger[T]) bindLabel(action *bind.Action) {
+	if t.catalogLabel != nil {
+		action.LabelKey, action.LabelFunc = "", t.catalogLabel.Message
 	}
 }
 

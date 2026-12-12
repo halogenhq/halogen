@@ -51,6 +51,9 @@ func (e *ConflictError) Error() string {
 // in a transaction, with its hooks and its event, so that a link that fails
 // creates nothing.
 func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
+	if r.records != nil {
+		return r.createStored(req)
+	}
 	if _, precognitive := precognitionOf(req); precognitive || !r.links() {
 		return r.store(req)
 	}
@@ -185,6 +188,9 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 // fails saves nothing and the rows that the tree's check reads stay locked
 // until the save ends.
 func (r *Resource[M, U]) Update(req *web.Request, record any) error {
+	if r.records != nil {
+		return r.updateStored(req, record.(*M))
+	}
 	sent, ok, err := sentVersion(req)
 	if err != nil {
 		return err
@@ -354,7 +360,7 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 	if err := r.deleteRecord(ctx, deleted); err != nil {
 		return err
 	}
-	key, err := model.RouteKey(deleted, r.keyColumn)
+	key, err := r.RecordKey(deleted)
 	if err != nil {
 		return err
 	}
@@ -1114,6 +1120,11 @@ func sameJSON(a, b jsontext.Value) bool {
 // updated_at, or else a hash of attributes, the record as its edit page
 // receives it.
 func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) (schema.RecordVersion, error) {
+	if r.records != nil {
+		if version, ok := r.storedVersion(record); ok {
+			return version, nil
+		}
+	}
 	fields := reflect.ValueOf(record).Elem()
 	if r.versionField != nil {
 		return schema.IntVersion(fields.FieldByIndex(r.versionField.Index).Int()), nil

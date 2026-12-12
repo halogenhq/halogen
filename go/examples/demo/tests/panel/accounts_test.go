@@ -35,7 +35,10 @@ func TestAccountsContributorSignsUpAndVerifiesInThePortal(t *testing.T) {
 	events := eventtest.New(client)
 	guest := client.Client.NewBrowser().WithoutRedirects()
 	guest.Get("/admin/auth/github/redirect").AssertNotFound()
-	guest.Get("/write/login").AssertOK().AssertProp("registrationUrl", "http://example.com/write/register")
+	// The portal has no login page: its sign-up links to the portal, which
+	// sends a guest to the magazine's.
+	guest.Get("/write/login").AssertNotFound()
+	guest.Get("/write/register").AssertOK().AssertProp("loginUrl", "http://example.com/write")
 	body := map[string]string{"name": "Mai Ly", "email": "Mai@example.test", "password": "example-pass", "password_confirmation": "no"}
 	guest.PostJSON("/write/register", body).AssertUnprocessable().AssertInvalid("password")
 	body["password_confirmation"] = body["password"]

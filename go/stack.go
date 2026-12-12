@@ -173,6 +173,12 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 // authenticate lets a logged-in user through, and sends a guest to the
 // panel's login page, keeping the page that a GET visit asked for, which
 // the login returns them to. A request that expects JSON gets a 401.
+//
+// A panel WithoutLogin sends a guest to the application's login page, the
+// route named login, as auth.ErrUnauthenticated answers, which keeps the
+// page under the framework's own intended key for auth.RedirectIntended.
+// That page is no Inertia page, so an Inertia visit loads the page in full
+// first, which the application then takes there.
 func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 	if auth.Check(r) {
 		return next(r)
@@ -180,11 +186,24 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 	if r.ExpectsJSON() {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
+	if p.account.withoutLogin {
+		if r.Method == http.MethodGet && r.Header.Get("X-Inertia") != "" {
+			return inertia.Location(r.FullURL())
+		}
+		// Inertia's error page would answer the failure before the kernel
+		// asks the error for its response.
+		if responder, ok := auth.ErrUnauthenticated.(web.Responder); ok {
+			if res := responder.Respond(r); res != nil {
+				return res
+			}
+		}
+		return web.Fail(auth.ErrUnauthenticated)
+	}
 	if r.Method == http.MethodGet && !r.IsPrefetch() && r.HasSession() {
 		r.Session().Put(p.intendedKey(), r.FullURL())
 	}
 
-	return p.redirectAcross(p.ownURL(r, p.path+"/"+p.loginSlug()))
+	return p.redirectAcross(p.ownURL(r, p.loginPath()))
 }
 
 // intendedKey is the session key of the page that a guest asked for, which

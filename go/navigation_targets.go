@@ -84,7 +84,7 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 				if err != nil || !allowed {
 					return navigationEntry{}, false, err
 				}
-				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.NavigationItem(base)}
+				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.NavigationItem(ctx, base)}
 				if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
 					entry.badge = badged.NavigationBadge
 				}
@@ -109,9 +109,14 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 		}
 	}
 	for _, schemaPage := range pages {
-		if !clustered(schemaPage) {
-			targets = append(targets, page(schemaPage, nil))
+		if clustered(schemaPage) {
+			continue
 		}
+		var badge func(ctx context.Context) (*schema.NavigationBadge, error)
+		if badged, ok := schemaPage.(badgedPage); ok {
+			badge = badged.navigationBadge()
+		}
+		targets = append(targets, page(schemaPage, badge))
 	}
 	for _, customPage := range customPages {
 		if clustered(customPage) {

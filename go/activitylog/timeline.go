@@ -102,7 +102,7 @@ func project(ctx context.Context, res halogen.ResourceActivityLog) (*projection,
 	if err != nil {
 		return nil, err
 	}
-	pr := &projection{label: res.Labels().ModelLabel, hide: hide, actions: map[string]string{}}
+	pr := &projection{label: res.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)

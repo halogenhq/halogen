@@ -215,3 +215,27 @@ func TestMakeClusterWritesOneSharedClusterInThePanelPackage(t *testing.T) {
 	client.Command("make:halogen-cluster SiteSettings --dir staff --force").AssertSuccessful()
 	client.Command("make:halogen-cluster Website --dir ../admin").AssertFailed()
 }
+
+func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-panel ContributorPortal --renderer example.com/renderer").AssertSuccessful().
+		AssertErrorOutputContains("Created the Contributor Portal panel in `contributorportal/panel.go`.").
+		AssertErrorOutputContains("`contributorportal.Panel()`").
+		AssertErrorOutputContains("give it a rule of its own in `contributorportal/panel.go`, then open /contributor-portal")
+	assertHolds(t, read(t, base, "contributorportal/panel.go"),
+		"package contributorportal",
+		`halogen.NewPanel("contributor-portal", viewPanel())`,
+		"Renderer(renderer.New())",
+		`"app/models"`,
+		"The Contributor Portal panel admits nobody",
+	)
+	assertHolds(t, read(t, base, "contributorportal/panel_test.go"), "halogentest.AssertPanelBoots(t, contributorportal.Panel())")
+
+	client.Command("make:halogen-panel ContributorPortal --renderer example.com/renderer").AssertFailed().
+		AssertErrorOutputContains("`contributorportal/panel.go` is there already")
+	client.Command("make:halogen-panel ContributorPortal --renderer example.com/renderer --force").AssertSuccessful()
+	client.Command("make:halogen-panel Admin --renderer example.com/renderer").AssertFailed().
+		AssertErrorOutputContains("halogen:install writes the admin panel")
+	client.Command("make:halogen-panel Write").AssertFailed().AssertErrorOutputContains("--renderer names the import path")
+}

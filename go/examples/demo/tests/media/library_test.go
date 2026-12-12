@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"testing"
 
+	"go.laravel.com/eventtest"
+	"go.laravel.com/model"
 	"go.laravel.com/storage"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/models"
@@ -38,5 +41,81 @@ func TestThePhotoDeskUsesTheFileNameToBreakTiesAcrossPages(t *testing.T) {
 				t.Errorf("row %d: %+v", j, row)
 			}
 		}
+	}
+}
+
+func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
+
+	page := editor.Get(edit).AssertOK().AssertInertia("Halogen/Resources/Edit").AssertProp("record.name", "hanoi-meetup-room.jpg")
+	version := page.Prop[string]("record.version")
+	editor.Get("/admin/forge/media/hanoi-meetup-room.jpg").AssertNotFound()
+	editor.Get("/admin/forge/media/create").AssertNotFound()
+
+	editor.From(edit).WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
+		AssertRedirect("/admin/forge/media/hanoi-meetup-hall.jpg/edit")
+	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-meetup-hall.jpg")
+	editor.From("/admin/forge/media/hanoi-meetup-hall.jpg/edit").PatchJSON("/admin/forge/media/hanoi-meetup-hall.jpg", map[string]any{"name": "hanoi-meetup-crowd.jpg", "version": version}).
+		AssertUnprocessable().AssertInvalid("name")
+}
+
+func TestARenameFromAPageThatAReplacedImageOvertookIsStale(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
+	version := editor.Get(edit).AssertOK().Prop[string]("record.version")
+
+	// A colleague replaces the photo with a larger one.
+	if err := storage.Use("local").Put(ctx, "posts/hanoi-meetup-room.jpg", []byte("a larger photo of the room")); err != nil {
+		t.Fatal(err)
+	}
+	editor.From(edit).PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
+		AssertOK().
+		AssertFlash("conflict.theirs.name", "hanoi-meetup-room.jpg")
+	client.Disk("local").AssertExists("posts/hanoi-meetup-room.jpg").AssertMissing("posts/hanoi-meetup-hall.jpg")
+}
+
+func TestAnEditorDeletesOnlyAnImageThatNoArticleShows(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	events := eventtest.New(client)
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	article := `<p>The crowd.</p><img alt="The crowd" data-id="posts/hanoi-meetup-crowd.jpg">`
+	if err := model.Create(ctx, &models.Post{PublicationID: forge.ID, UserID: 3, Title: "The Hanoi meetup's crowd", Content: &article}); err != nil {
+		t.Fatal(err)
+	}
+	const list = "/admin/forge/media"
+	library := editor.From(list).WithoutRedirects()
+
+	halogentest.CallAction(library, list+"/hanoi-meetup-crowd.jpg", "delete", nil).AssertForbidden()
+	client.Disk("local").AssertExists("posts/hanoi-meetup-crowd.jpg")
+	halogentest.CallAction(library, list+"/hanoi-meetup-room.jpg", "delete", nil).AssertFound()
+	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg")
+	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordDeleted) bool {
+		return e.Resource == "media" && e.Key == "hanoi-meetup-room.jpg"
+	})
+}
+
+func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
+
+	board := as(client.Client.NewBrowser(), "viewer")
+	board.Get("/admin/forge/media").AssertOK().AssertProp("records.total", 2)
+	board.Get("/admin/forge/media/hanoi-meetup-room.jpg/edit").AssertForbidden()
+	// A refused save goes back with its denial as a toast.
+	board.From("/admin/forge/media").WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).AssertFound()
+	client.Disk("local").AssertExists("posts/hanoi-meetup-room.jpg")
+	for _, writer := range []string{"author", "contributor", "moderator"} {
+		as(client.Client.NewBrowser(), writer).Get("/admin/forge/media").AssertForbidden()
 	}
 }

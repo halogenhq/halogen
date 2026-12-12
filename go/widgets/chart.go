@@ -2,9 +2,11 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -14,6 +16,7 @@ import (
 type Chart struct {
 	chart      schema.Chart
 	emptyState *EmptyState
+	problems   []error
 }
 
 // NewChart returns an empty chart of type chartType.
@@ -113,8 +116,12 @@ func (c *Chart) YAxis(format schema.NumberFormat) *Chart {
 }
 
 // Locale formats the chart's dates and values in locale, a BCP 47 tag,
-// rather than the user's.
+// rather than the user's. A tag that isn't one, such as vi_VN, fails the
+// widget's request with the problem.
 func (c *Chart) Locale(locale string) *Chart {
+	if err := i18n.CheckTag(locale); err != nil {
+		c.problems = append(c.problems, fmt.Errorf("the chart's locale: %w", err))
+	}
 	c.chart.Locale = &locale
 
 	return c
@@ -183,6 +190,10 @@ func (*Chart) whenVisible() bool   { return true }
 func (*Chart) model() reflect.Type { return nil }
 
 func (c *Chart) data(context.Context, bind.WidgetRun) (any, error) {
+	if err := errors.Join(c.problems...); err != nil {
+		return nil, err
+	}
+
 	return c.Schema(), nil
 }
 

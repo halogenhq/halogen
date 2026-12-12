@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
+
+	"go.laravel.com/urls"
 )
 
 // defaultTimebox is the timebox unless the panel's Timebox sets one: above
@@ -27,6 +30,7 @@ type accountOptions struct {
 	timebox                    time.Duration
 	withoutRevealablePasswords bool
 	emailVerification          bool
+	withoutLogin               bool
 }
 
 // LoginRouteSlug sets the login page's path segment, login unless set, as
@@ -81,6 +85,50 @@ func (p *Panel[U]) WithoutRevealablePasswords() *Panel[U] {
 	return p
 }
 
+// WithoutLogin sends guests to the application's own login page, the route
+// named login, in place of the panel's, which the panel then leaves out. An
+// Inertia visit loads the panel's page in full, which the application then
+// takes there, and the application's login returns the guest with
+// auth.RedirectIntended, as it returns any guest that auth.Authenticate
+// stopped.
+func (p *Panel[U]) WithoutLogin() *Panel[U] {
+	p.account.withoutLogin = true
+
+	return p
+}
+
+// loginPath returns where a guest logs in: the panel's login page, or else
+// the panel's own path, which takes them to the application's.
+func (p *Panel[U]) loginPath() string {
+	if p.account.withoutLogin {
+		return p.path
+	}
+
+	return strings.TrimSuffix(p.path, "/") + "/" + p.loginSlug()
+}
+
+// loginURL returns the URL of loginPath.
+func (p *Panel[U]) loginURL(ctx context.Context) string {
+	return urls.To(ctx, p.loginPath())
+}
+
+// loginProblems returns the settings that need the panel's own login page
+// beside WithoutLogin.
+func (p *Panel[U]) loginProblems() []error {
+	if !p.account.withoutLogin {
+		return nil
+	}
+	var problems []error
+	if p.account.login != nil {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has a Login page and WithoutLogin, which leaves it no login page to show: drop one of them", p.id))
+	}
+	if p.HasSocialLogin() {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has a social login and no login page, where its buttons show: drop WithoutLogin", p.id))
+	}
+
+	return problems
+}
+
 // accountSlug returns slug, noting a problem when it isn't one path segment
 // of letters, digits, - and _.
 func (p *Panel[U]) accountSlug(slug string) string {
@@ -129,7 +177,7 @@ func (p *Panel[U]) accountSlugs() []string {
 
 // accountProblems returns what keeps the account pages from working.
 func (p *Panel[U]) accountProblems() []error {
-	return append(append(p.passwordResetProblems(), p.emailVerificationProblems()...), p.accountPageProblems()...)
+	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems())
 }
 
 // revealable returns whether the password inputs of the panel's own forms

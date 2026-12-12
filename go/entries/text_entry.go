@@ -3,7 +3,6 @@ package entries
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"halogenhq.dev/halogen/i18n"
@@ -223,15 +222,16 @@ func (e *TextEntry) Numeric(decimalPlaces int) *TextEntry {
 }
 
 // Money shows a number as an amount of currency, an ISO 4217 code such as
-// "EUR".
+// "EUR", in any case.
 func (e *TextEntry) Money(currency string) *TextEntry {
-	if len(currency) != 3 || strings.ToUpper(currency) != currency {
-		e.problems = append(e.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
+	code, err := i18n.CheckCurrency(currency)
+	if err != nil {
+		e.problems = append(e.problems, fmt.Errorf("the entry's currency: %w", err))
 	}
 	if e.text.Numeric == nil {
 		e.text.Numeric = &schema.NumberFormat{}
 	}
-	e.text.Numeric.Currency = &currency
+	e.text.Numeric.Currency = &code
 
 	return e
 }

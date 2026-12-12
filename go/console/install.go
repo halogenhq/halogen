@@ -55,6 +55,8 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	}
 	data := map[string]any{
 		"Package":       i.dir,
+		"ID":            i.dir,
+		"Title":         panelDir,
 		"Module":        module,
 		"Renderer":      i.renderer,
 		"RendererName":  name,

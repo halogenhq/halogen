@@ -26,11 +26,12 @@ import (
 	"demo/policies"
 )
 
-// vi is the Vietnamese message of each of Halogen's, the same file as the
-// Rust edition's resources/lang/halogen/vi.json.
+// Vietnamese is the Vietnamese message of each of Halogen's, the same file
+// as the Rust edition's resources/lang/halogen/vi.json, which the admin
+// panel and the contributors' portal speak.
 //
 //go:embed lang/halogen/vi.json
-var vi []byte
+var Vietnamese []byte
 
 // Panel returns the admin panel at /admin, which every staff member enters,
 // named after the application, APP_NAME. Each title's pages are under its
@@ -107,7 +108,7 @@ func Panel() *halogen.Panel[models.User] {
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().
-		Translations("vi", vi).
+		Translations("vi", Vietnamese).
 		Catalog(newsroomCatalog).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().

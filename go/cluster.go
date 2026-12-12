@@ -181,7 +181,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 				continue
 			}
 			if ok, err = isAllowed(member.AuthorizeViewAny(ctx)); ok {
-				entry.item = member.NavigationItem(base)
+				entry.item = member.NavigationItem(ctx, base)
 				if counted, has := member.(ResourceNavigationBadge); has && counted.HasNavigationBadge() {
 					entry.badge, badged = counted.NavigationBadge, member
 				}

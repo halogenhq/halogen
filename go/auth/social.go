@@ -46,6 +46,12 @@ func (a *Accounts[U, P]) SocialLogin(link func(context.Context, *social.Profile)
 	return a.panel
 }
 
+// HasSocialLogin reports whether the panel offers a social login, whose
+// buttons show on its login page.
+func (a *Accounts[U, P]) HasSocialLogin() bool {
+	return a.providers != nil
+}
+
 var providerName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func (a *Accounts[U, P]) socialProblems() []error {

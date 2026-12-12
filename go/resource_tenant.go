@@ -142,9 +142,10 @@ func (r *Resource[M, U]) WithoutTenantSubscription() *Resource[M, U] {
 func (r *Resource[M, U]) tenantSubscription() *bool { return r.subscription }
 
 // HasTenantOwnership reports whether the resource declares what holds its
-// records' tenant, or shares its records across tenants.
+// records' tenant, shares its records across tenants, or keeps them in a
+// store, which scopes them itself.
 func (r *Resource[M, U]) HasTenantOwnership() bool {
-	return r.owner != nil || r.shared
+	return r.records != nil || r.owner != nil || r.shared
 }
 
 // bootOwnership resolves what holds the resource's records' tenant over

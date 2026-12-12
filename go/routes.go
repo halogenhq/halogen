@@ -15,7 +15,8 @@ import (
 )
 
 // routes registers the panel's routes under its path, each named
-// halogen.<panel>.<name>: the login page for guests, login, and for the
+// halogen.<panel>.<name>: the language switcher, locale, in a panel whose
+// user menu offers locales, the login page for guests, login, and for the
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
@@ -50,16 +51,22 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
+		// A guest switches the language of the login page too.
+		if locale := p.localeRoute(route); locale != nil {
+			locale.Name("locale")
+		}
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
-			route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
-			route.Post("/"+p.loginSlug(), p.login)
+			if !p.account.withoutLogin {
+				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
+				route.Post("/"+p.loginSlug(), p.login)
+			}
 			p.passwordResetRoutes(route)
 		})
 		signedIn := route.Middleware(p.MembersOnly(p.authenticate), p.MembersOnly(p.admit))
 		signedIn.Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
 		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
-			Path: p.path, Login: p.path + "/" + p.loginSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, Render: render, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
@@ -82,6 +89,9 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			registration.routes(p, member)
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
+			// The renderer switches the language under the page's path, which is
+			// the tenant's.
+			p.localeRoute(route)
 			gated := route.Middleware(p.panelGate())
 			gated.Get("/", p.dashboard).Name("dashboard")
 			p.uploadRoute(gated.Post("/uploads", p.upload).Name("uploads"))
