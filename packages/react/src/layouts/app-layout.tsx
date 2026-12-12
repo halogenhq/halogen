@@ -90,7 +90,7 @@ export default function AppLayout({
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     const slowVisit = useSlowVisit();
-    useRouteFocus(heading, pageTitle);
+    useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
     useEffect(() => {
