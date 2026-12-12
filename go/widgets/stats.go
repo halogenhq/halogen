@@ -9,7 +9,6 @@ import (
 	"math"
 	"reflect"
 	"strconv"
-	"strings"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -139,10 +138,10 @@ func (s *Stat) DescriptionIcon(icon schema.Icon) *Stat {
 // Money formats the value as an amount of currency, an ISO 4217 code such
 // as "EUR", in the page's formatting locale.
 func (s *Stat) Money(currency string) *Stat {
-	if len(currency) != 3 || strings.ContainsFunc(currency, func(r rune) bool { return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') }) {
-		s.problems = append(s.problems, fmt.Errorf("the currency of the %s stat is an ISO 4217 code, such as \"EUR\", not %q", s.stat.Label, currency))
+	code, err := i18n.CheckCurrency(currency)
+	if err != nil {
+		s.problems = append(s.problems, fmt.Errorf("the currency of the %s stat: %w", s.stat.Label, err))
 	}
-	code := strings.ToUpper(currency)
 	s.numeric().Currency = &code
 
 	return s
