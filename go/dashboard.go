@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -41,7 +42,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	withoutNavigation bool
 	persistFilters    bool
 	filtersInModal    bool
-	columns           int
+	columns           schema.Responsive[int]
 	visible           func(ctx context.Context) error
 	filters           func(probe *bind.Probe, f *F) (bind.Form, error)
 	widgets           []WidgetItem
@@ -57,7 +58,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 // NewDashboard returns the dashboard at slug, "" for the panel's home, of
 // two columns from the md container size.
 func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
-	return &Dashboard[U, F]{slug: slug, columns: 2}
+	return &Dashboard[U, F]{slug: slug, columns: grid.Columns(2)}
 }
 
 // Title sets the dashboard's title, which its page and its sidebar item
@@ -124,8 +125,22 @@ func (d *Dashboard[U, F]) FiltersInModal() *Dashboard[U, F] {
 }
 
 // Columns sets the most columns of the widgets' grid, which shows as many of
-// them as fit its container.
+// them as keep 14rem each in its container: one below md, two from md,
+// three from 2xl, four from 4xl, five from 6xl, and every one from 7xl.
 func (d *Dashboard[U, F]) Columns(columns int) *Dashboard[U, F] {
+	d.columns = grid.Columns(columns)
+	if columns < 1 {
+		d.columns = schema.NewResponsive(columns)
+	}
+
+	return d
+}
+
+// ResponsiveColumns sets the columns of the widgets' grid by the container's
+// size, for other steps than Columns gives:
+//
+//	dashboard.ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSize2XL, 3))
+func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Dashboard[U, F] {
 	d.columns = columns
 
 	return d
@@ -198,7 +213,7 @@ func (d *Dashboard[U, F]) Declared(ctx context.Context) (schema.Dashboard, error
 	if err := d.boot(); err != nil {
 		return schema.Dashboard{}, err
 	}
-	declared := schema.Dashboard{Title: d.title, Columns: grid.Columns(d.columns), Widgets: []schema.Widget{}}
+	declared := schema.Dashboard{Title: d.title, Columns: d.columns, Widgets: []schema.Widget{}}
 	if len(d.form.Schema.Components) > 0 {
 		declared.Filters = new(d.form.Schema)
 	}
@@ -232,8 +247,13 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.slug != "" && !IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, Kebab(d.slug)))
 	}
-	if d.columns < 1 {
-		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", d.columns))
+	if d.columns.Default != nil && *d.columns.Default < 1 {
+		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))
+	}
+	for _, size := range slices.Sorted(maps.Keys(d.columns.At)) {
+		if columns := d.columns.At[size]; columns < 1 {
+			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns one or more at each size", columns, size))
+		}
 	}
 	if d.filters != nil {
 		probe, f := bind.NewProbe[F]()

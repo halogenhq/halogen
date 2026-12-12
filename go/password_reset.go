@@ -30,10 +30,6 @@ const (
 // RequestPasswordReset and ResetPassword allow.
 var passwordResetLimit = rate.PerMinute(2)
 
-// resetTimebox is how long a request for a link takes at least, whatever it
-// found, so that its time tells no one who has an account.
-const resetTimebox = 500 * time.Millisecond
-
 // PasswordResetRequested is a guest's request for a password reset link
 // for a login, which the panel answers alike whether or not an account has
 // it.
@@ -92,9 +88,9 @@ func (p *Panel[U]) passwordResetRoutes(guest *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
-	guest.Get("/forgot-password", p.showRequestPasswordReset).Name("password.request")
-	guest.Post("/forgot-password", p.sendResetLink).Name("password.email")
-	guest.Post("/reset-password", p.resetPassword).Name("password.update")
+	guest.Get("/"+p.requestPasswordResetSlug(), p.showRequestPasswordReset).Name("password.request")
+	guest.Post("/"+p.requestPasswordResetSlug(), p.sendResetLink).Name("password.email")
+	guest.Post("/"+p.resetPasswordSlug(), p.resetPassword).Name("password.update")
 }
 
 // passwordResetLinkRoute registers the page that the reset link opens,
@@ -114,10 +110,10 @@ func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 // resetLinkPath is the path of the reset link's page under the panel.
 func (p *Panel[U]) resetLinkPath() string {
 	if p.tenancy != nil {
-		return "/{token}/reset-password"
+		return "/{token}/" + p.resetPasswordSlug()
 	}
 
-	return "/reset-password/{token}"
+	return "/" + p.resetPasswordSlug() + "/{token}"
 }
 
 // showRequestPasswordReset renders the form that asks for the login of the
@@ -128,8 +124,8 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 
 	return render(pageRequestPasswordReset, schema.AuthRequestPasswordResetProps{
 		Form:     authForm(login),
-		URL:      urls.To(r, p.path+"/forgot-password"),
-		LoginURL: urls.To(r, p.path+"/login"),
+		URL:      urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
+		LoginURL: urls.To(r, p.path+"/"+p.loginSlug()),
 	}, nil)
 }
 
@@ -138,8 +134,8 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 // {panel}/forgot-password. An unknown login, a user whom the panel denies,
 // a second request within a minute of a link and an email that fails to
 // queue get the same answer as a link sent, and the failure is reported.
-// The answer, invalid input included, comes once resetTimebox has passed
-// since the request came in. Over the address's limit, the login field
+// The answer, invalid input included, comes once the panel's timebox has
+// passed since the request came in. Over the address's limit, the login field
 // names the seconds to wait, at once.
 func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	started := time.Now()
@@ -150,7 +146,7 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err := p.requestResetLink(r)
-	waitOut(r, started.Add(resetTimebox))
+	p.waitOut(r, started)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -223,11 +219,11 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 
 	return render(pageResetPassword, schema.AuthResetPasswordProps{
 		Form:                    authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation")),
-		URL:                     urls.To(r, p.path+"/reset-password"),
+		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),
 		Token:                   token,
 		Login:                   login,
 		IsExpired:               !valid,
-		RequestPasswordResetURL: urls.To(r, p.path+"/forgot-password"),
+		RequestPasswordResetURL: urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
 	}, nil)
 }
 
@@ -285,7 +281,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	dispatch(r, PasswordReset{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
 	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(StatusSuccess).send(r)
 
-	return web.Redirect(urls.To(r, p.path+"/login"))
+	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
 }
 
 // loginInputSchema returns the login field of the account pages: the
@@ -303,12 +299,12 @@ func (p *Panel[U]) loginInputSchema(ctx context.Context) *schema.TextInput {
 }
 
 // newPasswordSchema returns a field of a new password, named name and
-// labelled by the message of key, revealable.
+// labelled by the message of key.
 func (p *Panel[U]) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
 	return &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: name, Label: p.trans(ctx, key, nil), Required: true},
 		Autocomplete: schema.AutocompleteNewPassword,
-		Revealable:   new(true),
+		Revealable:   p.revealable(),
 		Type:         schema.TextInputTypePassword,
 	}
 }
@@ -326,14 +322,4 @@ func authForm(inputs ...*schema.TextInput) schema.Form {
 	}
 
 	return schema.Form{Columns: grid.Columns(1), Components: components}
-}
-
-// waitOut waits until deadline, or until the request on ctx ends.
-func waitOut(ctx context.Context, deadline time.Time) {
-	timer := time.NewTimer(time.Until(deadline))
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-	case <-ctx.Done():
-	}
 }

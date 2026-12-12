@@ -179,7 +179,7 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 		r.Session().Put(p.intendedKey(), r.FullURL())
 	}
 
-	return web.Redirect(urls.To(r, p.path+"/login"))
+	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
 }
 
 // intendedKey is the session key of the page that a guest asked for, which

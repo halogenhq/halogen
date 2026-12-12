@@ -464,6 +464,9 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(p, r, err)
 	}
+	if PanelPage[U](pg) == p.profile {
+		p.askVerificationLink(r)
+	}
 	if notification == nil {
 		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
 	}
@@ -543,7 +546,7 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 // panel's own paths takes.
 func (p *Panel[U]) pageProblems() []error {
 	var problems []error
-	taken := []string{"login", "logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "forgot-password", "reset-password"}
+	taken := append([]string{"logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "verify-email"}, p.accountSlugs()...)
 	for _, resource := range p.resources {
 		taken = append(taken, resource.Labels().Slug)
 	}

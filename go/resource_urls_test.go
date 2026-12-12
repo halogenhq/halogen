@@ -40,9 +40,21 @@ func (links) Authorize(context.Context, *staffer) error { return nil }
 
 func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]string, error) {
 	ship, err := l.posts.ActionURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
+	run, err := l.posts.RunURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
+	_, unplaced := l.posts.RunURL[archivePost](ctx, &post{ID: 12})
 
-	return map[string]string{"ship": ship}, err
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error()}, nil
 }
+
+type archivePost struct{}
+
+func (archivePost) Authorize(context.Context, *staffer, *post) error { return nil }
 
 func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
@@ -57,5 +69,8 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
-	editor.Get("/admin/links").AssertOK().AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12")
+	editor.Get("/admin/links").AssertOK().
+		AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12").
+		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
+		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions")
 }

@@ -88,6 +88,9 @@ func (m Message) Validate() error {
 		if action.URL != nil && !safeurl.IsSafe(*action.URL) {
 			return fmt.Errorf("databasenotifications: the %s action of the notification %q opens %s: a notification's action opens a relative URL, or one whose scheme is http, https, mailto or tel", action.Name, m.Title, *action.URL)
 		}
+		if action.RunURL != nil && !safeurl.IsWeb(*action.RunURL) {
+			return fmt.Errorf("databasenotifications: the %s action of the notification %q runs at %s: a notification's action runs at a relative URL, or one whose scheme is http or https", action.Name, m.Title, *action.RunURL)
+		}
 	}
 
 	return nil

@@ -1,0 +1,84 @@
+package admin
+
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/navigation"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// UserMenuActions returns the user menu's actions, a group apart from its
+// links: writers start their pitches over.
+func UserMenuActions() []*navigation.MenuItem[models.User] {
+	return []*navigation.MenuItem[models.User]{
+		navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{})),
+	}
+}
+
+// ClearMyDrafts deletes the writer's own drafts of the current title at
+// once, after they confirm, as when they start their pitches over. Their
+// published posts stay.
+type ClearMyDrafts struct{}
+
+// Definition asks the writer to confirm, and says what stays.
+func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Clear my drafts").
+		Icon("trash").
+		Color("danger").
+		RequiresConfirmation().
+		ModalDescription("Your unpublished posts are deleted. Your published posts stay.")
+}
+
+// Authorize offers the action to the writers alone, who keep drafts here.
+func (ClearMyDrafts) Authorize(_ context.Context, user *models.User) error {
+	if !user.Role.IsWriter() {
+		return auth.Deny("Only writers keep drafts here.")
+	}
+
+	return nil
+}
+
+// Handle deletes the drafts. Each draft is locked as it's read, so that one
+// an editor publishes or hands to another writer meanwhile is read as it is
+// then, or waits for the delete. SQLite locks no rows, but its transaction
+// fails, and runs again, when another write overtakes it.
+func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	publication, _ := halogen.TenantKey[int64](ctx)
+	count, err := db.TransactionValueWithAttempts(ctx, 3, func(ctx context.Context) (int, error) {
+		drafts, err := model.Query[models.Post]().
+			WhereEq("publication_id", publication).
+			WhereEq("user_id", user.ID).
+			WhereEq("published", false).
+			LockForUpdate().
+			Get(ctx)
+		if err != nil {
+			return 0, err
+		}
+		for _, draft := range drafts {
+			if err := policies.DeletePost(&draft)(ctx, user); err != nil {
+				return 0, err
+			}
+			if err := model.Delete(ctx, &draft); err != nil {
+				return 0, err
+			}
+		}
+		return len(drafts), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if count == 1 {
+		return action.Success("Deleted 1 draft."), nil
+	}
+
+	return action.Success(fmt.Sprintf("Deleted %d drafts.", count)), nil
+}

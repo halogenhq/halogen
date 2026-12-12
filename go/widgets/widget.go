@@ -20,7 +20,7 @@ import (
 )
 
 // Content is what a widget shows: a *StatsOverview, a *Chart or a
-// *TableWidget.
+// *TableWidget[M].
 type Content interface {
 	component() string
 	whenVisible() bool
@@ -39,7 +39,10 @@ type Content interface {
 //	func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error)
 //
 // A widget may also have a Heading(c *Context[U, F]) string method, its
-// heading for the request, and a Description() string method.
+// heading for the request, a Description() string method, and a
+// Name() string method, its name in place of its type's, which keeps its
+// prop and its query string when the type is renamed, or tells apart two
+// types of one name in other packages.
 type Widget[U, F any, C Content] interface {
 	Content(ctx context.Context, c *Context[U, F]) (C, error)
 }
@@ -155,6 +158,12 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			Model:       content.model(),
 		},
 	}
+	if named, ok := w.(interface{ Name() string }); ok {
+		item.bound.Name = named.Name()
+		if !halogen.IsKebab(item.bound.Name) {
+			item.problems = append(item.problems, fmt.Errorf("the %s widget's name %q isn't in kebab case: give its Name lowercase words and digits between single dashes, such as %q", t.Name(), item.bound.Name, halogen.Kebab(item.bound.Name)))
+		}
+	}
 	if spanned, ok := any(content).(interface {
 		columnSpan() schema.Responsive[schema.ColumnSpan]
 	}); ok {
@@ -253,17 +262,25 @@ func (i *Item) Cache(fresh, stale time.Duration) *Item {
 	return i
 }
 
-// ColumnSpan sets how many of the grid's columns the widget takes, by
-// container size: one, or every one for a stats overview, unless set.
-func (i *Item) ColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
-	i.bound.ColumnSpan = &span
-
-	return i
+// ColumnSpan sets how many of the grid's columns the widget takes: one, or
+// every one for a stats overview or a table, unless set.
+func (i *Item) ColumnSpan(columns int) *Item {
+	return i.ResponsiveColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))})
 }
 
 // ColumnSpanFull makes the widget take the grid's whole width.
 func (i *Item) ColumnSpanFull() *Item {
-	return i.ColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)})
+	return i.ResponsiveColumnSpan(schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)})
+}
+
+// ResponsiveColumnSpan sets how many of the grid's columns the widget takes
+// by the container's size, as ColumnSpan does at every size:
+//
+//	widgets.New(PostsPerWeek{}).ResponsiveColumnSpan(schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeXL, schema.NewColumnSpan(2)))
+func (i *Item) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) *Item {
+	i.bound.ColumnSpan = &span
+
+	return i
 }
 
 // BindWidget binds the widget to its page, which refuses a widget for

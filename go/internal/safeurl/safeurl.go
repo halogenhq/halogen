@@ -1,7 +1,7 @@
 // Package safeurl holds the panel's allow-list of the URLs that it links to
 // from the host's data: URL actions, record URLs, entries, notifications'
-// actions and the rich editor's links and images. The renderer checks them
-// again in the browser.
+// actions and runs, and the rich editor's links and images. The renderer
+// checks them again in the browser.
 package safeurl
 
 import (
@@ -32,6 +32,15 @@ func IsSafe(location string) bool {
 	parsed, err := url.Parse(clean(location))
 
 	return err == nil && parsed.Host != ""
+}
+
+// IsWeb reports whether location is relative, or a web URL with its host,
+// as IsSafe reads it: where the panel may post, such as a notification's
+// run.
+func IsWeb(location string) bool {
+	scheme, ok := Scheme(location)
+
+	return !ok || (scheme == "http" || scheme == "https") && IsSafe(location)
 }
 
 // clean returns location as the URL Standard's parser starts reading it:

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -38,7 +38,9 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	logged := auth.User[U](r)
 	var user *schema.PanelUser
 	member := false
-	if logged != nil {
+	// The verification prompt and a denied user's error page share these
+	// props too, so the user's data goes only to a user the panel lets in.
+	if logged != nil && p.mayUsePanel(logged) {
 		allowed, err := isAllowed(auth.Authorize(r, p.access))
 		if err != nil {
 			return nil, err
@@ -57,7 +59,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if logged == nil {
-		panel.LoginURL = new(urls.To(r, p.path+"/login"))
+		panel.LoginURL = new(urls.To(r, p.path+"/"+p.loginSlug()))
 	}
 	catalog := p.languages.catalog(r)
 
@@ -96,6 +98,7 @@ type panelShell[U auth.Authenticatable] struct {
 	groups       []*navigation.Group
 	items        []*navigation.Item[U]
 	menu         [][]*navigation.MenuItem[U]
+	menuActions  map[*navigation.MenuItem[U]]*bind.Action
 	menuPosition schema.UserMenuPosition
 	pages        []navigationPage
 	build        func(user *U) *navigation.Builder[U]
@@ -103,18 +106,9 @@ type panelShell[U auth.Authenticatable] struct {
 
 // problems returns what keeps the sidebar and the user menu from showing as
 // set: the problems of the sidebar's items, which [panelShell.itemProblems]
-// lists, and a user menu's link without a label or a URL.
+// lists, and the user menu's, which [panelShell.bindMenu] lists.
 func (s *panelShell[U]) problems(targets []navigationTarget) []error {
-	problems := s.itemProblems(targets)
-	for _, group := range s.menu {
-		for _, item := range group {
-			if err := item.Problem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: %w", err))
-			}
-		}
-	}
-
-	return problems
+	return append(s.itemProblems(targets), s.bindMenu()...)
 }
 
 // navigationEntry is an item of the sidebar before it joins its group and
@@ -240,14 +234,14 @@ func nest(entries []navigationEntry) []navigationEntry {
 	return nested
 }
 
-// userMenu gives panel the user menu's links that the member may see, led
+// userMenu gives panel the user menu's items that the member may see, led
 // by profile's when they may open it.
 func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem, panel *schema.Panel) error {
 	var groups [][]schema.MenuItem
 	for _, declared := range s.menu {
 		var group []schema.MenuItem
 		for _, item := range declared {
-			shown, ok, err := item.Resolve(r)
+			shown, ok, err := s.menuItem(r, item)
 			if err != nil {
 				return err
 			}
@@ -326,6 +320,9 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	panel.Timezone = i18n.Timezone(r).String()
 	p.shareErrorNotifications(&panel)
 	p.shareLook(r, &panel)
+	if p.account.withoutRevealablePasswords {
+		panel.WithoutRevealablePasswords = new(true)
+	}
 	if !member {
 		return panel, nil
 	}

@@ -23,14 +23,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The panel's login page, at {path}/login, logs a user in with their login,
-// such as their email address, and their password, when the panel's access
-// ability lets them in: a user whom it refuses fails as a wrong password
-// does. Each failure counts against two limits, the login's at five a
-// minute from one address, and the address's whatever the login, at the
-// panel's LoginRateLimit, and an attempt over either is refused on the login
-// field with the seconds to wait, whatever its password, so that the form
-// stays.
+// The panel's login page, at {path}/login unless LoginRouteSlug sets
+// another segment, logs a user in with their login, such as their email
+// address, and their password, when the panel's access ability lets them
+// in: a user whom it refuses fails as a wrong password does. Each failure
+// counts against two limits, the login's at five a minute from one address,
+// and the address's whatever the login, at the panel's LoginRateLimit, and
+// an attempt over either is refused on the login field with the seconds to
+// wait, whatever its password, so that the form stays.
 
 const (
 	pageLogin     = "Halogen/Auth/Login"
@@ -63,7 +63,7 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
 		Form:                    p.loginForm(r),
-		URL:                     urls.To(r, p.path+"/login"),
+		URL:                     urls.To(r, p.path+"/"+p.loginSlug()),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         schema.Null[string](),
 		SocialProviders:         []schema.SocialLoginProvider{},
@@ -77,19 +77,18 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 		return schema.Null[string]()
 	}
 
-	return schema.NewNullable(urls.To(ctx, p.path+"/forgot-password"))
+	return schema.NewNullable(urls.To(ctx, p.path+"/"+p.requestPasswordResetSlug()))
 }
 
 // loginForm returns the login form: the login, as an email address when the
-// panel's users log in with one, the password, revealable, and "Remember
-// me".
+// panel's users log in with one, the password, and "Remember me".
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	login := p.loginInputSchema(ctx)
 	login.Autofocus = new(true)
 	password := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,
-		Revealable:   new(true),
+		Revealable:   p.revealable(),
 		Type:         schema.TextInputTypePassword,
 	}
 	remember := &schema.Checkbox{FieldBase: schema.FieldBase{Name: "remember", Label: p.trans(ctx, "auth.login.fields.remember", nil)}}
@@ -133,8 +132,11 @@ func (p *Panel[U]) loginInput() (input any, login, password *string, remember *b
 
 // login logs the user in from the login page's form, throttled, and sends
 // them to the page they asked for before they logged in, or else to the
-// panel.
+// panel. An attempt that the throttle lets through answers once the
+// panel's timebox has passed since it came in, whether the account exists,
+// the password matches or the panel denies the user.
 func (p *Panel[U]) login(r *web.Request) *web.Response {
+	started := time.Now()
 	input, login, password, remember := p.loginInput()
 	loginRules := []validation.Rule{rule.Required}
 	if p.loginField == "email" {
@@ -160,13 +162,13 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
 	var user *U
-	var refused *web.Response
+	var lockedOut, refused *web.Response
 	err := cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 					dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
-					refused = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
+					lockedOut = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
 					return nil
 				}
 				return err
@@ -198,6 +200,10 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if lockedOut != nil {
+		return lockedOut
+	}
+	p.waitOut(r, started)
 	if refused != nil {
 		return refused
 	}
@@ -209,12 +215,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	}
 	dispatch(r, LoggedIn{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
 
-	target := urls.To(r, p.path)
-	if intended, ok := r.Session().Pull[string](p.intendedKey()); ok && intended != "" {
-		target = intended
-	}
-
-	return web.Redirect(target)
+	return p.redirectIntended(r)
 }
 
 // throttled returns the message of a login over its limit, which names the
@@ -235,7 +236,7 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	dispatch(r, LoggedOut{Panel: p.path, Actor: actor})
 	inertia.ClearHistory(r)
 
-	return web.Redirect(urls.To(r, p.path+"/login"))
+	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
 }
 
 // dispatch dispatches a security event, whose listeners' failure, such as
@@ -254,13 +255,17 @@ func dispatch(r *web.Request, e any) {
 // /database-notifications/{id} as equally specific, so a panel with tenants
 // keeps its notifications under its tenants alone.
 func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
+	p.userMenuRoute(member).Name("user-menu.actions")
 	if p.tenancy == nil {
 		p.ownRoutes(member)
 		return
 	}
 	p.passwordRoutes(member)
 	p.broadcastingRoutes(member)
-	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(p.ownRoutes)
+	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
+		p.userMenuRoute(route)
+		p.ownRoutes(route)
+	})
 }
 
 // ownRoutes registers the user's password and notifications under route.
