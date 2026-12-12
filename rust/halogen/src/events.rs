@@ -325,7 +325,8 @@ impl SecurityEvent for AuthorizationDenied {
 pub struct ExportDownloaded {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
-    /// The resource's slug, such as `posts`.
+    /// The resource's slug, such as `posts`, or a relation manager's path under its owner record,
+    /// such as `staff/7/relations/posts`.
     pub resource: String,
     /// The user's key.
     pub actor: Value,
@@ -351,7 +352,8 @@ impl SecurityEvent for ExportDownloaded {
 pub struct ImportStarted {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
-    /// The resource's slug, such as `posts`.
+    /// The resource's slug, such as `posts`, or a relation manager's path under its owner record,
+    /// such as `staff/7/relations/posts`.
     pub resource: String,
     /// The user's key.
     pub actor: Value,

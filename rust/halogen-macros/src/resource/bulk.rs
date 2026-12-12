@@ -6,6 +6,15 @@ use quote::quote;
 
 use super::Context;
 
+/// What a bulk run reports of each record that it ran on, beside its `record` and what it was
+/// `before`: `version`, the record's version that its undo compares, and `changes`, what the run
+/// changed, as the write events carry it. A resource reads both by its own rules, and a relation
+/// manager by its related resource's, under whose slug its undo puts the records back.
+pub(crate) struct RunReport {
+    pub(crate) version: TokenStream,
+    pub(crate) changes: TokenStream,
+}
+
 /// The functions that run a bulk action on the selected records, which a resource and a relation
 /// manager share: beside the action's own `authorize`, `allows` is whether the user may run it on
 /// `record`, and `write` runs it on the locked `record`. `title` is the name of the column that titles
@@ -15,7 +24,9 @@ pub(crate) fn bulk_items(
     allows: TokenStream,
     write: TokenStream,
     title: TokenStream,
+    report: RunReport,
 ) -> TokenStream {
+    let RunReport { version, changes } = report;
     let Context { resource, user, .. } = *context;
     quote! {
         /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
@@ -42,7 +53,7 @@ pub(crate) fn bulk_items(
             }
             let before = ::core::clone::Clone::clone(&record);
             #write
-            bulk_action_ran(resource, slug, user, run.name(), &before, &record).await?;
+            bulk_action_ran(resource, scope, slug, user, run.name(), &before, &record).await?;
             ::core::result::Result::Ok(true)
         }
 
@@ -51,22 +62,24 @@ pub(crate) fn bulk_items(
         /// inside its transaction, for an undoable run's undo.
         async fn bulk_action_ran(
             resource: &#resource,
+            scope: Scope<'_>,
             slug: &str,
             user: &#user,
             action: &str,
             before: &ResourceModel,
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
+            let _ = (resource, scope);
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
             let key = key_value(record)?;
-            ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
+            ::halogen::macro_support::keep_undo_version(slug, &key, || #version)?;
             ::laravel::event::dispatch(::halogen::events::BulkActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
                 key,
                 actor,
                 action: ::std::string::String::from(action),
-                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+                changes: #changes,
             })
             .await
         }
@@ -167,7 +180,7 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                 let before = ::core::clone::Clone::clone(&records);
                 let result = trace.write(run.run_all(user, &mut records)).await?;
                 for (before, record) in before.iter().zip(&records) {
-                    bulk_action_ran(self, slug, user, run.name(), before, record).await?;
+                    bulk_action_ran(self, scope, slug, user, run.name(), before, record).await?;
                 }
                 ::core::result::Result::Ok((ran_on, result))
             })

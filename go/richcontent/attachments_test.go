@@ -1,0 +1,54 @@
+package richcontent
+
+import (
+	"encoding/json/v2"
+	"slices"
+	"strings"
+	"testing"
+)
+
+var token = strings.Repeat("QUJD", 20) + "=="
+
+func TestAttachmentsAreTheImagesThatHoldAFile(t *testing.T) {
+	html := `<p>a</p><img src="blob:x" data-id="` + token + `"><img src="https://cdn.test/x.png"><img data-id="posts/a.png">`
+	if got := Attachments(FormatHTML, html, ""); !slices.Equal(got, []string{token, "posts/a.png"}) {
+		t.Errorf("HTML: %v", got)
+	}
+	var document map[string]any
+	_ = json.Unmarshal([]byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"image","attrs":{"id":"posts/a.png","src":"x"}}]},{"type":"image","attrs":{"src":"https://cdn.test/x.png"}}]}`), &document)
+	if got := Attachments(FormatDocument, document, ""); !slices.Equal(got, []string{"posts/a.png"}) {
+		t.Errorf("document: %v", got)
+	}
+	markdown := "![a](" + token + ") ![b](https://files.test/notes/b.png) ![c](https://cdn.test/c.png)\n\n```\n![d](" + strings.Repeat("Z", 64) + ")\n```"
+	if got := Attachments(FormatMarkdown, markdown, "https://files.test/"); !slices.Equal(got, []string{token, "notes/b.png"}) {
+		t.Errorf("Markdown: %v", got)
+	}
+}
+
+func TestAttachPutsTheStoredFileInPlaceOfItsUpload(t *testing.T) {
+	stored := func(url string) Resolve {
+		return func(id string) (string, string, bool) {
+			if id == token {
+				return "posts/new.png", url, true
+			}
+			return "", "", false
+		}
+	}
+	html := `<img src="blob:x" data-id="` + token + `" alt="Chart"><img src="x.png" data-id="posts/forged.png">`
+	if got := Attach(FormatHTML, html, &Rules{}, "", stored("https://files.test/posts/new.png")); got != `<img alt="Chart" src="https://files.test/posts/new.png" data-id="posts/new.png"><img src="x.png">` {
+		t.Errorf("public HTML: %s", got)
+	}
+	if got := Attach(FormatHTML, html, &Rules{}, "", stored("")); got != `<img alt="Chart" data-id="posts/new.png"><img src="x.png">` {
+		t.Errorf("private HTML: %s", got)
+	}
+	var document map[string]any
+	_ = json.Unmarshal([]byte(`{"type":"doc","content":[{"type":"image","attrs":{"id":"`+token+`","src":"blob:x"}},{"type":"image","attrs":{"id":"posts/forged.png"}}]}`), &document)
+	written, _ := json.Marshal(Attach(FormatDocument, document, &Rules{}, "", stored("")), json.Deterministic(true))
+	if string(written) != `{"content":[{"attrs":{"id":"posts/new.png"},"type":"image"},{"attrs":{},"type":"image"}],"type":"doc"}` {
+		t.Errorf("document: %s", written)
+	}
+	markdown := "![Chart](" + token + ")"
+	if got := Attach(FormatMarkdown, markdown, nil, "https://files.test/", stored("https://files.test/posts/new.png")); got != "![Chart](https://files.test/posts/new.png)" {
+		t.Errorf("Markdown: %s", got)
+	}
+}

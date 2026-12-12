@@ -93,9 +93,9 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(
         definition: ActionDefinition<Order, ()>,
     ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck).optimistic_with(|_order: &Order| {
-            RowPatch::new().set(Order::status, OrderStatus::Shipped)
-        })
+        definition
+            .icon(Icon::Truck)
+            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -128,7 +128,7 @@ async fn ship(order: &mut Order) -> laravel::Result<()> {
 
 The input type is `()` because this operation needs no additional form values. `authorize` calls the policy, and the handler updates through model setters. Success produces the toast **Order #10263 shipped.** for that order number.
 
-The optimistic patch changes the displayed status while the request runs. It doesn't bypass the server, and the request result reconciles the row if the operation fails. Shipment time remains server-generated.
+The [optimistic](../actions/optimistic.md) patch shows the order shipped in its row while the request runs. It doesn't bypass the server: the answer replaces the row, and a refused run puts it back. The shipment time comes from the server alone.
 
 ## Open orders offer the action
 
@@ -214,9 +214,9 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(
         definition: ActionDefinition<Order, ()>,
     ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck).optimistic_with(|_order: &Order| {
-            RowPatch::new().set(Order::status, OrderStatus::Shipped)
-        })
+        definition
+            .icon(Icon::Truck)
+            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -236,7 +236,8 @@ impl Action<OrderResource> for MarkAsShipped {
     }
 }
 
-/// Hands every selected order that is still open to the carrier, and skips the others.
+/// Hands every selected order that is still open to the carrier, and skips the others. The selected
+/// rows show the orders shipped at once, while the server writes them.
 #[derive(Action)]
 pub struct MarkSelectedAsShipped;
 
@@ -248,6 +249,7 @@ impl BulkAction<OrderResource> for MarkSelectedAsShipped {
             .label("Mark as shipped")
             .icon(Icon::Truck)
             .deselect_records_after_completion()
+            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -270,7 +272,7 @@ async fn ship(order: &mut Order) -> laravel::Result<()> {
 ```
 
 
-Export `MarkSelectedAsShipped` from the actions module too. The shared helper keeps the persisted status and shipment timestamp consistent between the two operation types.
+Export `MarkSelectedAsShipped` from the actions module too. The shared helper writes the same status and shipment time for both actions, and both show the same patch at once.
 
 Keep the existing form, table and record-action hook; add the bulk-action hook shown in this resource context:
 
@@ -329,7 +331,7 @@ use crate::admin::actions::MarkSelectedAsShipped;
 ```
 
 
-Select an open order and a delivered order. Run **Mark as shipped** on the selection. The open order ships, the denied row is skipped, and feedback reports both outcomes. The completed selection clears.
+Select an open order and a delivered order. Run **Mark as shipped** on the selection. The open order's row shows it shipped at once, while the delivered one, which the policy refuses, keeps its status. The open order ships, the denied row is skipped, and the toast reports both outcomes. The completed selection clears.
 
 Bulk authorization runs for each record rather than treating permission on one as permission on all. The [testing chapter](tests.md) checks the exact mixed-selection toast and reads back the stored order.
 
@@ -337,7 +339,7 @@ Bulk authorization runs for each record rather than treating permission on one a
 
 - An explicit order-state shipping ability.
 - A typed action with server-generated shipment time.
-- Optimistic status feedback reconciled by the response.
+- Optimistic status feedback on one row and on a selection, reconciled by the response.
 - A bulk action that skips denied records.
 
 ## Next

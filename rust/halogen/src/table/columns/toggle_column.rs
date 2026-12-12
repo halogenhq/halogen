@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use super::{DisabledFn, editable, editable_cell_state};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
 use crate::table::{Column, TableColumn, column};
@@ -7,7 +8,7 @@ use crate::table::{Column, TableColumn, column};
 /// An on/off switch in each row that writes the record's boolean column as it is flipped, through
 /// the resource's form field of the same name: `PATCH {panel}/{resource}/{key}/columns/{name}`
 /// checks the policy's `update`, the field's rules and the row's version, and the cell rolls back
-/// when the write fails.
+/// when the write fails. A record that `disabled_with` holds for shows its value in a disabled switch.
 ///
 /// ```ignore
 /// ToggleColumn::new(Post::featured).on_color(Color::Success)
@@ -15,6 +16,7 @@ use crate::table::{Column, TableColumn, column};
 pub struct ToggleColumn<M, V> {
     column: Column,
     builtin: schema::ToggleColumn,
+    disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -32,6 +34,7 @@ impl<M, V: Boolean> ToggleColumn<M, V> {
         Self {
             column: header,
             builtin: schema::ToggleColumn::default(),
+            disabled: None,
             model: PhantomData,
         }
     }
@@ -67,15 +70,10 @@ impl<M, V> ToggleColumn<M, V> {
         self.builtin.off_color = Some(color);
         self
     }
-
-    /// Shows the new value only once the server saved it, rather than at once.
-    pub fn without_optimistic(mut self) -> Self {
-        self.builtin.without_optimistic = true;
-        self
-    }
 }
 
 column!(ToggleColumn<V>);
+editable!(ToggleColumn);
 
 impl<M: 'static, V: 'static> TableColumn<M> for ToggleColumn<M, V> {
     fn to_schema(&self) -> schema::Column {
@@ -92,6 +90,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for ToggleColumn<M, V> {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        editable_cell_state(self.disabled.as_ref(), record)
     }
 }
 

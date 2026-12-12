@@ -160,6 +160,12 @@ pub struct Action {
     /// its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub requires_version: bool,
+    /// The values that each row the action runs on shows at once, by column name, until the server
+    /// answers: what the action writes, the same on every record, for a bulk action's selected rows
+    /// and a record action's row alike. A record action whose state has its own `optimistic` shows
+    /// that instead. A refused run puts the rows back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimistic: Option<Map<String, Value>>,
 }
 
 impl Action {

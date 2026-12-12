@@ -12,12 +12,13 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
     BoxFuture, FormRecord, HeadingPage, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, ParentRecord,
-    RecordAbility, RecordLessPage, RecordOptions, RecordPage, ResourceAbility, SavedRecord, TableActions, TableQuery,
-    Update,
+    RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourceAbility, SavedRecord, TableActions,
+    TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -26,6 +27,7 @@ use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{ImportedRow, Importer, QueuedImport};
@@ -344,7 +346,9 @@ pub trait ResourceReads<U>: Send + Sync {
     -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest.
+    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest: up to
+    /// one past the table's [`count_limit`](crate::table::Table::count_limit), which tells that more
+    /// match.
     fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
@@ -440,6 +444,13 @@ pub trait ResourceReads<U>: Send + Sync {
         values: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// The related records that the table's relationship filter of the relation `relation` offers,
+    /// at most [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them, as the filter narrows and
+    /// labels them. None by default, when the filter offers the related records by their title.
+    fn relationship_filter_options(&self, _relation: &str) -> Option<RecordOptions> {
+        None
+    }
+
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
     /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a
@@ -527,6 +538,26 @@ pub trait ResourceWrites<U>: Send + Sync {
         false
     }
 
+    /// The condition that keeps a record out of the trash, qualified by the model's table, which
+    /// another resource's relationship aggregates filter the related records by: none for a resource
+    /// that doesn't [soft-delete](super::SoftDeletes) its records.
+    fn untrashed(&self) -> Option<laravel::db::Condition> {
+        None
+    }
+
+    /// What a write changed in the columns of the resource's form, from `before` to `after`, two
+    /// records of the resource's model, as its write events carry it (D25), for a relation manager's
+    /// run on the related records. None for a resource that reports no changes. A record of another
+    /// model is a `500`.
+    fn changes(
+        &self,
+        before: &(dyn Any + Send + Sync),
+        after: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let _ = (before, after);
+        Ok(Vec::new())
+    }
+
     /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
     /// `user` restore, within the user's query scope. None for a resource that doesn't soft-delete
     /// its records.
@@ -542,6 +573,21 @@ pub trait ResourceWrites<U>: Send + Sync {
     /// trash is a `404`, and one that the policy's `restore` refuses a `403`.
     fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
         let _ = (user, key);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Puts the records of the user's query scope in the order of `keys`, their route keys, as a
+    /// [`reorderable`](crate::table::Table::reorderable) table keeps it: each record whose position
+    /// changes is written through the model's mass update of its position column, which runs no
+    /// model hooks, and dispatches [`RecordUpdated`](crate::events::RecordUpdated), between the
+    /// resource's `before_reorder` and `after_reorder`, in one transaction that locks the records.
+    ///
+    /// The policy's `reorder` and the table's `read_only_for` decide first, with a `403`. Keys that are
+    /// empty, repeated, or more than the table's selection holds are a `422`, and a key that names no
+    /// record of the scope a `404`. Keys that aren't every record of the scope write nothing and are
+    /// [`Reordering::Changed`]. A resource whose table isn't reorderable is a `404`.
+    fn reorder<'a>(&'a self, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
+        let _ = (user, keys);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 }
@@ -565,7 +611,7 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
     /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
     /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
-    /// import that the resource doesn't have, as a relation manager has neither.
+    /// import that the resource doesn't have.
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
         match ability {
             ResourceAbility::ViewAny => self.can_view_any(Some(user)),
@@ -574,11 +620,28 @@ pub trait ResourceAuthorization<U>: Send + Sync {
         }
     }
 
+    /// Whether the policy lets `user` export or import the records whether or not the resource
+    /// offers the export or the import, which a relation manager's own export and import ask of its
+    /// related resource. An import needs the policy's `import`, or else its `create`, or with
+    /// `is_update_only`, its `view_any`. As [`can`](Self::can) by default.
+    fn policy_allows<'a>(&'a self, user: &'a U, ability: ResourceAbility, is_update_only: bool) -> BoxFuture<'a, bool> {
+        let _ = is_update_only;
+        self.can(user, ability)
+    }
+
     /// The abilities of the resource's policy that the panel checks, which
     /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
     /// manager's are its related resource's.
     fn abilities(&self) -> Vec<PolicyAbility> {
         Vec::new()
+    }
+
+    /// Whether the policy's `reorder` lets `user` put the records of a
+    /// [`reorderable`](crate::table::Table::reorderable) table in order. False for a table that isn't
+    /// reorderable.
+    fn can_reorder<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        let _ = user;
+        Box::pin(async { Ok(false) })
     }
 
     /// Whether the policy lets `user` share their saved views of the list with the team: its
@@ -768,9 +831,10 @@ pub trait ResourceActions<U>: Send + Sync {
         })
     }
 
-    /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's
-    /// own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and follows it among `user`'s
-    /// runs. A `404` by default, as for a relation manager, whose actions run during the request.
+    /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's or
+    /// the relation manager's own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and
+    /// follows it among `user`'s runs. A `404` by default, as for a declaration generic over the
+    /// panel's user, which a queue can't restore a job of.
     fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
         let _ = (user, run);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -792,6 +856,14 @@ pub trait ResourceExports<U>: Send + Sync {
     /// each job check the panel's access rule and the export's ability again, and a plan that fails
     /// notifies `user` and deletes its ranges.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()>;
+
+    /// Plans `export`, which the job of [`queue_export`](Self::queue_export) runs, once the export's
+    /// ability still lets `user` in: freezes its records' keys in ranges and dispatches its batch.
+    fn queue_export_batch<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()>;
+
+    /// Writes the part of `export`'s job `chunk`, the records of its range, once the export's ability
+    /// still lets `user` in, with the columns they see.
+    fn export_chunk<'a>(&'a self, user: &'a U, export: &'a QueuedExport, chunk: u64) -> BoxFuture<'a, ()>;
 
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;
@@ -833,18 +905,24 @@ pub trait ResourceImports<U>: Send + Sync {
     /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them.
     fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>>;
 
-    /// Deletes the record of the rows that the import `import` wrote, once it has finished.
-    fn forget_imported_rows<'a>(&'a self, import: &'a str) -> BoxFuture<'a, ()>;
-
     /// Deletes the record of the rows of every import whose id, which grows with time, is below
     /// `before`: those of the runs that failed and were never retried, once their files are past the
     /// panel's retention.
     fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
 
     /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
-    /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
-    /// another import of `user`'s into the resource is running.
-    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()>;
+    /// workflow, which writes its rows in queue batches and notifies `user`, and returns the run's ID.
+    /// Refuses the file while another import of `user`'s into the resource is running.
+    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, RunId>;
+
+    /// Whether the database of the resource's model, where its imports record their rows, has
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE), which `halogen:doctor` checks.
+    fn has_imported_rows_table(&self) -> BoxFuture<'_, bool>;
+
+    /// The name of the connection that the resource's model reads, the default connection's when it
+    /// names none, which `halogen:doctor` reports a missing [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE)
+    /// once for.
+    fn imported_rows_connection(&self) -> Option<&'static str>;
 }
 
 /// A resource's records in the panel's global search, as `globally_searchable_attributes` opts it in
@@ -860,8 +938,24 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
-    /// resource's `global_search_result_url` gives another.
+    /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
+    /// records are found under their parent records, through [`search_nested`](Self::search_nested).
     fn search<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>>;
+
+    /// The records that `search` finds for `user` as [`search`](Self::search) finds them, for a
+    /// nested resource whose parent records are those of `parent`, the panel's resource of its
+    /// parent model: those under a parent record of `parent`'s query scope that its policy lets
+    /// `user` `view`, each linked under its parent record. None by default, as for a resource that
+    /// isn't nested.
+    fn search_nested<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        parent: &'a dyn Resource<U>,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        let _ = (user, search, parent);
+        Box::pin(async { Ok(None) })
+    }
 }
 
 /// Whose a resource's records are in a panel with tenants.

@@ -225,7 +225,8 @@ impl FormActionEntry {
             definition.form.is_none()
                 && definition.fill.is_none()
                 && definition.footers.is_empty()
-                && !definition.requires_version,
+                && !definition.requires_version
+                && definition.optimistic.is_none(),
             "the form action `{}` has no modal of its own: it runs on the form's state, with a confirmation at most",
             A::NAME,
         );

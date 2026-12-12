@@ -1,0 +1,348 @@
+package action
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"reflect"
+
+	"go.laravel.com/rate"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Definition is how an action shows and what it collects: its trigger, its
+// modal and the form of the input I that its modal fills, over records of
+// the model M. An action's Definition method sets it:
+//
+//	func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
+//		return d.Icon("send").Color(halogen.ColorSuccess).RequiresConfirmation()
+//	}
+type Definition[M, I any] struct {
+	trigger[*Definition[M, I]]
+	modal[*Definition[M, I]]
+
+	name                 string
+	requiresConfirmation bool
+	schema               func(in *I) []form.Component
+	visible              func(record *M) bool
+	disabled             func(record *M) bool
+	denied               bind.Denied
+	deselect             bool
+	inModal              bool
+	rateLimit            *rate.Limit
+	requiresVersion      bool
+	keyBindings          []KeyBinding
+	modalHeading         func(record *M) string
+	modalDescription     func(record *M) string
+	fill                 func(ctx context.Context, record *M) (I, error)
+	inputs               []bind.Input
+}
+
+func newDefinition[M, I any]() *Definition[M, I] {
+	d := &Definition[M, I]{}
+	d.trigger.self, d.modal.self = d, d
+
+	return d
+}
+
+// Name sets the action's ID in place of the one its type's name gives, a
+// kebab-case word such as "publish-now".
+func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
+	d.name = name
+
+	return d
+}
+
+// RequiresConfirmation asks the user to confirm before the action runs.
+func (d *Definition[M, I]) RequiresConfirmation() *Definition[M, I] {
+	d.requiresConfirmation = true
+
+	return d
+}
+
+// Schema sets the fields of the action's modal, which build returns over
+// in, a probe of the input whose members they point to:
+//
+//	d.Schema(func(in *PublishInput) []form.Component {
+//		return []form.Component{form.NewDateTimePicker(&in.PublishedAt)}
+//	})
+func (d *Definition[M, I]) Schema(build func(in *I) []form.Component) *Definition[M, I] {
+	d.schema = build
+
+	return d
+}
+
+// VisibleFunc shows the action on the records for which visible holds, and
+// hides it on the others.
+func (d *Definition[M, I]) VisibleFunc(visible func(record *M) bool) *Definition[M, I] {
+	d.visible = visible
+
+	return d
+}
+
+// DisabledFunc shows the action disabled on the records for which disabled
+// holds.
+func (d *Definition[M, I]) DisabledFunc(disabled func(record *M) bool) *Definition[M, I] {
+	d.disabled = disabled
+
+	return d
+}
+
+// AuthorizationTooltip shows the action disabled on a record that the
+// policy denies it, with the denial's message as its tooltip, rather than
+// hiding it.
+func (d *Definition[M, I]) AuthorizationTooltip() *Definition[M, I] {
+	d.denied = bind.DeniedTooltip
+
+	return d
+}
+
+// AuthorizationNotification shows the action on a record that the policy
+// denies it, and the denial's message as a toast when the user clicks it.
+func (d *Definition[M, I]) AuthorizationNotification() *Definition[M, I] {
+	d.denied = bind.DeniedNotification
+
+	return d
+}
+
+// DeselectRecordsAfterCompletion clears the table's selection once a bulk
+// action has run.
+func (d *Definition[M, I]) DeselectRecordsAfterCompletion() *Definition[M, I] {
+	d.deselect = true
+
+	return d
+}
+
+// InModal opens the page that the action leads to in a modal over the
+// list, rather than going to it.
+func (d *Definition[M, I]) InModal() *Definition[M, I] {
+	d.inModal = true
+
+	return d
+}
+
+// RateLimit lets one user run the action as often as limit allows, and
+// answers a run over it with a toast that tells when to try again.
+func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
+	d.rateLimit = &limit
+
+	return d
+}
+
+// RequiresVersion runs the action on the record as the page showed it: a
+// record that changed since is refused with a toast that says so.
+func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
+	d.requiresVersion = true
+
+	return d
+}
+
+// KeyBindings runs the action when one of bindings is pressed on a page that
+// shows it, as its trigger would: in a page's header, or on the table row
+// that has the focus. The page's shortcut sheet lists them, and the command
+// palette offers the header's:
+//
+//	d.KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift())
+//
+// The resource fails to boot when two actions of one page share a binding,
+// or one takes the panel's mod+k or ?, or the form's mod+s.
+func (d *Definition[M, I]) KeyBindings(bindings ...KeyBinding) *Definition[M, I] {
+	d.keyBindings = bindings
+
+	return d
+}
+
+// ModalHeadingFunc sets the modal's heading to the one that heading gives
+// the record that the modal opens on, which the page loads as it opens.
+func (d *Definition[M, I]) ModalHeadingFunc(heading func(record *M) string) *Definition[M, I] {
+	d.modalHeading = heading
+
+	return d
+}
+
+// ModalDescriptionFunc sets the text under the modal's heading to the one
+// that description gives the record that the modal opens on, such as the
+// headline that readers will see:
+//
+//	d.ModalDescriptionFunc(func(post *models.Post) string {
+//		return "Readers see “" + post.Title + "” on the website."
+//	})
+func (d *Definition[M, I]) ModalDescriptionFunc(description func(record *M) string) *Definition[M, I] {
+	d.modalDescription = description
+
+	return d
+}
+
+// FillFunc starts the modal's fields from the input that fill gives the
+// record that the modal opens on, for the user on ctx, in place of their
+// defaults. A field that the user may not see starts from nothing.
+func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I, error)) *Definition[M, I] {
+	d.fill = fill
+
+	return d
+}
+
+// formActionProblem says why a form action can't have what the definition
+// sets, or "" when it can: a form action runs on the form's state as the
+// page shows it, with its trigger and a confirmation at most.
+func (d *Definition[M, I]) formActionProblem() string {
+	switch {
+	case d.schema != nil || d.fill != nil || d.requiresVersion:
+		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
+	case len(d.keyBindings) > 0:
+		return "has no key bindings: only a page's and a table's actions have"
+	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
+		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
+	}
+
+	return ""
+}
+
+// recordModal returns what the modal shows of a record, nil for a modal
+// that shows the same on every record.
+func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Context, record any) (schema.ActionModal, error) {
+	if d.modalHeading == nil && d.modalDescription == nil && d.fill == nil {
+		return nil
+	}
+	heading, description, fill := d.modalHeading, d.modalDescription, d.fill
+
+	return func(ctx context.Context, record any) (schema.ActionModal, error) {
+		var modal schema.ActionModal
+		of := record.(*M)
+		if heading != nil {
+			modal.Heading = new(heading(of))
+		}
+		if description != nil {
+			modal.Description = new(description(of))
+		}
+		if fill == nil {
+			return modal, nil
+		}
+		input, err := fill(ctx, of)
+		if err != nil {
+			return modal, err
+		}
+		modal.Fill, err = shownFill(ctx, inputs, input)
+
+		return modal, err
+	}
+}
+
+// shownFill returns the values of input, by field, of the fields of inputs
+// that the user on ctx may see.
+func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]jsontext.Value, error) {
+	access, err := bind.ResolveAccess(ctx, inputs)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	var values map[string]jsontext.Value
+	if err := json.Unmarshal(encoded, &values); err != nil {
+		return nil, err
+	}
+	shown := map[string]jsontext.Value{}
+	for _, field := range inputs {
+		if value, ok := values[field.Field.Column]; ok && !access.IsHidden(field.Field.Column) {
+			shown[field.Field.Column] = value
+		}
+	}
+
+	return shown, nil
+}
+
+// bind returns the action's schema under name, with the form of its modal
+// and what it collects bound over a probe of I.
+func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
+	if d.name != "" {
+		name = d.name
+	}
+	if !halogen.IsKebab(name) {
+		return nil, fmt.Errorf("the action's name %q isn't in kebab case: set one with Name, such as %q", name, halogen.Kebab(name))
+	}
+	action := &bind.Action{
+		Schema: schema.Action{
+			Name:                           name,
+			RequiresConfirmation:           d.requiresConfirmation,
+			DeselectRecordsAfterCompletion: flagOn(d.deselect),
+			InModal:                        flagOn(d.inModal),
+			RequiresVersion:                flagOn(d.requiresVersion),
+		},
+		Denied:    d.denied,
+		RateLimit: d.rateLimit,
+	}
+	var problems []error
+	var inputs []bind.Input
+	if d.schema != nil {
+		probe, in := bind.NewProbe[I]()
+		bound, err := form.New(d.schema(in)...).BindForm(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
+		}
+		if problem := bind.FormActionsProblem(bound.Actions, fmt.Sprintf("the %s action's modal", name)); problem != nil {
+			problems = append(problems, problem)
+		}
+		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
+	}
+	action.Inputs = inputs
+	d.trigger.apply(&action.Schema, defaultLabel(name))
+	d.modal.apply(&action.Schema)
+	if len(d.keyBindings) > 0 {
+		action.Schema.KeyBindings = new(written(d.keyBindings))
+	}
+	if action.Modal = d.recordModal(inputs); action.Modal != nil {
+		action.Schema.HasRecordModal = new(true)
+	}
+	if d.visible != nil {
+		visible := d.visible
+		action.Visible = func(_ context.Context, record any) bool { return visible(record.(*M)) }
+	}
+	if d.disabled != nil {
+		disabled := d.disabled
+		action.Disabled = func(_ context.Context, record any) bool { return disabled(record.(*M)) }
+	}
+	action.Prepare = func(r *web.Request) (any, error) {
+		if len(inputs) == 0 {
+			return *new(I), nil
+		}
+
+		return validate.Input[I](r, "", inputs)
+	}
+	d.inputs = inputs
+
+	return action, errors.Join(problems...)
+}
+
+// nameOf returns the ID that the naming rule gives the action's type.
+func nameOf(action any) string {
+	t := reflect.TypeOf(action)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return halogen.Kebab(t.Name())
+}
+
+// checkTarget fails for an action over another model or user than the
+// resource's.
+func checkTarget[M, U any](target bind.ActionTarget, name string) error {
+	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
+	if target.Model != nil && target.Model != model {
+		return fmt.Errorf("the %s action runs on a %s, not the resource's %s", name, model, target.Model)
+	}
+	if target.User != nil && target.User != user {
+		return fmt.Errorf("the %s action takes a %s, not the panel's user, a %s", name, user, target.User)
+	}
+
+	return nil
+}

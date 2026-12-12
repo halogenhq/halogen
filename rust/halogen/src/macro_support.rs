@@ -10,7 +10,7 @@
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, decode_input};
-pub use crate::action::queued::{TimeBudget, finish_run, follow_run, run_chunk};
+pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
@@ -22,12 +22,14 @@ pub use crate::model_database::{connection, is_null, quote_column, settle, text_
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
-    RecordOptions, RecordPage, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
+    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
     edit_attributes, index_attributes, nested_parent, parse_key, version_token,
 };
 pub use crate::resource_url::current_url;
+pub use crate::table::columns::check_written_cell;
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
+pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
@@ -74,6 +76,20 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
     })
 }
 
+/// The condition that keeps the records of `model` out of the trash, when the panel's resource of
+/// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
+/// panel that serves the request, or whose request dispatched the current job. None when the panel
+/// has no resource of `model`, or its resource doesn't soft-delete its records.
+pub async fn untrashed_condition<U: PanelUser>(
+    model: std::any::TypeId,
+) -> laravel::Result<Option<laravel::db::Condition>> {
+    let panel = crate::panel::current::<U>().await?;
+    Ok(panel
+        .resource_of(model)
+        .and_then(|resource| resource.writes())
+        .and_then(|writes| writes.untrashed()))
+}
+
 /// Whether the current request is a Precognition request (D29), which validates and writes nothing.
 pub fn is_precognitive() -> bool {
     Precognition::current().is_some()
@@ -115,9 +131,17 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
-/// How `table`'s search matches its searchable columns, as its `search_mode` set it.
-pub fn search_mode<M>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
-    table.search_mode
+/// How `table`'s search matches its searchable columns for the user who sees it: as its
+/// `search_mode` set it, but `Contains` for a full-text search that can't read its index.
+pub fn search_mode<M: 'static>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
+    table.matching_search_mode()
+}
+
+/// Gives `table` the text columns of its full-text index: its searchable columns that `is_text`
+/// tells are text, but those that the search doesn't fold, as a user who sees every column searches
+/// them.
+pub fn index_full_text<M: 'static>(table: &mut crate::table::Table<M>, is_text: impl Fn(&str) -> bool) {
+    table.index_full_text(is_text);
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.

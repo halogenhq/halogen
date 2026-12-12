@@ -160,7 +160,9 @@ pub use slider::Slider;
 pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::{SplitKey, TagsInput};
-pub use text_column::{DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, TextColumn, TextSize};
+pub use text_column::{
+    DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, Summarizer, SummaryKind, TextColumn, TextSize,
+};
 pub use text_entry::TextEntry;
 pub use text_input::{Autocapitalize, Autocomplete, InputMode, Mask, TextInput, TextInputType};
 pub use text_input_column::TextInputColumn;

@@ -24,16 +24,17 @@ Go runs in `go/`, and in each example app's directory, which is a module of its 
 | `conformance/parity` | Builder parity: the corpus files that each language's builders reproduce, and the cases a language doesn't build yet |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
-| `go` | The module `halogenhq.dev/halogen`: package `halogen`, with the panel, its stack, routes, login and tenants, the resource and its capability interfaces, toasts, events and the naming rule, and the panel's root view in `views/` |
+| `go` | The module `halogenhq.dev/halogen`: package `halogen`, with the panel, its stack, routes, login and tenants, the resource, its capability interfaces and the places and runs of its actions, toasts, events and the naming rule, and the panel's root view in `views/` |
 | `go/form`, `go/table` | The builders of a resource's form and table |
+| `go/action` | The actions: record, bulk and form actions as types, the built-in View, Edit and Delete, groups, and URL and client actions |
 | `go/internal` | The probe that resolves a builder's field to its column, and the grid's columns by container size |
 | `go/schema` | The contract's types, tested against the copy of the contract that it embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/lang` | The `en` catalog, CI's copy of core's |
-| `go/console` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs |
-| `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the write and security events' assertions, and builder parity in `parity/` |
+| `go/console` | `halogen:install`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs |
+| `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
 | `go/examples/demo` | The Forge in Go: its domain and seed, and the HTTP cases' runner with its `known-missing.json` |
-| `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, and the smoke cases' runner |
+| `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test |
 | `go/tools` | The tools module: golangci-lint and govulncheck at pinned versions |
 | `packages/core` | Framework-free types, logic, registry, custom-element contracts, styles and the English catalog, `lang/en.json` |
 | `packages/react` | Renderer components, pages, layouts and hooks, built into its `dist/panel` |
@@ -60,7 +61,7 @@ go vet ./...
 go test ./...
 ```
 
-`go test ./...` in `go/` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares the declarations with frozen data. The Forge runs the HTTP cases; Shop runs the smoke cases. Each app's `known-missing.json` lists the cases it doesn't pass yet, with the phase that passes them: Shop's runner skips them, and The Forge's runs them too and fails on a listed case that passes, so its list stays true. A local `go.work` that uses the module and an app is fine and never committed. CI runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum that `go.mod` requires, its latest tag and its `0.x` branch.
+`go test ./...` in `go/` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares the declarations with frozen data. The Forge runs the HTTP cases, and its `known-missing.json` lists the cases it doesn't pass yet, with the phase that passes them; its runner runs those too and fails on a listed case that passes, so the list stays true. Shop runs the smoke cases and passes every one. A local `go.work` that uses the module and an app is fine and never committed. CI runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum that `go.mod` requires, its latest tag and its `0.x` branch.
 
 ## Run the frontend checks
 

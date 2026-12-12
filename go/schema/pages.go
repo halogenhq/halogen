@@ -491,6 +491,8 @@ type RelationManagerTable struct {
 	Records Records `json:"records"`
 	// Resource is the manager's schema, as the user may see it.
 	Resource Resource `json:"resource"`
+	// Summaries is the summaries of the columns that summarize their values, when any does.
+	Summaries *TableSummaries `json:"summaries,omitzero"`
 }
 
 // ResourcesEditProps is the props of a record's edit page, `Halogen/Resources/Edit`.
@@ -582,6 +584,11 @@ type ResourcesIndexProps struct {
 	// Heading is what the page shows above its content in place of its title, heading, subheading and
 	// last breadcrumb, as the resource sets them.
 	Heading *PageHeading `json:"heading,omitzero"`
+	// LazyStates is the values of the table's lazy columns, by the route key of each record and then by
+	// column name, which the page asks for as its rows show: those of the page's records, or those of
+	// the records whose route keys the query string's `lazy[]` names alone. Null for a table without
+	// lazy columns.
+	LazyStates Nullable[map[string]ResourceRecord] `json:"lazyStates,omitzero"`
 	// Query is the table's search, sort, group, filters, tab and page.
 	Query TableQuery `json:"query"`
 	// RecordActions is what each record action is on each record of the page.
@@ -607,6 +614,9 @@ type ResourcesIndexProps struct {
 	// Simple is whether the resource is simple: the list creates and edits its records in modals, as
 	// it has no create or edit pages.
 	Simple *bool `json:"simple,omitzero"`
+	// Summaries is the summaries of the columns that summarize their values: none for a table without
+	// any.
+	Summaries Nullable[TableSummaries] `json:"summaries,omitzero"`
 	// SubNavigation is the sub-navigation of the page: a nested resource's parent record's, whose page
 	// the list is, or the cluster's that the resource joins.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`

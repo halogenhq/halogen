@@ -35,18 +35,23 @@
 //! so does a link to the page that opens the manager's tab.
 
 use std::any::{Any, TypeId, type_name};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+use crate::action::RecordLessAction;
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
+use crate::table::Table;
 use crate::{Badge, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
@@ -80,6 +85,43 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 
     /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
     fn has_visibility(&self) -> bool;
+
+    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
+    /// toolbar, whose runs tell their user how they went in a database notification, which the
+    /// panel's boot asks for.
+    fn queued_actions(&self) -> Vec<String>;
+
+    /// The import that the manager's `fn import` configures, which the panel's boot reads for the
+    /// largest file it takes, `halogen:doctor` for the table that records its rows and
+    /// `halogen:prune` for the disk of its files. None by default.
+    fn importer(&self) -> Option<&crate::import::Importer> {
+        None
+    }
+
+    /// The disk that the manager's `fn export` names for its files, which `halogen:prune` cleans.
+    /// None by default, as for an export that keeps its files on the panel's disk.
+    fn export_file_disk(&self) -> Option<&str> {
+        None
+    }
+
+    /// Whether the database of the related model, where the manager's import records its rows, has
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE), which `halogen:doctor` checks.
+    fn has_imported_rows_table(&self) -> BoxFuture<'_, bool>;
+
+    /// The name of the connection that the related model reads, the default connection's when it
+    /// names none, which `halogen:doctor` reports a missing
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) once for.
+    fn imported_rows_connection(&self) -> Option<&'static str>;
+
+    /// Deletes the record of the rows of every import on the related model's database whose id,
+    /// which grows with time, is below `before`, as `halogen:prune` does for a resource's imports.
+    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
+
+    /// Whether the manager's `fn export` can queue, which needs the panel's database notifications.
+    /// False by default.
+    fn has_queued_export(&self) -> bool {
+        false
+    }
 
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
@@ -127,6 +169,55 @@ pub trait BoundRelation<U>: Resource<U> {
         action: &'a str,
         search: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<SelectOption>>;
+
+    /// Adds the columns of each record's join row that the table's
+    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `user` to `records`, a page
+    /// of the manager's records as [`index`](crate::ResourceReads::index) gives them, rendered as
+    /// the columns show them, with one query.
+    fn add_join_rows<'a>(&'a self, user: &'a U, records: &'a mut Value) -> BoxFuture<'a, ()>;
+}
+
+/// The route keys of the records of `page`, a page of a list's records as
+/// [`index`](crate::ResourceReads::index) gives them, whose route key is the attribute
+/// `route_key`.
+pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
+    page["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| crate::macro_support::option_text(&record[route_key]))
+        .collect()
+}
+
+/// Adds the values of the join-row columns that `table` shows, from each record's join row in
+/// `join_rows`, which holds them by route key, to the records of `page`, whose route key is the
+/// attribute `route_key`, rendered as the columns show them. A record without a join row shows
+/// none.
+pub fn add_join_rows<M: 'static>(
+    page: &mut Value,
+    route_key: &str,
+    table: &Table<M>,
+    join_rows: &BTreeMap<String, Value>,
+) {
+    let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
+        return;
+    };
+    let columns: Vec<_> = table
+        .shown_columns()
+        .filter(|column| column.column().join_row_type().is_some())
+        .collect();
+    for record in records {
+        let join_row = crate::macro_support::option_text(&record[route_key]).and_then(|key| join_rows.get(&key));
+        let Value::Object(record) = record else {
+            continue;
+        };
+        for column in &columns {
+            let name = column.column().name();
+            let mut value = join_row.map_or(Value::Null, |join_row| join_row[name].clone());
+            column.render_value(&mut value);
+            record.insert(name.to_owned(), value);
+        }
+    }
 }
 
 /// Marks a relation manager of the model `M`'s relation, which `#[halogen::relation_manager]`
@@ -167,6 +258,88 @@ impl Owner {
     pub fn downcast<M: 'static>(self) -> laravel::Result<M> {
         self.0.downcast().map(|record| *record).map_err(|_| laravel::abort(500))
     }
+}
+
+/// The relation manager of work that runs off the request, such as a queued action's run or a queued
+/// export: the relation, such as `posts`, of the owner record whose route key is `owner`, which the
+/// work binds the manager to again, as the owner's edit page does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Managed {
+    pub(crate) owner: String,
+    pub(crate) relation: String,
+}
+
+impl Managed {
+    /// The manager of `relation` of the owner record whose route key is `owner`.
+    pub(crate) fn new(owner: &str, relation: &str) -> Self {
+        Self {
+            owner: owner.to_owned(),
+            relation: relation.to_owned(),
+        }
+    }
+
+    /// The path of the manager's routes under its owner's resource `slug`:
+    /// `{slug}/{owner}/relations/{relation}`.
+    pub(crate) fn path(&self, slug: &str) -> String {
+        format!(
+            "{slug}/{}/relations/{}",
+            crate::resource::key_segment(&self.owner),
+            self.relation
+        )
+    }
+}
+
+/// A resource, or a relation manager bound to its owner record, that work off the request reaches.
+pub(crate) enum Reached<'a, U> {
+    Resource(&'a dyn Resource<U>),
+    Manager(Box<dyn BoundRelation<U> + 'a>),
+}
+
+impl<'a, U> std::ops::Deref for Reached<'a, U> {
+    type Target = dyn Resource<U> + 'a;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Resource(resource) => *resource,
+            Self::Manager(manager) => &**manager,
+        }
+    }
+}
+
+/// The panel's resource whose slug is `slug`, or with `manager`, that resource's relation manager
+/// bound to its owner record as the owner's edit page binds it for `user`: the owner's policy and the
+/// related resource's authorize it again.
+///
+/// # Errors
+///
+/// A `404` for a resource, a manager or an owner that is gone, and a `403` when `user` may no longer
+/// reach the owner or list the related records.
+pub(crate) async fn reach<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    manager: Option<&Managed>,
+) -> laravel::Result<Reached<'a, U>> {
+    Ok(match manager {
+        Some(managed) => Reached::Manager(
+            crate::http::handlers::relation_managers::bind(panel, user, slug, &managed.owner, &managed.relation)
+                .await?,
+        ),
+        None => Reached::Resource(&**panel.find(slug)?),
+    })
+}
+
+/// The built-in Export and Import that a relation manager with `fn export` and `fn import` shows in
+/// its header, to the users whom `exports` and `imports` tell.
+pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
+    [
+        (exports, BuiltinActionName::Export),
+        (imports, BuiltinActionName::Import),
+    ]
+    .into_iter()
+    .filter(|(shown, _)| *shown)
+    .map(|(_, name)| ActionItem::from(RecordLessAction::<()>::builtin_schema(name)))
+    .collect()
 }
 
 /// A query of a resource's model, with its type erased, which
@@ -511,17 +684,17 @@ impl ManagerAction {
         }
     }
 
-    /// The action's schema. The renderer labels a built-in action in the panel's own words; the label
-    /// here is its English one.
-    pub fn to_schema(self) -> schema::Action {
+    /// The action's schema, whose create is "New {model_label}". The renderer labels a built-in
+    /// action in the panel's own words; the label here is its English one.
+    pub fn to_schema(self, model_label: &str) -> schema::Action {
         let (label, icon) = match self {
-            Self::Create => ("New", Icon::Plus),
-            Self::Attach => ("Attach", Icon::Link),
-            Self::Associate => ("Associate", Icon::Link),
+            Self::Create => (format!("New {model_label}"), Icon::Plus),
+            Self::Attach => ("Attach".to_owned(), Icon::Link),
+            Self::Associate => ("Associate".to_owned(), Icon::Link),
         };
         schema::Action {
             name: self.name().to_owned(),
-            label: label.to_owned(),
+            label,
             icon: Some(icon),
             ..schema::Action::default()
         }
@@ -568,7 +741,7 @@ impl fmt::Debug for Modal {
             .field("preload", &self.preload)
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
-            .field("options_scope", &self.scope.is_some())
+            .field("query_with", &self.scope.is_some())
             .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
@@ -609,7 +782,7 @@ impl<N> ManagerModal<N> {
 
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
-    /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
+    /// panel's user, as in `query_with(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
     pub fn query_with<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
@@ -680,11 +853,12 @@ impl HeaderAction {
         options
     }
 
-    /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
-    /// of the records to link, labelled `records` and searched by their `title` attribute, whose
-    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
-    pub fn to_schema(&self, records: &str, title: Option<&str>) -> schema::Action {
-        let mut action = self.action.to_schema();
+    /// The action's schema, with its modal: the create is "New {model_label}", and `AttachAction`'s
+    /// and `AssociateAction`'s modal holds a select of the records to link, labelled `records` and
+    /// searched by their `title` attribute, whose options the action's own endpoint gives
+    /// (`.../actions/attach/fields/records/options`).
+    pub fn to_schema(&self, model_label: &str, records: &str, title: Option<&str>) -> schema::Action {
+        let mut action = self.action.to_schema(model_label);
         action.slide_over = self.modal.slide_over;
         action.modal_width = self.modal.width;
         if let (ManagerAction::Attach | ManagerAction::Associate, Some(title)) = (self.action, title) {
@@ -842,7 +1016,7 @@ impl<M: ModelResource> HeaderActions<M> {
         assert!(
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
-             `options_scope` or `allow_duplicates`"
+             `query_with` or `allow_duplicates`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
@@ -1029,6 +1203,22 @@ mod tests {
             false
         }
 
+        fn queued_actions(&self) -> Vec<String> {
+            Vec::new()
+        }
+
+        fn has_imported_rows_table(&self) -> BoxFuture<'_, bool> {
+            Box::pin(async { Ok(true) })
+        }
+
+        fn imported_rows_connection(&self) -> Option<&'static str> {
+            None
+        }
+
+        fn prune_imported_rows<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+
         fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))
         }
@@ -1093,11 +1283,13 @@ mod tests {
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
         let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
         assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
-        let create = header.iter().next().unwrap().to_schema("tags", Some("name"));
+        let create = header.iter().next().unwrap().to_schema("tag", "tags", Some("name"));
+        assert_eq!(create.label, "New tag");
         assert!(create.slide_over);
         assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
         let attach = header.iter().nth(1).unwrap();
-        let schema = attach.to_schema("tags", Some("name"));
+        let schema = attach.to_schema("tag", "tags", Some("name"));
+        assert_eq!(schema.label, "Attach");
         let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
         assert_eq!(picker["relationship"]["preload"], true);
         let options = attach.record_options("name", Some("rust"));
@@ -1137,5 +1329,70 @@ mod tests {
         use crate::action::AssociateAction;
 
         HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
+    }
+
+    #[laravel::model::join_row(table = "category_tag")]
+    struct Beat {
+        lead_editor: bool,
+        notes: Option<String>,
+    }
+
+    struct Editor {
+        is_admin: bool,
+    }
+
+    fn read_notes(editor: &Editor) -> bool {
+        editor.is_admin
+    }
+
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
+    #[test]
+    fn each_record_of_a_page_takes_the_rendered_columns_of_its_join_row_that_the_user_sees() {
+        use crate::table::{IconColumn, TextColumn};
+
+        let table = Table::<Tag>::new().columns((
+            IconColumn::join_row(Beat::lead_editor).boolean(),
+            TextColumn::join_row(Beat::notes).markdown().visible_for(read_notes),
+        ));
+        let page = || {
+            serde_json::json!({
+                "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
+                "total": 2,
+            })
+        };
+        let join_rows = BTreeMap::from([(
+            "news".to_owned(),
+            serde_json::json!({ "lead_editor": true, "notes": "**Lead** <script>alert(1)</script>", "since": "2024-03-01" }),
+        )]);
+        assert_eq!(page_keys(&page(), "slug"), ["news", "tutorials"]);
+
+        let mut admins = page();
+        let admin = ready(table.for_user(Some(&Editor { is_admin: true }))).unwrap();
+        add_join_rows(&mut admins, "slug", &admin, &join_rows);
+        assert_eq!(
+            admins["data"],
+            serde_json::json!([
+                { "slug": "news", "name": "News", "lead_editor": true, "notes": "<strong>Lead</strong> " },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "notes": null },
+            ])
+        );
+
+        let mut writers = page();
+        let writer = ready(table.for_user(Some(&Editor { is_admin: false }))).unwrap();
+        add_join_rows(&mut writers, "slug", &writer, &join_rows);
+        assert_eq!(
+            writers["data"],
+            serde_json::json!([
+                { "slug": "news", "name": "News", "lead_editor": true },
+                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null },
+            ])
+        );
     }
 }

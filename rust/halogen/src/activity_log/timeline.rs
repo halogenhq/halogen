@@ -9,6 +9,7 @@ use laravel::inertia::{self, Props, ProvidesScrollMetadata, ScrollMetadata};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
 use crate::Resource;
 use crate::events::{FieldChange, MASKED};
@@ -85,11 +86,12 @@ pub(crate) async fn record_props<U: PanelUser>(
         return Ok(props);
     };
     let url = match &log.page {
-        Some(ability) if ability.check(user).await?.allowed() => Some(panel.url(&format!(
-            "/activity?filter[resource][]={}&search={}",
-            crate::resource::key_segment(resource.identity().slug()),
-            crate::resource::key_segment(&key),
-        ))),
+        Some(ability) if ability.check(user).await?.allowed() => {
+            let query = ActivityUrl::<U>::new()
+                .record(resource.identity().slug(), &key)
+                .query()?;
+            Some(panel.url(&format!("/activity?{query}")))
+        }
         _ => None,
     };
     let (panel, user, resource, store) = (

@@ -748,6 +748,36 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                         resource.identity().slug(),
                     ));
                 }
+                let slug = resource.identity().slug();
+                for action in queued_actions(&**resource) {
+                    problems.push(format!(
+                        "the `{slug}` resource's `{action}` runs on the queue and tells its user how it went in a \
+                         database notification: add `database_notifications` to the panel",
+                    ));
+                }
+                for manager in resource.schema().relation_managers() {
+                    let relation = manager.manager().relationship();
+                    if manager.manager().importer().is_some() {
+                        problems.push(format!(
+                            "the `{slug}` resource's relation manager of `{relation}` imports, which tells its user \
+                             how it went in a database notification: add `database_notifications` to the panel",
+                        ));
+                    }
+                    if manager.manager().has_queued_export() {
+                        problems.push(format!(
+                            "the `{slug}` resource's relation manager of `{relation}` queues its export, or writes \
+                             an XLSX file, whose link a database notification sends: add `database_notifications` \
+                             to the panel",
+                        ));
+                    }
+                    for action in manager.manager().queued_actions() {
+                        problems.push(format!(
+                            "the `{slug}` resource's relation manager of `{relation}` runs `{action}` on the queue, \
+                             which tells its user how it went in a database notification: add \
+                             `database_notifications` to the panel",
+                        ));
+                    }
+                }
             }
         }
         problems.extend(self.translator.locale_problems(&self.locale));
@@ -1003,6 +1033,21 @@ fn module_owner(module: &AssetModule) -> String {
         Some(plugin) => format!("the `{plugin}` plugin's asset module `{}`", module.name()),
         None => format!("the asset module `{}`", module.name()),
     }
+}
+
+/// The names of the [queued](crate::ActionDefinition::queued) actions of `resource`'s rows, toolbar
+/// and pages' headers.
+fn queued_actions<U: 'static>(resource: &dyn Resource<U>) -> Vec<String> {
+    let table = resource.schema().declared().table;
+    let headers = resource.schema().page_headers();
+    crate::action::queued::queued_actions(&[
+        table.record_actions,
+        table.toolbar_actions,
+        headers.index,
+        headers.create,
+        headers.edit,
+        headers.view,
+    ])
 }
 
 /// Whether `resource`, a resource of the panel's users `U`, offers

@@ -11,10 +11,12 @@ mod group;
 mod layout;
 mod pagination;
 mod query;
+pub(crate) mod reorder;
 pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
 mod source;
+mod summaries;
 mod tab;
 #[cfg(test)]
 mod tests;
@@ -27,7 +29,7 @@ pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::select_column::SelectColumn;
-pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
+pub use columns::text_column::{Aggregated, Computed, Counted, Joined, Related, Stored, TextColumn};
 pub use columns::text_input_column::TextInputColumn;
 pub use columns::toggle_column::ToggleColumn;
 pub use count::{limited_total, reversed_window};
@@ -51,9 +53,12 @@ pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
-pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
+pub use query::LazyStates;
+pub use reorder::ReorderColumn;
+pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
+pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary};
 pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
@@ -90,6 +95,7 @@ pub(crate) use self::to_schema::action_problems;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::tuples;
 use crate::i18n::Label;
+use crate::resource::RecordOptions;
 use crate::schema;
 use crate::schema::{Color, ColumnLayout, Icon};
 use pagination::Pagination;
@@ -126,6 +132,16 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
     /// column's text as sanitized HTML.
     fn render_value(&self, _value: &mut Value) {}
+
+    /// The summaries of the column's values that the table's footer and group rows show.
+    fn summaries(&self) -> &[Summary] {
+        &[]
+    }
+
+    /// Whether the list computes the column's value apart from its rows, once the table shows.
+    fn is_lazy(&self) -> bool {
+        false
+    }
 }
 
 /// A filter of a `Table<M>`.
@@ -168,6 +184,12 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
         None
     }
+
+    /// The related records that a relationship filter offers, and how it labels them. None by
+    /// default.
+    fn record_options(&self) -> Option<&RecordOptions> {
+        None
+    }
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -193,6 +215,14 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn render_value(&self, value: &mut Value) {
         (**self).render_value(value);
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        (**self).summaries()
+    }
+
+    fn is_lazy(&self) -> bool {
+        (**self).is_lazy()
     }
 }
 
@@ -259,6 +289,8 @@ pub struct Table<M> {
     relation_keys: Vec<RelationKey>,
     /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
+    /// The text columns that a full-text index covers, which `#[halogen::resource]` reads at boot.
+    full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
     search_method: Option<&'static str>,
     pub(crate) search_mode: SearchMode,
@@ -274,6 +306,9 @@ pub struct Table<M> {
     default_tab: Option<&'static str>,
     pagination: Pagination,
     default_sort: Vec<DefaultLevel>,
+    /// The model column that keeps the order that the user puts the records in.
+    reorder: Option<&'static str>,
+    reorder_direction: Option<SortDirection>,
     groups: Vec<GroupSpec>,
     default_group: Option<&'static str>,
     record_url: RowLink<M>,
@@ -399,6 +434,7 @@ impl<M: 'static> Table<M> {
             visibility_checked: false,
             relation_keys: Vec::new(),
             searched_columns: Vec::new(),
+            full_text_index: Vec::new(),
             split_search_terms: true,
             search_method: None,
             search_mode: SearchMode::Contains,
@@ -414,6 +450,8 @@ impl<M: 'static> Table<M> {
             default_tab: None,
             pagination: Pagination::default(),
             default_sort: Vec::new(),
+            reorder: None,
+            reorder_direction: None,
             groups: Vec::new(),
             default_group: None,
             record_url: RowLink::Page,
@@ -456,6 +494,7 @@ impl<M> Clone for Table<M> {
             visibility_checked: self.visibility_checked,
             relation_keys: self.relation_keys.clone(),
             searched_columns: self.searched_columns.clone(),
+            full_text_index: self.full_text_index.clone(),
             split_search_terms: self.split_search_terms,
             search_method: self.search_method,
             search_mode: self.search_mode,
@@ -471,6 +510,8 @@ impl<M> Clone for Table<M> {
             default_tab: self.default_tab,
             pagination: self.pagination.clone(),
             default_sort: self.default_sort.clone(),
+            reorder: self.reorder,
+            reorder_direction: self.reorder_direction,
             groups: self.groups.clone(),
             default_group: self.default_group,
             record_url: self.record_url.clone(),

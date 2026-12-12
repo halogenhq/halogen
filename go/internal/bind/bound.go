@@ -3,12 +3,14 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"maps"
 	"reflect"
 	"slices"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -17,6 +19,17 @@ import (
 type Form struct {
 	Schema schema.Form
 	Inputs []Input
+	// Adjustments are what the form's components change for each request.
+	Adjustments []Adjustment
+	// DisabledWhen, when set, locks the edit page's form while it holds over
+	// the stored record: every field read-only, and none written.
+	DisabledWhen *schema.Expr
+	// Actions is the form's actions, beside its fields, in its sections and
+	// among its components.
+	Actions []FormAction
+	// Entries is the form's entries, which show the record beside its
+	// fields.
+	Entries []Entry
 }
 
 // Input is a form field that writes its column from the request's value
@@ -28,9 +41,13 @@ type Input struct {
 	// Attribute is what the validation messages name the field by: its
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
+	// AttributeFunc, when set, gives Attribute for the request on ctx, as a
+	// label from a catalog reads in the request's locale.
+	AttributeFunc func(ctx context.Context) string
 	// Clean, when set, is what the field makes of its submitted value before
-	// it is validated, such as a text without the whitespace at its ends.
-	Clean func(value any) any
+	// it is validated, for the request on ctx, such as a text without the
+	// whitespace at its ends.
+	Clean func(ctx context.Context, value any) any
 	// Rules are the field's validation rules, which run on the value that the
 	// request sends for it.
 	Rules []validation.Rule
@@ -80,6 +97,14 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// NarrowsFor is the user type that a relationship select's function
+	// over the related model's query takes, which the resource checks when
+	// it boots.
+	NarrowsFor reflect.Type
+	// Holds, for a relationship select that narrows its options, reports
+	// whether each of keys is a record of base, the related resource's
+	// scope or nil, that the select's function keeps for the user on ctx.
+	Holds func(ctx context.Context, base any, keys []any) (bool, error)
 	// Parents are the columns of the fields whose values a select's options
 	// follow, in order, which a write checks its choice against.
 	Parents []string
@@ -103,6 +128,31 @@ type Input struct {
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
+	// TreeNode, when set, makes a tree select of the form's own model leave
+	// the record being edited out: it reads the record whose key is key, as
+	// [TreeNode] returns it, so that a save refuses a parent that is the
+	// record or sits under it.
+	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// CurrentPassword is whether the field takes the user's current
+	// password, which a write checks against their hash once the input is
+	// valid.
+	CurrentPassword bool
+	// Upload, when set, makes the field a file field: its value is the
+	// paths of stored files and the tokens of uploads, which a write stores,
+	// or with Content, the content whose attached images they are.
+	Upload *files.Upload
+	// OptionForms are the option forms that a relationship select offers,
+	// which the panel grants each user as the related resource allows.
+	OptionForms OptionForms
+	// Items, when set, makes the field a list of items, a repeater's or a
+	// builder's, each of which the write validates with its own form.
+	Items *Items
+	// Distinct is whether no two items of the list that holds the field may
+	// hold the same value.
+	Distinct bool
+	// Content is an editor's format, and a rich editor's rules, blocks and
+	// mentions.
+	Content *Content
 }
 
 // Link is a belongs-to-many relationship whose related records a field
@@ -141,13 +191,17 @@ func (i Input) RulesOn(operation schema.Operation, required bool) []validation.R
 }
 
 // Table is a resource's table once its columns are resolved: the schema it
-// sends and the columns that its query string may sort and search.
+// sends and what its query string may ask of the list.
 type Table struct {
 	Schema schema.Table
+	// Model is the model whose records the table lists.
+	Model reflect.Type
 	// Sortable are the columns that ?sort= may name.
 	Sortable []string
-	// Searchable are the columns that ?search= looks in.
+	// Searchable are the model's columns that ?search= looks in.
 	Searchable []string
+	// SearchRelated are the related records' columns that ?search= looks in.
+	SearchRelated []RelatedColumn
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
@@ -156,10 +210,168 @@ type Table struct {
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
+	// Simple is whether the list pages by number without counting its
+	// records.
+	Simple bool
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
 	Counts map[string]string
+	// Aggregates are the columns that aggregate each record's related
+	// records other than by counting them, which the list loads.
+	Aggregates []Aggregate
+	// Related are the columns of the record that a belongs-to relationship
+	// relates to each record, by their names, which the list loads, and
+	// sorts by when they are sortable.
+	Related map[string]RelatedColumn
+	// Computed are the columns whose values a function computes from each
+	// record.
+	Computed []Computed
+	// SortBy are the model's columns that a computed column sorts by, by
+	// its name.
+	SortBy map[string][]string
 	// Tabs are the tabs that ?tab= chooses, the first being the default.
 	Tabs []Tab
+	// Adjustments are what the table's columns, filters and tabs change for
+	// each request.
+	Adjustments []TableAdjustment
+	// Images are the image columns that read their images' paths from a
+	// disk, whose URLs the list sends in their place.
+	Images []ImageColumn
+	// NullsFirst are the columns whose sorts put the records without a
+	// value first.
+	NullsFirst []string
+	// Render are what the columns that render their text, such as from
+	// Markdown, make of a record's text, by column.
+	Render map[string]func(text string) string
+	// Cells are the columns whose functions give each record's cell its
+	// state, which the row carries under schema.CellStates.
+	Cells []Cell
+	// ClickActions are the record actions that a click on a column's cell
+	// runs, which the resource checks it offers.
+	ClickActions []string
+	// VisibleFor are the columns that show only to some users, by name,
+	// each with what reports whether the user on ctx is one of them.
+	VisibleFor map[string]func(ctx context.Context) (bool, error)
+}
+
+// For returns the table as the user on ctx sees it, with the names of the
+// columns that their VisibleFor withholds from the user, which it leaves
+// out of its search, sorts, filters and rows. It is t when it withholds
+// none.
+func (t *Table) For(ctx context.Context) (*Table, []string, error) {
+	var withheld []string
+	for name, visible := range t.VisibleFor {
+		shown, err := visible(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !shown {
+			withheld = append(withheld, name)
+		}
+	}
+	if len(withheld) == 0 {
+		return t, nil, nil
+	}
+	slices.Sort(withheld)
+	out := func(name string) bool { return slices.Contains(withheld, name) }
+	narrowed := *t
+	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
+	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), out)
+	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
+		for _, name := range withheld {
+			if related, ok := t.Related[name]; ok && related == column {
+				return true
+			}
+		}
+		return false
+	})
+	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) })
+	narrowed.Counts = maps.Clone(t.Counts)
+	narrowed.Related = maps.Clone(t.Related)
+	narrowed.Render = maps.Clone(t.Render)
+	for _, name := range withheld {
+		delete(narrowed.Counts, name)
+		delete(narrowed.Related, name)
+		delete(narrowed.Render, name)
+	}
+	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Name()) })
+	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
+	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
+	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
+
+	return &narrowed, withheld, nil
+}
+
+// Withhold returns declared, the table's schema, without the columns and
+// the filters that withheld names.
+func Withhold(declared schema.Table, withheld []string, filters []Filter) schema.Table {
+	if len(withheld) == 0 {
+		return declared
+	}
+	declared.Columns = slices.DeleteFunc(slices.Clone(declared.Columns), func(column schema.Column) bool {
+		return slices.Contains(withheld, nameOf(schema.Component{Props: column.Props}))
+	})
+	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
+		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
+	})
+
+	return declared
+}
+
+// OptionForms are the option forms of a relationship select: one that
+// creates a record to choose, and one that edits the chosen one.
+type OptionForms struct {
+	Create, Edit bool
+}
+
+// Cell is a column whose State gives each record's cell its state, or nil
+// for none.
+type Cell struct {
+	Name  string
+	State func(record any) *schema.CellState
+}
+
+// ImageColumn is an image column whose values are paths on Storage.
+type ImageColumn struct {
+	Name    string
+	Storage files.Storage
+}
+
+// Aggregate is a column that aggregates the records that a relationship
+// relates to each record: Fn, exists, sum or avg, of the related model's
+// Column, which sum and avg name.
+type Aggregate struct {
+	Fn, Relation, Column string
+}
+
+// Name returns the aggregate's attribute, as in author_sum_id.
+func (a Aggregate) Name() string {
+	name := a.Relation + "_" + a.Fn
+	if a.Column != "" {
+		name += "_" + a.Column
+	}
+
+	return name
+}
+
+// Computed is a column whose value State computes from each record, a
+// pointer to the model's struct.
+type Computed struct {
+	Name  string
+	State func(record any) any
+}
+
+// Relations returns the relationships whose related records the list loads
+// for its columns.
+func (t *Table) Relations() []string {
+	var relations []string
+	for _, column := range t.Related {
+		if !slices.Contains(relations, column.Relation) {
+			relations = append(relations, column.Relation)
+		}
+	}
+	slices.Sort(relations)
+
+	return relations
 }

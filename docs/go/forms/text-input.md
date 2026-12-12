@@ -1,0 +1,411 @@
+---
+title: TextInput
+description: TextInput edits one line of text, a number, an address or a password.
+type: reference
+related:
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation
+  - testing/forms
+prerequisites:
+  - forms/form-state
+filament: TextInput
+---
+
+`TextInput` edits one line of text, a number, an address or a password.
+
+## Usage
+
+`form.NewTextInput` takes a pointer to a field of the model that the resource's form function receives:
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/1]{meta='title="admin/customers.go"'}
+
+**Binds to:** a `string`, `int`, `int32`, `int64`, `float32`, `float64` or `numeric.Decimal` field, a type defined over one of the first six, such as a `string` enum, and a pointer to one of the seven for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
+
+**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field; a number column refuses `Email`, `Password`, `Tel` and `URL`; `Revealable` and `CurrentPassword` need `Password`. The server binds the input into the column's type before it validates it.
+
+<details>
+<summary>Boot error</summary>
+
+`laravel.New` returns, for Shop with a minimum value on a customer's name:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the name field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength
+```
+
+</details>
+
+## Options
+
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Email addresses](#email) | `Email` |  | Request email entry and validate its syntax on the server. |
+| [Telephone numbers](#tel) | `Tel` |  | Request a telephone keypad and validate the number's shape. |
+| [Web addresses](#url) | `URL` |  | Request URL entry and require an `http` or `https` address on the server. |
+| [Password entry](#password) | `Password` |  | Mask the typed text and leave the stored value out of the edit page. |
+| [Password visibility](#revealable) | `Revealable` |  | Add a button that shows and hides the typed password. |
+| [Current password verification](#current_password) | `CurrentPassword` |  | Check a filled value against the saving user's password. |
+| [Locale-aware currency](#money) | `Money` | `string`, an ISO 4217 code | Show a number as currency in the request's formatting locale and submit the amount. |
+| [Numeric text](#numeric) | `Numeric` |  | Request a numeric keyboard and require numeric text. |
+| [Whole numbers](#integer) | `Integer` |  | Require a whole number and step by one. |
+| [Minimum value](#min_value) | `MinValue` | `float64` | Set an inclusive lower bound, which the server checks as well as the control. |
+| [Maximum value](#max_value) | `MaxValue` | `float64` | Set an inclusive upper bound, which the server checks as well as the control. |
+| [Movement increment](#step) | `Step` | `float64` | Set the amount that one move of the control adds or takes away. |
+| [Required multiples](#multiple_of) | `MultipleOf` | a number | Require a multiple of the divisor on the server. |
+| [Greater than another field](#gt) | `GT` | a pointer to another number field | Require a number greater than the other field's. |
+| [At least another field](#gte) | `GTE` | a pointer to another number field | Require a number greater than or equal to the other field's. |
+| [Less than another field](#lt) | `LT` | a pointer to another number field | Require a number less than the other field's. |
+| [At most another field](#lte) | `LTE` | a pointer to another number field | Require a number less than or equal to the other field's. |
+| [Leading text](#prefix) | `Prefix` | `string` | Show text before the control, outside the submitted value. |
+| [Trailing text](#suffix) | `Suffix` | `string` | Show text after the control, outside the submitted value. |
+| [Leading icon](#prefix_icon) | `PrefixIcon` | `schema.Icon` | Draw an icon before the value, after any leading text. |
+| [Trailing icon](#suffix_icon) | `SuffixIcon` | `schema.Icon` | Draw an icon after the value, before any trailing text. |
+| [Copy button](#copyable) | `Copyable` |  | Add a button that copies the value to the clipboard. |
+| [Leading server action](#prefix_action) | `PrefixAction` | `action.NewFormAction(...)` | Place a form action inside the box, before the input. |
+| [Trailing server action](#suffix_action) | `SuffixAction` | `action.NewFormAction(...)` | Place a form action inside the box, after the input. |
+| [Leading browser action](#prefix_client_action) | `PrefixAction` | a client action | Place a client action inside the box, before the input. |
+| [Trailing browser action](#suffix_client_action) | `SuffixAction` | a client action | Place a client action inside the box, after the input, such as one that derives a slug from a name. |
+| [Input masks](#mask) | `Mask` | `schema.Mask` | Write a sum with fixed separators, or text of a fixed shape. |
+| [Suggested text](#datalist) | `Datalist` | `...string` | Suggest values while accepting others. |
+| [Touch-keyboard capitalization](#autocapitalize) | `Autocapitalize` | `schema.Autocapitalize` | Ask a touch keyboard for words, sentences, characters or no capitals. |
+| [Browser autofill](#autocomplete) | `Autocomplete` | `schema.Autocomplete` | Name what the browser may fill the input with. |
+| [Whitespace removal](#trim) | `Trim` |  | Remove the whitespace around the text before validation. |
+| [Preserved whitespace](#without_trim) | `WithoutTrim` |  | Keep the whitespace around the text, whatever the panel's `FormDefaults` say. |
+| [Character removal](#strip_characters) | `StripCharacters` | `...string` | Remove each of the characters before trimming and validation. |
+| [Derived text](#derive_from) | `DeriveFrom` | a pointer to another field, a `schema.DeriveTransform` | Fill the text from another field as the user types it. |
+| [Text from a template](#derive_from_template) | `DeriveFromTemplate` | a template and pointers to fields | Combine several fields in a template. |
+| [Initial value](#default) | `Default` | a value of the column's type | Start the create page with a value, which a create also writes when the request leaves the field out. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Work the create page's value out for the request, such as from its user. |
+
+The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, and the text's `MaxLength`, `MinLength` and `Regex`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+
+## Kinds of input
+
+The column chooses numeric or text entry. These setters refine the keyboard and add validation for particular values.
+
+### Email addresses [#email]
+
+`Email` requests email entry and validates the address's syntax on the server. It needs a text column.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/3]{meta='title="admin/customers.go"'}
+
+[`TextInput.Email` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Email)
+
+### Telephone numbers [#tel]
+
+`Tel` requests a telephone keypad and validates the number's shape: a leading plus, groups of digits, parentheses, spaces, dots, slashes and dashes.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/4]{meta='title="admin/customers.go"'}
+
+[`TextInput.Tel` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Tel)
+
+### Web addresses [#url]
+
+`URL` requests URL entry and requires an `http` or `https` address on the server. The field below writes an input struct that an action's modal collects, through the action's `Definition.Schema`:
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/5]{meta='title="admin/suppliers.go"'}
+
+[`TextInput.URL` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.URL)
+
+### Password entry [#password]
+
+`Password` masks the typed text and never fills the input with the record's value. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/6]{meta='title="admin/team.go"'}
+
+[`TextInput.Password` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Password)
+
+### Password visibility [#revealable]
+
+`Revealable` adds a button that shows and hides the typed password. It needs `Password`, without which the boot stops.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/7]{meta='title="admin/team.go"'}
+
+[`TextInput.Revealable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Revealable)
+
+### Current password verification [#current_password]
+
+`CurrentPassword` checks a filled value against the password of the user who saves a resource's form, once the rest of the input is valid, and never writes it. A user has five tries a minute, which a Precognition request doesn't spend. Add `Required` to refuse an empty value. It needs `Password`, and asks the browser for the current password. An action's modal doesn't check it.
+
+[`TextInput.CurrentPassword` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.CurrentPassword)
+
+## Numbers
+
+A number column takes numeric entry with no setter: a whole number on an integer column, and a number on a float or a `numeric.Decimal` column. A decimal stays text that reads as a number, so that no float rounds its digits. A non-nullable number column writes 0 for an empty input, so add `Required` or a `Default` where 0 isn't what an empty input means.
+
+### Numeric text [#numeric]
+
+`Numeric` requests a numeric keyboard and requires numeric text. A text column keeps its text.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/9]{meta='title="admin/shipping.go"'}
+
+[`TextInput.Numeric` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Numeric)
+
+### Whole numbers [#integer]
+
+`Integer` requires a whole number and steps by one. A text column still stores text, which keeps an identifier's leading zeros, as a postal code's:
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/10]{meta='title="admin/addresses.go"'}
+
+[`TextInput.Integer` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Integer)
+
+### Minimum value [#min_value]
+
+`MinValue` sets an inclusive lower bound, which the server checks as well as the control.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/11]{meta='title="admin/products.go"'}
+
+[`TextInput.MinValue` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.MinValue)
+
+### Maximum value [#max_value]
+
+`MaxValue` sets an inclusive upper bound, which the server checks as well as the control.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/12]{meta='title="admin/products.go"'}
+
+[`TextInput.MaxValue` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.MaxValue)
+
+### Movement increment [#step]
+
+`Step` sets the amount that one move of the control adds or takes away. Only the browser checks it; use `MultipleOf` to require multiples on the server.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/13]{meta='title="admin/products.go"'}
+
+[`TextInput.Step` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Step)
+
+### Required multiples [#multiple_of]
+
+`MultipleOf` requires a multiple of the divisor on the server. The control steps by the divisor too, unless `Step` sets another increment.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/14]{meta='title="admin/products.go"'}
+
+[`TextInput.MultipleOf` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.MultipleOf)
+
+### Greater than another field [#gt]
+
+`GT` requires a number greater than another field's, a pointer to a number field of the same form. A field that isn't a number, on either side, stops the boot.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/15]{meta='title="admin/sales.go"'}
+
+[`TextInput.GT` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.GT)
+
+### At least another field [#gte]
+
+`GTE` requires a number greater than or equal to another number field's.
+
+[`TextInput.GTE` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.GTE)
+
+### Less than another field [#lt]
+
+`LT` requires a number less than another number field's.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/16]{meta='title="admin/sales.go"'}
+
+[`TextInput.LT` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.LT)
+
+### At most another field [#lte]
+
+`LTE` requires a number less than or equal to another number field's.
+
+[`TextInput.LTE` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.LTE)
+
+## Look
+
+These setters change how the control looks. They don't change the value that the model stores.
+
+### Leading text [#prefix]
+
+`Prefix` shows text before the control, which the submitted value leaves out.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/orders.go#forms/text-input/17]{meta='title="admin/orders.go"'}
+
+[`TextInput.Prefix` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Prefix)
+
+### Trailing text [#suffix]
+
+`Suffix` shows text after the control, which the submitted value leaves out.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/18]{meta='title="admin/products.go"'}
+
+[`TextInput.Suffix` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Suffix)
+
+### Leading icon [#prefix_icon]
+
+`PrefixIcon` draws an icon before the value, after any leading text.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/19]{meta='title="admin/customers.go"'}
+
+[`TextInput.PrefixIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.PrefixIcon)
+
+### Trailing icon [#suffix_icon]
+
+`SuffixIcon` draws an icon after the value, before any trailing text.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/20]{meta='title="admin/customers.go"'}
+
+[`TextInput.SuffixIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.SuffixIcon)
+
+### Copy button [#copyable]
+
+`Copyable` adds a button that copies the value to the clipboard.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/21]{meta='title="admin/customers.go"'}
+
+[`TextInput.Copyable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Copyable)
+
+## Actions in the box
+
+An action in the box works on the form's unsaved values. A form action runs on the server, authorized by its type; a client action runs in the browser, with no request.
+
+### Leading server action [#prefix_action]
+
+`PrefixAction` with `action.NewFormAction` places a form action inside the box, before the input. It changes the form's unsaved state, and the resource's save writes the change.
+
+[`TextInput.PrefixAction` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.PrefixAction)
+
+### Trailing server action [#suffix_action]
+
+`SuffixAction` places a form action inside the box, after the input. A form action is a type that implements `action.Form[M, U]`: its `Authorize` runs before its `Handle`, which reads and sets the form's values through the `form.State` it receives.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/normalize_sku.go#forms/text-input/22]{meta='title="admin/normalize_sku.go"'}
+
+[`TextInput.SuffixAction` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.SuffixAction)
+
+### Leading browser action [#prefix_client_action]
+
+`PrefixAction` with a client action, from `action.NewSetClientAction` or `action.NewCopyClientAction`, places it inside the box, before the input. A value that it sets still passes validation on save.
+
+[`action.NewSetClientAction` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/action#NewSetClientAction)
+
+### Trailing browser action [#suffix_client_action]
+
+`SuffixAction` with a client action places it inside the box, after the input, such as one that derives the slug from the name again:
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/generate_slug.go#forms/text-input/23]{meta='title="admin/products.go"'}
+
+[`action.NewSetClientAction` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/action#NewSetClientAction)
+
+## Typing
+
+These setters help the user type; the server's validation decides whether it accepts the value.
+
+### Locale-aware currency [#money]
+
+`Money` shows a number as currency in the request's formatting locale and submits the amount. A code that isn't three ASCII letters stops the boot. Input that doesn't read as a number fails validation rather than becoming zero.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/24]{meta='title="admin/products.go"'}
+
+[`TextInput.Money` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Money)
+
+### Input masks [#mask]
+
+`Mask` takes a `schema.Mask`: its `Money` writes a sum on a number column with fixed separators, and its `Pattern` writes text of a fixed shape, in which `9` stands for a digit, `a` for a letter and `*` for either. The server requires a pattern to be filled whole.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/25]{meta='title="admin/products.go"'}
+
+[`TextInput.Mask` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Mask)
+
+### Suggested text [#datalist]
+
+`Datalist` suggests values as the user types and accepts values outside the list. Use a select's options when the choice must be one of them.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/26]{meta='title="admin/customers.go"'}
+
+[`TextInput.Datalist` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Datalist)
+
+### Touch-keyboard capitalization [#autocapitalize]
+
+`Autocapitalize` asks a touch keyboard for `schema.AutocapitalizeWords`, `AutocapitalizeSentences`, `AutocapitalizeCharacters` or `AutocapitalizeNone`. It guides typing and doesn't change the stored text.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/27]{meta='title="admin/customers.go"'}
+
+[`TextInput.Autocapitalize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Autocapitalize)
+
+### Browser autofill [#autocomplete]
+
+`Autocomplete` names the value with an HTML autocomplete token, such as `schema.AutocompleteCountryName`. A password asks for `new-password` unless it sets another; `schema.AutocompleteOff` asks for no autofill.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/28]{meta='title="admin/customers.go"'}
+
+[`TextInput.Autocomplete` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Autocomplete)
+
+## Cleaning the value
+
+Cleaning runs before a form validates its input, a resource's form and an action's modal alike. [Form values and their lifecycle](form-state.md) separates cleaning, binding and persistence.
+
+### Whitespace removal [#trim]
+
+`Trim` removes the whitespace around the text before validation, which a text field does unless the panel's `FormDefaults` say `WithoutTrim`. A nullable column's text that nothing is left of becomes nil, and a password keeps its spaces.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/29]{meta='title="admin/customers.go"'}
+
+[`TextInput.Trim` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Trim)
+
+### Preserved whitespace [#without_trim]
+
+`WithoutTrim` keeps the whitespace around this field's text, whatever the panel's `FormDefaults` say.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/30]{meta='title="admin/gifts.go"'}
+
+[`TextInput.WithoutTrim` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.WithoutTrim)
+
+### Character removal [#strip_characters]
+
+`StripCharacters` removes every occurrence of each character before trimming and validation. Each call adds to the earlier ones.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/31]{meta='title="admin/customers.go"'}
+
+[`TextInput.StripCharacters` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.StripCharacters)
+
+## Filling from other fields
+
+A derived field follows its sources until the user edits it. [Transform values on the way in and out](transforming-values.md) covers what happens on save.
+
+### Derived text [#derive_from]
+
+`DeriveFrom` fills the text from another field with `schema.DeriveTransformSlug`, `DeriveTransformCopy`, `DeriveTransformLowercase`, `DeriveTransformUppercase` or `DeriveTransformTrim`. An edit by hand stops the derivation in the browser.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/32]{meta='title="admin/products.go"'}
+
+[`TextInput.DeriveFrom` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.DeriveFrom)
+
+### Text from a template [#derive_from_template]
+
+`DeriveFromTemplate` combines fields in a template, each `{}` taking the next field; `{{` and `}}` write a brace. A template whose `{}` don't match its fields stops the boot.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/33]{meta='title="admin/listings.go"'}
+
+[`TextInput.DeriveFromTemplate` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.DeriveFromTemplate)
+
+## Defaults
+
+A default fills the create page and the writable fields that a create's request leaves out. It never replaces a value on the edit page.
+
+### Initial value [#default]
+
+`Default` sets the create page's value, which a create also writes when the request leaves the field out. The edit page shows the stored value. A value that isn't of the column's type stops the boot.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/34]{meta='title="admin/customers.go"'}
+
+[`TextInput.Default` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Default)
+
+### Initial value from the user [#default_with]
+
+`DefaultFunc` works the create page's value out for the request, whose user `auth.User` reads from the context. Its `V` must be the column's type or the type a nullable column points to, or the boot stops; a field takes a `Default` or a `DefaultFunc`, not both.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/orders.go#forms/text-input/35]{meta='title="admin/orders.go"'}
+
+[`TextInput.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.DefaultFunc)
+
+## Testing
+
+Submit an accepted value and a rejected value, then read the record again to check what was saved. A form post from the create page goes on to the new record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`, and `AssertDatabaseHas` reads the row:
+
+::include[../../../go/examples/shop/docs/forms/text-input/tests/customers_test.go#forms/text-input/36]{meta='title="tests/customers_test.go"'}
+
+## See also
+
+- How-to: [Transform values on the way in and out](transforming-values.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Reference: [Grid, Flex and container sizes](../layouts/grid-and-flex.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

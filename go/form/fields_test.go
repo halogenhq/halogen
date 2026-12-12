@@ -3,11 +3,15 @@ package form_test
 import (
 	"context"
 	"encoding/json/v2"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -40,6 +44,32 @@ func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) 
 	return build(s).BindForm(probe)
 }
 
+func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.TextInput{
+		`"required":true`:  func(s *story) *form.TextInput { return form.NewTextInput(&s.Words) },
+		`"required":false`: func(s *story) *form.TextInput { return form.NewTextInput(&s.Words).Default(0) },
+		`"required":false,"requiredOn":["create","view"]`: func(s *story) *form.TextInput {
+			return form.NewTextInput(&s.Words).DisabledOn(halogen.OperationEdit)
+		},
+	} {
+		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(build(s)) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(bound.Schema.Components[0], json.Deterministic(true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), want) {
+			t.Errorf("the input is %s, without %s", got, want)
+		}
+	}
+	empty := errorsOf(t, func(s *story) *form.Form { return form.New(form.NewTextInput(&s.Words)) }, `{"words":null}`)
+	if !slices.Equal(empty["words"], []string{"The words field is required."}) {
+		t.Errorf("an empty word count answers %v", empty)
+	}
+}
+
 func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewToggle(&s.Published), form.NewTextInput(&s.Words).MinValue(0))
@@ -52,7 +82,7 @@ func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `[{"component":"Toggle","default":false,"label":"Published","name":"published","required":false},` +
-		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":false,"type":"number"}]`
+		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":true,"type":"number"}]`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the fields are\n%s\nnot\n%s", got, want)
 	}
@@ -78,6 +108,78 @@ func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.
 	}
 	if bound.Inputs[0].Options == nil || bound.Inputs[0].OptionLabels == nil {
 		t.Error("the select finds neither its options nor its chosen option's label")
+	}
+}
+
+type member struct{}
+
+func TestARelationshipSelectNarrowsSearchesAndLabelsItsOptions(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
+				SearchableColumns("name", "id").
+				OptionLabelFunc(func(a *author) string { return strings.ToUpper(a.Name) }).
+				OptionsLimit(5),
+			form.NewBelongsToManySelect(&s.Editors, "name").
+				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range bound.Inputs {
+		if input.NarrowsFor != reflect.TypeFor[member]() || input.Holds == nil {
+			t.Errorf("the %s select narrows for %v", input.Field.Column, input.NarrowsFor)
+		}
+	}
+}
+
+func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
+	tests := map[string]struct {
+		build func(s *story) *form.Form
+		want  string
+	}{
+		"a search of no column": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").SearchableColumns("email"))
+			},
+			"has no email column to search",
+		},
+		"no option at a time": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").OptionsLimit(0))
+			},
+			"loads one at least",
+		},
+		"a query of another model": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+					QueryFunc(func(query *model.Builder[story], _ *member) *model.Builder[story] { return query }))
+			},
+			"narrows a query of form_test.story",
+		},
+		"labels of another model": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+					OptionLabelFunc(func(s *story) string { return s.Title }))
+			},
+			"form_test.story",
+		},
+		"no relationship": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).SearchableColumns("status"))
+			},
+			"has no relationship",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := bindForm(t, test.build)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the error is %v, not one that says %q", err, test.want)
+			}
+		})
 	}
 }
 
@@ -179,7 +281,7 @@ func TestExpressionsFlattenTheirOperandsAndUnwrapADoubleNot(t *testing.T) {
 		published := form.Field(&s.Published).IsTrue()
 		return form.New(
 			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).Gt(10)).And(form.Field(&s.Status).Eq("draft"))),
-			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.Title).Blank().Not()),
+			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.PublishedAt).Blank().Not()),
 		)
 	})
 	if err != nil {
@@ -230,5 +332,80 @@ func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
 		if _, err := bindForm(t, build); err == nil {
 			t.Error("a default that isn't the column's, or a second one, binds")
 		}
+	}
+}
+
+// credit is an item of a lineup's list of credits.
+type credit struct {
+	Name string `json:"name"`
+}
+
+// lineup is a record of lists that start empty unless a default fills them.
+type lineup struct {
+	ID      int64             `json:"id"`
+	Credits db.JSON[[]credit] `json:"credits"`
+	Photos  []string          `json:"photos"`
+	Topics  []string          `json:"topics"`
+}
+
+func TestAListsDefaultFuncReplacesItsEmptyDefault(t *testing.T) {
+	credits := func(context.Context) (db.JSON[[]credit], error) {
+		return db.JSON[[]credit]{V: []credit{{Name: "Editor"}}}, nil
+	}
+	none := func(context.Context) ([]string, error) { return []string{"rust"}, nil }
+	probe, l := bind.NewProbe[lineup]()
+	bound, err := form.New(
+		form.NewRepeater(&l.Credits).Simple(func(c *credit) form.Component { return form.NewTextInput(&c.Name) }).DefaultFunc(credits),
+		form.NewFileUpload(&l.Photos).DefaultFunc(none),
+		form.NewTagsInput(&l.Topics).DefaultFunc(none),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range bound.Inputs {
+		if input.DefaultFunc == nil {
+			t.Errorf("the %s field lost its DefaultFunc", input.Field.Column)
+		}
+	}
+}
+
+func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.Form{
+		"(title → title)": func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Title).DisabledWhen(form.Field(&s.Title).Filled()))
+		},
+		"(title → status → words → title)": func(s *story) *form.Form {
+			return form.New(
+				form.NewToggle(&s.Published),
+				form.NewTextInput(&s.Title).HiddenWhen(form.Field(&s.Published).IsTrue().And(form.Field(&s.Status).Filled())),
+				form.NewTextInput(&s.Words).VisibleWhen(form.Field(&s.Title).Filled()),
+				form.NewTextInput(&s.Status).DisabledWhen(form.Field(&s.Words).Eq(0).Not()),
+			)
+		},
+		// The author isn't a field, so only the words it compares with close
+		// the cycle.
+		"(words → author_id → words)": func(s *story) *form.Form {
+			return form.New(
+				form.NewTextInput(&s.Words).HiddenWhen(form.Field(&s.ID).GtField(form.Field(&s.AuthorID))),
+				form.NewTextInput(&s.AuthorID).DisabledWhen(form.Field(&s.ID).LteField(form.Field(&s.Words))),
+			)
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %s: %v", want, err)
+		}
+	}
+
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published).DisabledWhen(form.Field(&s.Title).Eq("locked")),
+			form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
+			form.NewTextInput(&s.Title).
+				RequiredWhen(form.Field(&s.Title).Filled().Or(form.Field(&s.PublishedAt).Filled())).
+				VisibleWhen(form.Field(&s.Status).Filled()),
+		)
+	})
+	if err != nil {
+		t.Errorf("RequiredWhen doesn't change a value, and a name that isn't a field reads as null: %v", err)
 	}
 }

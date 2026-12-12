@@ -1,19 +1,20 @@
 //! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
-//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, and a visit from
-//! a page that has the sidebar and the same schema sends neither again, though the list reads its
-//! filters' related records on each visit.
+//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, a visit from a
+//! page that has the sidebar and the same schema sends neither again, though the list reads its
+//! filters' related records on each visit, and the list and its file read their authors' and
+//! sections' names alone, through the posts' relations.
 
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Tag, User};
+use app::models::{Category, Post, Role, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::names;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
 /// identifiers unquoted, so that one assertion fits every engine.
@@ -223,5 +224,76 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
         categories(&back().await),
         Some(json!({ news.id.to_string(): "Newsroom" }))
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (name, title) in [("Zoe Writer", "By Zoe"), ("Ann Writer", "By Ann")] {
+        let writer = create!(User::factory().has(User::publications, &forge).author() { name: name }).await?;
+        create!(Post::factory() { user: &writer, title: title, category_id: news.id })
+            .recycle(&forge)
+            .await?;
+    }
+    // Each name comes through the post's relation as the one value of an aggregate, so that no
+    // author's password or token leaves the database for a list that shows their name.
+    let titles = |queries: &[String], table: &str| -> usize {
+        queries
+            .iter()
+            .filter(|sql| names(sql, table) && sql.contains("max("))
+            .count()
+    };
+    let whole_users = |queries: &[String]| -> Vec<String> {
+        queries
+            .iter()
+            .filter(|sql| names(sql, "users") && sql.contains(" in (") && names(sql, "password"))
+            .cloned()
+            .collect()
+    };
+
+    let log = Log::start();
+    let by_author = app
+        .halogen()
+        .tenant(&forge)
+        .sort_relationship(Post::user, User::name, SortDirection::Asc);
+    by_author
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.title", "By Ann")
+        .equals("records.data.0.user__name", "Ann Writer")
+        .equals("records.data.1.user__name", "Zoe Writer")
+        .equals("records.data.1.category__name", "News");
+    let queries = log.take();
+    for table in ["users", "categories"] {
+        assert_eq!(
+            titles(&queries, table),
+            1,
+            "one query reads the page's {table}' names: {queries:#?}"
+        );
+    }
+    assert_eq!(whole_users(&queries), Vec::<String>::new());
+
+    let file = by_author.export_rows::<PostResource>(&editor).await?;
+    let author = file[0]
+        .iter()
+        .position(|cell| cell == "Author")
+        .expect("the Author column");
+    let authors: Vec<&str> = file[1..].iter().map(|row| row[author].as_str()).collect();
+    assert_eq!(authors, ["Ann Writer", "Zoe Writer"]);
+    let queries = log.take();
+    assert!(
+        titles(&queries, "users") > 0,
+        "the file reads its authors' names: {queries:#?}"
+    );
+    assert_eq!(whole_users(&queries), Vec::<String>::new());
     Ok(())
 }

@@ -1,0 +1,117 @@
+package entries
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// IconEntry shows a value as an icon, as a table's IconColumn does: a check
+// or a cross for a yes or no value, or the icon that Icons names for it.
+type IconEntry struct {
+	entry[*IconEntry]
+
+	icon schema.IconEntry
+}
+
+// NewIconEntry returns an entry of the column of field, a pointer to a field
+// of the probe:
+//
+//	entries.NewIconEntry(&p.Published).Boolean()
+func NewIconEntry[V any](field *V) *IconEntry {
+	e := &IconEntry{}
+	e.of(e, e, field)
+
+	return e
+}
+
+// Boolean shows true as a check and false as a cross.
+func (e *IconEntry) Boolean() *IconEntry {
+	e.icon.Boolean = new(true)
+
+	return e
+}
+
+// TrueIcon sets the icon of true, which makes the entry Boolean.
+func (e *IconEntry) TrueIcon(icon schema.Icon) *IconEntry {
+	e.icon.TrueIcon = icon
+
+	return e.Boolean()
+}
+
+// FalseIcon sets the icon of false, which makes the entry Boolean.
+func (e *IconEntry) FalseIcon(icon schema.Icon) *IconEntry {
+	e.icon.FalseIcon = icon
+
+	return e.Boolean()
+}
+
+// TrueColor sets the color of true, which makes the entry Boolean.
+func (e *IconEntry) TrueColor(color schema.Color) *IconEntry {
+	e.icon.TrueColor = color
+
+	return e.Boolean()
+}
+
+// FalseColor sets the color of false, which makes the entry Boolean.
+func (e *IconEntry) FalseColor(color schema.Color) *IconEntry {
+	e.icon.FalseColor = color
+
+	return e.Boolean()
+}
+
+// Icons sets the icon of each value, as table.ValueIcon gives it.
+func (e *IconEntry) Icons(icons ...schema.ValueIcon) *IconEntry {
+	e.icon.Icons = append(e.icon.Icons, icons...)
+
+	return e
+}
+
+// Colors sets the color of each value, as table.ValueColor gives it.
+func (e *IconEntry) Colors(colors ...schema.ValueColor) *IconEntry {
+	e.icon.Colors = append(e.icon.Colors, colors...)
+
+	return e
+}
+
+// Labels sets the words of each value, as table.ValueLabel gives them,
+// which show beside its icon and name it to assistive technology.
+func (e *IconEntry) Labels(labels ...schema.ValueLabel) *IconEntry {
+	e.icon.Labels = append(e.icon.Labels, labels...)
+
+	return e
+}
+
+// IconOnly shows each icon alone, with its value's label on hover and focus.
+func (e *IconEntry) IconOnly() *IconEntry {
+	e.icon.IconOnly = new(true)
+
+	return e
+}
+
+// Size sets the size of the icons.
+func (e *IconEntry) Size(size schema.IconSize) *IconEntry {
+	e.icon.Size = size
+
+	return e
+}
+
+// Wrap wraps the icons of a list onto more lines.
+func (e *IconEntry) Wrap() *IconEntry {
+	e.icon.Wrap = new(true)
+
+	return e
+}
+
+// BindEntry binds the entry over probe in place.
+func (e *IconEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+	b, err := e.bind(probe, place)
+	if err != nil && b.entry.Name == "" {
+		return schema.Component{}, nil, err
+	}
+	icon := e.icon
+	icon.EntryBase = b.base
+
+	return e.finish(probe, b, schema.BuiltinComponent{IconEntry: &icon}, err)
+}

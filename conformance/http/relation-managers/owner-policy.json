@@ -1,0 +1,50 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relation manager's link runs under the owner's policy, as the owner's edit page does: an editor, who edits a writer's staff record but not an admin's, associates a writer's pitch with the admin's Reviews and is refused with the policy's status and message, then associates it with the writer's own Reviews, which goes back with a toast, in the editor's Vietnamese, and lists it there.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "reviewed_posts" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/1/relations/reviewed_posts/actions/associate",
+                "inertia": true,
+                "from": "/admin/forge/staff/1/edit?relation=reviewed_posts",
+                "json": { "records": ["5"] }
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "message": "Only admins edit another admin." }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/reviewed_posts/actions/associate",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit?relation=reviewed_posts",
+                "json": { "records": ["5"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit?relation=reviewed_posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "reviewed_posts" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "toasts": [{ "status": "success", "title": "Đã liên kết.", "$etc": true }] },
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": { "data": [{ "title": "TypeScript 6 in practice", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

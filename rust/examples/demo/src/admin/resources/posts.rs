@@ -13,9 +13,9 @@ use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
-    Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Tab,
-    Table, TernaryFilter, TextColumn, TextSize,
+    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
+    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
+    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -40,7 +40,9 @@ use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
-use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Stage, Tag, User, Visibility};
+use crate::models::{
+    Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Role, Stage, Tag, User, Visibility,
+};
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
 /// sets to fill a newsletter's slot for a quick read or a weekend long read.
@@ -573,22 +575,30 @@ impl PostResource {
                         .sortable()
                         .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable(),
+                    // Editors pin a post to the home page from the list as they plan the front page.
+                    ToggleColumn::new(Post::featured)
+                        .on_icon(Icon::Pin)
+                        .off_icon(Icon::PinOff)
+                        .visible_for(PostPolicy::feature),
                 ),
             ))
             .columns((
-                TextColumn::new(Post::reading_time)
-                    .numeric(0)
-                    .suffix(" min")
-                    .tooltip("Counted from the content")
+                // A writer corrects the counted reading time in the row, under the form's rules.
+                TextInputColumn::new(Post::reading_time)
+                    .suffix("min")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
-                // language writes đồng.
+                // language writes đồng. Admins budget the freelance fees of the posts a filter keeps,
+                // and of each stage of the plan.
                 TextColumn::new(Post::fee)
                     .money("VND")
                     .default(0)
+                    .summarize(Sum::new().label("Fees"))
                     .visible_for(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
+                // A post that draws abuse closes its comments from the list.
+                CheckboxColumn::new(Post::comments_enabled).label("Comments open"),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
                     .alt("Cover")
@@ -609,10 +619,17 @@ impl PostResource {
                     .true_label("With a cover")
                     .false_label("Without a cover"),
                 SelectFilter::new(Post::stage)
-                    .options(Stage::options())
+                    .enum_options()
                     .multiple()
                     .placeholder("Any stage"),
-                SelectFilter::relationship(Post::user, User::name).label("Author"),
+                // Only writers sign posts, and the desk tells the freelancers from the staff writers.
+                SelectFilter::relationship(Post::user, User::name)
+                    .label("Author")
+                    .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
+                    .option_label_with(|writer: &User| match writer.role {
+                        Role::Contributor => format!("{} (freelance)", writer.name),
+                        _ => writer.name.clone(),
+                    }),
                 SelectFilter::relationship(Post::category, Category::name)
                     .label("Category")
                     .preload()
@@ -661,10 +678,16 @@ impl PostResource {
                     .badge_color(Color::Warning),
                 Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
             ])
-            // The editors' weekly plan: every stage's posts together, in the workflow's order.
-            .groups([halogen::table::Group::new(Post::stage)
-                .labels(Stage::options())
-                .collapsible()])
+            // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
+            // section's, when the desk plans the website's front pages.
+            .groups((
+                halogen::table::Group::new(Post::stage)
+                    .labels(Stage::options())
+                    .collapsible(),
+                halogen::table::Group::relationship(Post::category, Category::name)
+                    .label("Section")
+                    .collapsible(),
+            ))
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
             // Editors combine several of the eight filters at once, in a modal wide enough for them that

@@ -1,8 +1,14 @@
 package halogen
 
 import (
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -10,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -45,11 +52,268 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	catalog := p.languages.catalog(r)
 
-	return inertia.Props{
+	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
+		return nil, err
+	}
+	props := inertia.Props{
 		"auth":         schema.Auth{User: user},
 		"panel":        panel,
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
-	}, nil
+	}
+	if member && p.hasLazyHookProps() {
+		resource, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, panel.Path), "/"), "/")
+		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
+			return p.renderHookProps(ctx, resource)
+		})
+	}
+	if deref(panel.HasNavigationBadges) {
+		base := panel.Path
+		props["navigationBadges"] = inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+			return p.shell.badges(ctx, base, p.resources)
+		})
+	}
+
+	return props, nil
+}
+
+// panelShell is how the panel looks around its pages: its brand and layout,
+// the sidebar's groups and its own items, and the user menu's links.
+type panelShell[U auth.Authenticatable] struct {
+	brand        schema.Panel
+	groups       []*navigation.Group
+	items        []*navigation.Item[U]
+	menu         [][]*navigation.MenuItem[U]
+	menuPosition schema.UserMenuPosition
+}
+
+// problems returns what keeps the sidebar and the user menu from showing as
+// set: an item without a label or a URL, and a resource whose parent item
+// isn't a resource of the panel in its group, or is itself under another.
+func (s *panelShell[U]) problems(resources []AnyResource) []error {
+	var problems []error
+	for _, item := range s.items {
+		if err := item.Problem(); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: %w", err))
+		}
+	}
+	for _, group := range s.menu {
+		for _, item := range group {
+			if err := item.Problem(); err != nil {
+				problems = append(problems, fmt.Errorf("halogen: %w", err))
+			}
+		}
+	}
+	for _, resource := range resources {
+		place := placeOf(resource)
+		if place.Parent == nil {
+			continue
+		}
+		slug := resource.Labels().Slug
+		parent := placeOf(place.Parent)
+		switch {
+		case !slices.Contains(resources, place.Parent):
+			problems = append(problems, fmt.Errorf("halogen: the %s resource's item is under the %s resource's, which the panel doesn't register: add it to Resources", slug, place.Parent.Labels().Slug))
+		case parent.Group != place.Group:
+			problems = append(problems, fmt.Errorf("halogen: the %s resource's item is under the %s resource's, which is in another group: give both one NavigationGroup", slug, place.Parent.Labels().Slug))
+		case parent.Parent != nil:
+			problems = append(problems, fmt.Errorf("halogen: the %s resource's item is under the %s resource's, which is itself under another: nest one level deep", slug, place.Parent.Labels().Slug))
+		}
+	}
+
+	return problems
+}
+
+// navigationEntry is an item of the sidebar before it joins its group and
+// its parent.
+type navigationEntry struct {
+	group    string
+	resource AnyResource
+	parent   AnyResource
+	item     schema.NavigationItem
+}
+
+// member gives panel, as a member sees it under base, the sidebar and the
+// user menu: the items of the resources that they may list, in the panel's
+// order, then the panel's own items that they may see, grouped as
+// [panelShell.group] says, and whether any item has a badge.
+func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, panel *schema.Panel) error {
+	if deref(panel.WithoutNavigation) {
+		return s.userMenu(r, base, panel)
+	}
+	var entries []navigationEntry
+	badges := false
+	for _, resource := range resources {
+		place := placeOf(resource)
+		if place.Without {
+			continue
+		}
+		allowed, err := isAllowed(resource.AuthorizeViewAny(r))
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			continue
+		}
+		entries = append(entries, navigationEntry{group: place.Group, resource: resource, parent: place.Parent, item: resource.NavigationItem(base)})
+		if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
+			badges = true
+		}
+	}
+	for _, item := range s.items {
+		shown, group, ok, err := item.Resolve(r, base)
+		if err != nil {
+			return err
+		}
+		if ok {
+			entries = append(entries, navigationEntry{group: group, item: shown})
+			badges = badges || item.HasBadge()
+		}
+	}
+	panel.Navigation = s.group(entries)
+	if badges {
+		panel.HasNavigationBadges = new(true)
+	}
+
+	return s.userMenu(r, base, panel)
+}
+
+// group returns entries in the sidebar's groups: the items without a group
+// lead, in a group without a label, then the declared groups in their order,
+// then any other group in the order that its first item comes. In each
+// group, the items with a sort come first, lowest first, then the others in
+// their order, and each child follows under its parent. A group without an
+// item is left out.
+func (s *panelShell[U]) group(entries []navigationEntry) []schema.NavigationGroup {
+	slices.SortStableFunc(entries, func(a, b navigationEntry) int {
+		switch {
+		case a.item.Sort == nil && b.item.Sort == nil:
+			return 0
+		case a.item.Sort == nil:
+			return 1
+		case b.item.Sort == nil:
+			return -1
+		}
+
+		return cmp.Compare(*a.item.Sort, *b.item.Sort)
+	})
+	groups := []schema.NavigationGroup{{Items: []schema.NavigationItem{}}}
+	labels := []string{""}
+	for _, declared := range s.groups {
+		groups = append(groups, declared.Schema())
+		labels = append(labels, declared.Label())
+	}
+	for _, entry := range nest(entries) {
+		index := slices.Index(labels, entry.group)
+		if index < 0 {
+			groups = append(groups, schema.NavigationGroup{Label: new(entry.group), Items: []schema.NavigationItem{}})
+			labels = append(labels, entry.group)
+			index = len(groups) - 1
+		}
+		groups[index].Items = append(groups[index].Items, entry.item)
+	}
+
+	return slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+}
+
+// nest returns entries with each child moved under its parent's item: a
+// child whose parent the user doesn't see stays in its place.
+func nest(entries []navigationEntry) []navigationEntry {
+	nested := make([]navigationEntry, 0, len(entries))
+	children := map[AnyResource][]schema.NavigationItem{}
+	shown := map[AnyResource]bool{}
+	for _, entry := range entries {
+		if entry.resource != nil {
+			shown[entry.resource] = true
+		}
+	}
+	for _, entry := range entries {
+		if entry.parent != nil && shown[entry.parent] {
+			children[entry.parent] = append(children[entry.parent], entry.item)
+		}
+	}
+	for _, entry := range entries {
+		if entry.parent != nil && shown[entry.parent] {
+			continue
+		}
+		if entry.resource != nil {
+			entry.item.Children = children[entry.resource]
+		}
+		nested = append(nested, entry)
+	}
+
+	return nested
+}
+
+// userMenu gives panel the user menu's links that the member may see.
+func (s *panelShell[U]) userMenu(r *web.Request, base string, panel *schema.Panel) error {
+	var groups [][]schema.MenuItem
+	for _, declared := range s.menu {
+		var group []schema.MenuItem
+		for _, item := range declared {
+			shown, ok, err := item.Resolve(r, base)
+			if err != nil {
+				return err
+			}
+			if ok {
+				group = append(group, shown)
+			}
+		}
+		if len(group) > 0 {
+			groups = append(groups, group)
+		}
+	}
+	if len(groups) > 0 || s.menuPosition != "" {
+		panel.UserMenu = &schema.UserMenu{Groups: groups, Position: s.menuPosition}
+	}
+
+	return nil
+}
+
+// badges returns the badges of the sidebar's items that the user on ctx may
+// see, by the items' URLs under base.
+func (s *panelShell[U]) badges(ctx context.Context, base string, resources []AnyResource) (map[string]schema.NavigationBadge, error) {
+	badges := map[string]schema.NavigationBadge{}
+	for _, resource := range resources {
+		badged, ok := resource.(ResourceNavigationBadge)
+		if !ok || !badged.HasNavigationBadge() || placeOf(resource).Without {
+			continue
+		}
+		allowed, err := isAllowed(resource.AuthorizeViewAny(ctx))
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			continue
+		}
+		badge, err := badged.NavigationBadge(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if badge != nil {
+			badges[resource.NavigationItem(base).URL] = *badge
+		}
+	}
+	user := auth.User[U](ctx)
+	for _, item := range s.items {
+		url, badge, err := item.Badge(ctx, base, user)
+		if err != nil {
+			return nil, err
+		}
+		if badge != nil {
+			badges[url] = *badge
+		}
+	}
+
+	return badges, nil
+}
+
+// placeOf returns where the sidebar shows resource's item.
+func placeOf(resource AnyResource) NavigationPlace {
+	if placed, ok := resource.(ResourceNavigationPlace); ok {
+		return placed.NavigationPlace()
+	}
+
+	return NavigationPlace{}
 }
 
 // panel returns the panel's configuration as the user sees it, with the
@@ -59,15 +323,14 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 // identifies it after the shared props, so a URL under a tenant that the
 // member doesn't belong to answers 404 before its page shows them.
 func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
-	panel := schema.Panel{
-		BrandName:        p.brandName,
-		Density:          schema.DensityComfortable,
-		FormattingLocale: i18n.FormattingLocale(r),
-		Locale:           i18n.Locale(r),
-		LoginField:       p.loginField,
-		Path:             p.path,
-		Timezone:         i18n.Timezone(r).String(),
-	}
+	panel := p.shell.brand
+	panel.BrandName = p.brandName
+	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
+	panel.FormattingLocale = i18n.FormattingLocale(r)
+	panel.Locale = i18n.Locale(r)
+	panel.LoginField = p.loginField
+	panel.Path = p.path
+	panel.Timezone = i18n.Timezone(r).String()
 	if !member {
 		return panel, nil
 	}
@@ -80,19 +343,7 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 		// Outside a tenant, a member has no resources to open yet.
 		return panel, nil
 	}
-	var items []schema.NavigationItem
-	for _, resource := range p.resources {
-		allowed, err := isAllowed(resource.AuthorizeViewAny(r))
-		if err != nil {
-			return schema.Panel{}, err
-		}
-		if allowed {
-			items = append(items, resource.NavigationItem(base))
-		}
-	}
-	panel.Navigation = []schema.NavigationGroup{{Items: items}}
-
-	return panel, nil
+	return panel, p.shell.member(r, base, p.resources, &panel)
 }
 
 // panelUser returns what the panel shows of user: their ID, the name that

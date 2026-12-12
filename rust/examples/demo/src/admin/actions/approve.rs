@@ -33,7 +33,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .modal_icon_color(Color::Success)
             .visible_with(|comment| comment.status != CommentStatus::Approved)
             .key_bindings([KeyBinding::new(Key::A)])
-            .optimistic_with(|_| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+            .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
+            // A comment that a colleague moderated since the queue loaded keeps their decision.
+            .requires_version()
             .undoable()
     }
 
@@ -47,8 +49,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
     }
 }
 
-/// Shows the selected comments on the website. Its toast offers to undo it, which puts back each
-/// comment's status but those that changed since.
+/// Shows the selected comments on the website, which their rows show approved at once, so a
+/// moderator clears a page of the queue without waiting. Its toast offers to undo it, which puts back
+/// each comment's status but those that changed since.
 #[derive(Action)]
 pub struct ApproveSelected;
 
@@ -60,6 +63,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
             .label("Approve")
             .icon(Icon::Check)
             .visible_with(|comment| comment.status != CommentStatus::Approved)
+            .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()
     }
 

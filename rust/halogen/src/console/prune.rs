@@ -14,6 +14,7 @@ use crate::export::DIRECTORY;
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
+use crate::relation_manager::RelationManager;
 use crate::resource::BoxFuture;
 
 /// What `halogen:prune` cleans: the disks of a panel's files, where `None` is the default disk, its
@@ -31,7 +32,8 @@ pub(crate) struct PanelFiles {
     retention: i64,
     /// The activity log whose older entries go, with its panel's path and how long they stay.
     activity_log: Option<(String, Span, Arc<dyn PruneActivity>)>,
-    /// The resources with an import, whose record of the rows that old imports wrote goes.
+    /// The resources with an import of their own or of a relation manager, whose record of the rows
+    /// that old imports wrote goes.
     imports: Vec<Arc<dyn PruneImportedRows>>,
     /// The discussions, whose messages of the records that no longer exist go.
     discussions: Option<PruneDiscussions>,
@@ -60,7 +62,9 @@ impl<U: 'static> PruneAccessTokens for Oauth<U> {
     }
 }
 
-/// A resource's [`ResourceImports::prune_imported_rows`](crate::ResourceImports::prune_imported_rows),
+/// A resource's [`ResourceImports::prune_imported_rows`](crate::ResourceImports::prune_imported_rows)
+/// and its relation managers'
+/// [`ManagesRelation::prune_imported_rows`](crate::relation_manager::ManagesRelation::prune_imported_rows),
 /// for any panel's user.
 trait PruneImportedRows: Send + Sync {
     fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
@@ -68,24 +72,50 @@ trait PruneImportedRows: Send + Sync {
 
 impl<U: 'static> PruneImportedRows for Arc<dyn Resource<U>> {
     fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
-        match self.imports() {
-            Some(imports) => imports.prune_imported_rows(before),
-            None => Box::pin(async { Ok(()) }),
-        }
+        Box::pin(async move {
+            if let Some(imports) = self.imports().filter(|imports| imports.importer().is_some()) {
+                imports.prune_imported_rows(before).await?;
+            }
+            for manager in self.schema().relation_managers().iter().map(RelationManager::manager) {
+                if manager.importer().is_some() {
+                    manager.prune_imported_rows(before).await?;
+                }
+            }
+            Ok(())
+        })
     }
+}
+
+/// Whether `resource` or one of its relation managers has an import.
+fn has_import<U: 'static>(resource: &dyn Resource<U>) -> bool {
+    resource.imports().and_then(|imports| imports.importer()).is_some()
+        || resource
+            .schema()
+            .relation_managers()
+            .iter()
+            .any(|manager| manager.manager().importer().is_some())
 }
 
 impl PanelFiles {
     pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Self {
         let mut files = vec![panel.files_disk.clone()];
         for resource in &panel.resources {
-            let named = [
+            let mut named = vec![
                 resource.exports().and_then(|exports| exports.export_file_disk()),
                 resource
                     .imports()
                     .and_then(|imports| imports.importer())
                     .and_then(|importer| importer.file_disk()),
             ];
+            for manager in resource
+                .schema()
+                .relation_managers()
+                .iter()
+                .map(RelationManager::manager)
+            {
+                named.push(manager.export_file_disk());
+                named.push(manager.importer().and_then(|importer| importer.file_disk()));
+            }
             for disk in named.into_iter().flatten().map(|disk| Some(disk.to_owned())) {
                 if !files.contains(&disk) {
                     files.push(disk);
@@ -99,7 +129,7 @@ impl PanelFiles {
         let imports = panel
             .resources
             .iter()
-            .filter(|resource| resource.imports().and_then(|imports| imports.importer()).is_some())
+            .filter(|resource| has_import(&***resource))
             .map(|resource| Arc::new(Arc::clone(resource)) as Arc<dyn PruneImportedRows>)
             .collect();
         let collaboration_drafts = panel

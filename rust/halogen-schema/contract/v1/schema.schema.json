@@ -134,6 +134,11 @@
                     "description": "The action's wire ID.",
                     "type": "string"
                 },
+                "optimistic": {
+                    "additionalProperties": true,
+                    "description": "The values that each row the action runs on shows at once, by column name, until the server\nanswers: what the action writes, the same on every record, for a bulk action's selected rows\nand a record action's row alike. A record action whose state has its own `optimistic` shows\nthat instead. A refused run puts the rows back.",
+                    "type": "object"
+                },
                 "outlined": {
                     "description": "Whether a button shows its color as an outline on the card, rather than filled.",
                     "type": "boolean"
@@ -2223,7 +2228,7 @@
         },
         "CellState": {
             "title": "CellState",
-            "description": "What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries\nit under [`CELL_STATES`], and it wins over the column's own props.",
+            "description": "What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one\nrecord's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own\nprops.",
             "properties": {
                 "color": {
                     "description": "The color of the cell's value.",
@@ -2236,6 +2241,10 @@
                 "description": {
                     "description": "The text shown, smaller, below the value.",
                     "type": "string"
+                },
+                "disabled": {
+                    "description": "Whether an editable column's control is disabled in this record's cell, whose write the\nserver refuses.",
+                    "type": "boolean"
                 },
                 "icon": {
                     "description": "The icon of the cell's value.",
@@ -9835,6 +9844,55 @@
                 }
             ]
         },
+        "Summarizer": {
+            "title": "Summarizer",
+            "description": "A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its\n`kind`, for the page, for all the matching records and for each group.",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "description": "What the summary computes, which also names its value.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/SummaryKind"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "What the summary's value is headed by, rather than the kind's own word.",
+                    "type": "string"
+                },
+                "locale": {
+                    "description": "The BCP 47 locale that writes the summary's value, as in `\"vi-VN\"`, rather than the column's\nor the panel's.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind"
+            ],
+            "additionalProperties": false
+        },
+        "SummaryKind": {
+            "title": "SummaryKind",
+            "description": "What a [`Summarizer`] computes over the values of its column.",
+            "oneOf": [
+                {
+                    "const": "sum",
+                    "description": "The sum of the values."
+                },
+                {
+                    "const": "average",
+                    "description": "The average of the values that aren't empty."
+                },
+                {
+                    "const": "count",
+                    "description": "How many records have a value."
+                },
+                {
+                    "const": "range",
+                    "description": "The smallest and the largest value."
+                }
+            ]
+        },
         "Tab": {
             "title": "Tab",
             "description": "One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the\nform's.",
@@ -10210,6 +10268,10 @@
                             "$ref": "#/$defs/RecordClick"
                         }
                     ]
+                },
+                "reorderable": {
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.",
+                    "type": "boolean"
                 },
                 "searchDebounce": {
                     "description": "How long the search input waits after the last keystroke before it searches, in\nmilliseconds: 500 without one.",
@@ -10704,6 +10766,10 @@
                             },
                             "type": "array"
                         },
+                        "lazy": {
+                            "description": "Whether the value is one that the server computes apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds it.",
+                            "type": "boolean"
+                        },
                         "limit": {
                             "description": "How many characters show before the text is cut, with the whole text on hover.",
                             "minimum": 0,
@@ -10755,6 +10821,13 @@
                         "suffix": {
                             "description": "Text after the value, such as a unit.",
                             "type": "string"
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "timeStyle": {
                             "description": "How long the time of a `format` is written, short without one, as in \"2:30 PM\".",

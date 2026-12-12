@@ -94,7 +94,7 @@ fn scene_prop(key: &str) -> Option<(&'static str, ReadProp)> {
         "aiAccess" => ("PagesShowProps", prop_round_trip::<PagesShowProps>),
         "entryUrls" => ("ResourcesViewProps", prop_round_trip::<ResourcesViewProps>),
         "optionLabels" | "formActions" => ("ResourcesEditProps", prop_round_trip::<ResourcesEditProps>),
-        "query" | "groups" | "tabCounts" | "searchCapped" | "savedViews" => {
+        "query" | "groups" | "summaries" | "lazyStates" | "tabCounts" | "searchCapped" | "savedViews" => {
             ("ResourcesIndexProps", prop_round_trip::<ResourcesIndexProps>)
         }
         _ => return None,

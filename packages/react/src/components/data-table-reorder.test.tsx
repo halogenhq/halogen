@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { withRecordOrder, type Resource, type ResourceRecord, type TableQuery } from '@halogenhq/core';
+import { router } from '@inertiajs/react';
+import type { Row } from '@tanstack/react-table';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DataTableReorder, ReorderToggle } from '@/components/data-table-reorder';
+import { SortableInstructions } from '@/components/fields/sortable';
+import { Table, TableCell } from '@/components/ui/table';
+import type { ListFeatures } from '@/lib/table-features';
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const resource = {
+    slug: 'categories',
+    recordRouteKeyName: 'slug',
+    recordTitleAttribute: 'name',
+} as Resource;
+
+const records: ResourceRecord[] = [
+    { slug: 'news', name: 'News' },
+    { slug: 'events', name: 'Events' },
+    { slug: 'opinion', name: 'Opinion' },
+];
+
+const rows = records.map((record) => ({ id: String(record.slug), original: record })) as unknown as Row<
+    ListFeatures,
+    ResourceRecord
+>[];
+
+const query: TableQuery = {
+    search: null,
+    searchColumns: {},
+    sort: [],
+    group: null,
+    page: null,
+    cursor: null,
+    perPage: null,
+    filters: {},
+};
+
+function renderRows() {
+    return render(
+        <>
+            <Table>
+                <DataTableReorder
+                    resource={resource}
+                    base="/admin/forge/categories"
+                    rows={rows}
+                    cells={(row) => <TableCell>{String(row.original.name)}</TableCell>}
+                    instructions="reorder-keys"
+                />
+            </Table>
+            <SortableInstructions id="reorder-keys" />
+        </>,
+    );
+}
+
+describe('DataTableReorder', () => {
+    it('leads each row with a handle named after its record, which the keys describe', () => {
+        renderRows();
+        const handle = screen.getByRole('button', { name: 'Reorder Events' });
+        expect(handle.getAttribute('aria-describedby')).toBe('reorder-keys');
+        expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual(['News', 'Events', 'Opinion']);
+        expect(screen.getAllByRole('row')[0].hasAttribute('data-halogen-table-row')).toBe(true);
+    });
+
+    it('sends the order of every row once a row drops, and shows it at once', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderRows();
+        const handle = screen.getByRole('button', { name: 'Reorder Events' });
+        await act(async () => {
+            fireEvent.keyDown(handle, { key: ' ' });
+            fireEvent.keyDown(handle, { key: 'ArrowUp' });
+            fireEvent.keyDown(handle, { key: ' ' });
+        });
+        await waitFor(() =>
+            expect(post).toHaveBeenCalledWith(
+                '/admin/forge/categories/reorderings',
+                { keys: ['events', 'news', 'opinion'] },
+                expect.objectContaining({ invalidateCacheTags: 'halogen:categories', preserveScroll: true }),
+            ),
+        );
+        const { optimistic } = post.mock.calls[0][2] as { optimistic: (props: object) => unknown };
+        const page = { records: { data: records, total: 3 } };
+        expect(optimistic(page)).toEqual({ records: withRecordOrder(page.records, 'slug', ['events', 'news', 'opinion']) });
+    });
+});
+
+describe('ReorderToggle', () => {
+    it('turns the rows into ones that move, and back', () => {
+        const onToggle = vi.fn();
+        const { rerender } = render(<ReorderToggle reordering={false} onToggle={onToggle} query={query} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Reorder records' }));
+        expect(onToggle).toHaveBeenCalledWith(true);
+        rerender(<ReorderToggle reordering onToggle={onToggle} query={query} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Finish reordering' }));
+        expect(onToggle).toHaveBeenLastCalledWith(false);
+    });
+
+    it("says why it can't while a search, filter or sort leaves records or their order out", () => {
+        const onToggle = vi.fn();
+        render(<ReorderToggle reordering={false} onToggle={onToggle} query={{ ...query, search: 'news' }} />);
+        const button = screen.getByRole('button', { name: 'Reorder records' });
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+        expect(reason?.textContent).toBe('Clear the search, filters and sort to reorder');
+        fireEvent.click(button);
+        expect(onToggle).not.toHaveBeenCalled();
+    });
+});

@@ -52,7 +52,7 @@ impl ProductResource {
 
 **Binds to:** Supported text, numbers, decimals and IP addresses, including nullable forms. `email` and `searchable` require text; `step` requires a number.
 
-**Compiles only on:** the field’s `TextInputValue` types. Text search and email input require text; numeric steps require numeric values.
+**Compiles only on:** the field's `TextInputValue` types. Text search and email input require text; numeric steps require numeric values.
 
 <details>
 <summary><code>email()</code> on a number column</summary>
@@ -89,6 +89,7 @@ ProductResource's TextInputColumn `stock` writes through the form's field of its
 | [Prefix icon color](#prefix_icon_color) | `prefix_icon_color` | `Color` | Colors those icons. |
 | [Suffix icon color](#suffix_icon_color) | `suffix_icon_color` | `Color` | Colors those icons. |
 | [Save before display](#without_optimistic) | `without_optimistic` | — | Shows the value only once the server saved. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Disables the input of the records it holds for, and refuses their writes. |
 | [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 | [Search](#searchable) | `searchable` | — | Adds the column to the table's search. |
 
@@ -98,7 +99,7 @@ Also use the shared [column options](column-basics.md).
 
 ### Email input [#email]
 
-Call `email()` on text to request an email input. Keep the `email` validation rule on the matching form field; browser input hints do not replace server validation.
+Call `email()` on text to request an email input. Keep the `email` validation rule on the matching form field; browser input hints don't replace server validation.
 
 ```rust,standalone_crate
 # use app::models::Customer;
@@ -129,7 +130,7 @@ TextInputColumn::new(Customer::phone)
 
 ### Number step [#step]
 
-Set a typed numeric step for the input’s increment controls. The argument follows the number column’s type, including decimal steps.
+Set a typed numeric step for the input's increment controls. The argument follows the number column's type, including decimal steps.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -145,13 +146,13 @@ TextInputColumn::new(Product::stock).step(10);
 
 ### Empty value text [#placeholder]
 
-Set the input’s hint while it is empty. The hint does not submit a default or replace server validation.
+Set the input's hint while it is empty. The hint doesn't submit a default or replace server validation.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.placeholder)
 
 ### Prefix
 
-Set visible text before the editable input, such as a currency sign. The prefix is not included in the submitted value.
+Set visible text before the editable input, such as a currency sign. The prefix isn't part of the submitted value.
 
 ```rust,standalone_crate {preview="A Price column of inputs with a $ prefix, holding 249.00 and 129.00."}
 # use app::models::Product;
@@ -167,13 +168,13 @@ TextInputColumn::new(Product::price)
 
 ### Suffix
 
-Set visible text after the editable input, such as a stock unit. The suffix is not included in the submitted value.
+Set visible text after the editable input, such as a stock unit. The suffix isn't part of the submitted value.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix)
 
 ### Prefix icon [#prefix_icon]
 
-Place an icon between the input’s prefix and its editable text.
+Place an icon between the input's prefix and its editable text.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon)
 
@@ -197,13 +198,13 @@ TextInputColumn::new(Customer::email)
 
 ### Prefix icon color [#prefix_icon_color]
 
-Choose a panel color for the prefix icon. This does not color the typed value.
+Choose a panel color for the prefix icon. This doesn't color the typed value.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon_color)
 
 ### Suffix icon color [#suffix_icon_color]
 
-Choose a panel color for the suffix icon. This does not color the typed value.
+Choose a panel color for the suffix icon. This doesn't color the typed value.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix_icon_color)
 
@@ -211,9 +212,26 @@ Choose a panel color for the suffix icon. This does not color the typed value.
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.without_optimistic)
+
+### Disabled cells [#disabled_with]
+
+Call `disabled_with` to disable the input of each record that the closure holds for. The cell shows the record's value in a disabled input, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here an archived product keeps its last stock count:
+
+```rust,standalone_crate
+# use app::models::{Product, ProductStatus};
+# use halogen::table::TextInputColumn;
+# fn main() {
+TextInputColumn::new(Product::stock)
+    .disabled_with(|product: &Product| product.status == ProductStatus::Archived);
+# }
+```
+
+[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.disabled_with)
 
 ## Sorting and search
 
@@ -225,7 +243,7 @@ Calling `sortable()` exposes the stored value in the header and **Sort by** menu
 
 ### Search [#searchable]
 
-Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists do not become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
+Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists don't become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.searchable)
 

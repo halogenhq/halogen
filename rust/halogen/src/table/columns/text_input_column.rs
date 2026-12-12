@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
+use super::{DisabledFn, editable, editable_cell_state};
 use crate::model_column::{ModelColumn, Numeric, Searchable, Text, TextInputValue};
 use crate::schema::{self, Color, Icon, InputMode, TextInputType};
 use crate::table::{Column, TableColumn, column};
@@ -10,7 +11,7 @@ use crate::table::{Column, TableColumn, column};
 /// is pressed, through the resource's form field of the same name, whose rules check the value:
 /// `PATCH {panel}/{resource}/{key}/columns/{name}` checks the policy's `update`, those rules and the
 /// row's version, and the cell rolls back and shows the error when the write fails. A number column
-/// asks for a number.
+/// asks for a number, and a record that `disabled_with` holds for shows its value in a disabled input.
 ///
 /// ```ignore
 /// TextInputColumn::new(Product::price).step(0.01).prefix("$")
@@ -18,6 +19,7 @@ use crate::table::{Column, TableColumn, column};
 pub struct TextInputColumn<M, V> {
     column: Column,
     builtin: schema::TextInputColumn,
+    disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -40,6 +42,7 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
                 nullable: V::NULLABLE,
                 ..schema::TextInputColumn::default()
             },
+            disabled: None,
             model: PhantomData,
         }
     }
@@ -129,15 +132,10 @@ impl<M, V> TextInputColumn<M, V> {
         self.builtin.suffix_icon_color = Some(color);
         self
     }
-
-    /// Shows the new value only once the server saved it, rather than at once.
-    pub fn without_optimistic(mut self) -> Self {
-        self.builtin.without_optimistic = true;
-        self
-    }
 }
 
 column!(TextInputColumn<V>);
+editable!(TextInputColumn);
 
 impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
     fn to_schema(&self) -> schema::Column {
@@ -154,6 +152,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        editable_cell_state(self.disabled.as_ref(), record)
     }
 }
 

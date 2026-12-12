@@ -1,7 +1,9 @@
 //! The activity log under tenants and in two panels, which the reference app gains with The Anvil and
 //! the contributors' portal (P16 T16.9, T16.10): an entry records the tenant that its write ran
 //! under, to which the Activity page keeps the entries of a record that is gone, and the test kit
-//! reads the log of the panel that a test's requests go to.
+//! reads the log of the panel that a test's requests go to. The library's archive is the opt-out
+//! that no resource of the reference app takes: a resource `without_activity_log` records nothing
+//! and shows no timeline.
 //!
 //! A panel's tenants are models, which this fixture without a database has none of, so a middleware
 //! of the fixture's names the tenant from a header, in the hidden context value that the panel's
@@ -194,6 +196,26 @@ impl ImageResource {
     }
 }
 
+/// The library's images again, under a resource whose writes the activity log leaves out.
+#[halogen::resource(
+    store = Library,
+    policy = ImagePolicy,
+    user = User,
+    slug = "archive",
+    without_create_page,
+    without_edit_page,
+    without_activity_log
+)]
+impl ArchiveResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+}
+
 /// The entries that [`Log`] holds, in the order they were written, shared by every test of the file.
 static ENTRIES: Mutex<Vec<(String, NewActivity)>> = Mutex::new(Vec::new());
 
@@ -281,6 +303,7 @@ fn admin() -> Panel<User> {
         .renderer::<Fixture>()
         .middleware(NameTenant)
         .resource::<ImageResource>()
+        .resource::<ArchiveResource>()
         .activity_log::<Log>()
 }
 
@@ -364,5 +387,31 @@ async fn a_test_reads_the_log_of_the_panel_that_its_requests_go_to(app: Applicat
         .await;
     app.halogen()
         .assert_activity_not_logged::<ImageResource>("portal.jpg")
+        .await;
+}
+
+#[laravel::test(app = create)]
+async fn a_resource_without_activity_log_records_nothing_and_shows_no_timeline(app: Application) {
+    hold(&app, &["logged.jpg", "archived.jpg"]).await;
+    let logged = app
+        .halogen()
+        .show::<ImageResource>("logged.jpg")
+        .acting_as(&EDITOR)
+        .await;
+    logged.assert_halogen().equals("hasActivity", true);
+    let archived = app
+        .halogen()
+        .show::<ArchiveResource>("archived.jpg")
+        .acting_as(&EDITOR)
+        .await;
+    archived.assert_halogen().missing("hasActivity").missing("activity");
+
+    app.halogen()
+        .call_action::<ArchiveResource, DeleteAction>("archived.jpg", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .assert_activity_not_logged::<ArchiveResource>("archived.jpg")
         .await;
 }

@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_custom_props` validates custom fields, columns, entries and render hooks' set-once `component` props against their schemas when `contract-checks` is enabled.
 - `halogen:install` offers to star the repository interactively when authenticated `gh` finds it unstarred.
 - `halogen:install` remembers refusals in `~/.halogen/declined-stars`; GitHub calls time out after five seconds and never fail installation.
+- Nested resources take `globally_searchable_attributes`; results link under a parent the user may view (`ResourceGlobalSearch::search_nested`).
 
 ### Changed
 
@@ -101,6 +102,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Full-text search with a column withheld by `visible_for` falls back to `Contains` on MySQL and MariaDB instead of answering 500.
 - Schema field defaults, text-column defaults and challenge/confirmation passkey options preserve null when deserializing and serializing.
 - Release packaging includes `@halogenhq/react`'s library build instead of building only the excluded panel bundle.
 - Form headings wrap hints below labels when inline-label columns are too narrow.

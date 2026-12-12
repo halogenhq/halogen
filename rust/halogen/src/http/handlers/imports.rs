@@ -6,13 +6,16 @@ use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::events::{ImportStarted, dispatch_security};
-use crate::export::owner;
+use crate::export::{owner, place};
+use crate::http::handlers::relation_managers::bind;
 use crate::http::{PanelUser, throttle};
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
+use crate::panel::AnyPanel;
+use crate::relation_manager::Managed;
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::tenancy::Segments;
-use crate::{Notification, Panel};
+use crate::{Notification, Panel, Resource};
 
 /// Imports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(5);
@@ -35,7 +38,7 @@ pub(crate) struct StoreImport {
 /// reaches a cap of the import's bytes or rows or of the panel's columns or cell bytes, that has no
 /// rows, or that lacks a column that the import requires is a `422`, at the first of them and before
 /// any row is written. Its rows then wait on the files disk for the queue batch that writes them, and
-/// the list opens again with a toast.
+/// the list opens again with a toast, above the import's progress among the user's runs.
 ///
 /// The policy's `import`, or else its `create`, must let the user import, before anything else is
 /// read: each row is then authorized as the create or the update that it is. Each user starts at most
@@ -47,12 +50,41 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Valid(input): Valid<StoreImport>,
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
+    start(&panel, &user, &**resource, &slug, None, input).await
+}
+
+/// Imports a file into the related records of a relation manager's owner record, as [`store`] does
+/// into a resource's: `POST {panel}/{resource}/{key}/relations/{relation}/imports`. The manager binds
+/// to the owner as the owner's edit page binds it, each row is written as the manager's form writes
+/// it, with the owner's key filled in, and a row that updates a record finds it among the owner's
+/// related records alone. The related resource's policy decides who may import.
+pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    Valid(input): Valid<StoreImport>,
+) -> laravel::Result<Redirect> {
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let managed = Managed::new(&key, &relation);
+    start(&panel, &user, &*manager, &slug, Some(managed), input).await
+}
+
+/// Reads and checks the file of `input`, keeps its rows and starts the import into `resource`, the
+/// panel's resource `slug` or its relation manager `manager`.
+async fn start<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    slug: &str,
+    manager: Option<Managed>,
+    input: StoreImport,
+) -> laravel::Result<Redirect> {
     let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
     let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
-    if !resource.authorization().can(&user, ResourceAbility::Import).await? {
+    if !resource.authorization().can(user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
-    throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
+    throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))
     };
@@ -100,11 +132,19 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         })?;
     let count = rows.len();
     let files_disk = panel.files_disk.as_deref();
-    let import = QueuedImport::store(&slug, &user, importer, files_disk, headers, mapping, rows).await?;
-    imports.queue_import(&user, import).await?;
+    let resource_place = place(slug, manager.as_ref());
+    let import = QueuedImport::new(slug, user, importer, files_disk, headers, mapping, count as u64)
+        .within(manager, imports.imported_rows_connection())
+        .keep(rows)
+        .await?;
+    let id = import.id().to_owned();
+    let run = imports.queue_import(user, import).await?;
+    let label = resource.schema().declared().navigation_label;
+    let label = panel.trans("imports.progress", &[("label", &label)]);
+    crate::action::queued::follow_import(user, &id, run, label, count as u64).await?;
     dispatch_security(ImportStarted {
         panel: panel.path.to_string(),
-        resource: slug,
+        resource: resource_place,
         actor: serde_json::to_value(user.auth_id())?,
         rows: count as u64,
     })
@@ -128,10 +168,11 @@ pub(crate) mod example {
     use laravel::http::Download;
     use laravel::prelude::*;
 
-    use crate::Panel;
     use crate::export::{Csv, ExportFormat};
     use crate::http::PanelUser;
+    use crate::http::handlers::relation_managers::bind;
     use crate::resource::ResourceAbility;
+    use crate::{Panel, Resource};
 
     /// Downloads a CSV file of the import's columns, its header the columns' labels and its row their
     /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/imports/example`,
@@ -143,16 +184,32 @@ pub(crate) mod example {
         Params(Segments(slug)): Params<Segments<String>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
+        example(&**resource, &user, &slug).await
+    }
+
+    /// A relation manager's example, as [`show`] downloads a resource's: `GET
+    /// {panel}/{resource}/{key}/relations/{relation}/imports/example`.
+    pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    ) -> laravel::Result<Response> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        example(&*manager, &user, &relation).await
+    }
+
+    async fn example<U: PanelUser>(resource: &dyn Resource<U>, user: &U, name: &str) -> laravel::Result<Response> {
         let importer = resource
             .imports()
             .and_then(|imports| imports.importer())
             .ok_or_else(|| laravel::abort(404))?;
-        if !resource.authorization().can(&user, ResourceAbility::Import).await? {
+        if !resource.authorization().can(user, ResourceAbility::Import).await? {
             return Err(laravel::abort(403));
         }
         let labels = resource.schema().declared().table.importer.unwrap_or_default();
+        let name = name.rsplit('/').next().unwrap_or(name);
         Ok(
-            Download::new(format!("{slug}-example.csv"), importer.example_csv(&labels))
+            Download::new(format!("{name}-example.csv"), importer.example_csv(&labels))
                 .content_type(Csv.content_type())
                 .into_response(),
         )
@@ -164,13 +221,16 @@ pub(crate) mod failures {
     use crate::tenancy::Segments;
     use laravel::prelude::*;
 
-    use crate::Panel;
-    use crate::export::{Csv, ExportFormat, file_path, origin_owner, owner};
+    use crate::export::{Csv, ExportFormat, file_path, origin_owner, owner, place};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
+    use crate::http::handlers::relation_managers::bind;
     use crate::import::failures_name;
     use crate::origin::Origin;
+    use crate::panel::AnyPanel;
+    use crate::relation_manager::Managed;
     use crate::resource::ResourceAbility;
+    use crate::{Panel, Resource};
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
@@ -184,22 +244,49 @@ pub(crate) mod failures {
         Params(Segments((slug, import))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
+        let place = resource.identity().slug().to_owned();
+        failures(&panel, &user, &**resource, &place, &slug, &import).await
+    }
+
+    /// The failures of an import into a relation manager's records, as [`show`] downloads a
+    /// resource's: `GET {panel}/{resource}/{key}/relations/{relation}/imports/{import}/failures`,
+    /// whose file sits in the user's directory for that manager of that owner record.
+    pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, import))): Params<Segments<(String, String, String, String)>>,
+    ) -> laravel::Result<Response> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let place = place(&slug, Some(&Managed::new(&key, &relation)));
+        failures(&panel, &user, &*manager, &place, &relation, &import).await
+    }
+
+    /// The failures' file of `import` into `resource`, kept under `place` and downloaded as
+    /// `{name}-failures.csv`.
+    async fn failures<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        user: &U,
+        resource: &dyn Resource<U>,
+        place: &str,
+        name: &str,
+        import: &str,
+    ) -> laravel::Result<Response> {
         let Some(importer) = resource.imports().and_then(|imports| imports.importer()) else {
             return Err(laravel::abort(404));
         };
-        if !is_id(&import) || !resource.authorization().can(&user, ResourceAbility::Import).await? {
+        if !is_id(import) || !resource.authorization().can(user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(
-            &origin_owner(&owner(&user), &Origin::current()),
-            resource.identity().slug(),
-            &failures_name(&import),
+            &origin_owner(&owner(user), &Origin::current()),
+            place,
+            &failures_name(import),
         );
         let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
-        if let Some(expired) = expired(&panel, &path) {
+        if let Some(expired) = expired(panel, &path) {
             return Ok(expired);
         }
-        download(files_disk, &path, format!("{slug}-failures.csv"))
+        download(files_disk, &path, format!("{name}-failures.csv"))
             .await
             .map(|download| download.content_type(Csv.content_type()).into_response())
     }

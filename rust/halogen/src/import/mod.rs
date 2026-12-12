@@ -49,6 +49,7 @@ use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
 use crate::origin::Origin;
 use crate::panel::AnyPanel;
+use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
 use crate::{ModelColumn, Notification, NotificationAction, Resource};
@@ -546,6 +547,13 @@ pub struct QueuedImport {
     /// jobs enter.
     #[serde(default)]
     origin: Origin,
+    /// The relation manager whose records it writes, of a record of `resource`, for a manager's.
+    #[serde(default)]
+    manager: Option<Managed>,
+    /// The database connection whose [`IMPORTED_ROWS_TABLE`] records the rows it wrote, or the
+    /// default one: the connection of the model it writes.
+    #[serde(default)]
+    connection: Option<String>,
 }
 
 /// A row that the import didn't write, and why.
@@ -557,9 +565,9 @@ struct Failure {
 
 impl QueuedImport {
     /// Keeps `rows`, the file's rows after its header, for the jobs of `user`'s import into the
-    /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's, in a
-    /// file for each chunk of them. `mapping` names the cell of a row that each of the import's
-    /// columns reads. The import runs under the panel and the tenant of the current request.
+    /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's, in a file
+    /// for each chunk of them. `mapping` names the cell of a row that each of the import's columns
+    /// reads. The import runs under the panel and the tenant of the current request.
     pub async fn store<U: Authenticatable>(
         resource: &str,
         user: &U,
@@ -569,23 +577,63 @@ impl QueuedImport {
         mapping: Vec<(String, usize)>,
         rows: Vec<Vec<String>>,
     ) -> laravel::Result<Self> {
-        let import = Self {
+        Self::new(
+            resource,
+            user,
+            importer,
+            files_disk,
+            headers,
+            mapping,
+            rows.len() as u64,
+        )
+        .keep(rows)
+        .await
+    }
+
+    /// The import of `rows` rows, before [`keep`](Self::keep) stores them, as [`store`](Self::store)
+    /// describes it.
+    pub(crate) fn new<U: Authenticatable>(
+        resource: &str,
+        user: &U,
+        importer: &Importer,
+        files_disk: Option<&str>,
+        headers: Vec<String>,
+        mapping: Vec<(String, usize)>,
+        rows: u64,
+    ) -> Self {
+        Self {
             id: laravel::str::ulid().to_string(),
             resource: resource.to_owned(),
             owner: owner(user),
             headers,
             mapping,
-            rows: rows.len() as u64,
+            rows,
             chunk_size: importer.chunk_size,
             disk: importer.file_disk().or(files_disk).map(str::to_owned),
             origin: Origin::current(),
-        };
-        let disk = import.disk()?;
-        let size = usize::try_from(import.chunk_size).unwrap_or(usize::MAX);
-        for (chunk, rows) in (0..).zip(rows.chunks(size)) {
-            disk.put(&import.input_path(chunk), serde_json::to_vec(rows)?).await?;
+            manager: None,
+            connection: None,
         }
-        Ok(import)
+    }
+
+    /// The import into the records of the relation manager `manager` of a record of its resource,
+    /// which records its rows on `connection`, or the default one.
+    pub(crate) fn within(self, manager: Option<Managed>, connection: Option<&str>) -> Self {
+        Self {
+            manager,
+            connection: connection.map(str::to_owned),
+            ..self
+        }
+    }
+
+    /// Keeps `rows` on the import's disk, a file for each chunk of them.
+    pub(crate) async fn keep(self, rows: Vec<Vec<String>>) -> laravel::Result<Self> {
+        let disk = self.disk()?;
+        let size = usize::try_from(self.chunk_size).unwrap_or(usize::MAX);
+        for (chunk, rows) in (0..).zip(rows.chunks(size)) {
+            disk.put(&self.input_path(chunk), serde_json::to_vec(rows)?).await?;
+        }
+        Ok(self)
     }
 
     /// How many jobs write the rows.
@@ -593,10 +641,20 @@ impl QueuedImport {
         self.rows.div_ceil(self.chunk_size)
     }
 
-    /// The name of each of the import's batches, `halogen.import.{resource}`, which
-    /// `halogen::testing` asserts on.
+    /// The name of each of the import's batches, `halogen.import.{resource}`, or
+    /// `halogen.import.{resource}.{relation}` for a relation manager's, which `halogen::testing`
+    /// asserts on.
     pub fn batch_name(&self) -> String {
-        format!("halogen.import.{}", self.resource)
+        match &self.manager {
+            Some(manager) => format!("halogen.import.{}.{}", self.resource, manager.relation),
+            None => format!("halogen.import.{}", self.resource),
+        }
+    }
+
+    /// What the import's files are kept and reached under: the resource's slug, or a relation
+    /// manager's path under its owner record.
+    fn place(&self) -> String {
+        export::place(&self.resource, self.manager.as_ref())
     }
 
     /// Writes the rows of the job `chunk` as `user` for the workflow's run `run`, once the panel's
@@ -609,7 +667,8 @@ impl QueuedImport {
             return Ok(());
         }
         let panel = self.origin.authorize(user).await?;
-        let resource = &**panel.find(&self.resource)?;
+        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let resource: &dyn Resource<U> = &*resource;
         let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
         let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
         if !resource.authorization().can(user, ResourceAbility::Import).await? {
@@ -622,7 +681,7 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        for (line, row) in lines.zip(rows) {
+        for (line, row) in lines.clone().zip(rows) {
             if written.contains(&line) {
                 continue;
             }
@@ -641,13 +700,19 @@ impl QueuedImport {
             }
         }
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
-            .await
+            .await?;
+        // After the failures' file, which marks the chunk done, so that a chunk that runs again after
+        // a stop counts its rows once at most.
+        let done = i64::try_from(lines.end - lines.start).unwrap_or(i64::MAX);
+        laravel::cache::increment_or_add(&progress_key(&self.id), done, PROGRESS_LIFETIME).await?;
+        crate::action::queued::progressed(&panel, user, &self.id).await;
+        Ok(())
     }
 
-    /// Writes the file of the rows that failed, and returns the notification that tells the user who
-    /// asked for the import how it went. The jobs' rows stay until the run, once it has sent the
+    /// Writes the file of the rows that failed, and returns the notification that tells `user`, who
+    /// asked for the import, how it went. The jobs' rows stay until the run, once it has sent the
     /// notification, [discards](Self::discard) them.
-    pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
+    pub async fn finish<U: PanelUser>(&self, user: &U) -> laravel::Result<Notification> {
         self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
@@ -661,7 +726,7 @@ impl QueuedImport {
         let mut body = panel.trans_choice("imports.completed.body", written);
         let mut notification = Notification::new(panel.trans("imports.completed.title", &[]));
         if failed > 0 {
-            let resource = panel.find(&self.resource)?;
+            let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
             let importer = resource
                 .imports()
                 .and_then(|imports| imports.importer())
@@ -669,7 +734,7 @@ impl QueuedImport {
             disk.put(&self.failures_file(), self.failures_csv(&panel, importer, failures))
                 .await?;
             body = format!("{body} {}", panel.trans_choice("imports.completed.failed", failed));
-            let url = panel.url(&format!("/{}/imports/{}/failures", self.resource, self.id));
+            let url = panel.url(&format!("/{}/imports/{}/failures", self.place(), self.id));
             notification = notification.status(Status::Warning).actions([NotificationAction::new(
                 panel.trans("imports.completed.download_failures", &[]),
             )
@@ -732,7 +797,7 @@ impl QueuedImport {
     fn work_directory(&self) -> String {
         work_directory(
             &export::origin_owner(&self.owner, &self.origin),
-            &self.resource,
+            &self.place(),
             &self.id,
         )
     }
@@ -740,10 +805,37 @@ impl QueuedImport {
     fn failures_file(&self) -> String {
         file_path(
             &export::origin_owner(&self.owner, &self.origin),
-            &self.resource,
+            &self.place(),
             &failures_name(&self.id),
         )
     }
+}
+
+/// How long the count of an import's rows that its jobs went through stays in the cache.
+const PROGRESS_LIFETIME: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// The cache key of the count of the rows of the import `id` that its jobs went through.
+fn progress_key(id: &str) -> String {
+    format!("halogen.import-progress.{id}")
+}
+
+/// How far the import `id` of `rows` rows has gone, from 0 to 100, as its jobs count the rows they
+/// went through, and the status of its workflow's run `run`: none once the run is gone.
+pub(crate) async fn progress(
+    id: &str,
+    run: RunId,
+    rows: u64,
+) -> laravel::Result<Option<(u8, laravel::workflow::Status)>> {
+    let Some(info) = laravel::workflow::find(run).await? else {
+        return Ok(None);
+    };
+    let status = info.status();
+    let done: i64 = laravel::cache::get(&progress_key(id)).await?.unwrap_or_default();
+    let progress = match status {
+        laravel::workflow::Status::Completed => 100,
+        _ => (u64::try_from(done).unwrap_or_default().saturating_mul(100) / rows.max(1)).min(100),
+    };
+    Ok(Some((u8::try_from(progress).unwrap_or(100), status)))
 }
 
 /// A row of an import's file: its cells, the file's headers, and which cell each of the import's

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strconv"
 
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -25,8 +26,9 @@ type Slider struct {
 
 // NewSlider returns a slider over the number that the column of field
 // holds, a pointer to a field of the probe that the resource's form function
-// receives, from 0 to 100, or over the pair that a column of two numbers
-// holds, such as a db.JSON[[2]float64]:
+// receives, an integer, a float or a numeric.Decimal, from 0 to 100, or over
+// the pair that a column of two numbers holds, such as a
+// db.JSON[[2]float64]:
 //
 //	form.NewSlider(&p.ReadingTime).MinValue(1).MaxValue(60).Step(1)
 func NewSlider[V any](field *V) *Slider {
@@ -68,7 +70,9 @@ func (s *Slider) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if inner, ok := jsonInner(t); ok {
 		t = inner
 	}
-	number := func(t reflect.Type) bool { return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64 }
+	number := func(t reflect.Type) bool {
+		return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64 || t == reflect.TypeFor[numeric.Decimal]()
+	}
 	if ranged && (t.Kind() != reflect.Array || t.Len() != 2 || !number(t.Elem())) || !ranged && !number(t) {
 		problems = append(problems, fmt.Errorf("the %s slider slides a number or a pair of them, which its column, a %s, isn't: use a number, or a db.JSON[[2]float64] for a range", column.Column, column.Type))
 	}
@@ -114,6 +118,8 @@ func (r sliderBounds) Validate(_ context.Context, field validation.Field) error 
 	}
 	var values []float64
 	switch {
+	case value.Type() == reflect.TypeFor[numeric.Decimal]():
+		values = []float64{toFloat(value)}
 	case r.ranged && value.Kind() == reflect.Array:
 		for i := range value.Len() {
 			values = append(values, toFloat(value.Index(i)))
@@ -144,6 +150,9 @@ func (r sliderBounds) Validate(_ context.Context, field validation.Field) error 
 
 // toFloat returns a number's value as a float64.
 func toFloat(value reflect.Value) float64 {
+	if decimal, ok := value.Interface().(numeric.Decimal); ok {
+		return decimal.Float64()
+	}
 	switch {
 	case value.CanInt():
 		return float64(value.Int())

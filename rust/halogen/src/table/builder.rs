@@ -12,6 +12,7 @@ use super::layout::{ColumnGroup, IntoLayoutComponents};
 use super::sort::{Sort, SortDirection};
 use super::tab::Tab;
 use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, TAB, Table, TableColumn};
+use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::entries::Infolist;
 use crate::i18n::Label;
@@ -23,7 +24,6 @@ use crate::schema::{
     Width,
 };
 use crate::url::is_safe_url;
-use crate::{IntoModelColumns, ModelColumn};
 
 impl<M: 'static> Table<M> {
     /// The table that `#[halogen::resource]` builds, which names its relation columns by `keys`,
@@ -376,8 +376,14 @@ impl<M: 'static> Table<M> {
     /// already has: the group's value orders the records before the sort, and each group's records
     /// follow each other under a row that names it. Pass a tuple of up to 32 to mix column types, or
     /// an array or `Vec` of one type.
+    ///
+    /// # Panics
+    ///
+    /// When a group by a related record has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
     pub fn groups(mut self, groups: impl IntoGroups<M>) -> Self {
-        for group in groups.into_specs() {
+        for mut group in groups.into_specs() {
+            group.name_relation(&self.relation_keys);
             self.groups.retain(|known| known.name() != group.name());
             self.groups.push(group);
         }
@@ -386,8 +392,14 @@ impl<M: 'static> Table<M> {
 
     /// Groups the records by `group` while the query names no group, and offers it first among the
     /// table's groups. An empty `group=` lists the records ungrouped.
+    ///
+    /// # Panics
+    ///
+    /// When a group by a related record has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
     pub fn default_group<V>(mut self, group: Group<M, V>) -> Self {
-        let group = group.into_spec();
+        let mut group = group.into_spec();
+        group.name_relation(&self.relation_keys);
         self.default_group = Some(group.name());
         self.groups.retain(|known| known.name() != group.name());
         self.groups.insert(0, group);
@@ -497,20 +509,6 @@ impl<M: 'static> Table<M> {
             .collect();
         table.filters = filters;
         Ok(table)
-    }
-
-    /// Adds model columns to the search, whether or not the table shows them, as in
-    /// `searchable((Post::id, Post::slug))`. A text column matches the words it contains, as a
-    /// searchable column does. Any other column matches a word that decodes as its type and equals
-    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple of up to 32 to
-    /// mix column types, or an array or `Vec` of one type.
-    pub fn searchable(mut self, columns: impl IntoModelColumns<M>) -> Self {
-        for name in columns.into_names() {
-            if !self.searched_columns.contains(&name) {
-                self.searched_columns.push(name);
-            }
-        }
-        self
     }
 
     /// Searches for the search as a whole, where it is split into words by default, each of which

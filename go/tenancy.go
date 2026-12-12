@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 // HasTenants is a user who belongs to tenants of the model T, such as the
@@ -116,7 +118,7 @@ func (t *tenants[U, T]) boot() error {
 		user := reflect.TypeFor[U]().Name()
 		return fmt.Errorf("its users belong to no tenants: implement halogen.HasTenants[%s] on %s, with Tenants and CanAccessTenant", model.Name(), user)
 	}
-	key, err := keyColumn(model)
+	key, err := bind.KeyColumn(model)
 	if err != nil {
 		return fmt.Errorf("its tenants, %s: %w", model.Name(), err)
 	}

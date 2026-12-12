@@ -25,6 +25,7 @@ type ToggleButtons struct {
 	size               schema.ActionSize
 	hiddenButtonLabels bool
 	fullWidth          bool
+	multiple           bool
 }
 
 // NewToggleButtons returns a choice of the value of the column of field, a
@@ -36,6 +37,15 @@ type ToggleButtons struct {
 func NewToggleButtons[V any](field *V) *ToggleButtons {
 	t := &ToggleButtons{}
 	t.field = newField(t, field)
+
+	return t
+}
+
+// Multiple lets the user choose several options. The column must be a list,
+// such as a db.JSON[[]string], which toggle buttons on such a column always
+// write, so this states it where the form is read.
+func (t *ToggleButtons) Multiple() *ToggleButtons {
+	t.multiple = true
 
 	return t
 }
@@ -167,6 +177,9 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	}
 	var problems []error
 	multiple := isList(column.Type)
+	if t.multiple && !multiple {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]", column.Column))
+	}
 	if t.boolean && (valueType(column.Type).Kind() != reflect.Bool || len(t.options) > 0) {
 		problems = append(problems, fmt.Errorf("the %s toggle buttons choose Yes or No, which needs a bool column and no options", column.Column))
 	}
@@ -192,8 +205,8 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	case multiple:
 		own = []validation.Rule{rule.List, t.rule()}
 	}
-	if multiple && !t.hasDefault {
-		t.setDefault([]string{})
+	if multiple {
+		t.defaultUnlessSet([]string{})
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {

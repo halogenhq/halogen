@@ -1,0 +1,137 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Orders is the customers' orders, newest first, which the team works
+// through by status from the list's tabs and ships from each row or a
+// selection. An order is written beside an aside that keeps where it is on
+// its way in view, and read on its View page with what the customer ordered
+// under it.
+func Orders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		NavigationIcon("shopping-cart").
+		NavigationGroup(sales).
+		NavigationSort(1).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Form(func(o *models.Order) *form.Form {
+			return form.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(
+				form.NewSection("Order").Columns(2).Schema(
+					form.NewTextInput(&o.Number).
+						Prefix("#").
+						Required().
+						MaxLength(20).
+						Unique(),
+					form.NewSelect(&o.CustomerID).
+						Relationship(&o.Customer, "name").
+						Label("Customer").
+						Searchable().
+						Required(),
+					form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
+					//#region forms/form-actions/2
+					form.NewTextInput(&o.ShippingCountry).
+						Required().
+						MaxLength(100).
+						SuffixAction(action.NewFormAction(UseCustomerCountry{})),
+					//#endregion forms/form-actions/2
+					form.NewDateTimePicker(&o.PlacedAt).Required().BeforeDate(form.RelativeDateNow),
+					// Couriers deliver from 8 am to 8 pm, on the half hour.
+					form.NewTimePicker(&o.DeliverAfter).
+						MinTime("08:00").
+						MaxTime("20:00").
+						MinutesStep(30).
+						HelperText("When the customer is home to take the parcel."),
+					form.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),
+				),
+				form.NewSection("Status").WithoutGrow().Schema(
+					form.NewToggleButtons(&o.Status).
+						EnumOptions(models.OrderStatuses...).
+						Colors(statusButtonColors(models.OrderStatuses)).
+						Icons(statusIcons(models.OrderStatuses)).
+						Default(models.OrderStatusPending).
+						Columns(1),
+					form.NewDateTimePicker(&o.ShippedAt),
+				),
+			))
+		}).
+		Table(func(o *models.Order) *table.Table {
+			return table.New(
+				table.NewTextColumn(&o.Number).Label("Order").Prefix("#").Sortable().Searchable(),
+				table.NewRelationshipTextColumn(&o.Customer, "name").
+					Label("Customer").
+					Description(&o.ShippingCountry).
+					Sortable().
+					Searchable(),
+				table.NewTextColumn(&o.Status).
+					Badge().
+					Labels(statusLabels(models.OrderStatuses)...).
+					Colors(statusColors(models.OrderStatuses)...).
+					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
+					Sortable(),
+				table.NewCountTextColumn(&o.Items).Label("Items"),
+				table.NewTextColumn(&o.Total).Money("USD").Sortable(),
+				table.NewTextColumn(&o.PlacedAt).Label("Placed").DateTime().Sortable(),
+			).Tabs(
+				table.NewTab("all"),
+				table.NewTab("pending").
+					Icon("clock").
+					Filter(&o.Status, models.OrderStatusPending).
+					BadgeCount().
+					BadgeColor(schema.ColorWarning),
+				table.NewTab("processing").
+					Icon("package").
+					Filter(&o.Status, models.OrderStatusProcessing).
+					BadgeCount().
+					BadgeColor(schema.ColorInfo),
+				table.NewTab("shipped").Icon("truck").Filter(&o.Status, models.OrderStatusShipped),
+				table.NewTab("delivered").Icon("package-check").Filter(&o.Status, models.OrderStatusDelivered),
+				table.NewTab("cancelled").Icon("circle-x").Filter(&o.Status, models.OrderStatusCancelled),
+			).
+				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed")).
+				SearchPlaceholder("Search by order number or customer").
+				DefaultSort(&o.PlacedAt, table.SortDirectionDesc)
+		}).
+		Infolist(func(o *models.Order) *entries.Infolist {
+			return entries.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(
+				form.NewSection("Order").Columns(2).Schema(
+					entries.NewTextEntry(&o.Number).Prefix("#"),
+					entries.NewRelationshipTextEntry(&o.Customer, "name").Label("Customer"),
+					entries.NewTextEntry(&o.Total).Money("USD"),
+					entries.NewTextEntry(&o.ShippingCountry),
+					entries.NewTextEntry(&o.PlacedAt).Label("Placed").DateTime(),
+					entries.NewTextEntry(&o.Notes).Placeholder("No notes").ColumnSpanFull(),
+				),
+				form.NewSection("Status").WithoutGrow().Schema(
+					entries.NewTextEntry(&o.Status).
+						Badge().
+						Labels(statusLabels(models.OrderStatuses)...).
+						Colors(statusColors(models.OrderStatuses)...),
+					entries.NewTextEntry(&o.ShippedAt).
+						Label("Shipped").
+						Since().
+						Placeholder("Not shipped"),
+				),
+			))
+		}).
+		RelationManagers(OrderItemsManager()).
+		RecordActions(
+			action.NewRecordAction(MarkAsShipped{}),
+			action.NewActionGroup(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()),
+		).
+		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
+}

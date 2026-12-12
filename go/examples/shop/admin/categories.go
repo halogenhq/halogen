@@ -10,8 +10,9 @@ import (
 	"shop/policies"
 )
 
-// Categories is the catalog's shelves. A category is a few fields, so the
-// list creates and edits them in its modal, with no page of their own.
+// Categories is the catalog's shelves, in a tree. A category is a few
+// fields, so the list creates and edits them in its modal, with no page of
+// their own.
 func Categories() *halogen.Resource[models.Category, models.User] {
 	return halogen.NewResource[models.Category, models.User]().
 		Simple().
@@ -21,6 +22,10 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			Update:  policies.UpdateCategory,
 			Delete:  policies.DeleteCategory,
 		}).
+		NavigationIcon("folder-tree").
+		NavigationGroup(catalog).
+		NavigationSort(2).
+		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Form(func(c *models.Category) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
@@ -29,9 +34,18 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					Required().
 					MaxLength(255).
 					Unique(),
+				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
+					Label("Parent").
+					IgnoreRecord(),
 			)
 		}).
 		Table(func(c *models.Category) *table.Table {
-			return table.New(table.NewTextColumn(&c.Name).Sortable().Searchable())
+			return table.New(
+				table.NewTextColumn(&c.Name).Sortable().Searchable(),
+				table.NewRelationshipTextColumn(&c.Parent, "name").
+					Label("Parent").
+					Placeholder("Top level"),
+				table.NewCountTextColumn(&c.Products).Label("Products").Sortable(),
+			)
 		})
 }

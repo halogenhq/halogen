@@ -40,6 +40,14 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
+// open lets every user do everything with the records of M.
+func open[M any]() halogen.Policy[M, user] {
+	all := func() auth.Ability[user] { return everyone() }
+	each := func(*M) auth.Ability[user] { return everyone() }
+
+	return halogen.Policy[M, user]{ViewAny: all, Create: all, Update: each, Delete: each}
+}
+
 // boot returns the error that an application with panel fails to start with.
 func boot(t *testing.T, panel *halogen.Panel[user]) string {
 	t.Helper()
@@ -54,6 +62,7 @@ func boot(t *testing.T, panel *halogen.Panel[user]) string {
 func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 	outside := ""
 	posts := halogen.NewResource[post, user]().
+		Policy(open[post]()).
 		Form(func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).UniqueWhere(func(query *model.Builder[user]) *model.Builder[user] { return query }),
@@ -84,7 +93,7 @@ func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 
 func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 	posts := func() *halogen.Resource[post, user] {
-		return halogen.NewResource[post, user]().Table(func(p *post) *table.Table {
+		return halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title))
 		})
 	}
@@ -102,7 +111,7 @@ type publication struct {
 }
 
 func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Table(func(p *post) *table.Table {
+	posts := halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title))
 	})
 
@@ -118,7 +127,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 }
 
 func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Slug("Blog_Posts")
+	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("Blog_Posts")
 
 	message := boot(t, halogen.NewPanel("Admin", everyone()).Resources(posts))
 	for _, want := range []string{
@@ -129,5 +138,56 @@ func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) 
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+// note is a fixture of a model's required columns: its title and its
+// words take no empty value, and the others are a pointer, a timestamp and
+// a column with a database default.
+type note struct {
+	ID        int64   `json:"id"`
+	Title     string  `json:"title"`
+	Words     int     `json:"words"`
+	Summary   *string `json:"summary"`
+	Pinned    bool    `json:"pinned" db:",default"`
+	CreatedAt string  `json:"created_at"`
+}
+
+func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *testing.T) {
+	notes := func(build func(n *note) *form.Form) *halogen.Resource[note, user] {
+		return halogen.NewResource[note, user]().
+			Policy(open[note]()).
+			Form(build).
+			Table(func(n *note) *table.Table { return table.New(table.NewTextColumn(&n.Title)) })
+	}
+	for want, build := range map[string]func(n *note) *form.Form{
+		"a create could leave out title, whose column the model requires": func(n *note) *form.Form {
+			return form.New(form.NewTextInput(&n.Title), form.NewTextInput(&n.Words))
+		},
+		"a create could leave out title, words, whose column the model requires": func(n *note) *form.Form {
+			hidden := form.Field(&n.Pinned).IsTrue()
+			return form.New(form.NewToggle(&n.Pinned), form.NewTextInput(&n.Title).Required().HiddenWhen(hidden), form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate))
+		},
+	} {
+		if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(notes(build))); !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+
+	// Boot alone draws a form of a field or two, as a docs sample's.
+	if err := notes(func(n *note) *form.Form { return form.New(form.NewTextInput(&n.Title)) }).Boot(); err != nil {
+		t.Errorf("a sample's form fails its boot: %v", err)
+	}
+	complete := notes(func(n *note) *form.Form {
+		return form.New(
+			form.NewTextInput(&n.Title).Required(),
+			form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate).Default(0),
+			form.NewTextInput(&n.Summary),
+			form.NewToggle(&n.Pinned),
+			form.NewTextInput(&n.CreatedAt),
+		)
+	})
+	if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(complete)); strings.Contains(message, "a create could leave out") {
+		t.Errorf("a form that gives each required column a value fails: %s", message)
 	}
 }

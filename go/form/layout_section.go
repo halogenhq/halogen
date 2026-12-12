@@ -1,8 +1,10 @@
 package form
 
 import (
+	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -12,7 +14,7 @@ import (
 // it is Collapsible. It lays its components out in its own columns, or else
 // in the form's.
 type Section struct {
-	placed[*Section]
+	layout[*Section]
 
 	heading          string
 	description      string
@@ -26,6 +28,9 @@ type Section struct {
 	persistCollapsed bool
 	inlineLabel      bool
 	withoutGrow      bool
+	lazy             bool
+	headerActions    []Action
+	footerActions    []Action
 	components       []Component
 }
 
@@ -137,10 +142,51 @@ func (s *Section) WithoutGrow() *Section {
 	return s
 }
 
+// Lazy loads the entries of an infolist's section once it shows, rather
+// than with the record: the View page sends their states as the optional
+// prop lazyEntries.<key>, whose key is the heading in kebab case. A lazy
+// section inside it loads its own entries.
+func (s *Section) Lazy() *Section {
+	s.lazy = true
+
+	return s
+}
+
+// HeaderActions adds actions to the section's header, beside its heading.
+func (s *Section) HeaderActions(actions ...Action) *Section {
+	s.headerActions = append(s.headerActions, actions...)
+
+	return s
+}
+
+// FooterActions adds actions under the section's components, such as the one
+// that saves the section alone, action.NewSaveSectionAction().
+func (s *Section) FooterActions(actions ...Action) *Section {
+	s.footerActions = append(s.footerActions, actions...)
+
+	return s
+}
+
 func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q section", s.heading)
 	shown, err := s.visibility(probe, outer, what)
+	var lazy *string
+	if s.lazy {
+		if !outer.infolist {
+			err = errors.Join(err, fmt.Errorf("%s is lazy, which only an infolist's section is: leave Lazy off in a form", what))
+		}
+		shown.lazy = halogen.Kebab(s.heading)
+		lazy = &shown.lazy
+	}
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
+	headerActions, headerErr := bindActions(probe, "", s.headerActions)
+	if headerErr != nil {
+		headerErr = fmt.Errorf("%s's header actions: %w", what, headerErr)
+	}
+	footerActions, footerErr := s.bindFooter(probe)
+	if footerErr != nil {
+		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
+	}
 
 	return builtin(schema.BuiltinComponent{Section: &schema.Section{
 		Visibility:       shown.schema(),
@@ -158,15 +204,40 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		Heading:          s.heading,
 		Icon:             s.icon,
 		InlineLabel:      flagOn(s.inlineLabel),
+		Lazy:             lazy,
 		PersistCollapsed: flagOn(s.persistCollapsed),
 		Secondary:        flagOn(s.secondary),
-	}}, inputs, err, childErr)
+		HeaderActions:    headerActions,
+		FooterActions:    footerActions,
+	}}, inputs, err, childErr, headerErr, footerErr)
+}
+
+// bindFooter binds the section's footer actions: the built-in that saves the
+// section alone, or form actions.
+func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, error) {
+	var footer []schema.SectionFooterAction
+	var problems []error
+	for i, action := range s.footerActions {
+		bound, err := action.BindFormAction(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("action %d: %w", i+1, err))
+			continue
+		}
+		if bound.Section != "" {
+			footer = append(footer, schema.SectionFooterAction{Builtin: bound.Section})
+			continue
+		}
+		probe.AddFormAction(bound)
+		footer = append(footer, schema.SectionFooterAction{Form: &bound.Schema})
+	}
+
+	return footer, errors.Join(problems...)
 }
 
 // Fieldset is a labelled group of components in a border, laid out in its
 // own columns: two, unless it sets others.
 type Fieldset struct {
-	placed[*Fieldset]
+	layout[*Fieldset]
 
 	label         string
 	columns       schema.Responsive[int]

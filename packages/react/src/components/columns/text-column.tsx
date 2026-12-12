@@ -12,6 +12,7 @@ import {
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
+import { awaitsLazyState } from '@halogenhq/core/table';
 import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -70,6 +72,15 @@ export function TextColumnCell({
     const locale = useFormattingLocale();
     const [expanded, setExpanded] = useState(false);
     const wrap = link ?? ((content: ReactNode) => content);
+    // A lazy column's value arrives after the row, once the table shows.
+    if (awaitsLazyState(column, record)) {
+        return (
+            <span className="inline-flex">
+                <Skeleton aria-hidden className="h-4 w-16" />
+                <span className="sr-only">{t('table.lazy_value', { label: column.label })}</span>
+            </span>
+        );
+    }
     const state = isBlank(value) ? column.default : value;
     if (isBlank(state)) return wrap(<Placeholder text={column.placeholder} />);
     const own = cellState(record, column.name);

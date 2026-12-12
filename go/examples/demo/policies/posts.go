@@ -73,6 +73,20 @@ func PublishPosts() auth.Ability[models.User] {
 	}
 }
 
+// PublishPost lets the editors publish post, and an author their own.
+func PublishPost(post *models.Post) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		if err := PublishPosts()(ctx, user); err != nil {
+			return err
+		}
+		if !user.Role.CanEdit() && post.UserID != user.ID {
+			return auth.Deny("You can only publish your own posts.")
+		}
+
+		return nil
+	}
+}
+
 // FeaturePosts lets the editors pin a post to the home page.
 func FeaturePosts() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
@@ -91,4 +105,10 @@ func ViewFee() auth.Ability[models.User] {
 // own.
 func writes(user *models.User, post *models.Post) bool {
 	return user.Role.CanEdit() || (user.Role.IsWriter() && post.UserID == user.ID)
+}
+
+// SyncPartnerFeed lets the editors file the syndication partners' new
+// articles as drafts.
+func SyncPartnerFeed() auth.Ability[models.User] {
+	return editors("An editor syncs the partner feed.")
 }

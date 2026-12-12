@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
@@ -24,6 +25,7 @@ type Form struct {
 	columns         schema.Responsive[int]
 	maxWidth        schema.Width
 	tableOfContents bool
+	disabledWhen    *Expression
 }
 
 // Component is a part of a form: a field, such as a [TextInput], a layout
@@ -76,13 +78,27 @@ func (f *Form) TableOfContents() *Form {
 	return f
 }
 
+// DisabledWhen locks the form while expression holds over the record that
+// the edit page opens, such as an issue once it is sent: the page shows
+// every field read-only and offers no save, and an update writes none of
+// them. The create page, which has no record yet, never locks it.
+//
+//	form.New(...).DisabledWhen(form.Field(&i.Status).Eq(models.IssueStatusSent))
+func (f *Form) DisabledWhen(expression *Expression) *Form {
+	f.disabledWhen = expression
+
+	return f
+}
+
 // BindForm resolves the form's fields over probe, the value that the
 // resource's form function received. The panel calls it when it registers,
 // and fails with every field that isn't a column. Two fields may share a
 // column when no page writes it through both, such as a post's author that
 // a hidden field fills on create and a read-only select shows on edit.
 func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
-	components, inputs, err := bindChildren(probe, visibility{}, "the form", f.components)
+	adjusting := &adjusting{}
+	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, "the form", f.components)
+	adjustments, components, placeErr := adjusting.placed(components)
 	bound := bind.Form{
 		Schema: schema.Form{
 			Columns:         f.columns,
@@ -90,9 +106,24 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 			MaxWidth:        f.maxWidth,
 			TableOfContents: flagOn(f.tableOfContents),
 		},
-		Inputs: inputs,
+		Inputs:      inputs,
+		Adjustments: adjustments,
+		Actions:     probe.TakeFormActions(),
+		Entries:     probe.TakeEntries(),
 	}
-	problems := []error{err}
+	problems := []error{err, placeErr}
+	if f.disabledWhen != nil {
+		expr, err := f.disabledWhen.resolve(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the form's DisabledWhen: %w", err))
+		} else {
+			bound.DisabledWhen = &expr
+		}
+	}
+	if cycle := expressionCycle(inputs); cycle != nil {
+		problems = append(problems, fmt.Errorf("the expressions that hide or disable %s read one another in a cycle (%s → %s), so the form could never settle which fields it submits: a field's VisibleWhen, HiddenWhen and DisabledWhen can't read the field itself, nor a field whose own expressions read it",
+			strings.Join(cycle, ", "), strings.Join(cycle, " → "), cycle[0]))
+	}
 	for i, input := range inputs {
 		for _, other := range inputs[:i] {
 			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
@@ -105,4 +136,72 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	}
 
 	return bound, errors.Join(problems...)
+}
+
+// expressionCycle returns the fields whose VisibleWhen, HiddenWhen and
+// DisabledWhen read one another in a cycle, each the next one's value and
+// the last the first's, or nil. Hiding or disabling a field changes the
+// value that decides it, so such expressions may never settle. RequiredWhen
+// takes no part: requiring a field doesn't change its value.
+func expressionCycle(inputs []bind.Input) []string {
+	reads := map[string][]string{}
+	var fields []string
+	for _, input := range inputs {
+		column := input.Field.Column
+		if _, ok := reads[column]; !ok {
+			fields = append(fields, column)
+		}
+		for _, expr := range []*schema.Expr{input.Conditions.VisibleWhen, input.Conditions.HiddenWhen, input.Conditions.DisabledWhen} {
+			reads[column] = append(reads[column], fieldsRead(expr)...)
+		}
+	}
+	done := map[string]bool{}
+	var path []string
+	var from func(field string) []string
+	from = func(field string) []string {
+		if start := slices.Index(path, field); start >= 0 {
+			return slices.Clone(path[start:])
+		}
+		read, ok := reads[field]
+		// A name that isn't a field of the form reads as null.
+		if !ok || done[field] {
+			return nil
+		}
+		path = append(path, field)
+		for _, next := range read {
+			if cycle := from(next); cycle != nil {
+				return cycle
+			}
+		}
+		path = path[:len(path)-1]
+		done[field] = true
+
+		return nil
+	}
+	for _, field := range fields {
+		if cycle := from(field); cycle != nil {
+			return cycle
+		}
+	}
+
+	return nil
+}
+
+// fieldsRead returns the names of the fields whose values expr reads.
+func fieldsRead(expr *schema.Expr) []string {
+	if expr == nil {
+		return nil
+	}
+	var names []string
+	if expr.Field != nil {
+		names = append(names, *expr.Field)
+	}
+	if expr.Than != nil && expr.Than.Field != nil {
+		names = append(names, *expr.Than.Field)
+	}
+	for i := range expr.Exprs {
+		names = append(names, fieldsRead(&expr.Exprs[i])...)
+	}
+
+	return append(names, fieldsRead(expr.Expr)...)
 }

@@ -1,0 +1,306 @@
+package bind
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"fmt"
+	"reflect"
+	"strings"
+
+	"go.laravel.com/rate"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// ActionTarget is what a resource binds its actions over: the probe of its
+// model, and the types of its model and its user, which an action that names
+// other types is refused for at boot.
+type ActionTarget struct {
+	Probe *Probe
+	Model reflect.Type
+	User  reflect.Type
+}
+
+// ActionItem is an action or a group of actions, one of its fields set.
+type ActionItem struct {
+	Action *Action
+	Group  *ActionGroup
+}
+
+// ActionGroup is a group of actions: its trigger, and the actions or groups
+// it holds.
+type ActionGroup struct {
+	Schema schema.ActionGroup
+	Items  []ActionItem
+}
+
+// Actions returns every action of items, through their groups.
+func Actions(items []ActionItem) []*Action {
+	var actions []*Action
+	for _, item := range items {
+		switch {
+		case item.Action != nil:
+			actions = append(actions, item.Action)
+		case item.Group != nil:
+			actions = append(actions, Actions(item.Group.Items)...)
+		}
+	}
+
+	return actions
+}
+
+// ActionKind is what an action runs on.
+type ActionKind int
+
+// The kinds of actions.
+const (
+	// ActionRecord runs on one record.
+	ActionRecord ActionKind = iota
+	// ActionBulk runs on each selected record.
+	ActionBulk
+	// ActionPage runs on no record, from a page's header.
+	ActionPage
+	// ActionURL opens a URL, and runs nothing.
+	ActionURL
+)
+
+// Builtin names the panel's built-in action that an action is, whose
+// authorization and run the panel gives it.
+type Builtin string
+
+// The built-in actions.
+const (
+	BuiltinNone   Builtin = ""
+	BuiltinView   Builtin = "view"
+	BuiltinEdit   Builtin = "edit"
+	BuiltinDelete Builtin = "delete"
+	BuiltinCreate Builtin = "create"
+	// The built-ins of a relation manager, which link a record to the owner
+	// and unlink it.
+	BuiltinAttach     Builtin = "attach"
+	BuiltinDetach     Builtin = "detach"
+	BuiltinAssociate  Builtin = "associate"
+	BuiltinDissociate Builtin = "dissociate"
+)
+
+// NewBuiltinAction returns the built-in action as Halogen declares it, of
+// kind: Edit's pencil, View's eye, and Delete's trash, in danger, once the
+// user confirms. Its label is its catalog key's, actions.edit for Edit.
+func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
+	action := &Action{
+		Kind:     kind,
+		Builtin:  builtin,
+		LabelKey: "actions." + string(builtin),
+		Schema:   schema.Action{Name: string(builtin)},
+		// A built-in's modal asks nothing.
+		Prepare: func(*web.Request) (any, error) { return nil, nil },
+	}
+	switch builtin {
+	case BuiltinEdit:
+		action.Schema.Icon = "pencil"
+	case BuiltinView:
+		action.Schema.Icon = "eye"
+	case BuiltinDelete:
+		action.Schema.Icon, action.Schema.Color = "trash", schema.ColorDanger
+		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
+	case BuiltinDetach, BuiltinDissociate:
+		action.Schema.Icon, action.Schema.Color = "link-off", schema.ColorDanger
+		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
+	case BuiltinCreate:
+		action.Schema.Icon = "plus"
+	case BuiltinAttach, BuiltinAssociate:
+		action.Schema.Icon = "link"
+	}
+	if kind == ActionBulk {
+		action.Schema.DeselectRecordsAfterCompletion = new(true)
+	}
+
+	return action
+}
+
+// LabelCreate words a relation manager's Create for its related records'
+// model, "New post", unless its definition sets a label.
+func (a *Action) LabelCreate(model string) {
+	if a.Builtin != BuiltinCreate || a.LabelKey == "" {
+		return
+	}
+	a.LabelKey, a.LabelReplace = "resources.actions.new", map[string]string{"label": model}
+}
+
+// Action is an action bound to its resource: its schema, and what the panel
+// runs of it. A record is a pointer to the resource's model, as an any.
+type Action struct {
+	Schema schema.Action
+	// Adjustments are what the components of the action's modal change for
+	// each request, as a form's do.
+	Adjustments []Adjustment
+	// LabelKey is the catalog key of a built-in's label, which the page
+	// words in the request's locale.
+	LabelKey string
+	// LabelReplace is the values of the label's :placeholders.
+	LabelReplace map[string]string
+	Builtin      Builtin
+	Kind         ActionKind
+	// Visible, when set, says whether the action shows on record.
+	Visible func(ctx context.Context, record any) bool
+	// Disabled, when set, says whether the action shows disabled on record.
+	Disabled func(ctx context.Context, record any) bool
+	// URL is where a URL action leads on record.
+	URL func(ctx context.Context, record any) (string, error)
+	// Authorize says whether the user on ctx may run the action on record,
+	// or for a URL action whether they see it. It is nil for a built-in,
+	// which the resource's policy authorizes.
+	Authorize func(ctx context.Context, record any) error
+	// Inputs are the fields of the action's modal, which Prepare validates
+	// and whose files a run stores.
+	Inputs []Input
+	// Prepare validates the input of the action's modal in the request's
+	// body, and returns it for Handle.
+	Prepare func(r *web.Request) (any, error)
+	// Handle runs the action on record, nil for an action that runs on none,
+	// with the input that Prepare returned.
+	Handle func(ctx context.Context, record any, input any) (*Result, error)
+	// Modal, when set, returns what the action's modal shows of record for
+	// the user on ctx, which the page loads as its actionModal prop.
+	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// RateLimit is how often one user may run the action, nil for always.
+	RateLimit *rate.Limit
+	// Denied is what the action shows of a denial.
+	Denied Denied
+	// Create is a relation manager's Create's write in place of the insert,
+	// a func(ctx context.Context, record *M) (*M, error) over the related
+	// model M, nil for the insert.
+	Create any
+	// Picker is what a relation manager's Attach or Associate picks its
+	// records from.
+	Picker *Picker
+}
+
+// Picker is what the modal of a relation manager's Attach or Associate
+// offers: the related records that the owner has none of yet, unless it
+// allows duplicates, as Narrow narrows them, searched by SearchColumns or
+// else the manager's title column.
+type Picker struct {
+	Preload         bool
+	SearchColumns   []string
+	AllowDuplicates bool
+	// Related and User are the model and the user that Narrow takes, nil
+	// without it.
+	Related, User reflect.Type
+	// Narrow narrows a *model.Builder of Related's for the user on ctx.
+	Narrow func(ctx context.Context, query any) any
+}
+
+// Denied is what an action that the policy denies shows on a record.
+type Denied int
+
+// The ways an action shows a denial.
+const (
+	// DeniedHidden hides the action.
+	DeniedHidden Denied = iota
+	// DeniedTooltip shows the action disabled, with the denial's message as
+	// its tooltip.
+	DeniedTooltip
+	// DeniedNotification shows the action, which shows the denial's message
+	// as a toast when clicked.
+	DeniedNotification
+)
+
+// Result is what a run leads to: its toast, which Send sends on the
+// request, its toast as the page reads it, and where it goes.
+type Result struct {
+	Send         func(ctx context.Context)
+	Notification *schema.Notification
+	Redirect     string
+}
+
+// Skip is the error of a bulk action's run on one record that it skips,
+// with its reason: the record's writes roll back, and its outcome is
+// rejected.
+type Skip struct {
+	Reason string
+}
+
+func (s *Skip) Error() string {
+	return s.Reason
+}
+
+// Fail is the error of a bulk action's run on one record that failed, with
+// its reason, which the toast tells.
+type Fail struct {
+	Reason string
+}
+
+func (f *Fail) Error() string {
+	return f.Reason
+}
+
+// FormAction is an action of a form, beside a field, in a section or a
+// callout, or in a row among its components: its schema, and for one that
+// runs on the server, what the panel runs of it.
+type FormAction struct {
+	Schema schema.FormAction
+	// Field is the column of the field that the action sits beside, if any.
+	Field string
+	// Model is the model whose form the action runs on, nil for any.
+	Model reflect.Type
+	// User is the user that the action takes, nil for any.
+	User reflect.Type
+	// Authorize says whether the user on ctx may run the action on record,
+	// nil on the create page.
+	Authorize func(ctx context.Context, record any) error
+	// Handle runs the action on the form's state, by column, and returns
+	// what it changed of the state and its result.
+	Handle func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *Result, error)
+	// Modal, when set, returns what the action's modal shows of record for
+	// the user on ctx, which the page loads as its actionModal prop.
+	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// RateLimit is how often one user may run the action, nil for always.
+	RateLimit *rate.Limit
+	// Denied is how the page shows the action to a user whom its Authorize
+	// denies.
+	Denied Denied
+	// Section is the built-in that the action is in a section's footer, the
+	// one that saves the section alone.
+	Section schema.SectionAction
+}
+
+// IsServer reports whether the action runs on the server, rather than in
+// the browser alone.
+func (a *FormAction) IsServer() bool {
+	return a.Handle != nil
+}
+
+// FormActionsProblem says why nothing runs the form actions among actions
+// that the server runs, owner's, such as "the publish action's modal":
+// only a resource's create and edit forms run them. It is nil when there
+// are none.
+func FormActionsProblem(actions []FormAction, owner string) error {
+	var names []string
+	for _, action := range actions {
+		if action.IsServer() {
+			names = append(names, action.Schema.Name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms run them", owner, strings.Join(names, ", "))
+}
+
+// AddFormAction keeps action, a form action of a component that the probe
+// binds, for the form that binds it.
+func (p *Probe) AddFormAction(action FormAction) {
+	p.formActions = append(p.formActions, action)
+}
+
+// TakeFormActions returns the form actions that the probe has bound since
+// the last take.
+func (p *Probe) TakeFormActions() []FormAction {
+	actions := p.formActions
+	p.formActions = nil
+
+	return actions
+}

@@ -138,6 +138,27 @@ pub struct CollaborationDraft {
 }
 ";
 
+/// The migration of the tables of the durable workflows that run the imports, as laravel-rust's
+/// `database` workflow store keeps them.
+pub(super) const WORKFLOW_MIGRATION_STUB: &str = "laravel::workflow::tables!();
+";
+
+/// The migration of the rows that each running import has written, which a chunk that runs again
+/// skips.
+pub(super) const IMPORTED_ROWS_MIGRATION_STUB: &str = "use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create(\"imported_rows\", |table| {
+            table.string(\"import_id\").length(26);
+            table.big_integer(\"line\");
+
+            table.primary([\"import_id\", \"line\"]);
+        })
+        .await
+}
+";
+
 /// The migration of the collaborative fields' drafts, one per field of a record.
 pub(super) const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::{Driver, Transaction};
 

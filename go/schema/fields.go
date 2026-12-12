@@ -6,6 +6,30 @@ import (
 	"fmt"
 )
 
+// AspectRatio is a shape, as its width over its height, such as 16:9.
+type AspectRatio struct {
+	// Height is the height's share.
+	Height int64 `json:"height"`
+	// Width is the width's share.
+	Width int64 `json:"width"`
+}
+
+// CellState is what a column's functions, such as a text column's TooltipFunc, give one record's
+// cell. The list's row carries it under [CellStates], and it wins over the column's own props.
+type CellState struct {
+	// Color is the color of the cell's value.
+	Color Color `json:"color,omitzero"`
+	// Description is the text shown, smaller, below the value.
+	Description *string `json:"description,omitzero"`
+	// Icon is the icon of the cell's value.
+	Icon Icon `json:"icon,omitzero"`
+	// Tooltip is the text shown on hover or focus of the cell.
+	Tooltip *string `json:"tooltip,omitzero"`
+}
+
+// CellStates is the key of a list's row that holds its cells' states, by column.
+const CellStates = "$cells"
+
 // Checkbox is a box that the user checks or unchecks, which writes `true` or `false`.
 type Checkbox struct {
 	FieldBase
@@ -55,6 +79,17 @@ type CodeEditor struct {
 	Language Language `json:"language,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends for an empty editor.
 	Nullable *bool `json:"nullable,omitzero"`
+}
+
+// ColorColumn is a column that shows its value, a CSS color such as `#2563eb`, as a swatch named by
+// the color. A list shows a swatch per color.
+type ColorColumn struct {
+	ColumnBase
+
+	// Copyable is whether a button copies the color to the clipboard.
+	Copyable *bool `json:"copyable,omitzero"`
+	// Wrap is whether the swatches of a list wrap onto more lines, rather than staying on one.
+	Wrap *bool `json:"wrap,omitzero"`
 }
 
 // ColorFormat is how a [ColorPicker] writes its color: as CSS text in one of these notations.
@@ -162,6 +197,72 @@ type DateTimePicker struct {
 	WithoutTimezone *bool `json:"withoutTimezone,omitzero"`
 }
 
+// FileUpload is a drop zone that uploads files as they are chosen. Each upload answers an opaque
+// token, which the field submits in the file's place; a file the record already holds is submitted
+// as its stored path. The value is a path or a token, or `null`, or with Multiple, a list of them.
+type FileUpload struct {
+	FieldBase
+
+	// AcceptedFileTypes is the MIME types or the extensions that the file picker offers, which the
+	// server checks each upload's content against.
+	AcceptedFileTypes []string `json:"acceptedFileTypes,omitzero"`
+	// AppendFiles is whether new files join the end of a list rather than its start.
+	AppendFiles *bool `json:"appendFiles,omitzero"`
+	// AutomaticallyCropTo is the shape that the browser crops an image to, about its middle, before it
+	// uploads.
+	AutomaticallyCropTo *AspectRatio `json:"automaticallyCropTo,omitzero"`
+	// AutomaticallyResizeToWidth is the width that the browser scales a wider image down to before it
+	// uploads, in pixels.
+	AutomaticallyResizeToWidth *int64 `json:"automaticallyResizeToWidth,omitzero"`
+	// Avatar is whether the field is a round portrait: one image, shown in a circle, which a square
+	// crop fills.
+	Avatar *bool `json:"avatar,omitzero"`
+	// CircleCropper is whether the image editor crops a circle.
+	CircleCropper *bool `json:"circleCropper,omitzero"`
+	// Downloadable is whether each stored file offers a link that downloads it.
+	Downloadable *bool `json:"downloadable,omitzero"`
+	// FileNamesField is the field of the form whose value holds the names that the files had on the
+	// user's computer.
+	FileNamesField *string `json:"fileNamesField,omitzero"`
+	// Image is whether the files are images, which the field previews.
+	Image *bool `json:"image,omitzero"`
+	// ImageAspectRatio is the shape that an image must have.
+	ImageAspectRatio *AspectRatio `json:"imageAspectRatio,omitzero"`
+	// ImageDimensions is the bounds of an image's width and height, in pixels.
+	ImageDimensions *ImageDimensions `json:"imageDimensions,omitzero"`
+	// ImageEditor is whether the user crops, turns and flips an image before it uploads.
+	ImageEditor *bool `json:"imageEditor,omitzero"`
+	// ImageEditorAspectRatios is the shapes that the image editor offers, the first chosen at first.
+	ImageEditorAspectRatios []AspectRatio `json:"imageEditorAspectRatios,omitzero"`
+	// MaxFiles is the most files that a list holds.
+	MaxFiles *int64 `json:"maxFiles,omitzero"`
+	// MaxParallelUploads is how many files upload at once at most.
+	MaxParallelUploads *int64 `json:"maxParallelUploads,omitzero"`
+	// MaxSize is the largest file the field takes, in kilobytes.
+	MaxSize *int64 `json:"maxSize,omitzero"`
+	// MinFiles is the fewest files that a list holds.
+	MinFiles *int64 `json:"minFiles,omitzero"`
+	// MinSize is the smallest file the field takes, in kilobytes.
+	MinSize *int64 `json:"minSize,omitzero"`
+	// Multiple is whether the field holds a list of files.
+	Multiple *bool `json:"multiple,omitzero"`
+	// Openable is whether each stored file offers a link that opens it in a new tab.
+	Openable *bool `json:"openable,omitzero"`
+	// PanelLayout is how the field lays out its files.
+	PanelLayout PanelLayout `json:"panelLayout,omitzero"`
+	// Reorderable is whether the user reorders the files of a list.
+	Reorderable *bool `json:"reorderable,omitzero"`
+	// ReorderableWithButtons is whether each file of a reorderable list has buttons that move it up
+	// and down.
+	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutDeleting is whether the user may not remove a file once it is chosen.
+	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
+	// WithoutPasting is whether a file pasted into the drop zone is left alone.
+	WithoutPasting *bool `json:"withoutPasting,omitzero"`
+	// WithoutPreviews is whether the files show by name alone, without an image's preview.
+	WithoutPreviews *bool `json:"withoutPreviews,omitzero"`
+}
+
 // GridDirection is the order in which a choice's options fill its columns.
 type GridDirection string
 
@@ -222,6 +323,49 @@ const (
 	// 32 pixels.
 	IconSize2XL IconSize = "2xl"
 )
+
+// ImageColumn is a column that shows the image at its value's URL, or a stack of the images of a
+// list of URLs. Each image has Alt as its text alternative, or is Decorative and has none.
+type ImageColumn struct {
+	ColumnBase
+
+	// Alt is the text alternative of each image.
+	Alt *string `json:"alt,omitzero"`
+	// Circular is whether the images are cropped to circles.
+	Circular *bool `json:"circular,omitzero"`
+	// Decorative is whether the images are decorative, with an empty `alt`.
+	Decorative *bool `json:"decorative,omitzero"`
+	// DefaultURL is the URL of the image shown for a missing value.
+	DefaultURL *string `json:"defaultUrl,omitzero"`
+	// ImageWidth is the width of each image, in CSS pixels.
+	ImageWidth *int64 `json:"imageWidth,omitzero"`
+	// Limit is how many images of a list show, followed by how many more there are.
+	Limit *int64 `json:"limit,omitzero"`
+	// Overlap is how far each stacked image overlaps the one before it, in CSS pixels.
+	Overlap *int64 `json:"overlap,omitzero"`
+	// Ring is the width of the ring around each stacked image, in CSS pixels.
+	Ring *int64 `json:"ring,omitzero"`
+	// Size is the height of each image, in CSS pixels. It defaults to 40.
+	Size *int64 `json:"size,omitzero"`
+	// Square is whether the images are cropped to squares.
+	Square *bool `json:"square,omitzero"`
+	// Stacked is whether the images of a list overlap.
+	Stacked *bool `json:"stacked,omitzero"`
+	// Wrap is whether the images of a list wrap onto more lines, rather than staying on one.
+	Wrap *bool `json:"wrap,omitzero"`
+}
+
+// ImageDimensions is the bounds of an image's width and height, in pixels, each optional.
+type ImageDimensions struct {
+	// MaxHeight is how tall the image is at most.
+	MaxHeight *int64 `json:"maxHeight,omitzero"`
+	// MaxWidth is how wide the image is at most.
+	MaxWidth *int64 `json:"maxWidth,omitzero"`
+	// MinHeight is how tall the image is at least.
+	MinHeight *int64 `json:"minHeight,omitzero"`
+	// MinWidth is how wide the image is at least.
+	MinWidth *int64 `json:"minWidth,omitzero"`
+}
 
 // KeyValue is an editor of pairs of text, one row per key. The wire carries them as a JSON object of
 // strings.
@@ -319,6 +463,17 @@ func (r Responsive[T]) From(size ContainerSize, value T) Responsive[T] {
 
 	return r
 }
+
+// PanelLayout is how a [FileUpload] lays out its files.
+type PanelLayout string
+
+// The values of PanelLayout.
+const (
+	// One file a row, with its name beside its thumbnail.
+	PanelLayoutList PanelLayout = "list"
+	// Large thumbnails side by side, for photos.
+	PanelLayoutGrid PanelLayout = "grid"
+)
 
 // Radio is a choice of one option among radio buttons, all shown at once.
 type Radio struct {

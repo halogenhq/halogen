@@ -305,6 +305,7 @@ const NOTIFICATIONS: Options = Options {
     activity_log: false,
     discussions: false,
     collaboration: false,
+    imports: false,
     ai: false,
     agents: false,
 };
@@ -315,6 +316,7 @@ const SAVED_VIEWS: Options = Options {
     activity_log: false,
     discussions: false,
     collaboration: false,
+    imports: false,
     ai: false,
     agents: false,
 };
@@ -325,6 +327,7 @@ const ACTIVITY_LOG: Options = Options {
     activity_log: true,
     discussions: false,
     collaboration: false,
+    imports: false,
     ai: false,
     agents: false,
 };
@@ -335,6 +338,7 @@ const AGENTS: Options = Options {
     activity_log: false,
     discussions: false,
     collaboration: false,
+    imports: false,
     ai: false,
     agents: true,
 };
@@ -345,6 +349,18 @@ const COLLABORATION: Options = Options {
     activity_log: false,
     discussions: false,
     collaboration: true,
+    imports: false,
+    ai: false,
+    agents: false,
+};
+
+const IMPORTS: Options = Options {
+    notifications: false,
+    saved_views: false,
+    activity_log: false,
+    discussions: false,
+    collaboration: false,
+    imports: true,
     ai: false,
     agents: false,
 };
@@ -355,6 +371,7 @@ const AI: Options = Options {
     activity_log: false,
     discussions: false,
     collaboration: false,
+    imports: false,
     ai: true,
     agents: false,
 };
@@ -536,6 +553,69 @@ fn writes_the_collaborative_drafts_model_and_migration_once() {
     scaffold(&project.0, &PanelRenderer::of::<Fixture>(), COLLABORATION).unwrap();
     assert_eq!(migrations(&project), installed);
     assert_eq!(project.read(COLLABORATION_MODEL), model);
+}
+
+#[test]
+fn writes_the_import_tables_migrations_once() {
+    let project = Scratch::new("imports");
+    let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), IMPORTS).unwrap();
+    let written = migrations(&project);
+    assert_eq!(written.len(), 2, "{written:?}");
+    let named = |suffix: &str| {
+        written
+            .iter()
+            .find(|file| file.ends_with(suffix))
+            .unwrap_or_else(|| panic!("no migration ends with {suffix}: {written:?}"))
+    };
+    let (workflow, rows) = (named(WORKFLOW_MIGRATION), named(IMPORTED_ROWS_MIGRATION));
+    assert_eq!(
+        project.read(&format!("{MIGRATIONS}/{workflow}")),
+        "laravel::workflow::tables!();\n"
+    );
+    let rows = project.read(&format!("{MIGRATIONS}/{rows}"));
+    assert!(rows.contains(".create(\"imported_rows\""), "{rows}");
+    assert!(rows.contains("table.string(\"import_id\").length(26);"), "{rows}");
+    assert!(rows.contains("table.big_integer(\"line\");"), "{rows}");
+    assert!(rows.contains("table.primary([\"import_id\", \"line\"]);"), "{rows}");
+    let warned = |text: &str| {
+        notes
+            .iter()
+            .any(|note| matches!(note, Note::Warn(message) if message.contains(text)))
+    };
+    assert!(warned("queue::tables!()"), "the job batches need their tables");
+    assert!(warned("--notifications"), "an import notifies its user");
+
+    let installed = migrations(&project);
+    scaffold(&project.0, &PanelRenderer::of::<Fixture>(), IMPORTS).unwrap();
+    assert_eq!(migrations(&project), installed);
+}
+
+#[test]
+fn the_workflow_tables_are_left_to_a_migration_that_declares_them() {
+    let project = Scratch::new("imports-workflow");
+    project.write(
+        &format!("{MIGRATIONS}/0001_01_01_000002_create_jobs_table.rs"),
+        "laravel::queue::tables!();\n",
+    );
+    project.write(
+        &format!("{MIGRATIONS}/0001_01_01_000003_create_durable_tables.rs"),
+        "laravel::workflow::tables!();\n",
+    );
+    let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), IMPORTS).unwrap();
+    let written: Vec<String> = migrations(&project)
+        .into_iter()
+        .filter(|file| !file.starts_with("0001_01_01"))
+        .collect();
+    let [rows] = &written[..] else {
+        panic!("expected the imported rows' migration alone: {written:?}");
+    };
+    assert!(rows.ends_with(IMPORTED_ROWS_MIGRATION), "{rows}");
+    assert!(
+        !notes
+            .iter()
+            .any(|note| matches!(note, Note::Warn(message) if message.contains("queue::tables!()"))),
+        "a queue migration declares the batches' tables"
+    );
 }
 
 #[test]

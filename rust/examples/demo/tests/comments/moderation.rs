@@ -311,7 +311,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
     let comment = pending_comment(&post).await?;
     let other = pending_comment(&post).await?;
 
-    // Each row says what Approve and Mark as spam write, which it shows while they run, and the
+    // Approve and Mark as spam say what they write, which each row shows while they run, and the
     // runs carry the row's version.
     let queue = app
         .halogen()
@@ -320,12 +320,16 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
         .acting_as_staff(&moderator)
         .await;
     let page = queue.assert_halogen();
+    let moderation = page
+        .prop("resource.table.recordActions.0.group")
+        .expect("the queue's moderation actions")
+        .clone();
+    assert_eq!(moderation[0]["optimistic"], json!({ "status": "approved" }));
+    assert_eq!(moderation[1]["optimistic"], json!({ "status": "spam" }));
     let row = page
         .prop(&format!("recordActions.{}", comment.id))
         .expect("the comment's row")
         .clone();
-    assert_eq!(row["approve"]["optimistic"], json!({ "status": "approved" }));
-    assert_eq!(row["mark-as-spam"]["optimistic"], json!({ "status": "spam" }));
     let version = row["approve"]["version"].clone();
     assert!(!version.is_null(), "{row}");
     let other_version = page

@@ -1,4 +1,5 @@
 import {
+    cellState,
     colorClass,
     isSafeUrl,
     linkCacheTags,
@@ -29,6 +30,7 @@ import {
     type ResourceRecord,
     type SavedViews,
     type TableQuery,
+    type TableSummaries,
 } from '@halogenhq/core';
 import {
     GROUP,
@@ -38,8 +40,10 @@ import {
     groupTitle,
     joinGroups,
     LIST_SEARCH,
+    listsTableOrder,
     MAX_SORT_LEVELS,
     RECORD_PROPS,
+    ROW_PROPS,
     searchPlaceholder,
     shownRecords,
     sortParam,
@@ -86,6 +90,7 @@ import {
 } from '@/components/data-table-cells';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/data-table-grid';
 import { DataTablePagination } from '@/components/data-table-pagination';
+import { ReorderToggle } from '@/components/data-table-reorder';
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import { AliasedIcon } from '@/components/icon';
@@ -222,6 +227,8 @@ type Props = {
     query: TableQuery;
     /** The groups of the page's records, in order, when the query groups them. */
     groups?: RecordGroup[] | null;
+    /** The summaries of the columns that summarize their values, over the page's records and all the matching ones. */
+    summaries?: TableSummaries | null;
     /** The chips of the custom filters that the query sets, by filter name, as their `indicators` give them. */
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
@@ -261,6 +268,14 @@ const NO_BULK_ACTIONS: BulkActionNames = {};
 const NO_RECORD_VERSIONS: RecordVersions = {};
 const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
+// What a row does on a click, which it sets aside while it moves by its handle: its link, its cells' edits and actions.
+const SET_ASIDE: Pick<RowsContextValue, 'target' | 'edit' | 'columnAction' | 'clicks' | 'click'> = {
+    target: () => null,
+    edit: () => null,
+    columnAction: () => null,
+    clicks: () => false,
+    click: () => {},
+};
 
 /**
  * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser once
@@ -299,6 +314,7 @@ function ListTable({
     headerActions = NO_ACTIONS,
     query,
     groups,
+    summaries,
     filterIndicators,
     tabCounts,
     searchCapped = false,
@@ -398,6 +414,12 @@ function ListTable({
     // out, and a table with a columns layout lays its records out as cards at every width.
     const columnsLayout = resource.table.columnsLayout ?? [];
     const cards = columnsLayout.length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true);
+    // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
+    // search, a filter or a sort ends.
+    const reorderable = !!resource.table.reorderable && !embedded && !cards;
+    const [reorderingOn, setReordering] = useState(false);
+    const reordering = reorderable && reorderingOn && listsTableOrder(query);
+    if (reorderingOn && !reordering) setReordering(false);
     // The table's expansion, which loads as a prop of the list's page, so that an embedded table has none.
     const expansion = embedded ? undefined : (resource.table.expansion ?? undefined);
     const expands = !!expansion || !!renderExpansion;
@@ -527,7 +549,10 @@ function ListTable({
         enableSortingRemoval: !resource.table.defaultSort,
         state: {
             sorting,
-            columnVisibility: layout.columnVisibility,
+            // The rows set their selection, expansion and actions aside while they move.
+            columnVisibility: reordering
+                ? { ...layout.columnVisibility, [SELECT]: false, [EXPAND]: false, [ACTIONS]: false }
+                : layout.columnVisibility,
             columnOrder: layout.columnOrder,
             columnPinning,
             columnSizing: layout.columnSizing,
@@ -657,6 +682,7 @@ function ListTable({
         },
         edit: (record, column) => {
             if (embedded || resource.table.readOnly === true || !allows(record, 'update')) return null;
+            if (cellState(record, column.name)?.disabled === true) return null;
             const rowKey = key(record);
             return {
                 url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
@@ -664,6 +690,8 @@ function ListTable({
                 keyName: resource.recordRouteKeyName,
                 key: rowKey,
                 version: () => versions.current[rowKey],
+                // A reload of every page that the list joined would lose its scroll, so the write reloads its row.
+                only: infinite ? ROW_PROPS : undefined,
             };
         },
         expandToggle: (record) => {
@@ -877,7 +905,7 @@ function ListTable({
                     </div>
                 )}
                 {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-                {(resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
+                {!reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
                     <Suspense fallback={selecting && <div aria-hidden="true" className="selection-bar flex-1" />}>
                         <DataTableBulkBar
                             table={table}
@@ -889,6 +917,8 @@ function ListTable({
                             runner={embedded?.runner ?? listRunner}
                             states={toolbarStates}
                             versions={recordVersions}
+                            allowed={bulkActions}
+                            tableProp={embedded?.prop}
                             onDeselected={() => tableElement.current?.caption?.focus()}
                         />
                     </Suspense>
@@ -917,6 +947,7 @@ function ListTable({
                             />
                         </Suspense>
                     )}
+                    {reorderable && <ReorderToggle reordering={reordering} onToggle={setReordering} query={query} />}
                     {hasFilters && (
                         <div
                             className={cn(
@@ -1019,12 +1050,14 @@ function ListTable({
                         frame={frame}
                         head={head}
                         tableRef={tableRef}
-                        rowsContext={rowsContext}
+                        rowsContext={reordering ? { ...rowsContext, ...SET_ASIDE } : rowsContext}
                         onRowToggle={toggleRow}
                         rowIndexes={rowIndexes}
                         groupProps={groupProps}
                         isCollapsed={isCollapsed}
                         empty={empty}
+                        summaries={summaries}
+                        reordering={reordering ? { base } : undefined}
                     />
                 ),
             )}
@@ -1103,6 +1136,7 @@ function ListTable({
                             tabs={tabs}
                             active={tab}
                             counts={tabCounts ?? undefined}
+                            countLimit={resource.table.countLimit}
                             label={resource.navigationLabel}
                         />
                     </Suspense>

@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 // fieldRules are an input's rules as the validator takes them.
@@ -64,7 +65,7 @@ func TestLaravelsRulesOverAnotherFieldNameItByItsAttribute(t *testing.T) {
 			form.NewTextInput(&s.Title).ProhibitedIf(&s.Published, true).Different(&s.Status),
 			form.NewTextInput(&s.Status).Prohibits(&s.Words).Label("Desk status"),
 			form.NewToggle(&s.Published),
-			form.NewTextInput(&s.Words).ProhibitedUnless(&s.Status, "draft"),
+			form.NewTextInput(&s.Words).ProhibitedUnless(&s.Status, "draft").Default(0),
 		)
 	}
 	for body, want := range map[string]map[string][]string{
@@ -188,18 +189,41 @@ func TestTextIsTrimmedAndStrippedBeforeItIsValidatedButAPasswordIsKeptAsTyped(t 
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx := context.Background()
 	title, status, words := bound.Inputs[0].Clean, bound.Inputs[1].Clean, bound.Inputs[2].Clean
-	if got := title(" **Rust** "); got != "Rust" {
+	if got := title(ctx, " **Rust** "); got != "Rust" {
 		t.Errorf("the title cleans to %q", got)
 	}
 	if status != nil {
 		t.Error("a password cleans its value")
 	}
-	if got := words(" 1,000.5 "); got != " 10005 " {
+	if got := words(ctx, " 1,000.5 "); got != " 10005 " {
 		t.Errorf("the words clean to %q", got)
 	}
-	if got := title(12); got != 12 {
+	if got := title(ctx, 12); got != 12 {
 		t.Errorf("a number cleans to %v", got)
+	}
+}
+
+func TestAPanelWithoutTrimKeepsTheWhitespaceOfTheFieldsThatSayNothing(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title),
+			form.NewTextInput(&s.Status).Trim(),
+			form.NewTextInput(&s.Words).StripCharacters("*"),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := bind.WithFormDefaults(context.Background(), bind.FormDefaults{WithoutTrim: true})
+	for i, clean := range []struct{ sent, want string }{{" Rust ", " Rust "}, {" Rust ", "Rust"}, {" *Rust* ", " Rust "}} {
+		if got := bound.Inputs[i].Clean(ctx, clean.sent); got != clean.want {
+			t.Errorf("field %d cleans %q to %q, not %q", i, clean.sent, got, clean.want)
+		}
+	}
+	if got := bound.Inputs[0].Clean(context.Background(), " Rust "); got != "Rust" {
+		t.Errorf("outside the panel, the title cleans to %q", got)
 	}
 }
 
@@ -219,6 +243,53 @@ func TestATextInputAllowsOnlyOneOfItsValuesOrNoneOfThose(t *testing.T) {
 	} {
 		if got := errorsOf(t, build, body); !equalErrors(got, want) {
 			t.Errorf("%s answers %v, not %v", body, got, want)
+		}
+	}
+}
+
+func TestANumberComparesWithAnotherFieldAndStepsByItsMultiple(t *testing.T) {
+	build := func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Words).GT(&s.AuthorID).MultipleOf(5),
+			form.NewTextInput(&s.AuthorID),
+		)
+	}
+	for body, want := range map[string]map[string][]string{
+		`{"words": 10, "author_id": 5}`: {},
+		`{"words": 4, "author_id": 5}`: {
+			"words": {"The words field must be a multiple of 5.", "The words field must be greater than 5."},
+		},
+	} {
+		if got := errorsOf(t, build, body); !equalErrors(got, want) {
+			t.Errorf("%s answers %v, not %v", body, got, want)
+		}
+	}
+	bound, err := bindForm(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 0)["step"]; got != 5.0 {
+		t.Errorf("the input steps by %v", got)
+	}
+}
+
+func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title).GT(&s.Words),
+			form.NewTextInput(&s.Words).LT(&s.Status),
+			form.NewTextInput(&s.Status).CurrentPassword(),
+			form.NewTextInput(&s.AuthorID).ExistsIn[author]("slug"),
+		)
+	})
+	for _, want := range []string{
+		"the title field is text, which GT compares as a number",
+		"LT compares it with the status column, which isn't a number",
+		"the status field takes the current password without masking it: call Password",
+		"form_test.author has no slug column for its exists rule",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the panel boots with %v, not %q", err, want)
 		}
 	}
 }

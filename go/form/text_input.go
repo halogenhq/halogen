@@ -38,28 +38,30 @@ type TextInput struct {
 	field[*TextInput]
 	textCleaning[*TextInput]
 
-	inputType      schema.TextInputType
-	inputMode      schema.InputMode
-	number         numberRule
-	password       bool
-	revealable     bool
-	copyable       bool
-	autocomplete   schema.Autocomplete
-	autocapitalize schema.Autocapitalize
-	datalist       []string
-	mask           *schema.Mask
-	currency       string
-	minValue       *float64
-	maxValue       *float64
-	step           *float64
-	prefix         string
-	suffix         string
-	prefixIcon     schema.Icon
-	suffixIcon     schema.Icon
-	maxLength      int
-	minLength      int
-	patterns       []string
-	textRules      []validation.Rule
+	inputType       schema.TextInputType
+	inputMode       schema.InputMode
+	number          numberRule
+	password        bool
+	revealable      bool
+	copyable        bool
+	autocomplete    schema.Autocomplete
+	autocapitalize  schema.Autocapitalize
+	datalist        []string
+	mask            *schema.Mask
+	currency        string
+	minValue        *float64
+	maxValue        *float64
+	step            *float64
+	prefix          string
+	suffix          string
+	prefixIcon      schema.Icon
+	suffixIcon      schema.Icon
+	maxLength       int
+	minLength       int
+	patterns        []string
+	textRules       []validation.Rule
+	numbersOnly     []string
+	currentPassword bool
 }
 
 // NewTextInput returns a field that edits the column of field, a pointer to
@@ -70,11 +72,14 @@ type TextInput struct {
 // Its label derives from the column's name, "Name" for name. A number
 // column's input takes a number, a whole one on an integer column, and a
 // decimal column's reads as one while it stays text, so that no float
-// rounds its digits.
+// rounds its digits. A page that writes a number column that isn't a
+// pointer requires it, unless the field has a default.
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TextInput]{self: t}
+	// An empty number input sends null, which a column that isn't a pointer can't take.
+	t.needsValue = isNumber(reflect.TypeFor[V]()) && !isNullable(reflect.TypeFor[V]())
 	switch valueType(reflect.TypeFor[V]()).Kind() {
 	case reflect.Int, reflect.Int32, reflect.Int64:
 		t.inputType = schema.TextInputTypeNumber
@@ -239,6 +244,21 @@ func (t *TextInput) Step(step float64) *TextInput {
 	return t
 }
 
+// PrefixAction adds an action at the start of the input's box.
+func (t *TextInput) PrefixAction(action Action) *TextInput {
+	t.actions.prefix = append(t.actions.prefix, action)
+
+	return t
+}
+
+// SuffixAction adds an action at the end of the input's box, such as one
+// that copies its value.
+func (t *TextInput) SuffixAction(action Action) *TextInput {
+	t.actions.suffix = append(t.actions.suffix, action)
+
+	return t
+}
+
 // Prefix shows text before the input, such as https:// or a currency sign.
 // It isn't part of the value.
 func (t *TextInput) Prefix(prefix string) *TextInput {
@@ -383,6 +403,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
+	resolved.input.CurrentPassword = t.currentPassword
 
 	return component, []bind.Input{resolved.input}, err
 }
@@ -399,6 +420,10 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which Email, Password, Tel and URL can't write", column.Column)
 	case t.revealable && !t.password:
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
+	case t.currentPassword && !t.password:
+		return fmt.Errorf("the %s field takes the current password without masking it: call Password", column.Column)
+	case !isNumber(column.Type) && len(t.numbersOnly) > 0:
+		return fmt.Errorf("the %s field is text, which %s compares as a number: use it on a number's column", column.Column, strings.Join(t.numbersOnly, " and "))
 	}
 
 	return nil

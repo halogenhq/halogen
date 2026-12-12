@@ -22,6 +22,8 @@ type IconColumn struct {
 	icons      []schema.ValueIcon
 	colors     []schema.ValueColor
 	size       schema.IconSize
+	wrap       bool
+	cells      cells
 }
 
 // NewIconColumn returns a column that shows the column of field, a pointer
@@ -32,6 +34,21 @@ type IconColumn struct {
 func NewIconColumn[V any](field *V) *IconColumn {
 	c := &IconColumn{}
 	c.column = newColumn(c, field)
+
+	return c
+}
+
+// NewExistsIconColumn returns a column that shows whether relation, a
+// pointer to the probe's field of a relationship, relates any record to
+// each record, as a check or a cross. The column is named after the
+// relationship and _exists, author_exists, which the model holds in its
+// field tagged model:"exists=author":
+//
+//	AuthorExists *bool `json:"author_exists,omitzero" model:"exists=author"`
+func NewExistsIconColumn[R any](relation *R) *IconColumn {
+	c := &IconColumn{boolean: true}
+	c.column = newColumn(c, relation)
+	c.kind = kindExists
 
 	return c
 }
@@ -95,11 +112,48 @@ func (c *IconColumn) Size(size schema.IconSize) *IconColumn {
 	return c
 }
 
+// Wrap wraps a list column's icons onto more lines, rather than keeping
+// them on one.
+func (c *IconColumn) Wrap() *IconColumn {
+	c.wrap = true
+
+	return c
+}
+
+// TooltipFunc sets each record's tooltip to what tooltip returns for it, or
+// none for "". The list runs it on the server, for each row.
+func (c *IconColumn) TooltipFunc[M any](tooltip func(record *M) string) *IconColumn {
+	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
+	c.cells.tooltip = func(record any) string { return tooltip(record.(*M)) }
+
+	return c
+}
+
+// ColorFunc colors each record's icon with the color that color returns
+// for it, or none for "", in place of Colors and the true and false colors.
+func (c *IconColumn) ColorFunc[M any](color func(record *M) schema.Color) *IconColumn {
+	c.cells.over(reflect.TypeFor[M](), "ColorFunc")
+	c.cells.color = func(record any) schema.Color { return color(record.(*M)) }
+
+	return c
+}
+
+// IconFunc shows the icon that icon returns for each record, or none for
+// "", in place of Icons and the true and false icons, as a pin for a
+// featured post.
+func (c *IconColumn) IconFunc[M any](icon func(record *M) schema.Icon) *IconColumn {
+	c.cells.over(reflect.TypeFor[M](), "IconFunc")
+	c.cells.icon = func(record any) schema.Icon { return icon(record.(*M)) }
+
+	return c
+}
+
 func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
-	field, base, _, err := c.resolve(probe)
+	shown, base, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err
 	}
+	field := shown.field
 	var problems []error
 	isBool := field.Type.Kind() == reflect.Bool || field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Bool
 	if c.boolean && !isBool {
@@ -130,6 +184,14 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.boolean {
 		icon.Boolean = new(true)
 	}
+	if c.wrap {
+		if !isList(field.Type) {
+			problems = append(problems, fmt.Errorf("the %s column holds one value, whose icon Wrap can't wrap", field.Column))
+		}
+		icon.Wrap = new(true)
+	}
+	cell, err := c.cells.state(probe, field.Column)
+	problems = append(problems, err)
 
-	return bound{base: &icon.ColumnBase, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell}, errors.Join(problems...)
 }

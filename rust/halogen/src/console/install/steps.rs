@@ -9,16 +9,18 @@ use laravel::time::Timestamp;
 use super::MANIFEST;
 use super::source::{add_provider, declare_module, provider_snippet};
 use super::tables::{
-    COLLABORATION_MIGRATION_STUB, COLLABORATION_MODEL_STUB, UserKey, access_token_model, access_tokens_migration,
-    activity_migration, activity_model, discussion_migration, discussion_model, notification_model,
-    notifications_migration, oauth_migration, oauth_models, saved_view_model, saved_views_migration,
+    COLLABORATION_MIGRATION_STUB, COLLABORATION_MODEL_STUB, IMPORTED_ROWS_MIGRATION_STUB, UserKey,
+    WORKFLOW_MIGRATION_STUB, access_token_model, access_tokens_migration, activity_migration, activity_model,
+    discussion_migration, discussion_model, notification_model, notifications_migration, oauth_migration, oauth_models,
+    saved_view_model, saved_views_migration,
 };
 use super::user::{admin_policy, unset_columns, user_command};
 use super::{
     ACCESS_TOKEN_MODEL, ACCESS_TOKENS_MIGRATION, ACTIVITY_MIGRATION, ACTIVITY_MODEL, APP, COLLABORATION_MIGRATION,
-    COLLABORATION_MODEL, CONSOLE, DASHBOARD, DISCUSSION_MIGRATION, DISCUSSION_MODEL, LIB, MIGRATIONS, MODELS,
-    NOTIFICATION_MODEL, NOTIFICATIONS_MIGRATION, OAUTH_MIGRATION, PANEL, PANEL_TEST, PANEL_TEST_STUB, POLICIES, POLICY,
-    RESOURCES, SAVED_VIEW_MODEL, SAVED_VIEWS_MIGRATION, SKILL, SKILL_SOURCE, USER_COMMAND, USER_MODEL, panel_stub,
+    COLLABORATION_MODEL, CONSOLE, DASHBOARD, DISCUSSION_MIGRATION, DISCUSSION_MODEL, IMPORTED_ROWS_MIGRATION, LIB,
+    MIGRATIONS, MODELS, NOTIFICATION_MODEL, NOTIFICATIONS_MIGRATION, OAUTH_MIGRATION, PANEL, PANEL_TEST,
+    PANEL_TEST_STUB, POLICIES, POLICY, RESOURCES, SAVED_VIEW_MODEL, SAVED_VIEWS_MIGRATION, SKILL, SKILL_SOURCE,
+    USER_COMMAND, USER_MODEL, WORKFLOW_MIGRATION, panel_stub,
 };
 use crate::console::edit;
 use crate::console::model::Model;
@@ -233,6 +235,44 @@ impl Project<'_> {
             ));
         }
         Ok(())
+    }
+
+    /// Writes the migrations of the imports' tables: the workflow tables that run them, unless a
+    /// migration already declares them with `workflow::tables!`, and the `imported_rows` table. Says
+    /// what else an import needs: the job batch tables, which a queue migration declares with
+    /// `queue::tables!`, and the panel's database notifications.
+    pub(super) fn imports(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+        if !self.migrations_contain("workflow::tables!") {
+            self.migration(WORKFLOW_MIGRATION, WORKFLOW_MIGRATION_STUB, notes)?;
+        }
+        self.migration(IMPORTED_ROWS_MIGRATION, IMPORTED_ROWS_MIGRATION_STUB, notes)?;
+        if !self.migrations_contain("queue::tables!") {
+            notes.push(Note::Warn(
+                "An import's jobs run in queue batches, whose tables `laravel::queue::tables!()` declares in a \
+                 migration: add one, then run `migrate`."
+                    .to_owned(),
+            ));
+        }
+        if !self
+            .read(PANEL)
+            .unwrap_or_default()
+            .contains(".database_notifications::<")
+        {
+            notes.push(Note::Warn(format!(
+                "An import tells its user how it went in a database notification: run `halogen:install \
+                 --notifications` and add `database_notifications` to the panel in {PANEL}."
+            )));
+        }
+        Ok(())
+    }
+
+    /// Whether a file of the project's migrations contains `text`.
+    fn migrations_contain(&self, text: &str) -> bool {
+        fs::read_dir(self.base.join(MIGRATIONS)).is_ok_and(|files| {
+            files
+                .flatten()
+                .any(|file| fs::read_to_string(file.path()).is_ok_and(|source| source.contains(text)))
+        })
     }
 
     /// Writes the model of the panel's activity log and the migration of its table, and exports the

@@ -4,7 +4,7 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This module provides the Laravel Go panel, resource builders and request handlers. Builders bind to pointers into your model's fields, resolved to columns at registration. Policies guard record access before the panel sends its schema through Inertia to the configured renderer.
+This module is the Laravel Go edition: the panel, the resource builders and the request handlers. Builders bind to pointers into your model's fields, resolved to columns when the panel registers. Policies guard every record before the panel sends its schema through Inertia to the renderer. The React renderer, `halogenhq.dev/halogen/react`, serves its prebuilt bundle without a Node process.
 
 ## Install
 
@@ -12,7 +12,7 @@ This module provides the Laravel Go panel, resource builders and request handler
 go get halogenhq.dev/halogen@main
 ```
 
-Go is in progress and untagged until it matches Rust. Use the resolved commit's pseudo-version for repeatable builds; the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) describes tagged releases.
+The Go edition is untagged until it matches the Rust edition. Pin the resolved pseudo-version for repeatable builds; the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) describes how it joins tagged releases.
 
 ## Example
 
@@ -34,7 +34,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 ```
 
-Keep the model's other required fields in its form. Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) to register the panel and renderer.
+Keep the model's other required fields in its form. The [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) registers the panel and the renderer.
 
 ## License
 

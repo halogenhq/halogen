@@ -1,0 +1,33 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"{{.Module}}/models"
+)
+
+// {{.Function}} is a {{.OwnerLabel}}'s {{.Label}}, under the {{.OwnerLabel}}'s edit page,
+// within the scope and the policy of the panel's {{.RelatedLabel}} resource. List it with
+// `.RelationManagers({{.Function}}())` on the {{.OwnerLabel}} resource.
+func {{.Function}}() *halogen.RelationManager[models.{{.Owner}}, models.{{.Related}}, models.User] {
+	return halogen.NewRelationManager[models.User](func(o *models.{{.Owner}}) *[]models.{{.Related}} { return &o.{{.Relation}} }).{{if .Title}}
+		RecordTitleAttribute(func(r *models.{{.Related}}) *string { return &r.{{.Title}} }).{{end}}
+		Form(func(r *models.{{.Related}}) *form.Form {
+			return form.New({{if .Title}}
+				form.NewTextInput(&r.{{.Title}}).Required().MaxLength(255),{{end}}
+			)
+		}).
+		Table(func(r *models.{{.Related}}) *table.Table {
+			return table.New({{if .Title}}
+				table.NewTextColumn(&r.{{.Title}}).Sortable().Searchable(),{{else}}
+				table.NewTextColumn(&r.ID).Label("ID").Sortable(),{{end}}
+			)
+		}).{{if .Many}}{{if .Title}}
+		HeaderActions(action.NewCreateAction(), action.NewAttachAction()).{{end}}
+		RecordActions(action.NewEditAction(), action.NewDetachAction()).
+		ToolbarActions(action.NewDetachBulkAction()){{else}}
+		RecordActions(action.NewEditAction(), action.NewDeleteAction()){{end}}
+}

@@ -5,11 +5,14 @@
 package table
 
 import (
+	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"time"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -58,24 +61,44 @@ func NewSort[V any](field *V, direction SortDirection) *Sort {
 // Table is a resource's list: its columns, which its query string searches
 // and sorts, its filters and tabs, and how it pages.
 type Table struct {
-	columns          []Column
-	filters          []Filter
-	tabs             []*Tab
-	searchable       []any
-	defaultSort      []*Sort
-	poll             time.Duration
-	pageSizes        []int
-	cursor           bool
-	emptyHeading     string
-	emptyDescription string
-	emptyIcon        schema.Icon
-	problems         []error
+	columns               []Column
+	filters               []Filter
+	filtersLayout         schema.FiltersLayout
+	tabs                  []*Tab
+	defaultTab            string
+	searchable            []any
+	defaultSort           []*Sort
+	poll                  time.Duration
+	pageSizes             []int
+	pages                 paging
+	allPageOption         bool
+	defaultPageSize       int
+	extremeLinks          bool
+	maxSelectable         int
+	selectCurrentPageOnly bool
+	withoutCreateAnother  bool
+	emptyHeading          string
+	searchPlaceholder     string
+	emptyDescription      string
+	emptyIcon             schema.Icon
+	problems              []error
 }
+
+// paging is how a list pages its records: by number with the total, its
+// zero value, by number without counting the records, or by cursor.
+type paging int
+
+const (
+	pagingSimple paging = iota + 1
+	pagingCursor
+)
 
 // Column is a column of a table, such as a [TextColumn].
 type Column interface {
 	// bind resolves the column's field over probe.
 	bind(probe *bind.Probe) (bound, error)
+	// options returns what the column's setters set beside its schema.
+	options() columnOptions
 }
 
 // New returns a table of columns.
@@ -93,6 +116,15 @@ func (t *Table) Filters(filters ...Filter) *Table {
 // Tabs adds tabs above the list, the first of which it opens on.
 func (t *Table) Tabs(tabs ...*Tab) *Table {
 	t.tabs = append(t.tabs, tabs...)
+
+	return t
+}
+
+// DefaultTab opens the tab named name until the user opens another, rather
+// than the first. A name that none of the table's tabs has keeps the panel
+// from booting.
+func (t *Table) DefaultTab(name string) *Table {
+	t.defaultTab = name
 
 	return t
 }
@@ -138,18 +170,108 @@ func (t *Table) Poll(interval time.Duration) *Table {
 	return t
 }
 
-// PageSizes sets the page sizes that ?per_page= may ask for, the first
-// being the default, in place of 10, 25, 50 and 100.
-func (t *Table) PageSizes(sizes ...int) *Table {
-	t.pageSizes = sizes
+// Paginated sets the page sizes that ?per_page= may ask for, in place of
+// 10, 25, 50 and 100, the first being the default unless
+// DefaultPaginationPageOption names another.
+func (t *Table) Paginated(sizes ...int) *Table {
+	if len(sizes) == 0 {
+		t.problems = append(t.problems, errors.New("the table pages by no size: give Paginated one at least"))
+	}
+	t.pageSizes = nil
+	for _, size := range sizes {
+		if !slices.Contains(t.pageSizes, size) {
+			t.pageSizes = append(t.pageSizes, size)
+		}
+	}
 
 	return t
 }
 
-// CursorPagination pages the list by cursor, ?cursor=, which reads a large
+// AllPaginationPageOption offers "All" after the page sizes: a page of as
+// many records as a selection may hold, MaxSelectableRecords, rather than
+// of every record, which keeps the page bounded. Past that many records,
+// the pages go on.
+func (t *Table) AllPaginationPageOption() *Table {
+	t.allPageOption = true
+
+	return t
+}
+
+// DefaultPaginationPageOption sets the page size of a request that asks for
+// none, or for one that the table doesn't offer, one of the Paginated
+// sizes.
+func (t *Table) DefaultPaginationPageOption(size int) *Table {
+	t.defaultPageSize = size
+
+	return t
+}
+
+// ExtremePaginationLinks adds links to the first and the last page beside
+// the numbered ones, for a list that runs to many pages. A list that pages
+// without a total has no last page, and links to the first one alone.
+func (t *Table) ExtremePaginationLinks() *Table {
+	t.extremeLinks = true
+
+	return t
+}
+
+// MaxSelectableRecords sets the most records that a bulk action runs on,
+// 1000 unless set. The list offers to select every matching record only
+// when they are no more, and no page is larger.
+func (t *Table) MaxSelectableRecords(count int) *Table {
+	if count < 1 {
+		t.problems = append(t.problems, fmt.Errorf("a selection holds %d records at most: it holds one at least", count))
+	}
+	t.maxSelectable = count
+
+	return t
+}
+
+// SelectCurrentPageOnly leaves out the offer to select every matching
+// record, so that a selection holds the rows of the pages the user selected.
+func (t *Table) SelectCurrentPageOnly() *Table {
+	t.selectCurrentPageOnly = true
+
+	return t
+}
+
+// SimplePaginate pages the list by number without counting its records,
+// which a large table reads faster: the pager offers the previous and the
+// next page, without the last.
+func (t *Table) SimplePaginate() *Table {
+	t.pages = pagingSimple
+
+	return t
+}
+
+// CursorPaginate pages the list by cursor, ?cursor=, which reads a large
 // table's later pages as fast as its first, without a total count.
-func (t *Table) CursorPagination() *Table {
-	t.cursor = true
+func (t *Table) CursorPaginate() *Table {
+	t.pages = pagingCursor
+
+	return t
+}
+
+// FiltersLayout sets where the filters show, in place of a popover behind a
+// Filters button, such as schema.FiltersLayoutAboveContent.
+func (t *Table) FiltersLayout(layout schema.FiltersLayout) *Table {
+	t.filtersLayout = layout
+
+	return t
+}
+
+// WithoutCreateAnother leaves the "Create & create another" button off the
+// create page and the create modal.
+func (t *Table) WithoutCreateAnother() *Table {
+	t.withoutCreateAnother = true
+
+	return t
+}
+
+// SearchPlaceholder sets the search input's placeholder, in place of the
+// one that names the searched columns, as in "Search title or slug".
+func (t *Table) SearchPlaceholder(placeholder string) *Table {
+	t.searchPlaceholder = placeholder
 
 	return t
 }
@@ -180,34 +302,52 @@ func (t *Table) EmptyStateIcon(icon schema.Icon) *Table {
 // title, if any. The panel calls it when it registers, and fails with every
 // column that isn't one of the model's.
 func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
+	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
-	table := bind.Table{PageSizes: pageSizes, Cursor: t.cursor}
+	cursor := t.pages == pagingCursor
+	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	problems := slices.Clone(t.problems)
 	var columns []bound
+	var hidden []string
 	for i, declared := range t.columns {
 		column, err := declared.bind(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the table's column %d: %w", i+1, err))
 			continue
 		}
+		options := declared.options()
+		if options.hidden {
+			hidden = append(hidden, column.base.Name)
+			continue
+		}
 		if slices.ContainsFunc(columns, func(other bound) bool { return other.base.Name == column.base.Name }) {
 			problems = append(problems, fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name))
 			continue
 		}
-		if column.base.Sortable {
-			table.Sortable = append(table.Sortable, column.base.Name)
+		problems = append(problems, list(&table, column))
+		if column.storage != nil {
+			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
 		}
-		if column.count != "" {
-			if column.base.Sortable && t.cursor {
-				problems = append(problems, fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", column.base.Name))
-			}
-			if table.Counts == nil {
-				table.Counts = map[string]string{}
-			}
-			table.Counts[column.base.Name] = column.count
+		if options.nullsFirst {
+			table.NullsFirst = append(table.NullsFirst, column.base.Name)
 		}
-		if column.base.Searchable {
-			table.Searchable = append(table.Searchable, column.base.Name)
+		if options.visibleFor != nil {
+			if table.VisibleFor == nil {
+				table.VisibleFor = map[string]func(context.Context) (bool, error){}
+			}
+			table.VisibleFor[column.base.Name] = options.visibleFor
+		}
+		if column.render != nil {
+			if table.Render == nil {
+				table.Render = map[string]func(string) string{}
+			}
+			table.Render[column.base.Name] = column.render
+		}
+		if column.cell != nil {
+			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell})
+		}
+		if column.action != "" {
+			table.ClickActions = append(table.ClickActions, column.action)
 		}
 		columns = append(columns, column)
 	}
@@ -223,27 +363,49 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	placeOnCards(columns, title)
 
+	options := slices.Clone(pageSizes)
+	if t.allPageOption && !slices.Contains(options, maxSelectable) {
+		options = append(options, maxSelectable)
+	}
+	defaultSize := pageSizes[0]
+	if slices.Contains(pageSizes, t.defaultPageSize) {
+		defaultSize = t.defaultPageSize
+	}
+	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
 	table.Schema = schema.Table{
 		Columns:                     []schema.Column{},
 		Filters:                     []schema.Filter{},
 		HeaderActions:               []schema.ActionItem{},
 		RecordActions:               []schema.ActionItem{},
 		ToolbarActions:              []schema.ActionItem{},
-		CreateAnother:               new(true),
-		PaginationPageOptions:       wideInts(pageSizes),
-		DefaultPaginationPageOption: int64(pageSizes[0]),
-		MaxSelectableRecords:        maxSelectableRecords,
-		FiltersLayout:               schema.FiltersLayoutDropdown,
+		PaginationPageOptions:       wideInts(options),
+		DefaultPaginationPageOption: int64(defaultSize),
+		MaxSelectableRecords:        int64(maxSelectable),
+		FiltersLayout:               cmp.Or(t.filtersLayout, schema.FiltersLayoutDropdown),
 		FiltersFormColumns:          grid.Columns(filtersFormColumns),
 		FiltersFormWidth:            schema.WidthSM,
 	}
-	if len(table.Searchable) > 0 {
-		table.Schema.Searchable = new(true)
+	for flag, set := range map[**bool]bool{
+		&table.Schema.CreateAnother:           !t.withoutCreateAnother,
+		&table.Schema.Searchable:              len(table.Searchable)+len(table.SearchRelated) > 0,
+		&table.Schema.AllPaginationPageOption: t.allPageOption,
+		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
+		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
+	} {
+		if set {
+			*flag = new(true)
+		}
 	}
 	for _, size := range pageSizes {
-		if size < 1 {
+		switch {
+		case size < 1:
 			problems = append(problems, fmt.Errorf("the table offers a page of %d records: a page holds one at least", size))
+		case size > maxSelectable:
+			problems = append(problems, fmt.Errorf("the table can't show %d records a page: no page may hold more than the %d that a selection may, so lower the page size or raise MaxSelectableRecords", size, maxSelectable))
 		}
+	}
+	if t.defaultPageSize != 0 && !slices.Contains(pageSizes, t.defaultPageSize) {
+		problems = append(problems, fmt.Errorf("the table's default page size, %d, isn't one of its sizes %v", t.defaultPageSize, pageSizes))
 	}
 	for i, level := range t.defaultSort {
 		field, err := probe.Resolve(level.field)
@@ -260,6 +422,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
+	}
+	if t.searchPlaceholder != "" {
+		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
 	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
@@ -280,6 +445,13 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.Schema.Tabs = append(table.Schema.Tabs, tab)
 		table.Tabs = append(table.Tabs, bound)
+		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: messageOf(declared.labelKey)})
+	}
+	if t.defaultTab != "" {
+		if !slices.ContainsFunc(table.Tabs, func(tab bind.Tab) bool { return tab.Name == t.defaultTab }) {
+			problems = append(problems, fmt.Errorf("the table's DefaultTab names %s, which isn't one of its tabs", t.defaultTab))
+		}
+		table.Schema.DefaultTab = new(t.defaultTab)
 	}
 	for _, declared := range t.filters {
 		filter, bound, err := declared.bind(probe)
@@ -287,38 +459,126 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, err)
 			continue
 		}
-		if slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two filters named %s: keep one", bound.Name))
+		if bound.Column != "" && slices.Contains(hidden, bound.Column) {
+			continue
+		}
+		if key := declared.key(); key != "" {
+			filter.Name, bound.Name = key, key
+		}
+		if bound.Name == bind.TabKey || slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
+			problems = append(problems, fmt.Errorf("the table has two filters named %s, or one named as the open tab's key: keep one", bound.Name))
 			continue
 		}
 		table.Schema.Filters = append(table.Schema.Filters, filter)
 		table.Filters = append(table.Filters, bound)
+		adjustment := declared.adjustment()
+		adjustment.Index = len(table.Schema.Filters) - 1
+		adjust(&table, adjustment)
 	}
 	for _, column := range columns {
+		label := column.label
 		column, err := schema.ColumnOf(column.builtin)
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
 		table.Schema.Columns = append(table.Schema.Columns, column)
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
 	}
 
 	return table, errors.Join(problems...)
 }
 
+// adjust adds adjustment to the table's, unless it changes nothing.
+func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
+	if adjustment.Label != nil || len(adjustment.Form) > 0 {
+		table.Adjustments = append(table.Adjustments, adjustment)
+	}
+}
+
+// wordsOf returns words as the schema shows them at boot, its message in en
+// for a catalog's label, with the label that a request reads in its locale.
+func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
+}
+
+// messageOf returns the function that reads label in a request's locale, or
+// nil for no label.
+func messageOf(label *i18n.Label) func(ctx context.Context) string {
+	if label == nil {
+		return nil
+	}
+
+	return label.Message
+}
+
+// list records what column asks of the list in table: the columns that its
+// query string sorts and searches by, and what the list loads for it.
+func list(table *bind.Table, column bound) error {
+	name, shown := column.base.Name, column.source
+	if column.base.Sortable {
+		table.Sortable = append(table.Sortable, name)
+	}
+	if column.base.Searchable && shown.related == nil && shown.computed == nil {
+		table.Searchable = append(table.Searchable, name)
+	}
+	switch {
+	case shown.count != "":
+		if column.base.Sortable && table.Cursor {
+			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
+		}
+		if table.Counts == nil {
+			table.Counts = map[string]string{}
+		}
+		table.Counts[name] = shown.count
+	case shown.related != nil:
+		if column.base.Sortable && table.Cursor {
+			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a related record's: leave it unsortable, or page by number", name)
+		}
+		if table.Related == nil {
+			table.Related = map[string]bind.RelatedColumn{}
+		}
+		table.Related[name] = *shown.related
+		if column.base.Searchable {
+			table.SearchRelated = append(table.SearchRelated, *shown.related)
+		}
+	case shown.aggregate != nil:
+		table.Aggregates = append(table.Aggregates, *shown.aggregate)
+	case shown.computed != nil:
+		table.Computed = append(table.Computed, *shown.computed)
+		if len(shown.sortBy) > 0 {
+			if table.SortBy == nil {
+				table.SortBy = map[string][]string{}
+			}
+			table.SortBy[name] = shown.sortBy
+		}
+		for _, searched := range shown.searchBy {
+			if !slices.Contains(table.Searchable, searched) {
+				table.Searchable = append(table.Searchable, searched)
+			}
+		}
+	}
+
+	return nil
+}
+
 // placeOnCards gives columns their places on a record's card, which shows the
 // record where the table's container is too narrow for its rows, unless one
-// of them takes a place itself: the column title, or else the first column
-// that isn't a badge, as the card's title; the first badge as its badge; and
-// the two columns that show at first after the title as its meta. The others
-// stay off the card.
+// of them takes a place itself: the column title, or else the first text
+// column that isn't a badge, as the card's title; the first badge as its
+// badge; and the two columns that show at first after the title as its
+// meta. The others stay off the card.
 func placeOnCards(columns []bound, title string) {
 	if len(columns) == 0 || slices.ContainsFunc(columns, func(column bound) bool { return column.base.Card != "" }) {
 		return
 	}
 	titled := slices.IndexFunc(columns, func(column bound) bool { return title != "" && column.base.Name == title })
 	if titled < 0 {
-		titled = slices.IndexFunc(columns, func(column bound) bool { return !column.badge })
+		titled = slices.IndexFunc(columns, func(column bound) bool { return column.text && !column.badge })
 	}
 	if titled >= 0 {
 		columns[titled].base.Card = schema.CardRoleTitle
@@ -330,9 +590,10 @@ func placeOnCards(columns []bound, title string) {
 	// before it, the least.
 	placed := 0
 	for i := range columns {
-		column := columns[(titled+1+i)%len(columns)].base
+		next := columns[(titled+1+i)%len(columns)]
+		column := next.base
 		hidden := column.ToggledHiddenByDefault != nil && *column.ToggledHiddenByDefault
-		if placed == cardMeta || column.Card != "" || hidden {
+		if placed == cardMeta || column.Card != "" || hidden || next.image {
 			continue
 		}
 		column.Card = schema.CardRoleMeta

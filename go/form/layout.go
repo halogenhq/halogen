@@ -1,11 +1,15 @@
 package form
 
 import (
+	"cmp"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
+
+	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
@@ -13,13 +17,21 @@ import (
 )
 
 // visibility is where a layout or a content component shows: the pages that
-// hide it and the conditions that show or hide it, which the components that
-// a layout holds take on, so that a field that its layout hides submits
-// nothing.
+// hide it, the conditions that show or hide it and the users whom its
+// layouts' VisibleFor show it to, which the components that a layout holds
+// take on, so that a field that its layout hides submits nothing. It
+// carries what the form's components change for each request as the form
+// binds.
 type visibility struct {
 	hiddenOn    []halogen.Operation
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
+	visibleFor  []func(ctx context.Context) (bool, error)
+	adjusting   *adjusting
+	// lazy is the key of the lazy section that holds the component, and
+	// infolist whether an infolist holds it rather than a form.
+	lazy     string
+	infolist bool
 }
 
 // within adds outer, the visibility of the layout that holds the component.
@@ -28,11 +40,15 @@ func (v visibility) within(outer visibility) visibility {
 		hiddenOn:    appendNew(slices.Clone(v.hiddenOn), outer.hiddenOn...),
 		visibleWhen: joined(schema.ExprOpAnd, v.visibleWhen, outer.visibleWhen),
 		hiddenWhen:  joined(schema.ExprOpOr, v.hiddenWhen, outer.hiddenWhen),
+		visibleFor:  slices.Concat(v.visibleFor, outer.visibleFor),
+		adjusting:   cmp.Or(v.adjusting, outer.adjusting),
+		lazy:        cmp.Or(v.lazy, outer.lazy),
+		infolist:    v.infolist || outer.infolist,
 	}
 }
 
 func (v visibility) isZero() bool {
-	return len(v.hiddenOn) == 0 && v.visibleWhen == nil && v.hiddenWhen == nil
+	return len(v.hiddenOn) == 0 && v.visibleWhen == nil && v.hiddenWhen == nil && len(v.visibleFor) == 0
 }
 
 func (v visibility) schema() schema.Visibility {
@@ -75,19 +91,12 @@ func (f *field[F]) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 	if err != nil {
 		return component, inputs, err
 	}
-
-	return shownWithin(component, inputs, outer)
-}
-
-// bindWithin binds the range inside layouts whose visibility is outer, as a
-// field binds.
-func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
-	component, inputs, err := d.bind(probe)
-	if err != nil {
-		return component, inputs, err
+	if len(inputs) == 1 {
+		err = f.finish(&component, &inputs[0], outer)
 	}
+	component, inputs, shownErr := shownWithin(component, inputs, outer)
 
-	return shownWithin(component, inputs, outer)
+	return component, inputs, errors.Join(err, shownErr)
 }
 
 // shownWithin hides component, with inputs, the fields that it binds, on the
@@ -111,6 +120,7 @@ func shownWithin(component schema.Component, inputs []bind.Input, outer visibili
 	}
 	for i := range inputs {
 		input := &inputs[i]
+		input.VisibleFor = allowedBy(append([]func(ctx context.Context) (bool, error){input.VisibleFor}, outer.visibleFor...)...)
 		input.HiddenOn = appendNew(slices.Clone(input.HiddenOn), outer.hiddenOn...)
 		input.Unwritten = appendNew(input.Unwritten, outer.hiddenOn...)
 		input.Conditions.VisibleWhen = joined(schema.ExprOpAnd, input.Conditions.VisibleWhen, outer.visibleWhen)
@@ -148,6 +158,7 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 			problems = append(problems, fmt.Errorf("%s's component %d: %w", what, i+1, err))
 			continue
 		}
+		gate(&child, component, outer)
 		// A field that fills its value on create shows on no page.
 		if !slices.ContainsFunc(bound, func(input bind.Input) bool { return input.FillOnCreate != nil }) {
 			children = append(children, child)
@@ -156,6 +167,86 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 	}
 
 	return children, inputs, errors.Join(problems...)
+}
+
+// gate marks child, the bound component, with the VisibleFor of component,
+// a layout, which leaves it out of the form for the users it doesn't allow.
+func gate(child *schema.Component, component any, outer visibility) {
+	if gated, ok := component.(interface {
+		audienceCheck() func(ctx context.Context) (bool, error)
+	}); ok && gated.audienceCheck() != nil {
+		outer.adjusting.mark(child, bind.Adjustment{VisibleFor: gated.audienceCheck()})
+	}
+}
+
+// audience is the users whom a layout's VisibleFor shows it to.
+type audience struct {
+	visibleFor func(ctx context.Context) (bool, error)
+}
+
+// audienceCheck returns the check of the layout's VisibleFor, or nil.
+func (a *audience) audienceCheck() func(ctx context.Context) (bool, error) {
+	return a.visibleFor
+}
+
+// restrict adds the layout's VisibleFor to shown, its visibility, for the
+// fields that it holds.
+func (a *audience) restrict(shown visibility) visibility {
+	if a.visibleFor != nil {
+		shown.visibleFor = append(slices.Clone(shown.visibleFor), a.visibleFor)
+	}
+
+	return shown
+}
+
+// allows returns the check of ability, a policy's function without a
+// record.
+func allows[U any](ability func() auth.Ability[U]) func(ctx context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+}
+
+// layout is what a layout that takes a place in its parent's grid adds to
+// placed: the users whom its VisibleFor shows it to.
+type layout[C any] struct {
+	placed[C]
+	audience
+}
+
+// VisibleFor shows it, with the components it holds, only to the users whom
+// ability allows, a policy's function without a record, as a field's
+// VisibleFor does. For any other user the pages leave it out, and the panel
+// neither validates nor writes its fields.
+func (l *layout[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+	l.visibleFor = allows(ability)
+
+	return l.self
+}
+
+func (l *layout[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+	shown, err := l.shown.visibility(probe, outer, what)
+
+	return l.restrict(shown), err
+}
+
+// pane is what a step of a wizard or a tab adds to shown: the users whom its
+// VisibleFor shows it to.
+type pane[C any] struct {
+	shown[C]
+	audience
+}
+
+// VisibleFor shows it, with the components it holds, only to the users whom
+// ability allows, as a layout's VisibleFor does.
+func (p *pane[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+	p.visibleFor = allows(ability)
+
+	return p.self
+}
+
+func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+	shown, err := p.shown.visibility(probe, outer, what)
+
+	return p.restrict(shown), err
 }
 
 // shown is what every layout and content component shares: the pages and the
@@ -241,6 +332,14 @@ func (p *placed[C]) ColumnSpan(columns int) C {
 // ColumnSpanFull spans every column of its parent's grid.
 func (p *placed[C]) ColumnSpanFull() C {
 	p.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
+
+	return p.self
+}
+
+// ResponsiveColumnSpan spans columns of its parent's grid by the
+// container's size, as ColumnSpan does at every size.
+func (p *placed[C]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) C {
+	p.columnSpan = &span
 
 	return p.self
 }

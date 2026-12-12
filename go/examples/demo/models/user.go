@@ -126,6 +126,15 @@ type User struct {
 	UpdatedAt time.Time                  `json:"updated_at"`
 
 	Posts []Post `json:"posts,omitzero" model:"has_many"`
+	// PostsCount is how many posts the staff member writes, where the staff
+	// list loads it.
+	PostsCount *int64 `json:"posts_count,omitzero" model:"count"`
+	// PostsSumFee is what the magazine paid for the staff member's posts,
+	// where the staff list loads it.
+	PostsSumFee *float64 `json:"posts_sum_fee,omitzero" model:"sum=posts.fee"`
+	// PostsAvgReadingTime is the average reading time of their posts, where
+	// the staff list loads it.
+	PostsAvgReadingTime *float64 `json:"posts_avg_reading_time,omitzero" model:"avg=posts.reading_time"`
 	// ReviewedPosts are the posts the staff member reviews.
 	ReviewedPosts []Post `json:"reviewed_posts,omitzero" model:"has_many,foreign_key=reviewer_id"`
 	// Categories are the sections the staff member covers, their beats.

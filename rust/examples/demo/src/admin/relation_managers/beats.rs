@@ -1,0 +1,46 @@
+use halogen::Icon;
+use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
+use halogen::form::{Form, TextInput};
+use halogen::relation_manager::HeaderActions;
+use halogen::table::{IconColumn, Table, TextColumn};
+
+use crate::models::{Beat, Category, User};
+
+/// A staff member's beats: the sections they cover, each with whether they lead its editors and since
+/// when they cover it, which the beat's join row holds. An editor attaches a section from the title's
+/// sections and detaches one, keeping the section itself.
+#[halogen::relation_manager(
+    relationship = User::categories,
+    record_title_attribute = Category::name,
+    label = "Beats",
+    icon = Icon::Folder
+)]
+impl BeatsRelationManager {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required().max_length(255),
+            TextInput::new(Category::slug).required().max_length(255),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((
+            TextColumn::new(Category::name).sortable().searchable(),
+            IconColumn::join_row(Beat::lead_editor).boolean().label("Lead editor"),
+            TextColumn::join_row(Beat::since).date().placeholder("Not recorded"),
+        ))
+    }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        // A title runs a few dozen sections, which the picker lists as it opens.
+        actions.add_with::<AttachAction>(|attach| attach.preload())
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
+    }
+}

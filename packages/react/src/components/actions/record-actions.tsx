@@ -1,12 +1,10 @@
 import {
     recordTitle,
-    withRecordPatch,
     type Action,
     type ActionGroup,
     type ActionItem,
     type ActionView,
     type RecordActionState,
-    type Records,
     type Resource,
     type ResourceRecord,
     type Translator,
@@ -19,6 +17,7 @@ import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
+import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
 type Props = {
@@ -202,7 +201,7 @@ export function recordActionRun(
         const options = {
             ...wording(action, resource, record, t),
             version: states[action.name]?.version,
-            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic, tableProp),
+            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic ?? action.optimistic, tableProp),
         };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };
@@ -211,8 +210,7 @@ export function recordActionRun(
 
 /**
  * What a page shows of `record` at once as an optimistic action runs on it: its row in the table that lists it, with
- * `patch` over its values. That is the page's `records` on a list, or the records of the embedded table in `tableProp`,
- * such as a relation manager's, and nothing on a page that lists no records, such as its View page.
+ * `patch` over its values, the record's own patch from its state or else the action's.
  */
 function optimisticRow(
     resource: Resource,
@@ -223,13 +221,7 @@ function optimisticRow(
     if (!patch) return undefined;
     const keyName = resource.recordRouteKeyName;
     const key = String(record[keyName]);
-    const patched = (records: Records) => withRecordPatch(records, keyName, key, patch);
-    if (tableProp === undefined)
-        return (props) => (props.records ? { records: patched(props.records as Records) } : undefined);
-    return (props) => {
-        const table = props[tableProp] as { records: Records } | undefined;
-        return table ? { [tableProp]: { ...table, records: patched(table.records) } } : undefined;
-    };
+    return optimisticRows(keyName, (each) => each === key, patch, tableProp);
 }
 
 /** `states`, with each shown action that reads the selection disabled while nothing is selected. */

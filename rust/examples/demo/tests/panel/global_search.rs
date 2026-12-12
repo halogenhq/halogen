@@ -1,9 +1,11 @@
 //! The palette's global search: posts first with their author and category, then the meetups, the
-//! venues, the subscribers and the staff, each under the policy that guards its list and its
-//! records, at most sixty searches a minute.
+//! slots of their programmes under each meetup, the venues, the subscribers and the staff, each
+//! under the policy that guards its list and its records, at most sixty searches a minute.
 
-use app::admin::resources::{MeetupResource, PostResource, StaffResource, SubscriberResource, VenueResource};
-use app::models::{Category, Meetup, Post, Role, Subscriber, User, Venue};
+use app::admin::resources::{
+    AgendaItemResource, MeetupResource, PostResource, StaffResource, SubscriberResource, VenueResource,
+};
+use app::models::{AgendaItem, Category, Meetup, Post, Role, Subscriber, User, Venue};
 use halogen::ResourcePage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -174,6 +176,52 @@ async fn subscribers_are_searched_only_for_the_community_team(app: Application) 
         .assert_global_search_result_url::<SubscriberResource, _>(reader.id, ResourcePage::View(&reader.id))
         // Moderators have no staff list.
         .assert_global_search_group_missing::<StaffResource>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_finds_a_slot_of_a_programme_under_its_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let masthead = Masthead::hire().await?;
+    let meetup = create!(Meetup::factory() { title: "Rust Hanoi #12" }).await?;
+    let slot = create!(AgendaItem::factory() { meetup: &meetup, title: "Async traits in practice" }).await?;
+
+    let search = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .global_search("async traits")
+        .acting_as_staff(&masthead.editor)
+        .await
+        .assert_global_search();
+    // A slot has no View page, so the result opens it to edit, under its meetup's path.
+    search.assert_global_search_result_url::<AgendaItemResource, _>(slot.id, ResourcePage::Edit(&slot.id));
+    let group = search
+        .groups()
+        .iter()
+        .find(|group| group.resource.as_deref() == Some("agenda-items"))
+        .unwrap();
+    let result = &group.results[0];
+    let path = format!("/meetups/{}/agenda-items/{}/edit", meetup.id, slot.id);
+    assert!(
+        result.url.ends_with(&path),
+        "expected {path}, the slot links to {}",
+        result.url
+    );
+    let details: Vec<(&str, &str)> = result
+        .details
+        .iter()
+        .map(|detail| (detail.label.as_str(), detail.value.as_str()))
+        .collect();
+    assert_eq!(details, [("Meetup", "Rust Hanoi #12")]);
+
+    // The programme is the editors': the moderator who runs the meetup finds none of its slots.
+    app.halogen::<User>()
+        .tenant(&forge)
+        .global_search("async traits")
+        .acting_as_staff(&masthead.moderator)
+        .await
+        .assert_global_search()
+        .assert_global_search_group_missing::<AgendaItemResource>();
     Ok(())
 }
 

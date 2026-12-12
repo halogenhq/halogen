@@ -1,26 +1,42 @@
 package table
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
-// column is what every column shares: the model's column it shows, its
+// column is what every column shares: what it shows of each record, its
 // header, and how the user sorts, searches and toggles it. A column type
 // embeds it over itself, C, which each setter returns so that the column's
 // own setters chain after it.
 type column[C any] struct {
 	self C
 	ptr  any
-	// counted is whether ptr points to a relationship whose records the
-	// column counts, rather than to a column.
-	counted bool
+	// kind is what the column shows of each record.
+	kind columnKind
+	// relatedColumn is the related model's column that a relationship's
+	// column shows, sums or averages.
+	relatedColumn string
+	// name, model and state are a computed column's name, the model whose
+	// records state receives, and the function that computes its value.
+	name     string
+	model    reflect.Type
+	state    func(record any) any
+	sortBy   []any
+	searchBy []any
 
 	label                  string
+	labelKey               *i18n.Label
 	sortable               bool
 	searchable             bool
 	toggleable             bool
@@ -29,17 +45,63 @@ type column[C any] struct {
 	visibleFrom            schema.ContainerSize
 	headerTooltip          string
 	alignment              schema.Alignment
+	hidden                 bool
+	visibleFor             func(ctx context.Context) (bool, error)
+	card                   schema.CardRole
+	wrapHeader             bool
+	verticalAlignment      schema.VerticalAlignment
+	grow                   bool
+	nulls                  Nulls
 	problems               []error
 }
+
+// Nulls is where a sort puts the records without a value.
+type Nulls int
+
+// The places of the records without a value.
+const (
+	// NullsLast puts them after the others, in both directions: the
+	// default on every database.
+	NullsLast Nulls = iota
+	// NullsFirst puts them before the others, in both directions.
+	NullsFirst
+)
+
+// columnKind is what a column shows of each record.
+type columnKind int
+
+const (
+	// A column of the record.
+	kindField columnKind = iota
+	// A column of the record that a relationship relates to it.
+	kindRelated
+	// How many records a relationship relates to it.
+	kindCount
+	// Whether a relationship relates any record to it.
+	kindExists
+	// The sum of a column of the records that a relationship relates to it.
+	kindSum
+	// Their average.
+	kindAvg
+	// What a function computes from it.
+	kindComputed
+)
+
+// aggregates are the aggregate functions of the column kinds that hold one,
+// as Laravel for Go's model tags name them.
+var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
 
 func newColumn[C any](self C, ptr any) column[C] {
 	return column[C]{self: self, ptr: ptr}
 }
 
 // Label sets the column's header in place of the one its column's name
-// gives, "Created at" for created_at.
-func (c *column[C]) Label(label string) C {
-	c.label = label
+// gives, "Created at" for created_at: words, or a catalog's label, which
+// reads in the request's locale:
+//
+//	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
+func (c *column[C]) Label[T i18n.Words](label T) C {
+	c.label, c.labelKey = wordsOf(label)
 
 	return c.self
 }
@@ -107,19 +169,180 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 	return c.self
 }
 
-// resolve resolves the column over probe and returns its base schema, and
-// for a count, the relationship that it counts.
-func (c *column[C]) resolve(probe *bind.Probe) (bind.Field, schema.ColumnBase, string, error) {
-	field, counts, err := c.field(probe)
+// resolve resolves the column over probe and returns what it shows and its
+// base schema.
+// cells is what a column's functions give each record's cell, over the
+// model's records.
+type cells struct {
+	model       reflect.Type
+	tooltip     func(record any) string
+	color       func(record any) schema.Color
+	icon        func(record any) schema.Icon
+	description func(record any) string
+	problems    []error
+}
+
+// over records m as the model of a function's records.
+func (c *cells) over(m reflect.Type, setter string) {
+	if c.model != nil && c.model != m {
+		c.problems = append(c.problems, fmt.Errorf("its %s takes a *%s, but another of its functions a *%s: write them over the same model", setter, m.Name(), c.model.Name()))
+	}
+	c.model = m
+}
+
+// state returns what gives each record's cell its state, or nil for a
+// column without functions, or a problem when they take another model than
+// probe's.
+func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schema.CellState, error) {
+	if c.model == nil {
+		return nil, nil
+	}
+	if c.model != probe.Type() {
+		return nil, fmt.Errorf("the %s column's functions take a *%s, but the table lists %s: write them over *%s", column, c.model.Name(), probe.Model(), probe.Model())
+	}
+	if err := errors.Join(c.problems...); err != nil {
+		return nil, fmt.Errorf("the %s column: %w", column, err)
+	}
+
+	return func(record any) *schema.CellState {
+		state := schema.CellState{}
+		if c.tooltip != nil {
+			if tooltip := c.tooltip(record); tooltip != "" {
+				state.Tooltip = &tooltip
+			}
+		}
+		if c.color != nil {
+			state.Color = c.color(record)
+		}
+		if c.icon != nil {
+			state.Icon = c.icon(record)
+		}
+		if c.description != nil {
+			if description := c.description(record); description != "" {
+				state.Description = &description
+			}
+		}
+		if state == (schema.CellState{}) {
+			return nil
+		}
+
+		return &state
+	}, nil
+}
+
+// options returns what the column's setters set beside its schema.
+func (c *column[C]) options() columnOptions {
+	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, visibleFor: c.visibleFor}
+}
+
+// columnOptions is what a column's setters set beside its schema: whether
+// Hidden leaves it out, whether its sorts put nulls first, and the users
+// whom VisibleFor shows it to.
+type columnOptions struct {
+	hidden     bool
+	nullsFirst bool
+	visibleFor func(ctx context.Context) (bool, error)
+}
+
+// Hidden leaves the column out of the table: out of its schema, the records
+// the page receives, and its search, sorts and filters.
+func (c *column[C]) Hidden() C {
+	c.hidden = true
+
+	return c.self
+}
+
+// VisibleFor shows the column only to the users whom ability allows, a
+// policy's function without a record, which the panel asks on each request.
+// For any other user the column is Hidden: out of the table's schema, the
+// records the page receives, and its search, sorts and filters:
+//
+//	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
+func (c *column[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+	c.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+
+	return c.self
+}
+
+// CardTitle makes the column the heading of the record's card, which shows
+// the record where the table's container is too narrow for its rows. Once a
+// column of the table takes a place on the card, the card shows only the
+// columns that take one.
+func (c *column[C]) CardTitle() C {
+	c.card = schema.CardRoleTitle
+
+	return c.self
+}
+
+// CardDescription shows the column as a line of text under the title of the
+// record's card.
+func (c *column[C]) CardDescription() C {
+	c.card = schema.CardRoleDescription
+
+	return c.self
+}
+
+// CardBadge shows the column as the badge beside the title of the record's
+// card.
+func (c *column[C]) CardBadge() C {
+	c.card = schema.CardRoleBadge
+
+	return c.self
+}
+
+// CardMeta shows the column among the short facts at the foot of the
+// record's card.
+func (c *column[C]) CardMeta() C {
+	c.card = schema.CardRoleMeta
+
+	return c.self
+}
+
+// WrapHeader wraps the header onto more lines rather than widen the column
+// for it, for a long label over short values.
+func (c *column[C]) WrapHeader() C {
+	c.wrapHeader = true
+
+	return c.self
+}
+
+// VerticalAlignment sets where the cells' content sits within the height of
+// their rows, such as schema.VerticalAlignmentStart for a column beside one
+// of several lines. It defaults to the middle.
+func (c *column[C]) VerticalAlignment(alignment schema.VerticalAlignment) C {
+	c.verticalAlignment = alignment
+
+	return c.self
+}
+
+// Grow lets the column take the width that the other columns leave, where
+// the others take the width of their content.
+func (c *column[C]) Grow() C {
+	c.grow = true
+
+	return c.self
+}
+
+// SortNulls puts the records without a value where nulls says when the table
+// is sorted by this column, in both directions. They come last by default,
+// on every database.
+func (c *column[C]) SortNulls(nulls Nulls) C {
+	c.nulls = nulls
+
+	return c.self
+}
+
+func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error) {
+	shown, err := c.source(probe)
 	if err != nil {
-		return bind.Field{}, schema.ColumnBase{}, "", err
+		return source{}, schema.ColumnBase{}, err
 	}
 	label := c.label
 	if label == "" {
-		label = field.Label()
+		label = shown.field.Label()
 	}
 	base := schema.ColumnBase{
-		Name:        field.Column,
+		Name:        shown.field.Column,
 		Label:       label,
 		Sortable:    c.sortable,
 		Searchable:  c.searchable,
@@ -136,45 +359,180 @@ func (c *column[C]) resolve(probe *bind.Probe) (bind.Field, schema.ColumnBase, s
 	if c.headerTooltip != "" {
 		base.HeaderTooltip = new(c.headerTooltip)
 	}
+	base.Card, base.VerticalAlignment = c.card, c.verticalAlignment
+	if c.wrapHeader {
+		base.WrapHeader = new(true)
+	}
+	if c.grow {
+		base.Grow = new(true)
+	}
 
-	return field, base, counts, errors.Join(c.problems...)
+	return shown, base, errors.Join(c.problems...)
 }
 
-// field returns the model's column that the column shows, or for a count,
-// the attribute that holds it and the relationship that it counts.
-func (c *column[C]) field(probe *bind.Probe) (bind.Field, string, error) {
-	if !c.counted {
-		field, err := probe.Resolve(c.ptr)
+// source is what a column shows of each record: the attribute that holds
+// it, by the column's name, and where the list reads it from.
+type source struct {
+	field bind.Field
+	// count is the relationship whose records the column counts, if any.
+	count string
+	// related is the related record's column that the column shows, if any.
+	related *bind.RelatedColumn
+	// aggregate is the aggregate that the column shows, if any.
+	aggregate *bind.Aggregate
+	// computed is the column's function, if any, with the model's columns
+	// that it sorts by and that the search looks in.
+	computed *bind.Computed
+	sortBy   []string
+	searchBy []string
+}
 
-		return field, "", err
+// source returns what the column shows of the probe's records, and fails
+// on what the column can't do with it.
+func (c *column[C]) source(probe *bind.Probe) (source, error) {
+	switch c.kind {
+	case kindField:
+		field, err := probe.Resolve(c.ptr)
+		return source{field: field}, err
+	case kindComputed:
+		return c.computedSource(probe)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
-		return bind.Field{}, "", err
+		return source{}, err
 	}
 	if relation.Kind == "morph_to" {
-		return bind.Field{}, "", fmt.Errorf("the %s relationship is a morph_to, which relates one record: count a relationship's records", relation.Name)
+		return source{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: show a relationship to one", relation.Name)
 	}
-	field, err := probe.Count(relation)
+	switch c.kind {
+	case kindCount:
+		field, err := probe.Count(relation)
+		if err != nil {
+			return source{}, err
+		}
+		if c.searchable {
+			return source{}, fmt.Errorf("the %s column counts records, which a search can't look in: leave Searchable off", field.Column)
+		}
+		return source{field: field, count: relation.Name}, nil
+	case kindRelated:
+		return c.relatedSource(probe, relation)
+	}
+	if c.relatedColumn != "" {
+		if _, err := bind.ColumnOf(relation.Related, c.relatedColumn); err != nil {
+			return source{}, err
+		}
+	}
+	fn := aggregates[c.kind]
+	field, err := probe.Aggregate(relation, fn, c.relatedColumn)
 	if err != nil {
-		return bind.Field{}, "", err
+		return source{}, err
 	}
-	if c.searchable {
-		return bind.Field{}, "", fmt.Errorf("the %s column counts records, which a search can't look in: leave Searchable off", field.Column)
+	if c.sortable || c.searchable {
+		return source{}, fmt.Errorf("the %s column aggregates records, which the list neither sorts nor searches by: leave Sortable and Searchable off", field.Column)
 	}
 
-	return field, relation.Name, nil
+	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation.Name, Column: c.relatedColumn}}, nil
+}
+
+// relatedSource returns the column of the record that relation relates to
+// each record, which the list sorts and searches through a belongs-to
+// relationship's foreign key.
+func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (source, error) {
+	related, err := bind.ColumnOf(relation.Related, c.relatedColumn)
+	if err != nil {
+		return source{}, err
+	}
+	name := relation.Name + "__" + c.relatedColumn
+	if (c.sortable || c.searchable) && relation.Kind != "belongs_to" {
+		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, a %s, which the list sorts and searches by through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
+	}
+
+	return source{
+		field: bind.Field{Column: name, Type: related.Type},
+		related: &bind.RelatedColumn{
+			Relation:   relation.Name,
+			Table:      bind.TableOf(relation.Related),
+			Key:        relation.OwnerKey,
+			Owner:      probe.Table(),
+			ForeignKey: relation.ForeignKey,
+			Column:     c.relatedColumn,
+		},
+	}, nil
+}
+
+// computedSource returns a computed column's function over the probe's
+// model, with the model's columns that it sorts by and that the search
+// looks in.
+func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
+	if c.model != probe.Type() {
+		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
+	}
+	shown := source{field: bind.Field{Column: c.name, Type: reflect.TypeFor[any]()}, computed: &bind.Computed{Name: c.name, State: c.state}}
+	var problems []error
+	for _, ptr := range c.sortBy {
+		field, err := probe.Resolve(ptr)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s column's sort: %w", c.name, err))
+			continue
+		}
+		shown.sortBy = append(shown.sortBy, field.Column)
+	}
+	for _, ptr := range c.searchBy {
+		field, err := probe.Resolve(ptr)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s column's search: %w", c.name, err))
+			continue
+		}
+		shown.searchBy = append(shown.searchBy, field.Column)
+	}
+	if c.sortable && len(c.sortBy) == 0 {
+		problems = append(problems, fmt.Errorf("the %s column is computed, which the list sorts by the model's columns that SortableBy names", c.name))
+	}
+	if c.searchable && len(c.searchBy) == 0 {
+		problems = append(problems, fmt.Errorf("the %s column is computed, which the search looks in through the model's columns that SearchableBy names", c.name))
+	}
+
+	return shown, errors.Join(problems...)
+}
+
+// sortableBy sorts a computed column by the model's columns of fields in
+// turn.
+func (c *column[C]) sortableBy(fields []any) {
+	c.sortable = true
+	c.sortBy = append(c.sortBy, fields...)
+}
+
+// searchableBy makes the search look in the model's columns of fields for
+// a computed column.
+func (c *column[C]) searchableBy(fields []any) {
+	c.searchable = true
+	c.searchBy = append(c.searchBy, fields...)
 }
 
 // bound is a column once its model's column is known: its base, which the
-// table's cards place, whether it shows as a badge, the relationship that it
-// counts, and its schema.
+// table's cards place, whether it is a text column and shows as a badge,
+// what it shows, and its schema.
 type bound struct {
 	base  *schema.ColumnBase
+	text  bool
 	badge bool
-	// count is the relationship whose records the column counts, if any.
-	count   string
+	// label is the header's label from a catalog, if any.
+	label   *i18n.Label
+	source  source
 	builtin schema.BuiltinColumn
+	// image is whether the column shows images, which the card leaves off
+	// its meta.
+	image bool
+	// storage is the disk that an image column reads its paths from.
+	storage *files.Storage
+	// render, when set, is what the column makes of a record's text before
+	// the page receives it.
+	render func(text string) string
+	// cell, when set, gives each record's cell its state.
+	cell func(record any) *schema.CellState
+	// action is the record action that a click on the cell runs, which the
+	// resource checks it offers.
+	action string
 }
 
 // ValueColor returns the color of the cells whose value is value.

@@ -49,11 +49,14 @@ describe('table groups', () => {
         expect(title).toBe(new Date('2026-03-04').toLocaleString('vi', { dateStyle: 'full', timeZone: 'UTC' }));
     });
 
-    it('join the groups of pages that scroll one after another', () => {
-        const day = (key: string, start: number, count: number) => ({ ...group(key, start, count), summaries: {} });
+    it('join the groups of pages that scroll one after another, which keep their summaries', () => {
+        const day = (key: string, start: number, count: number) => ({
+            ...group(key, start, count),
+            summaries: { fee: { sum: 300 } },
+        });
         expect(
             joinGroups([day('2026-12-07', 0, 2), day('2026-12-06', 2, 8), day('2026-12-06', 0, 3), group('x', 3, 1)]),
-        ).toEqual([day('2026-12-07', 0, 2), group('2026-12-06', 2, 11), group('x', 13, 1)]);
+        ).toEqual([day('2026-12-07', 0, 2), day('2026-12-06', 2, 11), group('x', 13, 1)]);
         expect(joinGroups(null)).toBeNull();
     });
 });

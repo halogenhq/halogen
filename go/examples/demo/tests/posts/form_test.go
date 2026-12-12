@@ -5,6 +5,7 @@ package posts
 import (
 	"context"
 	"encoding/json/v2"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -177,6 +178,50 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 	editor.PostJSON("/admin/forge/posts", map[string]any{"title": "Archived", "stage": "archived", "visibility": "secret", "published": "maybe"}).
 		AssertUnprocessable().
 		AssertInvalid("stage", "visibility", "published")
+}
+
+func TestTheCreatePageStartsWithTheValuesThatItsURLFills(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	key := tagKeys(t, ctx)
+
+	query := url.Values{
+		"fill[title]":        {"Rust 2027"},
+		"fill[reading_time]": {"12"},
+		"fill[tags][]":       {key["Rust"], key["Laravel"]},
+		"fill[featured]":     {"maybe"},
+		"fill[user_id]":      {"1"},
+	}
+	page := editor.Get("/admin/forge/posts/create?" + query.Encode()).AssertOK()
+	if title := formField(t, page, "title"); title["default"] != "Rust 2027" {
+		t.Errorf("the title starts as %v", title["default"])
+	}
+	if readingTime := formField(t, page, "reading_time"); readingTime["default"] != float64(12) {
+		t.Errorf("the reading time starts as %v", readingTime["default"])
+	}
+	if tags := formField(t, page, "tags"); !is(t, tags["default"], `["`+key["Rust"]+`","`+key["Laravel"]+`"]`) {
+		t.Errorf("the tags start as %v", tags["default"])
+	}
+	// A value that isn't the field's, and a field that the create fills
+	// itself, keep their own defaults.
+	if featured := formField(t, page, "featured"); featured["default"] != false {
+		t.Errorf("the featured toggle starts as %v", featured["default"])
+	}
+	for _, component := range components(t, page) {
+		if component["name"] == "user_id" && component["default"] != nil {
+			t.Errorf("the author starts as %v", component["default"])
+		}
+	}
+}
+
+func TestThePostsPagesUseTheWholeWindowWithTheirFormsButtonsInABar(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+
+	editor.Get("/admin/forge/posts/create").
+		AssertProp("resource.maxContentWidth", "full").
+		AssertProp("resource.formActionsAreSticky", true)
 }
 
 func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {

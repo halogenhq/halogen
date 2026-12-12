@@ -1,0 +1,151 @@
+package richcontent
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"testing"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+type card struct{}
+
+func (card) BlockID() string        { return "meetup-card" }
+func (card) BlockLabel() string     { return "Meetup card" }
+func (card) BlockIcon() schema.Icon { return "" }
+
+func (card) Config(config jsontext.Value) (jsontext.Value, bool) {
+	var values struct {
+		MeetupID int64 `json:"meetup_id"`
+	}
+	if json.Unmarshal(config, &values) != nil {
+		return nil, false
+	}
+	written, err := json.Marshal(values)
+
+	return written, err == nil
+}
+
+func (card) Render(_ context.Context, config jsontext.Value) (string, error) {
+	return "<aside>" + string(config) + "</aside>", nil
+}
+
+func TestHTMLKeepsOnlyWhatTheEditorWrites(t *testing.T) {
+	for given, want := range map[string]string{
+		`<p>Hi<script>alert(1)</script></p><img src="x.png" onerror="alert(1)"><style>p{}</style>`:                    `<p>Hi</p><img src="x.png">`,
+		`<h2 style="text-align: center; position: fixed" onclick="x()">Title</h2>`:                                    `<h2 style="text-align:center">Title</h2>`,
+		`<p><a href="javascript:alert(1)" target="_top">a</a> <a href="https://halogen.rs" target="_blank">b</a></p>`: `<p><a rel="noopener noreferrer nofollow">a</a> <a href="https://halogen.rs" target="_blank" rel="noopener noreferrer nofollow">b</a></p>`,
+		`<p><strong>a</strong><em>b</em><u>c</u><s>d</s><sub>e</sub><sup>f</sup><code>g</code></p>`:                   `<p><strong>a</strong><em>b</em><u>c</u><s>d</s><sub>e</sub><sup>f</sup><code>g</code></p>`,
+		`<iframe src="https://evil.test"></iframe><p data-x="1" class="y">z</p>`:                                      `<p>z</p>`,
+		`<table onmouseover="steal()" class="wide"><tbody><tr><th colspan="2" style="background: url(x)">Measure</th></tr><tr><td data-secret="1">p50</td><td><mark data-color="red" style="background: red">18 ms</mark></td></tr></tbody></table>`: `<table><tbody><tr><th colspan="2">Measure</th></tr><tr><td>p50</td><td><mark>18 ms</mark></td></tr></tbody></table>`,
+		`<details open ontoggle="steal()"><summary onclick="steal()">Why?</summary><div data-type="detailsContent" data-x="1"><p>Speed.</p></div></details>`:                                                                                         `<details><summary>Why?</summary><div data-type="detailsContent"><p>Speed.</p></div></details>`,
+		`<div data-type="grid" data-cols="99"><div data-type="gridColumn"><p>Pros</p></div></div>`:                                                                                                                                                   `<div data-type="grid"><div data-type="gridColumn"><p>Pros</p></div></div>`,
+		`<div class="lead other" onmouseover="x()"><p>Lead</p></div>`:                                                                                                                                                                                `<div class="lead"><p>Lead</p></div>`,
+		`<div data-type="grid" data-cols="2"><div data-type="evil"><p>2</p></div></div><div data-cols="13"><p>3</p></div>`:                                                                                                                           `<div data-type="grid" data-cols="2"><div><p>2</p></div></div><div><p>3</p></div>`,
+		`<p>Tom &amp; Jerry&nbsp;&lt;3 "quoted" it's</p>`:                                                                                                                                                                                            `<p>Tom &amp; Jerry&nbsp;&lt;3 "quoted" it's</p>`,
+		`<p>a<br/>b</p><hr>`: `<p>a<br>b</p><hr>`,
+	} {
+		if got := SanitizeHTML(given, &Rules{}); got != want {
+			t.Errorf("%s\n got %s\nwant %s", given, got, want)
+		}
+	}
+}
+
+func TestHTMLKeepsTheNodesTheRulesDeclare(t *testing.T) {
+	rules := &Rules{Colors: []string{"brand"}, Schemes: []string{"ftp"}, Blocks: []Block{card{}}, Mentions: true, MergeTags: []string{"first_name"}}
+	for given, want := range map[string]string{
+		`<p><span data-color="brand" style="color: light-dark(#0369a1, #7dd3fc); position: fixed">a</span><span data-color="red">b</span><a href="ftp://files.test/a">c</a></p>`: `<p><span data-color="brand" style="color:light-dark(#0369a1, #7dd3fc)">a</span><span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer nofollow">c</a></p>`,
+		`<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:7,&quot;x&quot;:1}"></div>`:                                                      `<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:7}"></div>`,
+		`<div data-type="customBlock" data-id="poll" data-config="{}"><p>gone</p></div><p>kept</p>`:                                                                              `<p>kept</p>`,
+		`<div data-config="{}"><p>gone</p></div>`: ``,
+		`<p><span data-type="mention" data-id="1" data-label="Ann" data-mention-suggestion-char="@" onclick="x()">@Ann</span></p>`:                          `<p><span data-type="mention" data-id="1" data-label="Ann" data-mention-suggestion-char="@">@Ann</span></p>`,
+		`<p><span data-type="mergeTag" data-id="first_name">{{ First name }}</span><span data-type="mergeTag" data-id="password">{{ password }}</span></p>`: `<p><span data-type="mergeTag" data-id="first_name">{{ First name }}</span><span>{{ password }}</span></p>`,
+	} {
+		if got := SanitizeHTML(given, rules); got != want {
+			t.Errorf("%s\n got %s\nwant %s", given, got, want)
+		}
+	}
+	plain := `<p><span data-type="mention" data-id="1" data-label="Ann">@Ann</span><span data-type="mergeTag" data-id="first_name">x</span></p><div data-type="customBlock" data-id="meetup-card" data-config="{}"></div>`
+	if got, want := SanitizeHTML(plain, &Rules{}), `<p><span>@Ann</span><span>x</span></p>`; got != want {
+		t.Errorf("undeclared nodes\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestAnEmptyEditorIsBlank(t *testing.T) {
+	rules := &Rules{Blocks: []Block{card{}}}
+	for content, blank := range map[string]bool{
+		"<p></p>":                           true,
+		"<p> &nbsp; </p><script>x</script>": true,
+		`<p><img data-id="a.png"></p>`:      false,
+		"<hr>":                              false,
+		"<p>x</p>":                          false,
+		`<div data-type="customBlock" data-id="meetup-card" data-config="{}"></div>`: false,
+		`<div data-type="customBlock" data-id="poll" data-config="{}"></div>`:        true,
+	} {
+		if got := IsBlankHTML(SanitizeHTML(content, rules)); got != blank {
+			t.Errorf("%s is blank: %v", content, got)
+		}
+	}
+}
+
+func TestALinkProtocolThatRunsScriptIsRefused(t *testing.T) {
+	for _, scheme := range []string{"javascript", "vbscript", "data", "blob", "file", "Ftp", "1x", ""} {
+		if CheckLinkProtocol(scheme) == nil {
+			t.Errorf("%q is taken", scheme)
+		}
+	}
+	for _, scheme := range []string{"ftp", "webcal", "git+ssh"} {
+		if err := CheckLinkProtocol(scheme); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestADocumentKeepsOnlyWhatTheEditorWrites(t *testing.T) {
+	var document map[string]any
+	if err := json.Unmarshal([]byte(`{"type":"doc","content":[
+		{"type":"heading","attrs":{"level":2,"textAlign":"center","onclick":"x"},"content":[{"type":"text","text":"Hi","marks":[{"type":"bold"},{"type":"link","attrs":{"href":"javascript:x"}},{"type":"link","attrs":{"href":"webcal://x.test/a","target":"_blank","rel":"x"}}]}]},
+		{"type":"script","content":[{"type":"text","text":"x"}]},
+		{"type":"paragraph","content":[{"type":"mergeTag","attrs":{"id":"password"}},{"type":"text","text":""}]}
+	]}`), &document); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(SanitizeDocument(document, &Rules{Schemes: []string{"webcal"}}), json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"content":[{"attrs":{"level":2,"textAlign":"center"},"content":[{"marks":[{"type":"bold"},{"attrs":{"href":"webcal://x.test/a","target":"_blank"},"type":"link"}],"text":"Hi","type":"text"}],"type":"heading"},{"type":"paragraph"}],"type":"doc"}`
+	if string(got) != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+	if !IsBlankDocument(map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph"}}}) {
+		t.Error("an empty paragraph shows something")
+	}
+	if got := SanitizeDocument(map[string]any{"type": "paragraph"}, &Rules{}); len(got["content"].([]any)) != 0 {
+		t.Errorf("a node that isn't a document is %v", got)
+	}
+}
+
+func TestARendererReplacesBlocksAndMergeTags(t *testing.T) {
+	renderer := NewRenderer().CustomBlock(card{}).MergeTagsFunc(func(name string) (string, bool) {
+		return "Ann <3", name == "first_name"
+	})
+	got, err := renderer.HTML(context.Background(), `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span> <span data-type="mergeTag" data-id="email">x</span></p><div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:7}"></div>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<p>Hi Ann &lt;3 {{ email }}</p><aside>{"meetup_id":7}</aside>`; got != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+	document := map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{
+		map[string]any{"type": "text", "text": "red", "marks": []any{map[string]any{"type": "textColor", "attrs": map[string]any{"data-color": "red"}}}},
+	}}}}
+	got, err = NewRenderer().Document(context.Background(), document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<p><span data-color="red" style="color:light-dark(#dc2626, #f87171)">red</span></p>`; got != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+}

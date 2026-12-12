@@ -44,7 +44,8 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .equals("resource.table.toolbarActions.1.requiresVersion", true)
         .equals(&format!("recordVersions.{}", pitched.id), 0)
         .missing(&format!("bulkActions.{}", published.id))
-        .missing(&format!("recordVersions.{}", published.id));
+        // Its row's cells write it, so the row carries its version all the same.
+        .equals(&format!("recordVersions.{}", published.id), 0);
 
     // A contributor deletes their draft but waits for an editor to publish it.
     app.halogen()

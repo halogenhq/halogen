@@ -1,6 +1,9 @@
 package admin
 
 import (
+	"go.laravel.com/model"
+	"go.laravel.com/validation/rule"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
@@ -10,9 +13,10 @@ import (
 )
 
 // Customers is the people who buy from the shop: a list that searches them
-// by name and sorts them by name, country and the day they joined, and the
-// form that writes how to reach them, the discount a loyal customer takes
-// and the newsletters they asked for, which the whole team saves.
+// by name and sorts them by name, country, how many orders each has placed
+// and the day they joined, and the form that writes how to reach them, the
+// discount a loyal customer takes and the newsletters they asked for, which
+// the whole team saves.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return halogen.NewResource[models.Customer, models.User]().
 		Policy(halogen.Policy[models.Customer, models.User]{
@@ -21,6 +25,10 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			Update:  policies.UpdateCustomer,
 			Delete:  policies.DeleteCustomer,
 		}).
+		NavigationIcon("users").
+		NavigationGroup(sales).
+		NavigationSort(2).
+		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
@@ -36,13 +44,34 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					Descriptions(models.NewsletterDescriptions()).
 					Columns(2).
 					BulkToggleable(),
+				form.NewTagsInput(&c.Tags).
+					Suggestions("wholesale", "vip", "press").
+					TagRules(rule.AlphaDash, rule.Max(20)).
+					MaxItems(5),
 			)
 		}).
 		Table(func(c *models.Customer) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Description(&c.Email).Sortable().Searchable(),
 				table.NewTextColumn(&c.Country).Sortable(),
+				table.NewCountTextColumn(&c.Orders).Label("Orders").Sortable(),
 				table.NewTextColumn(&c.CreatedAt).Label("Customer since").Date().Sortable(),
+			).Filters(
+				table.NewQueryTernaryFilter("has_orders").
+					Label("Has ordered").
+					TrueLabel("Has ordered").
+					FalseLabel("Never ordered").
+					QueryFunc(hasOrders),
 			)
 		})
+}
+
+// hasOrders keeps the customers who placed an order, or for no, those who
+// never did.
+func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
+	if value {
+		return query.Has("orders")
+	}
+
+	return query.DoesntHave("orders")
 }
