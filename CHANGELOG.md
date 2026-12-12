@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `navigation_parent_item` and `navigation_active_icon` on resources and pages, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` on custom pages and dashboards.
 - Cluster members show their navigation badges in the sub-navigation (`subNavigationBadges`); `NavigationItem::cluster::<C>()` places a cluster's item.
 - `CustomField`, `CustomColumn` and `CustomEntry` declare `type Value`; the component's `.schema.json` types it as `<Name>Value`, and the props take it as `V`.
+- `halogen:down --with-secret` generates a 32-character bypass secret and prints its URL.
 
 ### Changed
 
@@ -135,6 +136,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Key-value row deletion preserves following rows' text and focus; query-builder rules retain focus when preceding rules are removed.
 - List tabs identify the list as their panel through UI SDK; right-to-left icons mirror from first paint.
 - A `NavigationItem`'s `badge_with` runs only for users who see its item; an item naming a cluster member fails the boot; route checks read clustered and `custom_page_with` paths as served.
+- The maintenance page, a `419` and a session lock's `423` carry the panel's Content Security Policy.
+- An import checks the policy's `import` before the file's rules, so a user it refuses gets `403` whatever the file.
 
 ## [0.2.0] - 2026-12-10
 

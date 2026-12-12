@@ -282,7 +282,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 
 **T70.19 notes**
 - **P17:** packages `export` and `imports`. The streamed CSV export by default under the list's policy-checked query; the queued export planned in a job, its keys frozen in ranges on the files disk, a batch per range and its callback on Laravel for Go's batches, the initiator's download, the `Export failed` notification and the frozen ranges deleted on failure; formula-injection protection on by default; the import with header mapping, a row's `create` or `update` checked, its failures' CSV, `MaxRows` and the chunk size; `halogentest`'s export and import assertions with the queue fake (`QueuedExportPlan`, `AssertExportQueued`, `ImportRow` and the rest).
-- **Cases:** `imports/example` and `imports/import` pass; written for the area: an export by a member without the `export` ability, and a queued export's plan.
+- **Cases:** `imports/example`, `imports/import` and `imports/refused`, the policy's `403` before the file's `422`, pass; written for the area: an export by a member without the `export` ability, and a queued export's plan.
 - **Parity:** `tables/tables`.
 
 **T70.20 notes**

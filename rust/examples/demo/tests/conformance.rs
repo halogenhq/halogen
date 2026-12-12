@@ -104,6 +104,7 @@ cases! {
     protected_state_relationship_scope => "protected-state/relationship-scope",
     imports_example => "imports/example",
     imports_import => "imports/import",
+    imports_refused => "imports/refused",
     actions_record_action => "actions/record-action",
     actions_denied_action => "actions/denied-action",
     actions_bulk_action => "actions/bulk-action",
