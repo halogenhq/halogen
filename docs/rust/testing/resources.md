@@ -280,7 +280,7 @@ async fn a_save_over_a_newer_order_writes_nothing(
 
 ## Test the View page
 
-Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. Check related values and lazy entries separately, including denied access and records outside the scope.
+Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. `assert_infolist_entry_hidden` passes for an entry that the page hides on View and for one that it leaves out of the schema, as it leaves out an entry, or a layout's entries, that `visible_for` hides from the user; when the page shows the entry, the failure lists the entries it shows. Check related values and lazy entries separately, including denied access and records outside the scope.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
