@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -71,6 +72,40 @@ func TestAPanelRefusesTwoWidgetsOfOneNameAndAWidgetPlacedTwice(t *testing.T) {
 	for _, problem := range []string{
 		"its widgets halogen_test.tally and halogen_test.count share the name tally: give one of them another with a Name method",
 		"its widgets place the tally widget twice: place it once",
+	} {
+		if !strings.Contains(message, problem) {
+			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)
+		}
+	}
+}
+
+// tidy is another page action of the fixtures' users, which shares a key
+// with sweep.
+type tidy struct{ binding action.KeyBinding }
+
+func (t tidy) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.KeyBindings(t.binding)
+}
+
+func (tidy) Authorize(context.Context, *user) error { return nil }
+
+func (tidy) Handle(context.Context, *user, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func TestADashboardRefusesHeaderActionsThatClashOrRepeat(t *testing.T) {
+	p := action.NewKeyBinding(action.KeyP)
+	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").HeaderActions(
+		action.NewPageAction(sweep{p}),
+		action.NewPageAction(tidy{p}),
+		action.NewPageAction(sweep{action.NewKeyBinding(action.KeyK).Primary()}),
+	)
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(desk))
+	for _, problem := range []string{
+		"its header's actions sweep and tidy both bind p: give each its own",
+		"its header's sweep action binds mod+k, which opens the command palette: give it another key",
+		"its header actions hold the sweep action twice: show it once",
 	} {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)
