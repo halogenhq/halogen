@@ -245,6 +245,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
+	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {
+		return fmt.Errorf("halogen: the %s panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel, as Packages: []laravel.Package{notifications, panel}", p.id)
+	}
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
