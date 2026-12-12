@@ -10,11 +10,14 @@
     "forms",
     "layouts",
     "tables",
+    "infolists",
     "actions",
     "widgets",
     "notifications",
     "---Connect people and clients---",
     "users-and-access",
+    "---Verify and operate---",
+    "testing",
     "---Look up and maintain---",
     "reference"
   ]

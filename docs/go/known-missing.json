@@ -172,7 +172,7 @@
     {
       "page": "forms/builder",
       "phase": "P70",
-      "reason": "a select in a block can't choose a related record, as the sample's product block does, since a block's item is no model, and Go Shop's categories have no page of blocks (T70.16)"
+      "reason": "a relationship select or AfterStateUpdated in a block's item has no options route by its path, as the sample's product block needs, which T70.14 left and no later task owns yet; Go Shop's categories gain their page of blocks with it"
     },
     {
       "page": "forms/checkbox",
@@ -198,7 +198,7 @@
     {
       "page": "forms/extra-inputs",
       "phase": "P70",
-      "reason": "a form has no input beside its model's columns (T70.16)"
+      "reason": "a resource's form has no input beside its model's columns (T70.45)"
     },
     {
       "page": "forms/field-authorization",
@@ -229,12 +229,12 @@
     {
       "page": "forms/repeater",
       "phase": "P70",
-      "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built (T70.14)"
+      "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built, which T70.14 left and no later task owns yet"
     },
     {
       "page": "forms/rich-editor",
       "phase": "P70",
-      "reason": "the editor's extensions (Rust's plugin) aren't built (T70.14), nor its shared editing (T70.37)"
+      "reason": "the editor's extensions (Rust's plugin) need asset modules (T70.25), and its shared editing waits on T70.37"
     },
     {
       "page": "forms/select",
@@ -291,49 +291,29 @@
       "reason": "the test kit has no schema snapshot (T70.24)"
     },
     {
-      "page": "infolists/code-entry",
-      "phase": "P70",
-      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
-    },
-    {
-      "page": "infolists/color-entry",
-      "phase": "P70",
-      "reason": "Go Shop's products have no colors and no View page with an infolist (T70.16)"
-    },
-    {
       "page": "infolists/entry-basics",
       "phase": "P70",
-      "reason": "the layouts' record visibility and section actions wait on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no cost and no View page with an infolist (T70.16)"
-    },
-    {
-      "page": "infolists/icon-entry",
-      "phase": "P70",
-      "reason": "Go Shop's customers have no addresses or contact channels, and its products no View page with an infolist (T70.16)"
+      "reason": "a layout's record visibility (Rust's Section::visible) waits on P33, which the Rust page ignores and T70.41 ports"
     },
     {
       "page": "infolists/image-entry",
       "phase": "P70",
-      "reason": "the missing file check waits on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no View page (T70.16)"
+      "reason": "the missing file check (Rust's check_file_existence) waits on P33, which the Rust page ignores and T70.41 ports"
     },
     {
       "page": "infolists/index",
       "phase": "P70",
-      "reason": "an action's modal takes no infolist above its fields (T70.15), and Go Shop's products have no View page (T70.16)"
-    },
-    {
-      "page": "infolists/key-value-entry",
-      "phase": "P70",
-      "reason": "Go Shop's products have no View page with an infolist, which the samples and the test read (T70.16)"
+      "reason": "an action's modal takes no infolist above its fields (Rust's content), which T70.15's notes name but its build left out, and no later task owns yet"
     },
     {
       "page": "infolists/repeatable-entry",
       "phase": "P70",
-      "reason": "Go Shop's customers have no addresses and no View page with an infolist (T70.16)"
+      "reason": "a relationship entry's items load with no related resource's scope, view_any or soft-delete exclusion, and with their own relations, which Rust refuses; no task owns it yet"
     },
     {
       "page": "infolists/text-entry",
       "phase": "P70",
-      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, and TextEntry has no Locale (T70.15)"
+      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, and a relationship entry loads with no related resource's scope or view_any, which no task owns yet"
     },
     {
       "page": "integrations/access",
@@ -675,7 +655,7 @@
     {
       "page": "resources/relation-managers",
       "phase": "P70",
-      "reason": "it shows join-row columns and undo from the toast, which Go's relation managers don't have yet (T70.11)"
+      "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, undo from the toast (T70.29), and picking from the related table, which waits on P9 and T70.41 ports"
     },
     {
       "page": "resources/replacing-writes",
@@ -707,11 +687,6 @@
       "phase": "P70"
     },
     {
-      "page": "tables/color-column",
-      "phase": "P70",
-      "reason": "Go Shop's products have no colors, which the column shows (T70.16)"
-    },
-    {
       "page": "tables/column-basics",
       "phase": "P70",
       "reason": "URLFunc and URLToRelated wait on P26, which the Rust page ignores and T70.28 ports"
@@ -739,8 +714,7 @@
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70",
-      "reason": "Go Shop's customers have no contact channels, which the list sections' samples read (T70.16)"
+      "phase": "P70"
     },
     {
       "page": "tables/index",
@@ -766,7 +740,7 @@
     {
       "page": "tables/relationship-columns",
       "phase": "P70",
-      "reason": "it shows lazy computed columns, which Go's columns don't have yet (T70.10)"
+      "reason": "it shows lazy computed columns (T70.24) and the link to the related record, which waits on P26 and T70.41 ports"
     },
     {
       "page": "tables/reordering",
@@ -875,10 +849,6 @@
     },
     {
       "page": "testing/extensions",
-      "phase": "P70"
-    },
-    {
-      "page": "testing/forms",
       "phase": "P70"
     },
     {

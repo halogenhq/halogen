@@ -1,8 +1,8 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
 // scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table, a record action, a resource's page, a
-// widget's content or a notification's toast, is that part of the Rust scene
-// of the same ID, which stands for both editions.
+// fields of an input struct, a table, an infolist, a record action, a
+// resource's page, a widget's content or a notification's toast, is that
+// part of the Rust scene of the same ID, which stands for both editions.
 package scenes
 
 import (
@@ -22,6 +22,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -44,6 +45,10 @@ import (
 	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
 	validation "shop/docs/forms/validation/admin"
+	codeentry "shop/docs/infolists/code-entry/admin"
+	colorentry "shop/docs/infolists/color-entry/admin"
+	iconentry "shop/docs/infolists/icon-entry/admin"
+	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
@@ -52,6 +57,7 @@ import (
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
+	colorcolumn "shop/docs/tables/color-column/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
@@ -68,8 +74,8 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 
 // scenes builds the resource of each previewed Go sample, by its ID: the
 // resource whose form a forms/ or layouts/ sample declares, whose table a
-// tables/ sample declares, or that lists an actions/ sample's action on its
-// records.
+// tables/ sample declares, whose infolist an infolists/ sample declares, or
+// that lists an actions/ sample's action on its records.
 var scenes = map[string]func() resource{
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
@@ -147,10 +153,23 @@ var scenes = map[string]func() resource{
 	"forms/toggle/6":                product(toggle.ColoredForm),
 	"forms/toggle/7":                product(toggle.LabelAboveForm),
 	"forms/validation/2":            order(validation.ShippedAtForm),
+	"infolists/code-entry/1":        productInfolist(codeentry.StructuredDataInfolist),
+	"infolists/color-entry/1":       productInfolist(colorentry.ColorsInfolist),
+	"infolists/icon-entry/1":        productInfolist(iconentry.StatusInfolist),
+	"infolists/icon-entry/4":        productInfolist(iconentry.FeaturedInfolist),
+	"infolists/icon-entry/5":        productInfolist(iconentry.StarredInfolist),
+	"infolists/icon-entry/6":        productInfolist(iconentry.InfoFeaturedInfolist),
+	"infolists/icon-entry/7":        customerInfolist(iconentry.AddressesInfolist),
+	"infolists/icon-entry/8":        orderInfolist(iconentry.OrderStatusInfolist),
+	"infolists/icon-entry/9":        productInfolist(iconentry.FeaturedIconInfolist),
+	"infolists/icon-entry/10":       productInfolist(iconentry.MediumFeaturedInfolist),
+	"infolists/key-value-entry/1":   productInfolist(keyvalueentry.SpecificationsInfolist),
+	"infolists/key-value-entry/4":   productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
 	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
 	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
+	"tables/color-column/1":         func() resource { return colorcolumn.Products() },
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
@@ -240,6 +259,7 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			var scene struct {
 				Form     any `json:"form"`
 				Actions  any `json:"actions"`
+				Infolist any `json:"infolist"`
 				Resource struct {
 					Table any `json:"table"`
 				} `json:"resource"`
@@ -251,6 +271,8 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 				part, built, want = "actions", declared.Table.RecordActions, scene.Actions
 			case strings.HasPrefix(id, "tables/"):
 				part, built, want = "table", declared.Table, scene.Resource.Table
+			case strings.HasPrefix(id, "infolists/"):
+				part, built, want = "infolist", declared.Infolist, scene.Infolist
 			}
 			compare(t, part, built, want)
 		})
@@ -432,6 +454,17 @@ func customer(build func(c *models.Customer) *form.Form) func() resource {
 	}
 }
 
+// customerInfolist returns the resource of a sample's infolist of a
+// customer.
+func customerInfolist(build func(c *models.Customer) *entries.Infolist) func() resource {
+	return func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+			Infolist(build)
+	}
+}
+
 // customerTable returns the resource of a sample's table of customers.
 func customerTable(build func(c *models.Customer) *table.Table) func() resource {
 	return func() resource {
@@ -462,6 +495,16 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 	}
 }
 
+// productInfolist returns the resource of a sample's infolist of a product.
+func productInfolist(build func(p *models.Product) *entries.Infolist) func() resource {
+	return func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
+			Infolist(build)
+	}
+}
+
 // productTable returns the resource of a sample's table of products.
 func productTable(build func(p *models.Product) *table.Table) func() resource {
 	return func() resource {
@@ -489,6 +532,16 @@ func orderTable(build func(o *models.Order) *table.Table) func() resource {
 		return orders().
 			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
 			Table(build)
+	}
+}
+
+// orderInfolist returns the resource of a sample's infolist of an order.
+func orderInfolist(build func(o *models.Order) *entries.Infolist) func() resource {
+	return func() resource {
+		return orders().
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
+			Infolist(build)
 	}
 }
 

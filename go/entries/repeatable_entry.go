@@ -158,6 +158,13 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		problems = append(problems, fmt.Errorf("%s shows nothing of its items: declare them with Schema", what))
 		return e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
 	}
+	if b.relation == nil && b.field != nil {
+		if list := valueOf(b.field); list.Kind() != reflect.Slice {
+			problems = append(problems, fmt.Errorf("%s repeats a list of items, which its column, of type %s, doesn't hold: use a db.JSON[[]%s]", what, b.field, e.itemType))
+		} else if list.Elem() != e.itemType {
+			problems = append(problems, fmt.Errorf("%s's items are %s, but its Schema reads a *%s: write it over *%s", what, list.Elem(), e.itemType, list.Elem()))
+		}
+	}
 	items, childErr := e.children(what, e.columns)
 	if childErr != nil {
 		problems = append(problems, childErr)

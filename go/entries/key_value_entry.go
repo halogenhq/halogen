@@ -2,6 +2,8 @@ package entries
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -45,8 +47,12 @@ func (e *KeyValueEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (sch
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
+	problems := []error{err}
+	if b.field != nil && valueOf(b.field) != reflect.TypeFor[map[string]string]() {
+		problems = append(problems, fmt.Errorf("the %s entry shows pairs of text, which its column, of type %s, doesn't hold: use a db.JSON[map[string]string]", b.entry.Name, b.field))
+	}
 	pairs := e.pairs
 	pairs.EntryBase = b.base
 
-	return e.finish(probe, b, schema.BuiltinComponent{KeyValueEntry: &pairs}, err)
+	return e.finish(probe, b, schema.BuiltinComponent{KeyValueEntry: &pairs}, joinErrors(problems))
 }

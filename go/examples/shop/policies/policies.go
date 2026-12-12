@@ -23,6 +23,18 @@ func ViewAnyProducts() auth.Ability[models.User] {
 	return everyone
 }
 
+// ViewProduct lets the whole team read a product.
+func ViewProduct(*models.Product) auth.Ability[models.User] {
+	return everyone
+}
+
+// ViewProductCost lets an admin see what the shop pays for its products.
+func ViewProductCost() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
 // CreateProduct lets an admin add a product.
 func CreateProduct() auth.Ability[models.User] {
 	return keepsCatalog

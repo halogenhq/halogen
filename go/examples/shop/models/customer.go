@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // Newsletter is an email that the shop sends to the customers who asked for
@@ -47,6 +49,58 @@ func NewsletterDescriptions() map[string]string {
 	}
 }
 
+// Address is an address that a customer ships to, one of the list on their
+// record.
+type Address struct {
+	// Label is what the customer calls it, such as "Home" or "Office".
+	Label      string  `json:"label"`
+	Street     string  `json:"street"`
+	City       string  `json:"city"`
+	PostalCode *string `json:"postal_code"`
+	Country    string  `json:"country"`
+	// Primary is where an order ships unless the customer picks another.
+	Primary bool `json:"primary"`
+}
+
+// ContactChannel is a way the shop may contact a customer about their
+// orders, which the customer agreed to.
+type ContactChannel string
+
+// The contact channels.
+const (
+	ContactChannelEmail ContactChannel = "email"
+	ContactChannelSMS   ContactChannel = "sms"
+	ContactChannelPhone ContactChannel = "phone"
+)
+
+// ContactChannels are the contact channels, in the order the panel offers
+// them.
+var ContactChannels = []ContactChannel{ContactChannelEmail, ContactChannelSMS, ContactChannelPhone}
+
+// Label returns the channel as the panel shows it.
+func (c ContactChannel) Label() string {
+	switch c {
+	case ContactChannelSMS:
+		return "SMS"
+	case ContactChannelPhone:
+		return "Phone"
+	default:
+		return "Email"
+	}
+}
+
+// Icon returns the icon the panel shows for the channel.
+func (c ContactChannel) Icon() schema.Icon {
+	switch c {
+	case ContactChannelSMS:
+		return "message-square"
+	case ContactChannelPhone:
+		return "phone"
+	default:
+		return "mail"
+	}
+}
+
 // Customer is someone who buys from the shop. A new customer takes no
 // discount, the column's default, unless the form sets one.
 type Customer struct {
@@ -65,6 +119,11 @@ type Customer struct {
 	Discount int `json:"discount" db:",default"`
 	// Tags are the team's labels for the customer, such as "wholesale".
 	Tags *db.JSON[[]string] `json:"tags"`
+	// Addresses are the addresses the customer ships to.
+	Addresses *db.JSON[[]Address] `json:"addresses"`
+	// ContactChannels are how the customer agreed to be contacted about
+	// their orders.
+	ContactChannels *db.JSON[[]ContactChannel] `json:"contact_channels"`
 
 	Orders []Order `json:"orders,omitzero" model:"has_many"`
 	// OrdersCount is how many orders the customer has placed, which the list

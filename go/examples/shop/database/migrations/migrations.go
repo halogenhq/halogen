@@ -36,6 +36,9 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
+	{Name: "2026_12_10_009002_add_contact_channels_to_customers_table", Run: addContactChannelsToCustomersTable},
+	{Name: "2026_12_10_010000_add_cost_to_products_table", Run: addCostToProductsTable},
 	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
@@ -243,6 +246,29 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
 		table.JSON("addresses").Nullable()
+	})
+}
+
+// addColorsToProductsTable adds the colors a product comes in, as CSS
+// colors.
+func addColorsToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.JSON("colors").Nullable()
+	})
+}
+
+// addContactChannelsToCustomersTable adds how a customer agreed to be
+// contacted about their orders.
+func addContactChannelsToCustomersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
+		table.JSON("contact_channels").Nullable()
+	})
+}
+
+// addCostToProductsTable adds what the shop pays its supplier for a product.
+func addCostToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Decimal("cost", 10, 2).Nullable()
 	})
 }
 

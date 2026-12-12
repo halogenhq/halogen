@@ -62,6 +62,9 @@ func (c *ColorColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.wrap && !list {
 		problems = append(problems, fmt.Errorf("the %s column shows one color, which Wrap doesn't apply to", field.Column))
 	}
+	if c.searchable && list {
+		problems = append(problems, fmt.Errorf("the %s column holds a list, which the search, matching text with LIKE, can't look in: leave Searchable off", field.Column))
+	}
 	color := &schema.ColorColumn{ColumnBase: base}
 	if c.copyable {
 		color.Copyable = new(true)
