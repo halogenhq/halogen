@@ -1,15 +1,15 @@
 //! Each resource of The Forge that the staff run from its own pages, walked through its list, pages
-//! and writes by the staff who run it, and refused to the staff whom its policy keeps out of it. The
-//! agenda items have none: the meetup form writes them.
+//! and writes by the staff who run it, and refused to the staff whom its policy keeps out of it. A
+//! meetup's agenda is walked under one meetup, whose Agenda page lists it.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 use app::admin::resources::{
-    CategoryResource, CommentResource, IssueResource, MeetupResource, PostResource, StaffResource, SubscriberResource,
-    TagResource, VenueResource,
+    AgendaItemResource, CategoryResource, CommentResource, IssueResource, MeetupResource, PostResource, StaffResource,
+    SubscriberResource, TagResource, VenueResource,
 };
-use app::models::{Category, Comment, Issue, Meetup, Post, Role, Subscriber, Tag, User, Venue};
+use app::models::{AgendaItem, Category, Comment, Issue, Meetup, Post, Role, Subscriber, Tag, User, Venue};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -75,6 +75,15 @@ async fn moderators_organise_the_meetups_that_viewers_read(app: Application) -> 
     let viewer = staff(Role::Viewer).await?;
     assert_resource_smoke::<MeetupResource>(&app, &moderator, [&viewer], async || Meetup::factory().create().await)
         .await
+}
+
+#[laravel::test]
+async fn editors_set_a_meetups_programme_that_moderators_read(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let meetup = Meetup::factory().create().await?;
+    let slot = async || AgendaItem::factory().for_(AgendaItem::meetup, &meetup).create().await;
+    assert_nested_resource_smoke::<AgendaItemResource>(&app, &editor, meetup.id, [&moderator], slot).await
 }
 
 #[laravel::test]
