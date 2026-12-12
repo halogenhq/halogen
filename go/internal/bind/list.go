@@ -298,6 +298,12 @@ const (
 	maxSearchTerms  = 50
 )
 
+// SearchPhrase trims and limits a whole-input search.
+func SearchPhrase(search string) string {
+	phrase := []rune(strings.TrimSpace(search))
+	return string(phrase[:min(len(phrase), maxSearchLength)])
+}
+
 // Search keeps b's records to those that search finds in searched's
 // columns, in its mode (D41), and reports whether a search engine found
 // more of them than the list reads. By default each term of search is
@@ -307,9 +313,8 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 	var words []string
 	if !searched.Whole {
 		words = searchTerms(search)
-	} else if strings.TrimSpace(search) != "" {
-		phrase := []rune(strings.TrimSpace(search))
-		words = []string{string(phrase[:min(len(phrase), maxSearchLength)])}
+	} else if phrase := SearchPhrase(search); phrase != "" {
+		words = []string{phrase}
 	}
 	if len(words) == 0 {
 		return b, false, nil

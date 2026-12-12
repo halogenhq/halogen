@@ -168,6 +168,7 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 	return []halogen.AnyResource{
 		posts,
 		Comments(),
+		Media(),
 		archivedPosts(posts),
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags").WithoutNavigation(),
