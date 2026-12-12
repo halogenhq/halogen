@@ -66,13 +66,14 @@ const (
 // queuedRun is a run of a queued action, as the request froze it: the
 // records' route keys and the versions that the list showed, the modal's
 // input as the request sent it, and where it started. A nested resource's
-// run names its parent resource and record, and a relation manager's its
-// owner in its origin.
+// run names its parent resource and record and its own slug, unbound, and a
+// relation manager's its owner in its origin.
 type queuedRun struct {
 	ID        string         `json:"id"`
 	Origin    origin         `json:"origin"`
 	Parent    string         `json:"parent,omitzero"`
 	ParentKey string         `json:"parentKey,omitzero"`
+	Nested    string         `json:"nested,omitzero"`
 	Action    string         `json:"action"`
 	Label     string         `json:"label"`
 	Kind      queuedKind     `json:"kind"`
@@ -192,8 +193,8 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	if nested, ok := pg.resource.(interface {
 		parentRecord() (AnyResource, any, string, string)
 	}); ok {
-		if parent, _, key, _ := nested.parentRecord(); parent != nil {
-			run.Parent, run.ParentKey = parent.Labels().Slug, key
+		if parent, _, key, slug := nested.parentRecord(); parent != nil {
+			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 		}
 	}
 	user := auth.User[U](r)
@@ -304,7 +305,7 @@ func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user 
 		if parent == nil {
 			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		nested, ok := p.nestedChild(parent, run.Origin.Resource).(nestedResource)
+		nested, ok := p.nestedChild(parent, run.Nested).(nestedResource)
 		if !ok {
 			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
