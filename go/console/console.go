@@ -9,10 +9,11 @@
 // custom page, make:halogen-widget, which writes a widget,
 // make:halogen-component, which writes a custom entry or a render hook's
 // component, make:halogen-plugin, which writes a plugin of the application's
-// own, make:halogen-user, which creates a user who logs in to the panels, and
-// halogen:doctor, which checks the panels against the database. The
-// application lists them in laravel.Options.Commands, once for its user type,
-// with the panels that halogen:doctor checks:
+// own, make:halogen-user, which creates a user who logs in to the panels,
+// halogen:doctor, which checks the panels against the database, and
+// halogen:prune, which deletes the panels' stale files. The application
+// lists them in laravel.Options.Commands, once for its user type, with the
+// panels that halogen:doctor checks and halogen:prune cleans:
 //
 //	Commands: console.Commands[models.User](admin.Panel()),
 //
@@ -67,6 +68,7 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 		&MakePlugin{},
 		&MakeUser[U]{},
 		&Doctor[U]{panels: panels},
+		&Prune[U]{panels: panels},
 	}
 }
 

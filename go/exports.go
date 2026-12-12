@@ -12,14 +12,19 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/oklog/ulid/v2"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/queue"
 	"go.laravel.com/rate"
+	"go.laravel.com/schedule"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
@@ -34,6 +39,10 @@ import (
 // filesDirectory is the directory of the files disk that holds the queued
 // exports' and imports' files, by user, panel, tenant and resource.
 const filesDirectory = "halogen-files"
+
+// defaultExportsRetention is how long the panel keeps the files of queued
+// exports and imports, unless ExportsRetention sets another.
+const defaultExportsRetention = 7 * 24 * time.Hour
 
 // finishTries is how many times the job that finishes a queued export or
 // import runs before the user is told that it failed, finishBackoff apart.
@@ -396,6 +405,9 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
+	if expired := p.expired(req, id); expired != nil {
+		return expired
+	}
 	disk := r.exportFiles(p).Use(req)
 	file, err := disk.ReadStream(req, originOf(req, p, r.labels.Slug).directory()+"/"+name)
 	if err != nil {
@@ -404,6 +416,90 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req), File: name})
 
 	return web.Attachment(r.labels.Slug+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+}
+
+// ExportsRetention keeps the files of queued exports and imports, the
+// downloads that their notifications link to and the rows that an import
+// failed on, for retention rather than a week, as in
+// ExportsRetention(30 * 24 * time.Hour). A download of an older file
+// answers that it expired, even before Prune deletes it. A retention that
+// isn't positive fails the panel's boot.
+func (p *Panel[U]) ExportsRetention(retention time.Duration) *Panel[U] {
+	if retention <= 0 {
+		p.checks.problem(fmt.Errorf("the exports' retention %s isn't positive", retention))
+	}
+	p.exportsRetention = retention
+
+	return p
+}
+
+// retention returns how long the panel keeps the files of queued exports
+// and imports.
+func (p *Panel[U]) retention() time.Duration {
+	if p.exportsRetention == 0 {
+		return defaultExportsRetention
+	}
+
+	return p.exportsRetention
+}
+
+// expired answers that the file whose name starts with id, the ULID that
+// the panel named it with, expired, a 410, once it is older than the
+// panel's ExportsRetention, whether Prune deleted it yet or not, and
+// returns nil for a file that the panel keeps. Inertia's error page shows a
+// 410 by its reason alone, so the panel renders its own.
+func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
+	written, err := ulid.Parse(id)
+	if err != nil || date.Now(ctx).Sub(written.Timestamp()) <= p.retention() {
+		return nil
+	}
+	days := (p.retention() + 24*time.Hour - 1) / (24 * time.Hour)
+	message := p.trans(ctx, "exports.expired", map[string]string{"days": strconv.FormatInt(int64(days), 10)})
+
+	return inertia.Render(errorPage, inertia.Props{"error": map[string]any{"status": http.StatusGone, "message": message}}).
+		WithStatus(http.StatusGone)
+}
+
+// Prune deletes the panel's stale files and returns how many it deleted:
+// the uploads that no save took within their day, and the files of queued
+// exports and imports last written more than its ExportsRetention ago, on
+// the panel's files disk and each disk that an export's or an import's
+// FileDisk names. The panel runs it every hour on the application's
+// schedule, and halogen:prune at once.
+func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
+	deleted, err := files.Prune(ctx, p.files())
+	if err != nil {
+		return deleted, err
+	}
+	disks := []string{p.filesDisk}
+	for _, resource := range p.resources {
+		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
+			for _, disk := range transfers.transferDisks() {
+				if !slices.Contains(disks, disk[1]) {
+					disks = append(disks, disk[1])
+				}
+			}
+		}
+	}
+	for _, disk := range disks {
+		pruned, err := files.PruneOlder(ctx, files.Storage{Disk: disk}, filesDirectory, p.retention())
+		deleted += pruned
+		if err != nil {
+			return deleted, err
+		}
+	}
+
+	return deleted, nil
+}
+
+// schedulePrune runs Prune every hour on the application's schedule.
+func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
+	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
+		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
+			_, err := p.Prune(ctx)
+			return err
+		}).Hourly().WithoutOverlapping()
+	})
 }
 
 func isAlphanumeric(text string) bool {

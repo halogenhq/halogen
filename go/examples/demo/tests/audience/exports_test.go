@@ -2,10 +2,12 @@ package audience
 
 import (
 	"bytes"
+	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/model"
@@ -171,4 +173,57 @@ func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {
 	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Format: "pdf"}).
 		AssertUnprocessable().
 		AssertJSONPath("errors.format.0", "Choose one of the export's kinds of file.")
+}
+
+func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ann, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := queuetest.New(client)
+	admin := actAs(client.Client.NewBrowser(), "admin")
+	choice := halogentest.ExportChoice{Columns: []string{"email"}, Keys: []string{strconv.FormatInt(ann.ID, 10)}}
+	halogentest.Export(admin, "/admin/forge/subscribers", choice).AssertRedirect("/admin/forge/subscribers")
+	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
+	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	files := client.Disk("local")
+	var written []string
+	for path, err := range files.AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		written = append(written, path)
+	}
+	if len(written) != 1 {
+		t.Fatalf("the files disk holds %v, not the workbook alone", written)
+	}
+	link := "/admin/forge/subscribers/exports/" + written[0][strings.LastIndex(written[0], "/")+1:]
+
+	client.Travel(24 * time.Hour)
+	client.Command("halogen:prune").AssertSuccessful()
+	admin.Get(link).AssertOK()
+
+	// Past its retention, the link says that the workbook expired, before
+	// the prune deletes it and after.
+	client.Travel(48 * time.Hour)
+	for range 2 {
+		admin.Get(link).
+			AssertStatus(http.StatusGone).
+			AssertInertia("Halogen/Error").
+			AssertProp("error.message", "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.")
+		client.Command("halogen:prune").AssertSuccessful()
+	}
+	files.AssertMissing(written[0])
 }

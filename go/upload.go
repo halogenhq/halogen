@@ -22,7 +22,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
-	"go.laravel.com/schedule"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -151,17 +150,6 @@ func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
 // files returns where the panel's uploads wait.
 func (p *Panel[U]) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
-}
-
-// pruneUploads schedules the hourly prune of the uploads that no save took
-// within their day.
-func (p *Panel[U]) pruneUploads(app *laravel.Registrar) {
-	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
-		s.Call("halogen:"+p.id+":prune-uploads", func(ctx context.Context) error {
-			_, err := files.Prune(ctx, p.files())
-			return err
-		}).Hourly().WithoutOverlapping()
-	})
 }
 
 // uploadRequest is the body of POST {panel}/uploads, as the contract's

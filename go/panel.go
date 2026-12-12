@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"io/fs"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -46,6 +47,7 @@ type Panel[U auth.Authenticatable] struct {
 	filesDisk             string
 	allowsPublicFilesDisk bool
 	maxPendingUploadBytes int64
+	exportsRetention      time.Duration
 	loginRateLimit        *rate.Limit
 	sessionLock           sessionLock
 	shell                 panelShell[U]
@@ -263,7 +265,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
-	p.pruneUploads(app)
+	p.schedulePrune(app)
 	p.registerTransfers(app)
 
 	return nil

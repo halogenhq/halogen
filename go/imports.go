@@ -669,6 +669,9 @@ func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Resp
 	if len(id) != 26 || !isAlphanumeric(id) || r.authorizeImport(req) != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	if expired := p.expired(req, id); expired != nil {
+		return expired
+	}
 	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(originOf(req, p, r.labels.Slug), id))
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
