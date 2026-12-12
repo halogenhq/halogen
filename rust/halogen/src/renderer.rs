@@ -303,7 +303,7 @@ fn manifest<R: Renderer>() -> Option<Arc<Manifest>> {
 }
 
 /// The manifest's key of the page `component` of a renderer whose pages are in `pages` with the
-/// file extension `extension`, as `src/pages/Resources/Index.tsx` for `Halogen/Resources/Index`.
+/// file extension `extension`, as `src/pages/Resources/Index.{extension}` for `Halogen/Resources/Index`.
 pub(crate) fn page_entry(pages: &str, extension: &str, component: &str) -> Option<String> {
     let name = component.strip_prefix("Halogen/")?;
     Some(format!("{pages}/{name}.{extension}"))
