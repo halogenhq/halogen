@@ -80,7 +80,7 @@ Undo uses its offer once and restores the fields through the resource's update p
 | Some records restored | A warning that counts the changed and the refused records |
 | Nothing restored | **Nothing undone.** |
 
-The rows change back on the server's answer, since only the server holds the earlier values. Turning a resource's version check off with `without_version_check` removes the protection against overwriting later edits. A nested resource's automatic Undo URL lacks its parent, so a nested resource offers none, and neither does a relation manager whose related resource is nested. Actions on no record and queued actions reject `undoable`.
+The rows change back on the server's answer, since only the server holds the earlier values. Turning a resource's version check off with `without_version_check` removes the protection against overwriting later edits. A nested resource's Undo URL sits under its parent record, as its pages do. A relation manager whose related resource is nested offers none, since its Undo URL would name that resource without a parent record. Actions on no record and queued actions reject `undoable`.
 
 ## Undo with another action
 

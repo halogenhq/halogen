@@ -1,6 +1,6 @@
 ---
 title: Smoke-test every resource
-description: Exercise basic resource access and writes for each role, then check panel boot.
+description: Exercise basic resource access and writes for each role, nested resources under a parent record included, then check panel boot.
 type: how-to
 related:
   - testing/index
@@ -45,7 +45,7 @@ async fn admins_keep_the_products_that_staff_read(
 
 ## Check what each role is refused
 
-Add users with denied abilities through the smoke assertion’s denied-user argument. The checks verify refusals as well as successful requests; keep explicit domain assertions for important forbidden changes.
+Add users with denied abilities through the smoke assertion's denied-user argument. The checks verify refusals as well as successful requests; keep explicit domain assertions for important forbidden changes.
 
 ## Read a failure
 
@@ -55,9 +55,11 @@ A smoke failure identifies the resource, user and operation. Check factory valid
 the `orders` smoke test failed at an update with the edit page's input, which answered 422
 ```
 
-## Smoke-test what the call can't reach
+## Smoke-test a nested resource [#smoke-test-what-the-call-cant-reach]
 
-Add focused requests for nested resources under `under::<OrderResource>(&order.number)` and select other panels with `panel::<P>()`. Test application-specific actions, filters and relationships separately.
+A [nested resource's](../resources/nested-resources.md) pages live under a parent record, so its smoke test names that record's route key: `assert_nested_resource_smoke::<OrderItemResource>(&app, &admin, &order.number, [&staff], item).await?` walks the list, pages and writes under `/admin/orders/{order}/order-items`. Its factory creates records of that parent, as `async || OrderItem::factory().for_(OrderItem::order, &order).create().await` does, since a record of another parent is a `404` there. `assert_resource_smoke` on a nested resource panics with the nested form to call.
+
+Select other panels with `panel::<P>()`, and test application-specific actions, filters and relationships with focused requests.
 
 ## Check that the panel boots
 
@@ -95,5 +97,6 @@ async fn the_doctor_finds_nothing(app: Application) {
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- How-to: [Nest a resource under its parent](../resources/nested-resources.md)
+- Testing: [Test resource pages and writes](resources.md)
+- Reference: [Testing helpers and assertions](reference.md)

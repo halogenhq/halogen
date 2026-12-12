@@ -318,7 +318,7 @@ Select the owner record with `relation_manager::<R, M>(key)` and send the manage
 
 ## Test a nested resource
 
-Use `under::<OrderResource>(&order.number)` before the nested resource helpers. Parent context shapes URLs and limits records. Test another parent’s key as well as a valid child, and check the nested pages’ navigation.
+Use `under::<OrderResource>(&order.number)` before the helpers of a [nested resource](../resources/nested-resources.md). Every request then goes under the order: the pages and writes, the record and bulk actions, `update_column`, the exports and `export_rows`, the saved views and the uploads, and `resource::<R>()` on a page accepts the bound slug, as `orders/10263/order-items`. Test a child under another parent's key, which answers `404`, as well as a valid child. A page's `subNavigationBadges` loads after it, so read the parent's sub-navigation badge with `reload_only(&["subNavigationBadges"])`.
 
 ## Open a create page with values
 

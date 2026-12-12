@@ -140,7 +140,7 @@ Deletion through the browser is an action POST. The bearer API's DELETE operatio
 
 Under `{panel}/{resource}/{key}/relations/{relation}`, POST creates a related record; GET and PATCH on `/{related}` load or save one. Row actions use `/{related}/actions/{action}`, bulk actions `/bulk-actions/{action}` and attach or associate actions `/actions/{action}`. Select options use `/fields/{field}/options` or `/actions/{action}/fields/{field}/options`.
 
-Record pages and relation pages use `{panel}/{resource}/{key}/{page}`. A nested resource's list and store use that same parent prefix, with `/create`, `/{record}`, `/{record}/edit` and `/{record}/actions/{action}` beneath it. Parent scope is checked before a child record is exposed.
+Record pages and relation pages use `{panel}/{resource}/{key}/{page}`. A nested resource's list and store use that same parent prefix, and every route of a resource of its own follows beneath it: `/create`, `/{record}`, `/{record}/edit`, `/{record}/actions/{action}`, `/{record}/columns/{column}`, `/bulk-actions/{action}`, `/exports`, `/imports`, `/saved-views`, `/form-state`, `/form-actions/{name}` and the select options. The parent record is checked within its resource's scope before a child record is exposed, and the nested resource's slug alone, without a parent record, answers `404`.
 
 ## Discussions
 
