@@ -1,5 +1,6 @@
-# The Forge, built for x86_64 Linux and copied in as is: no step runs inside the image while it builds.
-FROM --platform=linux/amd64 debian:trixie-slim
+# The Forge, built on the demo workflow's Ubuntu 26.04 runner and copied in as is: no step runs inside the image while it
+# builds, and the binary needs the C library it was linked against.
+FROM --platform=linux/amd64 ubuntu:26.04
 WORKDIR /app
 COPY app/ /app/
 ENV APP_NAME="The Forge" \
