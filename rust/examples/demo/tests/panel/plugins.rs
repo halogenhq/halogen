@@ -1,14 +1,15 @@
 //! The panel's plugins: the Redirects plugin, the crate `halogen-redirects` of the demo's workspace,
 //! conforms to the plugin contract, with its banner's props what `redirects-notice.schema.json` in
 //! the plugin's crate describes, and it adds its banner on the edit pages of posts, its asset module
-//! and its Search Console link to the shell of the staff it shows to, and its Check a link page,
-//! under the group that the magazine gives it in code. The plugin's code reads the value that
+//! and its Search Console link to the shell of the staff it shows to, under the desk of the cluster
+//! that the magazine files its resource and its Check a link page in. The plugin's code reads the value that
 //! the panel added. Misuse that names the plugin fails at boot: the plugin added twice, a slug of the
 //! panel's that the plugin takes, and widgets whose component none of the plugin's asset modules
 //! lists, whose fixtures are a plugin and a resource of this test. The crate's own tests cover the
 //! rest of the plugin, its boot among them.
 
 use app::admin::dashboard::AdminDashboard;
+use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
 use app::admin::resources::PostResource;
 use app::admin::widgets::NextMeetupData;
@@ -43,14 +44,15 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
     );
 }
 
-/// Files categories under `redirects`, the Redirects plugin's path.
+/// Files categories under `website/redirects`, where the magazine files the Redirects plugin's list.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     user = User,
-    slug = "redirects"
+    slug = "redirects",
+    cluster = WebsiteCluster
 )]
 impl CategoryRedirectResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -70,8 +72,8 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
     assert_eq!(
         boot_report(&panel().resource::<CategoryRedirectResource>()),
         "the panel at `/admin` can't boot:
-- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
-         first would be reachable: give each its own"
+- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `website/redirects`, so only \
+         the first would be reachable: give each its own"
     );
 }
 
@@ -231,7 +233,7 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn the_plugins_page_and_link_file_under_the_group_that_the_magazine_gives_them(
+async fn the_plugins_link_files_under_the_desk_of_the_cluster_that_holds_its_pages(
     app: Application,
 ) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
@@ -241,8 +243,8 @@ async fn the_plugins_page_and_link_file_under_the_group_that_the_magazine_gives_
         .prop("panel.navigation")
         .cloned()
         .expect("the panel shares its navigation");
-    for label in ["Check a link", "Search Console"] {
-        let group = groups
+    let group_of = |label: &str| {
+        groups
             .as_array()
             .into_iter()
             .flatten()
@@ -251,8 +253,14 @@ async fn the_plugins_page_and_link_file_under_the_group_that_the_magazine_gives_
                     .as_array()
                     .is_some_and(|items| items.iter().any(|item| item["label"] == label))
             })
-            .unwrap_or_else(|| panic!("editors find {label}"));
-        assert_eq!(group["label"], "Administration", "{label}");
+            .map(|group| group["label"].clone())
+    };
+    for label in ["Website", "Search Console"] {
+        assert_eq!(group_of(label), Some(json!("Administration")), "{label}");
+    }
+    // The cluster's sub-navigation lists them, and the sidebar doesn't.
+    for label in ["Redirects", "Check a link"] {
+        assert_eq!(group_of(label), None, "{label}");
     }
     Ok(())
 }

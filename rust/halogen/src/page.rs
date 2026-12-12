@@ -566,6 +566,8 @@ pub(crate) type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<
 /// [`Panel::custom_page_with`]: crate::Panel::custom_page_with
 pub struct PageOptions<U> {
     slug: Option<String>,
+    /// The cluster in place of the page's.
+    cluster: Option<ClusterInfo>,
     title: Option<Label>,
     label: Option<Label>,
     /// The group in place of the page's, `Some(None)` for none.
@@ -589,6 +591,7 @@ impl<U> PageOptions<U> {
     pub(crate) fn new() -> Self {
         Self {
             slug: None,
+            cluster: None,
             title: None,
             label: None,
             group: None,
@@ -600,6 +603,16 @@ impl<U> PageOptions<U> {
     /// The page's path segment in this panel, under its cluster's when it joins one.
     pub fn slug(mut self, slug: impl Into<String>) -> Self {
         self.slug = Some(slug.into());
+        self
+    }
+
+    /// Files the page in `cluster` in this panel, in place of its own, such as
+    /// `ClusterInfo::of::<WebsiteCluster>()`: its path goes under the cluster's, as
+    /// `/admin/website/check-link`, and its item into the cluster's sub-navigation. A plugin's page
+    /// joins a cluster of the application's this way, which its own declaration can't name. A page in
+    /// a cluster takes no navigation group, since the cluster's item has one.
+    pub fn cluster(mut self, cluster: ClusterInfo) -> Self {
+        self.cluster = Some(cluster);
         self
     }
 
@@ -649,10 +662,32 @@ impl<U> PageOptions<U> {
         self
     }
 
-    /// The page's path under the panel: the options' slug or else `slug`, under `cluster`'s path.
+    /// The page's path under the panel: the options' slug or else `slug`, under the path of the
+    /// options' cluster, or else of `cluster`, the page's own.
     pub(crate) fn path(&self, slug: &str, cluster: Option<ClusterInfo>) -> String {
         let slug = self.slug.as_deref().unwrap_or(slug);
-        cluster.map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
+        self.cluster_or(cluster)
+            .map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
+    }
+
+    /// The options' cluster, or else `cluster`, the page's own.
+    pub(crate) fn cluster_or(&self, cluster: Option<ClusterInfo>) -> Option<ClusterInfo> {
+        self.cluster.or(cluster)
+    }
+
+    /// What keeps the page `name` from booting in this panel: a cluster and a navigation group both
+    /// set, since a member of a cluster shows in the cluster's sub-navigation.
+    pub(crate) fn problem(&self, name: &str) -> Option<String> {
+        let (Some(cluster), Some(Some(group))) = (self.cluster, self.group) else {
+            return None;
+        };
+        Some(format!(
+            "the page `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
+             cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the \
+             group to the cluster instead",
+            cluster.name(),
+            group.label()
+        ))
     }
 
     /// The options' title, or else the page's `title`.
@@ -950,7 +985,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        P::CLUSTER
+        self.options.cluster_or(P::CLUSTER)
     }
 
     fn routes(&self, route: &mut Router) {
@@ -1830,6 +1865,42 @@ mod tests {
             active_icon: None,
         };
         options.navigation(navigation).group.map(HasLabel::label)
+    }
+
+    struct Website;
+
+    impl crate::Cluster for Website {
+        const SLUG: &'static str = "website";
+        const TITLE: &'static str = "Website";
+    }
+
+    #[test]
+    fn a_registrations_cluster_takes_the_page_under_its_path_in_place_of_the_pages_own() {
+        let website = ClusterInfo::of::<Website>();
+        let filed = PageOptions::<()>::new().cluster(website);
+        assert_eq!(filed.path("check-link", None), "website/check-link");
+        assert_eq!(filed.slug("links").path("check-link", None), "website/links");
+        assert_eq!(PageOptions::<()>::new().path("check-link", None), "check-link");
+        assert_eq!(
+            PageOptions::<()>::new().path("check-link", Some(website)),
+            "website/check-link"
+        );
+        assert!(
+            PageOptions::<()>::new()
+                .cluster(website)
+                .problem("CheckLinkPage")
+                .is_none()
+        );
+        let grouped = PageOptions::<()>::new().cluster(website).navigation_group(&EVENTS);
+        assert_eq!(
+            grouped
+                .problem("CheckLinkPage")
+                .as_deref()
+                .map(|problem| problem.split(':').next()),
+            Some(Some(
+                "the page `CheckLinkPage` joins the cluster `Website` and the navigation group `Events` in this panel"
+            ))
+        );
     }
 
     #[test]

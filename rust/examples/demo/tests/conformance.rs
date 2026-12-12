@@ -121,6 +121,7 @@ cases! {
     pages_schema_page_submit => "pages/schema-page-submit",
     security_content_security_policy => "security/content-security-policy",
     pages_custom_page_handler => "pages/custom-page-handler",
+    pages_plugin_resource_in_cluster => "pages/plugin-resource-in-cluster",
     nested_bulk_action => "nested/bulk-action",
     nested_cell_write => "nested/cell-write",
     nested_other_parent => "nested/other-parent",

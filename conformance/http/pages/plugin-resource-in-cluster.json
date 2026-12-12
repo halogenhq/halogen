@@ -1,0 +1,50 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and, on the list, its breadcrumb; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/redirects" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "slug": "website/redirects",
+                        "breadcrumbs": [{ "title": "Website", "url": "http://localhost/admin/forge/website" }],
+                        "$etc": true
+                    },
+                    "subNavigation": [
+                        { "label": "Settings", "icon": "settings", "url": "http://localhost/admin/forge/website/settings", "isActive": false },
+                        { "label": "Redirects", "icon": "arrow-right-left", "url": "http://localhost/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Check a link", "icon": "search", "url": "http://localhost/admin/forge/website/check-link", "isActive": false }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/check-link" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "page": { "slug": "website/check-link", "title": "Check a link", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/redirects" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/check-link" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/redirects", "persona": "author" },
+            "response": { "status": 403 }
+        }
+    ]
+}

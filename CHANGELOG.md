@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `ResourceConfiguration` files a registration in a cluster or a navigation group with its icon and sort, and `PageOptions::cluster` files a page in a cluster, so a plugin's resource and page join the application's clusters; `TestPanel::in_cluster` reaches them.
 - A resource's `page_heading` may take a `RecordLessPage`, which words the list and the create page alone and loads no record on the edit and View pages.
 - `make:halogen-plugin --crate --migration` writes a plugin's migration, `build.rs` and its registration, with CI on SQLite, PostgreSQL, MySQL and MariaDB.
 - `contract/v1` defines schema, page and shared props, records, paginators, flash, errors, queries, uploads, broadcasts, catalogs and icons in JSON Schema 2020-12.
@@ -41,6 +42,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A member of a cluster that takes a navigation group fails the boot, since the cluster's item holds the group.
+- The Redirects plugin's `post_id` is a `foreign_id`, which the application's migration constrains, and its listener that forgot a deleted post's links is gone.
 - `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.
 - `halogen_schema::names` replaces framework `Str` helpers and type paths; `HttpLog` and `HTTPLog` both produce `http-log`, preserving IDs without capital runs.
 - Tab, wizard-step, lazy-section, relation-group, URL-action, client-action and notification-action keys follow the same label naming rule.

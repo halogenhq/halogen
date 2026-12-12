@@ -2,16 +2,16 @@
 
 The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
 
-It is The Forge's plugin, the crate of the demo's workspace that shows how a plugin crate is laid out: `make:halogen-plugin --crate` writes the same layout. Halogen's release publishes only the crates that Halogen ships, so this one is `publish = false`, and everything else about it is ready to publish.
+It is The Forge's plugin, the crate of the demo's workspace that shows how a plugin crate is laid out: `make:halogen-plugin --crate --migration` writes the same layout. Halogen's release publishes only the crates that Halogen ships, so this one is `publish = false`, and everything else about it is ready to publish.
 
 ## What it adds
 
-- The `Redirect` resource, with its model, its migration, its policy and a column of the post that each kept link belongs to.
+- The `Redirect` resource, with its model, its migration, its policy and a column of the post that each kept link belongs to, by the post's key.
 - The Check a link page, which tells where a link leads, pasted whole or as its path.
 - A link to the website's Search Console property, for the editors.
 - A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link and lists the old links that still lead to that post.
 - The editors' notice at the end of the sidebar's navigation of the redirects that lead nowhere, with their list as a CSV file at `GET {panel}/redirects/broken-links`.
-- The listeners that keep a renamed post's old link, refuse a new post a link that leads elsewhere and forget a deleted post's links, in the save's transaction.
+- The listeners that keep a renamed post's old link and refuse a new post a link that leads elsewhere, in the save's transaction.
 
 Its custom elements are plain ES modules in `dist/`, which every renderer hosts, and the crate embeds them, so an application builds nothing.
 
@@ -47,19 +47,42 @@ impl PostLinks for PostResource {
 }
 ```
 
-Then add the plugin to the panel, and run the migration:
+Then add the plugin to the panel. `cluster::<C>()` files the redirects and Check a link in one of the application's clusters, under its path and in its sub-navigation, and the link to Search Console under the cluster's sidebar group:
 
 ```rust
 Panel::new(AdminPolicy::view_panel)
     .resource::<PostResource>()
-    .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
+    .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
 ```
+
+`navigation_group(&Desk::Administration)` files all three under a sidebar group instead. Without either, they lead the sidebar.
+
+The panel adds the plugin's migration and listeners to the application, so the application registers no provider of the plugin's. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the crate names no driver, and the application's driver feature completes the one that its models need.
+
+## Constrain the posts' keys
+
+A kept link holds its post's key in `post_id`, which the plugin's migration leaves without a foreign key, since the plugin doesn't know the application's posts table. Add the foreign key in a migration of the application's, which sorts after the plugin's, so that the database removes a deleted post's kept links and leaves the editors' own redirects:
+
+```rust
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .alter("redirects", |table| {
+            table
+                .foreign(["post_id"])
+                .references("posts", ["id"])
+                .cascade_on_delete();
+        })
+        .await
+}
+```
+
+Then run the migrations:
 
 ```shell
 cargo run -- migrate
 ```
-
-The panel adds the plugin's migration and listeners to the application, so the application registers no provider of the plugin's. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the crate names no driver, and the application's driver feature completes the one that its models need.
 
 ## Configuration
 
@@ -92,7 +115,7 @@ DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects cargo test -p haloge
 DATABASE_URL=mariadb://root:password@127.0.0.1:3306/redirects cargo test -p halogen-redirects
 ```
 
-The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine.
+The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The tests' fixture migrations create a posts table and add the foreign key above, as an application does.
 
 The tests sit in the library rather than in `tests/`, since they implement the plugin's `RedirectsUser` for Halogen's `FixtureUser`, which only the crate of the trait may do. `assert_plugin_conforms_in` among them checks the banner's props against `resources/js/halogen/redirects-notice.schema.json`, which the plugin's `MANIFEST_DIR` points an application's conformance test to as well.
 

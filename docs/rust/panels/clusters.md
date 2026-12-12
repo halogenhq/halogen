@@ -13,7 +13,7 @@ prerequisites:
 filament: Clusters
 ---
 
-Group the catalog's work beneath one Catalog item while each member keeps its own policy and pages. The members are registered [resources](../resources/index.md), [schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md).
+Group the catalog's work beneath one Catalog item while each member keeps its own policy and pages. The members are registered [resources](../resources/index.md), [schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md), your own or a plugin's.
 
 ## Declare the cluster
 
@@ -166,6 +166,35 @@ impl CustomPage for StockCountPage {
 
 A [dashboard](../widgets/dashboards.md) sets the same constant on its `PanelPage`, beside its `SLUG`, and opens at `/admin/catalog/<slug>` with the cluster's breadcrumbs and sub-navigation around its widgets. The home dashboard, whose slug is empty, lives at the panel's own path and joins no cluster: the boot refuses one that names a cluster.
 
+## File a registration in a cluster
+
+A resource or page whose declaration can't name your cluster, such as a [plugin's](../plugins/reference.md), joins it through its registration in your panel.
+
+A page's registration takes the cluster in `page_with` or `custom_page_with`, as `page_with::<CheckLinkPage>(|page| page.cluster(ClusterInfo::of::<CatalogCluster>()))`. It then lives under the cluster's path and in its sub-navigation, as if it named the cluster itself.
+
+A resource's registration takes it from its [configuration](../resources/labels-and-urls.md#register-a-configured-resource): a `ResourceConfiguration` whose `cluster` returns one files the registration in it, under the cluster's path, in place of any cluster that the resource declares. `navigation_group`, `navigation_icon` and `navigation_sort` place a registration outside a cluster the same way. A plugin keeps such a configuration and fills it from its own builder:
+
+```rust,standalone_crate {title="src/placement.rs"}
+# use app::*;
+use halogen::ResourceConfiguration;
+use halogen::cluster::ClusterInfo;
+
+/// Where the application files the plugin's resource: the cluster that it gives the plugin.
+#[derive(Default)]
+pub struct Placement {
+    cluster: Option<ClusterInfo>,
+}
+
+impl ResourceConfiguration for Placement {
+    fn cluster(&self) -> Option<ClusterInfo> {
+        self.cluster
+    }
+}
+# fn main() {}
+```
+
+The plugin's builder takes the cluster as a type, as `cluster::<C: Cluster>()`, keeps `ClusterInfo::of::<C>()`, and registers its resource with `configured_resource(Resource::with_configuration(placement))`. In tests, `app.halogen().in_cluster::<CatalogCluster>()` sends the requests of the resources and pages that declare no cluster to their pages under the cluster's path.
+
 ## Order the sub-navigation
 
 Members sort by their navigation sort, then in the panel's order, resources before pages. The sub-navigation lists the resources whose `view_any` allows the user and the pages and dashboards whose policy does. `navigation = false` on a resource or a schema page, and `SHOULD_REGISTER_NAVIGATION = false` on a custom page or a dashboard, leave out the member's item and keep its routes.
@@ -240,6 +269,7 @@ A cluster doesn't combine its members' policies: access to Products grants no ac
 
 - two clusters at one slug, an empty label or breadcrumb, and a member whose path collides with another route;
 - the home dashboard in a cluster;
+- a member that takes a navigation group, from its registration or its configuration, since the cluster's item holds the group;
 - a navigation item that names a member, which shows in the cluster's sub-navigation rather than the sidebar;
 - `NavigationItem::cluster` for a cluster that none of the panel's resources and pages joins.
 
@@ -249,5 +279,6 @@ A cluster doesn't combine its members' policies: access to Products grants no ac
 
 - How-to: [Organize the navigation](navigation.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Register a configured resource](../resources/labels-and-urls.md#register-a-configured-resource)
 - Reference: [Resource definition](../resources/definition.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

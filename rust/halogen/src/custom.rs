@@ -1003,7 +1003,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        P::CLUSTER
+        self.options.cluster_or(P::CLUSTER)
     }
 
     fn routes(&self, route: &mut Router) {

@@ -413,7 +413,8 @@ pub(crate) fn page_props<U: PanelUser>(
 
 /// What keeps the panel's clusters from booting: two cluster types at one slug, a resource of a
 /// cluster whose path isn't under the cluster's, a nested resource in a cluster, whose pages live
-/// under its parent record, and an empty label.
+/// under its parent record, a member of a cluster with a navigation group, which the cluster's own
+/// item has, and an empty label.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<ClusterInfo> = Vec::new();
@@ -446,6 +447,15 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         let Some(cluster) = resource.identity().cluster() else {
             continue;
         };
+        if let Some(group) = resource.navigation().navigation_group() {
+            problems.push(format!(
+                "the resource `{}` joins the cluster `{}` and the navigation group `{group}`: a member of a \
+                 cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give \
+                 the group to the cluster instead",
+                resource.identity().slug(),
+                cluster.name()
+            ));
+        }
         if resource.identity().parent_model().is_some() {
             problems.push(format!(
                 "the resource `{}` is nested under a parent's records and joins the cluster `{}`: its pages \
