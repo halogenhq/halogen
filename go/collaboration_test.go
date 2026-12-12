@@ -263,6 +263,9 @@ func TestADraftThatCantBeSettledKeepsTheUploadsOfItsTokens(t *testing.T) {
 
 		panel.settleAttachments(ctx, "posts", attached)
 
+		if test.drafts.failure != nil {
+			client.AssertReported(test.drafts.failure)
+		}
 		if waits, _ := disk.Use(ctx).Exists(ctx, upload.path); waits == test.settles {
 			t.Errorf("%s: the upload waits %v", name, waits)
 		}
