@@ -422,8 +422,9 @@ func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []
 		if err != nil {
 			t.Fatal(err)
 		}
+		bound.Action.LabelCreate("post")
 		action := bound.Action.Schema
-		action.Label = translator.Message(i18n.English, bound.Action.LabelKey)
+		action.Label = i18n.Replace(translator.Message(i18n.English, bound.Action.LabelKey), bound.Action.LabelReplace)
 		shown.Table.HeaderActions = append(shown.Table.HeaderActions, schema.ActionItem{Action: &action})
 	}
 	listed["resource"] = shown
@@ -436,7 +437,8 @@ func relationManagerActions(t testing.TB) []any {
 		managerCase(t, "a many-to-many manager's create, attach, edit and detach",
 			[]halogen.ActionItem{action.NewCreateAction(), action.NewAttachAction()},
 			[]halogen.ActionItem{action.NewEditAction(), action.NewDetachAction()},
-			roleNamed("button", "actions.create"), roleNamed("button", "actions.attach"),
+			map[string]any{"role": "button", "name": map[string]any{"message": "resources.actions.new", "replace": map[string]any{"label": "post"}}},
+			roleNamed("button", "actions.attach"),
 			roleNamed("button", "actions.edit"), openRowActions,
 		),
 		managerCase(t, "a one-to-many manager's associate, delete and dissociate",

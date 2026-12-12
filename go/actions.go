@@ -181,7 +181,7 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 		case item.Action != nil:
 			action := item.Action.Schema
 			if item.Action.LabelKey != "" {
-				action.Label = translate(ctx, item.Action.LabelKey)
+				action.Label = translate(ctx, item.Action.LabelKey, item.Action.LabelReplace)
 			}
 			if len(item.Action.Adjustments) > 0 {
 				modal, err := bind.Adjust(ctx, item.Action.Adjustments, schema.Form{Components: action.Schema})
@@ -206,19 +206,20 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 }
 
 // translate returns the message of key in ctx's locale, by the panel's
-// catalogs on a panel's request, or else in en.
-func translate(ctx context.Context, key string) string {
+// catalogs on a panel's request, or else in en, with each :name placeholder
+// replaced by its value in replace.
+func translate(ctx context.Context, key string, replace map[string]string) string {
 	if panel, ok := ctx.Value(panelKey{}).(interface {
 		trans(ctx context.Context, key string, replace map[string]string) string
 	}); ok {
-		return panel.trans(ctx, key, nil)
+		return panel.trans(ctx, key, replace)
 	}
 	translator, err := english()
 	if err != nil {
 		return key
 	}
 
-	return translator.Message(i18n.English, key)
+	return i18n.Replace(translator.Message(i18n.English, key), replace)
 }
 
 // english is the translator of Halogen's en catalog alone.
