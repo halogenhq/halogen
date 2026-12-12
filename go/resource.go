@@ -1236,7 +1236,7 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 	}
 	builder := r.scoped(ctx)
 	if query.Search != nil {
-		builder = bind.Search(ctx, builder, list.Searchable, list.SearchRelated, *query.Search)
+		builder = bind.Search(ctx, builder, list.Searched(), *query.Search)
 	}
 
 	return bind.Narrow(ctx, builder, list, query)

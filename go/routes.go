@@ -35,6 +35,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.csp-reports")).
 			Limits(web.Limits{Body: 64 << 10})
 	}
+	p.readinessRoute(route)
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")

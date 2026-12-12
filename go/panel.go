@@ -37,6 +37,7 @@ type Panel[U auth.Authenticatable] struct {
 	resources             []AnyResource
 	tenancy               tenancy[U]
 	encryptHistory        bool
+	readiness             bool
 	databaseTransactions  bool
 	createPageRedirect    RedirectPage
 	editPageRedirect      RedirectPage

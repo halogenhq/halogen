@@ -7,6 +7,7 @@ package bootstrap
 import (
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 
@@ -19,13 +20,14 @@ import (
 	"shop/models"
 )
 
-// Options returns Shop's application: SQLite or PostgreSQL, as DATABASE_URL
-// says, Halogen's commands for its users, and the admin panel at /admin with
-// the renderer whose bundle it serves and the notifications under its bell.
+// Options returns Shop's application: PostgreSQL, MySQL, MariaDB or SQLite,
+// as DATABASE_URL says, Halogen's commands for its users, and the admin panel
+// at /admin with the renderer whose bundle it serves and the notifications
+// under its bell.
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes:     laravel.Routes{Health: "/up"},
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
 		Seeders:    seeders.All,
 		Commands:   console.Commands[models.User](),

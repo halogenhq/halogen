@@ -120,6 +120,12 @@ func (n *Notifications) mine(user string) *db.Query {
 	return db.Table(n.table).WhereEq("user_id", user)
 }
 
+// HasTable reports whether the database on ctx has the table that keeps the
+// notifications.
+func (n *Notifications) HasTable(ctx context.Context) (bool, error) {
+	return db.From(ctx).Schema().HasTable(ctx, n.table)
+}
+
 // UnreadCount returns how many of user's notifications are unread.
 func (n *Notifications) UnreadCount(ctx context.Context, user string) (int, error) {
 	return n.mine(user).WhereNull("read_at").Count(ctx)

@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -384,12 +385,12 @@ func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to 
 		columns = append(columns, a.column)
 	}
 	rows := a.query.WhereGe(t.date, from).WhereLt(t.date, to).Select(columns...)
-	dialect := db.From(ctx).Dialect()
+	d := db.From(ctx).Dialect()
 	value := "1"
 	if a.column != "" {
-		value = dialect.Quote(a.column)
+		value = d.Quote(a.column)
 	}
-	dated := db.TableSub(rows, "halogen_rows").SelectRaw(bucketSQL(dialect, grain, dialect.Quote(t.date)) + " as bucket, " + value + " as value")
+	dated := db.TableSub(rows, "halogen_rows").SelectRaw(dialect.Bucket(d, grain, d.Quote(t.date)) + " as bucket, " + value + " as value")
 	read, err := db.TableSub(dated, "halogen_buckets").
 		SelectRaw("bucket, " + aggregateSQL(a.function, "value") + " as aggregate, count(value) as rows").
 		GroupBy("bucket").
@@ -399,7 +400,7 @@ func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to 
 	}
 	buckets := make([]bucket, 0, len(read))
 	for _, row := range read {
-		start, err := time.ParseInLocation(bucketLayouts[grain], row.Bucket, time.UTC)
+		start, err := dialect.ParseBucket(grain, row.Bucket)
 		if err != nil {
 			return nil, fmt.Errorf("a trend's bucket %q: %w", row.Bucket, err)
 		}
@@ -420,38 +421,6 @@ func aggregateSQL(function function, value string) string {
 	}
 
 	return [...]string{"", "sum", "avg", "min", "max"}[function] + "(" + value + ")"
-}
-
-// bucketLayouts are the layouts of the buckets' keys by interval.
-var bucketLayouts = map[schema.Interval]string{
-	schema.IntervalMinute: "2006-01-02 15:04",
-	schema.IntervalHour:   "2006-01-02 15",
-	schema.IntervalDay:    time.DateOnly,
-	schema.IntervalMonth:  "2006-01",
-	schema.IntervalYear:   "2006",
-}
-
-// bucketSQL returns the SQL of the key of the bucket of interval that holds
-// column's moment, in the layout of bucketLayouts, in the dialect's own
-// function.
-func bucketSQL(dialect db.Dialect, interval schema.Interval, column string) string {
-	switch dialect {
-	case db.Postgres:
-		return "to_char(" + column + ", '" + map[schema.Interval]string{
-			schema.IntervalMinute: "YYYY-MM-DD HH24:MI", schema.IntervalHour: "YYYY-MM-DD HH24",
-			schema.IntervalDay: "YYYY-MM-DD", schema.IntervalMonth: "YYYY-MM", schema.IntervalYear: "YYYY",
-		}[interval] + "')"
-	case db.SQLite:
-		return "strftime('" + map[schema.Interval]string{
-			schema.IntervalMinute: "%Y-%m-%d %H:%M", schema.IntervalHour: "%Y-%m-%d %H",
-			schema.IntervalDay: "%Y-%m-%d", schema.IntervalMonth: "%Y-%m", schema.IntervalYear: "%Y",
-		}[interval] + "', " + column + ")"
-	}
-
-	return "date_format(" + column + ", '" + map[schema.Interval]string{
-		schema.IntervalMinute: "%Y-%m-%d %H:%i", schema.IntervalHour: "%Y-%m-%d %H",
-		schema.IntervalDay: "%Y-%m-%d", schema.IntervalMonth: "%Y-%m", schema.IntervalYear: "%Y",
-	}[interval] + "')"
 }
 
 // start returns the first moment of the bucket that holds at.

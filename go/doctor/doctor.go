@@ -1,0 +1,239 @@
+// Package doctor holds what halogen:doctor and a panel's readiness route
+// report: each resource checked against its model's table as the database
+// has it, with the policy function that decides each of its abilities, and
+// the panel's defaults that are unsafe outside local development.
+//
+// The comparison is driver-free: it reads only the presence of the columns,
+// their nullability and the indexes, through Laravel for Go's schema
+// inspection, since every engine names its types its own way.
+package doctor
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"go.laravel.com/db"
+)
+
+// LargeTable is how many rows a table holds before its list should page
+// without counting them, and its searches need an index of their own.
+const LargeTable = 100_000
+
+// Report is what halogen:doctor found of a panel: its own problems and each
+// resource's.
+type Report struct {
+	Findings  []string   `json:"findings"`
+	Resources []Resource `json:"resources"`
+}
+
+// Count returns how many problems the report holds, the panel's and its
+// resources' together.
+func (r Report) Count() int {
+	count := len(r.Findings)
+	for _, resource := range r.Resources {
+		count += len(resource.Findings)
+	}
+
+	return count
+}
+
+// Resource is what halogen:doctor found of a resource.
+type Resource struct {
+	Slug     string   `json:"slug"`
+	Policy   []Policy `json:"policy"`
+	Findings []string `json:"findings"`
+}
+
+// Policy is the function that decides one of a resource's abilities, such
+// as viewAny and policies.ViewAnyPosts.
+type Policy struct {
+	Ability  string `json:"ability"`
+	Function string `json:"function"`
+}
+
+// Inspection is what halogen:doctor reads of a resource: how the resource
+// reads its model's table, and the table as the database has it.
+type Inspection struct {
+	// Table is the model's table.
+	Table string
+	// ModelColumns are the model's columns.
+	ModelColumns []string
+	// Pointers are the model's columns whose fields are pointers, which
+	// hold NULL.
+	Pointers []string
+	// Scanners are the model's columns whose fields scan the database's
+	// value themselves, which may read NULL.
+	Scanners []string
+	// RelationKeys are the model's columns that hold the key of a
+	// belongs-to relationship.
+	RelationKeys []string
+	// Written are the model's columns that the resource's form writes,
+	// whose fields must agree with the columns' nullability.
+	Written []string
+	// TenantKey is a tenant-owned resource's column that holds the record's
+	// tenant, which every query of its list and every check of its unique
+	// fields filters by, so an index serves its sorts after that column and
+	// a unique index on the column with it enforces each unique field.
+	TenantKey string
+	// Unique are the form's columns that no other record may hold.
+	Unique []string
+	// Sorted are the model's columns that the list sorts by.
+	Sorted []string
+	// Searched are the model's columns that the list searches.
+	Searched []string
+	// Counted is whether each page of the list counts the records.
+	Counted bool
+	// Columns are the table's columns, none when the table doesn't exist.
+	Columns []db.ColumnInfo
+	// Indexes are the table's indexes, with its primary key.
+	Indexes []db.IndexInfo
+	// ForeignKeys are the table's foreign keys.
+	ForeignKeys []db.ForeignKeyInfo
+	// Rows is how many rows the table holds.
+	Rows int64
+}
+
+// Read reads table's columns, indexes, foreign keys and rows into i from
+// the database on ctx.
+func (i *Inspection) Read(ctx context.Context, table string) error {
+	i.Table = table
+	schema := db.From(ctx).Schema()
+	exists, err := schema.HasTable(ctx, table)
+	if err != nil || !exists {
+		return err
+	}
+	if i.Columns, err = schema.Columns(ctx, table); err != nil {
+		return err
+	}
+	if i.Indexes, err = schema.Indexes(ctx, table); err != nil {
+		return err
+	}
+	if i.ForeignKeys, err = schema.ForeignKeys(ctx, table); err != nil {
+		return err
+	}
+	rows, err := db.Table(table).Count(ctx)
+	i.Rows = int64(rows)
+
+	return err
+}
+
+// Findings returns the problems of the resource that i inspects.
+func (i Inspection) Findings() []string {
+	name := i.Table
+	if len(i.Columns) == 0 {
+		return []string{fmt.Sprintf("The table `%s` doesn't exist: run its migration.", name)}
+	}
+	var findings []string
+	for _, column := range i.ModelColumns {
+		if _, ok := i.column(column); !ok {
+			findings = append(findings, fmt.Sprintf("`%s.%s` is missing, which the model reads.", name, column))
+		}
+	}
+	for _, column := range i.Written {
+		stored, ok := i.column(column)
+		switch {
+		case !ok:
+		// A NOT NULL column with a default takes it for a nil pointer that
+		// the field's db:",default" leaves out.
+		case slices.Contains(i.Pointers, column) && !stored.Nullable && stored.Default == nil:
+			findings = append(findings, fmt.Sprintf("`%s.%s` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails.", name, column))
+		case !slices.Contains(i.Pointers, column) && !slices.Contains(i.Scanners, column) && stored.Nullable:
+			findings = append(findings, fmt.Sprintf("`%s.%s` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load.", name, column))
+		}
+	}
+	for _, column := range i.Unique {
+		if i.hasUniqueIndex(column) {
+			continue
+		}
+		if i.TenantKey != "" {
+			findings = append(findings, fmt.Sprintf("`%s.%s` is unique with no unique index on it alone or on `(%s, %s)`, so two saves at once can both pass the check.", name, column, i.TenantKey, column))
+		} else {
+			findings = append(findings, fmt.Sprintf("`%s.%s` is unique with no unique index on it alone, so two saves at once can both pass the check.", name, column))
+		}
+	}
+	var keys [][]string
+	for _, key := range i.ForeignKeys {
+		keys = append(keys, key.Columns)
+	}
+	for _, key := range i.RelationKeys {
+		if !slices.ContainsFunc(keys, func(columns []string) bool { return slices.Equal(columns, []string{key}) }) {
+			keys = append(keys, []string{key})
+		}
+	}
+	for _, key := range keys {
+		if !i.leadsAnIndex(key) {
+			findings = append(findings, fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", ")))
+		}
+	}
+	for _, column := range i.Sorted {
+		if i.sortsByAnIndex(column) {
+			continue
+		}
+		if i.TenantKey != "" {
+			findings = append(findings, fmt.Sprintf("`%s.%s` sorts the list with no index on it after `%s`, so each sort reads the whole table.", name, column, i.TenantKey))
+		} else {
+			findings = append(findings, fmt.Sprintf("`%s.%s` sorts the list with no index, so each sort reads the whole table.", name, column))
+		}
+	}
+	// A search for a part of a value reads every row whatever the column's
+	// B-tree index, which matters only once the table is large.
+	if i.Rows >= LargeTable {
+		for _, column := range i.Searched {
+			findings = append(findings, fmt.Sprintf("`%s.%s` is searched in %d rows, each of which a search reads: give it a trigram or full-text index.", name, column, i.Rows))
+		}
+		if i.Counted {
+			findings = append(findings, fmt.Sprintf("`%s` holds %d rows, which each page of the list counts: SimplePaginate or CursorPaginate skip the count.", name, i.Rows))
+		}
+	}
+
+	return findings
+}
+
+// column returns the table's column name.
+func (i Inspection) column(name string) (db.ColumnInfo, bool) {
+	at := slices.IndexFunc(i.Columns, func(column db.ColumnInfo) bool { return column.Name == name })
+	if at < 0 {
+		return db.ColumnInfo{}, false
+	}
+
+	return i.Columns[at], true
+}
+
+// leadsAnIndex reports whether an index starts with columns, so that a
+// lookup by them uses it.
+func (i Inspection) leadsAnIndex(columns []string) bool {
+	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
+		return len(index.Columns) >= len(columns) && slices.Equal(index.Columns[:len(columns)], columns)
+	})
+}
+
+// sortsByAnIndex reports whether an index starts with the tenant's column,
+// for a tenant-owned resource, then column, so that a sort of the list by
+// column reads it in order.
+func (i Inspection) sortsByAnIndex(column string) bool {
+	lead := []string{column}
+	if i.TenantKey != "" {
+		lead = []string{i.TenantKey, column}
+	}
+
+	return i.leadsAnIndex(lead)
+}
+
+// hasUniqueIndex reports whether a unique index holds column alone, or with
+// the tenant's column, which a tenant-owned resource's check adds.
+func (i Inspection) hasUniqueIndex(column string) bool {
+	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
+		if !index.Unique && !index.Primary {
+			return false
+		}
+		switch columns := index.Columns; {
+		case len(columns) == 1:
+			return columns[0] == column
+		case len(columns) == 2 && i.TenantKey != "":
+			return (columns[0] == i.TenantKey && columns[1] == column) || (columns[0] == column && columns[1] == i.TenantKey)
+		}
+		return false
+	})
+}

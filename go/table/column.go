@@ -52,6 +52,8 @@ type column[C any] struct {
 	verticalAlignment      schema.VerticalAlignment
 	grow                   bool
 	nulls                  Nulls
+	exact                  bool
+	collation              Collation
 	problems               []error
 }
 
@@ -232,15 +234,18 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 
 // options returns what the column's setters set beside its schema.
 func (c *column[C]) options() columnOptions {
-	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, visibleFor: c.visibleFor}
+	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, exact: c.exact, collation: c.collation, visibleFor: c.visibleFor}
 }
 
 // columnOptions is what a column's setters set beside its schema: whether
-// Hidden leaves it out, whether its sorts put nulls first, and the users
-// whom VisibleFor shows it to.
+// Hidden leaves it out, whether its sorts put nulls first, whether its
+// search matches the exact text, its sorts' collation, and the users whom
+// VisibleFor shows it to.
 type columnOptions struct {
 	hidden     bool
 	nullsFirst bool
+	exact      bool
+	collation  Collation
 	visibleFor func(ctx context.Context) (bool, error)
 }
 
