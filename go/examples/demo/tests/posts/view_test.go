@@ -276,7 +276,7 @@ func eager() *halogen.Panel[models.User] {
 	return halogen.NewPanel("eager", policies.ViewPanel()).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(posts, admin.Staff(posts))
+		Resources(posts, admin.Staff(posts), admin.Categories(), admin.Tags())
 }
 
 func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
