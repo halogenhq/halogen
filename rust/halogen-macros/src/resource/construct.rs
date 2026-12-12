@@ -324,6 +324,13 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                 }
                 problems.extend(table.list_problems(::core::stringify!(#resource)));
+                if #is_manager && table.is_lazy_loaded() {
+                    problems.push(::std::format!(
+                        "{} can't load its records after its tab: a relation manager's tab loads them as it opens. \
+                         Remove `lazy_loaded()`",
+                        ::core::stringify!(#resource),
+                    ));
+                }
                 if !#is_manager {
                     for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
                         problems.push(::std::format!(

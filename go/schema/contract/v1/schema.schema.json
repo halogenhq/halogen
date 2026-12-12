@@ -10244,6 +10244,10 @@
                     "description": "Whether the list pages by cursor and loads the next page as its end scrolls into view, the\nrecords of each joining those above them.",
                     "type": "boolean"
                 },
+                "isLazyLoaded": {
+                    "description": "Whether the list loads its records after its page, which paints the table's frame and\nplaceholders of its rows at once, for a table whose query is slow.",
+                    "type": "boolean"
+                },
                 "live": {
                     "description": "Refreshes the records as they change.",
                     "allOf": [

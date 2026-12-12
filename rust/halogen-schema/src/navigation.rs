@@ -70,6 +70,18 @@ pub struct NavigationBadge {
     pub tooltip: Option<String>,
 }
 
+/// A resource whose records the user may create, which the command palette offers Create for on
+/// every page.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatableResource {
+    /// The name of one of its records, such as `post`.
+    pub model_label: String,
+    /// Where the user creates one: the resource's create page, or a simple resource's list with its
+    /// create modal open.
+    pub url: String,
+}
+
 /// How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
 /// the page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

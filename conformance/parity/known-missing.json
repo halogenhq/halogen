@@ -153,6 +153,11 @@
         },
         {
             "language": "go",
+            "declaration": "tables/table-lazy-loaded",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "tables/saved-views",
             "phase": "P70"
         },

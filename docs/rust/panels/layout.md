@@ -1,12 +1,12 @@
 ---
 title: "Set content widths and navigation layout"
-description: Choose content limits, sidebar dimensions and navigation placement for wide and narrow screens.
+description: Choose content limits, sidebar dimensions and navigation placement, and see what the panel paints before each page arrives.
 type: how-to
 related:
   - panels/navigation
   - panels/branding
   - layouts/grid-and-flex
-  - tables/layout
+  - tables/large-tables
 prerequisites:
   - panels
 filament: Panel layout
@@ -76,7 +76,7 @@ Schema and record pages accept the same `max_content_width` macro argument. Cust
 
 `Sidebar::new()` starts at 16rem, collapses to a 3rem icon rail and becomes an overlay below `ScreenSize::Lg`. `width`, `collapsed_width` and `breakpoint` override these values.
 
-`fully_collapsible()` hides the closed sidebar. `without_collapsing()` keeps the desktop sidebar open while retaining the mobile overlay. Invalid CSS lengths panic during construction. A cookie preserves the collapsed state for first paint; `Cmd+B` / `Ctrl+B` and the toggle change it.
+`fully_collapsible()` hides the closed sidebar. `without_collapsing()` keeps the desktop sidebar open while retaining the mobile overlay. Invalid CSS lengths panic during construction. A cookie preserves the collapsed state for the first paint; `Cmd+B` / `Ctrl+B` and the toggle change it.
 
 Window thresholds for `Sm`, `Md`, `Lg` and `Xl` are 40, 48, 64 and 80rem. The React renderer docks no earlier than `Md`, including when the setting is `Sm`.
 
@@ -88,13 +88,19 @@ Header actions that don't fit move into **More**. Destructive actions appear at 
 
 ## Understand the first paint
 
-The server sends an authorized shell with navigation and content placeholders, informed by theme and sidebar cookies. Account pages use card placeholders. The visited page's chunks are preloaded; later Inertia visits replace props while the layout remains mounted.
+The first response's HTML holds an authorized shell: the sidebar's items, the top bar and placeholders of the page's header and content, drawn in the theme and sidebar state that the cookies give. Account pages use card placeholders. The shell shows before any script runs, and the renderer replaces it once its bundle has loaded.
 
-A delayed visit shows a placeholder after about 300 milliseconds. URL changes focus and announce the heading; same-URL reloads preserve focus. Cross-origin destinations load a document. Read [performance](../concepts/performance.md) for how deferred data and page chunks affect loading.
+The same HTML preloads the code of the page it opens. The root view reads the renderer's Vite manifest, which its crate embeds, and writes a `<link rel="modulepreload">` for each chunk that the bundle's entry imports and for the visited page's own chunk with its imports, each carrying the response's CSP nonce, before the bundle's script. The browser fetches the posts list's code beside the bundle rather than after it. The error page, which every page can turn into, preloads the bundle's chunks alone. Later Inertia visits replace the page's props while the layout stays mounted, and load each page's code as they reach it.
 
+## Visits between pages
+
+A link marks itself as pressed at once, and Inertia's progress bar shows after its default delay. When the server hasn't answered a visit to another page after 300 milliseconds, the layout swaps the page it leaves for a skeleton of a header and content, marks the content busy, and announces **Loading** to screen readers, so nobody acts on the page that is on its way out. The next page replaces the skeleton as it lands. A visit that stays on the page, such as a turned list page, a partial reload or a prefetch, keeps the page as it is, and so does **New** on a list, whose create page paints at once from what the list holds.
+
+A list whose table is [lazily loaded](../tables/large-tables.md#show-the-list-before-its-records) paints its header, filters and the table's frame with its page, and its records right after. A visit to another URL focuses the new page's heading and announces its title; a reload of the same URL keeps the focus. Cross-origin destinations load a document. Read [Where a panel spends its time](../concepts/performance.md) for how deferred data and page chunks affect loading.
 
 ## See also
 
+- How-to: [Keep large tables fast](../tables/large-tables.md)
 - How-to: [Compose sections, columns and tabs](../layouts/compose.md)
 - Reference: [Panel configuration](configuration.md)
 - Testing: [Browser tests](../testing/browser-tests.md)

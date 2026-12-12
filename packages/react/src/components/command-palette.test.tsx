@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { forgetUserStorage } from '@halogenhq/core';
+import { RECORD_MODAL_VISIT } from '@halogenhq/core/record-modal';
 import { http, HttpResponseError } from '@inertiajs/core';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
@@ -18,9 +19,10 @@ afterEach(() => {
     vi.mocked(usePage).mockReset();
 });
 
-/** The page the palette opens on, as `user`, with the sidebar the server gave them. */
-function page(props: Record<string, unknown> = {}, user = 1) {
+/** The page at `url` that the palette opens on, as `user`, with the sidebar and the rest of `panel` the server gave them. */
+function page(props: Record<string, unknown> = {}, user = 1, panel: Record<string, unknown> = {}, url = '/admin') {
     vi.mocked(usePage).mockReturnValue({
+        url,
         props: {
             panel: {
                 locale: 'en',
@@ -32,6 +34,7 @@ function page(props: Record<string, unknown> = {}, user = 1) {
                         items: [{ label: 'Comments', url: '/admin/comments', activePattern: '/admin/comments*' }],
                     },
                 ],
+                ...panel,
             },
             translations,
             auth: { user: { id: user, name: 'Ada', email: null, avatarUrl: null } },
@@ -55,16 +58,51 @@ describe('CommandPalette', () => {
         expect(screen.getByRole('option', { name: /Keyboard shortcuts/ })).toBeTruthy();
     });
 
-    it('offers Create on a list whose policy lets the user create', () => {
-        const resource = { slug: 'posts', modelLabel: 'post' };
-        page({ resource, canCreate: true });
+    it('offers Create for each resource whose policy lets the user create, from any page', () => {
+        const creatableResources = [
+            { modelLabel: 'post', url: '/admin/posts/create' },
+            { modelLabel: 'tag', url: '/admin/tags?create=1' },
+        ];
+        page({}, 1, { creatableResources });
         palette();
         expect(screen.getByRole('option', { name: 'Create post' })).toBeTruthy();
+        expect(screen.getByRole('option', { name: 'Create tag' })).toBeTruthy();
         cleanup();
 
-        page({ resource, canCreate: false });
+        page();
         palette();
-        expect(screen.queryByRole('option', { name: 'Create post' })).toBeNull();
+        expect(screen.queryByRole('option', { name: /^Create/ })).toBeNull();
+    });
+
+    it("visits a create page, and opens a simple resource's modal over its own list", async () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const creatableResources = [
+            { modelLabel: 'post', url: '/admin/posts/create' },
+            { modelLabel: 'tag', url: '/admin/tags?create=1' },
+        ];
+        function Palette() {
+            const [open, setOpen] = useState(true);
+            return <CommandPalette open={open} onOpenChange={setOpen} onShowShortcuts={() => {}} />;
+        }
+        const choose = async (name: string) => {
+            render(<Palette />);
+            await act(async () => {
+                fireEvent.click(screen.getByRole('option', { name }));
+                await settle();
+            });
+            cleanup();
+        };
+
+        page({}, 1, { creatableResources }, '/admin/tags?search=rust');
+        await choose('Create tag');
+        expect(visit).toHaveBeenLastCalledWith('/admin/tags?search=rust&create=1', RECORD_MODAL_VISIT);
+
+        page({}, 1, { creatableResources }, '/admin/comments');
+        await choose('Create tag');
+        expect(visit).toHaveBeenLastCalledWith('/admin/tags?create=1');
+        await choose('Create post');
+        expect(visit).toHaveBeenLastCalledWith('/admin/posts/create');
+        visit.mockRestore();
     });
 
     it('lines up the secondary text of its rows in a column at their end, whatever their labels (B12)', () => {

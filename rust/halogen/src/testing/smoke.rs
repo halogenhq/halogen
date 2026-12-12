@@ -213,7 +213,10 @@ where
             smoke.expect(&list, "the list after a delete into the trash", |status| {
                 status == StatusCode::OK
             });
-            list.assert_halogen().assert_can_not_see_table_records([&key]);
+            list.assert_halogen()
+                .load_table()
+                .await
+                .assert_can_not_see_table_records([&key]);
         } else {
             let gone = smoke
                 .panel()

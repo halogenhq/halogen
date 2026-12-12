@@ -1,15 +1,18 @@
-//! The panel's shell (P23): the theme that the first page paints, the toast of an expired page, the
-//! user menu, the panel's middleware and its Content Security Policy.
+//! The panel's shell (P23): the theme that the first page paints and the chunks it preloads (T42.6),
+//! the toast of an expired page, the user menu, the panel's middleware and its Content Security
+//! Policy.
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput};
 use app::admin::resources::{CategoryResource, PostResource};
 use app::models::{Category, Post, Role, User};
-use halogen::Status;
 use halogen::testing::prelude::*;
+use halogen::{Renderer, Status};
+use halogen_react::React;
 use laravel::model::create;
 use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, staff};
@@ -264,6 +267,38 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
     let missing = app.get("/admin/forge/missing").acting_as_staff(&editor).await;
     missing.assert_not_found();
     script_nonce(&missing);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let manifest = std::fs::read(format!("{}/manifest.json", React::DIST)).expect("the bundle's manifest");
+    let manifest: Value = serde_json::from_slice(&manifest).expect("a Vite manifest");
+    let list = manifest["src/pages/Resources/Index.tsx"]["file"]
+        .as_str()
+        .expect("the list page's chunk");
+
+    let html = app
+        .get("/admin/forge/posts")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .text();
+    let preload = format!(r#"<link rel="modulepreload" href="http://localhost/vendor/halogen-react/{list}""#);
+    let script = html.find(r#"<script type="module" src="#).expect("the bundle");
+    assert!(html.find(&preload).is_some_and(|at| at < script), "{html}");
+    // Vite names a chunk by its content, so it needs no `?id=` to be cached for good.
+    assert!(!html.contains(&format!("{list}?id=")), "{html}");
+
+    // The dashboard preloads its own page, not the list's.
+    let dashboard = app
+        .get("/admin/forge")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .text();
+    assert!(!dashboard.contains(&preload), "{dashboard}");
     Ok(())
 }
 

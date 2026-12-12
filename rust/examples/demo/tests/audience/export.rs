@@ -322,6 +322,8 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals(
             &format!("bulkActions.{}", ann.id),
             json!(["unsubscribe-selected", "email-selected-subscribers", "delete"]),
@@ -340,6 +342,8 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
+        .load_table()
+        .await
         .equals(&format!("bulkActions.{}.0", ann.id), "export");
     app.halogen()
         .tenant(&forge)
