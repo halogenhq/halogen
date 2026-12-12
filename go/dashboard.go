@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -169,7 +170,7 @@ type DashboardPage[U auth.Authenticatable] interface {
 	path() string
 	routes(route *routing.Router, panel *Panel[U])
 	show(r *web.Request, panel *Panel[U]) *web.Response
-	navigationEntry(r *web.Request, base string) (navigationEntry, bool, error)
+	navigationPage
 }
 
 // Dashboards adds dashboards to the panel: the one at the empty slug is its
@@ -272,11 +273,8 @@ func (d *Dashboard[U, F]) boot() error {
 			continue
 		}
 		for _, action := range bind.Actions([]bind.ActionItem{bound}) {
-			switch {
-			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
+			if action.Kind != bind.ActionPage && action.Kind != bind.ActionURL {
 				problems = append(problems, fmt.Errorf("its header action %s runs on a record, but a dashboard has none: use action.NewPageAction", action.Schema.Name))
-			case slices.ContainsFunc(action.Inputs, takesUploads):
-				problems = append(problems, fmt.Errorf("its header action %s's modal uploads files, which a dashboard's header action takes none of", action.Schema.Name))
 			}
 		}
 		d.boundActions = append(d.boundActions, bound)
@@ -594,8 +592,14 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := action.Handle(r, nil, input)
+	input, stored, err := storeActionFiles(r, files.PageActionTarget(d.slug, r.PathValue("action")), action, input)
 	if err != nil {
+		return web.Fail(err)
+	}
+	// The action may write the stored files before it fails.
+	stored.hold(r)
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -605,11 +609,11 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 // navigationEntry returns the dashboard's sidebar item for the user, and
 // false for the home, which is the panel's own item, for a dashboard
 // without one, and for a user who may not see it.
-func (d *Dashboard[U, F]) navigationEntry(r *web.Request, base string) (navigationEntry, bool, error) {
+func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if d.isHome() || d.withoutNavigation {
 		return navigationEntry{}, false, nil
 	}
-	allowed, err := isAllowed(d.authorize(r))
+	allowed, err := isAllowed(d.authorize(ctx))
 	if err != nil || !allowed {
 		return navigationEntry{}, false, err
 	}
@@ -675,10 +679,21 @@ func (p *Panel[U]) base(r *web.Request) string {
 	return p.path
 }
 
+// sidebarPlace names the dashboard in a boot problem and returns the
+// group of its item.
+func (d *Dashboard[U, F]) sidebarPlace() (name, group string) {
+	if d.isHome() {
+		return "the home dashboard", d.navigationGroup
+	}
+
+	return "the " + d.slug + " dashboard", d.navigationGroup
+}
+
 // navigationPage is a page of the panel that may have an item in the
 // sidebar.
 type navigationPage interface {
-	navigationEntry(r *web.Request, base string) (navigationEntry, bool, error)
+	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	sidebarPlace() (name, group string)
 }
 
 // dashboardRoutes registers each dashboard's routes.

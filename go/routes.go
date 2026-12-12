@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -27,6 +28,13 @@ import (
 // default tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
+	if p.csp.reports == reportsPanel {
+		// Browsers send the reports without the page's cookies or CSRF
+		// token, so the route runs outside the panel's session.
+		route.Post(p.path+cspReportsPath, storeCSPReport).Name("halogen." + p.id + ".csp-reports").
+			Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.csp-reports")).
+			Limits(web.Limits{Body: 64 << 10})
+	}
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
 			route.Get("/login", p.showLogin).Name("login")

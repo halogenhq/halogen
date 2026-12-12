@@ -1,14 +1,19 @@
 // Package navigation builds what a panel adds to its sidebar and its user
 // menu beside its resources: the groups that gather the sidebar's items, its
-// own items, such as a link to another site, and the user menu's links.
+// own items, such as a link to another site or a resource's item with
+// settings of its own, the navigation that a panel builds for each user,
+// and the user menu's links.
 //
 //	panel.NavigationGroups(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible()).
 //		NavigationItems(navigation.NewItem[models.User]("Analytics").URL("https://analytics.example").Group("Administration"))
 package navigation
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"iter"
+	"slices"
 
 	"go.laravel.com/auth"
 
@@ -67,11 +72,15 @@ func (g *Group) Schema() schema.NavigationGroup {
 	}
 }
 
-// Item is an item that the panel adds to its sidebar beside its resources'.
+// Item is an item of the sidebar: a link beside the resources' and pages'
+// items, or the item of a resource or a page of the panel with settings of
+// its own, such as another group or a parent.
 type Item[U any] struct {
 	label   string
 	url     string
 	urlFunc func(ctx context.Context, user *U) (string, error)
+	target  any
+	parent  any
 	icon    schema.Icon
 	active  schema.Icon
 	group   string
@@ -85,6 +94,24 @@ type Item[U any] struct {
 // URLFunc sets where.
 func NewItem[U any](label string) *Item[U] {
 	return &Item[U]{label: label}
+}
+
+// NewResourceItem returns the item of resource, a resource that the panel
+// registers, which leads to its list: with its navigation label, icon,
+// group, sort and badge unless the item sets its own, and shown only to the
+// users whom its policy's ViewAny allows. It shows in place of the item that
+// the panel adds for the resource, even one that WithoutNavigation leaves
+// out.
+func NewResourceItem[U any](resource any) *Item[U] {
+	return &Item[U]{target: resource}
+}
+
+// NewPageItem returns the item of page, a schema page, a custom page or a
+// dashboard that the panel registers: with its navigation label, icon, group
+// and sort unless the item sets its own, and shown only to the users who may
+// open it. A page that WithoutNavigation leaves out has no item to show.
+func NewPageItem[U any](page any) *Item[U] {
+	return &Item[U]{target: page}
 }
 
 // URL sets where the item leads, such as another site.
@@ -128,6 +155,18 @@ func (i *Item[U]) Group(label string) *Item[U] {
 	return i
 }
 
+// ParentItem nests the item under the item of parent, a resource or a page
+// that the panel registers, in place of the parent that its resource
+// declares with NavigationParentItem: the sidebar shows it below its parent,
+// whose children always show. Both items are in the same group, and a child
+// has no children of its own. A user who doesn't see the parent sees the
+// item in its place.
+func (i *Item[U]) ParentItem(parent any) *Item[U] {
+	i.parent = parent
+
+	return i
+}
+
 // Sort places the item among its group's: the items with a sort come
 // first, lowest first.
 func (i *Item[U]) Sort(sort int) *Item[U] {
@@ -161,6 +200,13 @@ func (i *Item[U]) BadgeFunc(badge func(ctx context.Context, user *U) (*schema.Na
 
 // Problem returns what keeps the item from showing, or nil.
 func (i *Item[U]) Problem() error {
+	if i.target != nil {
+		if i.url != "" || i.urlFunc != nil {
+			return errors.New("a resource's or a page's navigation item leads to its page: remove its URL and URLFunc")
+		}
+
+		return nil
+	}
 	if i.label == "" {
 		return errors.New("a navigation item has no label: name it in NewItem")
 	}
@@ -169,6 +215,50 @@ func (i *Item[U]) Problem() error {
 	}
 
 	return nil
+}
+
+// Label returns the item's label, empty for a resource's or a page's.
+func (i *Item[U]) Label() string {
+	return i.label
+}
+
+// Target returns the resource or the page that the item stands for, or nil.
+func (i *Item[U]) Target() any {
+	return i.target
+}
+
+// Parent returns the resource or the page whose item the item nests under,
+// or nil.
+func (i *Item[U]) Parent() any {
+	return i.parent
+}
+
+// GroupLabel returns the label of the item's own group, empty for none.
+func (i *Item[U]) GroupLabel() string {
+	return i.group
+}
+
+// IsVisible reports whether the item's VisibleFor allows the user on ctx.
+func (i *Item[U]) IsVisible(ctx context.Context) (bool, error) {
+	return allows(ctx, i.visible)
+}
+
+// Overlay returns target, the item of the resource or the page that the
+// item stands for, in group, with the item's own group, icon, active icon,
+// sort and new tab in place of the target's.
+func (i *Item[U]) Overlay(target schema.NavigationItem, group string) (schema.NavigationItem, string) {
+	if i.icon != "" {
+		target.Icon = i.icon
+	}
+	if i.active != "" {
+		target.ActiveIcon = i.active
+	}
+	if i.sort != nil {
+		target.Sort = i.sort
+	}
+	target.ShouldOpenURLInNewTab = flag(i.newTab)
+
+	return target, cmp.Or(i.group, group)
 }
 
 // Resolve returns the item and the label of its group for the user on ctx,
@@ -201,23 +291,84 @@ func (i *Item[U]) HasBadge() bool {
 	return i.badge != nil
 }
 
-// Badge returns the item's URL and its badge for user, or nil when it shows
-// none to them.
-func (i *Item[U]) Badge(ctx context.Context, user *U) (string, *schema.NavigationBadge, error) {
+// Badge returns the item's badge for user, or nil when it has none, which
+// the panel asks for only of an item that the user sees.
+func (i *Item[U]) Badge(ctx context.Context, user *U) (*schema.NavigationBadge, error) {
 	if i.badge == nil {
-		return "", nil, nil
+		return nil, nil
 	}
-	visible, err := allows(ctx, i.visible)
-	if err != nil || !visible {
-		return "", nil, err
-	}
-	url, err := leadsTo(ctx, i.url, i.urlFunc)
-	if err != nil {
-		return "", nil, err
-	}
-	badge, err := i.badge(ctx, user)
 
-	return url, badge, err
+	return i.badge(ctx, user)
+}
+
+// Builder is the navigation that a panel's NavigationFunc builds for a
+// user: the items without a group, then the groups, each with its items, in
+// the order that the builder adds them.
+type Builder[U any] struct {
+	groups []*Group
+	items  []grouped[U]
+}
+
+// grouped is an item of a Builder in the group labeled group.
+type grouped[U any] struct {
+	group string
+	item  *Item[U]
+}
+
+// NewBuilder returns a navigation without items.
+func NewBuilder[U any]() *Builder[U] {
+	return &Builder[U]{}
+}
+
+// Items adds items without a group, which lead the navigation. An item's own
+// Group is set aside.
+func (b *Builder[U]) Items(items ...*Item[U]) *Builder[U] {
+	for _, item := range items {
+		b.items = append(b.items, grouped[U]{item: item})
+	}
+
+	return b
+}
+
+// Group adds group, with its label, icon and folding, and its items, in
+// place of their own Group. A group added twice keeps its first place and
+// settings, takes from the second those that the first leaves unset, and
+// takes the items of both.
+func (b *Builder[U]) Group(group *Group, items ...*Item[U]) *Builder[U] {
+	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label == group.label })
+	if index < 0 {
+		// A copy, since a host may add one group to the builders of many
+		// requests.
+		added := *group
+		b.groups = append(b.groups, &added)
+	} else {
+		known := b.groups[index]
+		known.icon = cmp.Or(known.icon, group.icon)
+		known.collapsible = known.collapsible || group.collapsible
+		known.collapsed = known.collapsed || group.collapsed
+	}
+	for _, item := range items {
+		b.items = append(b.items, grouped[U]{group: group.label, item: item})
+	}
+
+	return b
+}
+
+// Groups returns the groups that the builder adds, in their order.
+func (b *Builder[U]) Groups() []*Group {
+	return b.groups
+}
+
+// All returns each item with the label of its group, empty for none, in the
+// order that the builder adds them.
+func (b *Builder[U]) All() iter.Seq2[string, *Item[U]] {
+	return func(yield func(string, *Item[U]) bool) {
+		for _, entry := range b.items {
+			if !yield(entry.group, entry.item) {
+				return
+			}
+		}
+	}
 }
 
 // MenuItem is a link of the user menu.

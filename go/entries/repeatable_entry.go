@@ -176,15 +176,11 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 			break
 		}
 	}
-	// The page loads the relationships that the items' entries read with
-	// the items themselves.
+	// An item's relationships would load past their related resources'
+	// scopes, so the items show their own columns alone.
 	for _, child := range items.Entries {
-		for _, nested := range child.Relations {
-			if b.relation == nil {
-				problems = append(problems, fmt.Errorf("%s's items are a JSON column's, which relate to no records: its %s entry can't read the %s relationship", what, child.Name, nested))
-				continue
-			}
-			b.entry.Relations = append(b.entry.Relations, b.relation.Name+"."+nested)
+		if len(child.Relations) > 0 {
+			problems = append(problems, fmt.Errorf("%s's items show their own columns alone, but its %s entry reads their %s relationship: show a column of the item", what, child.Name, child.Relations[0].Name))
 		}
 	}
 	if len(e.table) > 0 && len(e.table) != len(repeatable.Children) {

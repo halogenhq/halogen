@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -11,6 +12,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -41,7 +43,10 @@ type Panel[U auth.Authenticatable] struct {
 	languages             languages[U]
 	formDefaults          bind.FormDefaults
 	filesDisk             string
+	allowsPublicFilesDisk bool
 	maxPendingUploadBytes int64
+	loginRateLimit        *rate.Limit
+	sessionLock           sessionLock
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
 	dashboards            []DashboardPage[U]
@@ -53,6 +58,7 @@ type Panel[U auth.Authenticatable] struct {
 	passwordReset         bool
 	customPages           []*RegisteredPage[U]
 	csp                   ContentSecurityPolicy
+	errorNotifications    errorNotifications
 	checks                bootChecks
 
 	// What Register sets up.
@@ -230,6 +236,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
+	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
+		return err
+	}
 
 	version, err := bundleVersion(p.renderer)
 	if err != nil {
@@ -288,7 +297,7 @@ func (p *Panel[U]) problems() []error {
 		}
 	}
 	problems = append(problems, p.setterProblems()...)
-	problems = append(problems, p.shell.problems(p.resources)...)
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}

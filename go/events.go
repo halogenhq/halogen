@@ -104,3 +104,38 @@ type LoggedOut struct {
 	Panel string
 	Actor string
 }
+
+// AuthorizationDenied is a logged-in user's request that the panel denied:
+// a 403 from its access ability, a policy or a field they may not change,
+// or a write that its policy denies, which goes back to its page with the
+// denial as a toast.
+type AuthorizationDenied struct {
+	Panel  string
+	Actor  string
+	Method string
+	// Path is the request's path, such as /admin/posts/42, without its
+	// query string.
+	Path string
+}
+
+// ExportDownloaded is a user's download of an export: the file of a
+// streamed one, or of a queued one.
+type ExportDownloaded struct {
+	Panel string
+	// Resource is the resource's slug.
+	Resource string
+	Actor    string
+	// File is the name of a queued export's file, such as
+	// 01K7XRWX0E4CMFRGZ8F5T0XFJN.csv, and empty for a streamed export,
+	// which has no file.
+	File string
+}
+
+// ImportStarted is an import that a user started, which the panel queued.
+type ImportStarted struct {
+	Panel    string
+	Resource string
+	Actor    string
+	// Rows is how many rows the file holds.
+	Rows int
+}

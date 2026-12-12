@@ -239,16 +239,22 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if err := actions.offers(r, action, record); err != nil {
 			return schema.ActionModal{}, err
 		}
-		if action.Parent != nil {
-			return footerModal(r, action, record)
-		}
 		var modal schema.ActionModal
-		if action.Modal != nil {
-			if modal, err = action.Modal(r, record); err != nil {
+		switch {
+		case action.Parent != nil:
+			modal, err = footerModal(r, action, record)
+		case action.Modal != nil:
+			modal, err = action.Modal(r, record)
+		}
+		if err != nil {
+			return modal, err
+		}
+		if action.Content != nil {
+			if modal.Content, err = modalContent(r, action.Content, record); err != nil {
 				return modal, err
 			}
 		}
-		if len(action.Footers) > 0 {
+		if action.Parent == nil && len(action.Footers) > 0 {
 			modal.FooterActions, err = actions.footerStates(r, action, record)
 		}
 
@@ -626,16 +632,15 @@ func validateOnly(r *web.Request, writes ResourceWrites, write func(r *web.Reque
 
 // failed answers a write that failed: invalid input as the framework answers
 // it, and any other failure, such as a denial, a record that no longer
-// exists or a server's error, by going back with a toast that says nothing
-// was saved, rather than leaving the page for an error page. A precognitive
-// request, which no page follows, gets the failure as it is.
+// exists or a server's error, as the panel's failure, by going back with a
+// toast that says nothing was saved rather than leaving the page for an
+// error page. A precognitive request, which no page follows, gets the
+// failure as it is.
 func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
-	status := web.StatusOf(err)
-	message := web.PublicMessage(r, err)
 	_, precognitive := precognitionOf(r)
 	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
 	switch {
-	case status == http.StatusUnprocessableEntity || precognitive:
+	case web.StatusOf(err) == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
 	case throttled:
 		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
@@ -644,15 +649,9 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 			Status(StatusDanger).
 			send(r)
 		return web.Back()
-	case status == http.StatusNotFound:
-		message = pg.panel.trans(r, "resources.missing", nil)
-	case status >= http.StatusInternalServerError:
-		r.Report(err)
-		message = pg.panel.trans(r, "resources.failed", nil)
 	}
-	NewNotification(message).Status(StatusDanger).send(r)
 
-	return web.Back()
+	return pg.panel.failure(r, err)
 }
 
 // transaction runs write in a database transaction in a panel with database

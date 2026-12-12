@@ -170,7 +170,7 @@ type PanelPage[U auth.Authenticatable] interface {
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
-	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	navigationPage
 	routes(p *Panel[U], route *routing.Router)
 	uploadField(ctx context.Context, path string) (bind.Input, error)
 }
@@ -182,6 +182,10 @@ func (pg *Page[D, U]) uploadInputs() []bind.Input { return pg.inputs }
 func (pg *Page[D, U]) pageTitle() string { return pg.title }
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
+
+func (pg *Page[D, U]) sidebarPlace() (name, group string) {
+	return "the " + pg.slug + " page", pg.navigation.group
+}
 
 // boot resolves the page's form over its data, once.
 func (pg *Page[D, U]) boot() error {
@@ -463,19 +467,17 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 
 // failed answers a submit that failed: invalid input as the framework's
 // 422, a current password out of guesses as a 429 with a toast, and any
-// other error of the user's as a danger toast back on the page.
+// other failure as the panel's, a danger toast back on the page.
 func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 		return web.Fail(err)
 	}
-	status := web.StatusOf(err)
-	if status == http.StatusUnprocessableEntity || status < http.StatusBadRequest || status >= http.StatusInternalServerError {
+	if web.StatusOf(err) == http.StatusUnprocessableEntity {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
 
-	return web.Back()
+	return p.failure(r, err)
 }
 
 // uploadField returns the file field at path of the page's form, which the

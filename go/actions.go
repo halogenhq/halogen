@@ -389,6 +389,13 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 		}
 		shown.Schema = modal.Components
 	}
+	if action.Content != nil && len(action.Content.Adjustments) > 0 {
+		content, err := bind.Adjust(ctx, action.Content.Adjustments, schema.Form{Columns: action.Content.Schema.Columns, Components: action.Content.Schema.Components})
+		if err != nil {
+			return shown, err
+		}
+		shown.ModalContent = &schema.Infolist{Columns: action.Content.Schema.Columns, Components: content.Components}
+	}
 	if len(action.Footers) > 0 {
 		shown.ExtraFooterActions = make([]schema.Action, len(action.Footers))
 		for i, footer := range action.Footers {

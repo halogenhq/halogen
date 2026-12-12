@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -177,6 +178,9 @@ type Action struct {
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Content is the infolist that the action's modal shows of its record,
+	// above its fields, nil for none.
+	Content *Infolist
 	// Footers are the actions beside the modal's submit button, which run
 	// at the action's endpoint as {action}.{footer}.
 	Footers []*Action
@@ -187,7 +191,7 @@ type Action struct {
 	// the user on ctx, filled from parent, its parent's validated input.
 	FooterModal func(ctx context.Context, record any, parent any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
-	RateLimit *rate.Limit
+	RateLimit *RateLimit
 	// Downloads is a record action whose run answers with a file, which a
 	// one-time link runs once the request has checked the input.
 	Downloads bool
@@ -296,7 +300,7 @@ type FormAction struct {
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
-	RateLimit *rate.Limit
+	RateLimit *RateLimit
 	// Denied is how the page shows the action to a user whom its Authorize
 	// denies.
 	Denied Denied
@@ -342,4 +346,13 @@ func (p *Probe) TakeFormActions() []FormAction {
 	p.formActions = nil
 
 	return actions
+}
+
+// RateLimit is how often one user may run an action, and the toast of a run
+// over it.
+type RateLimit struct {
+	Limit rate.Limit
+	// Notification, when set, sends the toast of a run over the limit, from
+	// how long the user waits, in place of the panel's.
+	Notification func(ctx context.Context, wait time.Duration) error
 }
