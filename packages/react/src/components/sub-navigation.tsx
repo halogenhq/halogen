@@ -1,8 +1,9 @@
-import type { SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
+import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { Badge } from '@/components/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { useScrollEdges } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
@@ -20,11 +21,14 @@ type Props = {
  * a column of links beside the content on wide screens; above the content, `top`, it is a row of links. On narrow
  * screens it is always a row above the content, which scrolls sideways and fades at an edge where links scroll out of
  * view. Its links are navigation items' height, which a coarse pointer grows to 44 px, and the open page's link is the
- * current page for assistive technology. A page without items shows its content alone.
+ * current page for assistive technology. A cluster's links carry the badges of its members, and a record's those of the
+ * resources nested under it, which the page loads after it shows. A page without items shows its content alone.
  */
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();
-    const position: SubNavigationPosition = usePage().props.panel.subNavigationPosition ?? 'start';
+    const { props } = usePage();
+    const position: SubNavigationPosition = props.panel.subNavigationPosition ?? 'start';
+    const badges = props.subNavigationBadges as Record<string, NavigationBadge> | undefined;
     const edges = useRef<HTMLDivElement>(null);
     const [row, setRow] = useState<HTMLDivElement | null>(null);
     useScrollEdges(edges, row);
@@ -60,7 +64,8 @@ export function SubNavigation({ items, children }: Props) {
                                         {item.icon && (
                                             <Icon name={item.icon} aria-hidden="true" className="size-4 shrink-0" />
                                         )}
-                                        {item.label}
+                                        <span className="flex-1">{item.label}</span>
+                                        {badges?.[item.url] && <Badge badge={badges[item.url]} />}
                                     </Link>
                                 </li>
                             ))}

@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::repeater::item_fields;
+use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
 use super::state::Reach;
 use super::{Field, Form, Operation};
@@ -540,7 +541,9 @@ impl FormInput {
     /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
     /// pages pass none. Once they
     /// pass, a select whose options depend on other fields must choose among those of their
-    /// values (see [`Select::options_with`](crate::form::Select::options_with)). The errors
+    /// values (see [`Select::options_with`](crate::form::Select::options_with)), and one whose
+    /// options the server finds as the user types, values that it labels (see
+    /// [`Select::search_results_with`](crate::form::Select::search_results_with)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
     ///
@@ -595,6 +598,7 @@ impl FormInput {
                 .await,
         )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
+        only(form.check_search_results(operation, &input, record).await)?;
         // Each check spends one of the user's guesses, which typing mustn't.
         if precognition.is_none() {
             check_current_passwords(form, user, &input).await?;
@@ -800,6 +804,9 @@ impl FormInput {
     /// uploaded them. Any other value is a `422`: a forged or stale token, one of another session or
     /// field, or a path the record doesn't hold (see [`FileUpload`](crate::form::FileUpload)).
     ///
+    /// The record holds the related records of its has-many repeaters, and `keys` the keys that the
+    /// items of the input carried, which keep the files of the records that no item writes.
+    ///
     /// The save commits the returned files once it is written, which deletes the uploads and the
     /// files the record no longer holds, or discards them when it fails.
     pub async fn store_files<M: 'static>(
@@ -808,6 +815,7 @@ impl FormInput {
         resource: &str,
         record: Option<&Value>,
         key: Option<&Value>,
+        keys: &ItemKeys,
     ) -> laravel::Result<StoredFiles> {
         store_files(
             form,
@@ -815,6 +823,7 @@ impl FormInput {
             &mut self.values,
             record,
             key,
+            keys,
         )
         .await
     }

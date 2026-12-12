@@ -85,6 +85,7 @@ const CAPABILITIES: [Capability; 13] = [
             "parent_model",
             "cluster",
             "is_simple",
+            "default_registration_slug",
         ],
     ),
     Capability::of(
@@ -97,6 +98,8 @@ const CAPABILITIES: [Capability; 13] = [
             "navigation_sort",
             "should_register_navigation",
             "navigation_badge",
+            "navigation_parent_item",
+            "navigation_active_icon",
             "sub_navigation",
             "page_heading",
             "has_record_headings",
@@ -110,6 +113,8 @@ const CAPABILITIES: [Capability; 13] = [
             "index_schema",
             "form_for",
             "create_form_for",
+            "create_option_form_for",
+            "create_option_form_problems",
             "form_fields",
             "form_actions",
             "table_actions_for",
@@ -120,6 +125,7 @@ const CAPABILITIES: [Capability; 13] = [
             "relation_managers",
             "header_widgets",
             "footer_widgets",
+            "live_events",
         ],
     ),
     Capability::of(
@@ -185,6 +191,7 @@ const CAPABILITIES: [Capability; 13] = [
         "ResourceWrites",
         &[
             "store",
+            "store_with_form",
             "update",
             "delete_model",
             "has_soft_deletes",
@@ -362,6 +369,8 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
         icon: navigation_icon,
         group: navigation_group,
         sort: navigation_sort,
+        parent: navigation_parent_item,
+        active_icon: navigation_active_icon,
         should_register: should_register_navigation,
         badge: navigation_badge,
     } = navigation;
@@ -393,6 +402,14 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
             user: &'a #user,
         ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::Badge>>> {
             #navigation_badge
+        }
+
+        fn navigation_parent_item(&self) -> ::core::option::Option<::halogen::NavigationParent> {
+            #navigation_parent_item
+        }
+
+        fn navigation_active_icon(&self) -> ::core::option::Option<::halogen::Icon> {
+            #navigation_active_icon
         }
     }
 }
@@ -427,6 +444,35 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             fill: Map<String, Value>,
         ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
             ::std::boxed::Box::pin(::halogen::macro_support::fill_form(self, &self.form, user, fill, fill_value))
+        }
+
+        fn create_option_form_for<'a>(
+            &'a self,
+            user: &'a #user,
+            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+            ::std::boxed::Box::pin(async move {
+                let form = ::halogen::macro_support::form_of::<ResourceModel>(form)?;
+                ::halogen::macro_support::form_for(self, form, user).await
+            })
+        }
+
+        fn create_option_form_problems(
+            &self,
+            form: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::std::vec::Vec<::std::string::String> {
+            let ::core::result::Result::Ok(form) = ::halogen::macro_support::form_of::<ResourceModel>(form) else {
+                return ::std::vec![::std::string::String::from("it is a form of another model")];
+            };
+            let mut problems: ::std::vec::Vec<::std::string::String> = form
+                .fields()
+                .filter(|field| !self.form.fields().any(|own| own.name() == field.name()))
+                .map(|field| ::std::format!("the resource's own form has no field `{}`, which it could save", field.name()))
+                .collect();
+            if let ::core::result::Result::Err(error) = form.check(&required()) {
+                problems.push(error.to_string());
+            }
+            problems
         }
 
         fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {
@@ -515,7 +561,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
             options: &'a ::halogen::macro_support::RecordOptions,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::pagination::Paginator<::halogen::schema::SelectOption>> {
             ::std::boxed::Box::pin(async move {
                 let mut builder = offered(user, self.current_scope(), options)?;
                 if let ::core::option::Option::Some(term) = options.search() {
@@ -526,12 +572,19 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                         .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                     builder = builder.filter(::laravel::db::any(conditions));
                 }
-                let records: ::std::vec::Vec<ResourceModel> = builder
+                // The key after the title keeps the pages apart when two records share a title.
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                let ordered = builder
                     .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .limit(options.limit())
-                    .get()
-                    .await?;
-                record_options(&records, options)
+                    .order_by(column(key).order(::laravel::db::Direction::Asc));
+                let page = offered_page(&ordered, options).await?;
+                let offered = record_options(page.items(), options)?;
+                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(
+                    offered,
+                    page.total(),
+                    page.per_page(),
+                    page.current_page(),
+                ))
             })
         }
 
@@ -787,9 +840,10 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 }
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
-                let mut model = trace.query(find(user, key, scope)).await?;
+                let infolist = self.infolist.as_ref();
+                let mut model = trace.query(find_viewed(user, key, scope, infolist, ::core::option::Option::None, related)).await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
-                if let ::core::option::Option::Some(infolist) = &self.infolist {
+                if let ::core::option::Option::Some(infolist) = infolist {
                     load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                 }
                 match user {
@@ -826,6 +880,10 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             })
         }
 
+        fn live_events(&self) -> &[::halogen::broadcast::LiveEvent] {
+            self.table.live_events()
+        }
+
         fn lazy_entries<'a>(
             &'a self,
             user: ::core::option::Option<&'a #user>,
@@ -836,7 +894,10 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
-                let mut model = trace.query(find(user, key, scope)).await?;
+                let section_key = ::core::option::Option::Some(section);
+                let mut model = trace
+                    .query(find_viewed(user, key, scope, self.infolist.as_ref(), section_key, related))
+                    .await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                 let ::core::option::Option::Some(infolist) = &self.infolist else {
                     return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
@@ -897,7 +958,21 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
             database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
+            self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
+        }
+
+        fn store_with_form<'a>(
+            &'a self,
+            user: &'a #user,
+            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            input: Map<String, Value>,
+            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            database_transactions: bool,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+            match ::halogen::macro_support::form_of::<ResourceModel>(form) {
+                ::core::result::Result::Ok(form) => self.store_input(form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write),
+                ::core::result::Result::Err(error) => ::std::boxed::Box::pin(async move { ::core::result::Result::Err(error) }),
+            }
         }
 
         fn update<'a>(
@@ -1053,6 +1128,8 @@ mod tests {
             icon: value.clone(),
             group: value.clone(),
             sort: value.clone(),
+            parent: value.clone(),
+            active_icon: value.clone(),
             should_register: true,
             badge: value.clone(),
         };

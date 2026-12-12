@@ -1,4 +1,4 @@
-import { afterWrites, type SelectOption } from '@halogenhq/core';
+import { afterWrites, type SelectOption, type SelectOptionPaginator } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { PencilIcon, PlusIcon } from 'lucide-react';
@@ -80,6 +80,7 @@ export function RelationshipSingle({
                     isDisabled={isDisabled}
                     failed={related.failed}
                     searched={related.searched}
+                    total={related.total}
                 />
             </Combobox>
         </OptionForms>
@@ -144,6 +145,7 @@ export function RelationshipMultiple({
                     anchor={anchor}
                     failed={related.failed}
                     searched={related.searched}
+                    total={related.total}
                 />
             </Combobox>
         </OptionForms>
@@ -154,23 +156,31 @@ export function RelationshipMultiple({
  * The options of a relationship's combobox, through UI SDK's async options: `initial` until it first opens, or with
  * `preload` until it shows, which loads the first records from its field-options endpoint, and then the records that
  * the typed search finds, each once no save is in flight (see `afterWrites`). The server filters them, so the combobox
- * keeps every one it gets.
+ * keeps every one it gets. The endpoint sends them a page at a time with their total, and the next page loads as the
+ * list reaches its last option; a page's own form, whose endpoint sends one list, loads no more.
  */
 function useRelatedSearch({ url, preload, params, debounce }: Related, initial: SelectOption[]) {
     const [opened, setOpened] = useState(preload);
     const [searched, setSearched] = useState(false);
+    const [total, setTotal] = useState<number>();
     const async = useAsyncOptions<SelectOption>(
-        async (search, { signal }) => {
+        async (search, { signal, page }) => {
             await afterWrites();
             // Inertia's client, which sends the XSRF token and runs the app's request handlers.
             const response = await http.getClient().request({
                 method: 'get',
                 url,
-                params: { ...params, ...(search === '' ? {} : { search }) },
+                params: { ...params, ...(search === '' ? {} : { search }), page: page + 1 },
                 headers: { Accept: 'application/json' },
                 signal,
             });
-            return JSON.parse(response.data) as SelectOption[];
+            const found = JSON.parse(response.data) as SelectOption[] | SelectOptionPaginator;
+            if (Array.isArray(found)) {
+                setTotal(undefined);
+                return found;
+            }
+            setTotal(found.total);
+            return { items: found.data, hasMore: found.current_page < found.last_page };
         },
         { immediate: preload, debounce },
     );
@@ -180,10 +190,12 @@ function useRelatedSearch({ url, preload, params, debounce }: Related, initial: 
         options,
         failed: async.status === 'error',
         searched,
+        total: opened ? total : undefined,
         props: {
             items: options,
             filter: false as const,
             status: async.status,
+            onLoadMore: async.loadMore,
             onOpenChange: (open: boolean) => {
                 if (!open || opened) return;
                 setOpened(true);

@@ -41,7 +41,7 @@ pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Req
 /// The file at `path` of the renderer `R`'s bundle, if `path` is a plain path to one: from
 /// [`Renderer::DIST`] with `APP_DEBUG` on while the directory exists, as `embed!` reads it, or else
 /// the embedded file.
-fn read<R: Renderer>(path: &str) -> Option<Cow<'static, [u8]>> {
+pub(crate) fn read<R: Renderer>(path: &str) -> Option<Cow<'static, [u8]>> {
     let plain = path
         .split('/')
         .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains(['\\', ':']));

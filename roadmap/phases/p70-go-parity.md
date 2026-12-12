@@ -309,7 +309,8 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 
 **T70.25 notes**
 - **P63's server half:** the `Renderer` interface whole (the bundle, the import map's framework half, the theme's stylesheet, the stubs), asset modules typed by renderer or as custom elements with the boot check, custom elements as fields, columns, entries, widgets, hooks and pages, `make:halogen-component --element`, and `halogentest`'s renderer conformance (`AssertRendererConforms`).
-- **P42's server half:** draft recovery's keys and the save bar's state where the server holds them, instant create, key bindings on actions with their conflicts at boot, the command palette's data, and the column manager's stored layout.
+- **P42's server half:** draft recovery's keys and the save bar's state where the server holds them, instant create, key bindings on actions with their conflicts at boot, the command palette's data with the shared `creatableResources` (T42.10: a `once` prop beside the navigation, the resources whose policy's `create` allows the user, each with its create page or a simple resource's `?create=1`), and the column manager's stored layout.
+- **P42 T42.6's preloads:** the renderer's pages directory beside its extension (Rust's `Renderer::PAGES`), the root view's `<link rel="modulepreload">` for the `app.js` entry's imported chunks and the visited page's entry and its imports, read from the renderer's embedded manifest with the request's nonce (LG7), and `AssertRendererConforms`'s check of an entry for every built-in page.
 - **The renderer's schema version checked at boot,** which `react.React.Schema` gives and neither `halogen.Renderer` nor the panel reads yet (`concepts/schema-and-renderers`).
 
 **G6's pages:** `deployment/index`, `deployment/deployment`, `deployment/doctor`, `deployment/files`, `deployment/performance`, `deployment/observability`, `deployment/csp`, `deployment/checklist`, `concepts/performance`, `concepts/security`, `reference/databases`, `panels/command-palette`, `forms/drafts-and-autosave`, `resources/stale-saves`, `actions/key-bindings`, `extending/custom-elements`, `extending/renderer-integration`, `extending/asset-modules`, `extending/themes`.
@@ -324,6 +325,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.28 notes**
 - **P26:** editable columns (`TextInputColumn`, `SelectColumn`, `ToggleColumn`, `CheckboxColumn`) with their validation, policies and the column update's endpoint, reordering, and summaries per page and group (sums, averages, counts).
 - **P40:** search modes (full text on PostgreSQL, MySQL and MariaDB's full-text indexes, FTS5 with `unicode61` and `remove_diacritics` on SQLite, D41), count modes and limits, keyset paging at a million rows.
+- **P42 T42.6's lazily loaded tables:** `Table.LazyLoaded()` with `isLazyLoaded` in the schema, the list's records, abilities, query and row props as deferred props in the `default` group, the boot's refusals beside infinite scroll and on a relation manager, and `halogentest`'s `LoadTable`; the parity case `tables/table-lazy-loaded`.
 - **Cases written for the area** in `conformance/http/editable-columns/`: a column update and its undo, and one that the policy refuses.
 - **Parity:** `tables/editable-columns`, `tables/table-counts`.
 

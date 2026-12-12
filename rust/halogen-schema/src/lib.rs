@@ -54,6 +54,7 @@ mod components;
 pub mod contract;
 #[cfg(test)]
 mod corpus;
+mod custom;
 mod discussion;
 mod expr;
 mod flash;
@@ -85,8 +86,8 @@ pub use global_search::{
 };
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    Breadcrumb, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize, Sidebar,
-    SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
+    Breadcrumb, CreatableResource, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize,
+    Sidebar, SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -162,6 +163,10 @@ pub struct Panel {
     /// keeps it from page to page, so a visit from a page that has it leaves it out.
     #[serde(default)]
     pub navigation: Vec<NavigationGroup>,
+    /// The resources whose records the user may create, in the panel's order, which the command
+    /// palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub creatable_resources: Vec<CreatableResource>,
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
@@ -176,7 +181,8 @@ pub struct Panel {
     /// Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_topbar: bool,
-    /// Where a record's sub-navigation shows, at the start of the page's content unless set.
+    /// Where a record's or a cluster's sub-navigation shows, at the start of the page's content unless
+    /// set.
     #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
     pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
@@ -694,6 +700,10 @@ pub struct Table {
     /// it, rather than returning to them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_query_persistence: bool,
+    /// Whether the list loads its records after its page, which paints the table's frame and
+    /// placeholders of its rows at once, for a table whose query is slow.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_lazy_loaded: bool,
     /// Whether the list offers no Views menu, though the panel keeps saved views.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_saved_views: bool,
@@ -1494,7 +1504,7 @@ mod tests {
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
-        assert!(panel.get("hasNavigationBadges").is_none());
+        assert!(panel.get("hasNavigationBadges").is_none() && panel.get("creatableResources").is_none());
         assert_eq!(panel["density"], json!("comfortable"));
     }
 

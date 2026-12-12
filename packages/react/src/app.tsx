@@ -1,4 +1,5 @@
 import {
+    breadcrumbItems,
     cspNonce,
     hasToasts,
     isMember,
@@ -9,6 +10,7 @@ import {
     translator,
     type CustomPageProps,
     type SharedProps,
+    type SubNavigationItem,
 } from '@halogenhq/core';
 import {
     defineHalogenElement,
@@ -58,11 +60,26 @@ const PageHeaderActions = lazy(() =>
     import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
 );
 
+// Loaded with the first host page in a cluster.
+const SubNavigation = lazy(() =>
+    import('@/components/sub-navigation').then((module) => ({ default: module.SubNavigation })),
+);
+
+/** A host page's content, beside the sub-navigation of the cluster that it joins. */
+function HostContent({ items, children }: { items?: SubNavigationItem[]; children: ReactNode }) {
+    if (!items?.length) return children;
+    return (
+        <Suspense>
+            <SubNavigation items={items}>{children}</SubNavigation>
+        </Suspense>
+    );
+}
+
 /**
- * The header of a host's page in the panel's layout: what the page's own `layout` gives, such as breadcrumbs, or else
- * its title and content width, followed by the header actions that the server gives it. Both functions are arrow
- * functions, since Inertia takes a `layout` that has a prototype for a layout component rather than for one that
- * returns the layout's props.
+ * The header of a host's page in the panel's layout: what the page's own `layout` gives, or else its title and content
+ * width, with the breadcrumbs of the cluster that it joins unless its `layout` gives its own, followed by the header
+ * actions that the server gives it. Both functions are arrow functions, since Inertia takes a `layout` that has a
+ * prototype for a layout component rather than for one that returns the layout's props.
  */
 const hostLayout =
     (layout?: CustomPage<never>['layout']) =>
@@ -75,6 +92,7 @@ const hostLayout =
         ) : undefined;
         return {
             ...own,
+            breadcrumbs: own.breadcrumbs ?? breadcrumbItems(props.breadcrumbs),
             actions:
                 own.actions && server ? (
                     <>
@@ -90,8 +108,8 @@ const hostLayout =
 /**
  * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
  * (`registerHalogenElement`), in a wrapper made once, so that a visit back to the page keeps it mounted. The wrapper
- * passes the panel's layout the page's header with the actions that the server gives it; an element's page passes it
- * what its `halogen-layout` says too. A page that no asset module registers, or whose code fails to load, is the
+ * draws the page beside the sub-navigation of the cluster that it joins, and passes the panel's layout the page's
+ * header with the actions that the server gives it; an element's page passes it what its `halogen-layout` says too. A page that no asset module registers, or whose code fails to load, is the
  * panel's error page (`missingPage`).
  */
 async function hostPage(name: string): Promise<ComponentType> {
@@ -100,10 +118,12 @@ async function hostPage(name: string): Promise<ComponentType> {
     let wrapper: CustomPage<never>;
     if (registeredElement(name)) {
         wrapper = Object.assign(
-            ({ title, maxContentWidth, props }: CustomPageProps<never>) => (
-                <Suspense>
-                    <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
-                </Suspense>
+            ({ title, maxContentWidth, props, subNavigation }: CustomPageProps<never>) => (
+                <HostContent items={subNavigation}>
+                    <Suspense>
+                        <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
+                    </Suspense>
+                </HostContent>
             ),
             { layout: hostLayout() },
         );
@@ -117,9 +137,12 @@ async function hostPage(name: string): Promise<ComponentType> {
             console.error(`halogen: the code of the page ${name} failed to load:`, error);
             return missingPage(name, true);
         }
-        wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
-            layout: hostLayout(page.layout),
-        });
+        wrapper = Object.assign(
+            (props: CustomPageProps<never>) => (
+                <HostContent items={props.subNavigation}>{createElement(page, props)}</HostContent>
+            ),
+            { layout: hostLayout(page.layout) },
+        );
     }
     hostPages.set(name, wrapper);
     return wrapper as ComponentType;

@@ -5,8 +5,9 @@ import { afterWrites } from './writes';
 
 /**
  * What an upload is for, which its token binds to: a resource's form, on the edit page of the record `record`, or
- * the modal of one of its actions, on the record `record` for an action that runs on one; or a schema page's form, or
- * the modal of one of its header actions.
+ * the modal of one of its actions, on the record `record` for an action that runs on one; or a page's form by its
+ * path under the panel, a schema page's slug or a record page's path on its record, or the modal of one of a schema
+ * page's header actions.
  */
 export type UploadTarget = { resource: string; record?: string; action?: string } | { page: string; action?: string };
 

@@ -8,7 +8,7 @@ use laravel::time::{ToSpan, civil};
 use serde_json::{Value, json};
 
 use super::at;
-use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Post, Speaker, Venue};
+use crate::models::{AgendaItem, Amenity, Audience, Level, Location, Meetup, MeetupKind, Post, Speaker, Venue};
 
 struct Place {
     name: &'static str,
@@ -21,7 +21,7 @@ struct Place {
     amenities: &'static [Amenity],
     details: &'static [(&'static str, &'static str)],
     photos: [(&'static str, &'static [u8]); 2],
-    location: (f64, f64),
+    location: Location,
 }
 
 const VENUES: [Place; 4] = [
@@ -39,7 +39,10 @@ const VENUES: [Place; 4] = [
             ("venues/hanoi-1.jpg", include_bytes!("media/venues/hanoi-1.jpg")),
             ("venues/hanoi-2.jpg", include_bytes!("media/venues/hanoi-2.jpg")),
         ],
-        location: (21.0245, 105.8532),
+        location: Location {
+            lat: 21.0245,
+            lng: 105.8532,
+        },
     },
     Place {
         name: "Saigon Assembly Hall",
@@ -60,7 +63,10 @@ const VENUES: [Place; 4] = [
             ("venues/saigon-1.jpg", include_bytes!("media/venues/saigon-1.jpg")),
             ("venues/saigon-2.jpg", include_bytes!("media/venues/saigon-2.jpg")),
         ],
-        location: (10.7731, 106.7009),
+        location: Location {
+            lat: 10.7731,
+            lng: 106.7009,
+        },
     },
     Place {
         name: "Han River Studio",
@@ -76,7 +82,10 @@ const VENUES: [Place; 4] = [
             ("venues/da-nang-1.jpg", include_bytes!("media/venues/da-nang-1.jpg")),
             ("venues/da-nang-2.jpg", include_bytes!("media/venues/da-nang-2.jpg")),
         ],
-        location: (16.0678, 108.2244),
+        location: Location {
+            lat: 16.0678,
+            lng: 108.2244,
+        },
     },
     Place {
         name: "Marina Commons",
@@ -92,7 +101,10 @@ const VENUES: [Place; 4] = [
             ("venues/singapore-1.jpg", include_bytes!("media/venues/singapore-1.jpg")),
             ("venues/singapore-2.jpg", include_bytes!("media/venues/singapore-2.jpg")),
         ],
-        location: (1.2789, 103.8536),
+        location: Location {
+            lat: 1.2789,
+            lng: 103.8536,
+        },
     },
 ];
 
@@ -385,7 +397,7 @@ pub async fn events() -> laravel::Result<()> {
                     .map(|(path, _)| path.to_string())
                     .collect::<Vec<_>>()
             ),
-            location: json!({ "lat": place.location.0, "lng": place.location.1 }),
+            location: place.location,
         })
         .await?;
         venues.push(venue);

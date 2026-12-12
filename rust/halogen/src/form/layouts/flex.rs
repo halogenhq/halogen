@@ -1,11 +1,11 @@
 use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
-    visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
+    infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive, Visibility};
 
@@ -119,7 +119,7 @@ impl<C: LayoutChild + ?Sized> Layout for Flex<C> {
     }
 }
 
-visibility!(Flex, "row");
+visibility!(Flex, "row", infolist);
 
 impl<C: ?Sized> Default for Flex<C> {
     fn default() -> Self {
@@ -168,6 +168,14 @@ impl<M: 'static> FormComponent<M> for Flex<dyn FormComponent<M>> {
 impl<M: 'static> InfolistComponent<M> for Flex<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         self.with_children(infolist_schema(&self.components))
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        infolist_schema_for(&self.shown, &self.components, access).map(|children| self.with_children(children))
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        infolist_layouts(&self.shown, &self.components, None)
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

@@ -273,7 +273,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
     const groups = blockGroups(component.blocks);
     const layout = choiceLayout(gridColumns(component.blockPickerColumns ?? {}));
     const width = component.blockPickerWidth;
-    const content = width ? cn('w-[calc(100vw-2rem)]', MAX_WIDTHS[width]) : 'min-w-56';
+    const content = width ? cn('w-screen-inset', MAX_WIDTHS[width]) : 'min-w-56';
     const option = (block: BuilderBlock) => (
         <>
             {block.icon && <Icon name={block.icon} aria-hidden="true" />}

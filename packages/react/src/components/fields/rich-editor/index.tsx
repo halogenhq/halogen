@@ -226,7 +226,7 @@ function EditorField({
                         proseClass,
                         'px-3 py-2 outline-none max-md:text-base',
                         editingClass,
-                        '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-start [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
+                        'editor-placeholder',
                     ),
                     style: `min-height: ${component.minHeight ?? '10rem'};${component.maxHeight ? ` max-height: ${component.maxHeight}; overflow-y: auto;` : ''}`,
                 },
@@ -327,7 +327,7 @@ function EditorField({
             <div ref={box} className="relative">
                 <div
                     className={cn(
-                        'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip dark:bg-input/30',
+                        'rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip dark:bg-input/30',
                         error &&
                             'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
                         controlState({ readOnly, disabled }),
@@ -437,7 +437,7 @@ function EditorField({
  */
 const editingClass = [
     '[&_[data-type=details]]:my-2 [&_[data-type=details]]:flex [&_[data-type=details]]:gap-1 [&_[data-type=details]]:rounded-md [&_[data-type=details]]:border [&_[data-type=details]]:p-2',
-    "[&_[data-type=details]>button]:size-6 [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:before:content-['▸'] [&_[data-type=details].is-open>button]:rotate-90",
+    "[&_[data-type=details]>button]:size-6 [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:disclosure-marker [&_[data-type=details].is-open>button]:rotate-90",
     '[&_[data-type=details]>div]:min-w-0 [&_[data-type=details]>div]:flex-1 [&_[data-type=details]_summary]:font-medium [&_[data-type=detailsContent][hidden]]:hidden',
     '[&_[data-type=gridColumn]]:min-w-0 [&_[data-type=gridColumn]]:rounded [&_[data-type=gridColumn]]:border [&_[data-type=gridColumn]]:border-dashed [&_[data-type=gridColumn]]:p-2',
     '[&_.collaboration-caret]:pointer-events-none [&_.collaboration-caret]:relative [&_.collaboration-caret]:-mx-px [&_.collaboration-caret]:border-x [&_.collaboration-caret]:break-normal',

@@ -1,6 +1,7 @@
 //! The Comments moderation queue at `/admin/comments`: its tabs, search, filters and sidebar badge,
 //! the status that a row changes, `Approve`, `MarkAsSpam` and their bulk group, the undo of an
-//! approval, the trash of deleted comments, and the comment form.
+//! approval, the trash of deleted comments, the comment form, and the website's comments, which the
+//! queue follows live.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -11,5 +12,7 @@ mod moderation;
 mod queue;
 mod realtime;
 mod saved_views;
+mod titles;
 mod trash;
 mod undo;
+mod website;

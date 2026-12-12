@@ -35,7 +35,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, column))): Params<Segments<(String, String, String)>>,
     Json(mut update): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let (schema, infinite) = editable_column(&**resource, &user, &column).await?;
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));

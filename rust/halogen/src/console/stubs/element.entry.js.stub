@@ -3,11 +3,11 @@
  * the entry's schema and the record's value as its properties, again on each render, and the element renders the value
  * into its light DOM, where the panel's theme styles it.
  *
- * @typedef {import('@halogenhq/core').HalogenEntryElement<import('{{ types }}').{{ props }}>} Entry
+ * @typedef {import('@halogenhq/core').HalogenEntryElement<import('{{ types }}').{{ props }}, import('{{ types }}').{{ name }}Value>} Entry
  */
 class {{ name }} extends HTMLElement {
     /** @type {Entry['value']} */
-    #value;
+    #value = null;
 
     /** @param {Entry['value']} value */
     set value(value) {

@@ -55,6 +55,7 @@
             @media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
         </style>
         {% endif %}
+        {{ preloads }}
         <script type="module" src="{{ script }}" nonce="{{ csp_nonce() }}"></script>
         {{ inertia_head }}
     </head>

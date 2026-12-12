@@ -1,6 +1,7 @@
 //! The renderer contract, through a fixture renderer over a static bundle: a panel boots with it,
-//! serves its bundle under its namespace, links its files from the root view and resolves the
-//! import map to Halogen's neutral specifiers and the fixture's alone; the framework's debug page of
+//! serves its bundle under its namespace, links its files from the root view with a preload of the
+//! first page's chunks, and resolves the import map to Halogen's neutral specifiers and the
+//! fixture's alone; the framework's debug page of
 //! a server error takes the panel's policy with the rest; and the boot fails, naming the cause,
 //! without a renderer, with one of another schema version, and with a bundle that lacks a file of
 //! the contract.
@@ -151,6 +152,27 @@ async fn the_root_view_links_the_renderers_files(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Application) {
+    let html = app.get("/admin/login").await.assert_ok().text();
+    let meta = r#"<meta property="csp-nonce" nonce=""#;
+    let nonce = &html[html.find(meta).expect("the page's nonce") + meta.len()..];
+    let nonce = &nonce[..nonce.find('"').expect("a closing quote")];
+    let preload = |file: &str| {
+        let link = format!(
+            r#"<link rel="modulepreload" href="http://localhost/vendor/halogen-fixture/assets/{file}" nonce="{nonce}">"#
+        );
+        html.find(&link)
+            .unwrap_or_else(|| panic!("no preload of {file}: {html}"))
+    };
+    // The entry's import, then the login page's chunk and its import that the entry doesn't share.
+    let (shell, page, form) = (preload("shell.js"), preload("Auth-Login.js"), preload("form.js"));
+    let script = html.find(r#"<script type="module" src="#).expect("the script");
+    assert!(shell < page && page < form && form < script, "{html}");
+    assert_eq!(html.matches("assets/shell.js").count(), 1, "{html}");
+    assert!(!html.contains("assets/Dashboard.js"), "{html}");
+}
+
+#[laravel::test(app = create)]
 async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: Application) {
     let html = app.get("/admin/login").await.assert_ok().text();
     let start = html.find(r#"<script type="importmap""#).expect("an import map");
@@ -245,6 +267,7 @@ impl Renderer for Stale {
     const DIST: &'static str = Fixture::DIST;
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
     const EXTENSION: &'static str = Fixture::EXTENSION;
+    const PAGES: &'static str = Fixture::PAGES;
     const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
 }
 
@@ -274,6 +297,7 @@ impl Renderer for Unbuilt {
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/dist/runtime");
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[];
     const EXTENSION: &'static str = Fixture::EXTENSION;
+    const PAGES: &'static str = Fixture::PAGES;
     const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
 }
 

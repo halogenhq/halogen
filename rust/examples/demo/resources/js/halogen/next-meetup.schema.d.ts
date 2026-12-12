@@ -22,14 +22,21 @@ export interface NextMeetupData {
      */
     venue: string | null;
     /**
-     * The venue's place, as `{ lat, lng }`.
+     * The venue's place on the map.
      */
-    location: {
-        lat: number;
-        lng: number;
-    } | null;
+    location: Location | null;
     /**
      * The calendar of the meetup's month.
      */
     calendarUrl: string | null;
+}
+/**
+ * A place on the map, in degrees.
+ *
+ * This interface was referenced by `NextMeetupData`'s JSON-Schema
+ * via the `definition` "Location".
+ */
+export interface Location {
+    lat: number;
+    lng: number;
 }

@@ -1048,6 +1048,7 @@ mod tests {
         const DIST: &'static str = Fixture::DIST;
         const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
         const EXTENSION: &'static str = Fixture::EXTENSION;
+        const PAGES: &'static str = Fixture::PAGES;
         const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
     }
 

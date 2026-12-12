@@ -13,6 +13,7 @@
 //! receives the change on the channel.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -210,9 +211,9 @@ pub(crate) async fn join<'a, U: PanelUser>(
     slug: &str,
     record: &str,
     field: &str,
-) -> laravel::Result<(&'a dyn PanelDrafts, &'a dyn Resource<U>, String)> {
+) -> laravel::Result<(&'a dyn PanelDrafts, Arc<dyn Resource<U>>, String)> {
     let drafts = panel.collaboration_drafts.as_ref().ok_or_else(|| laravel::abort(404))?;
-    let resource = &**panel.find(slug)?;
+    let resource = panel.resource_at(user, slug).await?;
     let fields = resource.schema().form_fields();
     let editor = fields
         .iter()

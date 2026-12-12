@@ -103,8 +103,14 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
             imported: &[&str],
         ) -> ::laravel::Result<::halogen::macro_support::FormInput> {
             let rules = #rules #(#exists)*;
-            // The rule ignores the edited record, then the field's `unique_where` changes it.
+            // The rule ignores the edited record, then the field's `unique_where` changes it. A field's
+            // `unique_in` names another column, whose rule ignores the record when the column is its model's.
             let unique = |column: &'static str| -> ::laravel::validation::Rule {
+                let field = form.fields().find(|field| field.name() == column);
+                let edited = record.map(|record| record as &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync));
+                if let ::core::option::Option::Some(rule) = field.and_then(|field| field.unique_in_rule(edited)) {
+                    return rule;
+                }
                 let rule = tenant_unique(unique_rule(column).expect("`new` checks that every unique field has a rule"));
                 let rule = match record {
                     ::core::option::Option::Some(record) => rule
@@ -112,7 +118,7 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
                         .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name()),
                     ::core::option::Option::None => rule,
                 };
-                match form.fields().find(|field| field.name() == column) {
+                match field {
                     ::core::option::Option::Some(field) => field.modify_unique(rule).into(),
                     ::core::option::Option::None => rule.into(),
                 }

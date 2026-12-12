@@ -60,7 +60,7 @@ Keep the placeholders the template needs, the imports and the model's and the po
 
 Delete the copies you didn't change, so that those templates keep following the installed package. Running `halogen:stubs` again writes the copies that are missing and keeps the ones you have. `--force` overwrites them, so read the diff in version control before you keep the result.
 
-Read your copies again on each upgrade: a bundled template may follow an API change that your copy hides.
+Read your copies again on each upgrade: a bundled template may follow an API change that your copy hides, such as the `type Value` that a custom field's trait asks for.
 
 ## Choose the template
 
@@ -70,10 +70,12 @@ Read your copies again on each upgrade: a bundled template may follow an API cha
 | Action | Record, bulk and page action, with their tests |
 | Page | Schema, form, read-only, account, tenant and custom-page declarations, with their tests |
 | Widget | Stats, charts and tables |
-| Component | Rust declarations, props schemas and custom-element modules |
+| Component | Rust declarations of fields, columns, entries, widgets and hooks, their schemas, and custom-element modules |
 | Panel and cluster | Registration and navigation declarations |
 | Plugin | An application's plugin and its conformance test; a plugin crate's manifest, library, tests, README, changelog, licences, `.gitignore`, Dependabot configuration, CI and release workflows, `package.json` and custom-element cases |
 | Renderer | Field, column, entry, custom page, the asset module's build and the theme |
+
+A field, a column and an entry bind to a column, so their templates write a value beside the props: `type Value = String` in the Rust declaration, `{{ name }}Value` under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
 
 A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, each with its renderer's file extension. The [command reference](../reference/commands.md) lists each command's files and flags.
 

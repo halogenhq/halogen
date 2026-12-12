@@ -254,6 +254,7 @@ pub struct Context<'a, W: Widget + ?Sized> {
     user: &'a W::User,
     filters: &'a W::Filters,
     location: &'a Location,
+    resource: Option<&'a dyn Resource<W::User>>,
     query: &'a str,
 }
 
@@ -313,9 +314,16 @@ impl<W: Widget + ?Sized> Context<'_, W> {
 
     /// `query`, a query of the model `M`, narrowed to the user's query scope of `M`'s resource in
     /// the panel (its `query` function), so that the widget only counts the records that the user
-    /// may list. A model without a resource keeps its query.
+    /// may list. On a page of `M`'s resource, the page's resource narrows it, which for a nested
+    /// resource keeps to the parent record's related records alone. A model without a resource keeps
+    /// its query.
     pub fn scope<M: HasQuery>(&self, query: M::Query) -> M::Query {
-        match self.panel.resource_of(TypeId::of::<M>()) {
+        let model = TypeId::of::<M>();
+        let resource = match self.resource.filter(|resource| resource.identity().model() == model) {
+            Some(resource) => Some(resource),
+            None => self.panel.resource_of(model).map(|resource| &**resource),
+        };
+        match resource {
             Some(resource) => resource
                 .authorization()
                 .scope(Some(self.user), ModelQuery::new(query))
@@ -437,9 +445,13 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     }
 }
 
-type ContentFn<U, F> = fn(Arc<AnyPanel<U>>, U, Arc<F>, Location, String) -> BoxFuture<'static, Data>;
+type ContentFn<U, F> =
+    fn(Arc<AnyPanel<U>>, U, Arc<F>, Location, Option<PageResource<U>>, String) -> BoxFuture<'static, Data>;
 
-type HeadingFn<U, F> = fn(&AnyPanel<U>, &U, &F, &Location, &str) -> Option<String>;
+type HeadingFn<U, F> = fn(&AnyPanel<U>, &U, &F, &Location, Option<&dyn Resource<U>>, &str) -> Option<String>;
+
+/// The resource whose page a widget shows on, bound to its parent record for a nested resource.
+type PageResource<U> = Arc<dyn Resource<U>>;
 
 /// A widget as [`Widgets`] lists it, with its options and its type erased.
 pub struct WidgetConfiguration<U, F = ()> {
@@ -629,6 +641,7 @@ fn content<W: Widget>(
     user: W::User,
     filters: Arc<W::Filters>,
     location: Location,
+    resource: Option<PageResource<W::User>>,
     query: String,
 ) -> BoxFuture<'static, Data> {
     Box::pin(async move {
@@ -637,6 +650,7 @@ fn content<W: Widget>(
             user: &user,
             filters: &filters,
             location: &location,
+            resource: resource.as_deref(),
             query: &query,
         };
         W::content(&context).await?.into_data()
@@ -648,6 +662,7 @@ fn heading<W: Widget>(
     user: &W::User,
     filters: &W::Filters,
     location: &Location,
+    resource: Option<&dyn Resource<W::User>>,
     query: &str,
 ) -> Option<String> {
     W::heading(&Context::<W> {
@@ -655,6 +670,7 @@ fn heading<W: Widget>(
         user,
         filters,
         location,
+        resource,
         query,
     })
 }
@@ -697,10 +713,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             return Ok(false);
         }
         match self.model {
-            Some(model) => match panel.resource_of(model) {
-                Some(resource) => resource.authorization().can_view_any(Some(user)).await,
-                None => Ok(false),
-            },
+            Some(model) => super::table::can_list(panel, user, model).await,
             None => Ok(true),
         }
     }
@@ -717,22 +730,24 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             if let Some(resource) = panel.resource_of(*model)
                 && resource.authorization().can_view_any(Some(user)).await?
             {
-                listeners.extend(crate::broadcast::records_listeners(
+                listeners.extend(crate::broadcast::resource_listeners(
                     &panel.channel_path(),
                     crate::tenancy::current_segment().as_deref(),
-                    resource.identity().slug(),
+                    &**resource,
                 )?);
             }
         }
         Ok(listeners)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn schema(
         &self,
         panel: &AnyPanel<U>,
         user: &U,
         filters: &F,
         location: &Location,
+        resource: Option<&dyn Resource<U>>,
         query_string: &str,
         live: bool,
     ) -> schema::Widget {
@@ -740,7 +755,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         schema::Widget {
             name: self.name.clone(),
             component: self.component.into(),
-            heading: (self.heading)(panel, user, filters, location, &query),
+            heading: (self.heading)(panel, user, filters, location, resource, &query),
             description: self.description.map(Into::into),
             column_span: self.options.column_span,
             // A live widget reloads on the writes it follows rather than on an interval.
@@ -771,23 +786,35 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
-    /// The widget's data for `user`, from the cache when the widget caches it.
+    /// The widget's data for `user`, from the cache when the widget caches it, which keeps the data
+    /// of each page's resource apart, as each parent record's of a nested resource.
     async fn data(
         &self,
         panel: Arc<AnyPanel<U>>,
         user: U,
         filters: Arc<F>,
         location: Location,
+        resource: Option<PageResource<U>>,
         query_string: String,
     ) -> laravel::Result<Value> {
         let Some((fresh, stale)) = self.options.cache else {
-            return resolve(self.content, &self.name, panel, user, filters, location, query_string).await;
+            return resolve(
+                self.content,
+                &self.name,
+                panel,
+                user,
+                filters,
+                (location, resource),
+                query_string,
+            )
+            .await;
         };
         let mut hasher = DefaultHasher::new();
         (
             serde_json::to_string(&*filters)?,
             serde_json::to_string(&user.auth_id())?,
             serde_json::to_string(&location)?,
+            resource.as_ref().map(|resource| resource.identity().slug().to_owned()),
             scoped_query(&query_string, &self.name),
             serde_json::to_string(&crate::tenancy::ownership::cache_scope())?,
         )
@@ -795,7 +822,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         let key = format!("halogen:widget:{}:{:016x}", self.type_name, hasher.finish());
         let (content, name) = (self.content, self.name.clone());
         laravel::cache::flexible(&key, fresh, stale, async move || {
-            resolve(content, &name, panel, user, filters, location, query_string).await
+            resolve(content, &name, panel, user, filters, (location, resource), query_string).await
         })
         .await
     }
@@ -809,13 +836,20 @@ async fn resolve<U: PanelUser, F>(
     panel: Arc<AnyPanel<U>>,
     user: U,
     filters: Arc<F>,
-    location: Location,
+    (location, resource): (Location, Option<PageResource<U>>),
     query_string: String,
 ) -> laravel::Result<Value> {
     let query = scoped_query(&query_string, name);
-    match content(Arc::clone(&panel), user.clone(), filters, location, query.clone())
-        .await?
-        .0
+    match content(
+        Arc::clone(&panel),
+        user.clone(),
+        filters,
+        location,
+        resource,
+        query.clone(),
+    )
+    .await?
+    .0
     {
         DataKind::Json(value) => Ok(value),
         DataKind::Table(defaults) => {
@@ -829,13 +863,13 @@ async fn resolve<U: PanelUser, F>(
 /// for a chart, unless it is eager, and a failure to compute
 /// one is reported in `rescuedProps` rather than failing the page. A widget that `user` may not see
 /// has neither, so that no reload can reach its content. A page checks again on every request,
-/// partial reloads included.
+/// partial reloads included. A widget on a resource's page reads `resource` (see [`Context::scope`]).
 pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     panel: &AnyPanel<U>,
     user: &U,
     widgets: &[WidgetConfiguration<U, F>],
     filters: Arc<F>,
-    location: Location,
+    (location, resource): (Location, Option<&PageResource<U>>),
     query_string: &str,
 ) -> laravel::Result<(Vec<schema::Widget>, Props)> {
     let mut schemas = Vec::new();
@@ -849,10 +883,23 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             continue;
         }
         let listeners = widget.listeners(panel, user).await?;
-        schemas.push(widget.schema(panel, user, &filters, &location, query_string, !listeners.is_empty()));
+        schemas.push(widget.schema(
+            panel,
+            user,
+            &filters,
+            &location,
+            resource.map(|resource| &**resource),
+            query_string,
+            !listeners.is_empty(),
+        ));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
-        let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, query_string).await);
+        let resource = resource.cloned();
+        let prop = inertia::lazy(async move || {
+            widget_
+                .data(panel, user, filters, location, resource, query_string)
+                .await
+        });
         let prop = match (widget.options.eager, widget.loads_when_visible()) {
             (true, _) => prop,
             (false, true) => prop.optional(),
@@ -899,7 +946,7 @@ pub(crate) fn placement_problems<U>(
 pub(crate) async fn resource_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &dyn Resource<U>,
+    resource: &PageResource<U>,
     location: Location,
     query_string: &str,
 ) -> laravel::Result<Props> {
@@ -910,7 +957,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         user,
         header,
         Arc::clone(&filters),
-        location.clone(),
+        (location.clone(), Some(resource)),
         query_string,
     )
     .await?;
@@ -919,7 +966,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         user,
         resource.schema().footer_widgets(),
         filters,
-        location,
+        (location, Some(resource)),
         query_string,
     )
     .await?;

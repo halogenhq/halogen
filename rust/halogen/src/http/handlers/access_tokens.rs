@@ -128,7 +128,7 @@ pub(crate) mod records {
         Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
     ) -> laravel::Result<Redirect> {
         let tokens = panel.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         let member = account::member(&**resource, &user, &key).await?;
         tokens.revoke(&user, &member, &id).await?;
         revoked(&panel)

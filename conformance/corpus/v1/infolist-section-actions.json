@@ -1,0 +1,61 @@
+{
+    "description": "An infolist section's header actions: the resource's record actions and URL actions, with their states on the record.",
+    "cases": [
+        {
+            "name": "a record action and a URL action in a section's header",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "name": "title",
+                                "label": "Title"
+                            }
+                        ],
+                        "heading": "Publishing",
+                        "headerActions": [
+                            {
+                                "action": {
+                                    "name": "feature",
+                                    "label": "Feature",
+                                    "icon": "star",
+                                    "requiresConfirmation": false
+                                },
+                                "state": {}
+                            },
+                            {
+                                "action": {
+                                    "name": "view-on-the-blog",
+                                    "label": "View on the blog",
+                                    "requiresConfirmation": false,
+                                    "shouldOpenUrlInNewTab": true
+                                },
+                                "state": {
+                                    "url": "https://forge.example/rust"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production"
+            },
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Publishing"
+                },
+                {
+                    "text": "Rust in production"
+                }
+            ]
+        }
+    ]
+}

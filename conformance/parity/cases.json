@@ -206,6 +206,10 @@
             "corpus": "v1/infolist-layouts.json"
         },
         {
+            "declaration": "infolists/infolist-section-actions",
+            "corpus": "v1/infolist-section-actions.json"
+        },
+        {
             "declaration": "infolists/entry-presentation",
             "corpus": "v1/entry-presentation.json"
         },
@@ -216,6 +220,10 @@
         {
             "declaration": "tables/icon-column",
             "corpus": "v1/icon-column.json"
+        },
+        {
+            "declaration": "tables/icon-column-labels",
+            "corpus": "v1/icon-column-labels.json"
         },
         {
             "declaration": "tables/column-details",
@@ -266,6 +274,10 @@
             "corpus": "v1/table-pagination.json"
         },
         {
+            "declaration": "tables/table-lazy-loaded",
+            "corpus": "v1/table-lazy-loaded.json"
+        },
+        {
             "declaration": "tables/saved-views",
             "corpus": "v1/saved-views.json"
         },
@@ -300,6 +312,10 @@
         {
             "declaration": "forms/select-choices",
             "corpus": "v1/select-choices.json"
+        },
+        {
+            "declaration": "forms/select-search-results",
+            "corpus": "v1/select-search-results.json"
         },
         {
             "declaration": "forms/tree-select",
@@ -340,6 +356,10 @@
         {
             "declaration": "tables/reordering",
             "corpus": "v1/reordering.json"
+        },
+        {
+            "declaration": "tables/custom-colors",
+            "corpus": "v1/custom-colors.json"
         }
     ]
 }

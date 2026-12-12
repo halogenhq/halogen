@@ -237,8 +237,9 @@ impl<M: 'static> Table<M> {
     }
 
     /// What the table asks of its pages that it can't have, for `owner`'s boot check: a page size
-    /// above the selection cap, a table on one page that pages by cursor, and a client-side table
-    /// that the browser couldn't sort or search, or whose rows pass the row cap.
+    /// above the selection cap, a table on one page that pages by cursor, a lazily loaded table that
+    /// scrolls infinitely, and a client-side table that the browser couldn't sort or search, or whose
+    /// rows pass the row cap.
     pub(super) fn pagination_problems(&self, owner: &str) -> Vec<String> {
         let pagination = &self.pagination;
         let cap = pagination.max_selectable_records;
@@ -257,6 +258,12 @@ impl<M: 'static> Table<M> {
                     PaginationMode::Infinite => "infinite_scroll()",
                     _ => "cursor_paginate()",
                 },
+            ));
+        }
+        if self.lazy_loaded && pagination.mode == PaginationMode::Infinite {
+            problems.push(format!(
+                "{owner} can't load its records after its page and scroll infinitely, which appends each page's \
+                 records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`"
             ));
         }
         if !pagination.client_side {
@@ -420,6 +427,27 @@ mod tests {
                 "Comments shows its records on one page, which pages by no cursor: remove `without_pagination()` or \
               `infinite_scroll()`"
             ]
+        );
+    }
+
+    #[test]
+    fn a_lazily_loaded_table_doesnt_scroll_infinitely() {
+        let problems = Table::<Post>::new()
+            .lazy_loaded()
+            .infinite_scroll()
+            .pagination_problems("Subscribers");
+        assert_eq!(
+            problems,
+            [
+                "Subscribers can't load its records after its page and scroll infinitely, which appends each page's \
+              records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`"
+            ]
+        );
+        assert!(
+            Table::<Post>::new()
+                .lazy_loaded()
+                .pagination_problems("Subscribers")
+                .is_empty()
         );
     }
 

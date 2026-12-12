@@ -1,11 +1,12 @@
 // What the newsroom sees before the network answers: the panel's shell on a cold load of the posts list, before the
-// bundle runs, and the empty post form at once after New post, before its page arrives, even while the list's own
-// reloads are still on their way (its tabs' counts, the navigation's badges, its widget's data): New post leaves them
-// behind, since in Inertia 3.11 one that answers while the instant page resolves its component takes the page over
-// (P42's notes, an upstream ask).
+// bundle runs, with the list's own chunks on their way beside the bundle; the empty post form at once after New post,
+// before its page arrives, even while the list's own reloads are still on their way (its tabs' counts, the navigation's
+// badges, its widget's data): New post leaves them behind, since in Inertia 3.11 one that answers while the instant
+// page resolves its component takes the page over (P42's notes, an upstream ask); a skeleton in the place of the page
+// that a slow visit leaves; and the subscribers' table frame, whose readers arrive after the page.
 import type { Page, Request, Route } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, navigation, records, test } from './support';
 
 /** Holds the requests that `url` matches until the returned function releases them, as a throttled network would. */
 async function hold(page: Page, url: string | RegExp) {
@@ -31,6 +32,24 @@ test('a cold load of the posts list paints the shell before the bundle runs', as
     release();
     await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'the bundle renders the list').toBeVisible();
     await expect(shell, 'the rendered page hides the shell').toBeHidden();
+});
+
+test("a cold load of the posts list fetches the list's chunk while the bundle is on its way", async ({
+    page,
+    renderer,
+}) => {
+    await logIn(page);
+    const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
+    const chunk = page.waitForRequest(new RegExp(`/vendor/halogen-${renderer}/assets/Index-[^/?]+\\.js$`));
+    await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
+
+    await chunk;
+    await expect(
+        page.locator(`link[rel="modulepreload"][href*="/vendor/halogen-${renderer}/assets/Index-"]`),
+        "the root view preloads the list page's chunk",
+    ).toBeAttached();
+    release();
+    await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'the bundle renders the list').toBeVisible();
 });
 
 test('New post paints the empty form before the create page arrives', async ({ page, renderer }) => {
@@ -76,4 +95,46 @@ test('New post paints the empty form before the create page arrives', async ({ p
         page.getByLabel('Title', { exact: true }),
         'what the user typed while the page loaded stays',
     ).toHaveValue('Typed before the page arrived');
+});
+
+test('a slow visit to another page shows a skeleton in its place until it lands', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('table', { name: 'Posts', exact: true }).waitFor();
+    const release = await hold(page, /\/admin\/forge\/categories$/);
+
+    await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
+    const skeleton = page.getByRole('status').filter({ hasText: /^Loading$/ });
+    await expect(skeleton, 'the skeleton shows once the visit runs long').toBeVisible();
+    await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'in the place of the page it leaves').toBeHidden();
+    await expect(page.locator('[aria-busy="true"]').filter({ has: skeleton }), 'which the content marks busy').toHaveCount(
+        1,
+    );
+
+    release();
+    await expect(page.getByRole('table', { name: 'Categories', exact: true }), 'the next page lands').toBeVisible();
+    await expect(skeleton).toBeHidden();
+    await expect(page.locator('[aria-busy="true"]').filter({ has: page.locator('[data-halogen-page-header]') })).toHaveCount(
+        0,
+    );
+});
+
+test("the subscribers' table paints its frame before its readers arrive", async ({ page }) => {
+    await logIn(page);
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/admin\/forge\/subscribers(\?.*)?$/, async (route: Route) => {
+        if (route.request().headers()['x-inertia-partial-data']?.split(',').includes('records')) await released;
+        await route.continue();
+    });
+    await page.goto('/admin/forge/subscribers');
+
+    const loading = page.getByRole('status').filter({ hasText: 'Loading subscribers' });
+    await expect(loading, 'placeholders of its rows show while the readers load').toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Subscribers' }), 'beside the page that painted').toBeVisible();
+
+    release();
+    const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
+    await expect(readers.first(), 'the readers arrive in the same frame').toBeVisible();
+    await expect(loading).toBeHidden();
 });

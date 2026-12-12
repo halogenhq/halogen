@@ -60,7 +60,7 @@ function Bell({ settings, placement }: { settings: Settings; placement: Database
                     {count > 0 && (
                         <span
                             aria-hidden="true"
-                            className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-medium text-primary-foreground tabular-nums"
+                            className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-count text-primary-foreground tabular-nums"
                         >
                             {shown}
                         </span>

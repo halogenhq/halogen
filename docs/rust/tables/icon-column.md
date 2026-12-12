@@ -1,6 +1,6 @@
 ---
 title: IconColumn
-description: Display typed values, boolean states, list items or relationship existence as icons.
+description: Display typed values, boolean states, list items or relationship existence as icons, named by labels beside them or on hover.
 type: reference
 related:
   - tables/column-basics
@@ -75,6 +75,8 @@ error[E0277]: a boolean component can't show a column of type `i32`
 |---|---|---|---|
 | [Value icons](#icons) | `icons` | `(value, Icon)` pairs | Picks the icon of each value. |
 | [Value colors](#colors) | `colors` | `(value, Color)` pairs | Colors the icon of each value. |
+| [Value labels](#labels) | `labels` | `(value, label)` pairs | Names the icon of each value. |
+| [Icons only](#icon_only) | `icon_only` | — | Moves the labels into tooltips. |
 | [Size](#size) | `size` | `IconSize` | Sizes the icons. |
 | [Boolean display](#boolean) | `boolean` | — | Draws `true` as a check and `false` as a cross. |
 | [True icon](#true_icon) | `true_icon` | `Icon` | Restyles either side of a boolean. |
@@ -129,6 +131,18 @@ IconColumn::new(Order::status)
 ```
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.colors)
+
+### Value labels [#labels]
+
+Supply `(value, label)` pairs to name each value's icon. The label shows beside its icon, and assistive technology reads it in the icon's place. A repeated key replaces its earlier label. A boolean column takes `true` and `false` as its keys, as in `.labels([(true, "Featured"), (false, "Not featured")])`. Without a label, an icon is named by its value, and a boolean's by yes or no in the viewer's language.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.labels)
+
+### Icons only [#icon_only]
+
+Call `icon_only()` beside `labels` to keep the cells narrow: each icon shows alone, its label shows in a tooltip on hover and keyboard focus, and the label stays the icon's accessible name.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_only)
 
 ### Size
 

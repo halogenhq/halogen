@@ -3,10 +3,12 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{Entry, EntryRelation, SuffixAction, entry_states, resolve_states};
+use super::{Entry, EntryRelation, InfolistActions, SuffixAction, entry_states, resolve_states};
 use crate::ModelResource;
 use crate::action::Actions;
-use crate::form::{IntoComponents, LayoutChild, tuples};
+use crate::form::field::FieldAbility;
+use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, tuples};
+use crate::model_column::RelationValue;
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -18,6 +20,17 @@ use crate::schema::{self, Operation, Responsive, Visibility};
 pub trait InfolistComponent<M>: Send + Sync + 'static {
     /// The entry's or layout's schema.
     fn to_schema(&self) -> schema::Component;
+
+    /// The component as one user may see it on one record, by their `access`: an entry with its
+    /// suffix action, or a layout with what it keeps of its components and a section's header
+    /// actions. `None` when it hides the component, or every component of a layout.
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component>;
+
+    /// The layouts in the component, the component itself included, which `visible_for`,
+    /// `visible_with` and a section's header actions apply to.
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        Vec::new()
+    }
 
     /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
     /// layout.
@@ -50,9 +63,48 @@ impl<'a, M> std::fmt::Debug for InfolistEntry<'a, M> {
     }
 }
 
+/// A layout of an infolist, which [`InfolistComponent::layouts`] gives: where it shows, the names of
+/// the entries it holds, which it hides with it, and a section's heading and header actions.
+pub struct InfolistLayout<'a, M> {
+    shown: &'a Shown,
+    entries: Vec<&'static str>,
+    header: Option<(&'a str, &'a InfolistActions<M>)>,
+}
+
+impl<'a, M> InfolistLayout<'a, M> {
+    pub(crate) fn new(
+        shown: &'a Shown,
+        entries: Vec<InfolistEntry<'a, M>>,
+        header: Option<(&'a str, &'a InfolistActions<M>)>,
+    ) -> Self {
+        Self {
+            shown,
+            entries: entries.into_iter().map(|shown| shown.entry.name()).collect(),
+            header,
+        }
+    }
+}
+
+impl<'a, M> std::fmt::Debug for InfolistLayout<'a, M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("InfolistLayout")
+            .field("entries", &self.entries)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         (**self).to_schema()
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        (**self).to_schema_for(access)
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+        (**self).layouts()
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
@@ -69,9 +121,13 @@ impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
 }
 
 impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
+    type HeaderActions = InfolistActions<M>;
+
     fn hide_with(&mut self, layout: &Visibility) {
         InfolistComponent::hide_with(self, layout);
     }
+
+    fn hide_header_actions(_actions: &mut Self::HeaderActions, _layout: &Visibility) {}
 }
 
 /// What the View page of the model `M` shows of a record: entries, laid out in sections, grids,
@@ -106,18 +162,46 @@ impl<M> std::fmt::Debug for Infolist<M> {
 }
 
 /// What one user may see of an infolist, on one record or on every record, as
-/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries that their `visible_for`
-/// and `visible` hide, and on a record, its entries' suffix actions with their states.
+/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries and layouts that their
+/// `visible_for` and `visible_with` hide, with the entries of those layouts, and on a record, the
+/// entries' suffix actions and the sections' header actions with their states.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InfolistAccess {
     hidden: Vec<&'static str>,
+    /// The `visible_for` of the layouts that the user may not see.
+    denied: Vec<FieldAbility>,
+    /// The `visible_with` of the layouts that the record hides.
+    rejected: Vec<RecordCheck>,
     actions: BTreeMap<&'static str, schema::EntryAction>,
+    header_actions: BTreeMap<String, schema::EntryAction>,
 }
 
 impl InfolistAccess {
     /// Whether the page leaves out the entry named `entry`, with its value.
     pub fn is_hidden(&self, entry: &str) -> bool {
         self.hidden.contains(&entry)
+    }
+
+    /// Whether the page leaves out the layout that `shown` places, with its entries.
+    pub(crate) fn hides(&self, shown: &Shown) -> bool {
+        shown
+            .visible_for
+            .as_ref()
+            .is_some_and(|ability| self.denied.contains(ability))
+            || shown
+                .visible_with
+                .as_ref()
+                .is_some_and(|check| self.rejected.contains(check))
+    }
+
+    /// A section's header action `action`, with its state on the record, unless the page shows no
+    /// record.
+    pub(crate) fn header_action(&self, action: &str) -> Option<&schema::EntryAction> {
+        self.header_actions.get(action)
+    }
+
+    fn hide(&mut self, layout: &InfolistLayout<'_, impl Sized>) {
+        self.hidden.extend(&layout.entries);
     }
 }
 
@@ -169,25 +253,24 @@ impl<M: 'static> Infolist<M> {
         }
     }
 
-    /// The infolist as one user may see it, by their `access`: without the entries that it hides,
-    /// and without a layout that it empties, with the suffix actions of the others.
+    /// The infolist as one user may see it on one record, by their `access`: without the entries and
+    /// layouts that it hides, and without a layout that it empties, with the suffix actions of the
+    /// entries and the header actions of the sections that it keeps.
     pub fn to_schema_for(&self, access: &InfolistAccess) -> schema::Infolist {
-        let components = self.to_schema().components.into_iter().filter_map(|component| {
-            let mut props = component.props;
-            shown(&mut props, access).then_some(schema::Component {
-                component: component.component,
-                props,
-            })
-        });
         schema::Infolist {
             columns: self.columns,
-            components: components.collect(),
+            components: self
+                .components
+                .iter()
+                .filter_map(|component| component.to_schema_for(access))
+                .collect(),
         }
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on every record, as the
-    /// pages without a record receive it: the entries that their `visible_for` hides. A `visible`
-    /// closure needs a record, so this leaves its entry in.
+    /// pages without a record receive it: the entries and layouts that their `visible_for` hides,
+    /// with the entries of those layouts. A `visible_with` closure needs a record, so this leaves
+    /// its entry or layout in.
     ///
     /// # Errors
     ///
@@ -195,17 +278,28 @@ impl<M: 'static> Infolist<M> {
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<InfolistAccess> {
         let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
         let mut access = InfolistAccess::default();
+        for layout in self.all_layouts() {
+            let Some(ability) = &layout.shown.visible_for else {
+                continue;
+            };
+            if !ability.allows(user).await? {
+                access.denied.push(ability.clone());
+                access.hide(&layout);
+            }
+        }
         for shown in self.all_entries() {
-            if !shown.entry.is_visible_for(user).await? {
-                access.hidden.push(shown.entry.name());
+            let name = shown.entry.name();
+            if !access.is_hidden(name) && !shown.entry.is_visible_for(user).await? {
+                access.hidden.push(name);
             }
         }
         Ok(access)
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on `record`: the entries
-    /// that their `visible_for` or `visible` hide, without the suffix actions of the others, as an
-    /// action's modal, a lazy section and a guest's View page receive it.
+    /// and layouts that their `visible_for` or `visible_with` hide, without the suffix and header
+    /// actions of the others, as an action's modal, a lazy section and a guest's View page receive
+    /// it.
     ///
     /// # Errors
     ///
@@ -216,6 +310,15 @@ impl<M: 'static> Infolist<M> {
         record: &M,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access(user).await?;
+        for layout in self.all_layouts() {
+            let Some(check) = &layout.shown.visible_with else {
+                continue;
+            };
+            if !access.hides(layout.shown) && !check.allows(record) {
+                access.rejected.push(check.clone());
+                access.hide(&layout);
+            }
+        }
         for shown in self.all_entries() {
             if !access.is_hidden(shown.entry.name()) && !shown.entry.is_visible_on(record) {
                 access.hidden.push(shown.entry.name());
@@ -224,17 +327,19 @@ impl<M: 'static> Infolist<M> {
         Ok(access)
     }
 
-    /// What `user` may see of the infolist on `record`: the entries that their `visible_for` or
-    /// `visible` hide, and the suffix actions of the others, as `record` offers them to the user. An
-    /// entry's [`suffix_action`](super::TextEntry::suffix_action) is the action of its name among
-    /// `actions`, the places of the resource's record actions, such as its rows' and its View
-    /// page's header's, whichever has it first. Its state carries `version`, the record's version
-    /// token, when the action requires it, as a row's and the header's do.
+    /// What `user` may see of the infolist on `record`: the entries and layouts that their
+    /// `visible_for` or `visible_with` hide, and the suffix actions of the other entries and the
+    /// header actions of the other sections, as `record` offers them to the user. An entry's
+    /// [`suffix_action`](super::TextEntry::suffix_action) and a section's
+    /// [`InfolistActions`] are the actions of their names among `actions`, the places of the
+    /// resource's record actions, such as its rows' and its View page's header's, whichever has
+    /// them first. Their states carry `version`, the record's version token, when the action
+    /// requires it, as a row's and the header's do.
     ///
     /// # Errors
     ///
     /// When a policy method or an action's `authorize` fails, and a `500` when no place of
-    /// `actions` has a suffix action.
+    /// `actions` has a suffix or header action.
     pub async fn access_on<R: ModelResource<Model = M>>(
         &self,
         user: &R::User,
@@ -243,36 +348,38 @@ impl<M: 'static> Infolist<M> {
         version: Option<&Value>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access_to(Some(user), record).await?;
-        let mut places = None;
+        let mut places = Places::new(user, record, actions, version);
         for shown in self.all_entries() {
             let name = shown.entry.name();
             if access.is_hidden(name) {
                 continue;
             }
-            let action = match shown.entry.suffix_action(user, record).await? {
-                Some(SuffixAction::Shown(action)) => *action,
-                Some(SuffixAction::Named(action)) => {
-                    if places.is_none() {
-                        places = Some(resource_actions(user, record, actions, version).await?);
-                    }
-                    let found = places.iter().flatten().find(|(schema, _)| schema.name == action);
-                    let Some((schema, state)) = found else {
-                        return Err(laravel::abort_with(
-                            500,
-                            format!(
-                                "the `{name}` entry's suffix action `{action}` isn't one of the resource's record \
-                                 actions: add it to `record_actions` or `view_header_actions`"
-                            ),
-                        ));
-                    };
-                    schema::EntryAction {
-                        action: schema.clone(),
-                        state: state.clone(),
-                    }
-                }
-                None => continue,
+            let found = places
+                .resolve(shown.entry.suffix_action(user, record).await?, || {
+                    format!("the `{name}` entry's suffix action")
+                })
+                .await?;
+            if let Some(action) = found {
+                access.actions.insert(name, action);
+            }
+        }
+        for layout in self.all_layouts() {
+            let Some((heading, header)) = layout.header else {
+                continue;
             };
-            access.actions.insert(name, action);
+            if access.hides(layout.shown) {
+                continue;
+            }
+            for action in header.iter() {
+                let found = places
+                    .resolve(action.on_record(user, record).await?, || {
+                        format!("the `{heading}` section's header action")
+                    })
+                    .await?;
+                if let Some(found) = found {
+                    access.header_actions.insert(action.name().to_owned(), found);
+                }
+            }
         }
         Ok(access)
     }
@@ -319,8 +426,21 @@ impl<M: 'static> Infolist<M> {
             .any(|shown| shown.lazy == section && shown.entry.relation() == relation)
     }
 
+    /// Whether an entry shows `value` of `relation`, such as the count of its records, among those
+    /// that the View page receives with the record, or with `section` when it is the key of a lazy
+    /// section. The page's query computes it with the record.
+    pub fn shows_aggregate<R: 'static>(&self, _relation: R, value: RelationValue, section: Option<&str>) -> bool {
+        let aggregate = Some((TypeId::of::<R>(), value));
+        self.all_entries()
+            .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
+    }
+
     fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_, M>> {
         self.components.iter().flat_map(|component| component.entries())
+    }
+
+    fn all_layouts(&self) -> impl Iterator<Item = InfolistLayout<'_, M>> {
+        self.components.iter().flat_map(|component| component.layouts())
     }
 
     async fn states_of(
@@ -338,6 +458,62 @@ impl<M: 'static> Infolist<M> {
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes)?;
         resolve_states(entries, &mut states).await?;
         Ok(states)
+    }
+}
+
+/// The places of the resource's record actions, which an infolist's suffix and header actions name:
+/// their schemas as the user may see them and their states on the record, found once one of them is
+/// needed.
+struct Places<'a, R: ModelResource> {
+    user: &'a R::User,
+    record: &'a R::Model,
+    places: &'a [&'a Actions<R>],
+    version: Option<&'a Value>,
+    found: Option<Vec<(schema::Action, Option<schema::RecordActionState>)>>,
+}
+
+impl<'a, R: ModelResource> Places<'a, R> {
+    fn new(user: &'a R::User, record: &'a R::Model, places: &'a [&'a Actions<R>], version: Option<&'a Value>) -> Self {
+        Self {
+            user,
+            record,
+            places,
+            version,
+            found: None,
+        }
+    }
+
+    /// The action that `action` shows: a URL action as it is, or the resource's record action of its
+    /// name, with its state on the record. A `500` names the action that no place has, as `what`
+    /// says where it is.
+    async fn resolve(
+        &mut self,
+        action: Option<SuffixAction>,
+        what: impl FnOnce() -> String,
+    ) -> laravel::Result<Option<schema::EntryAction>> {
+        let name = match action {
+            None => return Ok(None),
+            Some(SuffixAction::Shown(action)) => return Ok(Some(*action)),
+            Some(SuffixAction::Named(name)) => name,
+        };
+        if self.found.is_none() {
+            self.found = Some(resource_actions(self.user, self.record, self.places, self.version).await?);
+        }
+        let found = self.found.iter().flatten().find(|(schema, _)| schema.name == name);
+        let Some((schema, state)) = found else {
+            return Err(laravel::abort_with(
+                500,
+                format!(
+                    "{} `{name}` isn't one of the resource's record actions: add it to `record_actions` or \
+                     `view_header_actions`",
+                    what()
+                ),
+            ));
+        };
+        Ok(Some(schema::EntryAction {
+            action: schema.clone(),
+            state: state.clone(),
+        }))
     }
 }
 
@@ -365,26 +541,23 @@ async fn resource_actions<R: ModelResource>(
     Ok(found)
 }
 
-/// Whether the component whose `props` these are shows by `access`: an entry that it doesn't hide,
-/// given its suffix action, or a layout that keeps a component. The layout keeps only the components
-/// that show. A repeatable entry's children are its items' entries, which `access` doesn't name.
-fn shown(props: &mut Map<String, Value>, access: &InfolistAccess) -> bool {
-    if let Some(Value::String(name)) = props.get("name") {
-        if access.is_hidden(name) {
-            return false;
-        }
-        if let Some(action) = access.actions.get(name.as_str()) {
-            let action = serde_json::to_value(action).unwrap_or(Value::Null);
-            props.insert("suffixAction".into(), action);
-        }
-        return true;
+/// The schema of `entry` as one user may see it, by their `access`: with its suffix action, or
+/// `None` when it hides the entry. A repeatable entry's children are its items' entries, which
+/// `access` doesn't name.
+pub(crate) fn entry_schema_for<M, E>(entry: &E, access: &InfolistAccess) -> Option<schema::Component>
+where
+    E: Entry<M> + InfolistComponent<M>,
+{
+    let name = Entry::name(entry);
+    if access.is_hidden(name) {
+        return None;
     }
-    let Some(Value::Array(children)) = props.get_mut("children") else {
-        return true;
-    };
-    let had = !children.is_empty();
-    children.retain_mut(|child| child.as_object_mut().is_none_or(|props| shown(props, access)));
-    !had || !children.is_empty()
+    let mut component = entry.to_schema();
+    if let Some(action) = access.actions.get(name) {
+        let action = serde_json::to_value(action).unwrap_or(Value::Null);
+        component.props.insert("suffixAction".into(), action);
+    }
+    Some(component)
 }
 
 impl<M: 'static> Default for Infolist<M> {
@@ -426,8 +599,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::TextEntry;
+    use crate::action::{ActionName, UrlAction};
     use crate::entries::tests::ready;
+    use crate::entries::{InfolistActions, TextEntry};
     use crate::form::{Fieldset, Grid, Group, Section, Tab, Tabs};
     use crate::model_column::fixtures::Post;
 
@@ -547,5 +721,80 @@ mod tests {
             "the grid and the tabs empty out, and the group's entry stays for its page"
         );
         assert_eq!(components[0]["name"], json!("secret"));
+    }
+
+    #[test]
+    fn a_layout_hidden_from_the_user_or_the_record_leaves_with_its_entries() {
+        struct Reader;
+        fn staff(_reader: &Reader) -> bool {
+            false
+        }
+        let infolist = Infolist::new().components((
+            TextEntry::new(Post::TITLE),
+            Section::new("Money")
+                .visible_for(staff)
+                .schema((TextEntry::computed("fee", |_: &Post| 12),)),
+            Grid::new()
+                .visible_with(|_: &Post| false)
+                .schema((TextEntry::new(Post::VIEWS),)),
+            Tabs::new().tab(
+                Tab::new("Hidden")
+                    .visible_for(staff)
+                    .schema((TextEntry::computed("tabbed", |_: &Post| "yes"),)),
+            ),
+        ));
+        let every_record = ready(infolist.access(Some(&Reader))).unwrap();
+        assert!(every_record.is_hidden("fee") && every_record.is_hidden("tabbed"));
+        assert!(!every_record.is_hidden("views"), "a record decides `visible_with`");
+        let access = ready(infolist.access_to(Some(&Reader), &Post)).unwrap();
+        assert!(access.is_hidden("views") && !access.is_hidden("title"));
+        let schema = serde_json::to_value(infolist.to_schema_for(&access)).unwrap();
+        assert_eq!(
+            schema["components"],
+            json!([{ "component": "TextEntry", "name": "title", "label": "Title" }]),
+            "the section, the grid and the tabs leave with their entries"
+        );
+        let states = ready(infolist.entry_states(&Post, &attributes(), &access)).unwrap();
+        assert_eq!(Value::Object(states.values), json!({ "title": "Hello" }));
+    }
+
+    #[test]
+    fn a_sections_header_shows_its_actions_as_the_record_offers_them() {
+        struct Publish;
+        impl ActionName for Publish {
+            const NAME: &'static str = "publish";
+        }
+        let infolist = Infolist::new().components((Section::new("Publishing")
+            .header_actions(
+                InfolistActions::new()
+                    .add::<Publish>()
+                    .add_url(UrlAction::new("Preview").url_with(|_: &Post| Some("/preview".to_owned()))),
+            )
+            .schema((TextEntry::new(Post::CREATED_AT),)),));
+        let section =
+            |access: &InfolistAccess| serde_json::to_value(&infolist.to_schema_for(access).components[0]).unwrap();
+        assert_eq!(
+            section(&everything()).get("headerActions"),
+            None,
+            "a page without a record shows none"
+        );
+        let publish = schema::EntryAction {
+            action: schema::Action {
+                name: "publish".into(),
+                label: "Publish".into(),
+                ..schema::Action::default()
+            },
+            state: Some(schema::RecordActionState::default()),
+        };
+        let access = InfolistAccess {
+            header_actions: [("publish".to_owned(), publish)].into(),
+            ..InfolistAccess::default()
+        };
+        assert_eq!(
+            section(&access)["headerActions"],
+            json!([{ "action": { "name": "publish", "label": "Publish", "requiresConfirmation": false }, "state": {} }]),
+            "an action the record doesn't offer stays out"
+        );
+        assert!(infolist.to_schema().components[0].props.get("headerActions").is_none());
     }
 }

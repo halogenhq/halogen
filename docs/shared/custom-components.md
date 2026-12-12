@@ -12,27 +12,27 @@ prerequisites:
 
 A custom component draws what is particular to your application, while the panel keeps the field, the table, the filter or the layout around it working as it does for its built-ins.
 
-Start with the [edition's component guide](../rust/extending/custom-components.md): declare the component's props on the server, generate its `.schema.json` and `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
+Start with the [edition's component guide](../rust/extending/custom-components.md): declare the component's props and value on the server, describe them in its `.schema.json`, generate its `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
 
 ## Draw the control
 
-A stock field draws the panel's `Input` primitive. The generated `StockStepperProps` gives it `step`, and the panel draws the label, the helper text and the error around it.
+A stock field draws the panel's `Input` primitive. The generated `StockStepperProps` gives it `step`, `StockStepperValue` types the stock it writes, and the panel draws the label, the helper text and the error around it.
 
 ```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
 import type { CustomFieldProps } from '@halogenhq/core';
 import { Input } from '@halogenhq/react';
-import type { StockStepperProps } from '../stock-stepper.schema';
+import type { StockStepperProps, StockStepperValue } from '../stock-stepper.schema';
 
 export default function StockStepper({
     component, value, onChange, onBlur, id,
     ariaDescribedBy, error, disabled,
-}: CustomFieldProps<StockStepperProps>) {
+}: CustomFieldProps<StockStepperProps, StockStepperValue>) {
     return (
         <Input
             id={id}
             type="number"
             step={component.props.step}
-            value={typeof value === 'number' ? value : ''}
+            value={value ?? ''}
             disabled={disabled}
             aria-describedby={ariaDescribedBy}
             aria-invalid={Boolean(error)}
@@ -46,9 +46,9 @@ export default function StockStepper({
 }
 ```
 
-`onBlur` runs a field's live update on blur, and `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. An empty number input writes `null`, since `NaN` isn't JSON.
+`CustomFieldProps<P, V>` types the value as `V | null`, `null` for a field that holds none, and `onChange` takes the same. `onBlur` runs a field's live update on blur, and `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. An empty number input writes `null`, since `NaN` isn't JSON.
 
-The server's declared type and validation decide whether a value is valid, and a custom control writes nothing to a field that is hidden or disabled for the user.
+The server's declared type and validation decide whether a value is valid: a value that doesn't decode as the server's value fails the field with an error under it. A custom control writes nothing to a field that is hidden or disabled for the user.
 
 ## Register the loader
 
@@ -65,17 +65,22 @@ Each name matches the server's declaration and the asset module's list exactly, 
 
 ## Draw a column or entry
 
-A column receives the record beside its cell's value. Format the value in the component, and fetch no attribute that the record leaves out.
+A column receives the record beside its cell's value, which `CustomColumnProps<P, V>` types as `V | null`. Format the value in the component, and fetch no attribute that the record leaves out.
 
 ```tsx {title="resources/js/halogen/components/stock-level.tsx"}
 import type { CustomColumnProps } from '@halogenhq/core';
+import type { StockLevelProps, StockLevelValue } from '../stock-level.schema';
 
-export default function StockLevel({ value }: CustomColumnProps) {
-    return <span className="tabular-nums">{String(value ?? '')}</span>;
+export default function StockLevel({ column, value }: CustomColumnProps<StockLevelProps, StockLevelValue>) {
+    if (value === null) return null;
+    const low = value < column.props.reorderAt;
+    return (
+        <span className={low ? 'tabular-nums text-warning-text' : 'tabular-nums'}>{value}</span>
+    );
 }
 ```
 
-The panel draws a column's tooltip and its description around the component, so the component draws only the value. An entry takes `CustomEntryProps<P>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
+The panel draws a column's tooltip and its description around the component, so the component draws only the value. An entry takes `CustomEntryProps<P, V>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
 
 ## Draw a filter
 
@@ -165,7 +170,7 @@ Deploy its entry, its chunks and its stylesheets together. The panel loads the e
 
 ## Verify the component
 
-For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check an empty and a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot and the layout hidden on a page.
+For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot and the layout hidden on a page.
 
 A module missing from the list, a name without a registration and a chunk that fails to load each show their own notice. The [asset module contract's failures](asset-module-contract.md#failure-behavior) tell which of them failed.
 

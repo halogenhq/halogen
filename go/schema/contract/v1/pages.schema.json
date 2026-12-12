@@ -956,6 +956,13 @@
                             "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
                             "type": "object"
                         },
+                        "breadcrumbs": {
+                            "description": "A dashboard's breadcrumbs in a cluster: the cluster and the dashboard.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "type": "array"
+                        },
                         "dashboard": {
                             "anyOf": [
                                 {
@@ -995,6 +1002,20 @@
                                 }
                             ],
                             "description": "The labels of the records that the filters' relationship selects hold, by field."
+                        },
+                        "subNavigation": {
+                            "description": "The sub-navigation of the cluster that the dashboard joins: the cluster's members that the\nuser may open.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {
@@ -1319,7 +1340,7 @@
         },
         "HostPageProps": {
             "title": "HostPageProps",
-            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.",
+            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.",
             "type": "object",
             "allOf": [
                 {
@@ -1360,6 +1381,27 @@
                             },
                             "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
                             "type": "object"
+                        },
+                        "breadcrumbs": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "description": "A cluster's page's breadcrumbs: the cluster and the page."
+                        },
+                        "subNavigation": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "description": "The sub-navigation of the cluster that the page joins: the cluster's members that the user\nmay open."
+                        },
+                        "subNavigationBadges": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge."
                         }
                     },
                     "required": [
@@ -2133,6 +2175,13 @@
                             },
                             "type": "array"
                         },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: a record\npage's are those of the resources nested under its record, and a cluster's page's those of the\ncluster's members. None when no item has a badge.",
+                            "type": "object"
+                        },
                         "table": {
                             "anyOf": [
                                 {
@@ -2401,6 +2450,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:\nnone when no member of the cluster has a badge.",
+                            "type": "object"
                         }
                     },
                     "required": [
@@ -2566,6 +2622,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's\nare those of the resources nested under it, and the cluster's those of its members. None when no\nitem has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {
@@ -2632,7 +2695,7 @@
                             "description": "The bulk actions that each record of the page allows."
                         },
                         "can": {
-                            "description": "What the user may do to each record of the page.",
+                            "description": "What the user may do to each record of the page, absent where `records` is.",
                             "allOf": [
                                 {
                                     "$ref": "./records.schema.json#/$defs/RecordAbilities"
@@ -2724,7 +2787,7 @@
                             ]
                         },
                         "query": {
-                            "description": "The table's search, sort, group, filters, tab and page.",
+                            "description": "The table's search, sort, group, filters, tab and page, absent where `records` is.",
                             "allOf": [
                                 {
                                     "$ref": "./query.schema.json#/$defs/TableQuery"
@@ -2776,7 +2839,7 @@
                             "description": "The version of each record that a bulk action requiring versions may select."
                         },
                         "records": {
-                            "description": "The page of records that the query asks for. On a list that scrolls infinitely, a partial\nreload whose query string's `row` names a record's route key holds that record's row alone,\nwhich the browser matches to the row it holds by the route key, as a cell's write asks for it.",
+                            "description": "The page of records that the query asks for, absent from the first response of a list whose\ntable is lazily loaded, which asks for it right after it paints. On a list that scrolls\ninfinitely, a partial reload whose query string's `row` names a record's route key holds that\nrecord's row alone, which the browser matches to the row it holds by the route key, as a cell's\nwrite asks for it.",
                             "allOf": [
                                 {
                                     "$ref": "./paginator.schema.json#/$defs/Records"
@@ -2817,6 +2880,13 @@
                             },
                             "type": "array"
                         },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested\nresource's parent record's are those of the resources nested under that record, and the cluster's\nthose of its members. None when no item has a badge.",
+                            "type": "object"
+                        },
                         "summaries": {
                             "anyOf": [
                                 {
@@ -2845,9 +2915,6 @@
                         "^widget:.+$": true
                     },
                     "required": [
-                        "records",
-                        "can",
-                        "query",
                         "canCreate",
                         "headerActions",
                         "actionStates",
@@ -2917,6 +2984,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the owner record's sub-navigation, by item URL, which the page loads after it\nshows: those of the resources nested under the record. None when none of them has a badge.",
+                            "type": "object"
                         },
                         "title": {
                             "description": "The page's title, the manager's label.",
@@ -3127,6 +3201,13 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "subNavigationBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's\nare those of the resources nested under it, and the cluster's those of its members. None when no\nitem has a badge.",
+                            "type": "object"
                         }
                     },
                     "patternProperties": {

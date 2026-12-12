@@ -20,7 +20,7 @@ Declare Shop's stock stepper once and draw it as a custom element, which any ren
 laravel make:halogen-component StockStepper --element
 ```
 
-`--element` writes a custom element in place of the renderer's component: the Rust declaration, the props' schema, the element's file and its registration.
+`--element` writes a custom element in place of the renderer's component: the Rust declaration, the component's schema, the element's file and its registration.
 
 ## Declare typed props
 
@@ -43,15 +43,16 @@ pub struct StockStepper;
 impl CustomField for StockStepper {
     const COMPONENT: &'static str = "StockStepper";
     type Props = StockStepperProps;
+    type Value = i32;
 }
 # fn main() {}
 ```
 
-The declaration names the component, not its HTML tag, and its props are data that travel with the field. Bind it to a column in the resource's form as you bind [any custom field](custom-components.md#bind-the-field-to-a-column): the values it writes pass the resource's validation and the field's authorization.
+The declaration names the component, not its HTML tag, and its props are data that travel with the field. `Value` is the type of the column it writes, Shop's stock, without its `Option`. Bind it to a column in the resource's form as you bind [any custom field](custom-components.md#bind-the-field-to-a-column): the values it writes pass the resource's validation and the field's authorization.
 
 ## Describe the props contract
 
-Keep the props' schema beside the element's source:
+Keep the component's schema beside the element's source, with the props as the schema and the value under `$defs`:
 
 ```json {title="resources/js/halogen/stock-stepper.schema.json"}
 {
@@ -63,17 +64,20 @@ Keep the props' schema beside the element's source:
         "step": { "type": "integer", "minimum": 1 }
     },
     "required": ["step"],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "$defs": {
+        "StockStepperValue": { "type": "integer" }
+    }
 }
 ```
 
-Generate the frontend's type from it:
+Generate the frontend's types from it, `StockStepperProps` and, through `--unreachableDefinitions`, `StockStepperValue`:
 
 ```shell
-npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
+npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
-The Rust struct and the schema describe the same JSON. `assert_custom_props` checks representative values against the schema, their optional and nullable states among them, and the schema stays the contract when another backend serves the same element.
+The Rust types and the schema describe the same JSON. `assert_custom_props` checks representative values against the schema, their optional and nullable states among them, and the schema stays the contract when another backend serves the same element.
 
 ## Register the module on the panel
 

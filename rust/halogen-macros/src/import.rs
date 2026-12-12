@@ -187,7 +187,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                         }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
-                            self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()), ::core::option::Option::None)
+                            self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()), ::core::option::Option::None)
                                 .await?;
                         }
                     }

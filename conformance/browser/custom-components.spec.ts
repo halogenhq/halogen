@@ -5,8 +5,8 @@
 // a field, a column and an entry as React components: the Calendar page renders inside the persistent layout, with no
 // document swap and the sidebar left mounted, drawn by the panel's exported section and badge and styled by utilities
 // that only the demo's theme compiles; the venue form's map picker draws its map, places the venue where it is
-// clicked, gets its typed props and round-trips its value through a save, which the location column in the venue's
-// card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
+// clicked, gets its typed props, marks the coordinate that half a point lacks and round-trips its value through a
+// save, which the location column in the venue's card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
 // creates a venue named for the run.
 import { audit, cards, expect, logIn, test } from './support';
 
@@ -128,6 +128,11 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await page.getByRole('button', { name: 'Use the center' }).click();
     await expect(latitude, 'the center comes from the typed props').toHaveValue('21.0285');
     await expect(longitude, 'the center comes from the typed props').toHaveValue('105.8542');
+    // The server's `Location` has both coordinates, so the picker writes none until it has them again.
+    await latitude.fill('');
+    await expect(latitude, 'half a point marks the coordinate it lacks').toHaveAttribute('aria-invalid', 'true');
+    await latitude.fill('21.0285');
+    await expect(latitude, 'and a whole point clears the mark').toHaveAttribute('aria-invalid', 'false');
     await longitude.fill('105.85');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/venues\/\d+\/edit$/);

@@ -116,14 +116,14 @@ export function ImageEditor({ file, component, onDone }: Props) {
                             <>
                                 <ImageCropperViewport
                                     className={cn(
-                                        'mx-auto max-h-[55dvh] w-full touch-none overflow-hidden rounded-md bg-muted',
+                                        'mx-auto max-h-cropper w-full touch-none overflow-hidden rounded-md bg-muted',
                                         frame ? 'aspect-square max-w-sm' : 'aspect-(--image-cropper-aspect-ratio)',
                                     )}
                                 >
                                     <ImageCropperImage alt="" className="select-none" />
                                     <ImageCropperSelection
                                         aria-label={t('forms.fields.file_upload.editor.selection')}
-                                        className="shadow-[0_0_0_9999px_var(--overlay)] outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
+                                        className="shadow-scrim outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
                                     />
                                     {!frame &&
                                         HANDLES.map(([position, label]) => (

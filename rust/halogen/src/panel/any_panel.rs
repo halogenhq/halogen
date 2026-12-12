@@ -377,16 +377,21 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 
     /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
     /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
-    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix.
+    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix. The
+    /// request keeps the registration of a configurable resource that it finds, whose type's built-in
+    /// actions link to it.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         let path = match crate::cluster::current() {
             Some(cluster) => format!("{cluster}/{slug}"),
             None => slug.to_owned(),
         };
-        self.resources
+        let resource = self
+            .resources
             .iter()
             .find(|r| r.identity().slug() == path && r.identity().parent_model().is_none())
-            .ok_or_else(|| laravel::abort(404))
+            .ok_or_else(|| laravel::abort(404))?;
+        crate::resource::bind_registration(&**resource);
+        Ok(resource)
     }
 
     /// The resource at `slug` nested under `parent`'s records.
@@ -394,6 +399,68 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.resources
             .iter()
             .find(|r| r.identity().slug() == slug && r.identity().parent_model() == Some(parent.identity().model()))
+    }
+
+    /// The resource at `path`, its whole slug as [`ResourceIdentity::slug`](crate::ResourceIdentity::slug)
+    /// gives it, as the panel registered it: for a nested resource, `meetups/12/agenda-items`, the
+    /// resource that no parent record binds, whose relation managers and widgets the bound one shares.
+    /// It reaches no record: [`resource_at`](Self::resource_at) binds it.
+    pub(crate) fn registered(&self, path: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
+        if let Ok(resource) = self.find(path) {
+            return Ok(resource);
+        }
+        let (parent, _, slug) = crate::page::parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
+        self.find_nested(&**self.find(parent)?, slug)
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The resource at `path`, its whole slug as [`ResourceIdentity::slug`](crate::ResourceIdentity::slug)
+    /// gives it, for `user`: a resource at its slug, or a nested resource under a parent record, as
+    /// `meetups/12/agenda-items`, bound to that record, which the parent's resource finds in `user`'s
+    /// query scope and under its policy's `view`. A record outside the scope is a `404` and a denial a
+    /// `403`, and a nested resource's slug without a parent record is a `404`, so that leaving the
+    /// parent out never reaches more records.
+    pub(crate) async fn resource_at(&self, user: &U, path: &str) -> laravel::Result<Arc<dyn Resource<U>>> {
+        if let Ok(resource) = self.find(path) {
+            return Ok(Arc::clone(resource));
+        }
+        let (parent, key, slug) = crate::page::parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
+        let parent = self.find(parent)?;
+        let nested = self.find_nested(&**parent, slug).ok_or_else(|| laravel::abort(404))?;
+        let owner = parent
+            .authorization()
+            .owner(user, &key, crate::resource::RecordPage::View)
+            .await?;
+        self.nest(&**parent, &key, nested, owner)
+    }
+
+    /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is `key`,
+    /// which `parent` found and authorized, with the breadcrumbs above its pages.
+    pub(crate) fn nest(
+        &self,
+        parent: &dyn Resource<U>,
+        key: &str,
+        nested: &Arc<dyn Resource<U>>,
+        owner: crate::relation_manager::Owner,
+    ) -> laravel::Result<Arc<dyn Resource<U>>> {
+        crate::resource::bind_parent(nested.identity().slug(), key);
+        let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
+        let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(self));
+        let breadcrumbs = cluster.into_iter().chain([
+            schema::Breadcrumb {
+                title: parent.navigation().navigation_label(),
+                url: Some(self.url(&format!("/{}", parent.identity().slug()))),
+            },
+            schema::Breadcrumb {
+                title: parent.identity().record_title(owner.record())?,
+                url: Some(self.url(&format!("/{path}"))),
+            },
+        ]);
+        Arc::clone(nested).nest(crate::resource::ParentRecord {
+            record: owner,
+            path,
+            breadcrumbs: breadcrumbs.collect(),
+        })
     }
 
     /// The resource of `nested`'s parent records: the panel's resource of its parent model that isn't

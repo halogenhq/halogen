@@ -56,7 +56,7 @@ pub(crate) mod records {
         Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
     ) -> laravel::Result<Redirect> {
         let oauth = server(&panel)?;
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         let member = account::member(&**resource, &user, &key).await?;
         oauth.revoke_client(&user, &member, &id).await?;
         revoked(&panel)

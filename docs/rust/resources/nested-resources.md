@@ -1,32 +1,31 @@
 ---
 title: Nest a resource under its parent
-description: Place related records beneath a parent’s URL, with full pages, typed links and parent-scoped authorization.
+description: Place related records beneath a parent's URL, with full pages, typed links, a badge on the parent's sub-navigation and parent-scoped authorization.
 type: how-to
 related:
-  - resources/relation-managers
   - resources/record-pages
+  - resources/relation-managers
   - resources/linking
   - resources/global-search
   - testing/smoke-tests
 prerequisites:
   - resources
 filament: Nested resource
-roadmap: [P50]
 ---
 
-Give child records full List, Create, Edit and View pages under their parent record's URL.
+Give child records their own List, Create, Edit and View pages under their parent record's URL, with the parent's breadcrumbs and sub-navigation around them.
 
-Use a [relation manager](relation-managers.md) for short modal edits. Choose nesting when child records need their own pages. [Resources](index.md) explains the shared record workflow.
+Use a [relation manager](relation-managers.md) for short modal edits beside the parent's form. Choose nesting when the child records need pages of their own. [Resources](index.md) explains the shared record workflow.
 
 ## Declare the parent relationship
 
-Name the parent resource and the child's belongs-to relationship together, then register the nested list in parent sub-navigation:
+Name the parent resource and the child's belongs-to relationship together, then list the nested resource in the parent's record sub-navigation:
 
 ```rust,standalone_crate {title="src/admin/resources/order_items.rs"}
 # use app::*;
-use halogen::SubNavigation;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::{Badge, SubNavigation};
 use laravel::auth::policy;
 
 use crate::models::{Order, OrderItem, OrderPolicy, Product, User};
@@ -60,6 +59,12 @@ impl OrderResource {
     navigation_label = "Items"
 )]
 impl OrderItemResource {
+    /// The order's lines, counted on its Items item.
+    async fn navigation_badge(_user: &User, order: &Order) -> laravel::Result<Option<Badge>> {
+        let lines = order.items().count().await?;
+        Ok((lines > 0).then(|| Badge::new(lines)))
+    }
+
     fn form(form: Form<OrderItem>) -> Form<OrderItem> {
         form.components((
             Select::relationship(OrderItem::product_id, Product::name)
@@ -104,7 +109,7 @@ impl OrderItemPolicy {
 # fn main() {}
 ```
 
-Register both resources on the panel. A relationship targeting a different model fails compilation. The parent gains its **Items** destination.
+Register both resources on the panel. A `parent_relationship` of another model fails to compile. The parent's record pages gain the **Items** item, which the user sees when the parent's `view` and the nested resource's `view_any` allow it.
 
 ## Follow parent-scoped routes
 
@@ -115,35 +120,46 @@ Register both resources on the panel. A relationship targeting a different model
 | View | `/admin/orders/10263/order-items/{key}` |
 | Edit | `/admin/orders/10263/order-items/{key}/edit` |
 
-Typed links take the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. Breadcrumbs lead through the parent's list and record.
+Every endpoint of the list and its records answers under the same prefix: the record and bulk actions, the editable cells, the exports and imports, the saved views, the uploads, the form's live state and form actions, the select options, the relation managers and the record pages. `/admin/orders/10263/order-items/bulk-actions/delete` deletes a selection of that order's lines, and `/admin/orders/10263/order-items/41/columns/quantity` writes one cell.
 
-Each request finds the parent inside its scope and tenant, checks parent View, then checks the child's operation. A child requested under another parent returns `404`. Creation supplies the parent foreign key regardless of submitted values; nested declarations reject `create_record`.
+Each request resolves the parent first: the order must be inside its resource's scope and tenant, and the user must pass its `view`. Then the child's own ability runs, over the parent's related records alone. A line asked for under another order answers `404`, and so does the nested resource's slug without a parent, as `/admin/order-items`: a nested resource has no pages of its own. A create fills the parent's foreign key whatever the input holds, and a nested declaration refuses `create_record`.
+
+Typed links take the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. Breadcrumbs lead through the parent's list and record. [Link to resources and records](linking.md) lists the helpers.
+
+## Count records on the parent's sub-navigation
+
+A nested resource's `navigation_badge` takes the user and the parent record, so it counts under the record whose page shows it. Its badge sits on the nested resource's item of the parent's sub-navigation, on the parent's View and Edit pages, on the nested list and on the parent's relation and record pages. It may be `async`, and the page loads it after it shows, as the optional prop `subNavigationBadges`, so the count holds up no visit. A user whom the nested resource's `view_any` denies sees no badge.
+
+A badge that takes the user alone fails to compile, since a nested resource has no item of its own to count for:
+
+```text
+a nested resource's badge shows on its parent record's sub-navigation, so its `navigation_badge` takes the parent record too: `fn navigation_badge(user: &User, parent: &<OrderResource as ModelResource>::Model) -> Option<Badge>`
+```
 
 ## Retain parent context in other operations
 
-The boundary also reaches actions, bulk actions, imports, exports, managers, widgets and sub-navigation. It accompanies live form requests, uploads, relationship options, editable cells and saved views. Child query hooks and validation narrow work within that boundary.
+The parent boundary reaches every part that a resource of its own has. A header or footer widget's [`Context::scope`](../widgets/index.md) narrows a query of the nested model to the parent record's records on the nested list's pages. An export writes the parent record's records, and a queued export, import or action binds the same parent again in its job, under the same checks. Child query hooks and validation narrow work within that boundary.
 
-[Global search](global-search.md#include-nested-records) finds a nested resource's records under every parent record that the user reaches through the parent's resource, makes the same parent View check as each page, and links each result under its parent.
+The table's saved views belong to the declared path `orders/order-items`, so a view that a user saves under one order applies under every order. The view keeps the list's search, filters and sort, never the parent's key.
 
-## Reuse the declaration in a manager
-
-A manager or relation page can use the nested resource's table and policy:
-
-```rust,ignore {title="src/admin/resources/orders.rs"}
-RelationManager::resource::<OrderItemResource>()
-```
-
-Both entry points restrict records to the same parent. Test an item belonging to another order from either route.
+[Global search](global-search.md#include-nested-records) finds a nested resource's records under every parent record that the user reaches through the parent's resource, makes the same parent `view` check as each page, and links each result under its parent.
 
 ## Check configuration and indexes
 
-Nested resources have no standalone navigation item. They reject `navigation = true`, `simple`, `cluster` and `soft_deletes`. Their slug must avoid `create` and built-in parent record routes; collisions fail boot.
+Nested resources have no item in the sidebar. They refuse `navigation = true`, `simple`, `cluster` and `soft_deletes`. Their slug can't be `create` or one of a record's own route segments, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`; the panel fails to boot with the resource's name:
 
-Index the parent foreign key used by every child query, such as `order_items(order_id)`. Tenant-owned data also needs an index serving its tenant boundary. [The doctor](../deployment/doctor.md) reports unsupported nested sort paths.
+```text
+OrderItemResource's slug `create` is one of its parent record's own routes: give it another
+```
+
+A nested resource nests one level deep: its parent is a resource of its own, and a parent that is nested itself fails the boot too. Its own record sub-navigation lists its View, Edit, relation and record pages. [Resource boot errors](../reference/boot-resources.md#nested-resources) lists the checks.
+
+Index the parent foreign key that every child query filters on, such as `order_items(order_id)`. Tenant-owned data also needs an index that serves its tenant boundary. [The doctor](../deployment/doctor.md) reports unsupported nested sort paths.
 
 ## See also
 
 - How-to: [Add pages under a record](record-pages.md)
 - How-to: [Make records findable from global search](global-search.md)
-- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Reference: [Resource boot errors](../reference/boot-resources.md)
+- Testing: [Write a smoke test](../testing/smoke-tests.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

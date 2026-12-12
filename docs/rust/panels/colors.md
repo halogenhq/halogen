@@ -1,6 +1,6 @@
 ---
 title: "Colors"
-description: Look up semantic palette roles, color overrides, derived shades and contrast behavior.
+description: Look up the panel's semantic palette roles, registered colors, derived shades and contrast behavior.
 type: reference
 related:
   - panels/branding
@@ -10,10 +10,9 @@ related:
 prerequisites:
   - panels
 filament: Colors
-roadmap: [P44]
 ---
 
-`Colors` defines the panel's semantic palette; components select a role through `Color`.
+`Colors` sets the panel's palette: the six semantic roles and any color the panel registers beside them. A component picks one of them through `Color`.
 
 ## Usage
 
@@ -31,9 +30,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-**Binds to:** panel appearance, rather than a record column. Omitted roles keep the theme palette.
+**Binds to:** the panel's appearance, rather than a record column. A role you don't set keeps the theme's palette.
 
-**Takes:** opaque CSS colors, including hex, named colors, RGB, HSL, OKLCH and display-P3 forms. Invalid or translucent values fail construction:
+**Takes:** opaque CSS colors, including hex, named colors, RGB, HSL, OKLCH and display-P3 forms. An invalid or translucent value panics when the panel is built:
 
 ```text
 `cobalt` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or `oklch(0.505 0.2 268)`
@@ -49,9 +48,9 @@ pub fn panel() -> Panel<User> {
 | [Information status](#info) | `info` | `&str` | Informational content |
 | [Danger status](#danger) | `danger` | `&str` | Failures and destructive actions |
 | [Neutral color](#gray) | `gray` | `&str` | Neutral badges and controls |
-| [Named colors](#register) | `register` | Name and color | Additional semantic choices |
+| [Registered colors](#register) | `register` | `&'static str` name and `&str` color | A color beside the six, which components select with `Color::custom` |
 
-Assignments to the same role keep the last value. [Custom themes](../extending/themes.md) configure surfaces beyond the palette.
+Setting the same role or registered name twice keeps the last value. [Custom themes](../extending/themes.md) configure surfaces beyond the palette, and a theme's own `Colors` sets and registers colors the same way.
 
 ## Semantic roles
 
@@ -93,26 +92,65 @@ Use `Color::Danger` for destructive controls and failures. Keep the operation's 
 
 `Color::Gray` supplies a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray).
 
-### Named colors [#register]
+### Registered colors [#register]
 
-Register a color on the panel before selecting that name in components:
+Register a color when a domain category needs one of its own, such as a section of a store or a team. Give it a kebab-case name and a CSS color:
 
-```rust,ignore {title="src/admin/mod.rs"}
-Panel::new(AdminPolicy::view_panel)
-    .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::{Colors, Panel};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
+}
+# fn main() {}
 ```
 
-Names must identify distinct palette entries. Use semantic roles when they already express the meaning; extra names are useful for domain categories.
+A component selects it with `Color::custom`, wherever it takes a `Color`: a column's or an entry's color, a badge's value colors, an action or a notification. Declare it once as a constant:
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::models::Product;
+use halogen::Color;
+use halogen::table::IconColumn;
+
+const TEAL: Color = Color::custom("teal");
+
+# fn main() {
+IconColumn::new(Product::featured).true_color(TEAL);
+# }
+```
+
+`Color::custom` is a `const fn`, so a constant whose name isn't kebab-case fails to compile; a call outside a constant panics. The schema carries the color as `custom:teal`, and the renderer draws it from the shades that the panel derives for it.
+
+`register` panics for one of the six names, which their own methods set:
+
+```text
+`primary` is one of the panel's own colors: replace it with `Colors::primary(..)`
+```
+
+The panel doesn't boot when a resource, a page or a dashboard selects a color that neither its colors nor its theme's register:
+
+```text
+ProductResource names the color `amber`, which the panel doesn't register: add it to the panel's colors, as `Colors::new().register("amber", "#0d9488")`
+```
+
+Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.register).
 
 ## Derived shades
 
-Each role produces solid, foreground, hover, subtle and text tokens in both modes. Solid and hover foregrounds meet 4.5:1; colored text meets 4.5:1 against the theme surfaces and subtle background. The primary ring and chart shade meet 3:1 against surfaces.
+Each role and each registered color produces solid, foreground, hover, subtle and text tokens in both modes. A registered color's tokens are `--custom-{name}`, `--custom-{name}-foreground`, `--custom-{name}-hover`, `--custom-{name}-subtle` and `--custom-{name}-text`, so a name never replaces one of the theme's tokens.
+
+Solid and hover foregrounds meet 4.5:1; colored text meets 4.5:1 against the theme surfaces and the subtle background. The primary ring and chart shade meet 3:1 against surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
 
 Derivation preserves hue in OKLCH while adjusting lightness and, for out-of-gamut colors, chroma. A custom theme changing the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
 
 ## Testing
 
-Boot the panel to catch invalid configuration and inspect both appearances in browser tests:
+Boot the panel to catch invalid configuration, including a color that a resource selects and the panel doesn't register, and inspect both appearances in browser tests:
 
 ```rust,no_run,test_harness {title="tests/panel_boots.rs"}
 use laravel::testing::prelude::*;
@@ -123,9 +161,9 @@ fn panel_boots(_app: Application) {
 }
 ```
 
-
 ## See also
 
 - How-to: [Brand a panel](branding.md)
+- Reference: [Design tokens](../../shared/design-tokens.md)
 - Explanation: [Accessibility responsibilities](../../shared/accessibility.md)
 - Testing: [Browser tests](../testing/browser-tests.md)

@@ -1,7 +1,7 @@
 import type { CustomColumnProps } from '@halogenhq/core';
-import type { {{ name }}Props } from '../{{ kebab }}.schema';
+import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
 
 /** A cell of the `{{ name }}` column. */
-export default function {{ name }}({ value }: CustomColumnProps<{{ name }}Props>) {
-    return <span>{String(value ?? '')}</span>;
+export default function {{ name }}({ value }: CustomColumnProps<{{ name }}Props, {{ name }}Value>) {
+    return <span>{value ?? ''}</span>;
 }

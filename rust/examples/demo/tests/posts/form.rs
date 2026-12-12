@@ -1015,6 +1015,59 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 }
 
 #[laravel::test]
+async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    for number in 1..=55 {
+        Tag::create()
+            .publication_id(forge.id)
+            .name(format!("Tag {number:02}"))
+            .handle(format!("tag-{number:02}"))
+            .await?;
+    }
+    let page = |search: &str, page: u64| {
+        app.halogen()
+            .tenant(&forge)
+            .search(search)
+            .query([("page", page)])
+            .options::<PostResource>("tags")
+            .acting_as_staff(&editor)
+    };
+    let labels = |options: &[halogen::schema::SelectOption]| -> Vec<String> {
+        options.iter().map(|option| option.label.clone()).collect()
+    };
+
+    let first = page("", 1).await.assert_option_page();
+    assert_eq!(
+        (first.current_page, first.last_page, first.per_page, first.total),
+        (1, 2, 50, 55)
+    );
+    assert_eq!(first.options.len(), 50);
+    assert_eq!(first.options[0].label, "Tag 01");
+    let second = page("", 2).await.assert_option_page();
+    assert_eq!(
+        labels(&second.options),
+        ["Tag 51", "Tag 52", "Tag 53", "Tag 54", "Tag 55"]
+    );
+
+    // The total is what the search finds.
+    let found = page("Tag 5", 1).await.assert_option_page();
+    assert_eq!((found.total, found.last_page), (6, 1));
+    assert_eq!(labels(&found.options)[0], "Tag 50");
+
+    // Without a page, the options are the first page's, as one list.
+    let list = app
+        .halogen()
+        .tenant(&forge)
+        .options::<PostResource>("tags")
+        .acting_as_staff(&editor)
+        .await
+        .assert_options();
+    assert_eq!(list.len(), 50);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;

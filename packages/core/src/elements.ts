@@ -1,3 +1,4 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import type {
     CustomColumnProps,
     CustomEntryProps,
@@ -31,17 +32,17 @@ export const HALOGEN_LAYOUT = 'halogen-layout';
  * panel marks it touched on the native `focusout`. The panel renders the label, the helper text and the error around
  * it.
  */
-export type HalogenFieldElement<P = unknown> = HTMLElement &
-    Omit<CustomFieldProps<P>, 'id' | 'ariaDescribedBy' | 'onChange' | 'onBlur'> & {
+export type HalogenFieldElement<P = unknown, V = FormDataConvertible> = HTMLElement &
+    Omit<CustomFieldProps<P, V>, 'id' | 'ariaDescribedBy' | 'onChange' | 'onBlur'> & {
         controlId: string;
-        describedBy: CustomFieldProps<P>['ariaDescribedBy'];
+        describedBy: CustomFieldProps<P, V>['ariaDescribedBy'];
     };
 
 /** A table cell: its column's schema, the record's value and the record. */
-export type HalogenColumnElement<P = unknown> = HTMLElement & CustomColumnProps<P>;
+export type HalogenColumnElement<P = unknown, V = unknown> = HTMLElement & CustomColumnProps<P, V>;
 
 /** An entry: its schema and the record's value. The panel renders its label around it. */
-export type HalogenEntryElement<P = unknown> = HTMLElement & CustomEntryProps<P>;
+export type HalogenEntryElement<P = unknown, V = unknown> = HTMLElement & CustomEntryProps<P, V>;
 
 /**
  * A filter's control: its filter's schema, its value and the id of its label, as `labelId`. It dispatches

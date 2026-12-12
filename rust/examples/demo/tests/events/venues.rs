@@ -1,5 +1,5 @@
-//! Venues: the form, whose map picker is a host field with typed props, which "Locate on map" fills
-//! from the address through OpenStreetMap; the list's and the View page's location, host components
+//! Venues: the form, whose map picker is a host field with typed props and a typed `Location`, which
+//! "Locate on map" fills from the address through OpenStreetMap; the list's and the View page's location, host components
 //! too, whose props are what their `.schema.json` describes; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
 //! meetup", the View page's wizard; and the Meetups manager.
 
@@ -10,7 +10,7 @@ use app::admin::actions::{
 };
 use app::admin::relation_managers::MeetupsRelationManager;
 use app::admin::resources::{MeetupResource, VenueResource};
-use app::models::{Amenity, Meetup, MeetupKind, Role, User, Venue};
+use app::models::{Amenity, Location, Meetup, MeetupKind, Role, User, Venue};
 use halogen::Status;
 use halogen::action::EditAction;
 use halogen::testing::prelude::*;
@@ -24,8 +24,8 @@ use laravel::url;
 use serde_json::{Value, json};
 
 use crate::error_names;
-use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
+use crate::support::{Queries, names, staff};
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
 fn venue_input(name: &str, fields: Value) -> Value {
@@ -121,7 +121,13 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .acting_as_staff(&moderator)
         .await
-        .assert_set(Venue::location, Some(json!({ "lat": 21.0245, "lng": 105.8532 })));
+        .assert_set(
+            Venue::location,
+            Location {
+                lat: 21.0245,
+                lng: 105.8532,
+            },
+        );
     http.assert_sent(|request| {
         let url = request.url();
         url.starts_with(NOMINATIM)
@@ -141,7 +147,8 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
 async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let venue = create!(Venue::factory() { location: Some(json!({ "lat": 21.0, "lng": 105.8 })) }).await?;
+    let pinned = Location { lat: 21.0, lng: 105.8 };
+    let venue = create!(Venue::factory() { location: pinned }).await?;
 
     let http = client::fake().with("nominatim.openstreetmap.org/*", json!([]));
     app.halogen()
@@ -175,7 +182,10 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
 async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let location = json!({ "lat": 10.7731, "lng": 106.7009 });
+    let location = Location {
+        lat: 10.7731,
+        lng: 106.7009,
+    };
 
     app.halogen()
         .tenant(&forge)
@@ -186,13 +196,13 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
                 .set(Venue::city, "Ho Chi Minh City")
                 .set(Venue::country_code, "VN")
                 .set(Venue::capacity, 150)
-                .set(Venue::location, Some(location.clone())),
+                .set(Venue::location, location),
         )
         .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let hall = saved("Saigon Assembly Hall").await?;
-    assert_eq!(hall.location, Some(location.clone()));
+    assert_eq!(hall.location, Some(location));
 
     app.halogen()
         .tenant(&forge)
@@ -200,7 +210,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
-        .equals("record.location", &location);
+        .equals("record.location", json!({ "lat": 10.7731, "lng": 106.7009 }));
 
     // Clearing the picker stores no location.
     app.halogen()
@@ -217,11 +227,45 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
+async fn a_host_field_refuses_a_point_without_both_coordinates(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let pinned = Location {
+        lat: 21.0245,
+        lng: 105.8532,
+    };
+    let loft = create!(Venue::factory() { name: "The Forge Loft", location: pinned }).await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<VenueResource>(loft.id);
+
+    // The picker's text inputs hold one coordinate while the organiser types the other.
+    for point in [
+        json!({ "lat": null, "lng": 105.8532 }),
+        json!({ "lat": 21.0245 }),
+        json!({ "lat": "north", "lng": 105.8532 }),
+        json!([21.0245, 105.8532]),
+    ] {
+        app.halogen()
+            .tenant(&forge)
+            .update_raw::<VenueResource>(loft.id, venue_input("The Forge Loft", json!({ "location": point })))
+            .acting_as_staff(&moderator)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["location"]);
+    }
+    assert_eq!(Venue::find_or_fail(loft.id).await?.location, Some(pinned));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_and_the_view_page_show_the_location_with_host_components(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
+    let pinned = Location {
+        lat: 21.0245,
+        lng: 105.8532,
+    };
+    let loft = create!(Venue::factory() { name: "The Forge Loft", location: pinned }).await?;
     let location = json!({ "lat": 21.0245, "lng": 105.8532 });
-    let loft = create!(Venue::factory() { name: "The Forge Loft", location: Some(location.clone()) }).await?;
 
     let index = app
         .halogen()
@@ -411,7 +455,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&entries[5]["component"], &entries[5]["keyLabel"]),
         (&json!("KeyValueEntry"), &json!("Detail"))
     );
-    let meetups = &entries[7];
+    let meetups = &entries[8];
     assert_eq!(
         (&meetups["component"], &meetups["grid"]),
         (&json!("RepeatableEntry"), &json!({ "default": 1, "md": 2 }))
@@ -428,6 +472,28 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .assert_halogen()
         .missing("record.details")
         .equals("record.meetups.0.values.title", "Rust night");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_venues_own_query_counts_the_meetups_booked_there(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
+    create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
+    create!(Meetup::factory() { title: "Go night", venue: &loft }).await?;
+    let counted =
+        Queries::matching(|sql| sql.contains("from venues") && sql.contains("count(") && names(sql, "meetups"));
+
+    app.halogen()
+        .tenant(&forge)
+        .show::<VenueResource>(loft.id)
+        .acting_as_staff(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals("resource.infolist.components.7.name", "meetups_count")
+        .equals("resource.infolist.components.7.label", "Meetups booked")
+        .equals("record.meetups_count", 2);
+    assert_eq!(counted.count(), 1, "the select that finds the venue counts its meetups");
     Ok(())
 }
 

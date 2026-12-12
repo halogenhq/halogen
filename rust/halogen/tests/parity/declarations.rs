@@ -13,8 +13,8 @@ use halogen::action::{
     RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
-    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
-    TextEntry,
+    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
+    RepeatableEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
@@ -2573,6 +2573,29 @@ fn entry_presentation() -> Vec<Value> {
     ]
 }
 
+fn infolist_section_actions() -> Vec<Value> {
+    let infolist = Infolist::<Post>::new().components((Section::new("Publishing")
+        .header_actions(
+            InfolistActions::new().add::<Feature>().add_url(
+                UrlAction::new("View on the blog")
+                    .url_with(|_: &Post| Some("https://forge.example/rust".to_owned()))
+                    .open_url_in_new_tab(),
+            ),
+        )
+        .schema((TextEntry::new(Post::title),)),));
+    let actions = Actions::<Posts>::new().add::<Feature>();
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let access = runtime
+        .block_on(infolist.access_on::<Posts>(&Editor, &Post, &[&actions], None))
+        .unwrap();
+    vec![json!({
+        "name": "a record action and a URL action in a section's header",
+        "infolist": infolist.to_schema_for(&access),
+        "record": { "title": "Rust in production" },
+        "expect": [role("heading", "Publishing"), text("Rust in production")],
+    })]
+}
+
 fn infolist_layouts() -> Vec<Value> {
     vec![infolist(
         "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
@@ -2735,6 +2758,34 @@ fn icon_column() -> Vec<Value> {
             role("columnheader", "Published"),
             role("columnheader", "Featured"),
             role("columnheader", "Status"),
+        ],
+    )]
+}
+
+fn icon_column_labels() -> Vec<Value> {
+    vec![list(
+        "labels beside a yes or no icon, and labels on hover and focus of icons by value",
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title),
+                IconColumn::new(Post::published)
+                    .boolean()
+                    .labels([(true, "Live"), (false, "Not live")]),
+                IconColumn::new(Post::status)
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ])
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .icon_only(),
+            ))
+            .to_schema(),
+        posts(),
+        vec![
+            role("columnheader", "Published"),
+            role("columnheader", "Status"),
+            text("Not live"),
+            role("img", "Draft"),
         ],
     )]
 }
@@ -3437,6 +3488,18 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+fn table_lazy_loaded() -> Vec<Value> {
+    vec![list(
+        "a list that loads its records after its page",
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .lazy_loaded()
+            .to_schema(),
+        posts(),
+        vec![role("columnheader", "Title")],
+    )]
+}
+
 /// `case` on page `page` of `total` posts, ten to a page, as the paginator of a numbered page sends it, which the
 /// scene's records fill.
 fn on_page(case: Value, page: u64, total: u64) -> Value {
@@ -3541,6 +3604,28 @@ fn reordering() -> Vec<Value> {
             role_named("button", "table.reorder.enable"),
         ),
     ]
+}
+
+fn custom_colors() -> Vec<Value> {
+    const TEAL: Color = Color::custom("teal");
+    vec![list(
+        "text, a badge and an icon in a color that the panel registers",
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title).color(TEAL),
+                TextColumn::new(Post::status)
+                    .badge()
+                    .colors([("draft".to_owned(), Color::Gray), ("published".to_owned(), TEAL)]),
+                IconColumn::new(Post::featured).true_icon(Icon::Star).true_color(TEAL),
+            ))
+            .to_schema(),
+        posts(),
+        vec![
+            role("columnheader", "Status"),
+            role("columnheader", "Featured"),
+            text("Rust in production"),
+        ],
+    )]
 }
 
 fn table_counts() -> Vec<Value> {
@@ -4141,6 +4226,21 @@ fn select_choices() -> Vec<Value> {
     ]
 }
 
+fn select_search_results() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "options that the server finds as the user types, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::new(Post::category)
+                .search_results_with(|search: String| async move { Ok([(search.clone(), search)]) })
+                .option_label_with(|category: String| async move { Ok(Some(category)) }),)),
+            json!({ "category": "rust" }),
+            vec![role("combobox", "Category")],
+        ),
+        json!({ "optionLabels": { "category": "Rust" } }),
+    )]
+}
+
 fn tree_select() -> Vec<Value> {
     vec![with_props(
         form(
@@ -4527,9 +4627,11 @@ pub fn declarations() -> Vec<Declaration> {
         ("infolists/key-value-entry", key_value_entry),
         ("infolists/repeatable-entry", repeatable_entry),
         ("infolists/infolist-layouts", infolist_layouts),
+        ("infolists/infolist-section-actions", infolist_section_actions),
         ("infolists/entry-presentation", entry_presentation),
         ("tables/text-column", text_column),
         ("tables/icon-column", icon_column),
+        ("tables/icon-column-labels", icon_column_labels),
         ("tables/column-details", column_details),
         ("tables/image-column", image_column),
         ("tables/column-presentation", column_presentation),
@@ -4542,6 +4644,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("actions/toolbar-actions", toolbar_actions),
         ("tables/table-layout", table_layout),
         ("tables/table-pagination", table_pagination),
+        ("tables/table-lazy-loaded", table_lazy_loaded),
         ("tables/saved-views", saved_views),
         ("tables/table-chrome", table_chrome),
         ("tables/table-cards", table_cards),
@@ -4551,6 +4654,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tables/table-options", table_options),
         ("actions/relation-manager-actions", relation_manager_actions),
         ("forms/select-choices", select_choices),
+        ("forms/select-search-results", select_search_results),
         ("forms/tree-select", tree_select),
         ("widgets/chart-widgets", chart_widgets),
         ("widgets/dashboards", dashboards),
@@ -4561,5 +4665,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("resources/resource-names", resource_names),
         ("actions/optimistic-actions", optimistic_actions),
         ("tables/reordering", reordering),
+        ("tables/custom-colors", custom_colors),
     ]
 }

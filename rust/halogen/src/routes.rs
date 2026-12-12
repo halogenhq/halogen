@@ -34,6 +34,7 @@ use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::AnyPage;
 use crate::renderer::namespace;
 use crate::rich_content;
+use crate::tenancy::{PARENT, PARENT_KEY};
 use crate::{Panel, Renderer, csp};
 
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
@@ -593,8 +594,38 @@ fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 }
 
 /// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
-/// cluster's prefix.
+/// cluster's prefix, and again under each parent record, at `/{parent}/{parent_key}/{resource}`, for
+/// the resources nested under it, whose handlers read the three as the nested resource's whole slug
+/// (see [`Segments`](crate::tenancy::Segments)).
+///
+/// The router takes one set of parameter names for each shape of path, so a nested resource's paths
+/// that have a record page's shape take its route: its list is a page of its parent record, and so
+/// are its select's options, and its create is the record page path's `POST`.
 fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
+    collection_routes::<U, I>(route, has_saved_views, import_uploads);
+    route
+        .post("/{resource}", resources::store::<U, I>)
+        .middleware(HandlePrecognitiveRequests);
+    route.get("/{resource}/fields/{field}/options", field_options::index::<U, I>);
+    record_routes::<U, I>(route, import_uploads);
+    record_page_routes::<U, I>(route);
+    route
+        .post("/{resource}/{key}/{page}", resources::store_nested::<U, I>)
+        .middleware(HandlePrecognitiveRequests);
+    route.prefix(&format!("/{{{PARENT}}}/{{{PARENT_KEY}}}")).group(|route| {
+        collection_routes::<U, I>(route, has_saved_views, import_uploads);
+        route.get("/{resource}/{key}", resources::show::<U, I>);
+        record_routes::<U, I>(route, import_uploads);
+        record_page_routes::<U, I>(route);
+    });
+}
+
+/// The routes of a resource's create page and writes that name no record, at `/{resource}/..`.
+fn collection_routes<U: PanelUser, I: PanelId>(
+    route: &mut Router,
+    has_saved_views: bool,
+    import_uploads: LimitUploads,
+) {
     route.get("/{resource}/create", resources::create::<U, I>);
     route.post("/{resource}/exports", exports::store::<U, I>);
     route.get("/{resource}/exports/{file}", exports::files::show::<U, I>);
@@ -609,9 +640,6 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     }
     route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U, I>);
     route
-        .post("/{resource}", resources::store::<U, I>)
-        .middleware(HandlePrecognitiveRequests);
-    route
         .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route.post("/{resource}/reorderings", reorderings::store::<U, I>);
@@ -624,6 +652,34 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         .post("/{resource}/form-state", form_states::store::<U, I>)
         .middleware(precognition::throttle());
     route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U, I>);
+    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
+    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U, I>);
+    route.get(
+        "/{resource}/fields/{field}/option-form/{key}",
+        field_options::edit::<U, I>,
+    );
+    route.patch(
+        "/{resource}/fields/{field}/option-form/{key}",
+        field_options::update::<U, I>,
+    );
+    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
+    route.get(
+        "/{resource}/fields/{field}/blocks/{block}",
+        rich_content::block_form::<U, I>,
+    );
+    route.post(
+        "/{resource}/fields/{field}/blocks/{block}",
+        rich_content::block_preview::<U, I>,
+    );
+    route.post(
+        "/{resource}/fields/{field}/blocks/{block}/preview",
+        rich_content::stored_block_preview::<U, I>,
+    );
+    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
+}
+
+/// The routes of a record's edit page and its writes, at `/{resource}/{key}`.
+fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: LimitUploads) {
     route.get("/{resource}/{key}/edit", resources::edit::<U, I>);
     route
         .patch("/{resource}/{key}", resources::update::<U, I>)
@@ -717,53 +773,20 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
     route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U, I>);
     route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
-    // A record's own pages, its relation pages and the lists of the resources nested
-    // under it, whose records' pages and writes follow.
+}
+
+/// The routes of a record's own pages, its relation pages and the lists of the resources nested under
+/// it, at `/{resource}/{key}/{page}`, and the options of a record page's selects. Under a parent
+/// record, the options of a nested resource's selects, `/{parent}/{parent_key}/{resource}/fields/..`,
+/// take the same route, whose handler tells them apart.
+fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}/{key}/{page}", relation_pages::show::<U, I>);
     route
         .patch("/{resource}/{key}/{page}", relation_pages::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route
-        .post("/{resource}/{key}/{page}", resources::nested::store::<U, I>)
-        .middleware(HandlePrecognitiveRequests);
-    route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U, I>);
-    route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U, I>);
+    // A fixed `fields` beats a nested record's key, so a record page's options sit beside its routes.
     route.get(
-        "/{resource}/{key}/{page}/{record}/edit",
-        resources::nested::edit::<U, I>,
+        "/{resource}/{key}/{page}/fields/{field}/options",
+        relation_pages::options::<U, I>,
     );
-    route
-        .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U, I>)
-        .middleware(HandlePrecognitiveRequests);
-    route
-        .post(
-            "/{resource}/{key}/{page}/{record}/actions/{action}",
-            resources::nested::run_action::<U, I>,
-        )
-        .middleware(HandlePrecognitiveRequests);
-    route.get("/{resource}/fields/{field}/options", field_options::index::<U, I>);
-    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
-    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U, I>);
-    route.get(
-        "/{resource}/fields/{field}/option-form/{key}",
-        field_options::edit::<U, I>,
-    );
-    route.patch(
-        "/{resource}/fields/{field}/option-form/{key}",
-        field_options::update::<U, I>,
-    );
-    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
-    route.get(
-        "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_form::<U, I>,
-    );
-    route.post(
-        "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_preview::<U, I>,
-    );
-    route.post(
-        "/{resource}/fields/{field}/blocks/{block}/preview",
-        rich_content::stored_block_preview::<U, I>,
-    );
-    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
 }

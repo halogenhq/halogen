@@ -1,4 +1,4 @@
-import { MAX_WIDTHS, navigationPlace, type BreadcrumbItem } from '@halogenhq/core';
+import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type BreadcrumbItem } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
@@ -12,6 +12,7 @@ import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
@@ -48,6 +49,9 @@ const CONTENT_ID = 'halogen-content';
  * the top bar spans the window. Every flex column down to the content is `min-w-0`, so that a wide table scrolls in its
  * own box rather than widening the page.
  *
+ * A visit to another page that the server hasn't answered after a moment swaps the page it leaves for a skeleton of a
+ * page's header and content, which the content marks busy, until the next page lands.
+ *
  * The layout listens for the page's keyboard shortcuts, which open the command palette and the sheet of shortcuts, as
  * the top bar's search field opens the palette too, and remembers the records that the user opens, which the palette
  * offers. Under the top bar, a banner shows while another user acts as the logged-in one, with "Stop impersonating"
@@ -76,6 +80,7 @@ export default function AppLayout({
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
+    const slowVisit = useSlowVisit();
     useRouteFocus(heading, pageTitle);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
@@ -132,38 +137,42 @@ export default function AppLayout({
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
                         width ? MAX_WIDTHS[width] : 'max-w-content',
                     )}
+                    aria-busy={slowVisit || undefined}
                 >
-                    <RenderHook hook="contentBefore" />
-                    <PageHeader
-                        data-halogen-page-header=""
-                        breadcrumbs={
-                            (panel.withoutTopbar || place === 'topbar') && (
-                                <ContentBreadcrumbs
-                                    title={title}
-                                    breadcrumbs={crumbs}
-                                    withToggle={!!panel.withoutTopbar && place !== 'none'}
-                                />
-                            )
-                        }
-                        title={headingText ?? title}
-                        description={description}
-                        actions={
-                            actionsBefore.length || actionsAfter.length ? (
-                                <>
-                                    <RenderHook hook="pageHeaderActionsBefore" />
-                                    {actions}
-                                    <RenderHook hook="pageHeaderActionsAfter" />
-                                </>
-                            ) : (
-                                actions
-                            )
-                        }
-                        beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
-                        afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
-                        headingProps={{ id: CONTENT_ID, ref: heading, tabIndex: -1 }}
-                    />
-                    {children}
-                    <RenderHook hook="contentAfter" />
+                    {slowVisit && <PageSkeleton />}
+                    <div hidden={slowVisit} className="contents">
+                        <RenderHook hook="contentBefore" />
+                        <PageHeader
+                            data-halogen-page-header=""
+                            breadcrumbs={
+                                (panel.withoutTopbar || place === 'topbar') && (
+                                    <ContentBreadcrumbs
+                                        title={title}
+                                        breadcrumbs={crumbs}
+                                        withToggle={!!panel.withoutTopbar && place !== 'none'}
+                                    />
+                                )
+                            }
+                            title={headingText ?? title}
+                            description={description}
+                            actions={
+                                actionsBefore.length || actionsAfter.length ? (
+                                    <>
+                                        <RenderHook hook="pageHeaderActionsBefore" />
+                                        {actions}
+                                        <RenderHook hook="pageHeaderActionsAfter" />
+                                    </>
+                                ) : (
+                                    actions
+                                )
+                            }
+                            beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
+                            afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
+                            headingProps={{ id: CONTENT_ID, ref: heading, tabIndex: -1 }}
+                        />
+                        {children}
+                        <RenderHook hook="contentAfter" />
+                    </div>
                 </div>
             </SidebarInset>
             <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
@@ -183,6 +192,26 @@ export default function AppLayout({
             )}
             <RenderHook hook="bodyEnd" />
         </SidebarProvider>
+    );
+}
+
+/** Whether a visit to another page has run long enough that the layout shows a skeleton in the place of the page. */
+function useSlowVisit() {
+    const [slow, setSlow] = useState(false);
+    useEffect(() => watchSlowVisits(setSlow), []);
+    return slow;
+}
+
+/** The skeleton of a page's header and content, in the places of the first paint's shell, which names its wait. */
+function PageSkeleton() {
+    const t = useTranslator();
+    return (
+        <div role="status" className="flex flex-col gap-region">
+            <span className="sr-only">{t('controls.pending')}</span>
+            <Skeleton aria-hidden className="h-8 w-48 motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="h-8 w-full max-w-96 motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="h-80 w-full motion-reduce:animate-none" />
+        </div>
     );
 }
 

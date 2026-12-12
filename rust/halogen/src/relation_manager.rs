@@ -291,7 +291,7 @@ impl Managed {
 
 /// A resource, or a relation manager bound to its owner record, that work off the request reaches.
 pub(crate) enum Reached<'a, U> {
-    Resource(&'a dyn Resource<U>),
+    Resource(Arc<dyn Resource<U>>),
     Manager(Box<dyn BoundRelation<U> + 'a>),
 }
 
@@ -300,14 +300,15 @@ impl<'a, U> std::ops::Deref for Reached<'a, U> {
 
     fn deref(&self) -> &Self::Target {
         match self {
-            Self::Resource(resource) => *resource,
+            Self::Resource(resource) => &**resource,
             Self::Manager(manager) => &**manager,
         }
     }
 }
 
-/// The panel's resource whose slug is `slug`, or with `manager`, that resource's relation manager
-/// bound to its owner record as the owner's edit page binds it for `user`: the owner's policy and the
+/// The panel's resource whose whole slug is `slug`, a nested resource bound to its parent record
+/// again, as its pages bind it for `user`, or with `manager`, that resource's relation manager bound
+/// to its owner record as the owner's edit page binds it: the parent's or the owner's policy and the
 /// related resource's authorize it again.
 ///
 /// # Errors
@@ -325,7 +326,7 @@ pub(crate) async fn reach<'a, U: PanelUser>(
             crate::http::handlers::relation_managers::bind(panel, user, slug, &managed.owner, &managed.relation)
                 .await?,
         ),
-        None => Reached::Resource(&**panel.find(slug)?),
+        None => Reached::Resource(panel.resource_at(user, slug).await?),
     })
 }
 

@@ -21,6 +21,7 @@ use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, Uplo
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::AgendaItemResource;
+use crate::admin::resources::venues::booking_form;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
@@ -115,8 +116,9 @@ impl MeetupResource {
                     .label("Venue")
                     .preload()
                     .option_label_with(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
-                    // A moderator books a new venue, or fixes one's details, from the meetup.
-                    .create_option_form()
+                    // A moderator books a new venue from the meetup with what the night needs, or fixes
+                    // one's details.
+                    .create_option_form_with(booking_form)
                     .edit_option_form()
                     .hidden_when(field(Meetup::online).is_true())
                     .prohibited_if(Meetup::online, true)
@@ -367,7 +369,9 @@ impl MeetupResource {
                     .true_icon(Icon::Video)
                     .false_icon(Icon::MapPin)
                     .true_color(Color::Info)
-                    .false_color(Color::Gray),
+                    .false_color(Color::Gray)
+                    .labels([(true, "Streamed"), (false, "In the room only")])
+                    .icon_only(),
                 TextColumn::new(Meetup::starts_at)
                     .date_time()
                     .date_style(DateStyle::Full)

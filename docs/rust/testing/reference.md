@@ -247,6 +247,7 @@ Boot checks cover declarations, smoke tests the basic requests and snapshots eac
 |---|---|
 | [`assert_panel_boots(&panel)`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_panel_boots.html) | The panel boots, with the boot check's report of every problem |
 | [`assert_resource_smoke::<R>(&app, &user, denied, factory).await`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_resource_smoke.html) | `R` works end to end for `user`, and refuses each denied user what the policy denies them |
+| [`assert_nested_resource_smoke::<N>(&app, &user, parent, denied, factory).await`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_nested_resource_smoke.html) | The nested resource `N` works end to end under the parent record whose route key is `parent`, as `assert_resource_smoke` checks a resource of its own |
 | [`assert_schema_snapshot::<R>(&user, role).await`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_schema_snapshot.html) | The role's view of `R` matches `tests/snapshots/<slug>.<role>.json` |
 | [`assert_tenant_isolation::<R, _>(&app, &user, &own, &record).await`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_tenant_isolation.html) | No request under `own` reaches a record of another tenant |
 | [`assert_tenant_owns::<R, _>(&app, &user, &own, forged, foreign).await`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_tenant_owns.html) | A create belongs to `own`, and another tenant's relationship values are refused |

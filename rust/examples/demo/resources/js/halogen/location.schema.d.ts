@@ -6,11 +6,21 @@
  */
 
 /**
- * What the `LocationColumn` and `LocationEntry` components receive besides their own props.
+ * What the `LocationColumn` and `LocationEntry` components receive besides their own props, and under `$defs` the `Location` that they show.
  */
 export interface LocationProps {
     /**
      * How close the map that the location links to is.
      */
     zoom: number;
+}
+/**
+ * A place on the map, in degrees.
+ *
+ * This interface was referenced by `LocationProps`'s JSON-Schema
+ * via the `definition` "Location".
+ */
+export interface Location {
+    lat: number;
+    lng: number;
 }

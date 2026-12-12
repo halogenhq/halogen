@@ -15,22 +15,24 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
-use crate::form::state::{after_validation_problem, live_fields, live_fields_problem};
+use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
-    FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, store_files, upload_rules,
+    FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, item_form_fields, store_files,
+    upload_rules,
 };
 use crate::http::PanelUser;
+use crate::http::handlers::field_options::{form_options, related_models, related_resources};
 use crate::http::handlers::{form_action_runs, form_states, page_action_runs, pages};
 use crate::http::precognition::{self, HandlePrecognitiveRequests, Precognition};
 use crate::i18n::Label;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
 use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
-use crate::schema::{self, Icon, Version, Width};
+use crate::schema::{self, Icon, SelectOption, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
-use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, table_page};
+use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, can_list, table_page};
 use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
@@ -104,6 +106,14 @@ pub trait Page: PanelPage {
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
+
+    /// The resource or the page whose item its item nests under, as in
+    /// `navigation_parent_item = PostResource` on `#[halogen::page]`.
+    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
+
+    /// The icon in place of its item's icon while the page is open, as in
+    /// `navigation_active_icon = Icon::Settings2` on `#[halogen::page]`.
+    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
 
     /// Whether the sidebar has an item for the page.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
@@ -273,9 +283,9 @@ pub trait PanelPage: Send + Sync + 'static {
     const SLUG: &'static str;
 
     /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
-    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
-    /// and shows in the cluster's sub-navigation rather than the panel's navigation. Custom pages
-    /// and dashboards join none.
+    /// `#[halogen::page]`, a custom page's [`CLUSTER`](crate::custom::CustomPage::CLUSTER), or a
+    /// dashboard's own: the page lives under the cluster's path, as `{panel}/website/settings`, and
+    /// shows in the cluster's sub-navigation rather than the panel's navigation.
     const CLUSTER: Option<ClusterInfo> = None;
 
     /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
@@ -336,6 +346,23 @@ impl<U: PanelUser> PageTable<U> {
         match &self.content {
             TableContent::Resource(_) => Vec::new(),
             TableContent::Source(source) => source.problems(owner),
+        }
+    }
+
+    /// The model whose resource lists the table's records, for a resource's table.
+    fn model(&self) -> Option<TypeId> {
+        match &self.content {
+            TableContent::Resource(defaults) => Some(defaults.model()),
+            TableContent::Source(_) => None,
+        }
+    }
+
+    /// Whether `user` sees the table: a resource's table shows to the users whom the resource lets
+    /// list its records, as a table widget does, and a source's to everyone who opens the page.
+    pub(crate) async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+        match &self.content {
+            TableContent::Resource(defaults) => can_list(panel, user, defaults.model()).await,
+            TableContent::Source(_) => Ok(true),
         }
     }
 
@@ -482,9 +509,14 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 
     /// The related models of the page's relationship selects, by field, whose resources serve their
-    /// options: a dashboard's filters'. A schema page has none.
+    /// options: a dashboard's filters' or a schema page's form's.
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         Vec::new()
+    }
+
+    /// The model whose resource lists the records of the page's table, when it shows a resource's.
+    fn table_model(&self) -> Option<TypeId> {
+        None
     }
 
     /// The cluster that the page joins, if any.
@@ -512,6 +544,8 @@ pub(crate) struct Navigation {
     pub icon: Option<Icon>,
     pub group: Option<&'static (dyn HasLabel + Sync)>,
     pub sort: Option<i32>,
+    pub parent: Option<NavigationParent>,
+    pub active_icon: Option<Icon>,
 }
 
 /// The badge of a page's sidebar item for a user, which [`PageOptions::navigation_badge`] sets.
@@ -633,6 +667,7 @@ impl<U> PageOptions<U> {
             icon: navigation.icon,
             group: self.group.unwrap_or(navigation.group),
             sort: self.sort.or(navigation.sort),
+            ..navigation
         }
     }
 
@@ -680,10 +715,9 @@ impl<P: Page> Registered<P> {
     }
 
     /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
-    /// another in a cycle, a field needs what only a resource has: a `unique` rule, which needs a
-    /// table, or options that a resource's routes serve, as a relationship select or a select whose
-    /// options follow another field; a widget in both its header and its footer, or placed on a
-    /// resource's page; or a table that its source can't fill.
+    /// another in a cycle, a field needs what a page hasn't (see [`field_problems`]), a widget in both
+    /// its header and its footer, or placed on a resource's page, or a table that its source can't
+    /// fill.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
         for widget in &self.header_widgets {
@@ -723,21 +757,7 @@ impl<P: Page> Registered<P> {
                 &format!("{name}'s read-only form"),
             ));
         }
-        for field in self.form.fields() {
-            let need = if field.is_unique() {
-                "a `unique` rule needs a table"
-            } else if field.relationship().is_some() {
-                "a relationship select needs a resource of its records"
-            } else if field.options_from().is_some() {
-                "a select whose options follow another field needs a resource to serve them"
-            } else {
-                continue;
-            };
-            problems.push(format!(
-                "{name} can't show `{}`: {need}, which a page hasn't",
-                field.name()
-            ));
-        }
+        problems.extend(field_problems(name, &self.form));
         problems
     }
 
@@ -783,20 +803,22 @@ impl<P: Page> Registered<P> {
         }
     }
 
-    /// Validates `user`'s `input` against the form, as a resource's save does, stores the uploads that
-    /// its file fields submit, and decodes it into the page's data, with the files that the submit
-    /// commits once it succeeds. `mounted` is the data that the form started from, whose values the
-    /// fields that the user may not change keep, and whose paths its file fields may keep. A
-    /// Precognition request stops once its fields are valid.
+    /// Validates `user`'s `input` against the form, as a resource's save does, with the `unique` rules
+    /// of the columns that its fields' `unique_in` name, checks that each relationship select chooses
+    /// one of the records that it offers `user` in `panel`, stores the uploads that its file fields
+    /// submit, and decodes it into the page's data, with the files that settle once the submit's
+    /// transaction ends. `mounted` is the data that the form started from, whose values the fields that the
+    /// user may not change keep, whose choices its relationship selects may keep, and whose paths its
+    /// file fields may keep. A Precognition request stops once its fields are valid.
     pub(crate) async fn validate(
         &self,
+        panel: &AnyPanel<P::User>,
         user: &P::User,
         input: Map<String, Value>,
         mounted: Option<Map<String, Value>>,
     ) -> laravel::Result<(P::Data, StoredFiles)> {
         let operation = Self::operation(mounted.is_some(), true);
         let rules = laravel::validation::Rules::new();
-        let unique = |_| -> laravel::validation::Rule { unreachable!("`Registered::new` rejects a unique field") };
         let validated = FormInput::validate(
             &self.form,
             operation,
@@ -806,9 +828,13 @@ impl<P: Page> Registered<P> {
             rules,
             &[],
             &[],
-            unique,
+            unique_in(&self.form, None),
         )
         .await?;
+        let related = related_resources(panel, &self.form);
+        validated
+            .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
+            .await?;
         Precognition::stop()?;
         let mut values = validated.into_values();
         let stored = mounted.clone().map(Value::Object);
@@ -818,6 +844,7 @@ impl<P: Page> Registered<P> {
             &mut values,
             stored.as_ref(),
             None,
+            &ItemKeys::default(),
         )
         .await?;
         for (name, value) in mounted.into_iter().flatten() {
@@ -853,6 +880,8 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
+                parent: P::NAVIGATION_PARENT_ITEM,
+                active_icon: P::NAVIGATION_ACTIVE_ICON,
             })
         })
     }
@@ -912,6 +941,14 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         })
     }
 
+    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+        related_models(&self.form)
+    }
+
+    fn table_model(&self) -> Option<TypeId> {
+        P::table().and_then(|table| table.model())
+    }
+
     fn cluster(&self) -> Option<ClusterInfo> {
         P::CLUSTER
     }
@@ -942,6 +979,7 @@ impl<P: Page> Registered<P> {
             route
                 .post(&format!("{path}/form-state"), form_states::pages::store::<P, I>)
                 .middleware(precognition::throttle());
+            route.get(&format!("{path}/fields/{{field}}/options"), pages::options::<P, I>);
         }
         if P::HAS_DISCUSSIONS {
             crate::http::handlers::discussions::page_routes::<P, I>(route, &path);
@@ -975,6 +1013,12 @@ impl<P: Page> Registered<P> {
 /// [`authorize`](Self::authorize) decides then, by default the policy's `view`. A page without
 /// `submit` shows its form read-only, as does one whose
 /// [`authorize_submit`](Self::authorize_submit), by default the policy's `update`, denies the user.
+///
+/// Its form takes what a schema page's does: its selects load their options from
+/// `{slug}/fields/{field}/options` under the record, a relationship select's from its related
+/// model's resource, its file fields upload for the page on that record, and `unique_in` checks a
+/// column, ignoring the record when the column is its model's. Each of them asks the page's
+/// `authorize` and `authorize_submit`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a record page",
     label = "no `impl halogen::RecordPage` for this type",
@@ -1081,21 +1125,30 @@ pub(crate) struct RegisteredRecordPage<P: RecordPage> {
     form: Form<P::Data>,
 }
 
-impl<P: RecordPage> RegisteredRecordPage<P> {
+impl<P: RecordPage> RegisteredRecordPage<P>
+where
+    <P::Resource as ModelResource>::User: PanelUser,
+{
     pub(crate) fn form(&self) -> &Form<P::Data> {
         &self.form
     }
 
-    /// Validates `user`'s `input` against the form, starting from `mounted`, the data that the form
-    /// started from, whose values the fields that the user may not change keep, and decodes it into
-    /// the page's data. A Precognition request stops once its fields are valid.
+    /// Validates `user`'s `input` against the form on `record`, the page at `path`, starting from
+    /// `mounted`, the data that the form started from, as a schema page's save does (see
+    /// [`Registered::validate`]): its `unique_in` rules ignore `record`, its relationship selects
+    /// choose among the records that they offer `user` in `panel`, and its file fields store the
+    /// uploads for the page on that record. It decodes the input into the page's data, with the
+    /// files that settle once the submit's transaction ends. A Precognition request stops once its
+    /// fields are valid.
     pub(crate) async fn validate(
         &self,
+        panel: &AnyPanel<<P::Resource as ModelResource>::User>,
         user: &<P::Resource as ModelResource>::User,
+        record: &<P::Resource as ModelResource>::Model,
+        path: &str,
         input: Map<String, Value>,
         mounted: Map<String, Value>,
-    ) -> laravel::Result<P::Data> {
-        let unique = |_| -> laravel::validation::Rule { unreachable!("a record page refuses a unique field") };
+    ) -> laravel::Result<(P::Data, StoredFiles)> {
         let validated = FormInput::validate(
             &self.form,
             Operation::Edit,
@@ -1105,15 +1158,36 @@ impl<P: RecordPage> RegisteredRecordPage<P> {
             laravel::validation::Rules::new(),
             &[],
             &[],
-            unique,
+            unique_in(&self.form, Some(record)),
         )
         .await?;
+        let related = related_resources(panel, &self.form);
+        validated
+            .check_relationships(&self.form, user, &related, Some(&mounted), None)
+            .await?;
         Precognition::stop()?;
         let mut values = validated.into_values();
+        let stored = Value::Object(mounted.clone());
+        let target = UploadTarget::RecordPage(path.to_owned());
+        let files = store_files(
+            &self.form,
+            &target,
+            &mut values,
+            Some(&stored),
+            None,
+            &ItemKeys::default(),
+        )
+        .await?;
         for (name, value) in mounted {
             values.entry(name).or_insert(value);
         }
-        P::Data::decode(values)
+        match P::Data::decode(values) {
+            Ok(data) => Ok((data, files)),
+            Err(error) => {
+                files.discard().await;
+                Err(error)
+            }
+        }
     }
 }
 
@@ -1135,6 +1209,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     /// sub-navigation.
     fn show<'a>(
         &'a self,
+        panel: &'a AnyPanel<U>,
         user: &'a U,
         record: Owner,
         version: Option<Value>,
@@ -1142,7 +1217,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     ) -> BoxFuture<'a, inertia::Page>;
 
     /// Submits the page's form on the record of `resource` whose route key is `key`, then goes back to
-    /// `url`, the page.
+    /// the page.
     fn update<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -1150,16 +1225,44 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         resource: &'a dyn Resource<U>,
         key: &'a str,
         input: Map<String, Value>,
-        url: String,
     ) -> BoxFuture<'a, Response>;
+
+    /// The options of the select `field` of the page's form on `record` for `user`, which `search` and
+    /// `parent` narrow (see [`form_options`]), under the page's `authorize` and `authorize_submit`: a
+    /// page without `submit` is a `404`.
+    fn options<'a>(
+        &'a self,
+        panel: &'a AnyPanel<U>,
+        user: &'a U,
+        record: &'a (dyn Any + Send + Sync),
+        field: &'a str,
+        search: Option<&'a str>,
+        parent: Value,
+    ) -> BoxFuture<'a, Vec<SelectOption>>;
+
+    /// The rules of the file field at `path` of the page's form on `record`, for which `user` uploads
+    /// a file, under the page's `authorize` and `authorize_submit`: a `403` when either denies them or
+    /// they may not change the field, and a `404` for a page without `submit` or a path that names no
+    /// file field.
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a (dyn Any + Send + Sync),
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules>;
+
+    /// The related models of the page's relationship selects, by field, whose resources serve their
+    /// options.
+    fn related_models(&self) -> Vec<(&'static str, TypeId)>;
 }
 
 /// Where a record's page shows: its path under the panel, such as `posts/12/seo-preview`, its
-/// breadcrumbs and the record's sub-navigation.
+/// breadcrumbs and the record's sub-navigation, with its badges.
 pub(crate) struct RecordFrame {
     pub slug: String,
     pub breadcrumbs: Vec<schema::Breadcrumb>,
     pub sub_navigation: Vec<schema::SubNavigationItem>,
+    pub sub_navigation_badges: Option<inertia::Prop>,
 }
 
 impl<P: RecordPage> AnyRecordPage<<P::Resource as ModelResource>::User> for RegisteredRecordPage<P>
@@ -1187,32 +1290,12 @@ where
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
         problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
-        if has_uploads(&self.form) {
-            problems.push(format!(
-                "{name} can't show a file field: a record page takes no uploads, so its record's edit page edits \
-                 the files"
-            ));
-        }
         if RESERVED_SLUGS.contains(&P::SLUG) {
             problems.push(format!(
                 "{name} takes the path of one of the record's own routes: give it another slug"
             ));
         }
-        for field in self.form.fields() {
-            let need = if field.is_unique() {
-                "a `unique` rule needs a table"
-            } else if field.relationship().is_some() {
-                "a relationship select needs a resource of its records"
-            } else if field.options_from().is_some() {
-                "a select whose options follow another field needs a resource to serve them"
-            } else {
-                continue;
-            };
-            problems.push(format!(
-                "{name} can't show `{}`: {need}, which a page hasn't",
-                field.name()
-            ));
-        }
+        problems.extend(field_problems(&name, &self.form));
         problems
     }
 
@@ -1229,12 +1312,13 @@ where
 
     fn show<'a>(
         &'a self,
+        panel: &'a AnyPanel<<P::Resource as ModelResource>::User>,
         user: &'a <P::Resource as ModelResource>::User,
         record: Owner,
         version: Option<Value>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, inertia::Page> {
-        Box::pin(async move { pages::record::show(self, user, record.downcast()?, version, frame).await })
+        Box::pin(async move { pages::record::show(self, panel, user, record.downcast()?, version, frame).await })
     }
 
     fn update<'a>(
@@ -1244,10 +1328,102 @@ where
         resource: &'a dyn Resource<<P::Resource as ModelResource>::User>,
         key: &'a str,
         input: Map<String, Value>,
-        url: String,
     ) -> BoxFuture<'a, Response> {
-        Box::pin(async move { pages::record::update(self, panel, user, resource, key, input, url).await })
+        Box::pin(async move { pages::record::update(self, panel, user, resource, key, input).await })
     }
+
+    fn options<'a>(
+        &'a self,
+        panel: &'a AnyPanel<<P::Resource as ModelResource>::User>,
+        user: &'a <P::Resource as ModelResource>::User,
+        record: &'a (dyn Any + Send + Sync),
+        field: &'a str,
+        search: Option<&'a str>,
+        parent: Value,
+    ) -> BoxFuture<'a, Vec<SelectOption>> {
+        Box::pin(async move {
+            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            pages::record::authorize_submit::<P>(user, record).await?;
+            let access = self.form.access(user).await?;
+            form_options(panel, user, &self.form, &access, field, search, parent).await
+        })
+    }
+
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a <P::Resource as ModelResource>::User,
+        record: &'a (dyn Any + Send + Sync),
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        Box::pin(async move {
+            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            pages::record::authorize_submit::<P>(user, record).await?;
+            let fields: Vec<_> = self.form.fields().collect();
+            upload_rules(&fields, &self.form.access(user).await?, path, Operation::Edit)
+        })
+    }
+
+    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+        related_models(&self.form)
+    }
+}
+
+/// What keeps the fields of `form`, a page's, from showing, each naming the page `name`: a `unique`
+/// rule without the column that `unique_in` names, since a page's data has no table, a relationship
+/// select whose related model is unknown, so that no resource can serve its options, and one that
+/// opens an option form, which only a resource's form serves.
+fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
+    let fields = form
+        .fields()
+        .map(|field| (field.name().to_owned(), field))
+        .chain(item_form_fields(form.fields()));
+    fields
+        .filter_map(|(path, field)| {
+            let options = field.relationship();
+            let need = if field.is_unique() && !field.has_unique_in() {
+                "a `unique` rule needs a table: name the column it checks with `unique_in`"
+            } else if options.is_some_and(|options| options.model().is_none()) {
+                "its related model is unknown, so no resource can serve its options"
+            } else if options.is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
+            {
+                "a page serves no option form: create and edit the record on its resource's pages"
+            } else {
+                return None;
+            };
+            Some(format!("{name} can't show `{path}`: {need}"))
+        })
+        .collect()
+}
+
+/// The `unique` rules of `form`'s fields, which their `unique_in` name, ignoring `record`, the
+/// record that the form edits, when it is a record of the column's model.
+fn unique_in<'a, M: 'static>(
+    form: &'a Form<M>,
+    record: Option<&'a (dyn Any + Send + Sync)>,
+) -> impl FnMut(&'static str) -> laravel::validation::Rule + 'a {
+    move |name| {
+        form.fields()
+            .find(|field| field.name() == name)
+            .and_then(|field| field.unique_in_rule(record))
+            .expect("a page refuses a `unique` field without `unique_in`")
+    }
+}
+
+/// The path of the record page at `page` under the record whose route key is `key`, of the resource
+/// at `resource`, as the page's schema gives it: `posts/12/seo-preview`, or under a cluster's path,
+/// `website/redirects/3/preview`.
+pub(crate) fn record_page_path(resource: &str, key: &str, page: &str) -> String {
+    format!("{resource}/{}/{page}", key_segment(key))
+}
+
+/// The resource's slug, the record's route key and the page's slug of a record page's path, as
+/// [`record_page_path`] writes it. None for a path that has no three of them.
+pub(crate) fn parse_record_page_path(path: &str) -> Option<(&str, String, &str)> {
+    let (rest, page) = path.rsplit_once('/')?;
+    let (resource, key) = rest.rsplit_once('/')?;
+    let key = percent_encoding::percent_decode_str(key).decode_utf8().ok()?;
+    let found = !resource.is_empty() && !key.is_empty() && !page.is_empty();
+    found.then(|| (resource, key.into_owned(), page))
 }
 
 /// The path segment of the relation page of the relationship `relationship` under a record, in kebab
@@ -1257,9 +1433,10 @@ pub(crate) fn relation_slug(relationship: &str) -> String {
 }
 
 /// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RESERVED_SLUGS: [&str; 7] = [
+pub(crate) const RESERVED_SLUGS: [&str; 8] = [
     "edit",
     "columns",
+    "fields",
     "actions",
     "relations",
     "discussion",
@@ -1449,43 +1626,10 @@ pub trait NestedResource: ModelResource {
     type Parent: ModelResource;
 }
 
-/// What a nested resource, `resource` at `slug`, can't hold: its pages live under a parent record,
-/// and the routes that a form or a table calls back by the resource's slug alone, live fields,
-/// form actions, uploads, a relationship select's options and an editable column's save, reach no
-/// parent record.
-pub fn nested_problems<M: 'static>(resource: &str, slug: &str, form: &Form<M>, table: &Table<M>) -> Vec<String> {
-    let mut problems: Vec<String> = live_fields(form.fields())
-        .into_iter()
-        .map(|path| {
-            format!(
-                "{resource} can't show `{path}`: its `after_state_updated` needs the form's state, which a nested \
-                 resource's form doesn't send"
-            )
-        })
-        .collect();
-    for field in form.fields() {
-        let need = if field.relationship().is_some() || field.options_from().is_some() {
-            "its options need a route of the resource's, which a nested resource hasn't"
-        } else {
-            continue;
-        };
-        problems.push(format!("{resource} can't show `{}`: {need}", field.name()));
-    }
-    if form.actions().any(|action| action.runs_on_server()) {
-        problems.push(format!(
-            "{resource}'s form can't run a form action on the server: a nested resource's form doesn't run them"
-        ));
-    }
-    if has_uploads(form) {
-        problems.push(format!(
-            "{resource} can't show a file field: a nested resource takes no uploads"
-        ));
-    }
-    if table.has_editable_columns() {
-        problems.push(format!(
-            "{resource} can't edit its records in its table: a nested resource's records are edited on their pages"
-        ));
-    }
+/// What keeps the nested resource `resource` at `slug` from booting: a slug that one of its parent
+/// record's own routes takes, which its list at `{parent}/{key}/{slug}` would shadow.
+pub fn nested_problems(resource: &str, slug: &str) -> Vec<String> {
+    let mut problems = Vec::new();
     if RESERVED_SLUGS.contains(&slug) || slug == "create" {
         problems.push(format!(
             "{resource}'s slug `{slug}` is one of its parent record's own routes: give it another"
@@ -1587,6 +1731,51 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     Ok(items)
 }
 
+/// The badges of `resource`'s sub-navigation on the record whose route key is `key`, by the items'
+/// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
+/// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
+/// has one, bound to the record, for a user who may list its records. None when no item has a badge.
+pub(crate) fn sub_navigation_badges<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+) -> Option<inertia::Prop> {
+    // A nested resource that has a badge offers one before a parent record binds it, which counts nothing.
+    let badged: Vec<String> = resource
+        .navigation()
+        .sub_navigation()
+        .iter()
+        .filter_map(|page| match page.kind {
+            SubPage::Nested { model } => panel.nested_resource_of(&**resource, model),
+            _ => None,
+        })
+        .filter(|nested| nested.navigation().navigation_badge(user).is_some())
+        .map(|nested| nested.identity().slug().to_owned())
+        .collect();
+    if badged.is_empty() {
+        return None;
+    }
+    let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+    Some(inertia::defer(async move || {
+        let mut badges = std::collections::BTreeMap::new();
+        for slug in badged {
+            let path = record_page_path(resource.identity().slug(), &key, &slug);
+            let bound = panel.resource_at(&user, &path).await?;
+            if !bound.authorization().can_view_any(Some(&user)).await? {
+                continue;
+            }
+            let Some(badge) = bound.navigation().navigation_badge(&user) else {
+                continue;
+            };
+            if let Some(badge) = badge.await? {
+                badges.insert(panel.url(&format!("/{path}")), badge.into_schema());
+            }
+        }
+        Ok::<_, laravel::Error>(badges)
+    }))
+}
+
 /// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under
 /// `resource`'s: its cluster's, when it joins one, its list, the record, then the page.
 pub(crate) fn record_breadcrumbs<U: PanelUser>(
@@ -1637,8 +1826,49 @@ mod tests {
             icon: None,
             group: page,
             sort: None,
+            parent: None,
+            active_icon: None,
         };
         options.navigation(navigation).group.map(HasLabel::label)
+    }
+
+    #[test]
+    fn a_pages_unique_field_names_its_table_and_its_selects_open_no_option_form() {
+        use crate::form::{Select, TextInput, Textarea};
+        use crate::model_column::fixtures::{Post, User};
+
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).unique(),
+            Textarea::new(Post::BODY).unique_in(User::EMAIL),
+            Select::relationship(Post::ID, User::NAME).create_option_form(),
+        ));
+        assert_eq!(
+            field_problems("The `settings` page", &form),
+            [
+                "The `settings` page can't show `title`: a `unique` rule needs a table: name the column it checks \
+                 with `unique_in`",
+                "The `settings` page can't show `id`: a page serves no option form: create and edit the record on \
+                 its resource's pages",
+            ]
+        );
+        assert!(form.fields().nth(1).unwrap().unique_in_rule(None).is_some());
+    }
+
+    #[test]
+    fn a_record_pages_path_reads_back_into_its_resource_key_and_page() {
+        let path = record_page_path("website/redirects", "a/b c", "preview");
+        assert_eq!(path, "website/redirects/a%2Fb%20c/preview");
+        assert_eq!(
+            parse_record_page_path(&path),
+            Some(("website/redirects", "a/b c".to_owned(), "preview"))
+        );
+        assert_eq!(
+            parse_record_page_path("posts/12/seo-preview"),
+            Some(("posts", "12".to_owned(), "seo-preview"))
+        );
+        for path in ["seo-preview", "12/seo-preview", "posts//seo-preview", "posts/12/"] {
+            assert_eq!(parse_record_page_path(path), None, "{path}");
+        }
     }
 
     #[test]

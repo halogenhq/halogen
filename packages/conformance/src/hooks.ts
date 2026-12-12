@@ -1,20 +1,13 @@
-import type { Color, Density, Status, SubNavigationPosition } from '@halogenhq/core';
+import { isColor, type Density, type Status, type SubNavigationPosition } from '@halogenhq/core';
 import type { Scene } from './scene';
 
 /**
  * A frozen CSS hook: what its value may be, the empty string of a part that its presence marks unless it says, a fixed
- * set of words, or a name from the schema (`name`), and the states that `data-halogen-state` may give the part.
+ * set of words, a name from the schema (`name`) or a schema color (`color`), and the states that `data-halogen-state`
+ * may give the part.
  */
-type Hook = { values?: readonly string[] | 'name'; states?: readonly string[] };
+type Hook = { values?: readonly string[] | 'name' | 'color'; states?: readonly string[] };
 
-const COLORS: Record<Color, true> = {
-    primary: true,
-    gray: true,
-    success: true,
-    warning: true,
-    danger: true,
-    info: true,
-};
 const STATUSES: Record<Status, true> = { success: true, warning: true, danger: true, info: true };
 const DENSITIES: Record<Density, true> = { comfortable: true, compact: true };
 const SUB_NAVIGATION: Record<SubNavigationPosition, true> = { start: true, end: true, top: true };
@@ -45,7 +38,7 @@ const CSS_HOOKS = {
     'data-halogen-sheet': {},
     'data-halogen-button': { values: ['solid', 'outline', 'ghost', 'link', 'icon', 'badge'] },
     'data-halogen-badge': {},
-    'data-halogen-color': { values: Object.keys(COLORS) },
+    'data-halogen-color': { values: 'color' },
     'data-halogen-form': {},
     'data-halogen-field': { values: 'name', states: ['valid', 'invalid'] },
     'data-halogen-table': {},
@@ -93,6 +86,9 @@ export function hookProblems(root: ParentNode): string[] {
             const hook: Hook = CSS_HOOKS[name as CssHook];
             if (Array.isArray(hook.values) && !hook.values.includes(value)) {
                 problems.push(`${describe(element)}: ${name} takes ${hook.values.join(', ')}, not "${value}"`);
+            }
+            if (hook.values === 'color' && !isColor(value)) {
+                problems.push(`${describe(element)}: ${name} takes a schema color, not "${value}"`);
             }
             if (hook.values === undefined && value !== '') {
                 problems.push(`${describe(element)}: ${name} marks its part by its presence, and takes no value`);

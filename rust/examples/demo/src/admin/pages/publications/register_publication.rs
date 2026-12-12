@@ -1,8 +1,7 @@
 use halogen::form::{Form, TextInput};
-use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::model::create;
-use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Publication, User};
@@ -19,7 +18,8 @@ pub struct NewPublication {
 }
 
 /// The page that launches a new title of the publisher, at the panel's `/new`, which the publication menu links
-/// to. `submit` creates it, under the policy's `create`, with the admin as its first member, and takes them there.
+/// to. `submit` creates it, under the policy's `create`, with the admin as its first member, and takes them there. A
+/// slug that another title has is refused.
 #[halogen::page(slug = "new", title = "Register publication", policy = PublicationPolicy::create)]
 impl RegisterPublicationPage {
     fn components(form: Form<NewPublication>) -> Form<NewPublication> {
@@ -28,7 +28,8 @@ impl RegisterPublicationPage {
             TextInput::new(NewPublication::slug)
                 .required()
                 .alpha_dash()
-                .max_length(255),
+                .max_length(255)
+                .unique_in(Publication::slug),
             TextInput::new(NewPublication::tagline)
                 .max_length(255)
                 .helper_text("The line under the title on the website's masthead."),
@@ -46,12 +47,6 @@ impl RegisterPublicationPage {
                 .with("slug", "The panel uses this address for a page of its own.")
                 .into());
         }
-        let input = Map::from_iter([("slug".to_owned(), Value::from(data.slug.as_str()))]);
-        Rules::new()
-            .field("slug", [Rule::unique(Publication::slug)])
-            .validate(&input)
-            .await?;
-
         let publication = create!(Publication {
             name: &data.name,
             slug: &data.slug,

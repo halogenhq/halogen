@@ -132,6 +132,31 @@ type navigationEntry struct {
 	item     schema.NavigationItem
 }
 
+// creatable gives panel the resources whose create page the user may open
+// under base, for the command palette's create items.
+func creatable(r *web.Request, base string, resources []AnyResource, panel *schema.Panel) error {
+	for _, resource := range resources {
+		creates, err := isAllowed(resource.AuthorizeCreate(r))
+		if err != nil {
+			return err
+		}
+		if !creates {
+			continue
+		}
+		labels := resource.Labels()
+		url := base + "/" + labels.Slug + "/create"
+		if resource.IsSimple() {
+			url = base + "/" + labels.Slug + "?create=1"
+		}
+		panel.CreatableResources = append(panel.CreatableResources, schema.CreatableResource{
+			ModelLabel: labels.ModelLabel,
+			URL:        url,
+		})
+	}
+
+	return nil
+}
+
 // member gives panel, as a member sees it under base, the sidebar and the
 // user menu: the items of the resources that they may list, in the panel's
 // order, then the panel's own items that they may see, grouped as
@@ -317,7 +342,10 @@ func placeOf(resource AnyResource) NavigationPlace {
 }
 
 // panel returns the panel's configuration as the user sees it, with the
-// resources that a member may list in its navigation. In a panel with
+// resources that a member may list in its navigation and those whose
+// records they may create, which the command palette offers Create for:
+// the create page, or a simple resource's list with its create modal open.
+// In a panel with
 // tenants, a member's path and navigation are under the tenant that the
 // request's URL names, as /admin/forge. The tenant's own route
 // identifies it after the shared props, so a URL under a tenant that the
@@ -343,7 +371,11 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 		// Outside a tenant, a member has no resources to open yet.
 		return panel, nil
 	}
-	return panel, p.shell.member(r, base, p.resources, &panel)
+	if err := p.shell.member(r, base, p.resources, &panel); err != nil {
+		return schema.Panel{}, err
+	}
+
+	return panel, creatable(r, base, p.resources, &panel)
 }
 
 // panelUser returns what the panel shows of user: their ID, the name that

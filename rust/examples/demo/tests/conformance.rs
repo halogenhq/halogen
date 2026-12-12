@@ -111,4 +111,9 @@ cases! {
     actions_resource_action => "actions/resource-action",
     relation_managers_owner_policy => "relation-managers/owner-policy",
     relation_managers_related_scope => "relation-managers/related-scope",
+    nested_bulk_action => "nested/bulk-action",
+    nested_cell_write => "nested/cell-write",
+    nested_other_parent => "nested/other-parent",
+    lists_cell_write_row => "lists/cell-write-row",
+    lists_reorderings => "lists/reorderings",
 }

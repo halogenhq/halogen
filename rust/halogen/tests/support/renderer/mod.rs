@@ -19,6 +19,7 @@ impl Renderer for Fixture {
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/dist");
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[("@halogenhq/fixture", "runtime/fixture.js")];
     const EXTENSION: &'static str = "js";
+    const PAGES: &'static str = "src/pages";
     const STUBS: &'static [(&'static str, &'static str)] = &[
         ("component.field", include_str!("stubs/component.field.js.stub")),
         ("component.column", include_str!("stubs/component.column.js.stub")),

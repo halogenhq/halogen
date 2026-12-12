@@ -22,7 +22,8 @@ pub(crate) struct Names<'a> {
 
 /// The labels of a resource's model, or of a relation manager's related model, whose tab has no slug
 /// of its own. A resource's slug, declared or derived from its model's name, that isn't in kebab case
-/// is a compile error.
+/// is a compile error. A resource with a `configuration` takes what the value `configuration`, in
+/// scope where the labels are built, changes of them, before its cluster's slug.
 pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStream> {
     let Declaration {
         args,
@@ -40,11 +41,17 @@ pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStr
         slug: manager.is_none().then_some(&args.slug),
     };
     let model_label = model_name.to_string();
-    Ok(labels(
-        quote!(::halogen::macro_support::Labels::new(#model_label)),
-        names,
-        args.cluster.as_ref(),
-    ))
+    let base = quote!(::halogen::macro_support::Labels::new(#model_label));
+    Ok(match &args.configuration {
+        Some(_) => {
+            let declared = labels(base, names, None);
+            in_cluster(
+                quote!(::halogen::macro_support::configured_labels(#declared, configuration)),
+                args.cluster.as_ref(),
+            )
+        }
+        None => labels(base, names, args.cluster.as_ref()),
+    })
 }
 
 /// Checks that a resource's slug is in kebab case, as the contract's naming rule makes every wire ID:
@@ -91,7 +98,11 @@ pub(crate) fn labels(base: TokenStream, names: Names, cluster: Option<&Path>) ->
         let method = format_ident!("{method}");
         quote!(.#method(#value))
     });
-    let labels = quote!(#base #(#overrides)*);
+    in_cluster(quote!(#base #(#overrides)*), cluster)
+}
+
+/// `labels`, an expression of `Labels`, under `cluster`'s slug when there is one.
+fn in_cluster(labels: TokenStream, cluster: Option<&Path>) -> TokenStream {
     match cluster {
         // A member of a cluster lives under the cluster's path, which its slug is the whole of.
         Some(cluster) => quote_spanned!(cluster.span()=> {
@@ -173,6 +184,20 @@ mod tests {
                 code,
                 ":: halogen :: macro_support :: Labels :: new (\"Post\") . slug (\"stories\")"
             );
+        });
+    }
+
+    #[test]
+    fn a_configuration_changes_the_declared_labels_under_the_clusters_slug() {
+        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf, cluster = Desk);
+        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
+            let code = resource_labels(declaration).unwrap().to_string();
+            let configured = code.find("configured_labels").expect("the configuration's labels");
+            let clustered = code
+                .find("< Desk as :: halogen :: Cluster > :: SLUG")
+                .expect("the cluster's slug");
+            assert!(configured < clustered, "{code}");
+            assert!(code.contains("Labels :: new (\"Post\") , configuration)"), "{code}");
         });
     }
 

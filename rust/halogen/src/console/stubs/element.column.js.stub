@@ -3,11 +3,11 @@
  * record's value and the record as its properties, again on each render, and the element renders the value into its
  * light DOM, where the panel's theme styles it.
  *
- * @typedef {import('@halogenhq/core').HalogenColumnElement<import('{{ types }}').{{ props }}>} Cell
+ * @typedef {import('@halogenhq/core').HalogenColumnElement<import('{{ types }}').{{ props }}, import('{{ types }}').{{ name }}Value>} Cell
  */
 class {{ name }} extends HTMLElement {
     /** @type {Cell['value']} */
-    #value;
+    #value = null;
 
     /** @param {Cell['value']} value */
     set value(value) {

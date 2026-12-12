@@ -4,9 +4,9 @@
  * ones beside them (the components a form holds, Inertia's page types), the schema's and lucide's versions, the
  * realtime channels and events, the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts, the
- * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, what the browser
- * keeps per user and tenant, the translator, the formatters of dates and numbers, cache tags and safe URLs, and the
- * colour map, each schema colour's classes in each of its roles.
+ * writes in flight, the visits slow enough for a page's skeleton, the toasts' queue and their undo, the navigation's
+ * place and its active items, what the browser keeps per user and tenant, the translator, the formatters of dates and
+ * numbers, cache tags and safe URLs, and the colour map, each schema colour's classes in each of its roles.
  * Every module that this entry exports joins the panel's shell chunk, so the code that only a lazy component runs is
  * an entry of its own: the registry of the host's components is `@halogenhq/core/registry`, a file field's uploads are
  * `@halogenhq/core/upload`, what the browser does to an image before a file field uploads it is
@@ -45,6 +45,7 @@ export * from './navigation';
 export * from './prose';
 export * from './record';
 export * from './remember';
+export * from './slow-visits';
 export * from './table-layout';
 export * from './toast';
 export * from './undo';

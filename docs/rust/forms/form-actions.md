@@ -122,7 +122,7 @@ Implement the associated user, definition, authorization and handler for each se
 
 ### Supported form contexts [#where-a-form-runs-its-actions]
 
-Resource Create and Edit use `{panel}/{resource}/form-actions/{name}`. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`. Other contexts, including action modals, relation managers, nested resources, record pages and dashboard filters, fail boot when declaring server form actions. Item server actions panic during construction; use client actions for item values. Duplicate names within a form also fail boot.
+Resource Create and Edit use `{panel}/{resource}/form-actions/{name}`, and a [nested resource's](../resources/nested-resources.md) use the same path under its parent record, `{panel}/{parent}/{parent_key}/{resource}/form-actions/{name}`, which checks the parent's `view` first. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`. Other contexts, including action modals, relation managers, record pages and dashboard filters, fail boot when declaring server form actions. Item server actions panic during construction; use client actions for item values. Duplicate names within a form also fail boot.
 
 Edit resolves its record inside the resource scope. State exposes visible fields and returned patches affect only editable fields.
 

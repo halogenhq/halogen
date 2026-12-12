@@ -6,6 +6,7 @@
 //! and [`AssertsHalogenJson`] reads the JSON that the panel's other endpoints answer;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
+//! [`assert_nested_resource_smoke`] a nested one under a parent record,
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
 //! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
 //! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host. A plugin
@@ -114,7 +115,7 @@ pub use self::global_search::{
 };
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
-pub use self::json::AssertsHalogenJson;
+pub use self::json::{AssertsHalogenJson, OptionPage};
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
     app_authentication_code,
@@ -128,7 +129,7 @@ pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
-pub use self::smoke::assert_resource_smoke;
+pub use self::smoke::{assert_nested_resource_smoke, assert_resource_smoke};
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
@@ -152,9 +153,9 @@ pub mod prelude {
         DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,
         ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
         SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
-        assert_panel_boots, assert_plugin_conforms, assert_plugin_conforms_in, assert_resource_smoke,
-        assert_schema_snapshot, assert_security_event, assert_store_conforms, assert_tenant_isolation,
-        assert_tenant_owns, assert_write_event,
+        assert_nested_resource_smoke, assert_panel_boots, assert_plugin_conforms, assert_plugin_conforms_in,
+        assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_store_conforms,
+        assert_tenant_isolation, assert_tenant_owns, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{

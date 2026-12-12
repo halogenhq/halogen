@@ -12,13 +12,13 @@ prerequisites:
 filament: Validation
 ---
 
-Validate input before persistence and attach server errors to the fields users need to correct.
+Validate input before it's written, and show each server error beside the field that the user corrects.
 
-Before you start, declare the resource’s [typed fields](field-basics.md). The [validation-rule reference](validation-rules.md) lists field methods and arguments.
+Before you start, declare the resource's [typed fields](field-basics.md). The [validation rule reference](validation-rules.md) lists every field method and its arguments.
 
 ## Add rules to a field
 
-Put requirements and constraints on the field receiving each value. This product form checks names, a derived slug, SKU syntax and a nonnegative price. Validation failure writes nothing. Column decoding also rejects values incompatible with the model’s type. Browser constraints guide entry, while the server decides acceptance. The slug pattern accepts Unicode letters, marks and digits because the derivation preserves them.
+Put each requirement and constraint on the field that receives the value. This product form checks the name, a derived slug, the SKU's syntax and a price of zero or more. A refused save writes nothing. Decoding the column also refuses a value that the model's type can't hold. The browser's constraints guide entry, and the server decides what it accepts. The slug's pattern accepts Unicode letters, marks and digits, since the derivation keeps them.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -66,7 +66,7 @@ impl ProductResource {
 
 ## Require a value
 
-Use `required()` for both Create and Edit or `required_on(Operation::Create)` for creation alone. Conditional requirements can compare a typed value, inspect presence or evaluate an expression. Requirements accumulate; any matching one requires a value. Declare the referenced field in the same form. Whitespace-only trimmed input is empty.
+`required()` requires a value on Create and Edit, and `required_on(Operation::Create)` on Create alone. A conditional requirement compares a typed value, checks whether another field is filled, or evaluates an expression. Requirements accumulate: any one that holds requires a value. Declare the field it reads in the same form. Input that is only whitespace is empty once trimmed.
 
 ```rust,standalone_crate {preview="A Shipped status select and Shipped at picker with a required asterisk."}
 # use app::*;
@@ -85,7 +85,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Check the text [#text-rules]
 
-Choose text constraints from [Validation rules](validation-rules.md#text-rules): length, patterns, character classes, prefixes, suffixes, choices and formats. This category slug rejects reserved store paths. For patterns shared with browser validation, anchor the Rust pattern to the whole value and use syntax supported by JavaScript’s `v` flag. Escape literal hyphens in character classes where needed.
+Choose text constraints from [Validation rules](validation-rules.md#text-rules): lengths, patterns, character classes, prefixes, suffixes, choices and formats. This category slug refuses the store's reserved paths. For a pattern that the browser checks too, anchor the Rust pattern to the whole value and use syntax that JavaScript's `v` flag accepts. Escape literal hyphens in character classes where needed.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -101,7 +101,7 @@ TextInput::new(Category::slug)
 
 ## Keep a value unique
 
-`unique()` checks the model’s connection and table while excluding the edited record. `unique_where` narrows that query without removing the exclusion. The example checks top-level category names and gives a field-specific error. Use `distinct()` for repeated values among sibling repeater items or builder blocks instead of a database uniqueness rule.
+`unique()` checks the model's table on its connection and leaves out the edited record. `unique_where` narrows that query and keeps the edited record out. The example checks the names of the top-level categories and words its own error.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -116,17 +116,19 @@ TextInput::new(Category::name)
 # ; }
 ```
 
+A form whose data is no model names the column it checks: `unique_in(Product::sku)` on a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or a [record page](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), with `unique_in_where` to narrow it. A record page's check leaves out its record when the column belongs to the record's model. For a value repeated among the items of one repeater or builder, use `distinct()` rather than a database check.
+
 ## Check a value against another table
 
-`exists_in(Category::id)` requires a matching record and checks column compatibility. `exists_in_where` restricts that lookup. For a user-selectable relation, prefer [relationship choices](relationship-select.md), which also apply the related resource’s scope and listing policy.
+`exists_in(Category::id)` requires a matching record and checks that the columns' types are compatible. `exists_in_where` narrows that lookup. For a relation that the user chooses, prefer a [relationship select](relationship-select.md), which also applies the related resource's query scope and listing policy.
 
 ## Compare with other fields
 
-`same` and `different` compare typed field references. `confirmed` uses a member named with the `_confirmation` suffix, usually an [extra input](extra-inputs.md). Prohibition rules require an empty field unconditionally, under a typed equality or while another field is filled. Numeric and date comparisons belong to their field references.
+`same` and `different` compare with a typed field. `confirmed` reads a field named with the `_confirmation` suffix, usually an [extra input](extra-inputs.md). The prohibition rules require an empty field always, when another field equals a typed value, or while another field is filled. Numeric and date comparisons take the field they compare with.
 
 ## Add any other rule
 
-Pass a `laravel::validation::Rule` to `rule` when the field has no matching method. Its own `message` configures errors. An arbitrary rule adds no browser constraint, so prefer a field method where one exists. The example requires an uppercase SKU without inventing another field option.
+Pass a `laravel::validation::Rule` to `rule` when the field has no method for it. The rule's own `message` sets its error. Such a rule adds no browser constraint, so prefer a field method where one exists. The example requires an uppercase SKU.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -140,7 +142,7 @@ TextInput::new(Product::sku).rule(Rule::uppercase())
 
 ## Check what depends on the user or the record
 
-Return typed `Rules<Model>` from the resource’s `rules(user, record)` method. Create passes no record. These rules join field rules rather than bypassing field exclusions. A rule for a column the form never writes stops boot. Put whole-write database decisions in a [before-save hook](../resources/lifecycle-hooks.md).
+Return typed `Rules<Model>` from the resource's `rules(user, record)`, which gets no record on Create. These rules join the fields' rules and never reach a field that the user can't write. A rule for a column that the form never writes stops the boot. Put a decision about the whole write in a [before-save hook](../resources/lifecycle-hooks.md).
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -180,7 +182,7 @@ impl OrderResource {
 
 ## Word the messages
 
-`validation_attribute` replaces the name used in errors. `validation_message(RuleKind, message)` replaces a known rule’s text and expands placeholders such as `:attribute`. Give messages a corrective action tied to the constraint. The example names the shipment date and explains why it is required.
+`validation_attribute` replaces the name that errors use. `validation_message(RuleKind, message)` replaces a known rule's text and expands placeholders such as `:attribute`. Word a message as the correction that the constraint asks for. The example names the shipment date and says why it's required.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -204,7 +206,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Validate a field as the user leaves it
 
-Enable `live_validation()` to check a changed field on blur through a Precognition request to the store or update route. The request authorizes and validates without writing, including uniqueness checks. Responses clear corrected errors and avoid rechecking unchanged values. Current-password checks run only on submit. Panel defaults can enable live validation and individual fields can opt out. Resource, relation-manager and schema-page forms support it; action modals validate on execution. Each user shares a budget of 60 requests per minute across the panel.
+`live_validation()` checks a changed field as the user leaves it, with a Precognition request to the form's save route. The request authorizes and validates, unique checks included, and writes nothing. Its answer clears the errors that the user corrected, and an unchanged value isn't checked again. The current password is checked on submit alone. The panel's form defaults can turn live validation on, and a field can turn it off. Resource, relation manager, schema page and record page forms take it, and an action's modal validates when it runs. Each user has a budget of 60 such requests a minute across the panel.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -217,15 +219,15 @@ TextInput::new(Product::sku).required().max_length(32).unique().live_validation(
 
 ## How errors show
 
-Server errors appear beside controls. A failed submit focuses the first invalid field, tabs count their errors and a wizard opens the first invalid step. Browser validation bubbles remain hidden. During submission, the button retains its focus and width, shows progress and blocks duplicate submission.
+Server errors show beside their controls. A refused submit focuses the first invalid field, each tab counts its errors, and a wizard opens its first invalid step. The browser's own validation bubbles stay hidden. While the form submits, its button keeps its focus and width, shows progress and blocks a second submit.
 
 ## Troubleshooting
 
-Check field participation before debugging a rule. A value excluded by access or field state does not reach validation.
+Check that the field takes part in the write before debugging its rule. A value that access or the field's state leaves out never reaches validation.
 
 ### An invalid pattern prevents boot
 
-Correct the invalid Rust expression named by the boot error. Balance brackets and use a raw string when backslashes are easier to read that way.
+Correct the Rust pattern that the boot error names. Balance its brackets, and use a raw string where backslashes read more clearly.
 
 ```text
 `sku` has an invalid regex `[A-Z`: regex parse error: …
@@ -233,15 +235,15 @@ Correct the invalid Rust expression named by the boot error. Balance brackets an
 
 ### The browser accepts a value the server refuses, or the other way round
 
-Compare whole-value matching and character-class syntax in both engines. The browser uses JavaScript’s `v` flag; server regex syntax must also remain valid.
+Compare whole-value matching and the character-class syntax of both engines. The browser uses JavaScript's `v` flag, and the pattern must be valid on the server too.
 
 ### A derived slug fails its own pattern
 
-A slug derived from Café retains its accented letter. An `a-z` pattern rejects it; use the Unicode classes in the opening product form.
+A slug derived from Café keeps its accented letter, which an `a-z` pattern refuses. Use the Unicode classes of the opening product form.
 
 ### A field with rules is never validated
 
-Check operation hiding, disabling, read-only access and field abilities. `dehydrated_when_hidden` retains expression-hidden values only; it does not bypass the other exclusions. Resource rules obey the same boundaries.
+Check the field's hiding on an operation, its disabling, its read-only access and its abilities. `dehydrated_when_hidden` keeps the values that an expression hides, and none of the others. A resource's rules follow the same boundaries.
 
 ## See also
 

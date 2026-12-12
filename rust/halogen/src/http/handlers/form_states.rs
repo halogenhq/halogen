@@ -51,7 +51,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     input: ValidRequest<FormStateUpdate>,
 ) -> laravel::Result<Json<FormStatePatch>> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let (update, _) = input.into_parts();
     let (operation, _) = authorize_save(&**resource, &user, update.action, update.key.as_deref()).await?;
     let (_, access) = resource.schema().form_for(&user).await?;

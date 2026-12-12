@@ -15,9 +15,9 @@ Package a renderer's built frontend in a crate and choose it on a Rust panel. Bu
 
 ## Prepare the bundle
 
-The crate carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, with the shared runtime entries and the chunks they import. Commit the files that the published crate embeds, and include them in its Cargo package.
+The crate carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, with the shared runtime entries, each page's chunk and the chunks they import. Commit the files that the published crate embeds, and include them in its Cargo package.
 
-The frontend's build and its page handling are Shared's. The crate binds those files to Halogen's server, generators and import map.
+The frontend's build and its page handling are Shared's. The crate binds those files to Halogen's server, generators, import map and preloads.
 
 ## Declare the renderer
 
@@ -45,6 +45,7 @@ impl Renderer for Svelte {
         ("@inertiajs/svelte", "runtime/inertia-svelte.js"),
     ];
     const EXTENSION: &'static str = "svelte";
+    const PAGES: &'static str = "src/pages";
     const STUBS: &'static [(&'static str, &'static str)] = TEMPLATES;
 }
 
@@ -69,10 +70,17 @@ A real crate sets the bundle to `laravel::embed!("dist")` and the templates to i
 | `SCHEMA` | The schema version that the crate draws |
 | `ASSETS`, `DIST` | The embedded files and the development directory |
 | `SHARED_MODULES` | The import map's specifiers, each with its runtime entry |
-| `EXTENSION` | The file extension of a generated component |
+| `EXTENSION` | The file extension of its pages and generated components |
+| `PAGES` | The directory of its pages' sources, as the manifest keys them |
 | `STUBS` | The generator templates, by the contract's names |
 
 Halogen serves the bundle under `/vendor/halogen-{ID}/`. In debug mode it reads the development directory while it exists, so a watching frontend build needs no Rust rebuild.
+
+## Preload the first page
+
+The root view preloads the code of the page that a first load opens. It reads the manifest's `app.js` entry and the page's own entry, whose key is `PAGES`, the page component's name without `Halogen/`, and `EXTENSION`: `Halogen/Resources/Index` is `src/pages/Resources/Index.svelte` here. Before the bundle's script, it writes a `<link rel="modulepreload">` with the response's CSP nonce for each chunk that `app.js` imports, then for the page's own chunk and each chunk that it imports, so the browser fetches them beside the bundle. Entries, the script's and the shared modules', load at their versioned URLs and aren't preloaded. A build whose pages are lazy imports of their own source files, as Vite's code splitting makes them, has these entries with no configuration.
+
+The manifest is read once per renderer and kept; in debug mode it's read on each first load, so a watching build's new chunks are preloaded at once.
 
 ## Supply shared entries
 
@@ -92,7 +100,12 @@ The application adds the renderer's crate as a dependency and chooses its type w
 
 ## Check both packages
 
-`assert_renderer_conforms::<R>()` checks the crate's ID, its schema version, the required files, the manifest's entries, the shared entries, the stylesheet's package path and the six templates. Run it against the assets the crate packages; the declaration's sample includes the test.
+`assert_renderer_conforms::<R>()` checks the crate's ID, its schema version, the required files, the manifest's entries, the shared entries, an entry for every built-in page under `PAGES` with its chunk in the bundle, the stylesheet's package path and the six templates. Run it against the assets the crate packages; the declaration's sample includes the test. A page that the manifest lacks fails it by name:
+
+```text
+the renderer `svelte` doesn't conform:
+- its manifest has no entry `src/pages/Resources/Index.svelte`, of the page `Halogen/Resources/Index`
+```
 
 The server's check renders no page. The browser half passes `@halogenhq/conformance`, which npm publishes with `@halogenhq/core` at the same version: its frozen corpus of every schema version the renderer reads, its custom-element cases and its CSS hooks, as [frontend conformance](../../shared/frontend-conformance.md) describes. Run it in the renderer's CI at the version of the Halogen release the crate pins.
 

@@ -1,9 +1,8 @@
-use halogen::form::{Form, Select, TextInput};
+use halogen::form::{Form, RuleKind, Select, TextInput};
 use halogen::{ActionResult, Icon, Input};
-use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::{StaffResource, TIMEZONES};
+use crate::admin::resources::{StaffResource, time_zone_label, time_zones_matching};
 use crate::models::User;
 
 /// How the newsroom reaches a staff member.
@@ -17,15 +16,21 @@ pub struct Contact {
 /// A staff member's contact details, a second edit page beside their profile: the editors keep a
 /// colleague's address and working hours current without the profile's role, password and beats. A
 /// colleague who may view the record reads them, and the staff policy's `update` decides who changes
-/// them.
+/// them. No two colleagues share an address, which the member keeps as their own.
 #[halogen::page(resource = StaffResource, record, title = "Contact details", navigation_icon = Icon::Mail)]
 impl ContactDetailsPage {
     fn components(form: Form<Contact>) -> Form<Contact> {
         form.components((
-            TextInput::new(Contact::email).email().required().max_length(255),
+            TextInput::new(Contact::email)
+                .email()
+                .required()
+                .max_length(255)
+                .unique_in(User::email)
+                .validation_message(RuleKind::Unique, "A colleague already has this address."),
             Select::new(Contact::timezone)
                 .label("Time zone")
-                .options(TIMEZONES)
+                .search_results_with(time_zones_matching)
+                .option_label_with(time_zone_label)
                 .placeholder("Hanoi, the newsroom's")
                 .helper_text("The panel shows them times in this zone."),
         ))
@@ -39,15 +44,6 @@ impl ContactDetailsPage {
     }
 
     async fn submit(_user: &User, member: &User, contact: Contact) -> laravel::Result<ActionResult> {
-        let taken = User::query()
-            .filter(User::email.eq(contact.email.as_str()) & User::id.ne(member.id))
-            .exists()
-            .await?;
-        if taken {
-            let mut errors = InvalidInput::new();
-            errors.add("email", "A colleague already has this address.");
-            return Err(errors.into());
-        }
         member
             .clone()
             .update()

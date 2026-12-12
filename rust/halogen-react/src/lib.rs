@@ -45,6 +45,7 @@ impl Renderer for React {
         ("@tiptap/core", "runtime/tiptap-core.js"),
     ];
     const EXTENSION: &'static str = "tsx";
+    const PAGES: &'static str = "src/pages";
     const STUBS: &'static [(&'static str, &'static str)] = &[
         ("component.field", include_str!("../stubs/component.field.tsx.stub")),
         ("component.column", include_str!("../stubs/component.column.tsx.stub")),

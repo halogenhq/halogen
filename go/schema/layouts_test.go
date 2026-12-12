@@ -78,3 +78,17 @@ func TestASectionFooterKeepsABuiltinApartFromAFormAction(t *testing.T) {
 		t.Error("an empty footer action writes")
 	}
 }
+
+func TestASectionHeaderKeepsAFormActionApartFromARecordAction(t *testing.T) {
+	for _, value := range []string{
+		`{"label":"Publish now","name":"publish-now","requiresConfirmation":false}`,
+		`{"action":{"label":"Publish","name":"publish","requiresConfirmation":true},"state":{}}`,
+	} {
+		if err := roundTrip[schema.SectionHeaderAction](jsontext.Value(value)); err != nil {
+			t.Errorf("%s %v", value, err)
+		}
+	}
+	if _, err := json.Marshal(schema.SectionHeaderAction{}); err == nil {
+		t.Error("an empty header action writes")
+	}
+}

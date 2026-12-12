@@ -1,4 +1,5 @@
 use laravel::testing::TestResponse;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -33,6 +34,14 @@ pub trait AssertsHalogenJson {
     /// When the request failed, or its answer isn't the contract's list of `SelectOption`.
     fn assert_options(&self) -> Vec<SelectOption>;
 
+    /// Reads a page of the options that a relationship select's option search answers for
+    /// `?page=`, with their total.
+    ///
+    /// # Panics
+    ///
+    /// When the request failed, or its answer isn't the contract's `SelectOptionPaginator`.
+    fn assert_option_page(&self) -> OptionPage;
+
     /// Reads the option form that a relationship select's modal shows, as
     /// [`TestPanel::option_form`](super::TestPanel::option_form) and
     /// [`edit_option_form`](super::TestPanel::edit_option_form) ask for it.
@@ -65,6 +74,11 @@ impl AssertsHalogenJson for TestResponse {
     #[track_caller]
     fn assert_options(&self) -> Vec<SelectOption> {
         read(self, Wire::Options, "the options")
+    }
+
+    #[track_caller]
+    fn assert_option_page(&self) -> OptionPage {
+        read(self, Wire::OptionPage, "the page of options")
     }
 
     #[track_caller]
@@ -102,6 +116,24 @@ impl AssertsHalogenJson for TestResponse {
         }
         self
     }
+}
+
+/// A page of a relationship select's options, as
+/// [`assert_option_page`](AssertsHalogenJson::assert_option_page) reads it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[non_exhaustive]
+pub struct OptionPage {
+    /// The page's options.
+    #[serde(rename = "data")]
+    pub options: Vec<SelectOption>,
+    /// The page's number, from 1.
+    pub current_page: u64,
+    /// The number of the last page.
+    pub last_page: u64,
+    /// How many options a page holds.
+    pub per_page: u64,
+    /// How many records the search finds across the pages.
+    pub total: u64,
 }
 
 /// The successful answer of `response` as `T`, once the contract has checked it as `wire`.

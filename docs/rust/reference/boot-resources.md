@@ -310,57 +310,26 @@ List each page of the record's sub-navigation once.
 
 ## Nested resources
 
-### A nested resource needs live state
-
-```text
-OrderItemResource can't show `quantity`: its `after_state_updated` needs the form's state, which a nested resource's form doesn't send
-```
-
-Remove the live state's hooks from the nested resource's form, which has no route for them.
-
-### A nested resource needs an options route
-
-```text
-OrderItemResource can't show `product_id`: its options need a route of the resource's, which a nested resource hasn't
-```
-
-Choose fields whose options load with the page, or register the resource at the top level.
-
-### A nested resource runs form actions
-
-```text
-OrderItemResource's form can't run a form action on the server: a nested resource's form doesn't run them
-```
-
-Remove the form actions that run on the server from the nested resource.
-
-### A nested resource uploads files
-
-```text
-OrderItemResource can't show a file field: a nested resource takes no uploads
-```
-
-Edit the files through a top-level resource.
-
-### A nested resource edits cells
-
-```text
-OrderItemResource can't edit its records in its table: a nested resource's records are edited on their pages
-```
-
-Replace the editable cells with columns that show the values: a nested resource's records are edited on their pages.
-
 ### A nested slug shadows a record route
 
 ```text
 OrderItemResource's slug `create` is one of its parent record's own routes: give it another
 ```
 
-Choose a slug outside the parent record's own routes, such as `items`.
+Choose a slug outside the parent record's own routes, `create`, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`, such as `items`.
+
+### A nested resource under a nested resource
+
+```text
+ItemReviewResource nests under OrderItemResource, which is nested itself: nest it under a resource of its own
+```
+
+The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource.
 
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
+- How-to: [Nest a resource under its parent](../resources/nested-resources.md)
 - How-to: [Set labels, URLs and navigation](../resources/labels-and-urls.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

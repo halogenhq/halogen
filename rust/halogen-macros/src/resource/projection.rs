@@ -49,7 +49,7 @@ impl Projection {
             index_row_of: quote!({
                 let mut record = record;
                 if let Value::Object(attributes) = &mut record {
-                    attributes.extend(table.computed_states(model, narrowing.lazy_states()));
+                    attributes.extend(record_states(table, model, narrowing.lazy_states()));
                 }
                 record
             }),
@@ -192,7 +192,7 @@ impl Projection {
             },
             index_row_of: quote!({
                 let mut row = #index_row::new(record, &names);
-                row.#states = table.computed_states(model, narrowing.lazy_states());
+                row.#states = record_states(table, model, narrowing.lazy_states());
                 row
             }),
             edit_record_of: quote!(::halogen::json::to_value(#edit_record::new(record, &resource.edit_attributes))?),

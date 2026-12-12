@@ -54,10 +54,41 @@ macro_rules! field {
                 self
             }
 
+            /// Requires a value that no record of another model holds in `column`, as in
+            /// `unique_in(User::email)`, which laravel-rust's `unique` rule checks in the database: the
+            /// `unique` of a page's form, whose data is no model, or of a value that must be unique in
+            /// another table. A form that edits a record ignores it when `column` is its model's, so
+            /// that the record can keep its own value, and in a panel with tenants, the check keeps to
+            /// the request's tenant's records when a tenant-owned resource owns the model.
+            pub fn unique_in<N, C>(self, column: C) -> Self
+            where
+                C: $crate::macro_support::HasUniqueInRule<N> + Send + Sync + 'static,
+            {
+                self.unique_in_where(column, |rule| rule)
+            }
+
+            /// Requires a value that none of the records that `modify` leaves to check holds in
+            /// `column`, as in `unique_in_where(Publication::slug, |rule| rule.filter(Publication::archived.eq(false)))`.
+            /// `modify` takes laravel-rust's `Unique` builder for the column, which ignores the edited
+            /// record already, as [`unique_in`](Self::unique_in) says.
+            pub fn unique_in_where<N, C>(
+                mut self,
+                column: C,
+                modify: impl Fn(C::Unique) -> C::Unique + Send + Sync + 'static,
+            ) -> Self
+            where
+                C: $crate::macro_support::HasUniqueInRule<N> + Send + Sync + 'static,
+            {
+                self.field.rules_mut().unique();
+                self.field.set_unique_in(column, modify);
+                self
+            }
+
             /// Requires a value that no other item of the repeater or builder holding the field has,
             /// such as a speaker's GitHub handle. The error marks the later of two items alike. A
             /// toggle or checkbox may be on in one item at most, and each option of a multiple
-            /// choice may be chosen in one item at most. Blank values don't count.
+            /// choice may be chosen in one item at most. Blank values don't count. A form's own field,
+            /// outside any list, holds one value, so the panel fails to boot when one is distinct.
             pub fn distinct(mut self) -> Self {
                 self.field.rules_mut().distinct();
                 self

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnBase, ValueColor, is_false};
+use super::{ColumnBase, ValueColor, ValueLabel, is_false};
 use crate::{Color, Icon};
 
 /// A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -33,6 +33,13 @@ pub struct IconColumn {
     /// The colors of the cells by their value, unless the column is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
+    /// The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+    /// focus of them. They also name the icons to assistive technology.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<ValueLabel>,
+    /// Whether an icon shows alone, with its value's label on hover and focus.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub icon_only: bool,
     /// The size of each icon. It defaults to large.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<IconSize>,

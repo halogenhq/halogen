@@ -15,7 +15,7 @@ use super::relationships::Relationships;
 use super::result::ActionResult;
 use super::{Action, Footer};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
+use crate::form::{FileRules, Form, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::resource::{BoxFuture, ModelResource};
@@ -265,7 +265,7 @@ async fn store_modal_files<I: 'static, U: 'static>(
     let target = relationships.upload_target().ok_or_else(|| {
         laravel::Error::msg("this action's modal uploads files, which only a resource's or a page's actions take")
     })?;
-    store_files(form, target, values, None, None).await
+    store_files(form, target, values, None, None, &ItemKeys::default()).await
 }
 
 /// The rules of the file field at `path` of the modal `form`, for which `user` uploads a file: a

@@ -70,6 +70,18 @@ pub struct NavigationBadge {
     pub tooltip: Option<String>,
 }
 
+/// A resource whose records the user may create, which the command palette offers Create for on
+/// every page.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatableResource {
+    /// The name of one of its records, such as `post`.
+    pub model_label: String,
+    /// Where the user creates one: the resource's create page, or a simple resource's list with its
+    /// create modal open.
+    pub url: String,
+}
+
 /// How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
 /// the page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,8 +139,8 @@ impl SidebarCollapsible {
     }
 }
 
-/// Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
-/// pages and its custom pages.
+/// Where a sub-navigation shows beside its pages: a record's View and Edit pages, its relation pages
+/// and its custom pages, and the pages of a cluster's members.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SubNavigationPosition {
@@ -243,8 +255,9 @@ pub struct Breadcrumb {
     pub url: Option<String>,
 }
 
-/// An item of a record's sub-navigation: one of the record's pages that the user may open, such as
-/// its View page, its edit page, a page of its own or a page of its related records.
+/// An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
+/// its edit page, a page of its own or a page of its related records, or one of a cluster's members
+/// that the user may open, a resource's list or a page.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubNavigationItem {

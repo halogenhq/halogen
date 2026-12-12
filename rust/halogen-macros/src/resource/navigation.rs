@@ -38,6 +38,9 @@ pub(super) struct Navigation {
     pub(super) icon: TokenStream,
     pub(super) group: TokenStream,
     pub(super) sort: TokenStream,
+    /// The item that the resource's item nests under, a `NavigationParent`, or `None`.
+    pub(super) parent: TokenStream,
+    pub(super) active_icon: TokenStream,
     pub(super) should_register: bool,
     /// The badge, which may count records, so it may be `async`; the sidebar loads it after the page.
     pub(super) badge: TokenStream,
@@ -78,6 +81,24 @@ impl Navigation {
                      related model's resource",
                 ));
             }
+            // A nested resource's badge counts under the parent record that binds it, and shows nothing
+            // while no record binds it.
+            Some(badge) if args.parent.is_some() => {
+                let name = &badge.sig.ident;
+                let call = match badge.sig.asyncness {
+                    Some(_) => quote!(#resource::#name(user, parent).await),
+                    None => quote!(#resource::#name(user, parent)),
+                };
+                quote!({
+                    let parent = self.current_scope().0;
+                    ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                        match parent {
+                            ::core::option::Option::Some(parent) => #call,
+                            ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
+                        }
+                    }))
+                })
+            }
             Some(badge) => {
                 let name = &badge.sig.ident;
                 let call = match badge.sig.asyncness {
@@ -95,6 +116,8 @@ impl Navigation {
             icon: icon(args.navigation_icon.as_ref()),
             group,
             sort: sort(args.navigation_sort.as_ref()),
+            parent: parent(args.navigation_parent_item.as_ref()),
+            active_icon: icon(args.navigation_active_icon.as_ref()),
             should_register: args.navigation,
             badge: navigation_badge,
         })
@@ -105,6 +128,16 @@ impl Navigation {
 pub(crate) fn icon(icon: Option<&Expr>) -> TokenStream {
     match icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
+        None => quote!(::core::option::Option::None),
+    }
+}
+
+/// The resource or the page whose item the item nests under, as a `NavigationParent`, or `None`.
+pub(crate) fn parent(parent: Option<&syn::Path>) -> TokenStream {
+    match parent {
+        Some(parent) => quote_spanned!(parent.span()=>
+            ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>())
+        ),
         None => quote!(::core::option::Option::None),
     }
 }
@@ -166,6 +199,61 @@ mod tests {
                     .contains("PostResource :: navigation_badge (user) . await")
             );
             assert!(navigation.should_register);
+        });
+    }
+
+    #[test]
+    fn a_resource_nests_its_item_under_its_parent_with_an_icon_of_its_own_while_active() {
+        let args = quote!(
+            model = Category,
+            policy = CategoryPolicy,
+            navigation_parent_item = PostResource,
+            navigation_active_icon = Icon::FolderOpen
+        );
+        declared(args, quote!(impl CategoryResource {}), |declaration| {
+            let navigation = Navigation::of(declaration).unwrap();
+            assert_eq!(
+                navigation.parent.to_string(),
+                ":: core :: option :: Option :: Some (:: halogen :: NavigationParent :: of :: < PostResource > ())"
+            );
+            assert!(navigation.active_icon.to_string().contains("Icon :: FolderOpen"));
+        });
+        declared(
+            quote!(model = Category, policy = CategoryPolicy),
+            quote!(impl CategoryResource {}),
+            |declaration| {
+                let navigation = Navigation::of(declaration).unwrap();
+                assert_eq!(navigation.parent.to_string(), ":: core :: option :: Option :: None");
+                assert_eq!(
+                    navigation.active_icon.to_string(),
+                    ":: core :: option :: Option :: None"
+                );
+            },
+        );
+    }
+
+    #[test]
+    fn a_nested_resources_badge_counts_under_the_parent_record_that_binds_it() {
+        let badge = quote!(
+            impl AgendaItemResource {
+                fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+                    Ok(None)
+                }
+            }
+        );
+        let args = quote!(
+            model = AgendaItem,
+            policy = AgendaItemPolicy,
+            parent = MeetupResource,
+            parent_relationship = AgendaItem::meetup
+        );
+        declared(args, badge, |declaration| {
+            let badge = Navigation::of(declaration).unwrap().badge.to_string();
+            assert!(badge.contains("self . current_scope () . 0"), "{badge}");
+            assert!(
+                badge.contains("AgendaItemResource :: navigation_badge (user , parent)"),
+                "{badge}"
+            );
         });
     }
 

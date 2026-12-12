@@ -420,7 +420,7 @@ where
         for query in queries {
             let request = self.panel().query(query).index::<R>();
             let response = self.expect(request, "list", |status| status == StatusCode::OK).await;
-            let page = response.assert_halogen();
+            let page = response.assert_halogen().load_table().await;
             counts.push(
                 page.prop("records.total")
                     .and_then(Value::as_u64)
@@ -445,7 +445,11 @@ where
             ),
         ] {
             let response = self.expect(request, step, |status| status == StatusCode::OK).await;
-            response.assert_halogen().assert_can_not_see_table_records([&other.key]);
+            response
+                .assert_halogen()
+                .load_table()
+                .await
+                .assert_can_not_see_table_records([&other.key]);
         }
     }
 

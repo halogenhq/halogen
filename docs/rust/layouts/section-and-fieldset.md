@@ -83,14 +83,14 @@ Page sections form cards. Nested sections stay within their existing card; modal
 | [Collapsing](#collapsible) | `collapsible` | Flag | Add a toggle. |
 | [Initial collapse](#collapsed) | `collapsed` | Flag | Start folded. |
 | [Remembered collapse](#persist_collapsed) | `persist_collapsed` | Flag | Keep the collapse choice. |
-| [Header actions](#header_actions) | `header_actions` | `Actions<M>` | Place controls by the heading. |
+| [Header actions](#header_actions) | `header_actions` | `Actions<M>` or `InfolistActions<M>` | Place controls by the heading. |
 | [Footer actions](#footer_actions) | `footer_actions` | Actions or section saves | Place controls below content. |
 | [Borderless fieldset](#without_border) | `without_border` | Flag | Keep a legend without a border. |
 | [Fixed aside](#without_grow) | `without_grow` | Flag | Keep Section or Group at aside width. |
 | [Columns](#columns) | `columns` | `impl Into<Columns>` | Set a child grid. |
 | [Inline labels](#inline_label) | `inline_label` | Flag | Inherit side labels. |
 | [Grid placement](#column_span) | `column_span / column_span_full / column_start / column_order` | Fixed or responsive values | Place the layout. |
-| [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Restrict the layout and children. |
+| [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for / visible_with` | Operation, expression, ability or record closure | Restrict the layout and children. |
 | [Related record](#groupbelongs_to) | `Group::belongs_to / Fieldset::has_one` | Typed relation | Edit a singular related record. |
 | [Deferred entries](#lazy) | `lazy` | Flag | Load an infolist section when visible. |
 
@@ -260,7 +260,7 @@ Remember the user’s collapsed choice in the browser. Use distinct section head
 
 ### Header actions [#header_actions]
 
-Place typed form actions beside the heading. They retain their own authorization and input handling.
+In a form, pass `Actions<M>` to place typed form actions beside the heading, which run on the form's state. They retain their own authorization and input handling. In an infolist, pass `InfolistActions<M>`, whose `add::<A>()` names one of the resource's record actions and whose `add_url` takes a `UrlAction<M>`: each button runs on the record that the View page shows and appears as the record offers the action to the user. [Entry basics](../infolists/entry-basics.md#sectionheader_actions) has the infolist's sample.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions).
 
@@ -373,6 +373,8 @@ Set a parent-grid span with `column_span`, or fill the row with `column_span_ful
 ### Visibility [#visibility]
 
 `hidden_on` takes an operation; `visible_when` and `hidden_when` take expressions; `visible_for` takes an ability. These rules propagate to children. Denied or hidden fields are neither validated nor written. An empty visible group disappears.
+
+In an infolist, `visible_for` and `visible_with`, which takes a closure over the record, decide on the server whether the layout shows: a layout that either hides leaves the View page with its entries' values and its header actions. [Entry basics](../infolists/entry-basics.md#sectionvisible_with) has the infolist's sample.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for).
 

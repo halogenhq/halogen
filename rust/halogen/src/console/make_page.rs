@@ -308,13 +308,13 @@ pub(crate) fn make(
         notes.push(Note::Warn(match module {
             Module::Extensions(_) => format!(
                 "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript, and run \
-                 `npm run build:halogen` to build {EXTENSIONS}."
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
+                 TypeScript, and run `npm run build:halogen` to build {EXTENSIONS}."
             ),
             Module::Elements => format!(
                 "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript. {ELEMENTS} \
-                 registers the page."
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
+                 TypeScript. {ELEMENTS} registers the page."
             ),
         }));
     }

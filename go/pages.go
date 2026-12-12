@@ -97,7 +97,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	}
 	page := schema.ResourcesIndexProps{
 		Records:          listing.Records,
-		Query:            query,
+		Query:            &query,
 		Can:              can,
 		CanCreate:        canCreate,
 		ActionStates:     headerStates,

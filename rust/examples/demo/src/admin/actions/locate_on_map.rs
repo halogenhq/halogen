@@ -5,9 +5,8 @@ use laravel::auth::Access;
 use laravel::http::client;
 use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
-use crate::models::{User, Venue, VenuePolicy};
+use crate::models::{Location, User, Venue, VenuePolicy};
 
 /// OpenStreetMap's geocoder, whose usage policy asks each app to name itself and to send one search a
 /// second at most: <https://operations.osmfoundation.org/policies/nominatim/>.
@@ -86,7 +85,7 @@ impl FormAction<Venue> for LocateOnMap {
                     .status(Status::Warning),
             ));
         };
-        state.set(Venue::location, Some(json!({ "lat": lat, "lng": lng })));
+        state.set(Venue::location, Some(Location { lat, lng }));
         Ok(ActionResult::none())
     }
 }

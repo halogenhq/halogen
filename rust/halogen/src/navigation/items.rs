@@ -16,16 +16,18 @@ use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
-use crate::{HasLabel, Resource};
+use crate::{Cluster, HasLabel, Resource};
 
 /// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
 pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 
-/// A resource or a page by its type, which a [`NavigationItem`] stands for or nests under.
+/// A resource, a page or a cluster by its type, which a [`NavigationItem`] stands for or nests under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Registered {
     pub(super) id: TypeId,
     pub(super) name: &'static str,
+    /// Whether it is a cluster, which the panel registers through its members.
+    pub(super) is_cluster: bool,
 }
 
 impl Registered {
@@ -33,7 +35,46 @@ impl Registered {
         Self {
             id: TypeId::of::<T>(),
             name: short_name::<T>(),
+            is_cluster: false,
         }
+    }
+}
+
+/// The resource or the page whose item another item nests under, with its type erased, as a resource
+/// names it with `#[halogen::resource(navigation_parent_item = PostResource)]` and a page with its
+/// `NAVIGATION_PARENT_ITEM`:
+///
+/// ```ignore
+/// const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<PostResource>());
+/// ```
+#[derive(Clone, Copy)]
+pub struct NavigationParent {
+    type_id: fn() -> TypeId,
+    name: fn() -> &'static str,
+}
+
+impl NavigationParent {
+    /// The item of `T`, a resource or a page that the panel registers.
+    pub const fn of<T: Send + Sync + 'static>() -> Self {
+        Self {
+            type_id: TypeId::of::<T>,
+            name: short_name::<T>,
+        }
+    }
+
+    /// The parent as the navigation finds it among the panel's resources and pages.
+    pub(super) fn registered(self) -> Registered {
+        Registered {
+            id: (self.type_id)(),
+            name: (self.name)(),
+            is_cluster: false,
+        }
+    }
+}
+
+impl std::fmt::Debug for NavigationParent {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("NavigationParent").field(&(self.name)()).finish()
     }
 }
 
@@ -149,6 +190,33 @@ impl<U: PanelUser> NavigationItem<U> {
         }
     }
 
+    /// The item of the cluster `C`, which leads to the first of its members that the user may open,
+    /// as Filament places a cluster with `...Settings::getNavigationItems()`: with the cluster's
+    /// navigation label, icon, group and sort unless the item sets its own, shown to the users who
+    /// may open one of its members, and active on each of their pages. It is how
+    /// [`Panel::navigation_with`](crate::Panel::navigation_with) places a cluster, and how the cluster's
+    /// item gets a badge of its own:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).navigation_item(
+    ///     NavigationItem::cluster::<WebsiteCluster>().badge_with(|user: User| async move {
+    ///         let broken = Redirect::query().filter(Redirect::is_broken.eq(true)).count().await?;
+    ///         Ok((broken > 0).then(|| Badge::new(broken).color(Color::Danger).tooltip("Broken redirects")))
+    ///     }),
+    /// )
+    /// ```
+    ///
+    /// The panel registers the cluster when one of its resources or pages joins it.
+    pub fn cluster<C: Cluster>() -> Self {
+        Self {
+            target: Target::Registered(Registered {
+                is_cluster: true,
+                ..Registered::of::<C>()
+            }),
+            ..Self::new("")
+        }
+    }
+
     /// The item of the panel's Activity page, which [`Panel::activity_log_page`] opens: with the
     /// page's label and icon unless the item sets its own, in the item's group and at its sort, and
     /// shown only to the users whom the page's ability allows. Without one, the page's item follows
@@ -192,7 +260,8 @@ impl<U: PanelUser> NavigationItem<U> {
     }
 
     /// The icon in place of [`icon`](Self::icon) while the item is active, as Filament's
-    /// `activeNavigationIcon`, such as a filled shape of the same picture.
+    /// `activeNavigationIcon`, such as a filled shape of the same picture: in place of the one that
+    /// its resource or page declares with `navigation_active_icon`.
     pub fn active_icon(mut self, icon: Icon) -> Self {
         self.active_icon = Some(icon);
         self
@@ -208,7 +277,8 @@ impl<U: PanelUser> NavigationItem<U> {
     }
 
     /// Nests the item under the item of `T`, a resource or a page that the panel registers, as
-    /// Filament's `navigationParentItem`: the navigation shows it below its parent, as one of the
+    /// Filament's `navigationParentItem`, in place of the parent that its resource or page declares
+    /// with `navigation_parent_item`: the navigation shows it below its parent, as one of the
     /// parent's children, which always show. Both items are in the same group, and a child has no
     /// children of its own. A user who doesn't see the parent sees the item in its place.
     pub fn parent_item<T: Send + Sync + 'static>(mut self) -> Self {

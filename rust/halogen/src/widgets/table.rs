@@ -68,6 +68,13 @@ pub(crate) struct TableDefaults {
     with_actions: bool,
 }
 
+impl TableDefaults {
+    /// The model whose resource lists the table's records.
+    pub(crate) fn model(&self) -> TypeId {
+        self.model
+    }
+}
+
 impl<R: ModelResource> TableWidget<R> {
     /// A table widget of the resource's records.
     pub fn new() -> Self {
@@ -206,9 +213,19 @@ pub(crate) struct TablePage {
     paginated: bool,
 }
 
+/// Whether `user` may list the records of `model`: the panel's resource of the model lets them
+/// `view_any`. Never when the panel has no resource of it.
+pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model: TypeId) -> laravel::Result<bool> {
+    match panel.resource_of(model) {
+        Some(resource) => resource.authorization().can_view_any(Some(user)).await,
+        None => Ok(false),
+    }
+}
+
 /// The page of the table widget's records for `user` that `query_string`, its own query string, asks
 /// for, from `defaults` where it sets nothing. A resource that doesn't let `user` list its records
-/// is a `403`.
+/// is a `403`, which a table widget and a page's table answer by leaving the table out (see
+/// [`can_list`]).
 pub(crate) async fn page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

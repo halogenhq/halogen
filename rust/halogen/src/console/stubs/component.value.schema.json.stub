@@ -1,0 +1,14 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "{{ props }}",
+    "description": "What the `{{ name }}` component receives from the server's `{{ props }}`, and under `$defs` its column's value.",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "$defs": {
+        "{{ name }}Value": {
+            "description": "The JSON of the server's `Value`, the type of the column that the component binds to.",
+            "type": "string"
+        }
+    }
+}

@@ -1,9 +1,10 @@
 //! The table's builder: its columns and their layout, its filters, tabs and groups, its search,
-//! sort, records' links, empty state, polling and selection.
+//! sort, records' links, empty state, polling, live events and selection.
 
 use std::sync::Arc;
 use std::time::Duration;
 
+use laravel::broadcast::Broadcast;
 use serde_json::{Map, Value};
 
 use super::filter::IntoFiltersFormParts;
@@ -14,6 +15,7 @@ use super::tab::Tab;
 use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, TAB, Table, TableColumn};
 use crate::ModelColumn;
 use crate::action::ActionName;
+use crate::broadcast::LiveEvent;
 use crate::entries::Infolist;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
@@ -455,6 +457,32 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// Refreshes the list on the host's broadcast event `E` too, which the host dispatches on the
+    /// private channel `channel` for a write outside the panel, such as a reader's comment that the
+    /// website saves: `live_on_channel::<CommentPosted>("comments.{tenant}")`. The list takes it as it
+    /// takes its records' writes in the panel, behind the refresh pill unless it
+    /// [refreshes at once](Self::auto_refresh), and so do the resource's navigation badge and the
+    /// widgets that follow its records. It listens under the name that `#[derive(Event)]` gives the
+    /// event, and in a panel that [broadcasts](crate::Panel::broadcasting).
+    ///
+    /// In a panel with tenants, the channel's `{tenant}` segment is the list's tenant's, as the panel's
+    /// URLs name it, so that a tenant's lists hear their own tenant's events alone. The panel's
+    /// broadcasting endpoint lets a user subscribe to the channel when the policy of a resource whose
+    /// list follows it lets them list its records, so the event carries IDs alone, as every subscriber
+    /// receives it. The panel refuses to boot when the channel is one of its own (`halogen.` and
+    /// `halogen-`), isn't a channel's name or holds another segment in braces, and in a panel with
+    /// tenants when it lacks `{tenant}`.
+    pub fn live_on_channel<E: Broadcast>(mut self, channel: &'static str) -> Self {
+        self.live_events.push(LiveEvent::new::<E>(channel));
+        self
+    }
+
+    /// The host's events that refresh the list beside the panel's own writes, which
+    /// [`live_on_channel`](Self::live_on_channel) adds.
+    pub fn live_events(&self) -> &[LiveEvent] {
+        &self.live_events
+    }
+
     /// The table as `user` sees it, or a guest when `user` is `None`, without the columns whose
     /// `visible_for` denies them. Check it on each request, and build the page's schema and query
     /// from it.
@@ -621,6 +649,22 @@ impl<M: 'static> Table<M> {
     pub fn without_query_persistence(mut self) -> Self {
         self.without_query_persistence = true;
         self
+    }
+
+    /// Loads the list's records after its page, which paints at once with the table's frame and
+    /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
+    /// records, and what goes with them, arrive as deferred props in one request. A table widget of
+    /// the resource loads its records with the widget's own data either way. The boot refuses it on
+    /// a list that scrolls infinitely and on a relation manager's table.
+    pub fn lazy_loaded(mut self) -> Self {
+        self.lazy_loaded = true;
+        self
+    }
+
+    /// Whether the list loads its records after its page, as [`lazy_loaded`](Self::lazy_loaded)
+    /// sets.
+    pub fn is_lazy_loaded(&self) -> bool {
+        self.lazy_loaded
     }
 
     /// How dense the rows are until the viewer chooses in the column manager: compact by default,

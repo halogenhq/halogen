@@ -210,7 +210,7 @@ function CountBadge({ badge }: { badge: NavigationBadge }) {
     return (
         <span
             className={cn(
-                'pointer-events-none absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] leading-none font-medium tabular-nums ring-2 ring-card',
+                'pointer-events-none absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),
             )}
             title={badge.tooltip ?? undefined}

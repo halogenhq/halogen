@@ -88,6 +88,11 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// Whether the component binds to a column, whose type its `Value` names.
+    fn has_value(self) -> bool {
+        matches!(self, Self::Field | Self::Column | Self::Entry)
+    }
+
     /// The kind's Rust trait, by its path, its sentence's start, and the contract's name of its stub.
     fn parts(self) -> (&'static str, &'static str, &'static str) {
         match self {
@@ -487,13 +492,14 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         ("title", &title),
     ];
     let mut notes = Vec::new();
-    let rust_stub = match kind {
-        Kind::Widget => "component.widget.rs.stub",
-        _ => "component.rs.stub",
+    let (rust_stub, schema_stub) = match kind {
+        Kind::Widget => ("component.widget.rs.stub", "component.schema.json.stub"),
+        Kind::Hook => ("component.hook.rs.stub", "component.schema.json.stub"),
+        _ => ("component.rs.stub", "component.value.schema.json.stub"),
     };
     project.write(&file, &render(&project.stub(rust_stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
-    project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+    project.write(&schema, &render(&project.stub(schema_stub), &values))?;
     notes.push(Note::Done(format!("Created {schema}.")));
     let components = "src/admin/components/mod.rs";
     let source = project.read(components).unwrap_or_default();
@@ -533,10 +539,17 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::Hook => format!("as `panel.render_hook::<{studly}>(RenderHook::BodyEnd, {props} {{}})`"),
         _ => format!("as `{studly}::new(Model::column, {props} {{}})`, with `{trait_name}` in scope"),
     };
+    let described = match kind.has_value() {
+        true => format!(
+            "Set `type Value` in {file} to the type of the column it binds to, without its `Option`, and describe \
+             `{props}` and, under `$defs`, `{studly}Value`"
+        ),
+        false => format!("Describe `{props}`"),
+    };
     notes.push(Note::Warn(format!(
-        "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-         'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript{built}, and use the \
-         component {using}. {entry} registers it."
+        "{described} in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+         'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
+         TypeScript{built}, and use the component {using}. {entry} registers it."
     )));
     Ok(notes)
 }
@@ -654,11 +667,15 @@ mod tests {
         assert!(rust.contains("use halogen::custom::CustomField;\n"), "{rust}");
         assert!(rust.contains("impl CustomField for MapPicker {"), "{rust}");
         assert!(rust.contains(r#"const COMPONENT: &'static str = "MapPicker";"#));
-        assert!(
-            project
-                .read("resources/js/halogen/map-picker.schema.json")
-                .contains(r#""title": "MapPickerProps""#)
-        );
+        // Its value, a text column's until the application names another, typed in Rust and in its schema's `$defs`.
+        assert!(rust.contains("type Value = String;"), "{rust}");
+        let schema: Value = serde_json::from_str(&project.read("resources/js/halogen/map-picker.schema.json")).unwrap();
+        assert_eq!(schema["title"], "MapPickerProps");
+        assert_eq!(schema["$defs"]["MapPickerValue"]["type"], "string");
+        assert!(notes.iter().any(|note| matches!(
+            note,
+            Note::Warn(text) if text.contains("`type Value`") && text.contains("--unreachableDefinitions")
+        )));
         assert_eq!(
             project.read("src/admin/components/mod.rs"),
             "mod map_picker;\n\npub use map_picker::{MapPicker, MapPickerProps};\n"
@@ -925,7 +942,10 @@ mod tests {
         let element = project.read("public/halogen/components/map-picker.js");
         assert!(element.contains("class MapPicker extends HTMLElement {"), "{element}");
         assert!(
-            element.contains("import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.schema').MapPickerProps>"),
+            element.contains(
+                "import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.schema').\
+                 MapPickerProps, import('../../../resources/js/halogen/map-picker.schema').MapPickerValue>"
+            ),
             "{element}"
         );
         assert!(element.contains("new CustomEvent('halogen-change', { bubbles: true, detail: this.#input.value })"));
@@ -1002,10 +1022,14 @@ mod tests {
                 .read("public/halogen/components/sales-map.js")
                 .contains("halogen/sales-map.schema').SalesMap>")
         );
+        let hook = project.read("src/admin/components/banner.rs");
+        assert!(hook.contains("use halogen::HookComponent;"), "{hook}");
+        // A widget and a hook bind to no column, so they have no value.
+        assert!(!hook.contains("type Value"), "{hook}");
         assert!(
-            project
-                .read("src/admin/components/banner.rs")
-                .contains("use halogen::HookComponent;")
+            !project
+                .read("resources/js/halogen/banner.schema.json")
+                .contains("$defs")
         );
         assert_eq!(project.read(ELEMENTS).matches("import ").count(), 1);
     }

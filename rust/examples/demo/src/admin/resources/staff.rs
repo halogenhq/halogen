@@ -12,6 +12,7 @@ use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{Color, HasOptions, Icon, SubNavigation};
 use laravel::db::Builder;
+use laravel::time::tz;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
@@ -22,16 +23,26 @@ use crate::invitations;
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 use crate::policies::AdminPolicy;
 
-/// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
-/// panel's.
-pub const TIMEZONES: [(&str, &str); 6] = [
-    ("Asia/Singapore", "Singapore"),
-    ("Asia/Tokyo", "Tokyo"),
-    ("Australia/Sydney", "Sydney"),
-    ("Europe/Berlin", "Berlin"),
-    ("Europe/London", "London"),
-    ("America/New_York", "New York"),
-];
+/// The first 50 of the time zone database's zones whose name holds `search`, as "Europe/Berlin".
+pub async fn time_zones_matching(search: String) -> laravel::Result<Vec<(String, String)>> {
+    let search = search.to_lowercase().replace(' ', "_");
+    Ok(tz::db()
+        .available()
+        .map(|zone| zone.as_str().to_owned())
+        .filter(|zone| zone.to_lowercase().contains(&search))
+        .take(50)
+        .map(|zone| (zone.clone(), time_zone_name(&zone)))
+        .collect())
+}
+
+/// The name of `zone`, when the time zone database has it.
+pub async fn time_zone_label(zone: String) -> laravel::Result<Option<String>> {
+    Ok(tz::db().get(&zone).is_ok().then(|| time_zone_name(&zone)))
+}
+
+fn time_zone_name(zone: &str) -> String {
+    zone.replace('_', " ")
+}
 
 /// What the staff form asks besides the user's columns.
 #[derive(halogen::Input, Serialize, Deserialize)]
@@ -118,7 +129,8 @@ impl StaffResource {
                     // Staff away from the newsroom read every time in their own zone.
                     Select::new(User::timezone)
                         .label("Time zone")
-                        .options(TIMEZONES)
+                        .search_results_with(time_zones_matching)
+                        .option_label_with(time_zone_label)
                         .placeholder("Hanoi, the newsroom's")
                         .helper_text("The panel shows them times in this zone.")
                         .hidden_on(Operation::Create),
