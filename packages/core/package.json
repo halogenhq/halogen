@@ -172,13 +172,20 @@
         "json-schema-to-typescript": "^16.0.0",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",
+        "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
         "unplugin-dts": "^1.1.2",
         "vite": "^8.4.0",
         "vitest": "^5.1.2"
     },
     "peerDependencies": {
-        "@inertiajs/core": "^3.11.0"
+        "@inertiajs/core": "^3.11.0",
+        "tailwindcss": "^4.3.3"
+    },
+    "peerDependenciesMeta": {
+        "tailwindcss": {
+            "optional": true
+        }
     },
     "engines": {
         "node": ">=24"
