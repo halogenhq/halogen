@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -135,8 +136,22 @@ func (MediaStore) Find(ctx context.Context, key string, _ *models.User) (*MediaF
 // Update renames the image, keeping its extension, unless another image of
 // the library has that name, and follows it into the articles that show it,
 // whose save from an edit page opened before the rename is then a stale
-// one.
-func (s MediaStore) Update(ctx context.Context, key, version string, data *halogen.FormData[MediaFile], _ *models.User) (halogen.Stored[MediaFile], error) {
+// one. It reads the image and the name it takes with the library locked,
+// since the disk's Move replaces a file at its destination: two editors who
+// give two images one name rename the first, and the second learns that the
+// name is taken.
+func (s MediaStore) Update(ctx context.Context, key, version string, data *halogen.FormData[MediaFile], _ *models.User) (stored halogen.Stored[MediaFile], err error) {
+	err = locked(ctx, func(ctx context.Context) error {
+		stored, err = s.rename(ctx, key, version, data)
+		return err
+	})
+
+	return stored, err
+}
+
+// rename renames the image named key as Update says, with the library
+// locked.
+func (s MediaStore) rename(ctx context.Context, key, version string, data *halogen.FormData[MediaFile]) (halogen.Stored[MediaFile], error) {
 	disk := storage.Use(mediaDisk)
 	current, err := image(ctx, disk, key)
 	if err != nil {
@@ -185,18 +200,32 @@ func (s MediaStore) Update(ctx context.Context, key, version string, data *halog
 	return halogen.Stored[MediaFile]{Record: renamed}, nil
 }
 
-// Delete deletes the image named key.
+// Delete deletes the image named key, with the library locked, so that it
+// never deletes an image that a rename gave the name to meanwhile.
 func (MediaStore) Delete(ctx context.Context, key string, _ *models.User) error {
-	disk := storage.Use(mediaDisk)
-	found, err := image(ctx, disk, key)
-	if err != nil {
-		return err
-	}
-	if found == nil {
-		return web.Errorf(http.StatusNotFound, "Not Found")
-	}
+	return locked(ctx, func(ctx context.Context) error {
+		disk := storage.Use(mediaDisk)
+		found, err := image(ctx, disk, key)
+		if err != nil {
+			return err
+		}
+		if found == nil {
+			return web.Errorf(http.StatusNotFound, "Not Found")
+		}
 
-	return disk.Delete(ctx, mediaPath(key))
+		return disk.Delete(ctx, mediaPath(key))
+	})
+}
+
+// libraryLock is how long a rename or a delete holds the library at most,
+// and how long another waits for it.
+const libraryLock = 30 * time.Second
+
+// locked runs change with the library locked on the application's cache,
+// which every process shares on its database store, and answers a 423 when
+// another change holds it past libraryLock.
+func locked(ctx context.Context, change func(ctx context.Context) error) error {
+	return cache.Lock("forge.media-library", libraryLock).BlockRun(ctx, libraryLock, change)
 }
 
 // image returns the image named name in the folder, or nil when name isn't

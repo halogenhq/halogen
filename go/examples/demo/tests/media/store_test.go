@@ -1,8 +1,10 @@
 package media
 
 import (
+	"bytes"
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 
 	"go.laravel.com/model"
@@ -106,6 +108,52 @@ func TestARenameKeepsTheImagesApartAndTheirExtension(t *testing.T) {
 		t.Fatalf("the rename saves %+v, %v", saved, err)
 	}
 	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-room-2026.JPG")
+}
+
+func TestTwoRenamesToOneNameKeepBothImages(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	store, user, disk := stores.MediaStore{}, editor(t, ctx), storage.Use("local")
+	sources := []string{"hanoi-meetup-room.jpg", "hanoi-meetup-crowd.jpg"}
+	contents := make([][]byte, len(sources))
+	for i, name := range sources {
+		var err error
+		if contents[i], err = disk.Get(ctx, "posts/"+name); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Two editors give the two photos one name at once.
+	errs := make([]error, len(sources))
+	var renames sync.WaitGroup
+	for i, name := range sources {
+		renames.Go(func() {
+			_, errs[i] = store.Update(ctx, name, "", renamed("hanoi-meetup-stage.jpg"), user)
+		})
+	}
+	renames.Wait()
+
+	won := -1
+	for i, err := range errs {
+		switch {
+		case err == nil && won < 0:
+			won = i
+		case web.StatusOf(err) != http.StatusUnprocessableEntity:
+			t.Fatalf("the renames end with %v", errs)
+		}
+	}
+	if won < 0 {
+		t.Fatalf("neither rename took the name: %v", errs)
+	}
+	lost := 1 - won
+	stage, err := disk.Get(ctx, "posts/hanoi-meetup-stage.jpg")
+	if err != nil || !bytes.Equal(stage, contents[won]) {
+		t.Errorf("the new name holds another image than %s: %v", sources[won], err)
+	}
+	kept, err := disk.Get(ctx, "posts/"+sources[lost])
+	if err != nil || !bytes.Equal(kept, contents[lost]) {
+		t.Errorf("%s is gone: %v", sources[lost], err)
+	}
 }
 
 func TestARenameFollowsTheImageIntoItsArticles(t *testing.T) {
