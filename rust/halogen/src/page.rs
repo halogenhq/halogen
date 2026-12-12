@@ -780,8 +780,11 @@ impl<P: Page> Registered<P> {
         }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
+            problems.extend(after_validation_problem(
+                &self.form,
+                &format!("{name}'s read-only form"),
+            ));
         }
-        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::problems::<P::User>(
             &format!("{name}'s form"),
             &self.form.actions().collect::<Vec<_>>(),
@@ -870,7 +873,9 @@ impl<P: Page> Registered<P> {
         validated
             .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
             .await?;
-        Precognition::stop()?;
+        validated
+            .stop_precognition_after_step(&self.form, operation, user)
+            .await?;
         let mut values = validated.into_values();
         let stored = mounted.clone().map(Value::Object);
         let files = store_files(

@@ -14,7 +14,8 @@ use super::record::{FillFn, RecordAction};
 use super::relationships::Relationships;
 use super::result::ActionResult;
 use super::{Action, Footer};
-use crate::form::state::{after_validation_problem, live_fields_problem};
+use crate::form::input::stop_precognition_after_step;
+use crate::form::state::live_fields_problem;
 use crate::form::{FileRules, Form, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
@@ -177,9 +178,8 @@ pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
         panic!("the action `{name}`'s modal: {error}");
     }
     let owner = format!("the action `{name}`'s modal");
-    if let Some(problem) = live_fields_problem(form, &owner)
-        .or_else(|| after_validation_problem(form, &owner))
-        .or_else(|| super::form_action::form_actions_problem(form, &owner))
+    if let Some(problem) =
+        live_fields_problem(form, &owner).or_else(|| super::form_action::form_actions_problem(form, &owner))
     {
         panic!("{problem}");
     }
@@ -210,7 +210,8 @@ pub(super) async fn modal_for<I: 'static, U: Send + Sync + 'static>(
 ///
 /// A Precognition request (D29), which a wizard's "Next" and a footer action send, stops here once
 /// the input is valid, with the `204` that the endpoint answers, so that the action never runs. It
-/// validates only the fields that it names, when it names some.
+/// validates only the fields that it names, when it names some, and a wizard's step that they fill
+/// runs its `after_validation`, whose changes the answer carries.
 pub(super) async fn validate<I: Input, U: Send + Sync + 'static>(
     form: Option<&Form<I>>,
     user: &U,
@@ -246,7 +247,7 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
             .await,
     )?;
     only(relationships.check(user, &form.to_schema().components, &values).await)?;
-    Precognition::stop()?;
+    stop_precognition_after_step(form, Operation::Create, user, &values).await?;
     Ok(values)
 }
 

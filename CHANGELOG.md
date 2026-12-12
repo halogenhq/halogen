@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A wizard step's `after_validation` runs in an action's modal and a schema page's form, on the Precognition request of its **Next**.
 - `unique_in` checks an action modal's and an auth page's field against the table it names, where `unique` alone has no table.
 - `ResourceAdditions::add_record_header_action` puts a plugin's record action in the header of every resource's edit and View pages, under the resource's policy.
 - `ResourceConfiguration` files a registration in a cluster or a navigation group with its icon and sort, and `PageOptions::cluster` files a page in a cluster, so a plugin's resource and page join the application's clusters; `TestPanel::in_cluster` reaches them.
